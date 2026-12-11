@@ -1,0 +1,6 @@
+{
+  "name": "rauchzeichen",
+  "pakete": {
+    "gtk": "https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-gtk/drachenhauch-modul-gtk.zip"
+  }
+}

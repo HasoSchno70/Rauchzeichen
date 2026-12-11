@@ -1,0 +1,500 @@
+' Rauchzeichen -- ein Schreibprogramm in Drachenhauch mit GTK 3
+'
+'   dhrt run main.dh                  das leere Blatt, der Entwurf oder der letzte Text
+'   dhrt run main.dh -- text.md       eine Datei oeffnen
+'   dhrt run main.dh -- --probe       bedient sich selbst, schreibt ein Protokoll und endet
+'   dhrt run main.dh -- --probe-neustart [datei]   zeigt nur, womit es startet
+'
+' Stufe 1: oeffnen und speichern, Woerter zaehlen, automatisch sichern,
+' Papier und Nacht, Schrift und Schreibspalte.
+'
+' RAUCHZEICHEN_DATEN    anderer Ordner fuer Einstellungen und Entwurf (Pruefungen)
+' RAUCHZEICHEN_RUHE_MS  so lange nach dem letzten Tippen wird gesichert (Vorgabe 2000)
+
+IMPORT "gtk"
+IMPORT "kern/text.dh"
+IMPORT "kern/datei.dh"
+IMPORT "kern/einstellungen.dh"
+IMPORT "ansicht/stil.dh"
+
+CONST PROGRAMM = "Rauchzeichen"
+CONST FASSUNG = "0.1"
+CONST FILTER = "Text und Markdown|*.md;*.txt;*.markdown;*.text"
+CONST TAKT_MS = 250
+
+' --- Aufruf ------------------------------------------------------------
+DIM probe AS BOOLEAN = FALSE
+DIM probeNeustart AS BOOLEAN = FALSE
+DIM startDatei AS STRING = ""
+DIM ai AS INTEGER
+FOR ai = 0 TO ARGC() - 1
+    IF ARG$(ai) = "--probe" THEN
+        probe = TRUE
+    ELSEIF ARG$(ai) = "--probe-neustart" THEN
+        probe = TRUE
+        probeNeustart = TRUE
+    ELSEIF LEFT$(ARG$(ai), 2) <> "--" THEN
+        startDatei = ARGPATH$(ai)
+    END IF
+NEXT
+
+DIM datenOrdner AS STRING = ENV_GET$("RAUCHZEICHEN_DATEN", "")
+IF datenOrdner = "" THEN datenOrdner = DIR_USER_DATA$(PROGRAMM)
+IF NOT DIR_EXISTS(datenOrdner) THEN DIR_CREATE(datenOrdner)
+DIM entwurfDatei AS STRING = datenOrdner + "/entwurf.md"
+DIM ruheMs AS INTEGER = INT(VAL(ENV_GET$("RAUCHZEICHEN_RUHE_MS", "2000")))
+einstLaden(datenOrdner + "/einstellungen.ini")
+
+' --- Zustand der Ansicht -------------------------------------------------
+DIM thema AS STRING = einstText$("ansicht.thema", "papier")
+IF NOT themaGueltig(thema) THEN thema = "papier"
+DIM schrift AS STRING = einstText$("ansicht.schrift", "serif")
+IF NOT schriftGueltig(schrift) THEN schrift = "serif"
+DIM groesse AS INTEGER = CLAMP(einstZahl("ansicht.groesse", GROESSE_VORGABE), GROESSE_MIN, GROESSE_MAX)
+DIM umbruch AS BOOLEAN = einstJa("ansicht.umbruch", TRUE)
+DIM spalte AS BOOLEAN = einstJa("ansicht.spalte", TRUE)
+DIM autoSichern AS BOOLEAN = einstJa("datei.automatisch", TRUE)
+
+' --- Zustand des Dokuments ------------------------------------------------
+DIM pfad AS STRING = ""             ' "" = unbenannt
+DIM letzterText AS STRING = ""      ' der Text beim letzten Takt
+DIM geaendert AS BOOLEAN = FALSE    ' anders als in der Datei (unbenannt: nicht leer)
+DIM offen AS BOOLEAN = FALSE        ' noch nirgends gesichert (Datei oder Entwurf)
+DIM zuletztGetippt AS INTEGER = 0
+DIM klassen AS ARRAY OF STRING = [] ' was am Fenster haengt
+DIM randJetzt AS INTEGER = -1
+DIM beendet AS BOOLEAN = FALSE      ' Fenster zu: ein spaeter Takt fasst nichts mehr an
+
+' --- GTK finden ----------------------------------------------------------
+' Zuerst, was GTK_INIT selbst findet (neben dem Modul, DHRT_GTK_PATH, Suchweg),
+' unter Windows dann Programme, die GTK 3 mitbringen.
+FUNCTION gtkStarten() AS BOOLEAN
+    DIM orte AS ARRAY OF STRING = ["", "C:/Program Files/Inkscape/bin", "C:/Program Files/GIMP 3/bin", "C:/Program Files/GIMP 2/bin", "C:/msys64/ucrt64/bin", "C:/msys64/mingw64/bin"]
+    DIM fehler AS STRING = ""
+    DIM ort AS STRING
+    FOR EACH ort IN orte
+        IF ort = "" OR DIR_EXISTS(ort) THEN
+            TRY
+                IF GTK_INIT(ort) THEN RETURN TRUE
+                PRINT "GTK ist da, findet aber keinen Bildschirm."
+                RETURN FALSE
+            CATCH e
+                IF fehler = "" THEN fehler = e
+            END TRY
+        END IF
+    NEXT
+    PRINT fehler
+    RETURN FALSE
+END FUNCTION
+
+' Dialoge und Menues folgen dem Thema von GTK -- das waehlt sich beim Start
+IF thema = "nacht" AND ENV_GET$("GTK_THEME", "") = "" THEN ENV_SET("GTK_THEME", "Adwaita:dark")
+IF NOT gtkStarten() THEN END
+GTK_CSS(stilCss$())
+
+' --- Hauptfenster ----------------------------------------------------------
+DIM fenster AS GTKWIDGET = GTK_WINDOW(PROGRAMM, einstZahl("fenster.breite", 960), einstZahl("fenster.hoehe", 720))
+GTK_SET_PROPERTY(fenster, "border-width", 0)
+DIM saeule AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD(fenster, saeule)
+
+DIM leiste AS GTKWIDGET = GTK_MENUBAR()
+DIM mDatei AS GTKWIDGET = GTK_MENU(leiste, "_Datei")
+GTK_MENU_ITEM(mDatei, "_Neu", "neu", "<Control>n")
+GTK_MENU_ITEM(mDatei, "Ö_ffnen …", "oeffnen", "<Control>o")
+GTK_MENU_ITEM(mDatei, "-")
+GTK_MENU_ITEM(mDatei, "_Speichern", "speichern", "<Control>s")
+GTK_MENU_ITEM(mDatei, "Speichern _unter …", "speichern_unter", "<Control><Shift>s")
+DIM pAuto AS GTKWIDGET = GTK_MENU_ITEM(mDatei, "Automatisch sichern", "automatisch")
+GTK_MENU_ITEM(mDatei, "-")
+GTK_MENU_ITEM(mDatei, "_Beenden", "beenden", "<Control>q")
+
+DIM mAnsicht AS GTKWIDGET = GTK_MENU(leiste, "_Ansicht")
+GTK_MENU_ITEM(mAnsicht, "Schrift _größer", "groesser", "<Control>plus")
+GTK_MENU_ITEM(mAnsicht, "Schrift _kleiner", "kleiner", "<Control>minus")
+GTK_MENU_ITEM(mAnsicht, "_Normale Größe", "normal", "<Control>0")
+GTK_MENU_ITEM(mAnsicht, "-")
+DIM pSerif AS GTKWIDGET = GTK_MENU_ITEM(mAnsicht, "Buchschrift", "serif")
+DIM pSans AS GTKWIDGET = GTK_MENU_ITEM(mAnsicht, "Schrift ohne Serifen", "sans")
+DIM pMono AS GTKWIDGET = GTK_MENU_ITEM(mAnsicht, "Schreibmaschine", "mono")
+GTK_MENU_ITEM(mAnsicht, "-")
+DIM pUmbruch AS GTKWIDGET = GTK_MENU_ITEM(mAnsicht, "Zeilen umbrechen", "umbruch")
+DIM pSpalte AS GTKWIDGET = GTK_MENU_ITEM(mAnsicht, "Schreibspalte in der Mitte", "spalte")
+GTK_MENU_ITEM(mAnsicht, "-")
+DIM pThema AS GTKWIDGET = GTK_MENU_ITEM(mAnsicht, "Nacht", "thema", "<Control><Shift>n")
+
+DIM mHilfe AS GTKWIDGET = GTK_MENU(leiste, "_Hilfe")
+GTK_MENU_ITEM(mHilfe, "_Über Rauchzeichen", "ueber")
+GTK_ADD(saeule, leiste)
+
+DIM roll AS GTKWIDGET = GTK_SCROLLED()
+DIM blatt AS GTKWIDGET = GTK_TEXTAREA()
+GTK_SET_PROPERTY(blatt, "top-margin", 36)
+GTK_SET_PROPERTY(blatt, "bottom-margin", 120)
+GTK_SET_PROPERTY(blatt, "pixels-below-lines", 8)
+GTK_SET_PROPERTY(blatt, "pixels-inside-wrap", 3)
+GTK_ADD(roll, blatt)
+GTK_ADD(saeule, roll, expand: TRUE)
+
+DIM fuss AS GTKWIDGET = GTK_BOX(FALSE, 0)
+GTK_ADD_CLASS(fuss, "statusleiste")
+DIM statusLinks AS GTKWIDGET = GTK_LABEL("")
+GTK_SET_PROPERTY(statusLinks, "xalign", 0.0)
+DIM statusRechts AS GTKWIDGET = GTK_LABEL("")
+GTK_SET_PROPERTY(statusRechts, "xalign", 1.0)
+GTK_ADD(fuss, statusLinks, expand: TRUE)
+GTK_ADD(fuss, statusRechts)
+GTK_ADD(saeule, fuss)
+
+GTK_CONNECT(fenster, "delete-event", "schliessen")
+
+' --- Anzeige -------------------------------------------------------------
+SUB melden(t AS STRING)
+    GTK_SET_TEXT(statusLinks, t)
+END SUB
+
+FUNCTION uhrzeit$() AS STRING
+    RETURN LEFT$(TIME$(), 5)
+END FUNCTION
+
+FUNCTION dokumentName$() AS STRING
+    IF pfad = "" THEN RETURN "Unbenannt"
+    RETURN BASENAME(pfad)
+END FUNCTION
+
+SUB titelAktualisieren()
+    GTK_SET_TEXT(fenster, IIF(geaendert, "• ", "") + dokumentName$() + " – " + PROGRAMM)
+END SUB
+
+SUB zaehlerAktualisieren()
+    GTK_SET_TEXT(statusRechts, zaehlerzeile$(letzterText))
+END SUB
+
+' Ein Menuepunkt zum Umschalten zeigt seinen Zustand mit einem Haken
+SUB haken(punkt AS GTKWIDGET, text AS STRING, an AS BOOLEAN)
+    GTK_SET_TEXT(punkt, IIF(an, "✓  ", "     ") + text)
+END SUB
+
+SUB ansichtAnwenden()
+    DIM k AS STRING
+    FOR EACH k IN klassen
+        GTK_REMOVE_CLASS(fenster, k)
+    NEXT
+    klassen = [thema, "schrift-" + schrift, "g" + STR$(groesse)]
+    FOR EACH k IN klassen
+        GTK_ADD_CLASS(fenster, k)
+    NEXT
+    GTK_SET_PROPERTY(blatt, "wrap-mode", IIF(umbruch, "word-char", "none"))
+    haken(pSerif, "Buchschrift", schrift = "serif")
+    haken(pSans, "Schrift ohne Serifen", schrift = "sans")
+    haken(pMono, "Schreibmaschine", schrift = "mono")
+    haken(pUmbruch, "Zeilen umbrechen", umbruch)
+    haken(pSpalte, "Schreibspalte in der Mitte", spalte)
+    haken(pThema, "Nacht", thema = "nacht")
+    haken(pAuto, "Automatisch sichern", autoSichern)
+    randJetzt = -1
+    spalteAnpassen()
+END SUB
+
+' Die Schreibspalte steht in der Mitte, egal wie breit das Fenster ist
+SUB spalteAnpassen()
+    DIM b AS INTEGER = GTK_GET_WIDTH(roll)
+    IF b <= 1 THEN RETURN
+    DIM r AS INTEGER = spaltenRand(b, groesse, spalte)
+    IF r = randJetzt THEN RETURN
+    randJetzt = r
+    GTK_SET_PROPERTY(blatt, "left-margin", r)
+    GTK_SET_PROPERTY(blatt, "right-margin", r)
+END SUB
+
+' --- Dokument --------------------------------------------------------------
+' Holt den Text und merkt Aenderungen -- jeder Takt und vor jedem Sichern.
+' (Der Textbereich des Moduls meldet "changed" nicht; daher der Vergleich.)
+SUB textHolen()
+    DIM t AS STRING = GTK_GET_TEXT$(blatt)
+    IF t = letzterText THEN RETURN
+    letzterText = t
+    offen = TRUE
+    zuletztGetippt = MILLIS()
+    IF pfad = "" THEN
+        geaendert = (t <> "")
+    ELSE
+        geaendert = TRUE
+    END IF
+    zaehlerAktualisieren()
+    titelAktualisieren()
+END SUB
+
+SUB textSetzen(t AS STRING)
+    GTK_SET_TEXT(blatt, t)
+    letzterText = GTK_GET_TEXT$(blatt)
+    geaendert = FALSE
+    offen = FALSE
+    zaehlerAktualisieren()
+    titelAktualisieren()
+END SUB
+
+SUB entwurfWeg()
+    IF FILE_EXISTS(entwurfDatei) THEN FILE_DELETE(entwurfDatei)
+END SUB
+
+SUB entwurfSichern()
+    IF letzterText = "" THEN
+        entwurfWeg()
+    ELSE
+        sicherSchreiben(entwurfDatei, letzterText)
+    END IF
+END SUB
+
+FUNCTION speichernNach(ziel AS STRING, automatisch AS BOOLEAN) AS BOOLEAN
+    textHolen()
+    TRY
+        sicherSchreiben(ziel, letzterText)
+    CATCH e
+        GTK_MESSAGE$(fenster, "„" + BASENAME(ziel) + "“ ließ sich nicht speichern:" + CHR$(10) + e, "error")
+        RETURN FALSE
+    END TRY
+    IF pfad = "" THEN entwurfWeg()
+    pfad = ziel
+    einstSetzen("datei.zuletzt", pfad)
+    geaendert = FALSE
+    offen = FALSE
+    melden(IIF(automatisch, "Automatisch gesichert ", "Gespeichert ") + uhrzeit$())
+    titelAktualisieren()
+    RETURN TRUE
+END FUNCTION
+
+FUNCTION speichernUnter() AS BOOLEAN
+    textHolen()
+    DIM vorschlag AS STRING = IIF(pfad = "", namensvorschlag$(letzterText), BASENAME(pfad))
+    DIM ziel AS STRING = GTK_FILE_SAVE$(fenster, "Speichern unter", vorschlag, FILTER)
+    IF ziel = "" THEN RETURN FALSE
+    RETURN speichernNach(mitEndung$(ziel), FALSE)
+END FUNCTION
+
+FUNCTION speichern() AS BOOLEAN
+    IF pfad = "" THEN RETURN speichernUnter()
+    RETURN speichernNach(pfad, FALSE)
+END FUNCTION
+
+FUNCTION ladenAus(p AS STRING) AS BOOLEAN
+    DIM inhalt AS STRING = ""
+    TRY
+        inhalt = READALL(p)
+    CATCH e
+        GTK_MESSAGE$(fenster, "„" + BASENAME(p) + "“ ließ sich nicht öffnen:" + CHR$(10) + e, "error")
+        RETURN FALSE
+    END TRY
+    pfad = p
+    einstSetzen("datei.zuletzt", pfad)
+    textSetzen(inhalt)
+    melden("Geöffnet " + uhrzeit$())
+    RETURN TRUE
+END FUNCTION
+
+' Vor Neu und Oeffnen: darf das Dokument weichen? Mit einer Datei und
+' automatischem Sichern wird still gesichert, sonst gefragt.
+FUNCTION dokumentVerlassen() AS BOOLEAN
+    textHolen()
+    IF NOT geaendert THEN RETURN TRUE
+    IF pfad <> "" AND autoSichern THEN RETURN speichernNach(pfad, TRUE)
+    DIM frage AS STRING
+    IF pfad = "" THEN
+        frage = "Der Text ist noch nicht gespeichert. Jetzt speichern?"
+    ELSE
+        frage = "Änderungen an „" + BASENAME(pfad) + "“ speichern?"
+    END IF
+    SELECT CASE GTK_MESSAGE$(fenster, frage, "question")
+        CASE "yes"
+            RETURN speichern()
+        CASE "no"
+            IF pfad = "" THEN entwurfWeg()
+            RETURN TRUE
+    END SELECT
+    RETURN FALSE                     ' Dialog geschlossen: nichts tun
+END FUNCTION
+
+' Beim Beenden: ein unbenannter Text bleibt als Entwurf fuer den naechsten Start
+FUNCTION beendenErlaubt() AS BOOLEAN
+    textHolen()
+    IF pfad = "" THEN
+        entwurfSichern()
+        RETURN TRUE
+    END IF
+    RETURN dokumentVerlassen()
+END FUNCTION
+
+SUB automatischSichern()
+    offen = FALSE
+    IF pfad = "" THEN
+        entwurfSichern()
+        IF letzterText <> "" THEN melden("Entwurf gesichert " + uhrzeit$())
+    ELSEIF autoSichern THEN
+        speichernNach(pfad, TRUE)
+    END IF
+END SUB
+
+SUB beenden()
+    einstSetzen("ansicht.thema", thema)
+    einstSetzen("ansicht.schrift", schrift)
+    einstSetzen("ansicht.groesse", STR$(groesse))
+    einstSetzenJa("ansicht.umbruch", umbruch)
+    einstSetzenJa("ansicht.spalte", spalte)
+    einstSetzenJa("datei.automatisch", autoSichern)
+    einstSetzen("fenster.breite", STR$(GTK_GET_WIDTH(fenster)))
+    einstSetzen("fenster.hoehe", STR$(GTK_GET_HEIGHT(fenster)))
+    einstSetzen("datei.zuletzt", pfad)
+    TRY
+        einstSpeichern()
+    CATCH e
+        PRINT "Einstellungen nicht gespeichert: "; e
+    END TRY
+    beendet = TRUE
+    GTK_FREE(fenster)                ' das letzte Fenster beendet GTK_MAIN
+END SUB
+
+' --- Signale ---------------------------------------------------------------
+FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
+    SELECT CASE tag
+        CASE "takt"
+            IF beendet THEN RETURN FALSE
+            textHolen()
+            IF offen AND MILLIS() - zuletztGetippt >= ruheMs THEN automatischSichern()
+            spalteAnpassen()
+            GTK_TIMEOUT(TAKT_MS, "takt")
+        CASE "neu"
+            IF dokumentVerlassen() THEN
+                pfad = ""
+                textSetzen("")
+                melden("Neues Blatt")
+            END IF
+        CASE "oeffnen"
+            DIM wahl AS STRING = GTK_FILE_OPEN$(fenster, "Text öffnen", FILTER)
+            IF wahl <> "" THEN
+                IF dokumentVerlassen() THEN ladenAus(wahl)
+            END IF
+        CASE "speichern"
+            speichern()
+        CASE "speichern_unter"
+            speichernUnter()
+        CASE "automatisch"
+            autoSichern = NOT autoSichern
+            ansichtAnwenden()
+        CASE "groesser"
+            groesse = MIN(groesse + 1, GROESSE_MAX)
+            ansichtAnwenden()
+        CASE "kleiner"
+            groesse = MAX(groesse - 1, GROESSE_MIN)
+            ansichtAnwenden()
+        CASE "normal"
+            groesse = GROESSE_VORGABE
+            ansichtAnwenden()
+        CASE "serif", "sans", "mono"
+            schrift = tag
+            ansichtAnwenden()
+        CASE "umbruch"
+            umbruch = NOT umbruch
+            ansichtAnwenden()
+        CASE "spalte"
+            spalte = NOT spalte
+            ansichtAnwenden()
+        CASE "thema"
+            thema = IIF(thema = "nacht", "papier", "nacht")
+            ansichtAnwenden()
+        CASE "ueber"
+            GTK_MESSAGE$(fenster, PROGRAMM + " " + FASSUNG + CHR$(10) + "Ein Schreibprogramm in Drachenhauch mit GTK " + GTK_VERSION$() + "." + CHR$(10) + CHR$(10) + "Daten und Einstellungen: " + datenOrdner, "info")
+        CASE "schliessen", "beenden"
+            IF beendenErlaubt() THEN
+                beenden()
+            ELSE
+                RETURN TRUE              ' Fenster bleibt offen
+            END IF
+        CASE "probe"
+            probeSchritt()
+    END SELECT
+    RETURN FALSE
+END FUNCTION
+
+' --- Start -----------------------------------------------------------------
+ansichtAnwenden()
+GTK_SHOW(fenster)
+
+IF startDatei <> "" THEN
+    IF FILE_EXISTS(startDatei) THEN
+        ladenAus(startDatei)
+    ELSE
+        ' eine neue Datei unter diesem Namen
+        pfad = startDatei
+        textSetzen("")
+        melden("Neue Datei")
+    END IF
+ELSEIF FILE_EXISTS(entwurfDatei) THEN
+    textSetzen(READALL(entwurfDatei))
+    geaendert = (letzterText <> "")
+    titelAktualisieren()
+    melden("Entwurf vom letzten Mal")
+ELSEIF einstText$("datei.zuletzt", "") <> "" AND FILE_EXISTS(einstText$("datei.zuletzt", "")) THEN
+    ladenAus(einstText$("datei.zuletzt", ""))
+ELSE
+    textSetzen("")
+    melden("Bereit")
+END IF
+
+' --- Probe: bedient sich selbst, ohne Dialoge ------------------------------
+DIM schritt AS INTEGER = 0
+DIM probeDatei AS STRING = datenOrdner + "/geschichte.md"
+
+SUB probeZeigen(was AS STRING)
+    PRINT was; ": "; GTK_GET_TEXT$(fenster); " | "; GTK_GET_TEXT$(statusRechts); " | "; REGEX_REPLACE(GTK_GET_TEXT$(statusLinks), "\d\d:\d\d", "hh:mm")
+END SUB
+
+SUB probeSchritt()
+    IF probeNeustart THEN
+        ' zweiter Start: was kommt wieder?
+        probeZeigen("Neustart")
+        PRINT "Text: "; letzterText
+        beiSignal("beenden", "activate")
+        RETURN
+    END IF
+    schritt = schritt + 1
+    DIM warten AS INTEGER = ruheMs + 4 * TAKT_MS
+    SELECT CASE schritt
+        CASE 1
+            probeZeigen("Start")
+            GTK_SET_TEXT(blatt, !"# Rauchzeichen\nEs war einmal ein kleiner Drache. Er hauchte Zeichen in den Himmel.")
+        CASE 2
+            probeZeigen("Getippt")
+            PRINT "Entwurf: "; FILE_EXISTS(entwurfDatei)
+            IF FILE_EXISTS(entwurfDatei) THEN PRINT "Entwurf gleich dem Text: "; READALL(entwurfDatei) = letzterText
+            PRINT "Vorschlag: "; namensvorschlag$(letzterText)
+            speichernNach(probeDatei, FALSE)
+            probeZeigen("Gespeichert")
+            PRINT "Entwurf danach: "; FILE_EXISTS(entwurfDatei)
+            GTK_SET_TEXT(blatt, letzterText + " Ende.")
+        CASE 3
+            probeZeigen("Weiter getippt")
+            PRINT "Datei endet auf Ende.: "; RIGHT$(READALL(probeDatei), 5) = "Ende."
+            beiSignal("groesser", "activate")
+            beiSignal("mono", "activate")
+            beiSignal("thema", "activate")
+            beiSignal("umbruch", "activate")
+            PRINT "Umbruch: "; GTK_GET_PROPERTY$(blatt, "wrap-mode"); ", Haken: "; GTK_GET_TEXT$(pThema); " / "; GTK_GET_TEXT$(pMono); " / "; GTK_GET_TEXT$(pSerif)
+            beiSignal("spalte", "activate")
+            PRINT "Rand ohne Spalte: "; GTK_GET_PROPERTY_INT(blatt, "left-margin")
+            beiSignal("spalte", "activate")
+            PRINT "Rand mit Spalte: "; GTK_GET_PROPERTY_INT(blatt, "left-margin") = spaltenRand(GTK_GET_WIDTH(roll), groesse, TRUE)
+            beiSignal("neu", "activate")
+            probeZeigen("Neu")
+            GTK_SET_TEXT(blatt, "Ein Gedanke für später")
+        CASE 4
+            probeZeigen("Unbenannt")
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(warten, "probe")
+END SUB
+
+GTK_TIMEOUT(TAKT_MS, "takt")
+IF probe THEN GTK_TIMEOUT(TAKT_MS * 2, "probe")
+GTK_MAIN(beiSignal)
+IF probe THEN PRINT "Ende."

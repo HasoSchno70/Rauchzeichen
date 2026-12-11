@@ -1,0 +1,60 @@
+' Rauchzeichen -- das Aussehen
+'
+' Die ganze CSS wird beim Start einmal geladen. Thema, Schrift und Groesse
+' sind Klassen am Fenster ("nacht", "schrift-mono", "g14"); Umschalten heisst
+' Klassen tauschen, nicht neue CSS stapeln.
+
+CONST GROESSE_MIN = 9
+CONST GROESSE_MAX = 36
+CONST GROESSE_VORGABE = 13
+
+FUNCTION themaCss$(thema AS STRING, grund AS STRING, blatt AS STRING, schrift AS STRING, leise AS STRING, leiste AS STRING, hover AS STRING, auswahl AS STRING, marke AS STRING) AS STRING
+    DIM k AS STRING = "window." + thema
+    DIM c AS STRING = ""
+    c = c + k + " { background-color: " + grund + "; }" + CHR$(10)
+    c = c + k + " textview, " + k + " textview text { background-color: " + blatt + "; color: " + schrift + "; caret-color: " + marke + "; }" + CHR$(10)
+    c = c + k + " textview text selection { background-color: " + auswahl + "; color: " + schrift + "; }" + CHR$(10)
+    c = c + k + " menubar { background-color: " + leiste + "; background-image: none; border-bottom: 1px solid " + grund + "; box-shadow: none; }" + CHR$(10)
+    c = c + k + " menubar > menuitem { color: " + leise + "; }" + CHR$(10)
+    c = c + k + " menubar > menuitem:hover { background-color: " + hover + "; color: " + schrift + "; box-shadow: none; }" + CHR$(10)
+    c = c + k + " .statusleiste { background-color: " + leiste + "; border-top: 1px solid " + grund + "; }" + CHR$(10)
+    c = c + k + " .statusleiste label { color: " + leise + "; }" + CHR$(10)
+    c = c + k + " scrolledwindow, " + k + " scrollbar { background-color: " + blatt + "; border: none; }" + CHR$(10)
+    c = c + k + " scrollbar slider { background-color: " + hover + "; border: none; min-width: 6px; }" + CHR$(10)
+    RETURN c
+END FUNCTION
+
+FUNCTION stilCss$() AS STRING
+    DIM c AS STRING = ""
+    ' Papier: warmes Weiss, dunkle Tinte; Nacht: Rauchgrau, die Marke gluehend
+    c = c + themaCss$("papier", "#e6e0d4", "#fbf8f1", "#2d2a26", "#6f685d", "#efe9de", "#ddd4c4", "#ecd3ae", "#b3541e")
+    c = c + themaCss$("nacht", "#141517", "#222326", "#dcd7ce", "#8c867c", "#1a1b1e", "#3a3733", "#5b4632", "#f0a050")
+    c = c + ".statusleiste label { font-size: 9pt; padding: 3px 12px; }" + CHR$(10)
+    c = c + ".schrift-serif textview { font-family: Georgia, " + CHR$(34) + "Noto Serif" + CHR$(34) + ", " + CHR$(34) + "DejaVu Serif" + CHR$(34) + ", serif; }" + CHR$(10)
+    c = c + ".schrift-sans textview { font-family: " + CHR$(34) + "Segoe UI" + CHR$(34) + ", " + CHR$(34) + "Noto Sans" + CHR$(34) + ", Cantarell, sans-serif; }" + CHR$(10)
+    c = c + ".schrift-mono textview { font-family: " + CHR$(34) + "Cascadia Mono" + CHR$(34) + ", Consolas, " + CHR$(34) + "DejaVu Sans Mono" + CHR$(34) + ", monospace; }" + CHR$(10)
+    DIM g AS INTEGER
+    FOR g = GROESSE_MIN TO GROESSE_MAX
+        c = c + ".g" + STR$(g) + " textview { font-size: " + STR$(g) + "pt; }" + CHR$(10)
+    NEXT
+    RETURN c
+END FUNCTION
+
+FUNCTION schriftGueltig(s AS STRING) AS BOOLEAN
+    RETURN s = "serif" OR s = "sans" OR s = "mono"
+END FUNCTION
+
+FUNCTION themaGueltig(t AS STRING) AS BOOLEAN
+    RETURN t = "papier" OR t = "nacht"
+END FUNCTION
+
+' Breite der Schreibspalte in Bildpunkten: etwa 70 Zeichen bei dieser Groesse
+FUNCTION spaltenBreite(groesse AS INTEGER) AS INTEGER
+    RETURN groesse * 46
+END FUNCTION
+
+' Rand links und rechts, damit die Spalte in der Mitte steht
+FUNCTION spaltenRand(flaeche AS INTEGER, groesse AS INTEGER, begrenzt AS BOOLEAN) AS INTEGER
+    IF NOT begrenzt THEN RETURN 28
+    RETURN MAX(28, (flaeche - spaltenBreite(groesse)) \ 2)
+END FUNCTION

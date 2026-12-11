@@ -1,0 +1,136 @@
+' Rauchzeichen als ganzes Programm mit GTK 3: es bedient sich selbst
+' (--probe) und schreibt, was Fenstertitel, Statuszeile und Menue zeigen.
+' Der Neustart (--probe-neustart) zeigt, womit es wieder anfaengt.
+' Braucht GTK 3 (siehe README); Einstellungen und Entwurf liegen im Fallordner.
+' Mit --- nochmal oder --- nachher gelten die Erwartungen dem letzten Lauf.
+
+=== schreiben sichern umschalten neu
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe
+--- erwartet
+Start: Unbenannt – Rauchzeichen | 0 Wörter · 0 Zeichen | Bereit
+Getippt: • Unbenannt – Rauchzeichen | 13 Wörter · 81 Zeichen · ca. 1 Min. Lesezeit | Entwurf gesichert hh:mm
+Entwurf: TRUE
+Entwurf gleich dem Text: TRUE
+Vorschlag: Rauchzeichen.md
+Gespeichert: geschichte.md – Rauchzeichen | 13 Wörter · 81 Zeichen · ca. 1 Min. Lesezeit | Gespeichert hh:mm
+Entwurf danach: FALSE
+Weiter getippt: geschichte.md – Rauchzeichen | 14 Wörter · 87 Zeichen · ca. 1 Min. Lesezeit | Automatisch gesichert hh:mm
+Datei endet auf Ende.: TRUE
+Umbruch: none, Haken: ✓  Nacht / ✓  Schreibmaschine /      Buchschrift
+Rand ohne Spalte: 28
+Rand mit Spalte: TRUE
+Neu: Unbenannt – Rauchzeichen | 0 Wörter · 0 Zeichen | Neues Blatt
+Unbenannt: • Unbenannt – Rauchzeichen | 4 Wörter · 22 Zeichen · ca. 1 Min. Lesezeit | Entwurf gesichert hh:mm
+Ende.
+
+=== der unbenannte entwurf ueberlebt den neustart
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe
+--- nochmal
+--probe-neustart
+--- erwartet
+Neustart: • Unbenannt – Rauchzeichen | 4 Wörter · 22 Zeichen · ca. 1 Min. Lesezeit | Entwurf vom letzten Mal
+Text: Ein Gedanke für später
+Ende.
+
+=== datei und einstellungen nach dem lauf
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe
+--- nachher
+IMPORT "regex"
+PRINT READALL("daten/geschichte.md")
+PRINT "---"
+DIM e AS STRING = READALL("daten/einstellungen.ini")
+PRINT REGEX_REPLACE(REGEX_REPLACE(e, "breite=\d+", "breite=n"), "hoehe=\d+", "hoehe=n")
+--- erwartet
+# Rauchzeichen
+Es war einmal ein kleiner Drache. Er hauchte Zeichen in den Himmel. Ende.
+---
+[datei]
+zuletzt=
+automatisch=ja
+
+[ansicht]
+thema=nacht
+schrift=mono
+groesse=14
+umbruch=nein
+spalte=ja
+
+[fenster]
+breite=n
+hoehe=n
+
+=== eine datei als argument
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei brief.md
+Liebe Leserin,
+dies ist ein kurzer Brief.
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+--- argumente
+--probe-neustart
+{fall}/brief.md
+--- erwartet
+Neustart: brief.md – Rauchzeichen | 7 Wörter · 40 Zeichen · ca. 1 Min. Lesezeit | Geöffnet hh:mm
+Text: Liebe Leserin,
+dies ist ein kurzer Brief.
+Ende.
+
+=== ohne argument kommt die zuletzt offene datei
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei kapitel.md
+Kapitel eins
+--- datei daten/einstellungen.ini
+[datei]
+zuletzt={fall}/kapitel.md
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+--- argumente
+--probe-neustart
+--- enthaelt
+Neustart: kapitel.md – Rauchzeichen | 2 Wörter · 12 Zeichen · ca. 1 Min. Lesezeit | Geöffnet hh:mm
+Text: Kapitel eins
+
+=== unsinnige einstellungen werden zurechtgerueckt
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei daten/einstellungen.ini
+[ansicht]
+thema=lila
+groesse=99
+schrift=gibtesnicht
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+--- argumente
+--probe-neustart
+--- nachher
+PRINT READALL("daten/einstellungen.ini")
+--- enthaelt
+thema=papier
+groesse=36
+schrift=serif

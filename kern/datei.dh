@@ -1,0 +1,15 @@
+' Rauchzeichen -- Dateien sicher schreiben
+
+' Erst neben das Ziel schreiben, dann umbenennen: bricht das Schreiben ab
+' (voller Datentraeger, Absturz), bleibt die alte Fassung ganz.
+SUB sicherSchreiben(pfad AS STRING, inhalt AS STRING)
+    DIM zwischen AS STRING = pfad + ".rauchzeichen-tmp"
+    WRITEALL(zwischen, inhalt)
+    FILE_RENAME(zwischen, pfad)
+END SUB
+
+' "geschichte" -> "geschichte.md"; ein Name mit Endung bleibt
+FUNCTION mitEndung$(pfad AS STRING) AS STRING
+    IF INSTR(BASENAME(pfad), ".") >= 0 THEN RETURN pfad
+    RETURN pfad + ".md"
+END FUNCTION

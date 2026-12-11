@@ -1,0 +1,84 @@
+' Rauchzeichen -- Zaehlen und Benennen, ohne Oberflaeche (pruefbar ohne GTK)
+
+IMPORT "regex"
+
+' Ein Wort: Buchstaben oder Ziffern, innen auch Apostroph und Bindestrich
+' ("ist's", "E-Mail" = ein Wort; ein Gedankenstrich allein ist keins).
+CONST WORT_MUSTER = "[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*"
+
+' Woerter je Minute beim stillen Lesen
+CONST LESETEMPO = 200
+
+FUNCTION woerter(t AS STRING) AS INTEGER
+    IF TRIM$(t) = "" THEN RETURN 0
+    RETURN LEN(REGEX_FIND_ALL(t, WORT_MUSTER))
+END FUNCTION
+
+' Zeichen samt Leerzeichen, ohne Zeilenenden
+FUNCTION zeichen(t AS STRING) AS INTEGER
+    RETURN LEN(REPLACE$(REPLACE$(t, CHR$(13), ""), CHR$(10), ""))
+END FUNCTION
+
+' 1234567 -> "1.234.567"
+FUNCTION tausender$(n AS INTEGER) AS STRING
+    DIM s AS STRING = STR$(ABS(n))
+    DIM aus AS STRING = ""
+    WHILE LEN(s) > 3
+        aus = "." + RIGHT$(s, 3) + aus
+        s = LEFT$(s, LEN(s) - 3)
+    WEND
+    IF n < 0 THEN s = "-" + s
+    RETURN s + aus
+END FUNCTION
+
+FUNCTION lesezeit$(w AS INTEGER) AS STRING
+    IF w = 0 THEN RETURN ""
+    DIM m AS INTEGER = (w + LESETEMPO - 1) \ LESETEMPO
+    IF m < 60 THEN RETURN "ca. " + STR$(m) + " Min. Lesezeit"
+    DIM rest AS INTEGER = m MOD 60
+    IF rest = 0 THEN RETURN "ca. " + STR$(m \ 60) + " Std. Lesezeit"
+    RETURN "ca. " + STR$(m \ 60) + " Std. " + STR$(rest) + " Min. Lesezeit"
+END FUNCTION
+
+' Die rechte Haelfte der Statuszeile
+FUNCTION zaehlerzeile$(t AS STRING) AS STRING
+    DIM w AS INTEGER = woerter(t)
+    DIM z AS INTEGER = zeichen(t)
+    DIM aus AS STRING = tausender$(w) + IIF(w = 1, " Wort", " Wörter")
+    aus = aus + " · " + tausender$(z) + " Zeichen"
+    IF w > 0 THEN aus = aus + " · " + lesezeit$(w)
+    RETURN aus
+END FUNCTION
+
+' Dateiname fuer "Speichern unter" aus der ersten Zeile mit Text:
+' "# Der Drache im Nebel" -> "Der Drache im Nebel.md"
+FUNCTION namensvorschlag$(t AS STRING) AS STRING
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(REPLACE$(t, CHR$(13), ""), CHR$(10))
+    DIM z AS STRING
+    FOR EACH z IN zeilen
+        ' Markdown-Zeichen vorn weg, Verbotenes in Dateinamen ersetzen
+        DIM name AS STRING = TRIM$(REGEX_REPLACE(z, "^[#>*\-\s]+", ""))
+        name = TRIM$(REGEX_REPLACE(name, "[\\/:*?" + CHR$(34) + "<>|]+", " "))
+        name = REGEX_REPLACE(name, "\s+", " ")
+        IF woerter(name) > 0 THEN
+            IF LEN(name) > 40 THEN
+                ' nicht mitten im Wort abschneiden: das 41. Zeichen zeigt,
+                ' ob das 40. ein Wort beendet
+                name = LEFT$(name, 41)
+                DIM luecke AS INTEGER = INSTRREV(name, " ")
+                IF luecke > 15 THEN
+                    name = LEFT$(name, luecke)
+                ELSE
+                    name = LEFT$(name, 40)
+                END IF
+                name = TRIM$(name)
+            END IF
+            ' kein Punkt am Ende ("Es war einmal." -> "Es war einmal")
+            WHILE RIGHT$(name, 1) = "." OR RIGHT$(name, 1) = " "
+                name = LEFT$(name, LEN(name) - 1)
+            WEND
+            RETURN name + ".md"
+        END IF
+    NEXT
+    RETURN "Unbenannt.md"
+END FUNCTION

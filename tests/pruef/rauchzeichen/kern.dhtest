@@ -1,0 +1,171 @@
+' Der Kern von Rauchzeichen ohne Oberflaeche: zaehlen, benennen, sicher
+' schreiben, Einstellungen, Schreibspalte. Jeder Fall bindet ihn ueber die
+' Beilage rz.dh ein (nur Beilagen kennen {sammlung}).
+'
+'   dhrt test tests/pruef
+
+=== woerter zaehlen
+IMPORT "rz.dh"
+PRINT woerter("")
+PRINT woerter(!"  \n\t ")
+PRINT woerter("Hallo Welt")
+' Apostroph und Bindestrich im Wort, Gedankenstrich und Zeichen allein nicht
+PRINT woerter("Er sagt's – per E-Mail & mit 3 Äpfeln.")
+PRINT woerter(!"Zeile eins\r\nZeile zwei\n\nZeile drei")
+PRINT woerter("„Wörter“, «Guillemets» und (Klammern)!")
+--- datei rz.dh
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/einstellungen.dh"
+IMPORT "{sammlung}/../../../ansicht/stil.dh"
+--- erwartet
+0
+0
+2
+7
+6
+4
+
+=== zeichen ohne zeilenenden
+IMPORT "rz.dh"
+PRINT zeichen("")
+PRINT zeichen("Drache")
+PRINT zeichen(!"ab\r\ncd\ne")
+PRINT zeichen("Grüße, Æsir")
+--- datei rz.dh
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/einstellungen.dh"
+IMPORT "{sammlung}/../../../ansicht/stil.dh"
+--- erwartet
+0
+6
+5
+11
+
+=== tausender und lesezeit
+IMPORT "rz.dh"
+PRINT tausender$(0); " "; tausender$(999); " "; tausender$(1000); " "; tausender$(1234567); " "; tausender$(-45678)
+PRINT "["; lesezeit$(0); "]"
+PRINT lesezeit$(1)
+PRINT lesezeit$(200)
+PRINT lesezeit$(201)
+PRINT lesezeit$(12000)
+PRINT lesezeit$(12345)
+--- datei rz.dh
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/einstellungen.dh"
+IMPORT "{sammlung}/../../../ansicht/stil.dh"
+--- erwartet
+0 999 1.000 1.234.567 -45.678
+[]
+ca. 1 Min. Lesezeit
+ca. 1 Min. Lesezeit
+ca. 2 Min. Lesezeit
+ca. 1 Std. Lesezeit
+ca. 1 Std. 2 Min. Lesezeit
+
+=== zaehlerzeile
+IMPORT "rz.dh"
+PRINT zaehlerzeile$("")
+PRINT zaehlerzeile$("Drache")
+PRINT zaehlerzeile$(REPEAT$("Wort ", 1500))
+--- datei rz.dh
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/einstellungen.dh"
+IMPORT "{sammlung}/../../../ansicht/stil.dh"
+--- erwartet
+0 Wörter · 0 Zeichen
+1 Wort · 6 Zeichen · ca. 1 Min. Lesezeit
+1.500 Wörter · 7.500 Zeichen · ca. 8 Min. Lesezeit
+
+=== namensvorschlag aus der ersten zeile
+IMPORT "rz.dh"
+PRINT namensvorschlag$("")
+PRINT namensvorschlag$(!"\n\n   \n")
+PRINT namensvorschlag$(!"# Der Drache im Nebel\nText")
+PRINT namensvorschlag$(!"\n---\n> Es war einmal.\n")
+PRINT namensvorschlag$("Was: ein *Test*? <ja>|nein")
+PRINT namensvorschlag$("Ein sehr langer erster Satz, der viel zu lang für einen Dateinamen wäre")
+--- datei rz.dh
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/einstellungen.dh"
+IMPORT "{sammlung}/../../../ansicht/stil.dh"
+--- erwartet
+Unbenannt.md
+Unbenannt.md
+Der Drache im Nebel.md
+Es war einmal.md
+Was ein Test ja nein.md
+Ein sehr langer erster Satz, der viel zu.md
+
+=== sicher schreiben ersetzt und laesst nichts liegen
+IMPORT "rz.dh"
+WRITEALL("text.md", "alt")
+sicherSchreiben("text.md", "neu")
+PRINT READALL("text.md")
+PRINT FILE_EXISTS("text.md.rauchzeichen-tmp")
+sicherSchreiben("frisch.md", "erstes Mal")
+PRINT READALL("frisch.md")
+PRINT mitEndung$("ordner/geschichte"); " "; mitEndung$("ordner/brief.txt"); " "; mitEndung$("a.b/ohne")
+--- datei rz.dh
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/einstellungen.dh"
+IMPORT "{sammlung}/../../../ansicht/stil.dh"
+--- erwartet
+neu
+FALSE
+erstes Mal
+ordner/geschichte.md ordner/brief.txt a.b/ohne.md
+
+=== einstellungen rundweg und kaputte datei
+IMPORT "rz.dh"
+einstLaden("e.ini")
+PRINT einstText$("ansicht.thema", "papier"); " "; einstZahl("ansicht.groesse", 13); " "; einstJa("ansicht.spalte", TRUE)
+einstSetzen("ansicht.thema", "nacht")
+einstSetzen("ansicht.groesse", "17")
+einstSetzenJa("ansicht.spalte", FALSE)
+einstSpeichern()
+DIM neu AS MAP OF STRING
+einst = neu
+einstLaden("e.ini")
+PRINT einstText$("ansicht.thema", "papier"); " "; einstZahl("ansicht.groesse", 13); " "; einstJa("ansicht.spalte", TRUE)
+WRITEALL("kaputt.ini", "[ansicht")
+einst = neu
+einstLaden("kaputt.ini")
+PRINT einstText$("ansicht.thema", "papier")
+--- datei rz.dh
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/einstellungen.dh"
+IMPORT "{sammlung}/../../../ansicht/stil.dh"
+--- enthaelt
+papier 13 TRUE
+nacht 17 FALSE
+papier
+
+=== schreibspalte steht in der mitte
+IMPORT "rz.dh"
+' 13 pt: 598 px Spalte; auf 1000 px bleiben 201 je Seite
+PRINT spaltenRand(1000, 13, TRUE)
+' schmales Fenster: nie unter den Mindestrand
+PRINT spaltenRand(500, 13, TRUE)
+PRINT spaltenRand(1000, 13, FALSE)
+' groessere Schrift, breitere Spalte
+PRINT spaltenRand(1000, 18, TRUE)
+PRINT schriftGueltig("mono"); schriftGueltig("comic"); themaGueltig("nacht"); themaGueltig("")
+--- datei rz.dh
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/einstellungen.dh"
+IMPORT "{sammlung}/../../../ansicht/stil.dh"
+--- erwartet
+201
+28
+28
+86
+TRUEFALSETRUEFALSE
