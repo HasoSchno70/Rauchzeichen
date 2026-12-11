@@ -1,0 +1,242 @@
+' Rauchzeichen -- das Hauptfenster
+'
+'   Kopfleiste    Gliederung · Oeffnen · Speichern · Rueckgaengig/Wiederholen
+'                 ............ Titel, darunter das Kapitel ............
+'                 Suchen · Fokus · Nacht · Menue
+'   Formatleiste  Absatzformat · Fett Kursiv · Zitat Liste Szene Notiz · Groesse
+'   Suchleiste    (eingeblendet) Suchen · Treffer · Ersetzen
+'   Gliederung | Schreibtisch mit der Seite
+'   Statusleiste  Meldung ............ Zaehler
+'
+' Wird von main.dh nach GTK_INIT eingebunden; die Namen sind global.
+
+' Ein flacher Knopf mit Sinnbild und Hinweis, der den Fokus beim Blatt laesst
+FUNCTION knopf(sinnbild AS STRING, hinweis AS STRING, tag AS STRING) AS GTKWIDGET
+    DIM k AS GTKWIDGET = GTK_BUTTON("", sinnbild)
+    GTK_SET_PROPERTY(k, "tooltip-text", hinweis)
+    GTK_SET_PROPERTY(k, "focus-on-click", FALSE)
+    GTK_SET_PROPERTY(k, "relief", "none")
+    GTK_CONNECT(k, "clicked", tag)
+    RETURN k
+END FUNCTION
+
+FUNCTION schalter(sinnbild AS STRING, hinweis AS STRING, tag AS STRING, an AS BOOLEAN) AS GTKWIDGET
+    DIM k AS GTKWIDGET = GTK_TOGGLE_BUTTON("", sinnbild, an)
+    GTK_SET_PROPERTY(k, "tooltip-text", hinweis)
+    GTK_SET_PROPERTY(k, "focus-on-click", FALSE)
+    GTK_SET_PROPERTY(k, "relief", "none")
+    GTK_CONNECT(k, "toggled", tag)
+    RETURN k
+END FUNCTION
+
+FUNCTION trenner() AS GTKWIDGET
+    RETURN GTK_SEPARATOR(TRUE)
+END FUNCTION
+
+DIM fenster AS GTKWIDGET = GTK_WINDOW(PROGRAMM, einstZahl("fenster.breite", 1120), einstZahl("fenster.hoehe", 780))
+GTK_SET_PROPERTY(fenster, "border-width", 0)
+
+' --- Kopfleiste ----------------------------------------------------------
+DIM kopf AS GTKWIDGET = GTK_HEADERBAR(fenster, PROGRAMM, "")
+DIM kNavi AS GTKWIDGET = schalter("sidebar-show-symbolic", "Gliederung ein- und ausblenden (F9)", "navi_knopf", navigator)
+DIM kOeffnen AS GTKWIDGET = knopf("document-open-symbolic", "Öffnen (Strg+O)", "oeffnen")
+DIM kSpeichern AS GTKWIDGET = knopf("document-save-symbolic", "Speichern (Strg+S)", "speichern")
+DIM verlauf AS GTKWIDGET = GTK_BOX(FALSE, 0)
+GTK_ADD_CLASS(verlauf, "linked")
+DIM kZurueck AS GTKWIDGET = knopf("edit-undo-symbolic", "Rückgängig (Strg+Z)", "rueckgaengig")
+DIM kVor AS GTKWIDGET = knopf("edit-redo-symbolic", "Wiederholen (Strg+Y)", "wiederholen")
+GTK_ADD(verlauf, kZurueck)
+GTK_ADD(verlauf, kVor)
+GTK_HEADERBAR_ADD(kopf, kNavi)
+GTK_HEADERBAR_ADD(kopf, kOeffnen)
+GTK_HEADERBAR_ADD(kopf, kSpeichern)
+GTK_HEADERBAR_ADD(kopf, verlauf)
+
+' rechts, von aussen nach innen
+DIM kMenue AS GTKWIDGET = GTK_MENU_BUTTON("open-menu-symbolic")
+GTK_SET_PROPERTY(kMenue, "tooltip-text", "Menü")
+GTK_SET_PROPERTY(kMenue, "relief", "none")
+DIM kNacht AS GTKWIDGET = schalter("weather-clear-night-symbolic", "Nacht (Strg+Umschalt+N)", "nacht_knopf", thema = "nacht")
+DIM kFokus AS GTKWIDGET = schalter("view-fullscreen-symbolic", "Fokus: nur die Seite (F11)", "fokus_knopf", FALSE)
+DIM kSuche AS GTKWIDGET = schalter("edit-find-symbolic", "Suchen (Strg+F)", "suche_knopf", FALSE)
+GTK_HEADERBAR_ADD(kopf, kMenue, TRUE)
+GTK_HEADERBAR_ADD(kopf, kNacht, TRUE)
+GTK_HEADERBAR_ADD(kopf, kFokus, TRUE)
+GTK_HEADERBAR_ADD(kopf, kSuche, TRUE)
+
+' --- Menue hinter dem Knopf -------------------------------------------------
+DIM menue AS GTKWIDGET = GTK_MENU(kMenue, "")
+GTK_MENU_ITEM(menue, "_Neu", "neu", "<Control>n")
+GTK_MENU_ITEM(menue, "Ö_ffnen …", "oeffnen", "<Control>o")
+GTK_MENU_ITEM(menue, "_Speichern", "speichern", "<Control>s")
+GTK_MENU_ITEM(menue, "Speichern _unter …", "speichern_unter", "<Control><Shift>s")
+DIM pAuto AS GTKWIDGET = GTK_MENU_CHECK(menue, "_Automatisch sichern", "automatisch", "", autoSichern)
+GTK_MENU_ITEM(menue, "-")
+
+DIM mBearbeiten AS GTKWIDGET = GTK_MENU(menue, "_Bearbeiten")
+DIM pZurueck AS GTKWIDGET = GTK_MENU_ITEM(mBearbeiten, "_Rückgängig", "rueckgaengig", "<Control>z")
+DIM pVor AS GTKWIDGET = GTK_MENU_ITEM(mBearbeiten, "_Wiederholen", "wiederholen", "<Control>y")
+GTK_MENU_ITEM(mBearbeiten, "-")
+GTK_MENU_ITEM(mBearbeiten, "_Fett", "fett", "<Control>b")
+GTK_MENU_ITEM(mBearbeiten, "_Kursiv", "kursiv", "<Control>i")
+GTK_MENU_ITEM(mBearbeiten, "_Notiz", "notiz", "<Control><Shift>m")
+GTK_MENU_ITEM(mBearbeiten, "Sz_enenwechsel", "szene", "<Control>Return")
+GTK_MENU_ITEM(mBearbeiten, "-")
+GTK_MENU_ITEM(mBearbeiten, "_Suchen …", "suchen", "<Control>f")
+GTK_MENU_ITEM(mBearbeiten, "_Ersetzen …", "ersetzen_zeigen", "<Control>h")
+GTK_MENU_ITEM(mBearbeiten, "_Weitersuchen", "weiter", "F3")
+GTK_MENU_ITEM(mBearbeiten, "_Rückwärts suchen", "zurueck", "<Shift>F3")
+GTK_MENU_ITEM(mBearbeiten, "Suche oder Fokus _beenden", "esc", "Escape")
+
+DIM mAbsatz AS GTKWIDGET = GTK_MENU(menue, "_Absatz")
+GTK_MENU_ITEM(mAbsatz, "_Fließtext", "absatz:", "<Control>0")
+GTK_MENU_ITEM(mAbsatz, "Überschrift _1", "absatz:h1", "<Control>1")
+GTK_MENU_ITEM(mAbsatz, "Überschrift _2", "absatz:h2", "<Control>2")
+GTK_MENU_ITEM(mAbsatz, "Überschrift _3", "absatz:h3", "<Control>3")
+GTK_MENU_ITEM(mAbsatz, "_Zitat", "absatz:zitat", "<Control>4")
+GTK_MENU_ITEM(mAbsatz, "_Liste", "absatz:liste", "<Control>5")
+
+DIM mAnsicht AS GTKWIDGET = GTK_MENU(menue, "A_nsicht")
+DIM pNavi AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "_Gliederung", "navi_menue", "F9", navigator)
+DIM pFokus AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "_Fokus", "fokus_menue", "F11", FALSE)
+DIM pNacht AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "_Nacht", "nacht_menue", "<Control><Shift>n", thema = "nacht")
+GTK_MENU_ITEM(mAnsicht, "-")
+GTK_MENU_ITEM(mAnsicht, "Schrift _größer", "groesser", "<Control>plus")
+GTK_MENU_ITEM(mAnsicht, "Schrift _kleiner", "kleiner", "<Control>minus")
+GTK_MENU_ITEM(mAnsicht, "N_ormale Größe", "normal")
+GTK_MENU_ITEM(mAnsicht, "-")
+DIM pSerif AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "_Buchschrift", "serif", "", schrift = "serif")
+DIM pSans AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "Schrift _ohne Serifen", "sans", "", schrift = "sans")
+DIM pMono AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "Schreib_maschine", "mono", "", schrift = "mono")
+GTK_MENU_ITEM(mAnsicht, "-")
+DIM pUmbruch AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "Zeilen _umbrechen", "umbruch", "", umbruch)
+DIM pSpalte AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "_Seite in der Mitte", "spalte", "", spalte)
+
+GTK_MENU_ITEM(menue, "-")
+GTK_MENU_ITEM(menue, "Ü_ber Rauchzeichen", "ueber")
+GTK_MENU_ITEM(menue, "_Beenden", "beenden", "<Control>q")
+
+' --- Saeule unter der Kopfleiste -------------------------------------------
+DIM saeule AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD(fenster, saeule)
+
+' Formatleiste
+DIM formatleiste AS GTKWIDGET = GTK_BOX(FALSE, 2)
+GTK_ADD_CLASS(formatleiste, "formatleiste")
+DIM ABSATZ_ARTEN AS ARRAY OF STRING = ["", "h1", "h2", "h3", "zitat", "liste"]
+DIM absatzWahl AS GTKWIDGET = GTK_DROPDOWN(["Fließtext", "Überschrift 1", "Überschrift 2", "Überschrift 3", "Zitat", "Liste"])
+GTK_ADD_CLASS(absatzWahl, "absatz")
+GTK_SET_PROPERTY(absatzWahl, "tooltip-text", "Absatzformat (Strg+0 bis Strg+5)")
+GTK_SET_PROPERTY(absatzWahl, "focus-on-click", FALSE)
+GTK_SET_SELECTED(absatzWahl, 0)
+GTK_ADD(formatleiste, absatzWahl)
+GTK_ADD(formatleiste, trenner())
+' Fett und Kursiv als Buchstaben, wie man sie aus der Schreibmaschine kennt
+DIM kFett AS GTKWIDGET = knopf("", "Fett (Strg+B)", "fett")
+GTK_SET_TEXT(kFett, "F")
+GTK_ADD_CLASS(kFett, "fettknopf")
+DIM kKursiv AS GTKWIDGET = knopf("", "Kursiv (Strg+I)", "kursiv")
+GTK_SET_TEXT(kKursiv, "K")
+GTK_ADD_CLASS(kKursiv, "kursivknopf")
+GTK_ADD(formatleiste, kFett)
+GTK_ADD(formatleiste, kKursiv)
+GTK_ADD(formatleiste, trenner())
+GTK_ADD(formatleiste, knopf("format-indent-more-symbolic", "Zitat", "absatz:zitat"))
+GTK_ADD(formatleiste, knopf("view-list-bullet-symbolic", "Liste", "absatz:liste"))
+GTK_ADD(formatleiste, knopf("view-more-horizontal-symbolic", "Szenenwechsel (Strg+Eingabe)", "szene"))
+GTK_ADD(formatleiste, knopf("accessories-text-editor-symbolic", "Notiz – erscheint nicht im Text (Strg+Umschalt+M)", "notiz"))
+DIM fuellerFormat AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD(formatleiste, fuellerFormat, expand: TRUE)
+GTK_ADD(formatleiste, knopf("zoom-out-symbolic", "Schrift kleiner (Strg+−)", "kleiner"))
+DIM groesseAnzeige AS GTKWIDGET = GTK_LABEL("")
+GTK_SET_PROPERTY(groesseAnzeige, "width-chars", 5)
+GTK_ADD(formatleiste, groesseAnzeige)
+GTK_ADD(formatleiste, knopf("zoom-in-symbolic", "Schrift größer (Strg++)", "groesser"))
+GTK_ADD(saeule, formatleiste)
+
+' Suchleiste
+DIM suchHuelle AS GTKWIDGET = GTK_REVEALER()
+GTK_SET_PROPERTY(suchHuelle, "transition-duration", 150)
+DIM suchleiste AS GTKWIDGET = GTK_BOX(FALSE, 4)
+GTK_ADD_CLASS(suchleiste, "suchleiste")
+DIM suchFeld AS GTKWIDGET = GTK_ENTRY("")
+GTK_SET_PROPERTY(suchFeld, "placeholder-text", "Suchen …")
+GTK_SET_PROPERTY(suchFeld, "width-chars", 26)
+GTK_SET_PROPERTY(suchFeld, "primary-icon-name", "edit-find-symbolic")
+GTK_CONNECT(suchFeld, "changed", "suchtext")
+GTK_CONNECT(suchFeld, "activate", "weiter")
+DIM fundAnzeige AS GTKWIDGET = GTK_LABEL("")
+GTK_SET_PROPERTY(fundAnzeige, "width-chars", 13)
+GTK_SET_PROPERTY(fundAnzeige, "xalign", 0.0)
+DIM ersetzFeld AS GTKWIDGET = GTK_ENTRY("")
+GTK_SET_PROPERTY(ersetzFeld, "placeholder-text", "Ersetzen durch …")
+GTK_SET_PROPERTY(ersetzFeld, "width-chars", 22)
+GTK_CONNECT(ersetzFeld, "activate", "ersetzen")
+GTK_ADD(suchleiste, suchFeld)
+GTK_ADD(suchleiste, knopf("go-up-symbolic", "Rückwärts (Umschalt+F3)", "zurueck"))
+GTK_ADD(suchleiste, knopf("go-down-symbolic", "Weiter (F3)", "weiter"))
+GTK_ADD(suchleiste, fundAnzeige)
+GTK_ADD(suchleiste, trenner())
+GTK_ADD(suchleiste, ersetzFeld)
+DIM kErsetzen AS GTKWIDGET = GTK_BUTTON("_Ersetzen")
+GTK_CONNECT(kErsetzen, "clicked", "ersetzen")
+DIM kAlle AS GTKWIDGET = GTK_BUTTON("_Alle")
+GTK_CONNECT(kAlle, "clicked", "alle")
+GTK_ADD(suchleiste, kErsetzen)
+GTK_ADD(suchleiste, kAlle)
+DIM fuellerSuche AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD(suchleiste, fuellerSuche, expand: TRUE)
+GTK_ADD(suchleiste, knopf("window-close-symbolic", "Suche schließen (Esc)", "suche_zu"))
+GTK_ADD(suchHuelle, suchleiste)
+GTK_ADD(saeule, suchHuelle)
+
+' Gliederung und Schreibtisch
+DIM teiler AS GTKWIDGET = GTK_PANED()
+DIM navi AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD_CLASS(navi, "navigator")
+GTK_SET_PROPERTY(navi, "width-request", 180)
+DIM naviKopf AS GTKWIDGET = GTK_LABEL("GLIEDERUNG")
+GTK_ADD_CLASS(naviKopf, "kopf")
+GTK_SET_PROPERTY(naviKopf, "xalign", 0.0)
+GTK_ADD(navi, naviKopf)
+DIM naviLeer AS GTKWIDGET = GTK_LABEL("Noch keine Kapitel. Eine Zeile mit # am Anfang beginnt eines.")
+GTK_ADD_CLASS(naviLeer, "leer")
+GTK_SET_PROPERTY(naviLeer, "xalign", 0.0)
+GTK_SET_PROPERTY(naviLeer, "wrap", TRUE)
+GTK_SET_PROPERTY(naviLeer, "max-width-chars", 24)
+GTK_ADD(navi, naviLeer)
+DIM naviRoll AS GTKWIDGET = GTK_SCROLLED()
+GTK_SET_PROPERTY(naviRoll, "hscrollbar-policy", "never")
+DIM kapitelLeiste AS GTKWIDGET = GTK_LISTBOX()
+GTK_CONNECT(kapitelLeiste, "row-activated", "kapitel_wahl")
+GTK_ADD(naviRoll, kapitelLeiste)
+GTK_ADD(navi, naviRoll, expand: TRUE)
+GTK_ADD(teiler, navi)
+
+DIM roll AS GTKWIDGET = GTK_SCROLLED()
+GTK_ADD_CLASS(roll, "schreibtisch")
+GTK_SET_PROPERTY(roll, "hscrollbar-policy", "never")
+DIM blatt AS GTKWIDGET = GTK_TEXTAREA()
+GTK_SET_PROPERTY(blatt, "top-margin", 56)
+GTK_SET_PROPERTY(blatt, "bottom-margin", 240)
+GTK_SET_PROPERTY(blatt, "pixels-below-lines", 4)
+GTK_SET_PROPERTY(blatt, "pixels-inside-wrap", 3)
+GTK_ADD(roll, blatt)
+GTK_ADD(teiler, roll)
+GTK_SET_PROPERTY(teiler, "position", CLAMP(einstZahl("ansicht.navibreite", 240), 160, 480))
+GTK_ADD(saeule, teiler, expand: TRUE)
+
+' Statusleiste
+DIM fuss AS GTKWIDGET = GTK_BOX(FALSE, 0)
+GTK_ADD_CLASS(fuss, "statusleiste")
+DIM statusLinks AS GTKWIDGET = GTK_LABEL("")
+GTK_SET_PROPERTY(statusLinks, "xalign", 0.0)
+DIM statusRechts AS GTKWIDGET = GTK_LABEL("")
+GTK_SET_PROPERTY(statusRechts, "xalign", 1.0)
+GTK_ADD(fuss, statusLinks, expand: TRUE)
+GTK_ADD(fuss, statusRechts)
+GTK_ADD(saeule, fuss)
+
+GTK_CONNECT(fenster, "delete-event", "schliessen")
+GTK_CONNECT(blatt, "changed", "getippt")
+GTK_CONNECT(blatt, "notify::cursor-position", "marke")

@@ -1,0 +1,45 @@
+' Rauchzeichen -- suchen und ersetzen
+'
+' Gross und klein gelten gleich. Fundstellen zaehlen Zeichen ab 0.
+
+' Alle Fundstellen, ohne Ueberlappung
+FUNCTION fundstellen(text AS STRING, suche AS STRING) AS ARRAY OF INTEGER
+    DIM f AS ARRAY OF INTEGER
+    IF suche = "" THEN RETURN f
+    DIM t AS STRING = LOWER$(text)
+    DIM s AS STRING = LOWER$(suche)
+    ' Was beim Kleinschreiben seine Laenge aendert, sucht woertlich
+    IF LEN(t) <> LEN(text) OR LEN(s) <> LEN(suche) THEN
+        t = text
+        s = suche
+    END IF
+    DIM p AS INTEGER = INSTR(t, s)
+    WHILE p >= 0
+        ARRAY_PUSH(f, p)
+        p = INSTR(t, s, p + LEN(s))
+    WEND
+    RETURN f
+END FUNCTION
+
+' Der Fund nach (oder vor) der Stelle, rundherum; -1 ohne Fund
+FUNCTION fundNach(f AS ARRAY OF INTEGER, pos AS INTEGER, vorwaerts AS BOOLEAN) AS INTEGER
+    IF LEN(f) = 0 THEN RETURN -1
+    DIM i AS INTEGER
+    IF vorwaerts THEN
+        FOR i = 0 TO LEN(f) - 1
+            IF f[i] >= pos THEN RETURN i
+        NEXT
+        RETURN 0
+    END IF
+    FOR i = LEN(f) - 1 TO 0 STEP -1
+        IF f[i] < pos THEN RETURN i
+    NEXT
+    RETURN LEN(f) - 1
+END FUNCTION
+
+' "3 von 12", "keine Treffer"
+FUNCTION fundZeile$(f AS ARRAY OF INTEGER, aktuell AS INTEGER) AS STRING
+    IF LEN(f) = 0 THEN RETURN "keine Treffer"
+    IF aktuell < 0 THEN RETURN STR$(LEN(f)) + " Treffer"
+    RETURN STR$(aktuell + 1) + " von " + STR$(LEN(f))
+END FUNCTION

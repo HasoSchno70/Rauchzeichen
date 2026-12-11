@@ -7,20 +7,28 @@
 '
 ' Stufe 1: oeffnen und speichern, Woerter zaehlen, automatisch sichern,
 ' Papier und Nacht, Schrift und Schreibspalte.
+' Stufe 2: Seite auf dem Schreibtisch, Kopfleiste, Formatleiste, Gliederung,
+' Markdown ausgezeichnet, Suchen und Ersetzen, Rueckgaengig, Fokus.
 '
 ' RAUCHZEICHEN_DATEN    anderer Ordner fuer Einstellungen und Entwurf (Pruefungen)
 ' RAUCHZEICHEN_RUHE_MS  so lange nach dem letzten Tippen wird gesichert (Vorgabe 2000)
 
 IMPORT "gtk"
+IMPORT "regex"
 IMPORT "kern/text.dh"
 IMPORT "kern/datei.dh"
 IMPORT "kern/einstellungen.dh"
+IMPORT "kern/markdown.dh"
+IMPORT "kern/format.dh"
+IMPORT "kern/suche.dh"
 IMPORT "ansicht/stil.dh"
 
 CONST PROGRAMM = "Rauchzeichen"
-CONST FASSUNG = "0.1"
+CONST FASSUNG = "0.2"
 CONST FILTER = "Text und Markdown|*.md;*.txt;*.markdown;*.text"
 CONST TAKT_MS = 250
+CONST AUSZEICHNEN_MS = 120      ' so lange nach dem Tippen wird neu ausgezeichnet
+CONST MARKE_MS = 60
 
 ' --- Aufruf ------------------------------------------------------------
 DIM probe AS BOOLEAN = FALSE
@@ -53,17 +61,30 @@ IF NOT schriftGueltig(schrift) THEN schrift = "serif"
 DIM groesse AS INTEGER = CLAMP(einstZahl("ansicht.groesse", GROESSE_VORGABE), GROESSE_MIN, GROESSE_MAX)
 DIM umbruch AS BOOLEAN = einstJa("ansicht.umbruch", TRUE)
 DIM spalte AS BOOLEAN = einstJa("ansicht.spalte", TRUE)
+DIM navigator AS BOOLEAN = einstJa("ansicht.navigator", TRUE)
 DIM autoSichern AS BOOLEAN = einstJa("datei.automatisch", TRUE)
+DIM fokus AS BOOLEAN = FALSE
+DIM suchOffen AS BOOLEAN = FALSE
 
 ' --- Zustand des Dokuments ------------------------------------------------
 DIM pfad AS STRING = ""             ' "" = unbenannt
-DIM letzterText AS STRING = ""      ' der Text beim letzten Takt
+DIM letzterText AS STRING = ""      ' der Text, wie ihn das Programm zuletzt gelesen hat
+DIM textNeu AS BOOLEAN = FALSE      ' das Blatt meldete "changed" seither
 DIM geaendert AS BOOLEAN = FALSE    ' anders als in der Datei (unbenannt: nicht leer)
 DIM offen AS BOOLEAN = FALSE        ' noch nirgends gesichert (Datei oder Entwurf)
 DIM zuletztGetippt AS INTEGER = 0
+DIM getipptSeitMarke AS BOOLEAN = FALSE
 DIM klassen AS ARRAY OF STRING = [] ' was am Fenster haengt
 DIM randJetzt AS INTEGER = -1
+DIM breiteJetzt AS INTEGER = -1
 DIM beendet AS BOOLEAN = FALSE      ' Fenster zu: ein spaeter Takt fasst nichts mehr an
+DIM auszeichnenGeplant AS BOOLEAN = FALSE
+DIM markeGeplant AS BOOLEAN = FALSE
+DIM setzend AS BOOLEAN = FALSE      ' das Programm setzt gerade die Absatzwahl
+DIM kapitel AS ARRAY OF Kapitel
+DIM kapitelKennung AS STRING = "-"
+DIM funde AS ARRAY OF INTEGER
+DIM fundJetzt AS INTEGER = -1
 
 ' --- GTK finden ----------------------------------------------------------
 ' Zuerst, was GTK_INIT selbst findet (neben dem Modul, DHRT_GTK_PATH, Suchweg),
@@ -87,66 +108,10 @@ FUNCTION gtkStarten() AS BOOLEAN
     RETURN FALSE
 END FUNCTION
 
-' Dialoge und Menues folgen dem Thema von GTK -- das waehlt sich beim Start
-IF thema = "nacht" AND ENV_GET$("GTK_THEME", "") = "" THEN ENV_SET("GTK_THEME", "Adwaita:dark")
 IF NOT gtkStarten() THEN END
 GTK_CSS(stilCss$())
 
-' --- Hauptfenster ----------------------------------------------------------
-DIM fenster AS GTKWIDGET = GTK_WINDOW(PROGRAMM, einstZahl("fenster.breite", 960), einstZahl("fenster.hoehe", 720))
-GTK_SET_PROPERTY(fenster, "border-width", 0)
-DIM saeule AS GTKWIDGET = GTK_BOX(TRUE, 0)
-GTK_ADD(fenster, saeule)
-
-DIM leiste AS GTKWIDGET = GTK_MENUBAR()
-DIM mDatei AS GTKWIDGET = GTK_MENU(leiste, "_Datei")
-GTK_MENU_ITEM(mDatei, "_Neu", "neu", "<Control>n")
-GTK_MENU_ITEM(mDatei, "Ö_ffnen …", "oeffnen", "<Control>o")
-GTK_MENU_ITEM(mDatei, "-")
-GTK_MENU_ITEM(mDatei, "_Speichern", "speichern", "<Control>s")
-GTK_MENU_ITEM(mDatei, "Speichern _unter …", "speichern_unter", "<Control><Shift>s")
-DIM pAuto AS GTKWIDGET = GTK_MENU_ITEM(mDatei, "Automatisch sichern", "automatisch")
-GTK_MENU_ITEM(mDatei, "-")
-GTK_MENU_ITEM(mDatei, "_Beenden", "beenden", "<Control>q")
-
-DIM mAnsicht AS GTKWIDGET = GTK_MENU(leiste, "_Ansicht")
-GTK_MENU_ITEM(mAnsicht, "Schrift _größer", "groesser", "<Control>plus")
-GTK_MENU_ITEM(mAnsicht, "Schrift _kleiner", "kleiner", "<Control>minus")
-GTK_MENU_ITEM(mAnsicht, "_Normale Größe", "normal", "<Control>0")
-GTK_MENU_ITEM(mAnsicht, "-")
-DIM pSerif AS GTKWIDGET = GTK_MENU_ITEM(mAnsicht, "Buchschrift", "serif")
-DIM pSans AS GTKWIDGET = GTK_MENU_ITEM(mAnsicht, "Schrift ohne Serifen", "sans")
-DIM pMono AS GTKWIDGET = GTK_MENU_ITEM(mAnsicht, "Schreibmaschine", "mono")
-GTK_MENU_ITEM(mAnsicht, "-")
-DIM pUmbruch AS GTKWIDGET = GTK_MENU_ITEM(mAnsicht, "Zeilen umbrechen", "umbruch")
-DIM pSpalte AS GTKWIDGET = GTK_MENU_ITEM(mAnsicht, "Schreibspalte in der Mitte", "spalte")
-GTK_MENU_ITEM(mAnsicht, "-")
-DIM pThema AS GTKWIDGET = GTK_MENU_ITEM(mAnsicht, "Nacht", "thema", "<Control><Shift>n")
-
-DIM mHilfe AS GTKWIDGET = GTK_MENU(leiste, "_Hilfe")
-GTK_MENU_ITEM(mHilfe, "_Über Rauchzeichen", "ueber")
-GTK_ADD(saeule, leiste)
-
-DIM roll AS GTKWIDGET = GTK_SCROLLED()
-DIM blatt AS GTKWIDGET = GTK_TEXTAREA()
-GTK_SET_PROPERTY(blatt, "top-margin", 36)
-GTK_SET_PROPERTY(blatt, "bottom-margin", 120)
-GTK_SET_PROPERTY(blatt, "pixels-below-lines", 8)
-GTK_SET_PROPERTY(blatt, "pixels-inside-wrap", 3)
-GTK_ADD(roll, blatt)
-GTK_ADD(saeule, roll, expand: TRUE)
-
-DIM fuss AS GTKWIDGET = GTK_BOX(FALSE, 0)
-GTK_ADD_CLASS(fuss, "statusleiste")
-DIM statusLinks AS GTKWIDGET = GTK_LABEL("")
-GTK_SET_PROPERTY(statusLinks, "xalign", 0.0)
-DIM statusRechts AS GTKWIDGET = GTK_LABEL("")
-GTK_SET_PROPERTY(statusRechts, "xalign", 1.0)
-GTK_ADD(fuss, statusLinks, expand: TRUE)
-GTK_ADD(fuss, statusRechts)
-GTK_ADD(saeule, fuss)
-
-GTK_CONNECT(fenster, "delete-event", "schliessen")
+IMPORT "ansicht/fenster.dh"
 
 ' --- Anzeige -------------------------------------------------------------
 SUB melden(t AS STRING)
@@ -163,16 +128,46 @@ FUNCTION dokumentName$() AS STRING
 END FUNCTION
 
 SUB titelAktualisieren()
-    GTK_SET_TEXT(fenster, IIF(geaendert, "• ", "") + dokumentName$() + " – " + PROGRAMM)
+    ' Der Fenstertitel ist zugleich der Titel der Kopfleiste (GTK 3)
+    GTK_SET_TEXT(fenster, IIF(geaendert, "• ", "") + dokumentName$())
 END SUB
 
 SUB zaehlerAktualisieren()
     GTK_SET_TEXT(statusRechts, zaehlerzeile$(letzterText))
 END SUB
 
-' Ein Menuepunkt zum Umschalten zeigt seinen Zustand mit einem Haken
-SUB haken(punkt AS GTKWIDGET, text AS STRING, an AS BOOLEAN)
-    GTK_SET_TEXT(punkt, IIF(an, "✓  ", "     ") + text)
+' Die Tags des Blatts in den Farben des Themas. Die Reihenfolge des ersten
+' Anlegens ist ihr Vorrang: spaetere gewinnen (die blassen Zeichen ueber der
+' Ueberschrift, das Abblenden im Fokus ueber allem).
+SUB tagsFaerben()
+    DIM t AS STRING = thema
+    GTK_TEXT_TAG_SET(blatt, "h1", "scale", 1.75)
+    GTK_TEXT_TAG_SET(blatt, "h1", "weight", 700)
+    GTK_TEXT_TAG_SET(blatt, "h1", "pixels-above-lines", 28)
+    GTK_TEXT_TAG_SET(blatt, "h1", "pixels-below-lines", 14)
+    GTK_TEXT_TAG_SET(blatt, "h2", "scale", 1.4)
+    GTK_TEXT_TAG_SET(blatt, "h2", "weight", 700)
+    GTK_TEXT_TAG_SET(blatt, "h2", "pixels-above-lines", 20)
+    GTK_TEXT_TAG_SET(blatt, "h3", "scale", 1.15)
+    GTK_TEXT_TAG_SET(blatt, "h3", "weight", 700)
+    GTK_TEXT_TAG_SET(blatt, "h3", "pixels-above-lines", 12)
+    GTK_TEXT_TAG_SET(blatt, "zitat", "style", "italic")
+    GTK_TEXT_TAG_SET(blatt, "zitat", "foreground", farbe$(t, "zitat"))
+    GTK_TEXT_TAG_SET(blatt, "szene", "justification", "center")
+    GTK_TEXT_TAG_SET(blatt, "szene", "foreground", farbe$(t, "leise"))
+    GTK_TEXT_TAG_SET(blatt, "szene", "pixels-above-lines", 14)
+    GTK_TEXT_TAG_SET(blatt, "szene", "pixels-below-lines", 22)
+    GTK_TEXT_TAG_SET(blatt, "notiz", "style", "italic")
+    GTK_TEXT_TAG_SET(blatt, "notiz", "foreground", farbe$(t, "notiztext"))
+    GTK_TEXT_TAG_SET(blatt, "notiz", "background", farbe$(t, "notiz"))
+    GTK_TEXT_TAG_SET(blatt, "fett", "weight", 700)
+    GTK_TEXT_TAG_SET(blatt, "kursiv", "style", "italic")
+    GTK_TEXT_TAG_SET(blatt, "aufzaehlung", "foreground", farbe$(t, "akzent"))
+    GTK_TEXT_TAG_SET(blatt, "aufzaehlung", "weight", 700)
+    GTK_TEXT_TAG_SET(blatt, "zeichen", "foreground", farbe$(t, "zeichen"))
+    GTK_TEXT_TAG_SET(blatt, "zeichen", "weight", 400)
+    GTK_TEXT_TAG_SET(blatt, "fund", "background", farbe$(t, "fund"))
+    GTK_TEXT_TAG_SET(blatt, "fern", "foreground", farbe$(t, "fern"))
 END SUB
 
 SUB ansichtAnwenden()
@@ -184,33 +179,53 @@ SUB ansichtAnwenden()
     FOR EACH k IN klassen
         GTK_ADD_CLASS(fenster, k)
     NEXT
+    ' Menues, Dialoge und Knoepfe dunkel, wenn es Nacht ist
+    GTK_SET_SETTING("gtk-application-prefer-dark-theme", thema = "nacht")
     GTK_SET_PROPERTY(blatt, "wrap-mode", IIF(umbruch, "word-char", "none"))
-    haken(pSerif, "Buchschrift", schrift = "serif")
-    haken(pSans, "Schrift ohne Serifen", schrift = "sans")
-    haken(pMono, "Schreibmaschine", schrift = "mono")
-    haken(pUmbruch, "Zeilen umbrechen", umbruch)
-    haken(pSpalte, "Schreibspalte in der Mitte", spalte)
-    haken(pThema, "Nacht", thema = "nacht")
-    haken(pAuto, "Automatisch sichern", autoSichern)
+    GTK_SET_TEXT(groesseAnzeige, STR$(groesse) + " pt")
+    ' Knoepfe und Haekchen zeigen den Stand (ihre Signale lesen ihn nur)
+    GTK_SET_CHECKED(pSerif, schrift = "serif")
+    GTK_SET_CHECKED(pSans, schrift = "sans")
+    GTK_SET_CHECKED(pMono, schrift = "mono")
+    GTK_SET_CHECKED(pUmbruch, umbruch)
+    GTK_SET_CHECKED(pSpalte, spalte)
+    GTK_SET_CHECKED(pAuto, autoSichern)
+    GTK_SET_CHECKED(pNacht, thema = "nacht")
+    GTK_SET_CHECKED(kNacht, thema = "nacht")
+    GTK_SET_CHECKED(pNavi, navigator)
+    GTK_SET_CHECKED(kNavi, navigator)
+    GTK_SET_CHECKED(pFokus, fokus)
+    GTK_SET_CHECKED(kFokus, fokus)
+    GTK_SET_CHECKED(kSuche, suchOffen)
+    GTK_SET_PROPERTY(navi, "visible", navigator AND NOT fokus)
+    GTK_SET_PROPERTY(formatleiste, "visible", NOT fokus)
+    GTK_SET_PROPERTY(fuss, "visible", NOT fokus)
+    tagsFaerben()
     randJetzt = -1
     spalteAnpassen()
+    fokusAuszeichnen()
 END SUB
 
-' Die Schreibspalte steht in der Mitte, egal wie breit das Fenster ist
+' Die Schreibspalte steht in der Mitte, auf einer Seite, egal wie breit das
+' Fenster ist; Zitate ruecken darin ein.
 SUB spalteAnpassen()
-    DIM b AS INTEGER = GTK_GET_WIDTH(roll)
+    DIM b AS INTEGER = GTK_GET_WIDTH(blatt)
     IF b <= 1 THEN RETURN
     DIM r AS INTEGER = spaltenRand(b, groesse, spalte)
-    IF r = randJetzt THEN RETURN
+    IF r = randJetzt AND b = breiteJetzt THEN RETURN
     randJetzt = r
+    breiteJetzt = b
     GTK_SET_PROPERTY(blatt, "left-margin", r)
     GTK_SET_PROPERTY(blatt, "right-margin", r)
+    GTK_TEXT_TAG_SET(blatt, "zitat", "left-margin", r + groesse * 2)
+    GTK_TEXT_TAG_SET(blatt, "zitat", "right-margin", r + groesse * 2)
+    GTK_CSS(seitenCss$(thema, b, r), "seite")
 END SUB
 
-' --- Dokument --------------------------------------------------------------
-' Holt den Text und merkt Aenderungen -- jeder Takt und vor jedem Sichern.
-' (Der Textbereich des Moduls meldet "changed" nicht; daher der Vergleich.)
+' --- Text und Auszeichnung ------------------------------------------------
+' Holt den Text und merkt Aenderungen -- nach "changed" und vor jedem Sichern.
 SUB textHolen()
+    textNeu = FALSE
     DIM t AS STRING = GTK_GET_TEXT$(blatt)
     IF t = letzterText THEN RETURN
     letzterText = t
@@ -226,14 +241,277 @@ SUB textHolen()
 END SUB
 
 SUB textSetzen(t AS STRING)
-    GTK_SET_TEXT(blatt, t)
+    GTK_SET_TEXT(blatt, t)           ' leert auch den Verlauf fuer Rueckgaengig
     letzterText = GTK_GET_TEXT$(blatt)
+    textNeu = FALSE
     geaendert = FALSE
     offen = FALSE
     zaehlerAktualisieren()
     titelAktualisieren()
+    GTK_TEXT_SET_CURSOR(blatt, 0)
+    auszeichnen()
 END SUB
 
+' Markdown ausgezeichnet zeigen, die Gliederung nachfuehren
+SUB auszeichnen()
+    IF textNeu THEN textHolen()
+    GTK_TEXT_TAG_REMOVE(blatt)
+    DIM b AS Bereich
+    FOR EACH b IN auszeichnungen(letzterText)
+        GTK_TEXT_TAG_APPLY(blatt, b.tag, b.von, b.bis)
+    NEXT
+    gliederungAktualisieren()
+    IF suchOffen THEN fundeMarkieren()
+    fokusAuszeichnen()
+    verlaufKnoepfe()
+END SUB
+
+SUB verlaufKnoepfe()
+    GTK_SET_PROPERTY(kZurueck, "sensitive", GTK_TEXT_CAN_UNDO(blatt))
+    GTK_SET_PROPERTY(kVor, "sensitive", GTK_TEXT_CAN_REDO(blatt))
+END SUB
+
+' Im Fokus verblasst alles ausser dem Absatz, in dem geschrieben wird
+SUB fokusAuszeichnen()
+    GTK_TEXT_TAG_REMOVE(blatt, "fern")
+    IF NOT fokus OR letzterText = "" THEN RETURN
+    DIM pos AS INTEGER = GTK_TEXT_GET_CURSOR(blatt)
+    IF pos > LEN(letzterText) THEN RETURN
+    DIM a AS INTEGER = zeilenAnfang(letzterText, pos)
+    DIM e AS INTEGER = zeilenEnde(letzterText, pos)
+    IF a > 0 THEN GTK_TEXT_TAG_APPLY(blatt, "fern", 0, a)
+    IF e < LEN(letzterText) THEN GTK_TEXT_TAG_APPLY(blatt, "fern", e, -1)
+END SUB
+
+' --- Gliederung -------------------------------------------------------------
+SUB gliederungAktualisieren()
+    kapitel = kapitelListe(letzterText)
+    DIM kennung AS STRING = gliederungKennung$(kapitel)
+    IF kennung <> kapitelKennung THEN
+        kapitelKennung = kennung
+        GTK_LISTBOX_CLEAR(kapitelLeiste)
+        DIM k AS Kapitel
+        FOR EACH k IN kapitel
+            DIM z AS GTKWIDGET = GTK_LABEL(k.titel)
+            GTK_SET_PROPERTY(z, "xalign", 0.0)
+            GTK_SET_PROPERTY(z, "ellipsize", "end")
+            GTK_SET_PROPERTY(z, "margin-start", (k.ebene - 1) * 14)
+            GTK_ADD_CLASS(z, "ebene" + STR$(k.ebene))
+            GTK_ADD(kapitelLeiste, z)
+            GTK_SHOW(z)
+        NEXT
+        GTK_SET_PROPERTY(naviLeer, "visible", LEN(kapitel) = 0)
+    END IF
+    kapitelZeigen()
+END SUB
+
+' Das Kapitel der Schreibmarke: in der Gliederung gewaehlt, in der Kopfleiste genannt
+SUB kapitelZeigen()
+    DIM pos AS INTEGER = GTK_TEXT_GET_CURSOR(blatt)
+    DIM i AS INTEGER = kapitelBei(kapitel, pos)
+    IF GTK_GET_SELECTED(kapitelLeiste) <> i THEN GTK_SET_SELECTED(kapitelLeiste, i)
+    DIM unter AS STRING = ""
+    IF i >= 0 THEN unter = kapitel[i].titel
+    IF GTK_GET_PROPERTY$(kopf, "subtitle") <> unter THEN GTK_SET_PROPERTY(kopf, "subtitle", unter)
+END SUB
+
+SUB kapitelAnspringen(i AS INTEGER)
+    IF i < 0 OR i >= LEN(kapitel) THEN RETURN
+    GTK_TEXT_SET_CURSOR(blatt, kapitel[i].stelle)
+    GTK_TEXT_SCROLL_TO(blatt, kapitel[i].stelle, 0.08)
+    GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+END SUB
+
+' --- Formatieren --------------------------------------------------------------
+SUB ersetzenDurch(e AS Ersatz)
+    GTK_TEXT_REPLACE(blatt, e.von, e.bis, e.text)
+    GTK_TEXT_SELECT(blatt, e.selVon, e.selBis)
+    textHolen()
+    auszeichnen()
+    absatzWahlZeigen()
+    GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+END SUB
+
+SUB absatzSetzen(art AS STRING)
+    textHolen()
+    DIM e AS Ersatz = absatzFormat(letzterText, GTK_TEXT_GET_SELECTION_START(blatt), GTK_TEXT_GET_SELECTION_END(blatt), art)
+    IF e.text = MID$(letzterText, e.von, e.bis - e.von) THEN
+        GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+        RETURN
+    END IF
+    ersetzenDurch(e)
+END SUB
+
+SUB umschliessenMit(zeichen AS STRING)
+    textHolen()
+    ersetzenDurch(umschliessen(letzterText, GTK_TEXT_GET_SELECTION_START(blatt), GTK_TEXT_GET_SELECTION_END(blatt), zeichen))
+END SUB
+
+SUB notizEinfuegen()
+    textHolen()
+    DIM a AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
+    DIM b AS INTEGER = GTK_TEXT_GET_SELECTION_END(blatt)
+    DIM innen AS STRING = MID$(letzterText, a, b - a)
+    ersetzenDurch(NEW Ersatz(a, b, "<!-- " + innen + " -->", a + 5, a + 5 + LEN(innen)))
+END SUB
+
+SUB szeneEinfuegen()
+    textHolen()
+    DIM pos AS INTEGER = GTK_TEXT_GET_CURSOR(blatt)
+    DIM a AS INTEGER = zeilenAnfang(letzterText, pos)
+    DIM e AS INTEGER = zeilenEnde(letzterText, pos)
+    DIM einschub AS STRING = "* * *" + LF
+    IF e > a THEN
+        ' mitten in einem Absatz: dahinter, auf eine eigene Zeile
+        einschub = LF + "* * *" + LF
+        GTK_TEXT_SET_CURSOR(blatt, e)
+    END IF
+    GTK_TEXT_INSERT(blatt, einschub)
+    textHolen()
+    auszeichnen()
+END SUB
+
+' Die Absatzwahl zeigt das Format der Zeile mit der Schreibmarke
+SUB absatzWahlZeigen()
+    DIM art AS STRING = absatzArtBei$(letzterText, MIN(GTK_TEXT_GET_CURSOR(blatt), LEN(letzterText)))
+    DIM i AS INTEGER
+    DIM wahl AS INTEGER = 0
+    FOR i = 0 TO LEN(ABSATZ_ARTEN) - 1
+        IF ABSATZ_ARTEN[i] = art THEN wahl = i
+    NEXT
+    IF GTK_GET_SELECTED(absatzWahl) <> wahl THEN
+        setzend = TRUE
+        GTK_SET_SELECTED(absatzWahl, wahl)
+        setzend = FALSE
+    END IF
+END SUB
+
+' Die Absatzwahl ruft sofort (eine Funktion statt eines Kennworts) -- so
+' unterscheidet `setzend` die Bedienung vom Nachfuehren.
+FUNCTION absatzGewaehlt(w AS GTKWIDGET) AS BOOLEAN
+    IF setzend THEN RETURN FALSE
+    DIM i AS INTEGER = GTK_GET_SELECTED(w)
+    IF i >= 0 THEN absatzSetzen(ABSATZ_ARTEN[i])
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(absatzWahl, "changed", absatzGewaehlt)
+
+' --- Suchen und Ersetzen -------------------------------------------------------
+SUB sucheOeffnen(mitErsetzen AS BOOLEAN)
+    suchOffen = TRUE
+    GTK_SET_PROPERTY(suchHuelle, "reveal-child", TRUE)
+    GTK_SET_CHECKED(kSuche, TRUE)
+    textHolen()
+    DIM a AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
+    DIM b AS INTEGER = GTK_TEXT_GET_SELECTION_END(blatt)
+    IF b > a AND b - a < 80 AND INSTR(MID$(letzterText, a, b - a), LF) < 0 THEN GTK_SET_TEXT(suchFeld, MID$(letzterText, a, b - a))
+    GTK_SET_PROPERTY(IIF(mitErsetzen AND GTK_GET_TEXT$(suchFeld) <> "", ersetzFeld, suchFeld), "has-focus", TRUE)
+    fundeMarkieren()
+END SUB
+
+SUB sucheSchliessen()
+    suchOffen = FALSE
+    GTK_SET_PROPERTY(suchHuelle, "reveal-child", FALSE)
+    GTK_SET_CHECKED(kSuche, FALSE)
+    GTK_TEXT_TAG_REMOVE(blatt, "fund")
+    GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+END SUB
+
+SUB fundeMarkieren()
+    funde = fundstellen(letzterText, GTK_GET_TEXT$(suchFeld))
+    GTK_TEXT_TAG_REMOVE(blatt, "fund")
+    DIM n AS INTEGER = LEN(GTK_GET_TEXT$(suchFeld))
+    DIM p AS INTEGER
+    FOR EACH p IN funde
+        GTK_TEXT_TAG_APPLY(blatt, "fund", p, p + n)
+    NEXT
+    fundJetzt = -1
+    DIM a AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(funde) - 1
+        IF funde[i] = a AND GTK_TEXT_GET_SELECTION_END(blatt) = a + n THEN fundJetzt = i
+    NEXT
+    GTK_SET_TEXT(fundAnzeige, IIF(GTK_GET_TEXT$(suchFeld) = "", "", fundZeile$(funde, fundJetzt)))
+END SUB
+
+SUB fundZeigen(i AS INTEGER)
+    fundJetzt = i
+    IF i < 0 THEN
+        GTK_SET_TEXT(fundAnzeige, fundZeile$(funde, -1))
+        RETURN
+    END IF
+    DIM n AS INTEGER = LEN(GTK_GET_TEXT$(suchFeld))
+    GTK_TEXT_SELECT(blatt, funde[i], funde[i] + n)
+    GTK_TEXT_SCROLL_TO(blatt, funde[i], 0.35)
+    GTK_SET_TEXT(fundAnzeige, fundZeile$(funde, i))
+END SUB
+
+SUB weitersuchen(vorwaerts AS BOOLEAN)
+    IF NOT suchOffen THEN
+        sucheOeffnen(FALSE)
+        RETURN
+    END IF
+    IF textNeu THEN
+        textHolen()
+        fundeMarkieren()
+    END IF
+    DIM ab AS INTEGER = IIF(vorwaerts, GTK_TEXT_GET_SELECTION_END(blatt), GTK_TEXT_GET_SELECTION_START(blatt))
+    IF vorwaerts AND fundJetzt < 0 THEN ab = GTK_TEXT_GET_SELECTION_START(blatt)
+    fundZeigen(fundNach(funde, ab, vorwaerts))
+END SUB
+
+SUB ersetzenEinmal()
+    textHolen()
+    fundeMarkieren()
+    IF fundJetzt < 0 THEN
+        weitersuchen(TRUE)
+        RETURN
+    END IF
+    DIM p AS INTEGER = funde[fundJetzt]
+    DIM durch AS STRING = GTK_GET_TEXT$(ersetzFeld)
+    GTK_TEXT_REPLACE(blatt, p, p + LEN(GTK_GET_TEXT$(suchFeld)), durch)
+    GTK_TEXT_SET_CURSOR(blatt, p + LEN(durch))
+    textHolen()
+    auszeichnen()
+    fundZeigen(fundNach(funde, p + LEN(durch), TRUE))
+END SUB
+
+' Alle auf einmal -- ein einziger Schritt fuer Rueckgaengig
+SUB ersetzenAlle()
+    textHolen()
+    DIM such AS STRING = GTK_GET_TEXT$(suchFeld)
+    funde = fundstellen(letzterText, such)
+    IF LEN(funde) = 0 THEN RETURN
+    DIM durch AS STRING = GTK_GET_TEXT$(ersetzFeld)
+    DIM neu AS STRING = ""
+    DIM ab AS INTEGER = 0
+    DIM p AS INTEGER
+    FOR EACH p IN funde
+        neu = neu + MID$(letzterText, ab, p - ab) + durch
+        ab = p + LEN(such)
+    NEXT
+    neu = neu + MID$(letzterText, ab)
+    DIM pos AS INTEGER = GTK_TEXT_GET_CURSOR(blatt)
+    DIM anzahl AS INTEGER = LEN(funde)
+    GTK_TEXT_REPLACE(blatt, 0, LEN(letzterText), neu)
+    GTK_TEXT_SET_CURSOR(blatt, MIN(pos, LEN(neu)))
+    textHolen()
+    auszeichnen()
+    melden(STR$(anzahl) + IIF(anzahl = 1, " Stelle ersetzt", " Stellen ersetzt"))
+END SUB
+
+' --- Fokus ----------------------------------------------------------------------
+SUB fokusSetzen(an AS BOOLEAN)
+    IF an = fokus THEN RETURN
+    fokus = an
+    GTK_WINDOW_SET_FULLSCREEN(fenster, fokus)
+    IF fokus AND suchOffen THEN sucheSchliessen()
+    ansichtAnwenden()
+    IF fokus THEN GTK_TEXT_SCROLL_TO(blatt, GTK_TEXT_GET_CURSOR(blatt), 0.45)
+    GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+END SUB
+
+' --- Dokument ---------------------------------------------------------------
 SUB entwurfWeg()
     IF FILE_EXISTS(entwurfDatei) THEN FILE_DELETE(entwurfDatei)
 END SUB
@@ -340,9 +618,13 @@ SUB beenden()
     einstSetzen("ansicht.groesse", STR$(groesse))
     einstSetzenJa("ansicht.umbruch", umbruch)
     einstSetzenJa("ansicht.spalte", spalte)
+    einstSetzenJa("ansicht.navigator", navigator)
+    einstSetzen("ansicht.navibreite", STR$(GTK_GET_PROPERTY_INT(teiler, "position")))
     einstSetzenJa("datei.automatisch", autoSichern)
-    einstSetzen("fenster.breite", STR$(GTK_GET_WIDTH(fenster)))
-    einstSetzen("fenster.hoehe", STR$(GTK_GET_HEIGHT(fenster)))
+    IF NOT fokus THEN
+        einstSetzen("fenster.breite", STR$(GTK_GET_WIDTH(fenster)))
+        einstSetzen("fenster.hoehe", STR$(GTK_GET_HEIGHT(fenster)))
+    END IF
     einstSetzen("datei.zuletzt", pfad)
     TRY
         einstSpeichern()
@@ -355,13 +637,43 @@ END SUB
 
 ' --- Signale ---------------------------------------------------------------
 FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
+    IF beendet THEN RETURN FALSE
+    IF LEFT$(tag, 7) = "absatz:" THEN
+        absatzSetzen(MID$(tag, 7))
+        RETURN FALSE
+    END IF
     SELECT CASE tag
         CASE "takt"
-            IF beendet THEN RETURN FALSE
-            textHolen()
+            IF textNeu THEN textHolen()
             IF offen AND MILLIS() - zuletztGetippt >= ruheMs THEN automatischSichern()
             spalteAnpassen()
             GTK_TIMEOUT(TAKT_MS, "takt")
+        CASE "getippt"
+            textNeu = TRUE
+            getipptSeitMarke = TRUE
+            IF NOT auszeichnenGeplant THEN
+                auszeichnenGeplant = TRUE
+                GTK_TIMEOUT(AUSZEICHNEN_MS, "auszeichnen")
+            END IF
+        CASE "auszeichnen"
+            auszeichnenGeplant = FALSE
+            auszeichnen()
+        CASE "marke"
+            IF NOT markeGeplant THEN
+                markeGeplant = TRUE
+                GTK_TIMEOUT(MARKE_MS, "marke_neu")
+            END IF
+        CASE "marke_neu"
+            markeGeplant = FALSE
+            ' Stellen gelten fuer den Text im Blatt -- erst nachziehen
+            IF textNeu THEN auszeichnen()
+            absatzWahlZeigen()
+            kapitelZeigen()
+            fokusAuszeichnen()
+            verlaufKnoepfe()
+            ' Schreibmaschine: im Fokus bleibt die Zeile, in der getippt wird, in der Mitte
+            IF fokus AND getipptSeitMarke THEN GTK_TEXT_SCROLL_TO(blatt, GTK_TEXT_GET_CURSOR(blatt), 0.45)
+            getipptSeitMarke = FALSE
         CASE "neu"
             IF dokumentVerlassen() THEN
                 pfad = ""
@@ -378,8 +690,60 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
         CASE "speichern_unter"
             speichernUnter()
         CASE "automatisch"
-            autoSichern = NOT autoSichern
-            ansichtAnwenden()
+            autoSichern = GTK_GET_CHECKED(pAuto)
+        CASE "rueckgaengig"
+            IF GTK_TEXT_UNDO(blatt) THEN
+                textHolen()
+                auszeichnen()
+            END IF
+        CASE "wiederholen"
+            IF GTK_TEXT_REDO(blatt) THEN
+                textHolen()
+                auszeichnen()
+            END IF
+        CASE "fett"
+            umschliessenMit("**")
+        CASE "kursiv"
+            umschliessenMit("_")
+        CASE "notiz"
+            notizEinfuegen()
+        CASE "szene"
+            szeneEinfuegen()
+        CASE "suchen"
+            sucheOeffnen(FALSE)
+        CASE "ersetzen_zeigen"
+            sucheOeffnen(TRUE)
+        CASE "suche_knopf"
+            IF GTK_GET_CHECKED(kSuche) <> suchOffen THEN
+                IF suchOffen THEN
+                    sucheSchliessen()
+                ELSE
+                    sucheOeffnen(FALSE)
+                END IF
+            END IF
+        CASE "suche_zu"
+            sucheSchliessen()
+        CASE "suchtext"
+            IF textNeu THEN textHolen()
+            fundeMarkieren()
+            ' beim Tippen gleich zum ersten Treffer ab der Schreibmarke
+            IF LEN(funde) > 0 THEN fundZeigen(fundNach(funde, GTK_TEXT_GET_SELECTION_START(blatt), TRUE))
+        CASE "weiter"
+            weitersuchen(TRUE)
+        CASE "zurueck"
+            weitersuchen(FALSE)
+        CASE "ersetzen"
+            ersetzenEinmal()
+        CASE "alle"
+            ersetzenAlle()
+        CASE "esc"
+            IF suchOffen THEN
+                sucheSchliessen()
+            ELSEIF fokus THEN
+                fokusSetzen(FALSE)
+            END IF
+        CASE "kapitel_wahl"
+            kapitelAnspringen(GTK_GET_SELECTED(kapitelLeiste))
         CASE "groesser"
             groesse = MIN(groesse + 1, GROESSE_MAX)
             ansichtAnwenden()
@@ -389,18 +753,35 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
         CASE "normal"
             groesse = GROESSE_VORGABE
             ansichtAnwenden()
-        CASE "serif", "sans", "mono"
-            schrift = tag
+        CASE "serif"
+            IF GTK_GET_CHECKED(pSerif) THEN schrift = "serif"
+            ansichtAnwenden()
+        CASE "sans"
+            IF GTK_GET_CHECKED(pSans) THEN schrift = "sans"
+            ansichtAnwenden()
+        CASE "mono"
+            IF GTK_GET_CHECKED(pMono) THEN schrift = "mono"
             ansichtAnwenden()
         CASE "umbruch"
-            umbruch = NOT umbruch
+            umbruch = GTK_GET_CHECKED(pUmbruch)
             ansichtAnwenden()
         CASE "spalte"
-            spalte = NOT spalte
+            spalte = GTK_GET_CHECKED(pSpalte)
             ansichtAnwenden()
-        CASE "thema"
-            thema = IIF(thema = "nacht", "papier", "nacht")
-            ansichtAnwenden()
+        CASE "nacht_menue", "nacht_knopf"
+            DIM nacht AS BOOLEAN = GTK_GET_CHECKED(IIF(tag = "nacht_menue", pNacht, kNacht))
+            IF nacht <> (thema = "nacht") THEN
+                thema = IIF(nacht, "nacht", "papier")
+                ansichtAnwenden()
+            END IF
+        CASE "navi_menue", "navi_knopf"
+            DIM an AS BOOLEAN = GTK_GET_CHECKED(IIF(tag = "navi_menue", pNavi, kNavi))
+            IF an <> navigator THEN
+                navigator = an
+                ansichtAnwenden()
+            END IF
+        CASE "fokus_menue", "fokus_knopf"
+            fokusSetzen(GTK_GET_CHECKED(IIF(tag = "fokus_menue", pFokus, kFokus)))
         CASE "ueber"
             GTK_MESSAGE$(fenster, PROGRAMM + " " + FASSUNG + CHR$(10) + "Ein Schreibprogramm in Drachenhauch mit GTK " + GTK_VERSION$() + "." + CHR$(10) + CHR$(10) + "Daten und Einstellungen: " + datenOrdner, "info")
         CASE "schliessen", "beenden"
@@ -418,6 +799,7 @@ END FUNCTION
 ' --- Start -----------------------------------------------------------------
 ansichtAnwenden()
 GTK_SHOW(fenster)
+ansichtAnwenden()                    ' was GTK_SHOW zeigte, wieder nach dem Stand
 
 IF startDatei <> "" THEN
     IF FILE_EXISTS(startDatei) THEN
@@ -439,60 +821,9 @@ ELSE
     textSetzen("")
     melden("Bereit")
 END IF
+GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
 
-' --- Probe: bedient sich selbst, ohne Dialoge ------------------------------
-DIM schritt AS INTEGER = 0
-DIM probeDatei AS STRING = datenOrdner + "/geschichte.md"
-
-SUB probeZeigen(was AS STRING)
-    PRINT was; ": "; GTK_GET_TEXT$(fenster); " | "; GTK_GET_TEXT$(statusRechts); " | "; REGEX_REPLACE(GTK_GET_TEXT$(statusLinks), "\d\d:\d\d", "hh:mm")
-END SUB
-
-SUB probeSchritt()
-    IF probeNeustart THEN
-        ' zweiter Start: was kommt wieder?
-        probeZeigen("Neustart")
-        PRINT "Text: "; letzterText
-        beiSignal("beenden", "activate")
-        RETURN
-    END IF
-    schritt = schritt + 1
-    DIM warten AS INTEGER = ruheMs + 4 * TAKT_MS
-    SELECT CASE schritt
-        CASE 1
-            probeZeigen("Start")
-            GTK_SET_TEXT(blatt, !"# Rauchzeichen\nEs war einmal ein kleiner Drache. Er hauchte Zeichen in den Himmel.")
-        CASE 2
-            probeZeigen("Getippt")
-            PRINT "Entwurf: "; FILE_EXISTS(entwurfDatei)
-            IF FILE_EXISTS(entwurfDatei) THEN PRINT "Entwurf gleich dem Text: "; READALL(entwurfDatei) = letzterText
-            PRINT "Vorschlag: "; namensvorschlag$(letzterText)
-            speichernNach(probeDatei, FALSE)
-            probeZeigen("Gespeichert")
-            PRINT "Entwurf danach: "; FILE_EXISTS(entwurfDatei)
-            GTK_SET_TEXT(blatt, letzterText + " Ende.")
-        CASE 3
-            probeZeigen("Weiter getippt")
-            PRINT "Datei endet auf Ende.: "; RIGHT$(READALL(probeDatei), 5) = "Ende."
-            beiSignal("groesser", "activate")
-            beiSignal("mono", "activate")
-            beiSignal("thema", "activate")
-            beiSignal("umbruch", "activate")
-            PRINT "Umbruch: "; GTK_GET_PROPERTY$(blatt, "wrap-mode"); ", Haken: "; GTK_GET_TEXT$(pThema); " / "; GTK_GET_TEXT$(pMono); " / "; GTK_GET_TEXT$(pSerif)
-            beiSignal("spalte", "activate")
-            PRINT "Rand ohne Spalte: "; GTK_GET_PROPERTY_INT(blatt, "left-margin")
-            beiSignal("spalte", "activate")
-            PRINT "Rand mit Spalte: "; GTK_GET_PROPERTY_INT(blatt, "left-margin") = spaltenRand(GTK_GET_WIDTH(roll), groesse, TRUE)
-            beiSignal("neu", "activate")
-            probeZeigen("Neu")
-            GTK_SET_TEXT(blatt, "Ein Gedanke für später")
-        CASE 4
-            probeZeigen("Unbenannt")
-            beiSignal("beenden", "activate")
-            RETURN
-    END SELECT
-    GTK_TIMEOUT(warten, "probe")
-END SUB
+IMPORT "probe.dh"
 
 GTK_TIMEOUT(TAKT_MS, "takt")
 IF probe THEN GTK_TIMEOUT(TAKT_MS * 2, "probe")

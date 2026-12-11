@@ -1,0 +1,183 @@
+' Rauchzeichen -- Markdown lesen, ohne es zu verwandeln
+'
+' Der Text bleibt Markdown, so wie er in der Datei steht. Das Blatt zeigt
+' ihn nur ausgezeichnet: Ueberschriften gross, **fett** fett, _kursiv_
+' kursiv, die Zeichen selbst blass. Alle Stellen zaehlen Zeichen ab 0 --
+' wie MID$ und wie der Textbereich (GTK_TEXT_TAG_APPLY).
+
+CONST LF = CHR$(10)
+CONST CR = CHR$(13)
+
+' Eine Zeile ohne das CR eines Windows-Zeilenendes (die Datei behaelt es)
+FUNCTION ohneCr$(zeile AS STRING) AS STRING
+    IF RIGHT$(zeile, 1) = CR THEN RETURN LEFT$(zeile, LEN(zeile) - 1)
+    RETURN zeile
+END FUNCTION
+
+CLASS Bereich
+    DIM tag AS STRING
+    DIM von AS INTEGER
+    DIM bis AS INTEGER
+    SUB Init(t AS STRING, a AS INTEGER, b AS INTEGER)
+        tag = t
+        von = a
+        bis = b
+    END SUB
+END CLASS
+
+CLASS Kapitel
+    DIM ebene AS INTEGER
+    DIM titel AS STRING
+    DIM stelle AS INTEGER
+    SUB Init(e AS INTEGER, t AS STRING, s AS INTEGER)
+        ebene = e
+        titel = t
+        stelle = s
+    END SUB
+END CLASS
+
+' Was fuer eine Zeile ist das? "h1" "h2" "h3" "zitat" "liste" "szene" oder ""
+FUNCTION zeilenArt$(zeile AS STRING) AS STRING
+    IF REGEX_TEST(zeile, "^#{1,6}[ \t]") OR REGEX_TEST(zeile, "^#{1,6}$") THEN
+        DIM n AS INTEGER = LEN(REGEX_FIND(zeile, "^#+"))
+        RETURN "h" + STR$(MIN(n, 3))
+    END IF
+    IF REGEX_TEST(zeile, "^[ \t]*(\*[ \t]*){3,}$") OR REGEX_TEST(zeile, "^[ \t]*(-[ \t]*){3,}$") THEN RETURN "szene"
+    IF LEFT$(zeile, 1) = ">" THEN RETURN "zitat"
+    IF REGEX_TEST(zeile, "^[ \t]*([-*+]|[0-9]+[.)])[ \t]") THEN RETURN "liste"
+    RETURN ""
+END FUNCTION
+
+' Wie lang ist das Zeichen vorn ("## ", "> ", "  - ", "12. ")?
+FUNCTION praefixLaenge(zeile AS STRING) AS INTEGER
+    SELECT CASE zeilenArt$(zeile)
+        CASE "h1", "h2", "h3"
+            RETURN LEN(REGEX_FIND(zeile, "^#+[ \t]*"))
+        CASE "zitat"
+            RETURN LEN(REGEX_FIND(zeile, "^(>[ \t]?)+"))
+        CASE "liste"
+            RETURN LEN(REGEX_FIND(zeile, "^[ \t]*([-*+]|[0-9]+[.)])[ \t]+"))
+    END SELECT
+    RETURN 0
+END FUNCTION
+
+' Steht an dieser Stelle der Zeile ein Buchstabe oder eine Ziffer?
+FUNCTION wortzeichenBei(zeile AS STRING, i AS INTEGER) AS BOOLEAN
+    IF i < 0 OR i >= LEN(zeile) THEN RETURN FALSE
+    RETURN REGEX_TEST(MID$(zeile, i, 1), "^[\p{L}\p{N}]$")
+END FUNCTION
+
+' Ausdruecke im Fliesstext: Treffer bekommen das Tag, ihre Zeichen (vorn und
+' hinten `rand` lang) das Tag "zeichen". Getroffenes wird danach ueberdeckt,
+' damit ein spaeteres Muster es nicht noch einmal findet.
+SUB innen(BYREF zeile AS STRING, start AS INTEGER, muster AS STRING, tag AS STRING, rand AS INTEGER, nurAnWortgrenze AS BOOLEAN, BYREF b AS ARRAY OF Bereich)
+    DIM ab AS INTEGER = 0
+    WHILE ab < LEN(zeile)
+        DIM t AS TUPLE = REGEX_FIND_POS(zeile, muster, ab)
+        DIM p AS INTEGER = t[0]
+        DIM n AS INTEGER = t[1]
+        IF p < 0 THEN EXIT WHILE
+        IF nurAnWortgrenze AND (wortzeichenBei(zeile, p - 1) OR wortzeichenBei(zeile, p + n)) THEN
+            ab = p + 1
+        ELSE
+            ARRAY_PUSH(b, NEW Bereich(tag, start + p, start + p + n))
+            IF rand > 0 THEN
+                ARRAY_PUSH(b, NEW Bereich("zeichen", start + p, start + p + rand))
+                ARRAY_PUSH(b, NEW Bereich("zeichen", start + p + n - rand, start + p + n))
+            END IF
+            zeile = LEFT$(zeile, p) + REPEAT$(CHR$(1), n) + MID$(zeile, p + n)
+            ab = p + n
+        END IF
+    WEND
+END SUB
+
+' Alle Auszeichnungen des Textes, Zeile fuer Zeile
+FUNCTION auszeichnungen(text AS STRING) AS ARRAY OF Bereich
+    DIM b AS ARRAY OF Bereich
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(text, LF)
+    DIM start AS INTEGER = 0
+    DIM roh AS STRING
+    FOR EACH roh IN zeilen
+        DIM z AS STRING = ohneCr$(roh)
+        DIM ende AS INTEGER = start + LEN(z)
+        DIM art AS STRING = zeilenArt$(z)
+        DIM vorn AS INTEGER = praefixLaenge(z)
+        SELECT CASE art
+            CASE "h1", "h2", "h3", "zitat"
+                ARRAY_PUSH(b, NEW Bereich(art, start, ende))
+                IF vorn > 0 THEN ARRAY_PUSH(b, NEW Bereich("zeichen", start, start + vorn))
+            CASE "liste"
+                ARRAY_PUSH(b, NEW Bereich("aufzaehlung", start, start + vorn))
+            CASE "szene"
+                ARRAY_PUSH(b, NEW Bereich("szene", start, ende))
+        END SELECT
+        IF art <> "szene" AND LEN(z) > vorn THEN
+            DIM rest AS STRING = REPEAT$(CHR$(1), vorn) + MID$(z, vorn)
+            innen(rest, start, "<!--.*?-->", "notiz", 0, FALSE, b)
+            innen(rest, start, "\*\*[^*\s](?:[^*]*[^*\s])?\*\*", "fett", 2, FALSE, b)
+            innen(rest, start, "__[^_\s](?:[^_]*[^_\s])?__", "fett", 2, TRUE, b)
+            innen(rest, start, "\*[^*\s](?:[^*]*[^*\s])?\*", "kursiv", 1, FALSE, b)
+            innen(rest, start, "_[^_\s](?:[^_]*[^_\s])?_", "kursiv", 1, TRUE, b)
+        END IF
+        start = start + LEN(roh) + 1
+    NEXT
+    RETURN b
+END FUNCTION
+
+' Der Titel einer Ueberschrift ohne Zeichen
+FUNCTION kapitelTitel$(zeile AS STRING) AS STRING
+    DIM t AS STRING = TRIM$(MID$(zeile, praefixLaenge(zeile)))
+    t = REGEX_REPLACE(t, "\*\*|__|<!--.*?-->", "")
+    t = REGEX_REPLACE(t, "[*_]", "")
+    t = TRIM$(REGEX_REPLACE(t, "[ \t]+#+$", ""))
+    IF t = "" THEN t = "(ohne Titel)"
+    RETURN t
+END FUNCTION
+
+' Die Gliederung: jede Ueberschrift mit Ebene, Titel und Stelle
+FUNCTION kapitelListe(text AS STRING) AS ARRAY OF Kapitel
+    DIM k AS ARRAY OF Kapitel
+    DIM start AS INTEGER = 0
+    DIM roh AS STRING
+    FOR EACH roh IN SPLIT$(text, LF)
+        DIM z AS STRING = ohneCr$(roh)
+        DIM art AS STRING = zeilenArt$(z)
+        IF LEFT$(art, 1) = "h" THEN ARRAY_PUSH(k, NEW Kapitel(INT(VAL(MID$(art, 1))), kapitelTitel$(z), start))
+        start = start + LEN(roh) + 1
+    NEXT
+    RETURN k
+END FUNCTION
+
+' In welchem Kapitel steht die Stelle? -1 = vor dem ersten
+FUNCTION kapitelBei(k AS ARRAY OF Kapitel, pos AS INTEGER) AS INTEGER
+    DIM i AS INTEGER
+    DIM gefunden AS INTEGER = -1
+    FOR i = 0 TO LEN(k) - 1
+        IF k[i].stelle > pos THEN EXIT FOR
+        gefunden = i
+    NEXT
+    RETURN gefunden
+END FUNCTION
+
+' Fingerabdruck der Gliederung -- nur wenn er sich aendert, wird die Liste neu gebaut
+FUNCTION gliederungKennung$(k AS ARRAY OF Kapitel) AS STRING
+    DIM s AS STRING = ""
+    DIM c AS Kapitel
+    FOR EACH c IN k
+        s = s + STR$(c.ebene) + c.titel + LF
+    NEXT
+    RETURN s
+END FUNCTION
+
+' Anfang und Ende der Zeile, in der `pos` steht (Ende ohne Zeilenumbruch)
+FUNCTION zeilenAnfang(text AS STRING, pos AS INTEGER) AS INTEGER
+    IF pos <= 0 THEN RETURN 0
+    RETURN INSTRREV(text, LF, pos - 1) + 1
+END FUNCTION
+
+FUNCTION zeilenEnde(text AS STRING, pos AS INTEGER) AS INTEGER
+    DIM e AS INTEGER = INSTR(text, LF, pos)
+    IF e < 0 THEN RETURN LEN(text)
+    IF e > 0 AND MID$(text, e - 1, 1) = CR THEN RETURN e - 1
+    RETURN e
+END FUNCTION

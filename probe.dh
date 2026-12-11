@@ -1,0 +1,118 @@
+' Rauchzeichen -- die Probe: bedient sich selbst, ohne Dialoge, und schreibt
+' ein Protokoll (tests/pruef/rauchzeichen/programm.dhtest vergleicht es).
+' Wird am Ende von main.dh eingebunden.
+'
+' Signale, die ein Befehl hier ausloest, kommen erst nach dem Schritt an;
+' darum ruft die Probe den Handler selbst, wo sie das Ergebnis gleich braucht.
+
+DIM schritt AS INTEGER = 0
+DIM probeDatei AS STRING = datenOrdner + "/geschichte.md"
+
+SUB probeZeigen(was AS STRING)
+    PRINT was; ": "; GTK_GET_TEXT$(fenster); " | "; GTK_GET_TEXT$(statusRechts); " | "; REGEX_REPLACE(GTK_GET_TEXT$(statusLinks), "\d\d:\d\d", "hh:mm")
+END SUB
+
+SUB probeText(was AS STRING)
+    textHolen()
+    PRINT was; ": "; REPLACE$(letzterText, LF, " / ")
+END SUB
+
+' Ein Menuepunkt mit Haekchen, wie von Hand umgelegt
+SUB probeHaken(punkt AS GTKWIDGET, tag AS STRING)
+    GTK_SET_CHECKED(punkt, NOT GTK_GET_CHECKED(punkt))
+    beiSignal(tag, "activate")
+END SUB
+
+SUB probeSchritt()
+    IF probeNeustart THEN
+        ' zweiter Start: was kommt wieder?
+        probeZeigen("Neustart")
+        PRINT "Text: "; letzterText
+        beiSignal("beenden", "activate")
+        RETURN
+    END IF
+    schritt = schritt + 1
+    DIM warten AS INTEGER = ruheMs + 4 * TAKT_MS
+    SELECT CASE schritt
+        CASE 1
+            probeZeigen("Start")
+            GTK_SET_TEXT(blatt, !"# Rauchzeichen\nEs war einmal ein kleiner Drache. Er hauchte Zeichen in den Himmel.")
+        CASE 2
+            probeZeigen("Getippt")
+            PRINT "Entwurf: "; FILE_EXISTS(entwurfDatei)
+            IF FILE_EXISTS(entwurfDatei) THEN PRINT "Entwurf gleich dem Text: "; READALL(entwurfDatei) = letzterText
+            PRINT "Vorschlag: "; namensvorschlag$(letzterText)
+            PRINT "Ueberschrift: "; GTK_TEXT_HAS_TAG(blatt, "h1", 3); " "; GTK_TEXT_HAS_TAG(blatt, "zeichen", 0); " "; GTK_TEXT_HAS_TAG(blatt, "h1", 20)
+            PRINT "Gliederung: "; LEN(kapitel); " "; GTK_GET_SELECTED(kapitelLeiste); " ["; GTK_GET_PROPERTY$(kopf, "subtitle"); "]"
+            speichernNach(probeDatei, FALSE)
+            probeZeigen("Gespeichert")
+            PRINT "Entwurf danach: "; FILE_EXISTS(entwurfDatei)
+            GTK_TEXT_SET_CURSOR(blatt, -1)
+            GTK_TEXT_INSERT(blatt, " Ende.")
+        CASE 3
+            probeZeigen("Weiter getippt")
+            PRINT "Datei endet auf Ende.: "; RIGHT$(READALL(probeDatei), 5) = "Ende."
+            ' Formatieren: ein Wort fett, zurueck, wieder vor
+            DIM w AS INTEGER = INSTR(letzterText, "kleiner")
+            GTK_TEXT_SELECT(blatt, w, w + 7)
+            beiSignal("fett", "activate")
+            probeText("Fett")
+            PRINT "Fett ausgezeichnet: "; GTK_TEXT_HAS_TAG(blatt, "fett", w + 4); " "; GTK_TEXT_HAS_TAG(blatt, "zeichen", w); " Auswahl "; GTK_TEXT_GET_SELECTION_START(blatt) - w; "-"; GTK_TEXT_GET_SELECTION_END(blatt) - w
+            beiSignal("fett", "activate")
+            probeText("Nochmal fett")
+            beiSignal("rueckgaengig", "activate")
+            probeText("Rueckgaengig")
+            beiSignal("rueckgaengig", "activate")
+            probeText("Rueckgaengig")
+            beiSignal("wiederholen", "activate")
+            probeText("Wiederholen")
+            ' Absatzformat: die zweite Zeile wird Kapitel
+            GTK_TEXT_SET_CURSOR(blatt, INSTR(letzterText, "Drache"))
+            beiSignal("absatz:h2", "activate")
+            probeText("Ueberschrift 2")
+            PRINT "Absatzwahl "; GTK_GET_SELECTED(absatzWahl); ", Gliederung "; LEN(kapitel); " "; GTK_GET_SELECTED(kapitelLeiste); " ["; GTK_GET_PROPERTY$(kopf, "subtitle"); "]"
+            beiSignal("absatz:", "activate")
+            probeText("Fliesstext")
+            ' Suchen und Ersetzen
+            beiSignal("suchen", "activate")
+            GTK_SET_TEXT(suchFeld, "drache")
+            beiSignal("suchtext", "changed")
+            PRINT "Suche: "; GTK_GET_TEXT$(fundAnzeige); ", markiert "; GTK_TEXT_HAS_TAG(blatt, "fund", INSTR(letzterText, "Drache") + 1)
+            GTK_SET_TEXT(ersetzFeld, "Lindwurm")
+            beiSignal("alle", "clicked")
+            probeText("Ersetzt")
+            PRINT "Meldung: "; GTK_GET_TEXT$(statusLinks)
+            beiSignal("rueckgaengig", "activate")
+            probeText("Ersetzen zurueck")
+            beiSignal("esc", "activate")
+            PRINT "Suche zu: "; suchOffen; " "; GTK_TEXT_HAS_TAG(blatt, "fund", INSTR(letzterText, "Drache") + 1)
+            ' Ansicht
+            beiSignal("groesser", "activate")
+            probeHaken(pMono, "mono")
+            probeHaken(pNacht, "nacht_menue")
+            probeHaken(pUmbruch, "umbruch")
+            PRINT "Umbruch: "; GTK_GET_PROPERTY$(blatt, "wrap-mode"); ", Haken: "; GTK_GET_CHECKED(pNacht); " "; GTK_GET_CHECKED(kNacht); " / "; GTK_GET_CHECKED(pMono); " "; GTK_GET_CHECKED(pSerif); ", Groesse "; GTK_GET_TEXT$(groesseAnzeige)
+            probeHaken(pSpalte, "spalte")
+            PRINT "Rand ohne Spalte: "; GTK_GET_PROPERTY_INT(blatt, "left-margin")
+            probeHaken(pSpalte, "spalte")
+            PRINT "Rand mit Spalte: "; GTK_GET_PROPERTY_INT(blatt, "left-margin") = spaltenRand(GTK_GET_WIDTH(blatt), groesse, TRUE)
+            probeHaken(pNavi, "navi_menue")
+            PRINT "Gliederung sichtbar: "; GTK_GET_PROPERTY_BOOL(navi, "visible"); " "; GTK_GET_CHECKED(kNavi)
+            probeHaken(pNavi, "navi_menue")
+            ' Fokus: nur die Seite, alles ausser der Zeile mit der Marke verblasst
+            GTK_TEXT_SET_CURSOR(blatt, INSTR(letzterText, "Drache"))
+            probeHaken(pFokus, "fokus_menue")
+            PRINT "Fokus: "; fokus; " "; GTK_GET_CHECKED(kFokus); ", Leisten "; GTK_GET_PROPERTY_BOOL(formatleiste, "visible"); " "; GTK_GET_PROPERTY_BOOL(navi, "visible"); " "; GTK_GET_PROPERTY_BOOL(fuss, "visible"); ", verblasst "; GTK_TEXT_HAS_TAG(blatt, "fern", 2); " "; GTK_TEXT_HAS_TAG(blatt, "fern", INSTR(letzterText, "Drache"))
+            beiSignal("esc", "activate")
+            PRINT "Fokus aus: "; fokus; " "; GTK_GET_CHECKED(pFokus); ", Leisten "; GTK_GET_PROPERTY_BOOL(formatleiste, "visible"); " "; GTK_GET_PROPERTY_BOOL(navi, "visible"); ", verblasst "; GTK_TEXT_HAS_TAG(blatt, "fern", 2)
+            beiSignal("neu", "activate")
+            probeZeigen("Neu")
+            PRINT "Rueckgaengig nach Neu: "; GTK_TEXT_CAN_UNDO(blatt)
+            GTK_SET_TEXT(blatt, "Ein Gedanke für später")
+        CASE 4
+            probeZeigen("Unbenannt")
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(warten, "probe")
+END SUB

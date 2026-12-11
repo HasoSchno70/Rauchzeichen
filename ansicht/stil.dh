@@ -1,43 +1,207 @@
 ' Rauchzeichen -- das Aussehen
 '
-' Die ganze CSS wird beim Start einmal geladen. Thema, Schrift und Groesse
-' sind Klassen am Fenster ("nacht", "schrift-mono", "g14"); Umschalten heisst
-' Klassen tauschen, nicht neue CSS stapeln.
+' Ein Blatt Papier auf dem Schreibtisch: die Schreibspalte ist eine helle
+' Seite mit leichtem Schatten, um sie herum der Tisch. Ringsum ruhige
+' Leisten in derselben Farbfamilie, ein Akzent in Glut-Orange.
+'
+' Die CSS fuer beide Themen wird beim Start einmal geladen; Thema, Schrift
+' und Groesse sind Klassen am Fenster ("nacht", "schrift-mono", "g14").
+' Nur die Seite haengt von der Breite ab -- sie ist eine eigene, benannte
+' CSS ("seite"), die bei jeder neuen Breite die vorige ersetzt.
 
 CONST GROESSE_MIN = 9
 CONST GROESSE_MAX = 36
 CONST GROESSE_VORGABE = 13
+CONST SEITEN_POLSTER = 64     ' so weit ragt die Seite ueber die Schreibspalte hinaus
 
-FUNCTION themaCss$(thema AS STRING, grund AS STRING, blatt AS STRING, schrift AS STRING, leise AS STRING, leiste AS STRING, hover AS STRING, auswahl AS STRING, marke AS STRING) AS STRING
-    DIM k AS STRING = "window." + thema
+' Die Farben der Themen
+FUNCTION farbe$(thema AS STRING, name AS STRING) AS STRING
+    IF thema = "nacht" THEN
+        SELECT CASE name
+            CASE "tisch"
+                RETURN "#121315"
+            CASE "schatten"
+                RETURN "#0b0c0d"
+            CASE "seite"
+                RETURN "#1e1f22"
+            CASE "tinte"
+                RETURN "#ddd7cd"
+            CASE "leise"
+                RETURN "#8a847a"
+            CASE "zeichen"
+                RETURN "#5a564f"
+            CASE "akzent"
+                RETURN "#f0a050"
+            CASE "auswahl"
+                RETURN "#5b4632"
+            CASE "leiste"
+                RETURN "#18191c"
+            CASE "linie"
+                RETURN "#2a2b2f"
+            CASE "schweben"
+                RETURN "#2a2a2c"
+            CASE "nav"
+                RETURN "#161719"
+            CASE "navtext"
+                RETURN "#b8b1a5"
+            CASE "zitat"
+                RETURN "#b9b0a2"
+            CASE "notiz"
+                RETURN "#2f2a1d"
+            CASE "notiztext"
+                RETURN "#c9b98d"
+            CASE "fund"
+                RETURN "#6b5520"
+            CASE "fern"
+                RETURN "#47443f"
+        END SELECT
+    END IF
+    SELECT CASE name
+        CASE "tisch"
+            RETURN "#d8d1c4"
+        CASE "schatten"
+            RETURN "#c4bcae"
+        CASE "seite"
+            RETURN "#fffdf8"
+        CASE "tinte"
+            RETURN "#2b2824"
+        CASE "leise"
+            RETURN "#857b6e"
+        CASE "zeichen"
+            RETURN "#c2b7a6"
+        CASE "akzent"
+            RETURN "#b3541e"
+        CASE "auswahl"
+            RETURN "#f1d9b5"
+        CASE "leiste"
+            RETURN "#f4efe6"
+        CASE "linie"
+            RETURN "#dcd3c3"
+        CASE "schweben"
+            RETURN "#e7dfd1"
+        CASE "nav"
+            RETURN "#ebe5d9"
+        CASE "navtext"
+            RETURN "#4d463d"
+        CASE "zitat"
+            RETURN "#5d554b"
+        CASE "notiz"
+            RETURN "#f3ead0"
+        CASE "notiztext"
+            RETURN "#7a6a3c"
+        CASE "fund"
+            RETURN "#f7d978"
+        CASE "fern"
+            RETURN "#c6bdb0"
+    END SELECT
+    RETURN "#ff00ff"
+END FUNCTION
+
+FUNCTION q$(s AS STRING) AS STRING
+    RETURN CHR$(34) + s + CHR$(34)
+END FUNCTION
+
+CONST SERIF = "Georgia, " + CHR$(34) + "Noto Serif" + CHR$(34) + ", " + CHR$(34) + "DejaVu Serif" + CHR$(34) + ", serif"
+CONST SANS = CHR$(34) + "Segoe UI" + CHR$(34) + ", " + CHR$(34) + "Noto Sans" + CHR$(34) + ", Cantarell, sans-serif"
+CONST MONO = CHR$(34) + "Cascadia Mono" + CHR$(34) + ", Consolas, " + CHR$(34) + "DejaVu Sans Mono" + CHR$(34) + ", monospace"
+
+FUNCTION themaCss$(t AS STRING) AS STRING
+    DIM k AS STRING = "window." + t
     DIM c AS STRING = ""
-    c = c + k + " { background-color: " + grund + "; }" + CHR$(10)
-    c = c + k + " textview, " + k + " textview text { background-color: " + blatt + "; color: " + schrift + "; caret-color: " + marke + "; }" + CHR$(10)
-    c = c + k + " textview text selection { background-color: " + auswahl + "; color: " + schrift + "; }" + CHR$(10)
-    c = c + k + " menubar { background-color: " + leiste + "; background-image: none; border-bottom: 1px solid " + grund + "; box-shadow: none; }" + CHR$(10)
-    c = c + k + " menubar > menuitem { color: " + leise + "; }" + CHR$(10)
-    c = c + k + " menubar > menuitem:hover { background-color: " + hover + "; color: " + schrift + "; box-shadow: none; }" + CHR$(10)
-    c = c + k + " .statusleiste { background-color: " + leiste + "; border-top: 1px solid " + grund + "; }" + CHR$(10)
-    c = c + k + " .statusleiste label { color: " + leise + "; }" + CHR$(10)
-    c = c + k + " scrolledwindow, " + k + " scrollbar { background-color: " + blatt + "; border: none; }" + CHR$(10)
-    c = c + k + " scrollbar slider { background-color: " + hover + "; border: none; min-width: 6px; }" + CHR$(10)
+    DIM nl AS STRING = CHR$(10)
+    ' Fenster und Tisch
+    c = c + k + " { background-color: " + farbe$(t, "tisch") + "; }" + nl
+    c = c + k + " .schreibtisch, " + k + " .schreibtisch textview { background-color: " + farbe$(t, "tisch") + "; border: none; }" + nl
+    c = c + k + " .schreibtisch textview text { background-color: " + farbe$(t, "tisch") + "; color: " + farbe$(t, "tinte") + "; caret-color: " + farbe$(t, "akzent") + "; }" + nl
+    c = c + k + " .schreibtisch textview text selection { background-color: " + farbe$(t, "auswahl") + "; color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + k + " .schreibtisch scrollbar { background-color: transparent; border: none; }" + nl
+    c = c + k + " .schreibtisch scrollbar slider { background-color: " + farbe$(t, "schatten") + "; border: none; min-width: 6px; }" + nl
+    ' Kopfleiste
+    c = c + k + " headerbar { background-image: none; background-color: " + farbe$(t, "leiste") + "; border-bottom: 1px solid " + farbe$(t, "linie") + "; box-shadow: none; }" + nl
+    c = c + k + " headerbar .title { color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + k + " headerbar .subtitle { color: " + farbe$(t, "leise") + "; }" + nl
+    ' flache Knoepfe in den Leisten
+    DIM leisten AS ARRAY OF STRING = [k + " headerbar", k + " .formatleiste", k + " .suchleiste"]
+    DIM l AS STRING
+    FOR EACH l IN leisten
+        c = c + l + " button { background-image: none; background-color: transparent; border-color: transparent; box-shadow: none; color: " + farbe$(t, "leise") + "; -gtk-icon-shadow: none; text-shadow: none; }" + nl
+        c = c + l + " button:hover { background-color: " + farbe$(t, "schweben") + "; color: " + farbe$(t, "tinte") + "; }" + nl
+        c = c + l + " button:checked, " + l + " button:active { background-color: " + farbe$(t, "schweben") + "; color: " + farbe$(t, "akzent") + "; }" + nl
+    NEXT
+    ' Formatleiste und Suche
+    c = c + k + " .formatleiste, " + k + " .suchleiste { background-color: " + farbe$(t, "leiste") + "; border-bottom: 1px solid " + farbe$(t, "linie") + "; }" + nl
+    c = c + k + " .formatleiste combobox button { border-color: " + farbe$(t, "linie") + "; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + k + " .formatleiste separator, " + k + " .suchleiste separator { background-color: " + farbe$(t, "linie") + "; }" + nl
+    c = c + k + " .suchleiste entry { background-image: none; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; border-color: " + farbe$(t, "linie") + "; box-shadow: none; }" + nl
+    c = c + k + " .suchleiste entry:focus { border-color: " + farbe$(t, "akzent") + "; }" + nl
+    c = c + k + " .suchleiste label { color: " + farbe$(t, "leise") + "; }" + nl
+    ' Gliederung
+    c = c + k + " .navigator, " + k + " .navigator list, " + k + " .navigator scrolledwindow { background-color: " + farbe$(t, "nav") + "; }" + nl
+    c = c + k + " .navigator { border-right: 1px solid " + farbe$(t, "linie") + "; }" + nl
+    c = c + k + " .navigator .kopf { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + k + " .navigator .leer { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + k + " .navigator row { color: " + farbe$(t, "navtext") + "; border-left: 3px solid transparent; }" + nl
+    c = c + k + " .navigator row:hover { background-color: " + farbe$(t, "schweben") + "; }" + nl
+    c = c + k + " .navigator row:selected { background-color: " + farbe$(t, "schweben") + "; color: " + farbe$(t, "tinte") + "; border-left-color: " + farbe$(t, "akzent") + "; }" + nl
+    c = c + k + " .navigator row:selected label { color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + k + " paned > separator { background-color: " + farbe$(t, "linie") + "; background-image: none; min-width: 1px; }" + nl
+    ' Statusleiste
+    c = c + k + " .statusleiste { background-color: " + farbe$(t, "leiste") + "; border-top: 1px solid " + farbe$(t, "linie") + "; }" + nl
+    c = c + k + " .statusleiste label { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + k + " .statusleiste .akzent { color: " + farbe$(t, "akzent") + "; }" + nl
     RETURN c
 END FUNCTION
 
 FUNCTION stilCss$() AS STRING
-    DIM c AS STRING = ""
-    ' Papier: warmes Weiss, dunkle Tinte; Nacht: Rauchgrau, die Marke gluehend
-    c = c + themaCss$("papier", "#e6e0d4", "#fbf8f1", "#2d2a26", "#6f685d", "#efe9de", "#ddd4c4", "#ecd3ae", "#b3541e")
-    c = c + themaCss$("nacht", "#141517", "#222326", "#dcd7ce", "#8c867c", "#1a1b1e", "#3a3733", "#5b4632", "#f0a050")
-    c = c + ".statusleiste label { font-size: 9pt; padding: 3px 12px; }" + CHR$(10)
-    c = c + ".schrift-serif textview { font-family: Georgia, " + CHR$(34) + "Noto Serif" + CHR$(34) + ", " + CHR$(34) + "DejaVu Serif" + CHR$(34) + ", serif; }" + CHR$(10)
-    c = c + ".schrift-sans textview { font-family: " + CHR$(34) + "Segoe UI" + CHR$(34) + ", " + CHR$(34) + "Noto Sans" + CHR$(34) + ", Cantarell, sans-serif; }" + CHR$(10)
-    c = c + ".schrift-mono textview { font-family: " + CHR$(34) + "Cascadia Mono" + CHR$(34) + ", Consolas, " + CHR$(34) + "DejaVu Sans Mono" + CHR$(34) + ", monospace; }" + CHR$(10)
+    DIM nl AS STRING = CHR$(10)
+    DIM c AS STRING = themaCss$("papier") + themaCss$("nacht")
+    c = c + "headerbar { min-height: 44px; padding: 0 6px; }" + nl
+    c = c + "headerbar .title { font-family: " + SERIF + "; font-size: 12pt; font-weight: bold; }" + nl
+    c = c + "headerbar .subtitle { font-size: 8.5pt; }" + nl
+    c = c + ".formatleiste { padding: 4px 10px; }" + nl
+    c = c + ".formatleiste button, .suchleiste button { padding: 4px 7px; min-height: 22px; min-width: 22px; }" + nl
+    c = c + ".formatleiste .absatz button { padding: 2px 8px; }" + nl
+    c = c + ".fettknopf label, .kursivknopf label { font-family: " + SERIF + "; font-size: 12pt; min-width: 14px; }" + nl
+    c = c + ".fettknopf label { font-weight: bold; }" + nl
+    c = c + ".kursivknopf label { font-style: italic; }" + nl
+    c = c + ".formatleiste separator { margin: 4px 6px; min-width: 1px; }" + nl
+    c = c + ".suchleiste { padding: 5px 10px; }" + nl
+    c = c + ".suchleiste entry { min-height: 26px; }" + nl
+    c = c + ".suchleiste label { font-size: 9pt; margin: 0 6px; }" + nl
+    c = c + ".navigator .kopf { font-size: 8pt; font-weight: bold; letter-spacing: 2px; padding: 16px 18px 8px 18px; }" + nl
+    c = c + ".navigator .leer { font-size: 9pt; font-style: italic; padding: 4px 18px; }" + nl
+    c = c + ".navigator row { padding: 5px 14px 5px 12px; }" + nl
+    c = c + ".navigator row label { font-family: " + SERIF + "; }" + nl
+    c = c + ".navigator .ebene1 { font-weight: bold; font-size: 10.5pt; }" + nl
+    c = c + ".navigator .ebene2 { font-size: 10pt; }" + nl
+    c = c + ".navigator .ebene3 { font-size: 9.5pt; font-style: italic; }" + nl
+    c = c + ".statusleiste label { font-size: 9pt; padding: 4px 14px; }" + nl
+    c = c + ".schrift-serif .schreibtisch textview { font-family: " + SERIF + "; }" + nl
+    c = c + ".schrift-sans .schreibtisch textview { font-family: " + SANS + "; }" + nl
+    c = c + ".schrift-mono .schreibtisch textview { font-family: " + MONO + "; }" + nl
     DIM g AS INTEGER
     FOR g = GROESSE_MIN TO GROESSE_MAX
-        c = c + ".g" + STR$(g) + " textview { font-size: " + STR$(g) + "pt; }" + CHR$(10)
+        c = c + ".g" + STR$(g) + " .schreibtisch textview { font-size: " + STR$(g) + "pt; }" + nl
     NEXT
     RETURN c
+END FUNCTION
+
+' Die Seite unter der Schreibspalte: ein Verlauf mit harten Kanten und
+' einem weichen Schatten, quer ueber den Text (rollt also nicht weg).
+FUNCTION seitenCss$(t AS STRING, breite AS INTEGER, rand AS INTEGER) AS STRING
+    DIM links AS INTEGER = MAX(0, rand - SEITEN_POLSTER)
+    DIM rechts AS INTEGER = MIN(breite, breite - rand + SEITEN_POLSTER)
+    DIM tisch AS STRING = farbe$(t, "tisch")
+    DIM schatten AS STRING = farbe$(t, "schatten")
+    DIM seite AS STRING = farbe$(t, "seite")
+    DIM verlauf AS STRING
+    IF links <= 0 THEN
+        verlauf = seite + ", " + seite
+    ELSE
+        DIM a AS INTEGER = MAX(0, links - 14)
+        verlauf = tisch + " 0px, " + tisch + " " + STR$(a) + "px, " + schatten + " " + STR$(links) + "px, " + seite + " " + STR$(links) + "px, " + seite + " " + STR$(rechts) + "px, " + schatten + " " + STR$(rechts) + "px, " + tisch + " " + STR$(rechts + 14) + "px, " + tisch + " 100%"
+    END IF
+    RETURN "window." + t + " .schreibtisch textview text { background-image: linear-gradient(to right, " + verlauf + "); }"
 END FUNCTION
 
 FUNCTION schriftGueltig(s AS STRING) AS BOOLEAN

@@ -1,5 +1,6 @@
 ' Rauchzeichen als ganzes Programm mit GTK 3: es bedient sich selbst
-' (--probe) und schreibt, was Fenstertitel, Statuszeile und Menue zeigen.
+' (--probe) und schreibt, was Titel, Statuszeile, Menue, Gliederung und Blatt
+' zeigen: Formatieren, Rueckgaengig, Absatzformat, Suchen und Ersetzen.
 ' Der Neustart (--probe-neustart) zeigt, womit es wieder anfaengt.
 ' Braucht GTK 3 (siehe README); Einstellungen und Entwurf liegen im Fallordner.
 ' Mit --- nochmal oder --- nachher gelten die Erwartungen dem letzten Lauf.
@@ -14,20 +15,40 @@ RAUCHZEICHEN_RUHE_MS=300
 --- argumente
 --probe
 --- erwartet
-Start: Unbenannt – Rauchzeichen | 0 Wörter · 0 Zeichen | Bereit
-Getippt: • Unbenannt – Rauchzeichen | 13 Wörter · 81 Zeichen · ca. 1 Min. Lesezeit | Entwurf gesichert hh:mm
+Start: Unbenannt | 0 Wörter · 0 Zeichen | Bereit
+Getippt: • Unbenannt | 13 Wörter · 81 Zeichen · ca. 1 Min. Lesezeit | Entwurf gesichert hh:mm
 Entwurf: TRUE
 Entwurf gleich dem Text: TRUE
 Vorschlag: Rauchzeichen.md
-Gespeichert: geschichte.md – Rauchzeichen | 13 Wörter · 81 Zeichen · ca. 1 Min. Lesezeit | Gespeichert hh:mm
+Ueberschrift: TRUE TRUE FALSE
+Gliederung: 1 0 [Rauchzeichen]
+Gespeichert: geschichte.md | 13 Wörter · 81 Zeichen · ca. 1 Min. Lesezeit | Gespeichert hh:mm
 Entwurf danach: FALSE
-Weiter getippt: geschichte.md – Rauchzeichen | 14 Wörter · 87 Zeichen · ca. 1 Min. Lesezeit | Automatisch gesichert hh:mm
+Weiter getippt: geschichte.md | 14 Wörter · 87 Zeichen · ca. 1 Min. Lesezeit | Automatisch gesichert hh:mm
 Datei endet auf Ende.: TRUE
-Umbruch: none, Haken: ✓  Nacht / ✓  Schreibmaschine /      Buchschrift
+Fett: # Rauchzeichen / Es war einmal ein **kleiner** Drache. Er hauchte Zeichen in den Himmel. Ende.
+Fett ausgezeichnet: TRUE TRUE Auswahl 2-9
+Nochmal fett: # Rauchzeichen / Es war einmal ein kleiner Drache. Er hauchte Zeichen in den Himmel. Ende.
+Rueckgaengig: # Rauchzeichen / Es war einmal ein **kleiner** Drache. Er hauchte Zeichen in den Himmel. Ende.
+Rueckgaengig: # Rauchzeichen / Es war einmal ein kleiner Drache. Er hauchte Zeichen in den Himmel. Ende.
+Wiederholen: # Rauchzeichen / Es war einmal ein **kleiner** Drache. Er hauchte Zeichen in den Himmel. Ende.
+Ueberschrift 2: # Rauchzeichen / ## Es war einmal ein **kleiner** Drache. Er hauchte Zeichen in den Himmel. Ende.
+Absatzwahl 2, Gliederung 2 1 [Es war einmal ein kleiner Drache. Er hauchte Zeichen in den Himmel. Ende.]
+Fliesstext: # Rauchzeichen / Es war einmal ein **kleiner** Drache. Er hauchte Zeichen in den Himmel. Ende.
+Suche: 1 von 1, markiert TRUE
+Ersetzt: # Rauchzeichen / Es war einmal ein **kleiner** Lindwurm. Er hauchte Zeichen in den Himmel. Ende.
+Meldung: 1 Stelle ersetzt
+Ersetzen zurueck: # Rauchzeichen / Es war einmal ein **kleiner** Drache. Er hauchte Zeichen in den Himmel. Ende.
+Suche zu: FALSE FALSE
+Umbruch: none, Haken: TRUE TRUE / TRUE FALSE, Groesse 14 pt
 Rand ohne Spalte: 28
 Rand mit Spalte: TRUE
-Neu: Unbenannt – Rauchzeichen | 0 Wörter · 0 Zeichen | Neues Blatt
-Unbenannt: • Unbenannt – Rauchzeichen | 4 Wörter · 22 Zeichen · ca. 1 Min. Lesezeit | Entwurf gesichert hh:mm
+Gliederung sichtbar: FALSE FALSE
+Fokus: TRUE TRUE, Leisten FALSE FALSE FALSE, verblasst TRUE FALSE
+Fokus aus: FALSE FALSE, Leisten TRUE TRUE, verblasst FALSE
+Neu: Unbenannt | 0 Wörter · 0 Zeichen | Neues Blatt
+Rueckgaengig nach Neu: FALSE
+Unbenannt: • Unbenannt | 4 Wörter · 22 Zeichen · ca. 1 Min. Lesezeit | Entwurf gesichert hh:mm
 Ende.
 
 === der unbenannte entwurf ueberlebt den neustart
@@ -42,7 +63,7 @@ RAUCHZEICHEN_RUHE_MS=300
 --- nochmal
 --probe-neustart
 --- erwartet
-Neustart: • Unbenannt – Rauchzeichen | 4 Wörter · 22 Zeichen · ca. 1 Min. Lesezeit | Entwurf vom letzten Mal
+Neustart: • Unbenannt | 4 Wörter · 22 Zeichen · ca. 1 Min. Lesezeit | Entwurf vom letzten Mal
 Text: Ein Gedanke für später
 Ende.
 
@@ -60,10 +81,10 @@ IMPORT "regex"
 PRINT READALL("daten/geschichte.md")
 PRINT "---"
 DIM e AS STRING = READALL("daten/einstellungen.ini")
-PRINT REGEX_REPLACE(REGEX_REPLACE(e, "breite=\d+", "breite=n"), "hoehe=\d+", "hoehe=n")
+PRINT REGEX_REPLACE(REGEX_REPLACE(REGEX_REPLACE(e, "navibreite=\d+", "navibreite=n"), "(?m)^breite=\d+", "breite=n"), "hoehe=\d+", "hoehe=n")
 --- erwartet
 # Rauchzeichen
-Es war einmal ein kleiner Drache. Er hauchte Zeichen in den Himmel. Ende.
+Es war einmal ein **kleiner** Drache. Er hauchte Zeichen in den Himmel. Ende.
 ---
 [datei]
 zuletzt=
@@ -75,6 +96,8 @@ schrift=mono
 groesse=14
 umbruch=nein
 spalte=ja
+navigator=ja
+navibreite=n
 
 [fenster]
 breite=n
@@ -93,7 +116,7 @@ RAUCHZEICHEN_DATEN={fall}/daten
 --probe-neustart
 {fall}/brief.md
 --- erwartet
-Neustart: brief.md – Rauchzeichen | 7 Wörter · 40 Zeichen · ca. 1 Min. Lesezeit | Geöffnet hh:mm
+Neustart: brief.md | 7 Wörter · 40 Zeichen · ca. 1 Min. Lesezeit | Geöffnet hh:mm
 Text: Liebe Leserin,
 dies ist ein kurzer Brief.
 Ende.
@@ -112,7 +135,7 @@ RAUCHZEICHEN_DATEN={fall}/daten
 --- argumente
 --probe-neustart
 --- enthaelt
-Neustart: kapitel.md – Rauchzeichen | 2 Wörter · 12 Zeichen · ca. 1 Min. Lesezeit | Geöffnet hh:mm
+Neustart: kapitel.md | 2 Wörter · 12 Zeichen · ca. 1 Min. Lesezeit | Geöffnet hh:mm
 Text: Kapitel eins
 
 === unsinnige einstellungen werden zurechtgerueckt

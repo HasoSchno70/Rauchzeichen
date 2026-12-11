@@ -1,0 +1,114 @@
+' Rauchzeichen -- formatieren heisst Markdown schreiben
+'
+' Jede Formatierung ist EIN Ersatz im Text: von `von` bis `bis` steht danach
+' `ersatz`, die Auswahl liegt von `selVon` bis `selBis`. So wird sie im
+' Blatt ein einziger Schritt fuer Rueckgaengig (GTK_TEXT_REPLACE).
+' Braucht kern/markdown.dh.
+
+CLASS Ersatz
+    DIM von AS INTEGER
+    DIM bis AS INTEGER
+    DIM text AS STRING
+    DIM selVon AS INTEGER
+    DIM selBis AS INTEGER
+    SUB Init(a AS INTEGER, b AS INTEGER, t AS STRING, sa AS INTEGER, sb AS INTEGER)
+        von = a
+        bis = b
+        text = t
+        selVon = sa
+        selBis = sb
+    END SUB
+END CLASS
+
+' Die Absatzformate und ihr Zeichen
+FUNCTION artPraefix$(art AS STRING) AS STRING
+    SELECT CASE art
+        CASE "h1"
+            RETURN "# "
+        CASE "h2"
+            RETURN "## "
+        CASE "h3"
+            RETURN "### "
+        CASE "zitat"
+            RETURN "> "
+        CASE "liste"
+            RETURN "- "
+    END SELECT
+    RETURN ""
+END FUNCTION
+
+' Eine Zeile in ein anderes Absatzformat: das alte Zeichen weg, das neue davor
+FUNCTION zeileMitArt$(zeile AS STRING, art AS STRING) AS STRING
+    IF zeilenArt$(zeile) = "szene" THEN RETURN zeile
+    DIM kern AS STRING = MID$(zeile, praefixLaenge(zeile))
+    IF praefixLaenge(zeile) = 0 THEN kern = LTRIM$(zeile)
+    RETURN artPraefix$(art) + kern
+END FUNCTION
+
+' Alle Zeilen, die die Auswahl beruehrt, in das Absatzformat `art`
+FUNCTION absatzFormat(text AS STRING, von AS INTEGER, bis AS INTEGER, art AS STRING) AS Ersatz
+    DIM a AS INTEGER = zeilenAnfang(text, von)
+    DIM e AS INTEGER = zeilenEnde(text, MAX(von, bis))
+    DIM alt AS ARRAY OF STRING = SPLIT$(MID$(text, a, e - a), LF)
+    DIM neu AS ARRAY OF STRING
+    DIM z AS STRING
+    FOR EACH z IN alt
+        ' das CR eines Windows-Zeilenendes bleibt, wo es war
+        DIM schluss AS STRING = IIF(RIGHT$(z, 1) = CR, CR, "")
+        ARRAY_PUSH(neu, zeileMitArt$(ohneCr$(z), art) + schluss)
+    NEXT
+    DIM ersatz AS STRING = JOIN$(neu, LF)
+    ' Die Schreibmarke wandert mit dem Text ihrer Zeile
+    DIM vorher AS INTEGER = praefixLaenge(alt[0])
+    DIM nachher AS INTEGER = praefixLaenge(neu[0])
+    DIM sa AS INTEGER = MAX(a + nachher, von - vorher + nachher)
+    DIM sb AS INTEGER = MAX(sa, bis + LEN(ersatz) - (e - a))
+    IF von = bis THEN sb = sa
+    RETURN NEW Ersatz(a, e, ersatz, sa, sb)
+END FUNCTION
+
+' Das Absatzformat der Zeile an der Stelle
+FUNCTION absatzArtBei$(text AS STRING, pos AS INTEGER) AS STRING
+    DIM a AS INTEGER = zeilenAnfang(text, pos)
+    RETURN zeilenArt$(MID$(text, a, zeilenEnde(text, pos) - a))
+END FUNCTION
+
+' Gehoert das Zeichen zu einem Wort (auch Bindestrich und Apostroph darin)?
+FUNCTION wortTeil(text AS STRING, i AS INTEGER) AS BOOLEAN
+    IF i < 0 OR i >= LEN(text) THEN RETURN FALSE
+    RETURN REGEX_TEST(MID$(text, i, 1), "^[\p{L}\p{N}'’-]$")
+END FUNCTION
+
+' Fett oder kursiv um die Auswahl -- oder weg, wenn es schon da ist. Ohne
+' Auswahl gilt es dem Wort an der Schreibmarke; ohne Wort kommen die Zeichen
+' hin und die Marke dazwischen.
+FUNCTION umschliessen(text AS STRING, von AS INTEGER, bis AS INTEGER, zeichen AS STRING) AS Ersatz
+    DIM lz AS INTEGER = LEN(zeichen)
+    IF von = bis THEN
+        WHILE von > 0 AND wortTeil(text, von - 1)
+            von = von - 1
+        WEND
+        WHILE bis < LEN(text) AND wortTeil(text, bis)
+            bis = bis + 1
+        WEND
+        IF von = bis THEN RETURN NEW Ersatz(von, bis, zeichen + zeichen, von + lz, von + lz)
+    END IF
+    ' Leerraum am Rand der Auswahl bleibt draussen (sonst kein Markdown)
+    WHILE bis > von AND (MID$(text, bis - 1, 1) = " " OR MID$(text, bis - 1, 1) = LF OR MID$(text, bis - 1, 1) = CR)
+        bis = bis - 1
+    WEND
+    WHILE von < bis AND MID$(text, von, 1) = " "
+        von = von + 1
+    WEND
+    DIM sel AS STRING = MID$(text, von, bis - von)
+    ' schon ausgezeichnet: in der Auswahl ...
+    IF LEN(sel) >= 2 * lz AND LEFT$(sel, lz) = zeichen AND RIGHT$(sel, lz) = zeichen THEN
+        DIM innen AS STRING = MID$(sel, lz, LEN(sel) - 2 * lz)
+        RETURN NEW Ersatz(von, bis, innen, von, von + LEN(innen))
+    END IF
+    ' ... oder um sie herum
+    IF von >= lz AND MID$(text, von - lz, lz) = zeichen AND MID$(text, bis, lz) = zeichen THEN
+        RETURN NEW Ersatz(von - lz, bis + lz, sel, von - lz, bis - lz)
+    END IF
+    RETURN NEW Ersatz(von, bis, zeichen + sel + zeichen, von + lz, bis + lz)
+END FUNCTION

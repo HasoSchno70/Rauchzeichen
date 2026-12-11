@@ -7,23 +7,55 @@ Feuer spucken konnte und stattdessen Zeichen in den Himmel hauchte.
 Geschrieben in [Drachenhauch](https://github.com/HasoSchno70/Drachenhauch),
 einem modernen BASIC; die Oberfläche kommt aus dem Modul `gtk`.
 
-![Rauchzeichen](screenshot.png)
+![Rauchzeichen bei Tag](screenshot.png)
 
-## Stand: Stufe 1 – der schlichte Editor
+## Stand: Stufe 2 – die Seite auf dem Schreibtisch
+
+**Aussehen.** Der Text steht auf einer hellen Seite mit leichtem Schatten,
+in der Mitte des Schreibtischs, gleich wie breit das Fenster ist. Oben eine
+Kopfleiste mit dem Namen der Datei und darunter dem Kapitel, in dem man
+gerade schreibt; links die Gliederung; unten Wörter, Zeichen und Lesezeit.
+**Papier** und **Nacht** (`Strg+Umschalt+N` oder der Mond) wechseln sofort,
+samt Menüs und Dialogen.
+
+![Rauchzeichen bei Nacht](screenshot-nacht.png)
+
+**Markdown, schön gezeigt.** Gespeichert wird reines Markdown – das Blatt
+zeigt es ausgezeichnet: `#`-Überschriften groß, `**fett**` fett, `_kursiv_`
+kursiv, `> Zitate` eingerückt, `* * *` als Szenenwechsel in der Mitte,
+`<!-- Notizen -->` hinterlegt (sie gehören nicht zum Text). Die Zeichen
+selbst bleiben sichtbar, aber blass.
+
+**Formatleiste.** Absatzformat (Fließtext, Überschrift 1–3, Zitat, Liste;
+`Strg+0` bis `Strg+5`), **F**ett und *K*ursiv (`Strg+B`, `Strg+I`, auch zum
+Zurücknehmen; ohne Auswahl gilt es dem Wort an der Marke), Zitat, Liste,
+Szenenwechsel (`Strg+Eingabe`), Notiz (`Strg+Umschalt+M`) und die
+Schriftgröße.
+
+**Gliederung.** Jede Überschrift ist ein Kapitel; ein Klick springt hin, die
+Liste zeigt, wo die Schreibmarke steht (`F9` blendet sie aus).
+
+**Suchen und Ersetzen** (`Strg+F`, `Strg+H`, `F3`, `Umschalt+F3`): alle
+Treffer leuchten, „3 von 12“, Ersetzen einzeln oder alle auf einmal.
+
+**Rückgängig und Wiederholen** (`Strg+Z`, `Strg+Y`): getippte Wörter sind je
+ein Schritt, eine Formatierung oder „Alle ersetzen“ ebenfalls.
+
+**Fokus** (`F11`, `Esc` zurück): nur noch die Seite im Vollbild, alles außer
+der Zeile, in der man schreibt, verblasst, und die Zeile bleibt in der Mitte
+wie in einer Schreibmaschine.
+
+Aus Stufe 1:
 
 - **Öffnen, Speichern, Speichern unter** (`.md`, `.txt`). Ein unbenannter
   Text schlägt seine erste Zeile als Dateinamen vor. Gespeichert wird sicher:
   erst daneben, dann umbenannt – ein Abbruch lässt die alte Fassung ganz.
+  Windows-Zeilenenden bleiben, wie sie sind.
 - **Automatisch sichern:** zwei Sekunden nach dem letzten Tippen landet der
-  Text in seiner Datei (abschaltbar im Menü *Datei*). Ein unbenannter Text
-  wird als **Entwurf** im Datenordner gesichert und ist beim nächsten Start
-  wieder da – Beenden fragt dafür nicht nach.
-- **Statuszeile:** Wörter, Zeichen und Lesezeit; links, was zuletzt geschah.
-  Der Fenstertitel zeigt mit `•`, dass etwas noch nicht gesichert ist.
-- **Papier und Nacht** (`Strg+Umschalt+N`), **Buchschrift**, **Schrift ohne
-  Serifen** oder **Schreibmaschine**, Größe mit `Strg+Plus`/`Strg+Minus`/`Strg+0`.
-- **Schreibspalte:** der Text steht als Spalte von etwa 70 Zeichen in der
-  Mitte, gleich wie breit das Fenster ist (abschaltbar).
+  Text in seiner Datei (abschaltbar im Menü). Ein unbenannter Text wird als
+  **Entwurf** im Datenordner gesichert und ist beim nächsten Start wieder da.
+- **Buchschrift**, **Schrift ohne Serifen** oder **Schreibmaschine**, Größe
+  mit `Strg+Plus`/`Strg+Minus`; die Seite in der Mitte ist abschaltbar.
 - Ohne Datei startet es mit dem Entwurf oder der zuletzt offenen Datei.
 
 ## Starten
@@ -37,14 +69,17 @@ dhrt run main.dh -- text.md     # eine Datei öffnen (gibt es sie nicht: neu anl
 Voraussetzungen:
 
 - **Drachenhauch 2026.62** oder neuer (`dhrt`).
+- Das **Modul `gtk`** in der Fassung mit Textpuffer (Zweig
+  `thema/gtk-textpuffer` in Drachenhauch, erscheint als nächstes
+  `modul-gtk`); bis dahin selbst bauen und nach `pakete/gtk/<system>/` legen.
 - **GTK 3**: unter Linux fast immer da (`libgtk-3-0`), unter macOS
   `brew install gtk+3`. Unter Windows findet Rauchzeichen GTK neben dem
   Modul, in `DHRT_GTK_PATH` oder in einem Programm, das es mitbringt
   (**Inkscape**, GIMP, MSYS2).
 
 Einstellungen (`einstellungen.ini`) und Entwurf (`entwurf.md`) liegen im
-Datenordner des Benutzers (Windows `%APPDATA%\Rauchzeichen`); *Hilfe → Über*
-nennt ihn.
+Datenordner des Benutzers (Windows `%APPDATA%\Rauchzeichen`); *Menü → Über
+Rauchzeichen* nennt ihn.
 
 ## Prüfen
 
@@ -52,32 +87,31 @@ nennt ihn.
 dhrt test tests/pruef
 ```
 
-`kern.dhtest` prüft Zählen, Namen, sicheres Schreiben und Einstellungen ohne
-Oberfläche, `programm.dhtest` das ganze Programm mit GTK: `--probe` bedient
-es selbst und schreibt mit, was Titel, Statuszeile und Menü zeigen;
-`--probe-neustart` zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt
-Einstellungen und Entwurf in einen anderen Ordner, `RAUCHZEICHEN_RUHE_MS`
-verkürzt die Wartezeit vor dem automatischen Sichern.
+`kern.dhtest` prüft Zählen, Namen, sicheres Schreiben und Einstellungen,
+`markdown.dhtest` Auszeichnung, Gliederung, Formatieren und Suche – beide
+ohne Oberfläche. `programm.dhtest` prüft das ganze Programm mit GTK:
+`--probe` bedient es selbst (tippen, sichern, formatieren, rückgängig,
+Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
+mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-neustart`
+zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
+Entwurf in einen anderen Ordner, `RAUCHZEICHEN_RUHE_MS` verkürzt die
+Wartezeit vor dem automatischen Sichern.
 
-## Was dem Modul gtk noch fehlt
+## Was das Modul gtk dafür gelernt hat
 
-Stufe 1 kommt mit dem aus, was das Modul heute kann. Diese Lücken sind beim
-Bau aufgefallen und gehören ins Modul (`rust/module/gtk` in Drachenhauch),
-nicht ins Programm:
-
-| Lücke | Hier ersatzweise |
-|---|---|
-| Der Textbereich meldet `changed` nicht (das Signal hängt am Puffer) | der Takt vergleicht den Text alle 250 ms |
-| Keine Schreibmarke und Auswahl (setzen, abfragen, an der Marke einfügen) | nach dem Öffnen steht die Marke am Ende |
-| Keine Textauszeichnung (Tags), kein Suchen, kein Rückgängig | – (Stufe 2) |
-| Kein Häkchen-Menüpunkt (`GtkCheckMenuItem`) | ein `✓` vor dem Text |
-| Kein Vollbild (`gtk_window_fullscreen`) | – (Ablenkungsfreier Modus später) |
-| Das dunkle Thema von GTK nur über `GTK_THEME` beim Start | Menüs und Dialoge wechseln erst beim nächsten Start |
+Die Lücken aus Stufe 1 sind ins Modul gewandert, nicht ins Programm:
+`changed` am Textbereich, Schreibmarke und Auswahl
+(`GTK_TEXT_GET_CURSOR`, `GTK_TEXT_SELECT`, `GTK_TEXT_INSERT`,
+`GTK_TEXT_REPLACE`), Auszeichnungen (`GTK_TEXT_TAG_SET`/`_APPLY`),
+Rückgängig (`GTK_TEXT_UNDO`), Kopfleiste, Menüknopf, Häkchen-Menüpunkte,
+Umschaltknöpfe mit Sinnbild, Liste, Vollbild, das dunkle Thema zur Laufzeit
+(`GTK_SET_SETTING`) und eine CSS mit Namen, die ihre Vorgängerin ersetzt
+(die Seite folgt so der Fensterbreite).
 
 ## Wie es weitergeht
 
-1. ~~Schlichter Editor~~ (dieser Stand)
-2. Modul `gtk` erweitern: Textpuffer, Suchen, Rückgängig, die Lücken oben
+1. ~~Schlichter Editor~~
+2. ~~Modul `gtk` erweitern; Seite, Gliederung, Markdown, Suchen, Fokus~~ (dieser Stand)
 3. Projektmodus: Gliederung (Teile → Kapitel → Szenen), eine Datei je Szene
 4. Pinnwand, Notizbuch für Figuren und Orte, Schreibziele
 5. Export: PDF, EPUB, HTML

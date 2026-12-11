@@ -1,0 +1,169 @@
+' Markdown lesen, formatieren und suchen -- der Kern hinter Blatt,
+' Formatleiste, Gliederung und Suchleiste, ohne Oberflaeche. Stellen
+' zaehlen Zeichen ab 0 wie MID$ und wie der Textbereich von GTK.
+
+=== auszeichnungen je zeile und im fliesstext
+IMPORT "rz.dh"
+DIM t AS STRING = "# Erstes **Kapitel**" + LF + "Ein _kursiv_ und **fett** Satz, snake_case_name bleibt." + LF + "> Zitat *schief*" + LF + "* * *" + LF + "- Punkt <!-- Notiz -->" + LF + "## Zweites" + LF + "Ende."
+DIM b AS Bereich
+FOR EACH b IN auszeichnungen(t)
+    PRINT b.tag; " "; b.von; "-"; b.bis; " ["; MID$(t, b.von, b.bis - b.von); "]"
+NEXT
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/format.dh"
+IMPORT "{sammlung}/../../../kern/suche.dh"
+--- erwartet
+h1 0-20 [# Erstes **Kapitel**]
+zeichen 0-2 [# ]
+fett 9-20 [**Kapitel**]
+zeichen 9-11 [**]
+zeichen 18-20 [**]
+fett 38-46 [**fett**]
+zeichen 38-40 [**]
+zeichen 44-46 [**]
+kursiv 25-33 [_kursiv_]
+zeichen 25-26 [_]
+zeichen 32-33 [_]
+zitat 77-93 [> Zitat *schief*]
+zeichen 77-79 [> ]
+kursiv 85-93 [*schief*]
+zeichen 85-86 [*]
+zeichen 92-93 [*]
+szene 94-99 [* * *]
+aufzaehlung 100-102 [- ]
+notiz 108-122 [<!-- Notiz -->]
+h2 123-133 [## Zweites]
+zeichen 123-126 [## ]
+
+=== windows-zeilenenden: das cr zaehlt mit, aendert aber nichts an der art
+IMPORT "rz.dh"
+DIM t AS STRING = "* * *" + CR + LF + "## Titel" + CR + LF + "x"
+DIM b AS Bereich
+FOR EACH b IN auszeichnungen(t)
+    PRINT b.tag; " "; b.von; "-"; b.bis
+NEXT
+DIM k AS Kapitel
+FOR EACH k IN kapitelListe(t)
+    PRINT k.ebene; " ["; k.titel; "] @"; k.stelle
+NEXT
+PRINT zeilenEnde(t, 8); " "; absatzArtBei$(t, 9)
+DIM e AS Ersatz = absatzFormat(t, 9, 9, "h1")
+PRINT e.von; " "; e.bis; " ["; REPLACE$(e.text, CR, "<CR>"); "]"
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/format.dh"
+IMPORT "{sammlung}/../../../kern/suche.dh"
+--- erwartet
+szene 0-5
+h2 7-15
+zeichen 7-10
+2 [Titel] @7
+15 h2
+7 15 [# Titel]
+
+=== gliederung und das kapitel an einer stelle
+IMPORT "rz.dh"
+DIM t AS STRING = "Vorwort" + LF + "# Teil **eins**" + LF + "Text" + LF + "### Szene _a_ ###" + LF + "#" + LF + "Ende"
+DIM k AS Kapitel
+FOR EACH k IN kapitelListe(t)
+    PRINT k.ebene; " ["; k.titel; "] @"; k.stelle
+NEXT
+DIM l AS ARRAY OF Kapitel = kapitelListe(t)
+PRINT kapitelBei(l, 0); " "; kapitelBei(l, 8); " "; kapitelBei(l, 30); " "; kapitelBei(l, 999)
+PRINT gliederungKennung$(l) = gliederungKennung$(kapitelListe(t + " mehr")); " "; gliederungKennung$(l) = gliederungKennung$(kapitelListe("# x"))
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/format.dh"
+IMPORT "{sammlung}/../../../kern/suche.dh"
+--- erwartet
+1 [Teil eins] @8
+3 [Szene a] @29
+1 [(ohne Titel)] @47
+-1 0 1 2
+TRUE FALSE
+
+=== fett und kursiv umschalten
+IMPORT "rz.dh"
+SUB zeigen(t AS STRING, von AS INTEGER, bis AS INTEGER, z AS STRING)
+    DIM e AS Ersatz = umschliessen(t, von, bis, z)
+    PRINT LEFT$(t, e.von) + e.text + MID$(t, e.bis); " | "; e.selVon; "-"; e.selBis
+END SUB
+' das Wort an der Schreibmarke
+zeigen("ein Wort hier", 5, 5, "**")
+' Auswahl mit Leerzeichen am Ende: das bleibt draussen
+zeigen("ein Wort hier", 4, 9, "_")
+' schon fett: in der Auswahl und um sie herum
+zeigen("ein **Wort** hier", 4, 12, "**")
+zeigen("ein **Wort** hier", 6, 10, "**")
+' Bindestrich und Apostroph gehoeren zum Wort
+zeigen("das E-Mail-Haus geht's", 7, 7, "_")
+zeigen("geht's gut", 2, 2, "_")
+' kein Wort: die Zeichen und die Marke dazwischen
+zeigen("a  b", 2, 2, "**")
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/format.dh"
+IMPORT "{sammlung}/../../../kern/suche.dh"
+--- erwartet
+ein **Wort** hier | 6-10
+ein _Wort_ hier | 5-9
+ein Wort hier | 4-8
+ein Wort hier | 4-8
+das _E-Mail-Haus_ geht's | 5-16
+_geht's_ gut | 1-7
+a **** b | 4-4
+
+=== absatzformate setzen
+IMPORT "rz.dh"
+SUB zeigen(t AS STRING, von AS INTEGER, bis AS INTEGER, art AS STRING)
+    DIM e AS Ersatz = absatzFormat(t, von, bis, art)
+    PRINT REPLACE$(LEFT$(t, e.von) + e.text + MID$(t, e.bis), LF, " / "); " | "; e.selVon; "-"; e.selBis
+END SUB
+DIM t AS STRING = "Eins" + LF + "## Zwei" + LF + "> Drei"
+zeigen(t, 2, 2, "h1")
+zeigen(t, 8, 8, "")
+zeigen(t, 8, 8, "zitat")
+zeigen(t, 0, 14, "liste")
+' ein Szenenwechsel bleibt, was er ist
+zeigen("* * *", 0, 0, "h1")
+PRINT artPraefix$("h3"); "|"; zeileMitArt$("   eingerueckt", "liste"); "|"; zeileMitArt$("12. Punkt", "")
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/format.dh"
+IMPORT "{sammlung}/../../../kern/suche.dh"
+--- erwartet
+# Eins / ## Zwei / > Drei | 4-4
+Eins / Zwei / > Drei | 5-5
+Eins / > Zwei / > Drei | 7-7
+- Eins / - Zwei / - Drei | 2-15
+* * * | 0-0
+### |- eingerueckt|Punkt
+
+=== fundstellen und rundherum weitersuchen
+IMPORT "rz.dh"
+DIM f AS ARRAY OF INTEGER = fundstellen("Der Drache, die DRACHEN, drachenhaft.", "drache")
+DIM p AS INTEGER
+FOR EACH p IN f
+    PRINT p; " ";
+NEXT
+PRINT
+PRINT LEN(fundstellen("aaaa", "aa")); " "; LEN(fundstellen("abc", "")); " "; LEN(fundstellen("Straße", "STRASSE"))
+PRINT fundNach(f, 0, TRUE); fundNach(f, 5, TRUE); fundNach(f, 30, TRUE); " "; fundNach(f, 5, FALSE); fundNach(f, 0, FALSE)
+DIM leer AS ARRAY OF INTEGER
+PRINT fundNach(leer, 0, TRUE); " "; fundZeile$(f, 1); " | "; fundZeile$(f, -1); " | "; fundZeile$(leer, -1)
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/format.dh"
+IMPORT "{sammlung}/../../../kern/suche.dh"
+--- erwartet
+4 16 25 
+2 0 0
+010 02
+-1 2 von 3 | 3 Treffer | keine Treffer
