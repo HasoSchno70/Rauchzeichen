@@ -1,0 +1,224 @@
+' Handlungsstraenge und Zeitstrahl ohne Oberflaeche: was in projekt.rauch
+' steht, das Raster in beiden Reihungen, Rueckblenden und das Ziehen.
+
+=== was in der datei steht
+IMPORT "rz.dh"
+DIM p AS Projekt = projektAusText("D:/Buch", buchText$())
+PRINT "Unveraendert: "; projektText$(p) = buchText$()
+zeigStraenge(p)
+' unter einer Szene ein Strang, den es oben nicht gibt, einer doppelt, einer anders geschrieben
+p = projektAusText("D:/Buch", !"Strang: Rauk\nStrang: rauk\nStrang:\n- [a](szenen/a.md)\n  Strang: Neu\n  Strang: RAUK\n  Strang: Rauk\n  Zeit:  Tag 3 \n  > Kurz\n")
+zeigStraenge(p)
+PRINT projektText$(p)
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/_zeitstrahl.dh"
+--- erwartet
+Unveraendert: TRUE
+Straenge: Rauk | Dorf
+  Vorab [] 
+  Nebel [Tag 2, abends] Rauk
+  Glocke [Tag 2, mittags] Rauk+Dorf
+  Traum [Tag 1] Dorf
+  Rat [irgendwann] 
+  Flucht [Tag 5] Rauk
+Straenge: Rauk | Neu
+  a [Tag 3] Rauk+Neu
+Titel: Buch
+Strang: Rauk
+Strang: Neu
+- [a](szenen/a.md)
+  > Kurz
+  Zeit: Tag 3
+  Strang: Rauk
+  Strang: Neu
+
+=== eine fruehere fassung liest, was sie kennt
+IMPORT "rz.dh"
+' sie hoert bei der ersten fremden Zeile auf: die eigenen stehen darum zuletzt
+DIM p AS Projekt = NEW Projekt("D:/Buch", "Buch")
+DIM e AS Eintrag = NEW Eintrag("szene", "a", "szenen/a.md")
+e.kurz = "Kurz"
+e.notiz = "Merken"
+e.wann = "Tag 3"
+ARRAY_PUSH(p.liste, e)
+strangDazu(p, e, strangAnlegen(p))
+DIM z AS STRING
+FOR EACH z IN SPLIT$(projektText$(p), LF)
+    IF TRIM$(z) <> "" THEN PRINT z
+NEXT
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/_zeitstrahl.dh"
+--- erwartet
+Titel: Buch
+Strang: Neuer Strang
+- [a](szenen/a.md)
+  > Kurz
+  Notiz: Merken
+  Zeit: Tag 3
+  Strang: Neuer Strang
+
+=== anlegen, nennen, versetzen, entfernen
+IMPORT "rz.dh"
+DIM p AS Projekt = projektAusText("D:/Buch", buchText$())
+DIM a AS Strang = strangAnlegen(p)
+DIM b AS Strang = strangAnlegen(p)
+PRINT a.name; ", "; b.name
+PRINT strangNennen(p, a, " Die  Glocke "); " "; a.name; "; "; strangNennen(p, b, "DORF"); " "; b.name; "; "; strangNennen(p, b, ""); " "; b.name; "; "; strangNennen(p, p.straenge[0], "RAUK"); " "; p.straenge[0].name
+PRINT strangVersetzen(p, 0, -1); " "; strangVersetzen(p, 3, 1); " "; strangVersetzen(p, 0, 1)
+' die Szene mit zwei Straengen hat sie wieder in der Reihenfolge des Buchs
+zeigStraenge(p)
+PRINT strangSzenen(p, p.straenge[1]); " Szenen"
+strangEntfernen(p, 1)
+zeigStraenge(p)
+strangLos(p.liste[4], p.straenge[0])
+strangDazu(p, p.liste[4], p.straenge[0])
+strangDazu(p, p.liste[4], p.straenge[0])
+PRINT LEN(p.liste[4].straenge); " "; gehoertZum(p.liste[4], p.straenge[0]); " "; gehoertZum(p.liste[4], p.straenge[1])
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/_zeitstrahl.dh"
+--- erwartet
+Neuer Strang, Neuer Strang 2
+TRUE Die Glocke; FALSE Neuer Strang 2; TRUE Neuer Strang 2; TRUE RAUK
+FALSE FALSE TRUE
+Straenge: Dorf | RAUK | Die Glocke | Neuer Strang 2
+  Vorab [] 
+  Nebel [Tag 2, abends] RAUK
+  Glocke [Tag 2, mittags] Dorf+RAUK
+  Traum [Tag 1] Dorf
+  Rat [irgendwann] 
+  Flucht [Tag 5] RAUK
+3 Szenen
+Straenge: Dorf | Die Glocke | Neuer Strang 2
+  Vorab [] 
+  Nebel [Tag 2, abends] 
+  Glocke [Tag 2, mittags] Dorf
+  Traum [Tag 1] Dorf
+  Rat [irgendwann] 
+  Flucht [Tag 5] 
+1 TRUE FALSE
+
+=== wie erzaehlt und wie geschehen
+IMPORT "rz.dh"
+DIM p AS Projekt = projektAusText("D:/Buch", buchText$())
+zeigRaster(p, FALSE)
+zeigRaster(p, TRUE)
+DIM z AS ARRAY OF BOOLEAN = rueckblenden(p)
+DIM n AS ARRAY OF INTEGER = szenenNummern(p)
+DIM i AS INTEGER
+FOR i = 0 TO LEN(p.liste) - 1
+    IF n[i] > 0 THEN PRINT n[i]; " "; p.liste[i].titel; IIF(z[i], " blendet zurueck", "")
+NEXT
+' gemessen wird am Spaetesten, nicht am Vorigen; jeder Kalender fuer sich
+z = rueckblenden(projektAusText("D:/Buch", !"- [a](a.md)\n  Zeit: Tag 5\n- [b](b.md)\n  Zeit: Tag 1\n- [c](c.md)\n  Zeit: Tag 3\n- [d](d.md)\n  Zeit: 1. Mai 1890\n- [e](e.md)\n  Zeit: Tag 6\n"))
+PRINT z[0]; " "; z[1]; " "; z[2]; " "; z[3]; " "; z[4]
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/_zeitstrahl.dh"
+--- erwartet
+Kapitel: Rauk | Dorf | ohne
+  lose [] [] . | . | Vorab() .
+  teil [Erster] [0 Wörter] . | . | .
+  kapitel [Tal] [0 Wörter] Nebel(unten) Glocke(durch) durch | Glocke(unten) durch | .
+  kapitel [Hang] [0 Wörter] durch | Traum(oben) . | .
+  kapitel [Berg] [0 Wörter] Flucht(oben) . | . | Rat() .
+Zeit: Rauk | Dorf | ohne
+  zeit [Tag 1] [] . | Traum(unten) durch | .
+  zeit [Tag 2] [am nächsten Tag] Glocke(unten) Nebel(durch) durch | Glocke(oben) . | .
+  zeit [Tag 5] [3 Tage später] Flucht(oben) . | . | .
+  ohne [Ohne Zeit] [] . | . | Vorab() Rat() .
+1 Vorab
+2 Nebel
+3 Glocke blendet zurueck
+4 Traum blendet zurueck
+5 Rat
+6 Flucht
+FALSE TRUE TRUE FALSE FALSE
+
+=== ohne strang, ohne zeit, ohne szenen
+IMPORT "rz.dh"
+zeigRaster(projektAusText("D:/Buch", !"# A\n- [a](szenen/a.md)\n## B\n- [b](szenen/b.md)\n"), FALSE)
+zeigRaster(projektAusText("D:/Buch", !"# A\n- [a](szenen/a.md)\n## B\n- [b](szenen/b.md)\n"), TRUE)
+zeigRaster(projektAusText("D:/Buch", !"Strang: Eins\n# A\n"), FALSE)
+zeigRaster(projektAusText("D:/Buch", !"Strang: Eins\n# A\n"), TRUE)
+' die Spalte "ohne" faellt weg, wenn jede Szene einen Strang hat
+zeigRaster(projektAusText("D:/Buch", !"Strang: Eins\n- [a](szenen/a.md)\n  Strang: Eins\n"), FALSE)
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/_zeitstrahl.dh"
+--- erwartet
+Kapitel: ohne
+  teil [A] [0 Wörter] a() .
+  kapitel [B] [0 Wörter] b() .
+Zeit: ohne
+  ohne [Ohne Zeit] [] a() b() .
+Kapitel: Eins
+  teil [A] [noch leer] .
+Zeit: Eins
+Kapitel: Eins
+  lose [] [] a() .
+
+=== ziehen nach kapiteln
+IMPORT "rz.dh"
+DIM p AS Projekt = projektAusText("D:/Buch", buchText$())
+' 0 = Rauk, 1 = Dorf, 2 = ohne
+ziehe(p, FALSE, "Flucht", 0, "Berg", 1, "", FALSE)
+ziehe(p, FALSE, "Flucht", 1, "Berg", 1, "", FALSE)
+ziehe(p, FALSE, "Flucht", 1, "Tal", 0, "Nebel", FALSE)
+ziehe(p, FALSE, "Flucht", 0, "Tal", 0, "", FALSE)
+ziehe(p, FALSE, "Flucht", 0, "Tal", 0, "Nebel", TRUE)
+ziehe(p, FALSE, "Flucht", 0, "Tal", 0, "Flucht", TRUE)
+' dieselbe Szene in ihrer anderen Spalte: nur der Strang
+ziehe(p, FALSE, "Glocke", 0, "Tal", 1, "Glocke", TRUE)
+ziehe(p, FALSE, "Vorab", 2, "Tal", 1, "", FALSE)
+ziehe(p, FALSE, "Vorab", 1, "Erster", 2, "", FALSE)
+' zu den Szenen vor der ersten Ueberschrift
+p = projektAusText("D:/Buch", buchText$())
+ziehe(p, FALSE, "Rat", 2, "", 2, "", FALSE)
+ziehe(p, FALSE, "Vorab", 2, "", 2, "", FALSE)
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/_zeitstrahl.dh"
+--- erwartet
+Flucht nach Berg/1: TRUE [Dorf] [Tag 5] Vorab Erster Tal Nebel Glocke Hang Traum Berg Rat Flucht TRUE
+Flucht nach Berg/1: FALSE [Dorf] [Tag 5] Vorab Erster Tal Nebel Glocke Hang Traum Berg Rat Flucht TRUE
+Flucht nach Tal/0: TRUE [Rauk] [Tag 5] Vorab Erster Tal Flucht Nebel Glocke Hang Traum Berg Rat TRUE
+Flucht nach Tal/0: FALSE [Rauk] [Tag 5] Vorab Erster Tal Flucht Nebel Glocke Hang Traum Berg Rat TRUE
+Flucht nach Tal/0: TRUE [Rauk] [Tag 5] Vorab Erster Tal Nebel Flucht Glocke Hang Traum Berg Rat TRUE
+Flucht nach Tal/0: FALSE [Rauk] [Tag 5] Vorab Erster Tal Nebel Flucht Glocke Hang Traum Berg Rat TRUE
+Glocke nach Tal/1: TRUE [Dorf] [Tag 2, mittags] Vorab Erster Tal Nebel Flucht Glocke Hang Traum Berg Rat TRUE
+Vorab nach Tal/1: TRUE [Dorf] [] Erster Tal Nebel Flucht Glocke Vorab Hang Traum Berg Rat TRUE
+Vorab nach Erster/2: TRUE [] [] Erster Vorab Tal Nebel Flucht Glocke Hang Traum Berg Rat TRUE
+Rat nach /2: TRUE [] [irgendwann] Vorab Rat Erster Tal Nebel Glocke Hang Traum Berg Flucht TRUE
+Vorab nach /2: FALSE [] [] Vorab Rat Erster Tal Nebel Glocke Hang Traum Berg Flucht TRUE
+
+=== ziehen nach zeit
+IMPORT "rz.dh"
+DIM p AS Projekt = projektAusText("D:/Buch", buchText$())
+ziehe(p, TRUE, "Nebel", 0, "Tag 5", 1, "", FALSE)
+ziehe(p, TRUE, "Nebel", 1, "Tag 5", 1, "Flucht", TRUE)
+ziehe(p, TRUE, "Glocke", 0, "Tag 1", 0, "", FALSE)
+ziehe(p, TRUE, "Rat", 2, "Tag 1", 2, "", FALSE)
+ziehe(p, TRUE, "Nebel", 1, "Ohne Zeit", 2, "", FALSE)
+p = projektAusText("D:/Buch", buchText$())
+' was dort schon steht, behaelt seine Worte
+ziehe(p, TRUE, "Rat", 2, "Ohne Zeit", 1, "", FALSE)
+' es haengt an keiner Linie
+zeigRaster(p, TRUE)
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/_zeitstrahl.dh"
+--- erwartet
+Nebel nach Tag 5/1: TRUE [Dorf] [Tag 5, abends] Vorab Erster Tal Nebel Glocke Hang Traum Berg Rat Flucht TRUE
+Nebel nach Tag 5/1: FALSE [Dorf] [Tag 5, abends] Vorab Erster Tal Nebel Glocke Hang Traum Berg Rat Flucht TRUE
+Glocke nach Tag 1/0: TRUE [Rauk+Dorf] [Tag 1, mittags] Vorab Erster Tal Nebel Glocke Hang Traum Berg Rat Flucht TRUE
+Rat nach Tag 1/2: TRUE [] [Tag 1] Vorab Erster Tal Nebel Glocke Hang Traum Berg Rat Flucht TRUE
+Nebel nach Ohne Zeit/2: TRUE [] [abends] Vorab Erster Tal Nebel Glocke Hang Traum Berg Rat Flucht TRUE
+Rat nach Ohne Zeit/1: TRUE [Dorf] [irgendwann] Vorab Erster Tal Nebel Glocke Hang Traum Berg Rat Flucht TRUE
+Zeit: Rauk | Dorf | ohne
+  zeit [Tag 1] [] . | Traum(unten) durch | .
+  zeit [Tag 2] [am nächsten Tag] Glocke(unten) Nebel(durch) durch | Glocke(oben) . | .
+  zeit [Tag 5] [3 Tage später] Flucht(oben) . | . | .
+  ohne [Ohne Zeit] [] . | Rat() . | Vorab() .

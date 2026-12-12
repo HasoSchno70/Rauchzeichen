@@ -36,6 +36,12 @@ FOR EACH t IN ["papier", "nacht"]
         pruefe(t + " text " + n, farbe$(t, "navtext"), feldGrund$(t, n))
         pruefe(t + " leise " + n, farbe$(t, "leise"), feldGrund$(t, n))
     NEXT
+    ' die Handlungsstraenge: Name im Kopf, Angabe auf der Karte
+    FOR EACH n IN ["sf0", "sf1", "sf2", "sf3", "sf4", "sf5", "sf6", "sf7", "sfohne"]
+        pruefe(t + " " + n + " im Kopf", farbe$(t, n), strangGrund$(t, n))
+        pruefe(t + " " + n + " auf der Karte", farbe$(t, n), farbe$(t, "seite"))
+        pruefe(t + " leise auf " + n, farbe$(t, "leise"), strangGrund$(t, n))
+    NEXT
     FOR EACH n IN ["k_figur", "k_ort", "k_ding"]
         pruefe(t + " " + n + " in der Liste", farbe$(t, n), feldGrund$(t, "karten"))
     NEXT
@@ -68,6 +74,7 @@ SUB pruefe(was AS STRING, vorn AS STRING, hinten AS STRING)
     DIM b AS FLOAT = hell(hinten)
     DIM k AS FLOAT = (MAX(a, b) + 0.05) / (MIN(a, b) + 0.05)
     ' 4,5 ist die Stufe AA fuer gewoehnliche Schrift
+    IF vorn = farbe$("papier", "gibtsnicht") THEN PRINT was; " fehlt"
     IF k < 4.5 THEN
         schwach = schwach + 1
         PRINT was; " nur "; FORMAT$(k, "%.2f")

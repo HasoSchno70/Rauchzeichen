@@ -13,7 +13,7 @@ einem modernen BASIC; die Oberfläche kommt aus dem Modul `gtk`.
 
 **Ein Arbeitsplatz mit eigenen Farben.** Ganz links steht die Leiste mit den
 Bereichen, jeder in seiner Farbe: *Schreiben*, *Übersicht*, *Pinnwand*,
-*Szene*, *Karten*, *Recherche*, *Stil*, *Finden* und *Buch*; dieselbe Farbe trägt rechts der Kopf
+*Zeitstrahl*, *Szene*, *Karten*, *Recherche*, *Stil*, *Finden* und *Buch*; dieselbe Farbe trägt rechts der Kopf
 des Feldes, das der Knopf öffnet. Ein zweiter Klick oder das Kreuz im Kopf
 schließt es. Was ein Projekt braucht, ist blass, solange keines offen ist.
 
@@ -25,7 +25,33 @@ ihren Farben, ebenso der Stand jeder Szene.
 hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text.
 
-## Stand: Stufe 11 – Pinnwand
+## Stand: Stufe 12 – Handlungsstränge und Zeitstrahl
+
+![Der Zeitstrahl](screenshot-zeitstrahl.png)
+
+**Zeitstrahl** (`Strg+F5` oder der Knopf mit der Uhr, nur in einem Projekt).
+Jeder Handlungsstrang ist eine farbige Linie, an der seine Szenen hängen. Wo
+lange nichts an ihr hängt, ruht er – das sieht man hier auf einen Blick.
+
+- **Zwei Sichten:** *Kapitel* zeigt, wie erzählt wird, *Zeit*, wie es
+  geschieht: je Tag eine Reihe, mit Wochentag und dem Abstand zur vorigen. Was
+  keine Zeit hat, steht ganz unten. Ein **↶** heißt: die Szene geschieht vor
+  dem, was schon erzählt ist.
+- **Stränge:** **+ Strang** legt einen an, sein Name lässt sich gleich im Kopf
+  tippen; das Menü daneben versetzt oder entfernt ihn (die Szenen bleiben).
+  Eine Szene kann zu mehreren gehören.
+- **Ziehen:** in eine andere Spalte heißt in einen anderen Strang, in eine
+  andere Reihe in ein anderes Kapitel oder auf einen anderen Tag – „abends“
+  bleibt dabei stehen. Nach Kapiteln geht es auch genau vor oder hinter eine
+  andere Karte.
+- **In den Angaben zur Szene** (`F7`) stehen dazu das Feld *Wann?* und ein
+  Knopf je Strang. Verstanden wird, was man so hinschreibt: „3. Mai 1890,
+  abends“, „3.5.1890 14:30“, „Mai 1890“, „Ende Mai“, „Sommer 1890“, „1890“ –
+  oder ohne Kalender „Tag 4, mittags“ und „Jahr 3, Tag 12“. Darunter steht, wie
+  es gelesen wurde.
+- Klick, Doppelklick, Pfeiltasten, Filter und Summe sind wie an der Pinnwand.
+
+Aus Stufe 11 – Pinnwand:
 
 ![Die Pinnwand](screenshot-pinnwand.png)
 
@@ -244,7 +270,7 @@ Projekt geht beim nächsten Start mit derselben Szene wieder auf.
 ```
 Das Rauchzeichen/
   projekt.rauch       Titel, Autor und Sprache, dann die Gliederung samt
-                      Stand, Zusammenfassung und Notiz
+                      Stand, Zeit, Strängen, Zusammenfassung und Notiz
   szenen/*.md         je Szene eine Datei
   karten/*.md         je Figur, Ort und Ding eine Datei
   recherche/*.md      je Eintrag der Recherche eine Datei
@@ -369,6 +395,8 @@ dhrt test tests/pruef
 je Szene und das Schreibziel, `stil.dhtest` die Stilprüfung,
 `uebersicht.dhtest` Zeilen, Summen und Filter der Tabelle,
 `pinnwand.dhtest` wohin eine Karte kommt, die man auf etwas anderes zieht,
+`zeitangabe.dhtest` welche Zeitangaben verstanden werden und wie sie sich
+ordnen, `zeitstrahl.dhtest` Handlungsstränge, Reihen, Linien und das Ziehen,
 `rechtschreibung.dhtest` Wörterbücher und eigene Wörter, `ausgabe.dhtest`
 HTML, EPUB, Silbentrennung und den Satz der Seiten, `projektsuche.dhtest`
 Suchen, Ersetzen und Zurücknehmen über alle Szenen, `buchformate.dhtest`
@@ -376,12 +404,12 @@ Maße und Ränder der Seiten, `installer.dhtest` was der Installer von GTK
 mitnimmt, `farben.dhtest` ob jede Schrift auf ihrem Grund zu lesen ist (bei
 Tag und bei Nacht), die Farben der Kapitel und die Größe des Fensters,
 `recherche.dhtest` die Einträge der Recherche, ihre Verknüpfungen und was
-sich öffnen lässt – alle fünfzehn ohne Oberfläche. `programm.dhtest` prüft das ganze Programm mit GTK:
+sich öffnen lässt – alle siebzehn ohne Oberfläche. `programm.dhtest` prüft das ganze Programm mit GTK:
 `--probe` bedient es selbst (tippen, sichern, formatieren, rückgängig,
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
 dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
-`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-recht` mit der Rechtschreibung, `--probe-ausgabe` mit dem Ausgeben, `--probe-suche` mit der Suche im
+`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-recht` mit der Rechtschreibung, `--probe-ausgabe` mit dem Ausgeben, `--probe-suche` mit der Suche im
 ganzen Projekt, `--probe-bereiche` mit der Leiste links, `--probe-recherche` mit der
 Recherche (geöffnet wird dabei nichts); `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
@@ -424,8 +452,8 @@ das Ziehen und Ablegen (`GTK_DRAG_SOURCE`, `GTK_DROP_TARGET`) und
 10. ~~Installer für Windows~~
 11. ~~Eigene Farbwelt, Bereichsleiste, großes Fenster~~
 12. ~~Recherche: Notizen, Zitate, Links, Bilder und Dokumente~~
-13. ~~Pinnwand: die Szenen als Karten zum Schieben~~ (dieser Stand)
-14. Handlungsstränge und Zeitstrahl
+13. ~~Pinnwand: die Szenen als Karten zum Schieben~~
+14. ~~Handlungsstränge und Zeitstrahl~~ (dieser Stand)
 15. Fassungen einer Szene
 16. Startseite
 17. Englische Oberfläche

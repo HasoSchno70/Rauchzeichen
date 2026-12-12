@@ -271,7 +271,7 @@ FUNCTION pinnBefehl(tag AS STRING, signal AS STRING) AS BOOLEAN
     DIM wo AS STRING = MID$(tag, trenn + 1)
     DIM i AS INTEGER = pinnEintrag(wo)
     ' was sich noch meldet, wenn die Wand schon zu ist
-    IF NOT ueberAn OR NOT pinnAn OR i < 0 THEN RETURN TRUE
+    IF NOT ueberAn OR ueberAls <> "pinn" OR i < 0 THEN RETURN TRUE
     DIM e AS Eintrag = buch.liste[i]
     DIM von AS INTEGER
     SELECT CASE LEFT$(tag, trenn)

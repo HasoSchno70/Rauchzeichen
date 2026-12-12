@@ -1,0 +1,278 @@
+' Rauchzeichen -- wann eine Szene spielt: was man so hinschreibt, gelesen als
+' Tag auf einem Kalender und, wenn es dasteht, als Uhrzeit.
+'
+'   "3. Mai 1890, abends"  "3.5.1890 14:30"  "Mai 1890"  "Ende Mai 1890"
+'   "Sommer 1890"  "1890"  "Tag 4, mittags"  "Jahr 3, Tag 12"  "3. Mai"
+'
+' Drei Kalender, die sich nicht vergleichen lassen: die Tage einer Geschichte
+' ("tag"), ein Datum ohne Jahr ("jahrlos") und eines mit Jahr ("datum").
+' Ohne Oberflaeche; braucht regex.
+
+DIM ZEIT_MONATE AS ARRAY OF STRING = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
+DIM ZEIT_WOCHE AS ARRAY OF STRING = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
+DIM ZEIT_JAHRESZEITEN AS ARRAY OF STRING = ["Frühling", "Sommer", "Herbst", "Winter"]
+DIM ZEIT_KALENDER AS ARRAY OF STRING = ["tag", "jahrlos", "datum"]
+' Worte fuer die Tageszeit und wann das ungefaehr ist, das laengere zuerst
+DIM ZEIT_WORTE AS ARRAY OF STRING = ["mitternacht", "nachmittag", "vormittag", "mittag", "abend", "nacht", "frühmorgens", "morgen"]
+DIM ZEIT_NAMEN AS ARRAY OF STRING = ["Mitternacht", "nachmittags", "vormittags", "mittags", "abends", "nachts", "frühmorgens", "morgens"]
+DIM ZEIT_MINUTEN AS ARRAY OF INTEGER = [1439, 900, 600, 720, 1140, 1380, 300, 420]
+
+CONST MONATSWORT = "(jan(?:uar)?|jän(?:ner)?|feb(?:ruar)?|mär(?:z)?|apr(?:il)?|mai|juni?|juli?|aug(?:ust)?|sept?(?:ember)?|okt(?:ober)?|nov(?:ember)?|dez(?:ember)?)\b\.?"
+CONST VORSATZWORT = "(?:\b(anfang|mitte|ende)\s+)?"
+
+CLASS Zeitangabe
+    DIM kalender AS STRING          ' eines aus ZEIT_KALENDER, "" = kein Tag zu erkennen
+    DIM genau AS STRING             ' "tag", "monat", "jahreszeit" oder "jahr"
+    DIM vorsatz AS STRING           ' "Anfang", "Mitte", "Ende" oder ""
+    DIM jahr AS INTEGER             ' bei "tag" nur, wenn eins dasteht, sonst 0
+    DIM monat AS INTEGER            ' 1 bis 12, bei einer Jahreszeit ihr erster
+    DIM nummer AS INTEGER           ' der Tag im Monat oder der Geschichte
+    DIM ab AS INTEGER               ' Tage zum Ordnen: von ...
+    DIM bis AS INTEGER              ' ... bis
+    DIM minute AS INTEGER           ' des Tages, -1 = keine Uhrzeit
+    DIM uhr AS STRING               ' und wie sie heisst: "14:30 Uhr", "abends"
+    SUB Init()
+        minute = -1
+    END SUB
+END CLASS
+
+' Tage seit dem 1.1.1970 im gregorianischen Kalender, auch davor
+FUNCTION tagNummer(jahr AS INTEGER, monat AS INTEGER, t AS INTEGER) AS INTEGER
+    DIM j AS INTEGER = IIF(monat <= 2, jahr - 1, jahr)
+    DIM zeitalter AS INTEGER = j \ 400
+    DIM darin AS INTEGER = j - zeitalter * 400
+    DIM imJahr AS INTEGER = (153 * (monat + IIF(monat > 2, -3, 9)) + 2) \ 5 + t - 1
+    RETURN zeitalter * 146097 + darin * 365 + darin \ 4 - darin \ 100 + imJahr - 719468
+END FUNCTION
+
+FUNCTION monatsTage(jahr AS INTEGER, monat AS INTEGER) AS INTEGER
+    RETURN IIF(monat = 12, tagNummer(jahr + 1, 1, 1), tagNummer(jahr, monat + 1, 1)) - tagNummer(jahr, monat, 1)
+END FUNCTION
+
+' Was die Klammer `nr` im ersten Treffer festhaelt
+FUNCTION zeitTeil$(s AS STRING, muster AS STRING, nr AS INTEGER) AS STRING
+    RETURN REGEX_REPLACE(REGEX_FIND(s, muster), muster, "\g<" + STR$(nr) + ">")
+END FUNCTION
+
+FUNCTION monatAus(wort AS STRING) AS INTEGER
+    DIM i AS INTEGER
+    FOR i = 0 TO 11
+        IF LEFT$(LOWER$(ZEIT_MONATE[i]), 3) = LEFT$(wort, 3) THEN RETURN i + 1
+    NEXT
+    RETURN IIF(LEFT$(wort, 3) = "jän", 1, 0)
+END FUNCTION
+
+FUNCTION zeitLesen(text AS STRING) AS Zeitangabe
+    DIM z AS Zeitangabe = NEW Zeitangabe()
+    DIM s AS STRING = LOWER$(TRIM$(REGEX_REPLACE(text, "\s+", " ")))
+    IF s = "" THEN RETURN z
+    s = uhrzeitLesen$(z, s)
+    DIM monat AS STRING = VORSATZWORT + "\b" + MONATSWORT
+    DIM bereich AS STRING = "(?: ?(?:-|–|/|bis|und|auf|auf den) ?\d{1,2}\.)?"
+    DIM m AS STRING
+    ' 1890-05-03
+    m = "\b(\d{1,4})-(\d{1,2})-(\d{1,2})\b"
+    IF REGEX_TEST(s, m) THEN
+        zeitDatum(z, zeitTeil$(s, m, 1), INT(VAL(zeitTeil$(s, m, 2))), zeitTeil$(s, m, 3))
+        RETURN z
+    END IF
+    ' 3.5.1890
+    m = "\b(\d{1,2})\. ?(\d{1,2})\. ?(\d{1,4})\b"
+    IF REGEX_TEST(s, m) THEN
+        zeitDatum(z, zeitTeil$(s, m, 3), INT(VAL(zeitTeil$(s, m, 2))), zeitTeil$(s, m, 1))
+        RETURN z
+    END IF
+    ' 3. Mai 1890, 3. Mai, 3.-5. Mai 1890 (es gilt der erste Tag)
+    m = "\b(\d{1,2})\." + bereich + " ?" + MONATSWORT + "(?: ?(\d{1,4})\b)?"
+    IF REGEX_TEST(s, m) THEN
+        zeitDatum(z, zeitTeil$(s, m, 3), monatAus(zeitTeil$(s, m, 2)), zeitTeil$(s, m, 1))
+        RETURN z
+    END IF
+    ' Mai 1890, Ende Mai
+    m = monat + "(?: ?(\d{1,4})\b)?"
+    IF REGEX_TEST(s, m) THEN
+        zeitDatum(z, zeitTeil$(s, m, 3), monatAus(zeitTeil$(s, m, 2)), "")
+        zeitVorsatz(z, zeitTeil$(s, m, 1))
+        RETURN z
+    END IF
+    ' Sommer 1890
+    m = "\b(frühjahr|frühling|sommer|herbst|winter)\w*(?: ?(\d{1,4})\b)?"
+    IF REGEX_TEST(s, m) THEN
+        DIM wort AS STRING = zeitTeil$(s, m, 1)
+        DIM nr AS INTEGER = IIF(wort = "sommer", 1, IIF(wort = "herbst", 2, IIF(wort = "winter", 3, 0)))
+        zeitDatum(z, zeitTeil$(s, m, 2), 3 + 3 * nr, "")
+        IF z.kalender <> "" THEN
+            z.genau = "jahreszeit"
+            z.bis = z.ab + 91
+        END IF
+        RETURN z
+    END IF
+    ' Tag 4, 4. Tag, Jahr 3, Tag 12
+    m = "(?:\bjahr (\d{1,4}),? )?\btag (\d{1,5})\b"
+    IF NOT REGEX_TEST(s, m) THEN m = "(\bx\b)?\b(\d{1,5})\. tag\b"
+    IF REGEX_TEST(s, m) THEN
+        z.kalender = "tag"
+        z.genau = "tag"
+        z.jahr = INT(VAL(zeitTeil$(s, m, 1)))
+        z.nummer = INT(VAL(zeitTeil$(s, m, 2)))
+        z.ab = z.jahr * 100000 + z.nummer
+        z.bis = z.ab
+        RETURN z
+    END IF
+    ' 3.5. ohne Jahr
+    m = "\b(\d{1,2})\. ?(\d{1,2})\."
+    IF REGEX_TEST(s, m) THEN
+        zeitDatum(z, "", INT(VAL(zeitTeil$(s, m, 2))), zeitTeil$(s, m, 1))
+        RETURN z
+    END IF
+    ' 1890, Jahr 412
+    m = VORSATZWORT + "(?:\bjahr (\d{1,4})|\b(\d{3,4}))\b"
+    IF REGEX_TEST(s, m) THEN
+        zeitDatum(z, zeitTeil$(s, m, 2) + zeitTeil$(s, m, 3), 0, "")
+        zeitVorsatz(z, zeitTeil$(s, m, 1))
+    END IF
+    RETURN z
+END FUNCTION
+
+' Nimmt die Uhrzeit heraus und liefert den Rest
+FUNCTION uhrzeitLesen$(z AS Zeitangabe, s AS STRING) AS STRING
+    DIM m AS STRING = "\b(\d{1,2})(?:[:.](\d{2}))? ?uhr\b"
+    IF NOT REGEX_TEST(s, m) THEN m = "\b(\d{1,2}):(\d{2})\b"
+    IF REGEX_TEST(s, m) THEN
+        DIM h AS INTEGER = INT(VAL(zeitTeil$(s, m, 1)))
+        DIM min AS STRING = zeitTeil$(s, m, 2)
+        IF h <= 24 AND INT(VAL(min)) < 60 THEN
+            z.minute = MIN(h * 60 + INT(VAL(min)), 1440)
+            z.uhr = STR$(h) + IIF(min = "", "", ":" + min) + " Uhr"
+        END IF
+        s = TRIM$(REGEX_REPLACE_ONCE(s, m, " "))
+    END IF
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(ZEIT_WORTE) - 1
+        IF INSTR(s, ZEIT_WORTE[i]) >= 0 THEN
+            ' "nachts um 2 Uhr": die Uhr ist genauer
+            IF z.minute < 0 THEN
+                z.minute = ZEIT_MINUTEN[i]
+                z.uhr = ZEIT_NAMEN[i]
+            END IF
+            RETURN TRIM$(REGEX_REPLACE_ONCE(s, "\w*" + ZEIT_WORTE[i] + "\w*", " "))
+        END IF
+    NEXT
+    RETURN s
+END FUNCTION
+
+' Traegt ein Datum ein: monat 0 = nur das Jahr, t "" = der ganze Monat.
+' Gibt es den Tag nicht (31. Februar), bleibt es unverstanden.
+SUB zeitDatum(z AS Zeitangabe, jahr AS STRING, monat AS INTEGER, t AS STRING)
+    DIM j AS INTEGER = INT(VAL(jahr))
+    IF jahr <> "" AND j = 0 THEN RETURN
+    IF monat > 12 OR (monat < 1 AND t <> "") THEN RETURN
+    ' ohne Jahr ein Schaltjahr, damit es den 29. Februar gibt
+    DIM rechne AS INTEGER = IIF(jahr = "", 2000, j)
+    DIM nr AS INTEGER = INT(VAL(t))
+    IF t <> "" THEN
+        IF nr < 1 OR nr > monatsTage(rechne, monat) THEN RETURN
+    END IF
+    z.kalender = IIF(jahr = "", "jahrlos", "datum")
+    z.genau = IIF(t <> "", "tag", IIF(monat > 0, "monat", "jahr"))
+    z.jahr = j
+    z.monat = monat
+    z.nummer = nr
+    SELECT CASE z.genau
+        CASE "tag"
+            z.ab = tagNummer(rechne, monat, nr)
+            z.bis = z.ab
+        CASE "monat"
+            z.ab = tagNummer(rechne, monat, 1)
+            z.bis = z.ab + monatsTage(rechne, monat) - 1
+        CASE ELSE
+            z.ab = tagNummer(rechne, 1, 1)
+            z.bis = tagNummer(rechne, 12, 31)
+    END SELECT
+END SUB
+
+' "Ende Mai": das letzte Drittel
+SUB zeitVorsatz(z AS Zeitangabe, wort AS STRING)
+    IF wort = "" OR z.kalender = "" THEN RETURN
+    DIM drittel AS INTEGER = (z.bis - z.ab + 1) \ 3
+    DIM nr AS INTEGER = IIF(wort = "mitte", 1, IIF(wort = "ende", 2, 0))
+    z.vorsatz = UPPER$(LEFT$(wort, 1)) + MID$(wort, 1)
+    z.ab = z.ab + nr * drittel
+    IF nr < 2 THEN z.bis = z.ab + drittel - 1
+END SUB
+
+' "3. Mai 1890", "Ende Mai 1890", "Tag 4"; wieder gelesen ist es dieselbe Zeit
+FUNCTION zeitTitel$(z AS Zeitangabe) AS STRING
+    IF z.kalender = "" THEN RETURN ""
+    IF z.kalender = "tag" THEN RETURN IIF(z.jahr > 0, "Jahr " + STR$(z.jahr) + ", ", "") + "Tag " + STR$(z.nummer)
+    DIM hinten AS STRING = IIF(z.kalender = "jahrlos", "", " " + STR$(z.jahr))
+    DIM vorn AS STRING = IIF(z.vorsatz = "", "", z.vorsatz + " ")
+    SELECT CASE z.genau
+        CASE "tag"
+            RETURN STR$(z.nummer) + ". " + ZEIT_MONATE[z.monat - 1] + hinten
+        CASE "monat"
+            RETURN vorn + ZEIT_MONATE[z.monat - 1] + hinten
+        CASE "jahreszeit"
+            RETURN ZEIT_JAHRESZEITEN[z.monat \ 3 - 1] + hinten
+    END SELECT
+    ' "90" allein laese sich nicht wieder als Jahr
+    RETURN vorn + IIF(z.jahr < 100, "Jahr ", "") + STR$(z.jahr)
+END FUNCTION
+
+' Nur fuer einen Tag im gregorianischen Kalender
+FUNCTION zeitWochentag$(z AS Zeitangabe) AS STRING
+    IF z.kalender <> "datum" OR z.genau <> "tag" OR z.jahr < 1583 THEN RETURN ""
+    RETURN ZEIT_WOCHE[(z.ab + 3) MOD 7]
+END FUNCTION
+
+' Wonach die Zeiten geordnet werden, ohne die Uhrzeit: gleiche Schluessel,
+' gleiche Zeit. Der Mai steht vor dem 1. Mai.
+FUNCTION zeitSchluessel(z AS Zeitangabe) AS INTEGER
+    RETURN ((ARRAY_INDEXOF(ZEIT_KALENDER, z.kalender) * 1000000000) + (z.ab + 1000000)) * 1000 - MIN(z.bis - z.ab, 999)
+END FUNCTION
+
+' Liegt a sicher vor b? Ungenaues und verschiedene Kalender sagen dazu nichts.
+FUNCTION zeitFrueher(a AS Zeitangabe, b AS Zeitangabe) AS BOOLEAN
+    IF a.kalender = "" OR a.kalender <> b.kalender THEN RETURN FALSE
+    IF a.bis < b.ab THEN RETURN TRUE
+    RETURN a.ab = a.bis AND b.ab = b.bis AND a.ab = b.ab AND a.minute >= 0 AND b.minute >= 0 AND a.minute < b.minute
+END FUNCTION
+
+FUNCTION mehrzahl$(n AS INTEGER, eins AS STRING, viele AS STRING) AS STRING
+    RETURN STR$(n) + " " + IIF(n = 1, eins, viele)
+END FUNCTION
+
+' Was zwischen zwei Zeiten liegt: "am nächsten Tag", "3 Wochen später"; "" =
+' das laesst sich so nicht sagen
+FUNCTION zeitAbstand$(a AS Zeitangabe, b AS Zeitangabe) AS STRING
+    IF a.kalender = "" OR a.kalender <> b.kalender THEN RETURN ""
+    IF a.kalender = "tag" AND a.jahr <> b.jahr THEN RETURN mehrzahl$(b.jahr - a.jahr, "Jahr später", "Jahre später")
+    IF a.genau = "tag" AND b.genau = "tag" THEN
+        DIM tage AS INTEGER = b.ab - a.ab
+        IF tage = 1 THEN RETURN "am nächsten Tag"
+        IF tage < 14 THEN RETURN STR$(tage) + " Tage später"
+        IF tage < 60 OR a.kalender = "tag" THEN RETURN IIF(tage MOD 7 = 0, "", "gut ") + STR$(tage \ 7) + " Wochen später"
+    END IF
+    IF a.genau = "jahr" OR b.genau = "jahr" THEN
+        IF b.jahr = a.jahr THEN RETURN ""
+        RETURN mehrzahl$(b.jahr - a.jahr, "Jahr später", "Jahre später")
+    END IF
+    DIM monate AS INTEGER = (b.jahr - a.jahr) * 12 + b.monat - a.monat
+    IF monate <= 0 THEN RETURN ""
+    IF monate < 24 THEN RETURN mehrzahl$(monate, "Monat später", "Monate später")
+    RETURN STR$(monate \ 12) + " Jahre später"
+END FUNCTION
+
+' Auf einen anderen Tag gelegt, die Uhrzeit bleibt: "Tag 2, abends" auf Tag 5
+FUNCTION zeitVersetzt$(alt AS Zeitangabe, neu AS Zeitangabe) AS STRING
+    RETURN zeitTitel$(neu) + IIF(alt.uhr = "", "", ", " + alt.uhr)
+END FUNCTION
+
+' Wie eine Angabe verstanden ist, fuer das Feld rechts
+FUNCTION zeitErklaerung$(text AS STRING) AS STRING
+    IF TRIM$(text) = "" THEN RETURN ""
+    DIM z AS Zeitangabe = zeitLesen(text)
+    IF z.kalender = "" THEN RETURN IIF(z.uhr = "", "Kein Tag zu erkennen – so steht es nicht auf dem Zeitstrahl.", "Dazu fehlt noch der Tag.")
+    DIM w AS STRING = zeitWochentag$(z)
+    RETURN IIF(w = "", "", w + ", ") + zeitTitel$(z) + IIF(z.uhr = "", "", " · " + z.uhr)
+END FUNCTION

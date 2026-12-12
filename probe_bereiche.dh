@@ -6,14 +6,14 @@
 SUB bereichLesen(was AS STRING)
     DIM knoepfe AS STRING = ""
     DIM k AS GTKWIDGET
-    FOR EACH k IN [kSchreiben, kUeber, kPinn, kSzene, kKarten, kRecherche, kStil, kPs, kBuch, kFokus, kNacht]
+    FOR EACH k IN [kSchreiben, kUeber, kPinn, kStrang, kSzene, kKarten, kRecherche, kStil, kPs, kBuch, kFokus, kNacht]
         knoepfe = knoepfe + IIF(GTK_GET_CHECKED(k), "X", "-")
     NEXT
     DIM felder AS STRING = ""
     FOR EACH k IN [szenenFeld, kartenFeld, rechercheFeld, stilFeld, psSuchteil, ausgabeFeld]
         felder = felder + IIF(GTK_GET_PROPERTY_BOOL(k, "visible"), "X", "-")
     NEXT
-    PRINT was; ": "; knoepfe; " Tabelle "; GTK_GET_PROPERTY_BOOL(ueberFeld, "visible"); ", Wand "; GTK_GET_PROPERTY_BOOL(pinnFeld, "visible"); ", rechts "; felder; ", Leiste "; GTK_GET_PROPERTY_BOOL(schiene, "visible")
+    PRINT was; ": "; knoepfe; " Tabelle "; GTK_GET_PROPERTY_BOOL(ueberFeld, "visible"); ", Wand "; GTK_GET_PROPERTY_BOOL(pinnFeld, "visible"); ", Strahl "; GTK_GET_PROPERTY_BOOL(strangFeld, "visible"); ", rechts "; felder; ", Leiste "; GTK_GET_PROPERTY_BOOL(schiene, "visible")
 END SUB
 
 SUB probeBereicheSchritt()
@@ -34,8 +34,9 @@ SUB probeBereicheSchritt()
             GTK_SET_CHECKED(kUeber, TRUE)
         CASE 5
             bereichLesen("Zurueck")
-            GTK_SET_CHECKED(kPinn, TRUE)
+            GTK_SET_CHECKED(kStrang, TRUE)
         CASE 6
+            bereichLesen("Zeitstrahl")
             GTK_SET_CHECKED(kSchreiben, TRUE)
         CASE 7
             bereichLesen("Schreiben")

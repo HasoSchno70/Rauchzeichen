@@ -1,0 +1,165 @@
+' Wann eine Szene spielt, wie man es hinschreibt: verstehen, ordnen, versetzen.
+
+=== was alles verstanden wird
+IMPORT "rz.dh"
+DIM t AS STRING
+FOR EACH t IN ["3. Mai 1890, abends", "3.5.1890 14:30", "3.5.1890, 14.30 Uhr", "1890-05-03", "Freitag, 3. Mai 1890", "in der Nacht vom 3. auf den 4. Mai 1890", "3.–5. Mai 1890", "Morgen des 1. Jänner 2000", "5. Sept. 1890", "Mai 1890", "Ende Mai 1890", "Mitte Mai", "Sommer 1890", "Frühjahr 1891", "1890", "Anfang 1890", "Jahr 412", "Jahr 90", "Tag 4, mittags", "am 4. Tag", "Jahr 3, Tag 12", "nachts um 2 Uhr, Tag 3", "Mitternacht, Tag 3", "3. Mai", "3.5.", "29. Februar"]
+    DIM z AS Zeitangabe = zeitLesen(t)
+    ' die Ueberschrift einer Reihe ist selbst wieder eine Zeitangabe
+    PRINT t; " -> "; zeitTitel$(z); " | "; z.genau; " | "; z.minute; " "; z.uhr; " | "; zeitWochentag$(z); " | "; zeitSchluessel(zeitLesen(zeitTitel$(z))) = zeitSchluessel(z)
+NEXT
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/zeitangabe.dh"
+--- erwartet
+3. Mai 1890, abends -> 3. Mai 1890 | tag | 1140 abends | Samstag | TRUE
+3.5.1890 14:30 -> 3. Mai 1890 | tag | 870 14:30 Uhr | Samstag | TRUE
+3.5.1890, 14.30 Uhr -> 3. Mai 1890 | tag | 870 14:30 Uhr | Samstag | TRUE
+1890-05-03 -> 3. Mai 1890 | tag | -1  | Samstag | TRUE
+Freitag, 3. Mai 1890 -> 3. Mai 1890 | tag | -1  | Samstag | TRUE
+in der Nacht vom 3. auf den 4. Mai 1890 -> 3. Mai 1890 | tag | 1380 nachts | Samstag | TRUE
+3.–5. Mai 1890 -> 3. Mai 1890 | tag | -1  | Samstag | TRUE
+Morgen des 1. Jänner 2000 -> 1. Januar 2000 | tag | 420 morgens | Samstag | TRUE
+5. Sept. 1890 -> 5. September 1890 | tag | -1  | Freitag | TRUE
+Mai 1890 -> Mai 1890 | monat | -1  |  | TRUE
+Ende Mai 1890 -> Ende Mai 1890 | monat | -1  |  | TRUE
+Mitte Mai -> Mitte Mai | monat | -1  |  | TRUE
+Sommer 1890 -> Sommer 1890 | jahreszeit | -1  |  | TRUE
+Frühjahr 1891 -> Frühling 1891 | jahreszeit | -1  |  | TRUE
+1890 -> 1890 | jahr | -1  |  | TRUE
+Anfang 1890 -> Anfang 1890 | jahr | -1  |  | TRUE
+Jahr 412 -> 412 | jahr | -1  |  | TRUE
+Jahr 90 -> Jahr 90 | jahr | -1  |  | TRUE
+Tag 4, mittags -> Tag 4 | tag | 720 mittags |  | TRUE
+am 4. Tag -> Tag 4 | tag | -1  |  | TRUE
+Jahr 3, Tag 12 -> Jahr 3, Tag 12 | tag | -1  |  | TRUE
+nachts um 2 Uhr, Tag 3 -> Tag 3 | tag | 120 2 Uhr |  | TRUE
+Mitternacht, Tag 3 -> Tag 3 | tag | 1439 Mitternacht |  | TRUE
+3. Mai -> 3. Mai | tag | -1  |  | TRUE
+3.5. -> 3. Mai | tag | -1  |  | TRUE
+29. Februar -> 29. Februar | tag | -1  |  | TRUE
+
+=== was kein tag ist
+IMPORT "rz.dh"
+DIM t AS STRING
+FOR EACH t IN ["", "irgendwann", "Montag", "vor 3 Tagen", "29.2.1900", "31.2.1890", "3.13.1890", "3.5.0", "25:00", "abends", "14 Uhr"]
+    DIM z AS Zeitangabe = zeitLesen(t)
+    PRINT t; " -> ["; z.kalender; "] "; z.minute; " "; z.uhr
+NEXT
+PRINT "29.2.2000 "; zeitLesen("29.2.2000").kalender; ", 29.2.1904 "; zeitLesen("29.2.1904").kalender
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/zeitangabe.dh"
+--- erwartet
+ -> [] -1 
+irgendwann -> [] -1 
+Montag -> [] -1 
+vor 3 Tagen -> [] -1 
+29.2.1900 -> [] -1 
+31.2.1890 -> [] -1 
+3.13.1890 -> [] -1 
+3.5.0 -> [] -1 
+25:00 -> [] -1 
+abends -> [] 1140 abends
+14 Uhr -> [] 840 14 Uhr
+29.2.2000 datum, 29.2.1904 datum
+
+=== die reihenfolge
+IMPORT "rz.dh"
+DIM alle AS ARRAY OF STRING = ["1891", "Mai 1890", "4. Mai 1890", "Ende Mai 1890", "3. Mai 1890, abends", "Tag 12", "Anfang Mai 1890", "Sommer 1890", "Jahr 2, Tag 1", "31. Mai 1890", "Tag 4", "1890", "3. Mai"]
+SORT(alle, FUNCTION(a, b) SGN(zeitSchluessel(zeitLesen(a)) - zeitSchluessel(zeitLesen(b))))
+PRINT JOIN$(alle, " < ")
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/zeitangabe.dh"
+--- erwartet
+Tag 4 < Tag 12 < Jahr 2, Tag 1 < 3. Mai < 1890 < Mai 1890 < Anfang Mai 1890 < 3. Mai 1890, abends < 4. Mai 1890 < Ende Mai 1890 < 31. Mai 1890 < Sommer 1890 < 1891
+
+=== frueher ist nur, was sicher frueher ist
+IMPORT "rz.dh"
+SUB frueher(a AS STRING, b AS STRING)
+    PRINT a; " vor "; b; ": "; zeitFrueher(zeitLesen(a), zeitLesen(b)); ", umgekehrt "; zeitFrueher(zeitLesen(b), zeitLesen(a))
+END SUB
+frueher("3. Mai 1890", "4. Mai 1890")
+frueher("3. Mai 1890", "3. Mai 1890")
+frueher("3. Mai 1890, morgens", "3. Mai 1890, abends")
+frueher("3. Mai 1890", "3. Mai 1890, abends")
+frueher("Mai 1890", "20. Mai 1890")
+frueher("April 1890", "1. Mai 1890")
+frueher("1889", "Winter 1890")
+frueher("Tag 2", "3. Mai 1890")
+frueher("irgendwann", "3. Mai 1890")
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/zeitangabe.dh"
+--- erwartet
+3. Mai 1890 vor 4. Mai 1890: TRUE, umgekehrt FALSE
+3. Mai 1890 vor 3. Mai 1890: FALSE, umgekehrt FALSE
+3. Mai 1890, morgens vor 3. Mai 1890, abends: TRUE, umgekehrt FALSE
+3. Mai 1890 vor 3. Mai 1890, abends: FALSE, umgekehrt FALSE
+Mai 1890 vor 20. Mai 1890: FALSE, umgekehrt FALSE
+April 1890 vor 1. Mai 1890: TRUE, umgekehrt FALSE
+1889 vor Winter 1890: TRUE, umgekehrt FALSE
+Tag 2 vor 3. Mai 1890: FALSE, umgekehrt FALSE
+irgendwann vor 3. Mai 1890: FALSE, umgekehrt FALSE
+
+=== der abstand zur vorigen
+IMPORT "rz.dh"
+SUB abstand(a AS STRING, b AS STRING)
+    PRINT a; " bis "; b; ": "; zeitAbstand$(zeitLesen(a), zeitLesen(b))
+END SUB
+abstand("3. Mai 1890", "4. Mai 1890")
+abstand("3. Mai 1890", "5. Mai 1890")
+abstand("3. Mai 1890", "24. Mai 1890")
+abstand("3. Mai 1890", "3. August 1890")
+abstand("3. Mai 1890", "3. Mai 1893")
+abstand("31. Dezember 1890", "1. Januar 1891")
+abstand("Mai 1890", "Juni 1890")
+abstand("Winter 1871", "3. Mai 1890")
+abstand("1890", "1891")
+abstand("Tag 1", "Tag 9")
+abstand("Tag 1", "3. Mai 1890")
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/zeitangabe.dh"
+--- erwartet
+3. Mai 1890 bis 4. Mai 1890: am nächsten Tag
+3. Mai 1890 bis 5. Mai 1890: 2 Tage später
+3. Mai 1890 bis 24. Mai 1890: 3 Wochen später
+3. Mai 1890 bis 3. August 1890: 3 Monate später
+3. Mai 1890 bis 3. Mai 1893: 3 Jahre später
+31. Dezember 1890 bis 1. Januar 1891: am nächsten Tag
+Mai 1890 bis Juni 1890: 1 Monat später
+Winter 1871 bis 3. Mai 1890: 18 Jahre später
+1890 bis 1891: 1 Jahr später
+Tag 1 bis Tag 9: 8 Tage später
+Tag 1 bis 3. Mai 1890: 
+
+=== auf einen anderen tag
+IMPORT "rz.dh"
+SUB versetzt(alt AS STRING, neu AS STRING)
+    PRINT alt; " auf "; neu; ": "; zeitVersetzt$(zeitLesen(alt), zeitLesen(neu))
+END SUB
+versetzt("3. Mai 1890, abends", "5. Mai 1890")
+versetzt("3.5.1890 14:30", "Tag 4")
+versetzt("", "5. Mai 1890")
+versetzt("abends", "5. Mai 1890")
+versetzt("3. Mai 1890, abends", "Mai 1891")
+DIM t AS STRING
+FOR EACH t IN ["3.5.1890, 14:30", "Mai 1890", "Tag 4, mittags", "gestern", ""]
+    PRINT "["; zeitErklaerung$(t); "]"
+NEXT
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/zeitangabe.dh"
+--- erwartet
+3. Mai 1890, abends auf 5. Mai 1890: 5. Mai 1890, abends
+3.5.1890 14:30 auf Tag 4: Tag 4, 14:30 Uhr
+ auf 5. Mai 1890: 5. Mai 1890
+abends auf 5. Mai 1890: 5. Mai 1890, abends
+3. Mai 1890, abends auf Mai 1891: Mai 1891, abends
+[Samstag, 3. Mai 1890 · 14:30 Uhr]
+[Mai 1890]
+[Tag 4 · mittags]
+[Kein Tag zu erkennen – so steht es nicht auf dem Zeitstrahl.]
+[]

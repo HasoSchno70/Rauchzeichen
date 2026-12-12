@@ -11,6 +11,7 @@
 '   dhrt run main.dh -- --probe-stil      dasselbe fuer die Stilpruefung
 '   dhrt run main.dh -- --probe-uebersicht  dasselbe fuer die Uebersicht
 '   dhrt run main.dh -- --probe-pinnwand    dasselbe fuer die Pinnwand
+'   dhrt run main.dh -- --probe-zeitstrahl  dasselbe fuer Handlungsstraenge und Zeitstrahl
 '   dhrt run main.dh -- --probe-recht     dasselbe fuer die Rechtschreibung
 '   dhrt run main.dh -- --probe-ausgabe   dasselbe fuer das Ausgeben als Buch
 '   dhrt run main.dh -- --probe-suche     dasselbe fuer die Suche im ganzen Projekt
@@ -30,6 +31,8 @@
 ' Stufe 8: als Buch ausgeben -- PDF, Normseiten, EPUB, HTML.
 ' Stufe 9: suchen und ersetzen im ganzen Projekt.
 ' Stufe 10: Recherche -- Notizen, Zitate, Links, Bilder, Dokumente, verknuepft.
+' Stufe 11: Pinnwand -- die Szenen als Karten zum Schieben.
+' Stufe 12: Handlungsstraenge und Zeitstrahl.
 '
 ' RAUCHZEICHEN_DATEN    anderer Ordner fuer Einstellungen und Entwurf (Pruefungen)
 ' RAUCHZEICHEN_HINTEN   1 = das Fenster nimmt dem, der gerade tippt, nicht die Tastatur (wie die Proben)
@@ -49,6 +52,8 @@ IMPORT "kern/karten.dh"
 IMPORT "kern/recherche.dh"
 IMPORT "kern/uebersicht.dh"
 IMPORT "kern/pinnwand.dh"
+IMPORT "kern/zeitangabe.dh"
+IMPORT "kern/zeitstrahl.dh"
 IMPORT "kern/ziel.dh"
 IMPORT "kern/stilpruefung.dh"
 IMPORT "kern/rechtschreibung.dh"
@@ -79,6 +84,7 @@ DIM probeStil AS BOOLEAN = FALSE
 DIM probeUeber AS BOOLEAN = FALSE
 DIM probePinn AS BOOLEAN = FALSE
 DIM probeBereiche AS BOOLEAN = FALSE
+DIM probeStrang AS BOOLEAN = FALSE
 DIM probeRecht AS BOOLEAN = FALSE
 DIM probeAusgabe AS BOOLEAN = FALSE
 DIM probeSuche AS BOOLEAN = FALSE
@@ -112,6 +118,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-pinnwand" THEN
         probe = TRUE
         probePinn = TRUE
+    ELSEIF ARG$(ai) = "--probe-zeitstrahl" THEN
+        probe = TRUE
+        probeStrang = TRUE
     ELSEIF ARG$(ai) = "--probe-bereiche" THEN
         probe = TRUE
         probeBereiche = TRUE
@@ -223,6 +232,7 @@ DIM hinten AS BOOLEAN = probe OR ENV_GET$("RAUCHZEICHEN_HINTEN", "") <> ""
 
 ' --- Zustand der Uebersicht (ansicht/uebersicht.dh) ---------------------------
 DIM ueberAn AS BOOLEAN = FALSE
+DIM ueberAls AS STRING = "tabelle" ' oder "pinn" oder "strang": was dann dasteht
 DIM ueberZeilen AS ARRAY OF Tabellenzeile
 DIM ueberFelder AS ARRAY OF GTKWIDGET   ' ihre Zellen, Zeile fuer Zeile
 DIM ueberArten AS STRING = ""       ' ihre Arten, wie sie gebaut sind: "tkss"
@@ -233,7 +243,6 @@ DIM ueberStand AS STRING = JEDER_STAND
 DIM ueberKarte AS Karte             ' nur Szenen mit dieser, NIL = alle
 DIM ueberNamen AS STRING = ""       ' was in der Klappliste der Karten steht
 ' --- und der Pinnwand (ansicht/pinnwand.dh): dieselben Zeilen als Karten -------
-DIM pinnAn AS BOOLEAN = FALSE       ' steht sie da, wo sonst die Tabelle steht?
 DIM pinnTeile AS ARRAY OF Pinnteil  ' je Zeile der Uebersicht: Kopf oder Karte
 DIM pinnKennung AS STRING = ""      ' wie sie gebaut ist
 DIM pinnJe AS INTEGER = 0           ' Karten nebeneinander
@@ -241,6 +250,18 @@ DIM pinnMarke AS GTKWIDGET = NIL    ' ueber wem gerade gezogen wird
 DIM pinnMarkeArt AS STRING = ""
 DIM pinnKlick AS STRING = ""        ' der letzte Klick, fuer den Doppelklick
 DIM pinnKlickZeit AS INTEGER = 0
+' --- und dem Zeitstrahl (ansicht/zeitstrahl.dh): je Handlungsstrang eine Spalte -----
+DIM strangNachZeit AS BOOLEAN = einstJa("ansicht.nachzeit", FALSE) ' Reihen: die Zeiten statt der Kapitel
+DIM strangSpaltenJetzt AS ARRAY OF Strang   ' NIL = ohne Strang
+DIM strangReihenJetzt AS ARRAY OF Strangreihe
+DIM strangTeile AS ARRAY OF Strangteil      ' die Karten, Reihe fuer Reihe
+DIM strangKoepfe AS ARRAY OF Strangkopf     ' je Spalte
+DIM strangRaender AS ARRAY OF Strangrand    ' je Reihe, was links steht
+DIM strangFelder AS ARRAY OF GTKWIDGET      ' was so breit ist wie eine Spalte: erst die Koepfe
+DIM strangKennung AS STRING = ""            ' wie Koepfe und Reihen gebaut sind
+DIM strangBreite AS INTEGER = 0
+DIM infoStrangKnoepfe AS ARRAY OF GTKWIDGET ' die Straenge im Feld der Szene
+DIM infoStrangNamen AS STRING = "-"
 
 ' --- Zustand der Rechtschreibung (ansicht/rechtschreibung.dh) ------------------
 DIM rechtAn AS BOOLEAN = einstJa("recht.an", TRUE)
@@ -904,6 +925,7 @@ SUB beenden()
     einstSetzenJa("ansicht.umbruch", umbruch)
     einstSetzenJa("ansicht.spalte", spalte)
     einstSetzenJa("ansicht.navigator", navigator)
+    einstSetzenJa("ansicht.nachzeit", strangNachZeit)
     ausgabeSichern()
     ausgabeMerken()
     einstSetzen("ansicht.rechts", IIF(rechts = "ausgabe" OR rechts = "suche", "", rechts))
@@ -964,7 +986,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
         absatzSetzen(MID$(tag, 7))
         RETURN FALSE
     END IF
-    IF projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR rechtBefehl(tag) OR ausgabeBefehl(tag) OR psBefehl(tag) THEN RETURN FALSE
+    IF projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR ausgabeBefehl(tag) OR psBefehl(tag) THEN RETURN FALSE
     SELECT CASE tag
         CASE "takt"
             IF textNeu THEN textHolen()
@@ -1064,7 +1086,9 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
         CASE "alle"
             ersetzenAlle()
         CASE "esc"
-            IF titelOffen THEN
+            IF strangNameLassen() THEN
+                ' im Kopf eines Strangs: dort steht wieder der alte Name
+            ELSEIF titelOffen THEN
                 titelFeldZu()
             ELSEIF zielOffen THEN
                 zielleisteSetzen(FALSE)
@@ -1138,6 +1162,8 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
                 probeBereicheSchritt()
             ELSEIF probeUeber THEN
                 probeUeberSchritt()
+            ELSEIF probeStrang THEN
+                probeStrangSchritt()
             ELSEIF probePinn THEN
                 probePinnSchritt()
             ELSEIF probeStil THEN
@@ -1165,6 +1191,7 @@ IMPORT "ansicht/stilpruefung.dh"
 IMPORT "ansicht/rechtschreibung.dh"
 IMPORT "ansicht/uebersicht.dh"
 IMPORT "ansicht/pinnwand.dh"
+IMPORT "ansicht/zeitstrahl.dh"
 IMPORT "ansicht/ausgabe.dh"
 IMPORT "ansicht/projektsuche.dh"
 
@@ -1176,7 +1203,7 @@ END IF
 ' GTK_SHOW zeigt alles auf einmal -- diese draengten dabei ein schmales Fenster
 ' auseinander und die Gliederung auf null
 DIM ruhend AS GTKWIDGET
-FOR EACH ruhend IN [kartenFeld, szenenFeld, rechercheFeld, rechercheBild, szenenRechercheHuelle, stilFeld, ausgabeFeld, ausMassZeile, psSuchteil, ueberFeld, pinnFeld, ueberFilter]
+FOR EACH ruhend IN [kartenFeld, szenenFeld, rechercheFeld, rechercheBild, szenenRechercheHuelle, stilFeld, ausgabeFeld, ausMassZeile, psSuchteil, ueberFeld, pinnFeld, strangFeld, strangWahl, ueberFilter]
     GTK_SHOW(ruhend)
     GTK_SET_PROPERTY(ruhend, "visible", FALSE)
     GTK_SET_PROPERTY(ruhend, "no-show-all", TRUE)
@@ -1220,6 +1247,7 @@ IMPORT "probe_recherche.dh"
 IMPORT "probe_stil.dh"
 IMPORT "probe_uebersicht.dh"
 IMPORT "probe_pinnwand.dh"
+IMPORT "probe_zeitstrahl.dh"
 IMPORT "probe_bereiche.dh"
 IMPORT "probe_recht.dh"
 IMPORT "probe_ausgabe.dh"

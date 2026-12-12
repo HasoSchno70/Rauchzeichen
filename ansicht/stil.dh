@@ -209,14 +209,63 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     FOR EACH sorte IN ["idee", "entwurf", "ueberarbeiten", "fertig"]
         c = c + k + " .pinnkarte .pinnstand.s_" + sorte + " { color: " + farbe$(t, "s_" + sorte) + "; background-color: " + chipGrund$(t, "s_" + sorte) + "; }" + nl
     NEXT
+    ' der Zeitstrahl: auf demselben Schreibtisch, je Strang eine Farbe
+    DIM strahlGrund AS STRING = misch$(farbe$(t, "tisch"), farbe$(t, "seite"), 0.35)
+    c = c + k + " .filterleiste.f_strang { background-color: " + kopfGrund$(t, "strang") + "; }" + nl
+    c = c + k + " .filterleiste.f_strang label.bandtitel, " + k + " .filterleiste.f_strang label.summe { color: " + kopfSchrift$(t, "strang") + "; }" + nl
+    c = c + k + " .filterleiste .reihung button { background-image: none; box-shadow: none; text-shadow: none; border-color: " + farbe$(t, "linie") + "; background-color: " + misch$(kopfGrund$(t, "strang"), farbe$(t, "seite"), 0.16) + "; }" + nl
+    c = c + k + " .filterleiste .reihung button label { color: " + kopfSchrift$(t, "strang") + "; }" + nl
+    c = c + k + " .filterleiste .reihung button:checked { background-color: " + kopfSchrift$(t, "strang") + "; }" + nl
+    c = c + k + " .filterleiste .reihung button:checked label { color: " + kopfGrund$(t, "strang") + "; }" + nl
+    c = c + k + " .zeitstrahl, " + k + " .zeitstrahl scrolledwindow, " + k + " .zeitstrahl viewport { background-color: " + strahlGrund + "; }" + nl
+    c = c + k + " .strangkoepfe { background-color: " + farbe$(t, "seite") + "; border-bottom: 1px solid " + farbe$(t, "linie") + "; }" + nl
+    c = c + k + " .strangneu label, " + k + " .strangkopf .strangzahl, " + k + " .strangrand .randdazu { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + k + " .strangneu:hover label { color: " + farbe$(t, "b_strang") + "; }" + nl
+    c = c + k + " .strangkopf entry { background-image: none; background-color: transparent; border-color: transparent; box-shadow: none; }" + nl
+    c = c + k + " .strangkopf entry:focus { background-color: " + farbe$(t, "seite") + "; border-color: " + farbe$(t, "linie") + "; color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + k + " .strangkopf button { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + k + " .strangrand .randtitel { color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + k + " .strangreihe { box-shadow: inset 0 1px 0 0 " + misch$(strahlGrund, farbe$(t, "leise"), 0.3) + "; }" + nl
+    c = c + k + " .strangreihe.rteil { background-color: " + misch$(strahlGrund, farbe$(t, "akzent"), 0.1) + "; }" + nl
+    c = c + k + " .strangreihe.rteil .randtitel { color: " + farbe$(t, "akzent") + "; }" + nl
+    c = c + k + " .strangkarte { background-color: " + farbe$(t, "seite") + "; border: 1px solid " + misch$(farbe$(t, "tisch"), farbe$(t, "schatten"), 0.6) + "; box-shadow: 0 1px 3px " + farbe$(t, "schatten") + "; }" + nl
+    c = c + k + " .strangkarte:hover { box-shadow: 0 3px 8px " + farbe$(t, "schatten") + "; }" + nl
+    c = c + k + " .strangkarte .pinntext { color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + k + " .strangkarte .pinntext.anfang { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + k + " .strangzug .knoten { background-color: " + farbe$(t, "seite") + "; }" + nl
+    DIM sf AS STRING
+    FOR nr = 0 TO STRANG_FARBEN
+        sf = "sf" + IIF(nr = STRANG_FARBEN, "ohne", STR$(nr))
+        DIM ton AS STRING = farbe$(t, sf)
+        c = c + k + " .strangkopf." + sf + " { border-top: 4px solid " + ton + "; background-color: " + strangGrund$(t, sf) + "; }" + nl
+        c = c + k + " .strangkopf." + sf + " .strangname { color: " + ton + "; }" + nl
+        c = c + k + " .strangfeld." + sf + " .knoten { border-color: " + ton + "; }" + nl
+        c = c + k + " .strangfeld." + sf + " .strangkarte { border-left: 3px solid " + ton + "; }" + nl
+        c = c + k + " .strangfeld." + sf + " .strangwo { color: " + ton + "; }" + nl
+        c = c + k + " .strangfeld." + sf + " .loben, " + k + " .strangfeld." + sf + " .lunten, " + k + " .strangfeld." + sf + " .ldurch { background-image: linear-gradient(to bottom, " + ton + ", " + ton + "); }" + nl
+        c = c + k + " .szenenfeld .strangchip." + sf + " { border-color: " + farbe$(t, "linie") + "; border-left-color: " + ton + "; background-color: " + farbe$(t, "seite") + "; }" + nl
+        c = c + k + " .szenenfeld .strangchip." + sf + " label { color: " + farbe$(t, "leise") + "; }" + nl
+        c = c + k + " .szenenfeld .strangchip." + sf + ":checked { border-color: " + ton + "; background-color: " + strangGrund$(t, sf) + "; }" + nl
+        c = c + k + " .szenenfeld .strangchip." + sf + ":checked label { color: " + ton + "; }" + nl
+    NEXT
+    FOR EACH sorte IN ["idee", "entwurf", "ueberarbeiten", "fertig"]
+        c = c + k + " .strangkarte .stand.s_" + sorte + " { color: " + farbe$(t, "s_" + sorte) + "; }" + nl
+    NEXT
+    ' im Feld der Szene: wann
+    c = c + k + " .szenenfeld entry { background-image: none; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; border: 1px solid " + farbe$(t, "linie") + "; box-shadow: none; }" + nl
+    c = c + k + " .szenenfeld entry:focus { border-color: " + farbe$(t, "b_szene") + "; }" + nl
+    c = c + k + " .szenenfeld entry image { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + k + " .szenenfeld .deutung { color: " + farbe$(t, "leise") + "; }" + nl
     ' gewaehlt, und wohin das Gezogene fiele -- beides ueber allem anderen
     c = c + k + " .pinn.gewaehlt { box-shadow: 0 0 0 2px " + farbe$(t, "b_pinn") + "; }" + nl
+    c = c + k + " .strangkarte.gewaehlt { box-shadow: 0 0 0 2px " + farbe$(t, "b_strang") + "; }" + nl
     DIM hin AS STRING = farbe$(t, "akzent")
     c = c + k + " .pinn.vor { box-shadow: -8px 0 0 -3px " + hin + "; }" + nl
     c = c + k + " .pinn.nach { box-shadow: 8px 0 0 -3px " + hin + "; }" + nl
     c = c + k + " .pinn.ueber { box-shadow: 0 -8px 0 -3px " + hin + "; }" + nl
     c = c + k + " .pinn.unter { box-shadow: 0 8px 0 -3px " + hin + "; }" + nl
     c = c + k + " .pinn.hinein, " + k + " .pinnneu.hinein { box-shadow: 0 0 0 3px " + hin + "; }" + nl
+    c = c + k + " .strangfeld.hinein { box-shadow: inset 0 0 0 2px " + hin + "; }" + nl
     c = c + k + " .spaltenkopf { border-bottom: 1px solid " + farbe$(t, "linie") + "; }" + nl
     c = c + k + " .spaltenkopf label { color: " + farbe$(t, "b_ueber") + "; }" + nl
     c = c + k + " .uebersicht row { color: " + farbe$(t, "tinte") + "; border-bottom: 1px solid " + farbe$(t, "leiste") + "; }" + nl
@@ -239,7 +288,7 @@ FUNCTION stilCss$() AS STRING
     c = c + "headerbar .title { font-family: " + SERIF + "; font-size: 12pt; font-weight: bold; }" + nl
     c = c + "headerbar .subtitle { font-size: 8.5pt; }" + nl
     c = c + ".schiene { padding: 8px 0; }" + nl
-    c = c + ".schiene button { padding: 9px 8px 7px 4px; margin: 0; border-radius: 0; min-width: 72px; }" + nl
+    c = c + ".schiene button { padding: 7px 8px 5px 4px; margin: 0; border-radius: 0; min-width: 72px; }" + nl
     c = c + ".schiene button label { font-size: 8pt; }" + nl
     c = c + ".schiene button image { -gtk-icon-transform: scale(1.35); margin-bottom: 5px; }" + nl
     c = c + ".schiene separator { min-height: 1px; margin: 7px 14px; }" + nl
@@ -350,6 +399,38 @@ FUNCTION stilCss$() AS STRING
     c = c + ".pinn .pinnzahl { font-family: " + SANS + "; font-size: 9pt; }" + nl
     c = c + ".pinnkapitel .pinntitel { font-size: 12pt; font-weight: bold; }" + nl
     c = c + ".pinnteil .pinntitel { font-family: " + SANS + "; font-size: 9.5pt; font-weight: bold; letter-spacing: 2px; }" + nl
+    ' der Zeitstrahl: die Linie laeuft 13 px vom Rand, der Knoten sitzt auf ihr
+    ' in der Hoehe des Titels
+    c = c + ".filterleiste .reihung button { min-height: 24px; padding: 2px 12px; }" + nl
+    c = c + ".strangneu { padding: 4px 8px; background-image: none; border-radius: 0; }" + nl
+    c = c + ".strangneu label { font-size: 10pt; font-weight: bold; }" + nl
+    c = c + ".strangkopf { padding: 4px 4px 6px 6px; }" + nl
+    c = c + ".strangkopf .strangname { font-family: " + SERIF + "; font-size: 11.5pt; font-weight: bold; padding: 0 4px; min-height: 26px; border-radius: 4px; }" + nl
+    c = c + ".strangkopf .strangzahl { font-size: 8.5pt; padding: 0 6px; }" + nl
+    c = c + ".strangkopf button { padding: 0 4px; min-height: 24px; min-width: 18px; }" + nl
+    c = c + ".strangtafel { padding-bottom: 24px; }" + nl
+    c = c + ".strangrand { padding: 14px 10px 12px 18px; }" + nl
+    c = c + ".strangrand .randtitel { font-family: " + SERIF + "; font-size: 11pt; font-weight: bold; }" + nl
+    c = c + ".strangrand .randdazu { font-size: 9pt; }" + nl
+    c = c + ".strangreihe.rteil .randtitel { font-family: " + SANS + "; font-size: 9pt; letter-spacing: 1px; }" + nl
+    c = c + ".strangzug { padding: 6px 12px 6px 0; }" + nl
+    c = c + ".strangzug .knoten { margin: 11px 8px 0 7px; min-width: 7px; min-height: 7px; padding: 0; border: 3px solid transparent; border-radius: 50%; font-size: 1px; }" + nl
+    c = c + ".strangrest { padding: 0; font-size: 1px; min-height: 6px; }" + nl
+    c = c + ".strangfeld .loben, .strangfeld .lunten, .strangfeld .ldurch { background-repeat: no-repeat; background-size: 3px 100%; background-position: 12px 0; }" + nl
+    c = c + ".strangfeld .loben { background-size: 3px 22px; }" + nl
+    c = c + ".strangfeld .lunten { background-position: 12px 22px; }" + nl
+    c = c + ".strangkarte { border-radius: 5px; padding: 7px 10px 7px 10px; }" + nl
+    c = c + ".strangkarte .pinntitel { font-size: 11pt; font-weight: bold; }" + nl
+    c = c + ".strangkarte .pinntext { font-size: 9.5pt; }" + nl
+    c = c + ".strangkarte .pinntext.anfang { font-style: italic; }" + nl
+    c = c + ".strangkarte .strangwo { font-family: " + SANS + "; font-size: 9pt; }" + nl
+    c = c + ".strangkarte .stand { font-family: " + q$("Segoe UI Symbol") + ", " + q$("DejaVu Sans") + ", sans-serif; font-size: 9pt; }" + nl
+    c = c + ".szenentafel > entry { margin: 8px 14px 0 14px; min-height: 28px; }" + nl
+    c = c + ".szenenfeld .deutung { font-size: 9pt; padding: 4px 18px 0 18px; }" + nl
+    c = c + ".szenenfeld .strangwahl { padding: 0 14px; }" + nl
+    c = c + ".szenenfeld .strangwahl entry { min-height: 28px; }" + nl
+    c = c + ".szenenfeld .strangchip { background-image: none; box-shadow: none; text-shadow: none; border-width: 1px 1px 1px 4px; border-style: solid; border-radius: 4px; padding: 3px 8px; min-height: 20px; }" + nl
+    c = c + ".szenenfeld .strangchip:checked label { font-weight: bold; }" + nl
     c = c + ".spaltenkopf { padding: 14px 22px 8px 20px; }" + nl
     c = c + ".spaltenkopf label { font-size: 8pt; font-weight: bold; letter-spacing: 1px; }" + nl
     c = c + ".uebersicht row { padding: 0; }" + nl

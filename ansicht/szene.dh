@@ -1,8 +1,9 @@
 ' Rauchzeichen -- die Angaben zur offenen Szene (rechts, F7) und das
 ' Schreibziel (unten in der Statusleiste, einzustellen in der Zielleiste).
 '
-' Stand, Zusammenfassung und Notiz stehen in der Gliederung (projekt.rauch)
-' und sichern sich mit ihr: beim Wechsel und nach einer Schreibpause.
+' Stand, Zeit, Zusammenfassung, Notiz und Handlungsstraenge stehen in der
+' Gliederung (projekt.rauch) und sichern sich mit ihr: beim Wechsel und nach
+' einer Schreibpause.
 
 ' --- Die Szene -----------------------------------------------------------------
 
@@ -12,9 +13,11 @@ FUNCTION infoHolen() AS BOOLEAN
     infoGetippt = FALSE
     DIM k AS STRING = GTK_GET_TEXT$(infoKurz)
     DIM n AS STRING = GTK_GET_TEXT$(infoNotiz)
-    IF k = infoEintrag.kurz AND n = infoEintrag.notiz THEN RETURN FALSE
+    DIM w AS STRING = titelSauber$(GTK_GET_TEXT$(infoWann), "")
+    IF k = infoEintrag.kurz AND n = infoEintrag.notiz AND w = infoEintrag.wann THEN RETURN FALSE
     infoEintrag.kurz = k
     infoEintrag.notiz = n
+    infoEintrag.wann = w
     RETURN TRUE
 END FUNCTION
 
@@ -32,7 +35,84 @@ SUB infoZeigen(e AS Eintrag)
     standFaerben(infoStand, e.stand)
     GTK_SET_TEXT(infoKurz, e.kurz)
     GTK_SET_TEXT(infoNotiz, e.notiz)
+    GTK_SET_TEXT(infoWann, e.wann)
+    infoDeuten()
+    infoStraengeZeigen()
     infoGetippt = FALSE
+END SUB
+
+' Wie die Zeit verstanden ist, schon beim Tippen
+SUB infoDeuten()
+    DIM t AS STRING = zeitErklaerung$(GTK_GET_TEXT$(infoWann))
+    GTK_SET_TEXT(infoDeutung, t)
+    GTK_SET_PROPERTY(infoDeutung, "visible", t <> "")
+END SUB
+
+' Je Strang ein Knopf, gedrueckt = die Szene gehoert dazu
+SUB infoStraengeZeigen()
+    DIM namen AS STRING = ""
+    DIM s AS Strang
+    FOR EACH s IN buch.straenge
+        namen = namen + LF + s.name
+    NEXT
+    DIM i AS INTEGER
+    IF namen <> infoStrangNamen THEN
+        infoStrangNamen = namen
+        infoStrangKnoepfe = []
+        GTK_FREE(infoStrangRaster)
+        infoStrangRaster = GTK_GRID(6)
+        GTK_SET_PROPERTY(infoStrangRaster, "column-homogeneous", TRUE)
+        FOR i = 0 TO LEN(buch.straenge) - 1
+            DIM l AS GTKWIDGET = pinnLabel("chipname")
+            GTK_SET_TEXT(l, buch.straenge[i].name)
+            DIM k AS GTKWIDGET = GTK_TOGGLE_BUTTON("")
+            GTK_ADD(k, l)
+            GTK_ADD_CLASS(k, "strangchip")
+            GTK_ADD_CLASS(k, "sf" + STR$(i MOD STRANG_FARBEN))
+            GTK_SET_PROPERTY(k, "tooltip-text", buch.straenge[i].name)
+            GTK_CONNECT(k, "toggled", "info_strang:" + STR$(i))
+            GTK_ATTACH(infoStrangRaster, k, i MOD 2, i \ 2)
+            ARRAY_PUSH(infoStrangKnoepfe, k)
+        NEXT
+        ' ein einzelner nimmt nicht die ganze Breite
+        IF LEN(buch.straenge) = 1 THEN GTK_ATTACH(infoStrangRaster, GTK_LABEL(""), 1, 0)
+        GTK_ADD(infoStrangPlatz, infoStrangRaster)
+        GTK_SHOW(infoStrangRaster)
+    END IF
+    FOR i = 0 TO LEN(infoStrangKnoepfe) - 1
+        GTK_SET_CHECKED(infoStrangKnoepfe[i], gehoertZum(infoEintrag, buch.straenge[i]))
+    NEXT
+END SUB
+
+' Ein Knopf meldet sich auch, wenn er nur nachgefuehrt wurde: dann stimmt er schon
+SUB infoStrangSetzen(i AS INTEGER)
+    IF infoEintrag = NIL OR i < 0 OR i >= LEN(infoStrangKnoepfe) THEN RETURN
+    DIM an AS BOOLEAN = GTK_GET_CHECKED(infoStrangKnoepfe[i])
+    DIM s AS Strang = buch.straenge[i]
+    IF an = gehoertZum(infoEintrag, s) THEN RETURN
+    IF an THEN
+        strangDazu(buch, infoEintrag, s)
+    ELSE
+        strangLos(infoEintrag, s)
+    END IF
+    projektSichern()
+    uebersichtZeigen()
+END SUB
+
+' Aus dem Feld darunter; gibt es ihn schon, gehoert die Szene eben dazu
+SUB infoStrangNeuer()
+    DIM name AS STRING = titelSauber$(GTK_GET_TEXT$(infoStrangNeu), "")
+    IF infoEintrag = NIL OR name = "" THEN RETURN
+    DIM i AS INTEGER = strangStelle(buch, name)
+    IF i < 0 THEN
+        strangNennen(buch, strangAnlegen(buch), name)
+        i = LEN(buch.straenge) - 1
+    END IF
+    strangDazu(buch, infoEintrag, buch.straenge[i])
+    GTK_SET_TEXT(infoStrangNeu, "")
+    projektSichern()
+    infoStraengeZeigen()
+    uebersichtZeigen()
 END SUB
 
 ' Wer in der Szene vorkommt, der Haeufigste zuerst
@@ -133,6 +213,10 @@ SUB zielleisteSetzen(auf AS BOOLEAN)
 END SUB
 
 FUNCTION szenenBefehl(tag AS STRING) AS BOOLEAN
+    IF LEFT$(tag, 12) = "info_strang:" THEN
+        infoStrangSetzen(INT(VAL(MID$(tag, 12))))
+        RETURN TRUE
+    END IF
     SELECT CASE tag
         CASE "szene_knopf", "szene_menue"
             rechtsSetzen("szene", GTK_GET_CHECKED(IIF(tag = "szene_menue", pSzene, kSzene)))
@@ -141,6 +225,11 @@ FUNCTION szenenBefehl(tag AS STRING) AS BOOLEAN
         CASE "info_getippt"
             infoGetippt = TRUE
             infoZeit = MILLIS()
+            infoDeuten()
+        CASE "info_fertig"
+            infoSichern()
+        CASE "info_strang_neu"
+            infoStrangNeuer()
         CASE "info_stand"
             ' gilt auch, wenn die Wahl nur nachgefuehrt wurde: dann ist es derselbe Stand
             DIM i AS INTEGER = GTK_GET_SELECTED(infoStand)

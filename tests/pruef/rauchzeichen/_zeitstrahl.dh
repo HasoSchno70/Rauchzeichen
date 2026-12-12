@@ -1,0 +1,113 @@
+' Gemeinsames der Faelle zum Zeitstrahl
+
+IMPORT "../../../kern/text.dh"
+IMPORT "../../../kern/datei.dh"
+IMPORT "../../../kern/markdown.dh"
+IMPORT "../../../kern/projekt.dh"
+IMPORT "../../../kern/karten.dh"
+IMPORT "../../../kern/pinnwand.dh"
+IMPORT "../../../kern/uebersicht.dh"
+IMPORT "../../../kern/zeitangabe.dh"
+IMPORT "../../../kern/zeitstrahl.dh"
+
+FUNCTION buchText$() AS STRING
+    DIM t AS STRING = !"Titel: Buch\nStrang: Rauk\nStrang: Dorf\n"
+    t = t + !"- [Vorab](szenen/Vorab.md)\n"
+    t = t + !"\n# Erster\n"
+    t = t + !"\n## Tal\n- [Nebel](szenen/Nebel.md)\n  > Es wird kalt.\n  Zeit: Tag 2, abends\n  Strang: Rauk\n"
+    t = t + !"- [Glocke](szenen/Glocke.md)\n  Zeit: Tag 2, mittags\n  Strang: Rauk\n  Strang: Dorf\n"
+    t = t + !"\n## Hang\n- [Traum](szenen/Traum.md)\n  Zeit: Tag 1\n  Strang: Dorf\n"
+    t = t + !"\n## Berg\n- [Rat](szenen/Rat.md)\n  Zeit: irgendwann\n"
+    t = t + !"- [Flucht](szenen/Flucht.md)\n  Zeit: Tag 5\n  Strang: Rauk\n"
+    RETURN t
+END FUNCTION
+
+' Die Straenge und was bei jeder Szene steht
+SUB zeigStraenge(p AS Projekt)
+    DIM namen AS ARRAY OF STRING
+    DIM s AS Strang
+    FOR EACH s IN p.straenge
+        ARRAY_PUSH(namen, s.name)
+    NEXT
+    PRINT "Straenge: "; JOIN$(namen, " | ")
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        IF e.art = "szene" THEN
+            namen = []
+            FOR EACH s IN e.straenge
+                ARRAY_PUSH(namen, s.name)
+            NEXT
+            PRINT "  "; e.titel; " ["; e.wann; "] "; JOIN$(namen, "+")
+        END IF
+    NEXT
+END SUB
+
+FUNCTION zeilenVon(p AS Projekt) AS ARRAY OF Tabellenzeile
+    DIM karten AS ARRAY OF Karte
+    RETURN uebersicht(p, karten, NIL, "", JEDER_STAND, NIL)
+END FUNCTION
+
+' Je Reihe ihre Felder; hinter jeder Karte die Linie, zuletzt die unter ihnen
+SUB zeigRaster(p AS Projekt, nachZeit AS BOOLEAN)
+    DIM zeilen AS ARRAY OF Tabellenzeile = zeilenVon(p)
+    DIM spalten AS ARRAY OF Strang = strangSpalten(p, zeilen)
+    DIM namen AS ARRAY OF STRING
+    DIM s AS Strang
+    FOR EACH s IN spalten
+        IF s = NIL THEN
+            ARRAY_PUSH(namen, "ohne")
+        ELSE
+            ARRAY_PUSH(namen, s.name)
+        END IF
+    NEXT
+    PRINT IIF(nachZeit, "Zeit: ", "Kapitel: "); JOIN$(namen, " | ")
+    DIM r AS Strangreihe
+    FOR EACH r IN strangReihen(zeilen, spalten, nachZeit)
+        DIM aus AS ARRAY OF STRING = []
+        DIM f AS Strangzelle
+        FOR EACH f IN r.felder
+            DIM t AS STRING = ""
+            DIM k AS Strangkarte
+            FOR EACH k IN f.karten
+                t = t + zeilen[k.zeile].eintrag.titel + "(" + k.linie + ") "
+            NEXT
+            ARRAY_PUSH(aus, t + IIF(f.linie = "", ".", f.linie))
+        NEXT
+        PRINT "  "; r.art; " ["; r.titel; "] ["; REPLACE$(r.dazu, LF, "/"); "] "; JOIN$(aus, " | ")
+    NEXT
+END SUB
+
+' Zieht eine Szene aus einer Spalte in eine Reihe und Spalte, auf eine Karte oder daneben
+SUB ziehe(p AS Projekt, nachZeit AS BOOLEAN, titel AS STRING, von AS INTEGER, reihe AS STRING, nach AS INTEGER, aufWen AS STRING, danach AS BOOLEAN)
+    DIM zeilen AS ARRAY OF Tabellenzeile = zeilenVon(p)
+    DIM spalten AS ARRAY OF Strang = strangSpalten(p, zeilen)
+    ' die Spalte ohne Strang kann fehlen
+    DIM alt AS Strang = NIL
+    DIM neu AS Strang = NIL
+    IF von < LEN(p.straenge) THEN alt = p.straenge[von]
+    IF nach < LEN(p.straenge) THEN neu = p.straenge[nach]
+    DIM e AS Eintrag = NIL
+    DIM auf AS Eintrag = NIL
+    DIM k AS Eintrag
+    FOR EACH k IN p.liste
+        IF k.titel = titel THEN e = k
+        IF k.titel = aufWen THEN auf = k
+    NEXT
+    DIM r AS Strangreihe
+    FOR EACH r IN strangReihen(zeilen, spalten, nachZeit)
+        IF r.titel = reihe THEN
+            DIM z AS Umzug = umzugPlanen(p, e, alt, neu, r, auf, danach)
+            DIM stelle AS INTEGER = umziehen(p, e, alt, neu, z)
+            DIM namen AS ARRAY OF STRING = []
+            DIM s AS Strang
+            FOR EACH s IN e.straenge
+                ARRAY_PUSH(namen, s.name)
+            NEXT
+            DIM folge AS ARRAY OF STRING = []
+            FOR EACH k IN p.liste
+                ARRAY_PUSH(folge, k.titel)
+            NEXT
+            PRINT titel; " nach "; reihe; "/"; nach; ": "; z.etwas(); " ["; JOIN$(namen, "+"); "] ["; e.wann; "] "; JOIN$(folge, " "); " "; p.liste[stelle] = e
+        END IF
+    NEXT
+END SUB

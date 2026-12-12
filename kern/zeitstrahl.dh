@@ -1,0 +1,291 @@
+' Rauchzeichen -- der Zeitstrahl ohne Oberflaeche: ein Raster, in dem jeder
+' Handlungsstrang eine Spalte ist. Die Reihen sind die Kapitel (wie erzaehlt
+' wird) oder die Zeiten (wie es geschieht). Dazu, was geschieht, wenn man eine
+' Szene in ein anderes Feld zieht.
+' Braucht projekt, zeitangabe, uebersicht, pinnwand.
+
+' Wohin gehoert die Linie eines Strangs neben einer Karte oder einem Feld?
+CONST LINIE_KEINE = ""
+CONST LINIE_OBEN = "oben"           ' von oben bis zum Knoten
+CONST LINIE_UNTEN = "unten"         ' vom Knoten nach unten
+CONST LINIE_DURCH = "durch"
+
+CLASS Strangkarte
+    DIM zeile AS INTEGER            ' Stelle in den Zeilen der Uebersicht
+    DIM linie AS STRING
+    SUB Init(z AS INTEGER)
+        zeile = z
+        linie = LINIE_DURCH
+    END SUB
+END CLASS
+
+CLASS Strangzelle
+    DIM karten AS ARRAY OF Strangkarte
+    DIM linie AS STRING             ' unter der letzten Karte; ohne Karten die ganze
+END CLASS
+
+CLASS Strangreihe
+    DIM art AS STRING               ' "teil", "kapitel", "lose" (Szenen vor der ersten Ueberschrift), "zeit" oder "ohne" (Zeit)
+    DIM titel AS STRING
+    DIM dazu AS STRING              ' darunter: Woerter oder der Abstand zur vorigen Zeit
+    DIM kopf AS Eintrag             ' nur Teil und Kapitel
+    DIM wann AS Zeitangabe          ' nur Zeit
+    DIM letzte AS Eintrag           ' die letzte Szene darin, NIL = keine
+    DIM felder AS ARRAY OF Strangzelle
+    SUB Init(a AS STRING, t AS STRING)
+        art = a
+        titel = t
+    END SUB
+END CLASS
+
+' Die Spalten: alle Straenge und, wenn Szenen zu keinem gehoeren (oder es
+' keinen gibt), zuletzt NIL fuer "ohne Strang"
+FUNCTION strangSpalten(p AS Projekt, zeilen AS ARRAY OF Tabellenzeile) AS ARRAY OF Strang
+    DIM aus AS ARRAY OF Strang
+    DIM s AS Strang
+    FOR EACH s IN p.straenge
+        ARRAY_PUSH(aus, s)
+    NEXT
+    DIM ohne AS BOOLEAN = LEN(aus) = 0
+    DIM z AS Tabellenzeile
+    FOR EACH z IN zeilen
+        IF z.eintrag.art = "szene" AND LEN(z.eintrag.straenge) = 0 THEN ohne = TRUE
+    NEXT
+    IF ohne THEN ARRAY_PUSH(aus, NIL)
+    RETURN aus
+END FUNCTION
+
+FUNCTION neueReihe(art AS STRING, titel AS STRING, spalten AS ARRAY OF Strang) AS Strangreihe
+    DIM r AS Strangreihe = NEW Strangreihe(art, titel)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(spalten) - 1
+        ARRAY_PUSH(r.felder, NEW Strangzelle())
+    NEXT
+    RETURN r
+END FUNCTION
+
+SUB inReihe(r AS Strangreihe, spalten AS ARRAY OF Strang, e AS Eintrag, zeile AS INTEGER)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(spalten) - 1
+        DIM hier AS BOOLEAN
+        IF spalten[i] = NIL THEN
+            hier = LEN(e.straenge) = 0
+        ELSE
+            hier = gehoertZum(e, spalten[i])
+        END IF
+        IF hier THEN ARRAY_PUSH(r.felder[i].karten, NEW Strangkarte(zeile))
+    NEXT
+    r.letzte = e
+END SUB
+
+FUNCTION strangReihen(zeilen AS ARRAY OF Tabellenzeile, spalten AS ARRAY OF Strang, nachZeit AS BOOLEAN) AS ARRAY OF Strangreihe
+    DIM aus AS ARRAY OF Strangreihe
+    IF nachZeit THEN
+        aus = zeitReihen(zeilen, spalten)
+    ELSE
+        aus = kapitelReihen(zeilen, spalten)
+    END IF
+    linienZiehen(aus, spalten)
+    RETURN aus
+END FUNCTION
+
+FUNCTION kapitelReihen(zeilen AS ARRAY OF Tabellenzeile, spalten AS ARRAY OF Strang) AS ARRAY OF Strangreihe
+    DIM aus AS ARRAY OF Strangreihe
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(zeilen) - 1
+        DIM e AS Eintrag = zeilen[i].eintrag
+        IF e.art <> "szene" OR LEN(aus) = 0 THEN
+            ARRAY_PUSH(aus, neueReihe(IIF(e.art = "szene", "lose", e.art), IIF(e.art = "szene", "", e.titel), spalten))
+            IF e.art <> "szene" THEN
+                aus[LEN(aus) - 1].kopf = e
+                aus[LEN(aus) - 1].dazu = IIF(zeilen[i].szenen = 0, "noch leer", tausender$(zeilen[i].anzahl) + IIF(zeilen[i].anzahl = 1, " Wort", " Wörter"))
+            END IF
+        END IF
+        IF e.art = "szene" THEN inReihe(aus[LEN(aus) - 1], spalten, e, i)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Je Zeit eine Reihe; innerhalb nach der Uhr, dann wie erzaehlt. Was keine
+' hat oder nicht zu verstehen ist, steht zuletzt.
+FUNCTION zeitReihen(zeilen AS ARRAY OF Tabellenzeile, spalten AS ARRAY OF Strang) AS ARRAY OF Strangreihe
+    DIM zeiten AS ARRAY OF Zeitangabe
+    DIM folge AS ARRAY OF INTEGER
+    DIM ohne AS ARRAY OF INTEGER
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(zeilen) - 1
+        ARRAY_PUSH(zeiten, zeitLesen(zeilen[i].eintrag.wann))
+        IF zeilen[i].eintrag.art = "szene" THEN
+            IF zeiten[i].kalender = "" THEN
+                ARRAY_PUSH(ohne, i)
+            ELSE
+                ARRAY_PUSH(folge, i)
+            END IF
+        END IF
+    NEXT
+    SORT(folge, FUNCTION(a, b) zeitVergleich(zeiten[a], zeiten[b], a - b))
+    DIM aus AS ARRAY OF Strangreihe
+    DIM r AS Strangreihe = NIL
+    FOR EACH i IN folge
+        DIM neu AS BOOLEAN = r = NIL
+        IF NOT neu THEN neu = zeitSchluessel(zeiten[i]) <> zeitSchluessel(r.wann)
+        IF neu THEN
+            DIM n AS Strangreihe = neueReihe("zeit", zeitTitel$(zeiten[i]), spalten)
+            n.wann = zeiten[i]
+            n.dazu = zeitWochentag$(zeiten[i])
+            IF r <> NIL THEN
+                DIM abstand AS STRING = zeitAbstand$(r.wann, zeiten[i])
+                IF abstand <> "" THEN n.dazu = n.dazu + IIF(n.dazu = "", "", LF) + abstand
+            END IF
+            ARRAY_PUSH(aus, n)
+            r = n
+        END IF
+        inReihe(r, spalten, zeilen[i].eintrag, i)
+    NEXT
+    IF LEN(ohne) > 0 THEN
+        r = neueReihe("ohne", "Ohne Zeit", spalten)
+        FOR EACH i IN ohne
+            inReihe(r, spalten, zeilen[i].eintrag, i)
+        NEXT
+        ARRAY_PUSH(aus, r)
+    END IF
+    RETURN aus
+END FUNCTION
+
+FUNCTION zeitVergleich(a AS Zeitangabe, b AS Zeitangabe, sonst AS INTEGER) AS INTEGER
+    IF zeitSchluessel(a) <> zeitSchluessel(b) THEN RETURN IIF(zeitSchluessel(a) < zeitSchluessel(b), -1, 1)
+    IF a.minute <> b.minute THEN RETURN a.minute - b.minute
+    RETURN sonst
+END FUNCTION
+
+' Eine Linie geht von der ersten bis zur letzten Szene ihres Strangs, auch
+' durch Reihen, in denen er ruht. Was keine Zeit hat, haengt nicht daran.
+SUB linienZiehen(reihen AS ARRAY OF Strangreihe, spalten AS ARRAY OF Strang)
+    DIM s AS INTEGER
+    DIM r AS INTEGER
+    DIM k AS INTEGER
+    FOR s = 0 TO LEN(spalten) - 1
+        DIM erste AS INTEGER = -1
+        DIM letzte AS INTEGER = -1
+        FOR r = 0 TO LEN(reihen) - 1
+            IF spalten[s] <> NIL AND reihen[r].art <> "ohne" AND LEN(reihen[r].felder[s].karten) > 0 THEN
+                IF erste < 0 THEN erste = r
+                letzte = r
+            END IF
+        NEXT
+        FOR r = 0 TO LEN(reihen) - 1
+            DIM f AS Strangzelle = reihen[r].felder[s]
+            DIM n AS INTEGER = LEN(f.karten)
+            DIM dabei AS BOOLEAN = erste >= 0 AND r >= erste AND r <= letzte
+            f.linie = IIF(dabei AND r < letzte, LINIE_DURCH, LINIE_KEINE)
+            FOR k = 0 TO n - 1
+                DIM oben AS BOOLEAN = dabei AND (r > erste OR k > 0)
+                DIM unten AS BOOLEAN = dabei AND (r < letzte OR k < n - 1)
+                f.karten[k].linie = IIF(oben AND unten, LINIE_DURCH, IIF(oben, LINIE_OBEN, IIF(unten, LINIE_UNTEN, LINIE_KEINE)))
+            NEXT
+        NEXT
+    NEXT
+END SUB
+
+' Je Eintrag: geschieht die Szene vor dem, was schon erzaehlt ist?
+FUNCTION rueckblenden(p AS Projekt) AS ARRAY OF BOOLEAN
+    DIM aus AS ARRAY OF BOOLEAN
+    DIM bisher AS ARRAY OF Zeitangabe    ' je Kalender das Spaeteste
+    DIM name AS STRING
+    FOR EACH name IN ZEIT_KALENDER
+        ARRAY_PUSH(bisher, NIL)
+    NEXT
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        DIM zurueck AS BOOLEAN = FALSE
+        DIM z AS Zeitangabe = zeitLesen(e.wann)
+        DIM k AS INTEGER = ARRAY_INDEXOF(ZEIT_KALENDER, z.kalender)
+        IF k >= 0 THEN
+            IF bisher[k] = NIL THEN
+                bisher[k] = z
+            ELSE
+                zurueck = zeitFrueher(z, bisher[k])
+                IF zeitFrueher(bisher[k], z) THEN bisher[k] = z
+            END IF
+        END IF
+        ARRAY_PUSH(aus, zurueck)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Je Eintrag: die wievielte Szene des Buchs, 0 = keine Szene
+FUNCTION szenenNummern(p AS Projekt) AS ARRAY OF INTEGER
+    DIM aus AS ARRAY OF INTEGER
+    DIM n AS INTEGER = 0
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        IF e.art = "szene" THEN n = n + 1
+        ARRAY_PUSH(aus, IIF(e.art = "szene", n, 0))
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' --- Ziehen ----------------------------------------------------------------------
+
+' Was sich fuer eine Szene aendert, wenn sie in ein anderes Feld kommt
+CLASS Umzug
+    DIM strang AS BOOLEAN           ' ein anderer Strang
+    DIM zeit AS BOOLEAN             ' eine andere Zeit: wann
+    DIM wann AS STRING
+    DIM auf AS INTEGER              ' an eine andere Stelle im Buch (ablegen), -1 = nein
+    DIM danach AS BOOLEAN
+    SUB Init()
+        auf = -1
+    END SUB
+    FUNCTION etwas() AS BOOLEAN
+        RETURN strang OR zeit OR auf >= 0
+    END FUNCTION
+END CLASS
+
+' Szene e aus der Spalte `alt` in die Spalte `neu` der Reihe r; `auf` ist die
+' Karte, auf der sie landet (NIL = daneben), danach = auf deren unterer Haelfte
+FUNCTION umzugPlanen(p AS Projekt, e AS Eintrag, alt AS Strang, neu AS Strang, r AS Strangreihe, auf AS Eintrag, danach AS BOOLEAN) AS Umzug
+    DIM z AS Umzug = NEW Umzug()
+    z.strang = alt <> neu
+    IF r.art = "zeit" OR r.art = "ohne" THEN
+        DIM jetzt AS Zeitangabe = zeitLesen(e.wann)
+        IF r.art = "ohne" THEN
+            ' was dort schon steht, behaelt seine Worte
+            z.zeit = jetzt.kalender <> ""
+            z.wann = jetzt.uhr
+        ELSE
+            z.zeit = jetzt.kalender = "" OR zeitSchluessel(jetzt) <> zeitSchluessel(r.wann)
+            z.wann = zeitVersetzt$(jetzt, r.wann)
+        END IF
+        RETURN z
+    END IF
+    DIM von AS INTEGER = eintragStelle(p, e)
+    DIM ziel AS Eintrag = auf
+    IF auf = NIL THEN
+        ' ins Feld daneben: ans Ende des Kapitels, wenn sie nicht schon darin steht
+        danach = TRUE
+        ziel = IIF(r.kopf <> NIL, r.kopf, r.letzte)
+        IF r.kopf <> NIL THEN
+            IF eintragStelle(p, r.kopf) < von AND von < naechsteUeberschrift(p, eintragStelle(p, r.kopf), FALSE) THEN RETURN z
+        ELSEIF von < naechsteUeberschrift(p, -1, FALSE) THEN
+            RETURN z
+        END IF
+    END IF
+    IF ziel = NIL OR ziel = e THEN RETURN z
+    IF ablegeStelle(p, von, eintragStelle(p, ziel), danach) >= 0 THEN
+        z.auf = eintragStelle(p, ziel)
+        z.danach = danach
+    END IF
+    RETURN z
+END FUNCTION
+
+' Fuehrt ihn aus; liefert die Stelle, an der die Szene danach steht
+FUNCTION umziehen(p AS Projekt, e AS Eintrag, alt AS Strang, neu AS Strang, z AS Umzug) AS INTEGER
+    IF z.strang THEN
+        IF alt <> NIL THEN strangLos(e, alt)
+        IF neu <> NIL THEN strangDazu(p, e, neu)
+    END IF
+    IF z.zeit THEN e.wann = z.wann
+    IF z.auf >= 0 THEN RETURN ablegen(p, eintragStelle(p, e), z.auf, z.danach)
+    RETURN eintragStelle(p, e)
+END FUNCTION

@@ -10,6 +10,7 @@
 '                       Autor: Elanda Asche
 '                       Sprache: en             (ohne die Zeile: Deutsch)
 '                       Ziel: 80000
+'                       Strang: Rauks Suche     (je Handlungsstrang eine Zeile)
 '
 '                       # Erster Teil
 '                       ## Ankunft
@@ -17,6 +18,8 @@
 '                         Stand: Entwurf
 '                         > Was geschieht, in Kurzform
 '                         Notiz: woran noch zu denken ist
+'                         Zeit: 3. Mai 1890, abends
+'                         Strang: Rauks Suche
 '
 ' Die Gliederung ist eine flache Liste in Lesereihenfolge. Was zu einem
 ' Kapitel gehoert, steht dahinter, bis das naechste Kapitel oder der naechste
@@ -31,6 +34,14 @@ CONST PAPIERKORB = "papierkorb"
 ' Wie weit eine Szene ist; "" = nicht gesagt
 DIM STAENDE AS ARRAY OF STRING = ["", "idee", "entwurf", "ueberarbeiten", "fertig"]
 
+' Ein Handlungsstrang; die Reihenfolge im Projekt ist auch die der Farben
+CLASS Strang
+    DIM name AS STRING
+    SUB Init(n AS STRING)
+        name = n
+    END SUB
+END CLASS
+
 CLASS Eintrag
     DIM art AS STRING               ' "teil", "kapitel" oder "szene"
     DIM titel AS STRING
@@ -39,6 +50,8 @@ CLASS Eintrag
     DIM stand AS STRING             ' nur Szene: eines aus STAENDE
     DIM kurz AS STRING              ' nur Szene: die Zusammenfassung
     DIM notiz AS STRING             ' nur Szene
+    DIM wann AS STRING              ' nur Szene: wann sie spielt, wie hingeschrieben (zeitangabe.dh)
+    DIM straenge AS ARRAY OF Strang ' nur Szene: wozu sie gehoert, in der Reihenfolge des Projekts
     DIM genannt AS ARRAY OF INTEGER ' gemerkt fuer die Uebersicht: wie oft je Karte
     DIM genanntMit AS STRING        ' und fuer welche Karten das galt, "" = nicht gezaehlt
     DIM anfang AS STRING            ' dazu die ersten Worte, fuer die Pinnwand
@@ -55,6 +68,7 @@ CLASS Projekt
     DIM autor AS STRING
     DIM sprache AS STRING           ' "de" oder "en": wonach getrennt wird und wie "Inhalt" heisst
     DIM ziel AS INTEGER             ' so viele Woerter soll es haben, 0 = kein Ziel
+    DIM straenge AS ARRAY OF Strang
     DIM liste AS ARRAY OF Eintrag
     SUB Init(o AS STRING, t AS STRING)
         ordner = o
@@ -147,6 +161,10 @@ FUNCTION projektText$(p AS Projekt) AS STRING
     IF p.autor <> "" THEN aus = aus + "Autor: " + p.autor + LF
     IF p.sprache <> "de" THEN aus = aus + "Sprache: " + p.sprache + LF
     IF p.ziel > 0 THEN aus = aus + "Ziel: " + STR$(p.ziel) + LF
+    DIM s AS Strang
+    FOR EACH s IN p.straenge
+        aus = aus + "Strang: " + s.name + LF
+    NEXT
     DIM e AS Eintrag
     FOR EACH e IN p.liste
         SELECT CASE e.art
@@ -158,6 +176,11 @@ FUNCTION projektText$(p AS Projekt) AS STRING
                 aus = aus + "- [" + e.titel + "](" + e.datei + ")" + LF
                 IF e.stand <> "" THEN aus = aus + "  Stand: " + standName$(e.stand) + LF
                 aus = aus + mitVorsatz$(e.kurz, "  > ") + mitVorsatz$(e.notiz, "  Notiz: ")
+                ' zuletzt: eine fruehere Fassung liest nur bis zur ersten Zeile, die sie nicht kennt
+                IF e.wann <> "" THEN aus = aus + "  Zeit: " + e.wann + LF
+                FOR EACH s IN e.straenge
+                    aus = aus + "  Strang: " + s.name + LF
+                NEXT
         END SELECT
     NEXT
     RETURN aus
@@ -186,6 +209,17 @@ FUNCTION projektAusText(ordner AS STRING, text AS STRING) AS Projekt
             CONTINUE
         ELSEIF LEFT$(z, 6) = "Stand:" THEN
             IF szene <> NIL THEN szene.stand = standAusName$(MID$(z, 6))
+            CONTINUE
+        ELSEIF LEFT$(z, 5) = "Zeit:" THEN
+            IF szene <> NIL THEN szene.wann = titelSauber$(MID$(z, 5), "")
+            CONTINUE
+        ELSEIF LEFT$(z, 7) = "Strang:" THEN
+            ' unter einer Szene gehoert sie dazu; einer, der oben fehlt, kommt dazu
+            DIM name AS STRING = titelSauber$(MID$(z, 7), "")
+            IF name <> "" THEN
+                IF strangStelle(p, name) < 0 THEN ARRAY_PUSH(p.straenge, NEW Strang(name))
+                IF szene <> NIL THEN strangDazu(p, szene, p.straenge[strangStelle(p, name)])
+            END IF
             CONTINUE
         ELSEIF z = "" THEN
             CONTINUE
@@ -221,6 +255,105 @@ FUNCTION projektAusText(ordner AS STRING, text AS STRING) AS Projekt
     RETURN p
 END FUNCTION
 
+' --- Handlungsstraenge ---------------------------------------------------------
+
+' Gross und klein ist derselbe; -1 = es gibt ihn nicht
+FUNCTION strangStelle(p AS Projekt, name AS STRING) AS INTEGER
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(p.straenge) - 1
+        IF LOWER$(p.straenge[i].name) = LOWER$(name) THEN RETURN i
+    NEXT
+    RETURN -1
+END FUNCTION
+
+FUNCTION gehoertZum(e AS Eintrag, s AS Strang) AS BOOLEAN
+    DIM t AS Strang
+    FOR EACH t IN e.straenge
+        IF t = s THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+SUB strangDazu(p AS Projekt, e AS Eintrag, s AS Strang)
+    IF gehoertZum(e, s) THEN RETURN
+    ARRAY_PUSH(e.straenge, s)
+    straengeOrdnen(p, e)
+END SUB
+
+SUB strangLos(e AS Eintrag, s AS Strang)
+    DIM i AS INTEGER
+    FOR i = LEN(e.straenge) - 1 TO 0 STEP -1
+        IF e.straenge[i] = s THEN ARRAY_REMOVE_AT(e.straenge, i)
+    NEXT
+END SUB
+
+' Die Straenge einer Szene in der Reihenfolge des Projekts; was es dort nicht
+' mehr gibt, faellt weg
+SUB straengeOrdnen(p AS Projekt, e AS Eintrag)
+    DIM neu AS ARRAY OF Strang
+    DIM s AS Strang
+    FOR EACH s IN p.straenge
+        IF gehoertZum(e, s) THEN ARRAY_PUSH(neu, s)
+    NEXT
+    e.straenge = neu
+END SUB
+
+' "Neuer Strang", "Neuer Strang 2" ...
+FUNCTION strangAnlegen(p AS Projekt) AS Strang
+    DIM name AS STRING = "Neuer Strang"
+    DIM n AS INTEGER = 2
+    WHILE strangStelle(p, name) >= 0
+        name = "Neuer Strang " + STR$(n)
+        n = n + 1
+    WEND
+    DIM s AS Strang = NEW Strang(name)
+    ARRAY_PUSH(p.straenge, s)
+    RETURN s
+END FUNCTION
+
+' FALSE = ein anderer heisst schon so; ohne Namen bleibt der alte
+FUNCTION strangNennen(p AS Projekt, s AS Strang, name AS STRING) AS BOOLEAN
+    DIM neu AS STRING = titelSauber$(name, s.name)
+    DIM i AS INTEGER = strangStelle(p, neu)
+    IF i >= 0 THEN
+        IF p.straenge[i] <> s THEN RETURN FALSE
+    END IF
+    s.name = neu
+    RETURN TRUE
+END FUNCTION
+
+FUNCTION strangSzenen(p AS Projekt, s AS Strang) AS INTEGER
+    DIM n AS INTEGER = 0
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        IF gehoertZum(e, s) THEN n = n + 1
+    NEXT
+    RETURN n
+END FUNCTION
+
+' Nimmt ihn heraus, die Szenen bleiben
+SUB strangEntfernen(p AS Projekt, i AS INTEGER)
+    ARRAY_REMOVE_AT(p.straenge, i)
+    straengeNachziehen(p)
+END SUB
+
+' Um einen Platz nach links oder rechts; FALSE = dort ist Schluss
+FUNCTION strangVersetzen(p AS Projekt, i AS INTEGER, um AS INTEGER) AS BOOLEAN
+    IF i + um < 0 OR i + um >= LEN(p.straenge) THEN RETURN FALSE
+    DIM s AS Strang = p.straenge[i]
+    p.straenge[i] = p.straenge[i + um]
+    p.straenge[i + um] = s
+    straengeNachziehen(p)
+    RETURN TRUE
+END FUNCTION
+
+SUB straengeNachziehen(p AS Projekt)
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        straengeOrdnen(p, e)
+    NEXT
+END SUB
+
 FUNCTION projektDatei$(p AS Projekt) AS STRING
     RETURN p.ordner + "/" + PROJEKT_DATEI
 END FUNCTION
@@ -237,6 +370,14 @@ END SUB
 FUNCTION szenenText$(p AS Projekt, e AS Eintrag) AS STRING
     IF NOT FILE_EXISTS(szenenPfad$(p, e)) THEN RETURN ""
     RETURN READALL(szenenPfad$(p, e))
+END FUNCTION
+
+FUNCTION eintragStelle(p AS Projekt, e AS Eintrag) AS INTEGER
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(p.liste) - 1
+        IF p.liste[i] = e THEN RETURN i
+    NEXT
+    RETURN -1
 END FUNCTION
 
 FUNCTION szeneMitDatei(p AS Projekt, datei AS STRING) AS INTEGER
@@ -455,6 +596,11 @@ FUNCTION entfernen(p AS Projekt, i AS INTEGER) AS BOOLEAN
         DIM dazu AS STRING = ""
         IF e.kurz <> "" THEN dazu = LF + "Zusammenfassung: " + e.kurz
         IF e.notiz <> "" THEN dazu = dazu + LF + "Notiz: " + e.notiz
+        IF e.wann <> "" THEN dazu = dazu + LF + "Zeit: " + e.wann
+        DIM s AS Strang
+        FOR EACH s IN e.straenge
+            dazu = dazu + LF + "Strang: " + s.name
+        NEXT
         IF dazu <> "" THEN sicherSchreiben(szenenPfad$(p, e), szenenText$(p, e) + LF + LF + "<!--" + REPLACE$(dazu, "-->", "-- >") + LF + "-->" + LF)
         inDenPapierkorb(p, e.datei)
     END IF

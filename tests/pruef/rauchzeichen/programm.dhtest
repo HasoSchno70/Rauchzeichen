@@ -127,6 +127,7 @@ groesse=15
 umbruch=nein
 spalte=ja
 navigator=ja
+nachzeit=nein
 rechts=szene
 stil=wieder fuell satz absatz
 navibreite=n
@@ -810,6 +811,211 @@ Wieder Wand: Wand TRUE TRUE TRUE TRUE, Tabelle FALSE FALSE FALSE, Blatt FALSE, F
 Esc: Wand FALSE FALSE FALSE FALSE, Tabelle FALSE FALSE FALSE, Blatt TRUE, Fett TRUE
 Ende.
 
+=== zeitstrahl: straenge anlegen, angaben der szene, beide reihungen, ziehen
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei daten/einstellungen.ini
+[fenster]
+breite=1180
+hoehe=780
+[ansicht]
+navigator=ja
+rechts=
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-zeitstrahl
+--- inhalt daten/einstellungen.ini
+nachzeit=ja
+--- erwartet
+Ohne Projekt: FALSE FALSE
+TRUE
+Auf: TRUE TRUE, Reihen TRUE TRUE FALSE
+Ohne Strang: (ohne) 3 Szenen; 3 Karten
+  [TAL] 6 Wörter
+  [Nebel] 6 Wörter
+    > 0 Rauk geht leise | Rauk geht leise. |  |  | 1 
+    - 0 Anna sieht Rauk | Anna sieht Rauk. |  |  | 2 
+  [BERG] 2 Wörter
+  [Glocke] 2 Wörter
+    - 0 Anna bleibt | Anna bleibt. |  |  | 3 
+Tippbereit: TRUE Neuer Strang
+Sein Menue: TRUE Strang _entfernen
+Doppelt: Neuer Strang | Einen Strang „rauks suche“ gibt es schon
+Esc: Neuer Strang TRUE
+  Platte: Rauks Suche, Das Dorf, 
+    # Tal
+    # Nebel
+    Rauk geht leise [] 
+    Anna sieht Rauk [] 
+    # Berg
+    # Glocke
+    Anna bleibt [] 
+Gewaehlt: Rauk geht leise [] [] FALSE --
+Mit Zeit: Rauk geht leise [3. Mai 1890, abends] [Samstag, 3. Mai 1890 · abends] TRUE X-
+Nebel hat einen Strang: Rauks Suche 1 Szene; Das Dorf noch keine Szene; (ohne) 2 Szenen; 3 Karten
+  [TAL] 6 Wörter
+  [Nebel] 6 Wörter
+    > 0 Rauk geht leise | Rauk geht leise. | 3. Mai 1890, abends |  | 1 
+    - 2 Anna sieht Rauk | Anna sieht Rauk. |  |  | 2 
+  [BERG] 2 Wörter
+  [Glocke] 2 Wörter
+    - 2 Anna bleibt | Anna bleibt. |  |  | 3 
+Zweite: Anna sieht Rauk [] [] FALSE --
+Unverstanden: Anna sieht Rauk [gestern] [Kein Tag zu erkennen – so steht es nicht auf dem Zeitstrahl.] TRUE --
+Rueckblende: Rauks Suche 2 Szenen; Das Dorf 1 Szene; (ohne) 1 Szene; 4 Karten
+  [TAL] 6 Wörter
+  [Nebel] 6 Wörter
+    - 0 Rauk geht leise | Rauk geht leise. | 3. Mai 1890, abends |  | 1 unten
+    > 0 Anna sieht Rauk | Anna sieht Rauk. | ↶ 2. Mai 1890 |  | 2 oben
+    > 1 Anna sieht Rauk | Anna sieht Rauk. | ↶ 2. Mai 1890 |  | 2 
+  [BERG] 2 Wörter
+  [Glocke] 2 Wörter
+    - 2 Anna bleibt | Anna bleibt. |  |  | 3 
+Dritte: Anna bleibt [] [] FALSE --
+Neuer Strang: Anna bleibt [5.5.1890] [Montag, 5. Mai 1890] TRUE -XX
+Nach Kapiteln: Rauks Suche 2 Szenen; Das Dorf 2 Szenen; Die Glocke 1 Szene; 5 Karten
+  [TAL] 6 Wörter
+  [Nebel] 6 Wörter
+    - 0 Rauk geht leise | Rauk geht leise. | 3. Mai 1890, abends |  | 1 unten
+    - 0 Anna sieht Rauk | Anna sieht Rauk. | ↶ 2. Mai 1890 |  | 2 oben
+    - 1 Anna sieht Rauk | Anna sieht Rauk. | ↶ 2. Mai 1890 |  | 2 unten
+  [BERG] 2 Wörter
+  [Glocke] 2 Wörter
+    > 1 Anna bleibt | Anna bleibt. | 5.5.1890 |  | 3 oben
+    > 2 Anna bleibt | Anna bleibt. | 5.5.1890 |  | 3 
+  Platte: Rauks Suche, Das Dorf, Die Glocke, 
+    # Tal
+    # Nebel
+    Rauk geht leise [3. Mai 1890, abends] +Rauks Suche
+    Anna sieht Rauk [2. Mai 1890] +Rauks Suche+Das Dorf
+    # Berg
+    # Glocke
+    Anna bleibt [5.5.1890] +Das Dorf+Die Glocke
+Reihen: FALSE TRUE
+Nach Zeit: Rauks Suche 2 Szenen; Das Dorf 2 Szenen; Die Glocke 1 Szene; 5 Karten
+  [2. Mai 1890] Freitag
+    - 0 Anna sieht Rauk | Anna sieht Rauk. | ↶ Nebel |  | 2 unten
+    - 1 Anna sieht Rauk | Anna sieht Rauk. | ↶ Nebel |  | 2 unten
+  [3. Mai 1890] Samstag / am nächsten Tag
+    - 0 Rauk geht leise | Rauk geht leise. | abends |  | 1 oben
+  [5. Mai 1890] Montag / 2 Tage später
+    > 1 Anna bleibt | Anna bleibt. | Glocke |  | 3 oben
+    > 2 Anna bleibt | Anna bleibt. | Glocke |  | 3 
+Bleibt: FALSE TRUE TRUE
+Auf den 5. Mai: [hinein] TRUE
+Danach: [] TRUE
+  Platte: Rauks Suche, Das Dorf, Die Glocke, 
+    # Tal
+    # Nebel
+    Rauk geht leise [3. Mai 1890, abends] +Rauks Suche
+    Anna sieht Rauk [5. Mai 1890] +Rauks Suche+Das Dorf
+    # Berg
+    # Glocke
+    Anna bleibt [5.5.1890] +Das Dorf+Die Glocke
+Rechts: Anna bleibt [5.5.1890] [Montag, 5. Mai 1890] TRUE -XX
+Bleibt, wo es ist: [] FALSE
+  Platte: Rauks Suche, Das Dorf, Die Glocke, 
+    # Tal
+    # Nebel
+    Rauk geht leise [3. Mai 1890, abends] +Rauks Suche
+    Anna sieht Rauk [5. Mai 1890] +Rauks Suche+Das Dorf
+    # Berg
+    # Glocke
+    Anna bleibt [5.5.1890] +Das Dorf+Die Glocke
+Wieder nach Kapiteln: Rauks Suche 2 Szenen; Das Dorf 2 Szenen; Die Glocke 1 Szene; 5 Karten
+  [TAL] 6 Wörter
+  [Nebel] 6 Wörter
+    - 0 Rauk geht leise | Rauk geht leise. | 3. Mai 1890, abends |  | 1 unten
+    > 0 Anna sieht Rauk | Anna sieht Rauk. | 5. Mai 1890 |  | 2 oben
+    > 1 Anna sieht Rauk | Anna sieht Rauk. | 5. Mai 1890 |  | 2 unten
+  [BERG] 2 Wörter
+  [Glocke] 2 Wörter
+    - 1 Anna bleibt | Anna bleibt. | 5.5.1890 |  | 3 oben
+    - 2 Anna bleibt | Anna bleibt. | 5.5.1890 |  | 3 
+Auf eine Karte: [ueber] TRUE
+Umgezogen: Rauks Suche 3 Szenen; Das Dorf 1 Szene; Die Glocke 1 Szene; 5 Karten
+  [TAL] 8 Wörter
+  [Nebel] 8 Wörter
+    > 0 Anna bleibt | Anna bleibt. | 5.5.1890 |  | 1 unten
+    - 0 Rauk geht leise | Rauk geht leise. | ↶ 3. Mai 1890, abends |  | 2 durch
+    - 0 Anna sieht Rauk | Anna sieht Rauk. | 5. Mai 1890 |  | 3 oben
+    - 1 Anna sieht Rauk | Anna sieht Rauk. | 5. Mai 1890 |  | 3 
+    > 2 Anna bleibt | Anna bleibt. | 5.5.1890 |  | 1 
+  [BERG] noch leer
+  [Glocke] noch leer
+  Platte: Rauks Suche, Das Dorf, Die Glocke, 
+    # Tal
+    # Nebel
+    Anna bleibt [5.5.1890] +Rauks Suche+Die Glocke
+    Rauk geht leise [3. Mai 1890, abends] +Rauks Suche
+    Anna sieht Rauk [5. Mai 1890] +Rauks Suche+Das Dorf
+    # Berg
+    # Glocke
+In ein Feld: [hinein] TRUE
+Ins Feld: Rauks Suche 2 Szenen; Das Dorf 2 Szenen; Die Glocke 1 Szene; 5 Karten
+  [TAL] 5 Wörter
+  [Nebel] 5 Wörter
+    - 0 Anna bleibt | Anna bleibt. | 5.5.1890 |  | 1 unten
+    - 0 Anna sieht Rauk | Anna sieht Rauk. | 5. Mai 1890 |  | 2 oben
+    - 1 Anna sieht Rauk | Anna sieht Rauk. | 5. Mai 1890 |  | 2 unten
+    - 2 Anna bleibt | Anna bleibt. | 5.5.1890 |  | 1 
+  [BERG] 3 Wörter
+  [Glocke] 3 Wörter
+    > 1 Rauk geht leise | Rauk geht leise. | ↶ 3. Mai 1890, abends |  | 3 oben
+  Platte: Rauks Suche, Das Dorf, Die Glocke, 
+    # Tal
+    # Nebel
+    Anna bleibt [5.5.1890] +Rauks Suche+Die Glocke
+    Anna sieht Rauk [5. Mai 1890] +Rauks Suche+Das Dorf
+    # Berg
+    # Glocke
+    Rauk geht leise [3. Mai 1890, abends] +Das Dorf
+Gibt es nicht: []
+Anderes verlassen: [hinein]
+Verlassen: []
+Nach rechts: Das Dorf 2 Szenen; Rauks Suche 2 Szenen; Die Glocke 1 Szene; 5 Karten
+  [TAL] 5 Wörter
+  [Nebel] 5 Wörter
+    - 0 Anna sieht Rauk | Anna sieht Rauk. | 5. Mai 1890 |  | 2 unten
+    - 1 Anna bleibt | Anna bleibt. | 5.5.1890 |  | 1 unten
+    - 1 Anna sieht Rauk | Anna sieht Rauk. | 5. Mai 1890 |  | 2 oben
+    - 2 Anna bleibt | Anna bleibt. | 5.5.1890 |  | 1 
+  [BERG] 3 Wörter
+  [Glocke] 3 Wörter
+    > 0 Rauk geht leise | Rauk geht leise. | ↶ 3. Mai 1890, abends |  | 3 oben
+Entfernt: Das Dorf 2 Szenen; Rauks Suche 2 Szenen; 4 Karten
+  [TAL] 5 Wörter
+  [Nebel] 5 Wörter
+    - 0 Anna sieht Rauk | Anna sieht Rauk. | 5. Mai 1890 |  | 2 unten
+    - 1 Anna bleibt | Anna bleibt. | 5.5.1890 |  | 1 unten
+    - 1 Anna sieht Rauk | Anna sieht Rauk. | 5. Mai 1890 |  | 2 oben
+  [BERG] 3 Wörter
+  [Glocke] 3 Wörter
+    > 0 Rauk geht leise | Rauk geht leise. | ↶ 3. Mai 1890, abends |  | 3 oben
+  Platte: Das Dorf, Rauks Suche, 
+    # Tal
+    # Nebel
+    Anna bleibt [5.5.1890] +Rauks Suche
+    Anna sieht Rauk [5. Mai 1890] +Das Dorf+Rauks Suche
+    # Berg
+    # Glocke
+    Rauk geht leise [3. Mai 1890, abends] +Das Dorf
+Meldung: Strang „Die Glocke“ entfernt, die Szenen bleiben
+Klick: Anna bleibt TRUE
+Doppelklick: Anna bleibt FALSE
+Zu: Anna bleibt
+Menue: TRUE strang TRUE
+Schmal: 196
+Breit: TRUE TRUE
+Nur fertige: Das Dorf noch keine Szene; Rauks Suche noch keine Szene; 0 Karten
+Enter: Anna sieht Rauk FALSE
+Wand: pinn FALSE FALSE FALSE
+Esc: FALSE TRUE
+Ende.
+
 === rechtschreibung beim schreiben, rechtsklick, eigene woerter
 IMPORT "rz.dh"
 --- datei rz.dh
@@ -992,25 +1198,26 @@ RAUCHZEICHEN_DATEN={fall}/daten
 --- argumente
 --probe-bereiche
 --- erwartet
-Ohne Projekt: X---------- Tabelle FALSE, Wand FALSE, rechts ------, Leiste TRUE
+Ohne Projekt: X----------- Tabelle FALSE, Wand FALSE, Strahl FALSE, rechts ------, Leiste TRUE
 TRUE
-Mit Projekt: X--X------- Tabelle FALSE, Wand FALSE, rechts X-----, Leiste TRUE
-Uebersicht: -X-X------- Tabelle TRUE, Wand FALSE, rechts X-----, Leiste TRUE
-Pinnwand: --XX------- Tabelle FALSE, Wand TRUE, rechts X-----, Leiste TRUE
-Zurueck: -X-X------- Tabelle TRUE, Wand FALSE, rechts X-----, Leiste TRUE
-Schreiben: X--X------- Tabelle FALSE, Wand FALSE, rechts X-----, Leiste TRUE
-Noch einmal: X--X------- Tabelle FALSE, Wand FALSE, rechts X-----, Leiste TRUE
-Karten: X---X------ Tabelle FALSE, Wand FALSE, rechts -X----, Leiste TRUE
-Recherche: X----X----- Tabelle FALSE, Wand FALSE, rechts --X---, Leiste TRUE
-Stil: X-----X---- Tabelle FALSE, Wand FALSE, rechts ---X--, Leiste TRUE
-Finden: X------X--- Tabelle FALSE, Wand FALSE, rechts ----X-, Leiste TRUE
-Buch: X-------X-- Tabelle FALSE, Wand FALSE, rechts -----X, Leiste TRUE
-Zu: X---------- Tabelle FALSE, Wand FALSE, rechts ------, Leiste TRUE
-Szene: X--X------- Tabelle FALSE, Wand FALSE, rechts X-----, Leiste TRUE
-Kreuz: X---------- Tabelle FALSE, Wand FALSE, rechts ------, Leiste TRUE
-Finden aus: X---------- Tabelle FALSE, Wand FALSE, rechts ------, Leiste TRUE
-Fokus: X--------X- Tabelle FALSE, Wand FALSE, rechts ------, Leiste FALSE
-Fokus aus: X---------- Tabelle FALSE, Wand FALSE, rechts ------, Leiste TRUE
+Mit Projekt: X---X------- Tabelle FALSE, Wand FALSE, Strahl FALSE, rechts X-----, Leiste TRUE
+Uebersicht: -X--X------- Tabelle TRUE, Wand FALSE, Strahl FALSE, rechts X-----, Leiste TRUE
+Pinnwand: --X-X------- Tabelle FALSE, Wand TRUE, Strahl FALSE, rechts X-----, Leiste TRUE
+Zurueck: -X--X------- Tabelle TRUE, Wand FALSE, Strahl FALSE, rechts X-----, Leiste TRUE
+Zeitstrahl: ---XX------- Tabelle FALSE, Wand FALSE, Strahl TRUE, rechts X-----, Leiste TRUE
+Schreiben: X---X------- Tabelle FALSE, Wand FALSE, Strahl FALSE, rechts X-----, Leiste TRUE
+Noch einmal: X---X------- Tabelle FALSE, Wand FALSE, Strahl FALSE, rechts X-----, Leiste TRUE
+Karten: X----X------ Tabelle FALSE, Wand FALSE, Strahl FALSE, rechts -X----, Leiste TRUE
+Recherche: X-----X----- Tabelle FALSE, Wand FALSE, Strahl FALSE, rechts --X---, Leiste TRUE
+Stil: X------X---- Tabelle FALSE, Wand FALSE, Strahl FALSE, rechts ---X--, Leiste TRUE
+Finden: X-------X--- Tabelle FALSE, Wand FALSE, Strahl FALSE, rechts ----X-, Leiste TRUE
+Buch: X--------X-- Tabelle FALSE, Wand FALSE, Strahl FALSE, rechts -----X, Leiste TRUE
+Zu: X----------- Tabelle FALSE, Wand FALSE, Strahl FALSE, rechts ------, Leiste TRUE
+Szene: X---X------- Tabelle FALSE, Wand FALSE, Strahl FALSE, rechts X-----, Leiste TRUE
+Kreuz: X----------- Tabelle FALSE, Wand FALSE, Strahl FALSE, rechts ------, Leiste TRUE
+Finden aus: X----------- Tabelle FALSE, Wand FALSE, Strahl FALSE, rechts ------, Leiste TRUE
+Fokus: X---------X- Tabelle FALSE, Wand FALSE, Strahl FALSE, rechts ------, Leiste FALSE
+Fokus aus: X----------- Tabelle FALSE, Wand FALSE, Strahl FALSE, rechts ------, Leiste TRUE
 Links 300: Absatz TRUE, Groesse TRUE
 Links 600: Absatz TRUE, Groesse FALSE
 Links 760: Absatz FALSE, Groesse FALSE

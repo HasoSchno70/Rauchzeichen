@@ -1,18 +1,19 @@
 ' Rauchzeichen -- die Uebersicht (F5): das ganze Buch als Tabelle, dort, wo
-' sonst das Blatt liegt -- oder als Pinnwand (ansicht/pinnwand.dh), die mit
-' ihr Zeilen, Filter und Summe teilt. Die gewaehlte Zeile ist die offene Szene: ein Klick
+' sonst das Blatt liegt -- oder als Pinnwand (ansicht/pinnwand.dh) oder als
+' Zeitstrahl (ansicht/zeitstrahl.dh), die mit ihr Zeilen, Filter und Summe
+' teilen. Die gewaehlte Zeile ist die offene Szene: ein Klick
 ' waehlt sie (rechts stehen dann ihre Angaben), ein Doppelklick oder Enter
 ' geht zu ihrem Text, Esc ebenso.
 
 ' Wer den Text braucht (suchen, Fokus, anspringen), schliesst sie zuerst
-SUB uebersichtSetzen(an AS BOOLEAN, alsPinnwand AS BOOLEAN = FALSE)
-    IF an = ueberAn AND (NOT an OR alsPinnwand = pinnAn) THEN RETURN
+SUB uebersichtSetzen(an AS BOOLEAN, als AS STRING = "tabelle")
+    IF an = ueberAn AND (NOT an OR als = ueberAls) THEN RETURN
     IF an AND NOT projektOffen THEN
         uebersichtAnsicht()              ' der Knopf steht schon gedrueckt da
         RETURN
     END IF
     IF an THEN
-        pinnAn = alsPinnwand
+        ueberAls = als
         textHolen()
         IF fokus THEN fokusSetzen(FALSE)
         IF suchOffen THEN sucheSchliessen()
@@ -27,8 +28,10 @@ END SUB
 SUB arbeitsfeldFokus()
     IF NOT ueberAn THEN
         GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
-    ELSEIF pinnAn THEN
+    ELSEIF ueberAls = "pinn" THEN
         pinnFokus()
+    ELSEIF ueberAls = "strang" THEN
+        strangFokus()
     ELSEIF GTK_GET_SELECTED(ueberListe) >= 0 THEN
         GTK_SET_PROPERTY(ueberListe, "has-focus", TRUE)
     END IF
@@ -36,17 +39,23 @@ END SUB
 
 SUB uebersichtAnsicht()
     GTK_SET_PROPERTY(roll, "visible", NOT ueberAn)
-    GTK_SET_PROPERTY(ueberFeld, "visible", ueberAn AND NOT pinnAn)
-    GTK_SET_PROPERTY(pinnFeld, "visible", ueberAn AND pinnAn)
+    GTK_SET_PROPERTY(ueberFeld, "visible", ueberAn AND ueberAls = "tabelle")
+    GTK_SET_PROPERTY(pinnFeld, "visible", ueberAn AND ueberAls = "pinn")
+    GTK_SET_PROPERTY(strangFeld, "visible", ueberAn AND ueberAls = "strang")
+    GTK_SET_PROPERTY(strangWahl, "visible", ueberAls = "strang")
+    strangWahlZeigen()
     GTK_SET_PROPERTY(formatleiste, "visible", NOT fokus AND NOT ueberAn)
     GTK_SET_PROPERTY(ueberFilter, "visible", ueberAn)
     GTK_REMOVE_CLASS(ueberFilter, "f_pinn")
-    IF pinnAn THEN GTK_ADD_CLASS(ueberFilter, "f_pinn")
-    GTK_SET_CHECKED(kUeber, ueberAn AND NOT pinnAn)
-    GTK_SET_CHECKED(kPinn, ueberAn AND pinnAn)
+    GTK_REMOVE_CLASS(ueberFilter, "f_strang")
+    GTK_ADD_CLASS(ueberFilter, "f_" + ueberAls)
+    GTK_SET_CHECKED(kUeber, ueberAn AND ueberAls = "tabelle")
+    GTK_SET_CHECKED(kPinn, ueberAn AND ueberAls = "pinn")
+    GTK_SET_CHECKED(kStrang, ueberAn AND ueberAls = "strang")
     GTK_SET_CHECKED(kSchreiben, NOT ueberAn)
-    GTK_SET_CHECKED(pUeber, ueberAn AND NOT pinnAn)
-    GTK_SET_CHECKED(pPinn, ueberAn AND pinnAn)
+    GTK_SET_CHECKED(pUeber, ueberAn AND ueberAls = "tabelle")
+    GTK_SET_CHECKED(pPinn, ueberAn AND ueberAls = "pinn")
+    GTK_SET_CHECKED(pStrang, ueberAn AND ueberAls = "strang")
     ueberSpalten()
     leisteAnpassen()
     ' was am Text arbeitet, ruht samt seinem Kuerzel
@@ -74,7 +83,7 @@ SUB leisteAnpassen()
     DIM frei AS INTEGER = mitteFrei()
     GTK_SET_PROPERTY(leisteGroesse, "visible", frei >= 560)
     GTK_SET_PROPERTY(leisteAbsatz, "visible", frei >= 430)
-    GTK_SET_PROPERTY(ueberTitel, "visible", frei >= 560)
+    GTK_SET_PROPERTY(ueberTitel, "visible", frei >= IIF(ueberAls = "strang", 720, 560))
 END SUB
 
 ' Ist es eng, weicht erst die Zusammenfassung (rechts steht sie mit F7 auch),
@@ -83,8 +92,11 @@ END SUB
 SUB ueberSpalten()
     IF NOT ueberAn THEN RETURN
     DIM frei AS INTEGER = mitteFrei()
-    IF pinnAn THEN
+    IF ueberAls = "pinn" THEN
         IF pinnJe > 0 AND pinnSpalten(frei) <> pinnJe THEN pinnZeigen()
+        RETURN
+    ELSEIF ueberAls = "strang" THEN
+        strangBreiteAnpassen()
         RETURN
     END IF
     DIM weg AS INTEGER = IIF(frei >= 700, 0, IIF(frei >= 540, 1, 2))
@@ -128,8 +140,10 @@ SUB uebersichtZeigen()
     ueberKartenZeigen()
     ueberZeilen = uebersicht(buch, karten, offenEintrag, letzterText, ueberStand, ueberKarte)
     GTK_SET_TEXT(ueberSumme, uebersichtSumme$(ueberZeilen))
-    IF pinnAn THEN
+    IF ueberAls = "pinn" THEN
         pinnZeigen()
+    ELSEIF ueberAls = "strang" THEN
+        strangZeigen()
     ELSE
         tabelleZeigen()
     END IF
@@ -205,8 +219,11 @@ END SUB
 
 ' Gewaehlt ist, was links gewaehlt ist
 SUB ueberWahlZeigen()
-    IF pinnAn THEN
+    IF ueberAls = "pinn" THEN
         pinnWahlZeigen()
+        RETURN
+    ELSEIF ueberAls = "strang" THEN
+        strangWahlMarkieren()
         RETURN
     END IF
     DIM wahl AS INTEGER = -1
@@ -218,7 +235,7 @@ SUB ueberWahlZeigen()
     IF GTK_GET_SELECTED(ueberListe) <> wahl THEN GTK_SET_SELECTED(ueberListe, wahl)
 END SUB
 
-' In der Tabelle oder an der Pinnwand gewaehlt
+' In der Tabelle, an der Pinnwand oder auf dem Zeitstrahl gewaehlt
 SUB ueberWaehle(e AS Eintrag)
     IF e = buch.liste[gewaehlt()] THEN RETURN
     titelFeldZu()
@@ -232,17 +249,19 @@ END SUB
 
 ' Ein Knopf meldet sich auch, wenn er nur nachgefuehrt wird: geht die andere
 ' Ansicht auf, geht dieser aus und soll nichts schliessen.
-SUB ueberSchalter(an AS BOOLEAN, alsPinnwand AS BOOLEAN)
-    IF an OR pinnAn = alsPinnwand THEN uebersichtSetzen(an, alsPinnwand)
+SUB ueberSchalter(an AS BOOLEAN, als AS STRING)
+    IF an OR ueberAls = als THEN uebersichtSetzen(an, als)
 END SUB
 
 FUNCTION uebersichtBefehl(tag AS STRING) AS BOOLEAN
     DIM i AS INTEGER
     SELECT CASE tag
         CASE "ueber_knopf", "ueber_menue"
-            ueberSchalter(GTK_GET_CHECKED(IIF(tag = "ueber_menue", pUeber, kUeber)), FALSE)
+            ueberSchalter(GTK_GET_CHECKED(IIF(tag = "ueber_menue", pUeber, kUeber)), "tabelle")
         CASE "pinn_knopf", "pinn_menue"
-            ueberSchalter(GTK_GET_CHECKED(IIF(tag = "pinn_menue", pPinn, kPinn)), TRUE)
+            ueberSchalter(GTK_GET_CHECKED(IIF(tag = "pinn_menue", pPinn, kPinn)), "pinn")
+        CASE "strang_knopf", "strang_menue"
+            ueberSchalter(GTK_GET_CHECKED(IIF(tag = "strang_menue", pStrang, kStrang)), "strang")
         CASE "schreiben_knopf"
             ' meldet sich auch, wenn uebersichtAnsicht ihn nachfuehrt: dann stimmt er schon
             IF GTK_GET_CHECKED(kSchreiben) = ueberAn THEN
@@ -252,7 +271,7 @@ FUNCTION uebersichtBefehl(tag AS STRING) AS BOOLEAN
         CASE "ueber_wahl"
             ' auch die Pfeiltasten waehlen; nachgefuehrt ist es dieselbe Szene
             i = GTK_GET_SELECTED(ueberListe)
-            IF NOT ueberAn OR pinnAn OR i < 0 OR i >= LEN(ueberZeilen) THEN RETURN TRUE
+            IF NOT ueberAn OR ueberAls <> "tabelle" OR i < 0 OR i >= LEN(ueberZeilen) THEN RETURN TRUE
             ueberWaehle(ueberZeilen[i].eintrag)
         CASE "ueber_auf"
             i = GTK_GET_SELECTED(ueberListe)

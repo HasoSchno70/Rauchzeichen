@@ -97,6 +97,8 @@ DIM i AS INTEGER = szeneEinfuegenBei(p, "Nebel", "Es war.", 1)
 p.liste[i].kurz = !"Rauk --> Berg"
 p.liste[i].notiz = "Wetter?"
 p.liste[i].stand = "idee"
+p.liste[i].wann = "Tag 3"
+strangDazu(p, p.liste[i], strangAnlegen(p))
 umbenennen(p, p.liste[i], "Dunst")
 i = verschieben(p, i, TRUE)
 projektSpeichern(p)
@@ -129,6 +131,8 @@ Es war.
 <!--
 Zusammenfassung: Rauk -- > Berg
 Notiz: Wetter?
+Zeit: Tag 3
+Strang: Neuer Strang
 -->
 TRUE [Nur Text.]
 

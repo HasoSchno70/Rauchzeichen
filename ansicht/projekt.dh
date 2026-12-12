@@ -16,11 +16,7 @@ FUNCTION zuletzt$() AS STRING
 END FUNCTION
 
 FUNCTION stelleVon(e AS Eintrag) AS INTEGER
-    DIM i AS INTEGER
-    FOR i = 0 TO LEN(buch.liste) - 1
-        IF buch.liste[i] = e THEN RETURN i
-    NEXT
-    RETURN -1
+    RETURN eintragStelle(buch, e)
 END FUNCTION
 
 FUNCTION projektSichern() AS BOOLEAN

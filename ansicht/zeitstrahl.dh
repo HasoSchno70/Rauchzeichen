@@ -1,0 +1,559 @@
+' Rauchzeichen -- der Zeitstrahl (Strg+F5): jeder Handlungsstrang ist eine
+' farbige Linie, an der seine Szenen haengen. Links stehen die Kapitel (wie
+' erzaehlt wird) oder die Zeiten (wie es geschieht).
+'
+' Ziehen ordnet um: in eine andere Spalte in einen anderen Strang, in eine
+' andere Reihe in ein anderes Kapitel oder auf einen anderen Tag. Wie die
+' Pinnwand teilt er mit der Uebersicht Zeilen, Filter und Summe.
+
+CONST STRANG_LINKS = 128            ' was links von den Spalten steht
+CONST STRANG_SCHMAL = 196           ' eine Spalte wenigstens; sonst rollt es quer
+
+' Eine Karte; eine Szene in zwei Straengen hat zwei
+CLASS Strangteil
+    DIM zeile AS INTEGER            ' Stelle in ueberZeilen
+    DIM spalte AS INTEGER
+    DIM knopf AS GTKWIDGET
+    DIM titel AS GTKWIDGET
+    DIM stand AS GTKWIDGET
+    DIM text AS GTKWIDGET
+    DIM wo AS GTKWIDGET             ' welches Kapitel oder wann
+    DIM nummer AS GTKWIDGET         ' die wievielte Szene
+    DIM markiert AS BOOLEAN
+END CLASS
+
+CLASS Strangkopf
+    DIM name AS GTKWIDGET           ' NIL = die Spalte ohne Strang
+    DIM zahl AS GTKWIDGET
+    DIM weg AS GTKWIDGET            ' "Strang entfernen" in seinem Menue
+END CLASS
+
+CLASS Strangrand
+    DIM titel AS GTKWIDGET
+    DIM dazu AS GTKWIDGET
+END CLASS
+
+FUNCTION strangKlasse$(spalte AS INTEGER) AS STRING
+    IF strangSpaltenJetzt[spalte] = NIL THEN RETURN "sfohne"
+    RETURN "sf" + STR$(spalte MOD STRANG_FARBEN)
+END FUNCTION
+
+' --- Bauen und Fuellen -------------------------------------------------------------
+
+FUNCTION strangSpaltenBreite() AS INTEGER
+    RETURN MAX(STRANG_SCHMAL, (mitteFrei() - STRANG_LINKS - 16) \ MAX(1, LEN(strangSpaltenJetzt)))
+END FUNCTION
+
+' Nach jeder Aenderung am Buch; gebaut wird nur, wenn sich die Anordnung aendert
+SUB strangZeigen()
+    strangSpaltenJetzt = strangSpalten(buch, ueberZeilen)
+    strangReihenJetzt = strangReihen(ueberZeilen, strangSpaltenJetzt, strangNachZeit)
+    DIM kennung AS STRING = STR$(LEN(buch.straenge)) + "/" + STR$(LEN(strangSpaltenJetzt))
+    DIM r AS Strangreihe
+    DIM f AS Strangzelle
+    DIM k AS Strangkarte
+    FOR EACH r IN strangReihenJetzt
+        kennung = kennung + LF + r.art
+        FOR EACH f IN r.felder
+            kennung = kennung + "|" + f.linie
+            FOR EACH k IN f.karten
+                kennung = kennung + "," + k.linie
+            NEXT
+        NEXT
+    NEXT
+    DIM fokusHier AS BOOLEAN = strangHatFokus()
+    IF kennung <> strangKennung THEN
+        strangKennung = kennung
+        strangBauen()
+    END IF
+    strangFuellen()
+    strangWahlMarkieren()
+    IF fokusHier THEN strangFokus()
+END SUB
+
+SUB strangBauen()
+    pinnMarkieren(NIL, "")
+    strangBreite = strangSpaltenBreite()
+    strangTeile = []
+    strangKoepfe = []
+    strangRaender = []
+    strangFelder = []
+    GTK_FREE(strangKopfzeile)
+    strangKopfzeile = GTK_BOX(FALSE, 0)
+    GTK_ADD_CLASS(strangKopfzeile, "strangkoepfe")
+    GTK_ADD(strangKopfHuelle, strangKopfzeile)
+    DIM neu AS GTKWIDGET = GTK_BUTTON("+  Strang")
+    GTK_ADD_CLASS(neu, "strangneu")
+    GTK_SET_PROPERTY(neu, "relief", "none")
+    GTK_SET_PROPERTY(neu, "width-request", STRANG_LINKS)
+    GTK_SET_PROPERTY(neu, "tooltip-text", "Einen Handlungsstrang anlegen")
+    GTK_CONNECT(neu, "clicked", "strang_neu")
+    GTK_ADD(strangKopfzeile, neu)
+    DIM s AS INTEGER
+    FOR s = 0 TO LEN(strangSpaltenJetzt) - 1
+        strangKopfBauen(s)
+    NEXT
+    GTK_SHOW(strangKopfzeile)
+
+    GTK_FREE(strangTafel)
+    strangTafel = GTK_BOX(TRUE, 0)
+    GTK_ADD_CLASS(strangTafel, "strangtafel")
+    GTK_ADD(strangHuelle, strangTafel, expand: TRUE)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(strangReihenJetzt) - 1
+        strangReiheBauen(i)
+    NEXT
+    GTK_SHOW(strangTafel)
+END SUB
+
+SUB strangKopfBauen(s AS INTEGER)
+    DIM t AS Strangkopf = NEW Strangkopf()
+    DIM b AS GTKWIDGET = GTK_BOX(TRUE, 0)
+    GTK_ADD_CLASS(b, "strangkopf")
+    GTK_ADD_CLASS(b, strangKlasse$(s))
+    GTK_SET_PROPERTY(b, "width-request", strangBreite)
+    DIM oben AS GTKWIDGET = GTK_BOX(FALSE, 0)
+    IF strangSpaltenJetzt[s] = NIL THEN
+        DIM l AS GTKWIDGET = pinnLabel("strangname")
+        GTK_SET_TEXT(l, IIF(LEN(buch.straenge) = 0, "Alle Szenen", "Ohne Strang"))
+        GTK_ADD(oben, l, expand: TRUE)
+    ELSE
+        t.name = GTK_ENTRY("")
+        GTK_ADD_CLASS(t.name, "strangname")
+        GTK_SET_PROPERTY(t.name, "width-chars", 4)
+        GTK_CONNECT(t.name, "activate", "strang_name:" + STR$(s))
+        GTK_CONNECT(t.name, "focus-out-event", "strang_name:" + STR$(s))
+        GTK_ADD(oben, t.name, expand: TRUE)
+        DIM mk AS GTKWIDGET = GTK_MENU_BUTTON("view-more-symbolic")
+        GTK_SET_PROPERTY(mk, "relief", "none")
+        GTK_SET_PROPERTY(mk, "tooltip-text", "Versetzen, entfernen")
+        DIM m AS GTKWIDGET = GTK_MENU(mk, "")
+        DIM vor AS GTKWIDGET = GTK_MENU_ITEM(m, "Nach _links", "strang_links:" + STR$(s))
+        GTK_SET_PROPERTY(vor, "sensitive", s > 0)
+        DIM nach AS GTKWIDGET = GTK_MENU_ITEM(m, "Nach _rechts", "strang_rechts:" + STR$(s))
+        GTK_SET_PROPERTY(nach, "sensitive", s < LEN(buch.straenge) - 1)
+        GTK_MENU_ITEM(m, "-")
+        t.weg = GTK_MENU_ITEM(m, "Strang _entfernen", "strang_weg:" + STR$(s))
+        GTK_SHOW(m)                      ' das Zeigen der Kopfzeile reicht nicht bis hier hinein
+        GTK_ADD(oben, mk)
+    END IF
+    t.zahl = pinnLabel("strangzahl")
+    GTK_ADD(b, oben)
+    GTK_ADD(b, t.zahl)
+    GTK_ADD(strangKopfzeile, b)
+    ARRAY_PUSH(strangKoepfe, t)
+    ARRAY_PUSH(strangFelder, b)
+END SUB
+
+SUB strangReiheBauen(i AS INTEGER)
+    DIM r AS Strangreihe = strangReihenJetzt[i]
+    DIM reihe AS GTKWIDGET = GTK_BOX(FALSE, 0)
+    GTK_ADD_CLASS(reihe, "strangreihe")
+    GTK_ADD_CLASS(reihe, "r" + r.art)
+    DIM rand AS Strangrand = NEW Strangrand()
+    DIM links AS GTKWIDGET = GTK_BOX(TRUE, 2)
+    GTK_ADD_CLASS(links, "strangrand")
+    GTK_SET_PROPERTY(links, "width-request", STRANG_LINKS)
+    rand.titel = pinnLabel("randtitel")
+    rand.dazu = pinnLabel("randdazu")
+    ' ein langer Titel bricht um
+    DIM l AS GTKWIDGET
+    FOR EACH l IN [rand.titel, rand.dazu]
+        GTK_SET_PROPERTY(l, "wrap", TRUE)
+        GTK_SET_PROPERTY(l, "lines", 3)
+        GTK_ADD(links, l)
+    NEXT
+    ARRAY_PUSH(strangRaender, rand)
+    GTK_ADD(reihe, links)
+    DIM s AS INTEGER
+    FOR s = 0 TO LEN(r.felder) - 1
+        DIM feld AS GTKWIDGET = GTK_BOX(TRUE, 0)
+        GTK_ADD_CLASS(feld, "strangfeld")
+        GTK_ADD_CLASS(feld, strangKlasse$(s))
+        GTK_SET_PROPERTY(feld, "width-request", strangBreite)
+        DIM k AS Strangkarte
+        FOR EACH k IN r.felder[s].karten
+            GTK_ADD(feld, strangKarteBauen(k, s))
+        NEXT
+        ' darunter laeuft die Linie weiter
+        DIM rest AS GTKWIDGET = GTK_LABEL("")
+        GTK_ADD_CLASS(rest, "strangrest")
+        IF r.felder[s].linie <> "" THEN GTK_ADD_CLASS(rest, "l" + r.felder[s].linie)
+        GTK_ADD(feld, rest, expand: TRUE)
+        strangZiel(feld, STR$(i) + "," + STR$(s))
+        GTK_ADD(reihe, feld)
+        ARRAY_PUSH(strangFelder, feld)
+    NEXT
+    GTK_ADD(strangTafel, reihe)
+END SUB
+
+FUNCTION strangKarteBauen(k AS Strangkarte, s AS INTEGER) AS GTKWIDGET
+    DIM t AS Strangteil = NEW Strangteil()
+    DIM nr AS STRING = STR$(LEN(strangTeile))
+    t.spalte = s
+    DIM zug AS GTKWIDGET = GTK_BOX(FALSE, 0)
+    GTK_ADD_CLASS(zug, "strangzug")
+    IF k.linie <> "" THEN GTK_ADD_CLASS(zug, "l" + k.linie)
+    DIM knoten AS GTKWIDGET = GTK_LABEL("")
+    GTK_ADD_CLASS(knoten, "knoten")
+    GTK_SET_PROPERTY(knoten, "valign", "start")
+    GTK_ADD(zug, knoten)
+    DIM b AS GTKWIDGET = GTK_BOX(TRUE, 3)
+    DIM oben AS GTKWIDGET = GTK_BOX(FALSE, 6)
+    t.titel = pinnLabel("pinntitel")
+    t.stand = GTK_LABEL("")
+    GTK_ADD_CLASS(t.stand, "stand")
+    GTK_ADD(oben, t.titel, expand: TRUE)
+    GTK_ADD(oben, t.stand)
+    t.text = pinnLabel("pinntext")
+    GTK_SET_PROPERTY(t.text, "wrap", TRUE)
+    GTK_SET_PROPERTY(t.text, "lines", 2)
+    DIM fuss AS GTKWIDGET = GTK_BOX(FALSE, 6)
+    t.wo = pinnLabel("strangwo")
+    t.nummer = GTK_LABEL("")
+    GTK_ADD_CLASS(t.nummer, "pinnzahl")
+    GTK_ADD(fuss, t.wo, expand: TRUE)
+    GTK_ADD(fuss, t.nummer)
+    GTK_ADD(b, oben)
+    GTK_ADD(b, t.text)
+    GTK_ADD(b, fuss)
+    t.knopf = GTK_BUTTON("")
+    GTK_ADD(t.knopf, b)
+    GTK_ADD_CLASS(t.knopf, "pinn")
+    GTK_ADD_CLASS(t.knopf, "strangkarte")
+    GTK_CONNECT(t.knopf, "focus-in-event", "strang_wahl:" + nr)
+    GTK_CONNECT(t.knopf, "clicked", "strang_klick:" + nr)
+    GTK_CONNECT(t.knopf, "activate", "strang_auf:" + nr)
+    GTK_DRAG_SOURCE(t.knopf, nr)
+    strangZiel(t.knopf, nr)
+    GTK_ADD(zug, t.knopf, expand: TRUE)
+    ARRAY_PUSH(strangTeile, t)
+    RETURN zug
+END FUNCTION
+
+' "7" = Karte 7, "2,1" = das Feld in Reihe 2, Spalte 1
+SUB strangZiel(w AS GTKWIDGET, wo AS STRING)
+    GTK_DROP_TARGET(w, "strang_fall:" + wo)
+    GTK_CONNECT(w, "drag-motion", "strang_ueber:" + wo)
+    GTK_CONNECT(w, "drag-leave", "strang_fort:" + wo)
+END SUB
+
+SUB strangFuellen()
+    DIM zahl AS ARRAY OF INTEGER
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(strangKoepfe) - 1
+        ARRAY_PUSH(zahl, 0)
+    NEXT
+    DIM nummern AS ARRAY OF INTEGER = szenenNummern(buch)
+    DIM zurueck AS ARRAY OF BOOLEAN = rueckblenden(buch)
+    DIM nr AS INTEGER = 0
+    DIM s AS INTEGER
+    FOR i = 0 TO LEN(strangReihenJetzt) - 1
+        DIM r AS Strangreihe = strangReihenJetzt[i]
+        GTK_SET_TEXT(strangRaender[i].titel, IIF(r.art = "teil", UPPER$(r.titel), r.titel))
+        GTK_SET_PROPERTY(strangRaender[i].titel, "tooltip-text", r.titel)
+        GTK_SET_TEXT(strangRaender[i].dazu, r.dazu)
+        GTK_SET_PROPERTY(strangRaender[i].dazu, "visible", r.dazu <> "")
+        FOR s = 0 TO LEN(r.felder) - 1
+            DIM k AS Strangkarte
+            FOR EACH k IN r.felder[s].karten
+                DIM e AS Eintrag = ueberZeilen[k.zeile].eintrag
+                strangTeile[nr].zeile = k.zeile
+                strangKarteFuellen(strangTeile[nr], e, nummern[stelleVon(e)], zurueck[stelleVon(e)])
+                nr = nr + 1
+                zahl[s] = zahl[s] + 1
+            NEXT
+        NEXT
+    NEXT
+    FOR i = 0 TO LEN(strangKoepfe) - 1
+        GTK_SET_TEXT(strangKoepfe[i].zahl, IIF(zahl[i] = 0, "noch keine Szene", mehrzahl$(zahl[i], "Szene", "Szenen")))
+        IF strangKoepfe[i].name <> NIL THEN
+            ' nicht unter den Fingern weg
+            IF NOT GTK_GET_PROPERTY_BOOL(strangKoepfe[i].name, "is-focus") THEN GTK_SET_TEXT(strangKoepfe[i].name, strangSpaltenJetzt[i].name)
+            GTK_SET_PROPERTY(strangKoepfe[i].name, "tooltip-text", strangSpaltenJetzt[i].name + LF + "Hier umbenennen")
+        END IF
+    NEXT
+END SUB
+
+SUB strangKarteFuellen(t AS Strangteil, e AS Eintrag, nummer AS INTEGER, zurueck AS BOOLEAN)
+    GTK_SET_TEXT(t.titel, e.titel)
+    GTK_SET_TEXT(t.stand, standZeichen$(e.stand))
+    standFaerben(t.stand, e.stand)
+    DIM worum AS STRING = TRIM$(REPLACE$(IIF(e.kurz = "", e.anfang, e.kurz), LF, " "))
+    GTK_SET_TEXT(t.text, worum)
+    GTK_SET_PROPERTY(t.text, "visible", worum <> "")
+    GTK_REMOVE_CLASS(t.text, "anfang")
+    IF e.kurz = "" THEN GTK_ADD_CLASS(t.text, "anfang")
+    DIM wo AS STRING = e.wann
+    IF strangNachZeit THEN
+        ' der Tag steht links; was nicht zu verstehen war, steht da wie getippt
+        DIM z AS Zeitangabe = zeitLesen(e.wann)
+        IF z.kalender <> "" THEN wo = z.uhr
+        IF wo = "" THEN wo = ueberschriftVon$(buch, stelleVon(e))
+    END IF
+    GTK_SET_TEXT(t.wo, IIF(zurueck, "↶ ", "") + wo)
+    GTK_SET_TEXT(t.nummer, STR$(nummer))
+    DIM hinweis AS STRING = e.titel + IIF(e.wann = "", "", LF + e.wann) + IIF(zurueck, LF + "Rückblende: geschieht vor dem, was schon erzählt ist", "")
+    GTK_SET_PROPERTY(t.knopf, "tooltip-text", hinweis + LF + STR$(nummer) + ". Szene" + IIF(e.stand = "", "", ", " + standName$(e.stand)) + IIF(e.kurz = "", "", LF + LF + e.kurz))
+END SUB
+
+SUB strangBreiteAnpassen()
+    IF LEN(strangKoepfe) = 0 THEN RETURN
+    DIM b AS INTEGER = strangSpaltenBreite()
+    IF b = strangBreite THEN RETURN
+    strangBreite = b
+    DIM w AS GTKWIDGET
+    FOR EACH w IN strangFelder
+        GTK_SET_PROPERTY(w, "width-request", b)
+    NEXT
+END SUB
+
+' Die beiden Knoepfe in der Filterleiste
+SUB strangWahlZeigen()
+    GTK_SET_CHECKED(kNachKapitel, NOT strangNachZeit)
+    GTK_SET_CHECKED(kNachZeit, strangNachZeit)
+END SUB
+
+SUB strangNachSetzen(nachZeit AS BOOLEAN)
+    IF nachZeit <> strangNachZeit THEN
+        strangNachZeit = nachZeit
+        uebersichtZeigen()
+    END IF
+    strangWahlZeigen()                   ' ein zweiter Klick schaltet keinen aus
+END SUB
+
+' --- Waehlen ------------------------------------------------------------------------
+
+SUB strangWahlMarkieren()
+    DIM e AS Eintrag = buch.liste[gewaehlt()]
+    DIM rollen AS BOOLEAN = NOT strangHatFokus()     ' die mit der Tastatur steht schon da
+    DIM t AS Strangteil
+    FOR EACH t IN strangTeile
+        DIM an AS BOOLEAN = ueberZeilen[t.zeile].eintrag = e
+        IF an <> t.markiert THEN
+            t.markiert = an
+            IF an THEN
+                GTK_ADD_CLASS(t.knopf, "gewaehlt")
+                ' von mehreren Karten einer Szene genuegt die erste
+                IF rollen THEN GTK_SCROLL_TO(t.knopf)
+                rollen = FALSE
+            ELSE
+                GTK_REMOVE_CLASS(t.knopf, "gewaehlt")
+            END IF
+        END IF
+    NEXT
+END SUB
+
+FUNCTION strangHatFokus() AS BOOLEAN
+    DIM t AS Strangteil
+    FOR EACH t IN strangTeile
+        IF GTK_GET_PROPERTY_BOOL(t.knopf, "is-focus") THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+SUB strangFokus()
+    IF titelOffen THEN RETURN
+    DIM t AS Strangteil
+    FOR EACH t IN strangTeile
+        IF t.markiert THEN
+            GTK_SET_PROPERTY(t.knopf, "has-focus", TRUE)
+            RETURN
+        END IF
+    NEXT
+END SUB
+
+' --- Die Straenge selbst --------------------------------------------------------------
+
+' Nach einer Aenderung an den Straengen: sichern, rechts und hier nachziehen
+SUB straengeGeaendert()
+    projektSichern()
+    IF infoEintrag <> NIL THEN infoStraengeZeigen()
+    uebersichtZeigen()
+END SUB
+
+SUB strangNeu()
+    strangAnlegen(buch)
+    straengeGeaendert()
+    ' gleich benennen
+    DIM n AS GTKWIDGET = strangKoepfe[LEN(buch.straenge) - 1].name
+    GTK_SCROLL_TO(n)
+    GTK_SET_PROPERTY(n, "has-focus", TRUE)
+END SUB
+
+SUB strangNameHolen(i AS INTEGER)
+    IF i >= LEN(buch.straenge) OR i >= LEN(strangKoepfe) THEN RETURN
+    DIM s AS Strang = buch.straenge[i]
+    DIM alt AS STRING = s.name
+    DIM neu AS STRING = GTK_GET_TEXT$(strangKoepfe[i].name)
+    IF neu = alt THEN RETURN
+    IF NOT strangNennen(buch, s, neu) THEN melden("Einen Strang „" + titelSauber$(neu, "") + "“ gibt es schon")
+    GTK_SET_TEXT(strangKoepfe[i].name, s.name)
+    IF s.name <> alt THEN straengeGeaendert()
+END SUB
+
+' Esc in einem Namen: der alte gilt weiter; TRUE = dort wurde gerade getippt
+FUNCTION strangNameLassen() AS BOOLEAN
+    IF NOT ueberAn OR ueberAls <> "strang" THEN RETURN FALSE
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(strangKoepfe) - 1
+        IF strangKoepfe[i].name <> NIL THEN
+            IF GTK_GET_PROPERTY_BOOL(strangKoepfe[i].name, "is-focus") THEN
+                GTK_SET_TEXT(strangKoepfe[i].name, buch.straenge[i].name)
+                strangFokus()
+                RETURN TRUE
+            END IF
+        END IF
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+SUB strangWegFragen(i AS INTEGER)
+    DIM n AS INTEGER = strangSzenen(buch, buch.straenge[i])
+    IF n > 0 THEN
+        IF GTK_MESSAGE$(fenster, "Den Strang „" + buch.straenge[i].name + "“ entfernen? " + IIF(n = 1, "Seine Szene bleibt", "Seine " + STR$(n) + " Szenen bleiben") + " im Buch.", "question") <> "yes" THEN RETURN
+    END IF
+    strangWeg(i)
+END SUB
+
+SUB strangWeg(i AS INTEGER)
+    DIM name AS STRING = buch.straenge[i].name
+    strangEntfernen(buch, i)
+    straengeGeaendert()
+    melden("Strang „" + name + "“ entfernt, die Szenen bleiben")
+END SUB
+
+' --- Ziehen ------------------------------------------------------------------------------
+
+' Welche Reihe gehoert zu dieser Karte?
+FUNCTION strangReiheVon(nr AS INTEGER) AS INTEGER
+    DIM n AS INTEGER = 0
+    DIM i AS INTEGER
+    DIM f AS Strangzelle
+    FOR i = 0 TO LEN(strangReihenJetzt) - 1
+        FOR EACH f IN strangReihenJetzt[i].felder
+            n = n + LEN(f.karten)
+        NEXT
+        IF nr < n THEN RETURN i
+    NEXT
+    RETURN -1
+END FUNCTION
+
+' Das Widget zu einer Stelle ("7" oder "2,1"), NIL = es gibt sie nicht mehr
+FUNCTION strangWidget(wo AS STRING) AS GTKWIDGET
+    IF wo = "" THEN RETURN NIL
+    DIM teile AS ARRAY OF STRING = SPLIT$(wo, ",")
+    DIM a AS INTEGER = INT(VAL(teile[0]))
+    IF LEN(teile) = 1 THEN
+        IF a < 0 OR a >= LEN(strangTeile) THEN RETURN NIL
+        RETURN strangTeile[a].knopf
+    END IF
+    DIM n AS INTEGER = LEN(strangSpaltenJetzt)
+    DIM i AS INTEGER = n + a * n + INT(VAL(teile[1]))    ' zuerst die Koepfe
+    IF i >= LEN(strangFelder) THEN RETURN NIL
+    RETURN strangFelder[i]
+END FUNCTION
+
+FUNCTION strangSpalteVon(wo AS STRING) AS INTEGER
+    IF INSTR(wo, ",") >= 0 THEN RETURN INT(VAL(SPLIT$(wo, ",")[1]))
+    RETURN strangTeile[INT(VAL(wo))].spalte
+END FUNCTION
+
+' Die gezogene Karte, NIL = es ist keine von hier
+FUNCTION strangGezogen() AS Strangteil
+    DIM was AS STRING = GTK_DRAG_GET_TEXT$()
+    DIM i AS INTEGER = INT(VAL(was))
+    IF was = "" OR i < 0 OR i >= LEN(strangTeile) THEN RETURN NIL
+    RETURN strangTeile[i]
+END FUNCTION
+
+' Was sich aenderte, fiele das Gezogene hier
+FUNCTION strangUmzugHier(von AS Strangteil, wo AS STRING) AS Umzug
+    DIM e AS Eintrag = ueberZeilen[von.zeile].eintrag
+    DIM alt AS Strang = strangSpaltenJetzt[von.spalte]
+    DIM neu AS Strang = strangSpaltenJetzt[strangSpalteVon(wo)]
+    DIM nr AS INTEGER = INT(VAL(SPLIT$(wo, ",")[0]))
+    IF INSTR(wo, ",") >= 0 THEN RETURN umzugPlanen(buch, e, alt, neu, strangReihenJetzt[nr], NIL, FALSE)
+    DIM k AS Strangteil = strangTeile[nr]
+    RETURN umzugPlanen(buch, e, alt, neu, strangReihenJetzt[strangReiheVon(nr)], ueberZeilen[k.zeile].eintrag, GTK_DRAG_GET_Y() >= GTK_GET_HEIGHT(k.knopf) \ 2)
+END FUNCTION
+
+SUB strangUeber(wo AS STRING)
+    DIM von AS Strangteil = strangGezogen()
+    IF von = NIL OR strangWidget(wo) = NIL THEN RETURN
+    DIM z AS Umzug = strangUmzugHier(von, wo)
+    IF NOT z.etwas() THEN
+        pinnMarkieren(NIL, "")
+    ELSEIF z.auf >= 0 AND INSTR(wo, ",") < 0 THEN
+        pinnMarkieren(strangWidget(wo), IIF(z.danach, "unter", "ueber"))
+    ELSE
+        pinnMarkieren(strangWidget(wo), "hinein")
+    END IF
+END SUB
+
+SUB strangFall(wo AS STRING)
+    pinnMarkieren(NIL, "")
+    DIM von AS Strangteil = strangGezogen()
+    IF von = NIL OR strangWidget(wo) = NIL THEN RETURN
+    DIM z AS Umzug = strangUmzugHier(von, wo)
+    IF NOT z.etwas() THEN RETURN
+    DIM e AS Eintrag = ueberZeilen[von.zeile].eintrag
+    infoHolen()                          ' was rechts getippt ist, gilt noch
+    DIM stelle AS INTEGER = umziehen(buch, e, strangSpaltenJetzt[von.spalte], strangSpaltenJetzt[strangSpalteVon(wo)], z)
+    IF e = infoEintrag THEN infoZeigen(e)
+    umgezogen(stelle)
+END SUB
+
+' --- Befehle ------------------------------------------------------------------------------
+
+FUNCTION strangBefehl(tag AS STRING) AS BOOLEAN
+    IF LEFT$(tag, 7) <> "strang_" THEN RETURN FALSE
+    ' was sich noch meldet, wenn der Strahl schon zu ist
+    IF NOT ueberAn OR ueberAls <> "strang" THEN RETURN TRUE
+    DIM was AS STRING = tag
+    DIM wo AS STRING = ""
+    DIM trenn AS INTEGER = INSTR(tag, ":")
+    IF trenn >= 0 THEN
+        was = LEFT$(tag, trenn)
+        wo = MID$(tag, trenn + 1)
+    END IF
+    DIM i AS INTEGER = INT(VAL(wo))
+    SELECT CASE was
+        ' beide melden sich auch, wenn sie nur nachgefuehrt werden: dann stimmen sie schon
+        CASE "strang_kapitel"
+            IF GTK_GET_CHECKED(kNachKapitel) = strangNachZeit THEN strangNachSetzen(FALSE)
+        CASE "strang_zeit"
+            IF GTK_GET_CHECKED(kNachZeit) <> strangNachZeit THEN strangNachSetzen(TRUE)
+        CASE "strang_neu"
+            strangNeu()
+        CASE "strang_name"
+            strangNameHolen(i)
+        CASE "strang_links"
+            IF strangVersetzen(buch, i, -1) THEN straengeGeaendert()
+        CASE "strang_rechts"
+            IF strangVersetzen(buch, i, 1) THEN straengeGeaendert()
+        CASE "strang_weg"
+            IF i < LEN(buch.straenge) THEN strangWegFragen(i)
+        CASE "strang_ueber"
+            strangUeber(wo)
+        CASE "strang_fort"
+            IF pinnMarke = strangWidget(wo) THEN pinnMarkieren(NIL, "")
+        CASE "strang_fall"
+            strangFall(wo)
+        CASE "strang_wahl", "strang_klick", "strang_auf"
+            IF i >= LEN(strangTeile) THEN RETURN TRUE
+            DIM e AS Eintrag = ueberZeilen[strangTeile[i].zeile].eintrag
+            DIM zweiter AS BOOLEAN = was = "strang_klick" AND pinnKlick = "s" + wo AND MILLIS() - pinnKlickZeit < DOPPELKLICK_MS
+            IF was = "strang_auf" OR zweiter THEN
+                pinnKlick = ""
+                pinnOeffnen(e)
+            ELSE
+                IF was = "strang_klick" THEN
+                    pinnKlick = "s" + wo
+                    pinnKlickZeit = MILLIS()
+                END IF
+                ueberWaehle(e)
+            END IF
+    END SELECT
+    RETURN TRUE
+END FUNCTION

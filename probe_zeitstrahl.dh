@@ -1,0 +1,232 @@
+' Rauchzeichen -- die Probe fuer Handlungsstraenge und Zeitstrahl
+' (--probe-zeitstrahl): Straenge anlegen, nennen, versetzen und entfernen, im
+' Feld der Szene Zeit und Straenge setzen, den Strahl lesen, beide Reihungen,
+' ziehen (GTK_DROP_SEND legt ab, wie es die Maus taete) und zum Text gehen.
+' Wie probe.dh ohne Dialoge, mit Protokoll.
+
+' Koepfe und Reihen, wie sie dastehen: ">" vor dem Gewaehlten, dahinter die Linie
+SUB strangLesen(was AS STRING)
+    DIM aus AS STRING = was + ": "
+    DIM k AS Strangkopf
+    FOR EACH k IN strangKoepfe
+        IF k.name = NIL THEN
+            aus = aus + "(ohne) "
+        ELSE
+            aus = aus + GTK_GET_TEXT$(k.name) + " "
+        END IF
+        aus = aus + GTK_GET_TEXT$(k.zahl) + "; "
+    NEXT
+    PRINT aus; LEN(strangTeile); " Karten"
+    DIM i AS INTEGER
+    DIM s AS INTEGER
+    DIM nr AS INTEGER = 0
+    FOR i = 0 TO LEN(strangReihenJetzt) - 1
+        DIM r AS Strangreihe = strangReihenJetzt[i]
+        PRINT "  ["; GTK_GET_TEXT$(strangRaender[i].titel); "] "; REPLACE$(GTK_GET_TEXT$(strangRaender[i].dazu), LF, " / ")
+        FOR s = 0 TO LEN(r.felder) - 1
+            DIM z AS Strangkarte
+            FOR EACH z IN r.felder[s].karten
+                DIM t AS Strangteil = strangTeile[nr]
+                PRINT IIF(t.markiert, "    > ", "    - "); s; " "; GTK_GET_TEXT$(t.titel); " | "; GTK_GET_TEXT$(t.text); " | "; GTK_GET_TEXT$(t.wo); " | "; GTK_GET_TEXT$(t.stand); " | "; GTK_GET_TEXT$(t.nummer); " "; z.linie
+                nr = nr + 1
+            NEXT
+        NEXT
+    NEXT
+END SUB
+
+' Was von den Straengen und Zeiten auf der Platte steht, in der Reihenfolge des Buchs
+SUB strangPlatte()
+    DIM p AS Projekt = projektLaden(projektDatei$(buch))
+    DIM aus AS STRING = ""
+    DIM s AS Strang
+    FOR EACH s IN p.straenge
+        aus = aus + s.name + ", "
+    NEXT
+    PRINT "  Platte: "; aus
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        IF e.art = "szene" THEN
+            aus = ""
+            FOR EACH s IN e.straenge
+                aus = aus + "+" + s.name
+            NEXT
+            PRINT "    "; e.titel; " ["; e.wann; "] "; aus
+        ELSE
+            PRINT "    # "; e.titel
+        END IF
+    NEXT
+END SUB
+
+' Karte `von` auf `wo` ziehen, dort an y (Anteil der Hoehe)
+SUB strangSchieben(was AS STRING, von AS INTEGER, wo AS STRING, y AS FLOAT)
+    DIM w AS GTKWIDGET = strangWidget(wo)
+    GTK_DROP_SEND(w, STR$(von), 5, INT(GTK_GET_HEIGHT(w) * y))
+    beiSignal("strang_ueber:" + wo, "drag-motion")
+    PRINT was; ": ["; pinnMarkeArt; "] "; pinnMarke = w
+END SUB
+
+SUB wannLesen(was AS STRING)
+    DIM aus AS STRING = ""
+    DIM k AS GTKWIDGET
+    FOR EACH k IN infoStrangKnoepfe
+        aus = aus + IIF(GTK_GET_CHECKED(k), "X", "-")
+    NEXT
+    PRINT was; ": "; GTK_GET_TEXT$(infoTitel); " ["; GTK_GET_TEXT$(infoWann); "] ["; GTK_GET_TEXT$(infoDeutung); "] "; GTK_GET_PROPERTY_BOOL(infoDeutung, "visible"); " "; aus
+END SUB
+
+SUB wannTippen(t AS STRING)
+    GTK_SET_TEXT(infoWann, t)
+    beiSignal("info_getippt", "changed")
+    beiSignal("info_fertig", "activate")
+END SUB
+
+SUB probeStrangSchritt()
+    schritt = schritt + 1
+    SELECT CASE schritt
+        CASE 1
+            GTK_SET_CHECKED(kStrang, TRUE)
+        CASE 2
+            PRINT "Ohne Projekt: "; GTK_GET_PROPERTY_BOOL(strangFeld, "visible"); " "; GTK_GET_CHECKED(kStrang)
+            GTK_SET_TEXT(blatt, !"# Tal\n## Nebel\nRauk geht leise.\n\n* * *\n\nAnna sieht Rauk.\n\n# Berg\n## Glocke\nAnna bleibt.\n")
+            PRINT projektNeu(datenOrdner + "/Buch", TRUE)
+            GTK_SET_CHECKED(kStrang, TRUE)
+        CASE 3
+            PRINT "Auf: "; GTK_GET_PROPERTY_BOOL(strangFeld, "visible"); " "; GTK_GET_CHECKED(pStrang); ", Reihen "; GTK_GET_PROPERTY_BOOL(strangWahl, "visible"); " "; GTK_GET_CHECKED(kNachKapitel); " "; GTK_GET_CHECKED(kNachZeit)
+            strangLesen("Ohne Strang")
+            ' zwei Straenge oben anlegen und gleich benennen
+            beiSignal("strang_neu", "clicked")
+            PRINT "Tippbereit: "; GTK_GET_PROPERTY_BOOL(strangKoepfe[0].name, "is-focus"); " "; GTK_GET_TEXT$(strangKoepfe[0].name)
+            PRINT "Sein Menue: "; GTK_GET_PROPERTY_BOOL(strangKoepfe[0].weg, "visible"); " "; GTK_GET_TEXT$(strangKoepfe[0].weg)
+            GTK_SET_TEXT(strangKoepfe[0].name, "Rauks Suche")
+            beiSignal("strang_name:0", "activate")
+            beiSignal("strang_neu", "clicked")
+            GTK_SET_TEXT(strangKoepfe[1].name, "rauks suche")
+            beiSignal("strang_name:1", "activate")
+            PRINT "Doppelt: "; GTK_GET_TEXT$(strangKoepfe[1].name); " | "; GTK_GET_TEXT$(statusLinks)
+            GTK_SET_TEXT(strangKoepfe[1].name, "Nicht so")
+            beiSignal("esc", "activate")
+            PRINT "Esc: "; GTK_GET_TEXT$(strangKoepfe[1].name); " "; ueberAn
+            GTK_SET_TEXT(strangKoepfe[1].name, "Das Dorf")
+            beiSignal("strang_name:1", "focus-out-event")
+            strangPlatte()
+        CASE 4
+            ' im Feld der Szene: Zeit und Straenge
+            beiSignal("strang_wahl:0", "focus-in-event")
+            wannLesen("Gewaehlt")
+            GTK_SET_CHECKED(infoStrangKnoepfe[0], TRUE)
+            wannTippen("3. Mai 1890, abends")
+        CASE 5
+            wannLesen("Mit Zeit")
+            strangLesen("Nebel hat einen Strang")
+            beiSignal("strang_wahl:1", "focus-in-event")
+            wannLesen("Zweite")
+            wannTippen("gestern")
+            wannLesen("Unverstanden")
+            wannTippen("2. Mai 1890")
+            GTK_SET_CHECKED(infoStrangKnoepfe[0], TRUE)
+            GTK_SET_CHECKED(infoStrangKnoepfe[1], TRUE)
+        CASE 6
+            strangLesen("Rueckblende")
+            beiSignal("strang_wahl:3", "focus-in-event")
+            wannLesen("Dritte")
+            ' einen Strang von hier aus
+            GTK_SET_TEXT(infoStrangNeu, "Die Glocke")
+            beiSignal("info_strang_neu", "activate")
+            GTK_SET_TEXT(infoStrangNeu, "das dorf")
+            beiSignal("info_strang_neu", "activate")
+            wannTippen("5.5.1890")
+            wannLesen("Neuer Strang")
+        CASE 7
+            strangLesen("Nach Kapiteln")
+            strangPlatte()
+            GTK_SET_CHECKED(kNachZeit, TRUE)
+        CASE 8
+            PRINT "Reihen: "; GTK_GET_CHECKED(kNachKapitel); " "; GTK_GET_CHECKED(kNachZeit)
+            strangLesen("Nach Zeit")
+            ' noch einmal auf denselben Knopf
+            GTK_SET_CHECKED(kNachZeit, FALSE)
+        CASE 9
+            PRINT "Bleibt: "; GTK_GET_CHECKED(kNachKapitel); " "; GTK_GET_CHECKED(kNachZeit); " "; strangNachZeit
+            ' die erste Szene (3. Mai) auf den 5. Mai, in demselben Strang
+            strangSchieben("Auf den 5. Mai", 0, "2,0", 0.5)
+        CASE 10
+            PRINT "Danach: ["; pinnMarkeArt; "] "; pinnMarke = NIL
+            strangPlatte()
+            wannLesen("Rechts")
+            strangSchieben("Bleibt, wo es ist", 0, "0,0", 0.9)
+        CASE 11
+            strangPlatte()
+            GTK_SET_CHECKED(kNachKapitel, TRUE)
+        CASE 12
+            strangLesen("Wieder nach Kapiteln")
+            ' die Glocke vor die erste Szene, dabei in einen anderen Strang
+            strangSchieben("Auf eine Karte", 3, "0", 0.1)
+        CASE 13
+            strangLesen("Umgezogen")
+            strangPlatte()
+            ' ins leere Feld eines anderen Kapitels
+            strangSchieben("In ein Feld", 1, "3,1", 0.5)
+        CASE 14
+            strangLesen("Ins Feld")
+            strangPlatte()
+            GTK_DROP_SEND(strangWidget("0"), "99", 0, 0)
+            beiSignal("strang_ueber:0", "drag-motion")
+            PRINT "Gibt es nicht: ["; pinnMarkeArt; "]"
+            ' ein Ziel verlassen
+            pinnMarkieren(strangWidget("1,1"), "hinein")
+            beiSignal("strang_fort:1,0", "drag-leave")
+            PRINT "Anderes verlassen: ["; pinnMarkeArt; "]"
+            beiSignal("strang_fort:1,1", "drag-leave")
+            PRINT "Verlassen: ["; pinnMarkeArt; "]"
+        CASE 15
+            ' Straenge versetzen und entfernen
+            beiSignal("strang_rechts:0", "activate")
+            strangLesen("Nach rechts")
+            beiSignal("strang_links:0", "activate")
+            strangWeg(2)
+            strangLesen("Entfernt")
+            strangPlatte()
+            PRINT "Meldung: "; GTK_GET_TEXT$(statusLinks)
+            ' ein Klick waehlt, der zweite gleich danach geht zum Text
+            beiSignal("strang_klick:1", "clicked")
+            PRINT "Klick: "; offenEintrag.titel; " "; ueberAn
+            beiSignal("strang_klick:1", "clicked")
+            PRINT "Doppelklick: "; offenEintrag.titel; " "; ueberAn
+            beiSignal("strang_wahl:0", "focus-in-event")
+            PRINT "Zu: "; offenEintrag.titel
+            GTK_SET_CHECKED(pStrang, TRUE)
+        CASE 16
+            PRINT "Menue: "; ueberAn; " "; ueberAls; " "; GTK_GET_CHECKED(kStrang)
+            ' schmal: die Spalten schrumpfen, unter 196 px nicht
+            GTK_SET_PROPERTY(teiler, "position", 700)
+            ueberSpalten()
+            leisteAnpassen()
+            PRINT "Schmal: "; strangBreite
+            GTK_SET_PROPERTY(teiler, "position", 240)
+            ueberSpalten()
+            leisteAnpassen()
+            PRINT "Breit: "; strangBreite > STRANG_SCHMAL; " "; strangBreite = strangSpaltenBreite()
+            ' gefiltert
+            ueberFiltern(5, 0)
+            strangLesen("Nur fertige")
+            ueberFiltern(0, 0)
+            beiSignal("strang_auf:0", "activate")
+            PRINT "Enter: "; offenEintrag.titel; " "; ueberAn
+            GTK_SET_CHECKED(kStrang, TRUE)
+        CASE 17
+            GTK_SET_CHECKED(kPinn, TRUE)
+        CASE 18
+            PRINT "Wand: "; ueberAls; " "; GTK_GET_CHECKED(kStrang); " "; GTK_GET_PROPERTY_BOOL(strangFeld, "visible"); " "; GTK_GET_PROPERTY_BOOL(strangWahl, "visible")
+            GTK_SET_CHECKED(kStrang, TRUE)
+        CASE 19
+            ' die Reihung bleibt bis zum naechsten Start (steht in den Einstellungen)
+            GTK_SET_CHECKED(kNachZeit, TRUE)
+        CASE 20
+            beiSignal("esc", "activate")
+        CASE 21
+            PRINT "Esc: "; ueberAn; " "; GTK_GET_PROPERTY_BOOL(roll, "visible")
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(ruheMs + 2 * TAKT_MS, "probe")
+END SUB
