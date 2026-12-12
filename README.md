@@ -177,10 +177,8 @@ dhrt run main.dh -- Mein-Buch   # ein Projekt: sein Ordner oder projekt.rauch da
 Voraussetzungen:
 
 - **Drachenhauch 2026.62** oder neuer (`dhrt`).
-- Das **Modul `gtk`** in der Fassung mit Textpuffer (Zweig
-  `thema/gtk-textpuffer` in Drachenhauch,
-  [PR 703](https://github.com/HasoSchno70/Drachenhauch/pull/703), erscheint als nächstes
-  `modul-gtk`); bis dahin selbst bauen und nach `pakete/gtk/<system>/` legen.
+- Das **Modul `gtk`** ab `modul-gtk-2`; `dhrt paket hole` holt es für Windows,
+  Linux und macOS. Wer schon ein älteres in `pakete/` hat: `dhrt paket hole --erneuern`.
 - **GTK 3**: unter Linux fast immer da (`libgtk-3-0`), unter macOS
   `brew install gtk+3`. Unter Windows findet Rauchzeichen GTK neben dem
   Modul, in `DHRT_GTK_PATH` oder in einem Programm, das es mitbringt
