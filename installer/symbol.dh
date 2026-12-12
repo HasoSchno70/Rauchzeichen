@@ -12,6 +12,8 @@
 ' PNG, die kleineren als Bitmap (von unten nach oben, Blau Gruen Rot Deckkraft,
 ' dahinter die alte Maske) -- so liest es jedes Windows-Programm.
 
+IMPORT "imgfx"
+
 FUNCTION bitmap(b AS IMAGE, n AS INTEGER) AS BUFFER
     DIM maske AS INTEGER = ((n + 31) \ 32) * 4
     DIM aus AS BUFFER = BUFFER_NEW(40 + n * n * 4 + maske * n)
