@@ -206,6 +206,12 @@ FUNCTION strangGrund$(thema AS STRING, name AS STRING) AS STRING
     RETURN misch$(farbe$(thema, "seite"), farbe$(thema, name), 0.12)
 END FUNCTION
 
+' Ein Einband im Regal, bei Nacht etwas gedaempft; darauf steht helle Schrift
+CONST EINBAND_SCHRIFT = "#fffaf0"
+FUNCTION einbandGrund$(thema AS STRING, name AS STRING) AS STRING
+    RETURN IIF(thema = "nacht", misch$(farbe$("papier", name), "#000000", 0.18), farbe$("papier", name))
+END FUNCTION
+
 FUNCTION chipGrund$(thema AS STRING, name AS STRING) AS STRING
     RETURN misch$(farbe$(thema, "seite"), farbe$(thema, name), 0.14)
 END FUNCTION

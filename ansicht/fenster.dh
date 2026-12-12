@@ -13,6 +13,7 @@
 '     oder die Karten; ueberall: die Stilpruefung und das Ausgeben als Buch
 '   Zielleiste    (eingeblendet) Woerter am Tag · im Buch
 '   Statusleiste  Meldung ............ Schreibziel · Zaehler
+'   Startseite    an Stelle von alldem unter der Kopfleiste (ansicht/startseite.dh)
 '
 ' Wird von main.dh nach GTK_INIT eingebunden; die Namen sind global.
 
@@ -84,6 +85,7 @@ GTK_SET_PROPERTY(fenster, "border-width", 0)
 
 ' --- Kopfleiste ----------------------------------------------------------
 DIM kopf AS GTKWIDGET = GTK_HEADERBAR(fenster, PROGRAMM, "")
+DIM kStart AS GTKWIDGET = knopf("go-home-symbolic", "Startseite (Alt+Pos1)", "startseite")
 DIM kNavi AS GTKWIDGET = schalter("sidebar-show-symbolic", "Gliederung ein- und ausblenden (F9)", "navi_knopf", navigator)
 DIM kOeffnen AS GTKWIDGET = knopf("document-open-symbolic", "Öffnen (Strg+O)", "oeffnen")
 DIM kSpeichern AS GTKWIDGET = knopf("document-save-symbolic", "Speichern (Strg+S)", "speichern")
@@ -93,6 +95,7 @@ DIM kZurueck AS GTKWIDGET = knopf("edit-undo-symbolic", "Rückgängig (Strg+Z)",
 DIM kVor AS GTKWIDGET = knopf("edit-redo-symbolic", "Wiederholen (Strg+Y)", "wiederholen")
 GTK_ADD(verlauf, kZurueck)
 GTK_ADD(verlauf, kVor)
+GTK_HEADERBAR_ADD(kopf, kStart)
 GTK_HEADERBAR_ADD(kopf, kNavi)
 GTK_HEADERBAR_ADD(kopf, kOeffnen)
 GTK_HEADERBAR_ADD(kopf, kSpeichern)
@@ -137,11 +140,13 @@ GTK_ADD(schiene, kNacht)
 
 ' --- Menue hinter dem Knopf -------------------------------------------------
 DIM menue AS GTKWIDGET = GTK_MENU(kMenue, "")
+DIM nurAmDokument AS ARRAY OF GTKWIDGET = [] ' ruht auf der Startseite
+GTK_MENU_ITEM(menue, "S_tartseite", "startseite", "<Alt>Home")
 GTK_MENU_ITEM(menue, "_Neu", "neu", "<Control>n")
 GTK_MENU_ITEM(menue, "Ö_ffnen …", "oeffnen", "<Control>o")
-GTK_MENU_ITEM(menue, "_Speichern", "speichern", "<Control>s")
-GTK_MENU_ITEM(menue, "Speichern _unter …", "speichern_unter", "<Control><Shift>s")
-GTK_MENU_ITEM(menue, "Als _Buch ausgeben …", "ausgabe_auf", "<Control>e")
+ARRAY_PUSH(nurAmDokument, GTK_MENU_ITEM(menue, "_Speichern", "speichern", "<Control>s"))
+ARRAY_PUSH(nurAmDokument, GTK_MENU_ITEM(menue, "Speichern _unter …", "speichern_unter", "<Control><Shift>s"))
+ARRAY_PUSH(nurAmDokument, GTK_MENU_ITEM(menue, "Als _Buch ausgeben …", "ausgabe_auf", "<Control>e"))
 DIM pAuto AS GTKWIDGET = GTK_MENU_CHECK(menue, "_Automatisch sichern", "automatisch", "", autoSichern)
 GTK_MENU_ITEM(menue, "-")
 
@@ -150,7 +155,7 @@ DIM nurImProjekt AS ARRAY OF GTKWIDGET = []
 DIM nurAmBlatt AS ARRAY OF GTKWIDGET = []    ' was am Text arbeitet
 DIM mProjekt AS GTKWIDGET = GTK_MENU(menue, "_Projekt")
 GTK_MENU_ITEM(mProjekt, "Neues _Projekt …", "projekt_neu", "<Control><Shift>p")
-GTK_MENU_ITEM(mProjekt, "Aus diesem _Text …", "projekt_aus_text")
+ARRAY_PUSH(nurAmDokument, GTK_MENU_ITEM(mProjekt, "Aus diesem _Text …", "projekt_aus_text"))
 GTK_MENU_ITEM(mProjekt, "-")
 ARRAY_PUSH(nurImProjekt, GTK_MENU_ITEM(mProjekt, "Neue _Szene", "szene_neu", "<Control><Shift>Return"))
 ARRAY_PUSH(nurImProjekt, GTK_MENU_ITEM(mProjekt, "Neues _Kapitel", "kapitel_neu"))
@@ -189,18 +194,20 @@ ARRAY_PUSH(nurImProjekt, GTK_MENU_ITEM(mProjekt, "Ganzes _Manuskript speichern �
 
 DIM mBearbeiten AS GTKWIDGET = GTK_MENU(menue, "_Bearbeiten")
 DIM pZurueck AS GTKWIDGET = GTK_MENU_ITEM(mBearbeiten, "_Rückgängig", "rueckgaengig", "<Control>z")
+ARRAY_PUSH(nurAmDokument, pZurueck)
 DIM pVor AS GTKWIDGET = GTK_MENU_ITEM(mBearbeiten, "_Wiederholen", "wiederholen", "<Control>y")
+ARRAY_PUSH(nurAmDokument, pVor)
 GTK_MENU_ITEM(mBearbeiten, "-")
 ARRAY_PUSH(nurAmBlatt, GTK_MENU_ITEM(mBearbeiten, "_Fett", "fett", "<Control>b"))
 ARRAY_PUSH(nurAmBlatt, GTK_MENU_ITEM(mBearbeiten, "_Kursiv", "kursiv", "<Control>i"))
 ARRAY_PUSH(nurAmBlatt, GTK_MENU_ITEM(mBearbeiten, "_Notiz", "notiz", "<Control><Shift>m"))
 ARRAY_PUSH(nurAmBlatt, GTK_MENU_ITEM(mBearbeiten, "Sz_enenwechsel", "szene", "<Control>Return"))
 GTK_MENU_ITEM(mBearbeiten, "-")
-GTK_MENU_ITEM(mBearbeiten, "_Suchen …", "suchen", "<Control>f")
-GTK_MENU_ITEM(mBearbeiten, "_Ersetzen …", "ersetzen_zeigen", "<Control>h")
+ARRAY_PUSH(nurAmDokument, GTK_MENU_ITEM(mBearbeiten, "_Suchen …", "suchen", "<Control>f"))
+ARRAY_PUSH(nurAmDokument, GTK_MENU_ITEM(mBearbeiten, "_Ersetzen …", "ersetzen_zeigen", "<Control>h"))
 ARRAY_PUSH(nurImProjekt, GTK_MENU_ITEM(mBearbeiten, "Im ganzen _Projekt suchen …", "ps_auf", "<Control><Shift>f"))
-GTK_MENU_ITEM(mBearbeiten, "_Weitersuchen", "weiter", "F3")
-GTK_MENU_ITEM(mBearbeiten, "_Rückwärts suchen", "zurueck", "<Shift>F3")
+ARRAY_PUSH(nurAmDokument, GTK_MENU_ITEM(mBearbeiten, "_Weitersuchen", "weiter", "F3"))
+ARRAY_PUSH(nurAmDokument, GTK_MENU_ITEM(mBearbeiten, "_Rückwärts suchen", "zurueck", "<Shift>F3"))
 GTK_MENU_ITEM(mBearbeiten, "Suche, Fokus, Übersicht _beenden", "esc", "Escape")
 
 DIM mAbsatz AS GTKWIDGET = GTK_MENU(menue, "_Absatz")
@@ -231,9 +238,9 @@ ARRAY_PUSH(nurImProjekt, pRecherche)
 DIM pFokus AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "_Fokus", "fokus_menue", "F11", FALSE)
 DIM pNacht AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "_Nacht", "nacht_menue", "<Control><Shift>n", thema = "nacht")
 GTK_MENU_ITEM(mAnsicht, "-")
-GTK_MENU_ITEM(mAnsicht, "Schrift _größer", "groesser", "<Control>plus")
-GTK_MENU_ITEM(mAnsicht, "Schrift _kleiner", "kleiner", "<Control>minus")
-GTK_MENU_ITEM(mAnsicht, "N_ormale Größe", "normal")
+ARRAY_PUSH(nurAmDokument, GTK_MENU_ITEM(mAnsicht, "Schrift _größer", "groesser", "<Control>plus"))
+ARRAY_PUSH(nurAmDokument, GTK_MENU_ITEM(mAnsicht, "Schrift _kleiner", "kleiner", "<Control>minus"))
+ARRAY_PUSH(nurAmDokument, GTK_MENU_ITEM(mAnsicht, "N_ormale Größe", "normal"))
 GTK_MENU_ITEM(mAnsicht, "-")
 DIM pSerif AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "_Buchschrift", "serif", "", schrift = "serif")
 DIM pSans AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "Schrift _ohne Serifen", "sans", "", schrift = "sans")
@@ -244,7 +251,7 @@ DIM pSpalte AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "_Seite in der Mitte", "spal
 
 DIM mRecht AS GTKWIDGET = GTK_MENU(menue, "_Rechtschreibung")
 DIM pRecht AS GTKWIDGET = GTK_MENU_CHECK(mRecht, "Beim Schreiben _prüfen", "recht_menue", "F4", rechtAn)
-GTK_MENU_ITEM(mRecht, "_Nächstes unbekannte Wort", "recht_weiter", "<Shift>F4")
+ARRAY_PUSH(nurAmDokument, GTK_MENU_ITEM(mRecht, "_Nächstes unbekannte Wort", "recht_weiter", "<Shift>F4"))
 GTK_MENU_ITEM(mRecht, "-")
 DIM rechtEines AS Woerterbuch
 FOR EACH rechtEines IN rechtListe
@@ -253,9 +260,14 @@ NEXT
 DIM pRechtDatei AS GTKWIDGET = GTK_MENU_ITEM(mRecht, "Wörterbuch-_Datei …", "recht_datei")
 
 GTK_MENU_ITEM(menue, "-")
-GTK_MENU_ITEM(menue, "Schreib_ziel …", "ziel_leiste", "<Control>g")
+ARRAY_PUSH(nurAmDokument, GTK_MENU_ITEM(menue, "Schreib_ziel …", "ziel_leiste", "<Control>g"))
 GTK_MENU_ITEM(menue, "Ü_ber Rauchzeichen", "ueber")
 GTK_MENU_ITEM(menue, "_Beenden", "beenden", "<Control>q")
+
+DIM dokPunkt AS GTKWIDGET
+FOR EACH dokPunkt IN [pNavi, pStil, pFokus, pSerif, pSans, pMono, pUmbruch, pSpalte, pRecht]
+    ARRAY_PUSH(nurAmDokument, dokPunkt)
+NEXT
 
 ' --- Saeule unter der Kopfleiste -------------------------------------------
 DIM saeule AS GTKWIDGET = GTK_BOX(TRUE, 0)
@@ -587,6 +599,133 @@ GTK_SET_PROPERTY(teiler, "position", CLAMP(einstZahl("ansicht.navibreite", 290),
 DIM mitte AS GTKWIDGET = GTK_BOX(FALSE, 0)
 GTK_ADD(mitte, teiler, expand: TRUE)
 GTK_ADD(saeule, mitte, expand: TRUE)
+
+' --- Die Startseite: liegt an derselben Stelle wie alles von hier bis zum Fuss ------
+DIM startFeld AS GTKWIDGET = GTK_SCROLLED()
+GTK_ADD_CLASS(startFeld, "startseite")
+GTK_SET_PROPERTY(startFeld, "hscrollbar-policy", "never")
+DIM startSaeule AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD(startFeld, startSaeule)
+
+' Das Band oben: Symbol, Gruss, darunter der Tag
+DIM startBand AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD_CLASS(startBand, "startband")
+DIM startBandReihe AS GTKWIDGET = GTK_BOX(FALSE, 20)
+GTK_SET_PROPERTY(startBandReihe, "halign", "center")
+DIM startSymbol AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(startSymbol, "startsymbol")
+GTK_SET_PROPERTY(startSymbol, "valign", "center")
+GTK_ADD(startBandReihe, startSymbol)
+DIM startWorte AS GTKWIDGET = GTK_BOX(TRUE, 2)
+GTK_SET_PROPERTY(startWorte, "valign", "center")
+DIM startGruss AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(startGruss, "startgruss")
+GTK_SET_PROPERTY(startGruss, "xalign", 0.0)
+DIM startTag AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(startTag, "starttag")
+GTK_SET_PROPERTY(startTag, "xalign", 0.0)
+GTK_ADD(startWorte, startGruss)
+GTK_ADD(startWorte, startTag)
+GTK_ADD(startBandReihe, startWorte, expand: TRUE)
+GTK_ADD(startBand, startBandReihe)
+GTK_ADD(startSaeule, startBand)
+
+DIM startMitte AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD_CLASS(startMitte, "startmitte")
+GTK_SET_PROPERTY(startMitte, "halign", "center")
+GTK_ADD(startSaeule, startMitte, expand: TRUE)
+
+' Womit es weitergeht: eine grosse Karte, sie ganz ist der Knopf
+DIM startOben AS GTKWIDGET = GTK_BOX(FALSE, 20)
+DIM startWeiter AS GTKWIDGET = GTK_BUTTON("")
+GTK_ADD_CLASS(startWeiter, "startkarte")
+GTK_CONNECT(startWeiter, "clicked", "start_weiter")
+DIM startWeiterReihe AS GTKWIDGET = GTK_BOX(FALSE, 24)
+GTK_ADD(startWeiter, startWeiterReihe)
+DIM startBuchPlatz AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_SET_PROPERTY(startBuchPlatz, "valign", "center")
+GTK_ADD(startWeiterReihe, startBuchPlatz)
+DIM startBuch AS GTKWIDGET = GTK_BOX(TRUE, 0)  ' der Einband, von startWeiterZeigen
+GTK_ADD(startBuchPlatz, startBuch)
+DIM startText AS GTKWIDGET = GTK_BOX(TRUE, 4)
+GTK_ADD(startWeiterReihe, startText, expand: TRUE)
+
+FUNCTION startZeile(klasse AS STRING, wohin AS GTKWIDGET) AS GTKWIDGET
+    DIM l AS GTKWIDGET = GTK_LABEL("")
+    GTK_ADD_CLASS(l, klasse)
+    GTK_SET_PROPERTY(l, "xalign", 0.0)
+    GTK_SET_PROPERTY(l, "ellipsize", "end")
+    GTK_SET_PROPERTY(l, "max-width-chars", 1)    ' ein langer Titel macht nichts breiter
+    GTK_SET_PROPERTY(l, "hexpand", TRUE)
+    GTK_ADD(wohin, l)
+    RETURN l
+END FUNCTION
+DIM startWas AS GTKWIDGET = startZeile("startwas", startText)
+DIM startTitel AS GTKWIDGET = startZeile("starttitel", startText)
+DIM startWo AS GTKWIDGET = startZeile("startwo", startText)
+DIM startSchluss AS GTKWIDGET = startZeile("startschluss", startText)
+GTK_SET_PROPERTY(startSchluss, "wrap", TRUE)
+GTK_SET_PROPERTY(startSchluss, "lines", 6)         ' mehr sind es nie: das Ende muss zu sehen sein
+GTK_SET_PROPERTY(startSchluss, "yalign", 0.0)
+GTK_SET_PROPERTY(startSchluss, "vexpand", TRUE)
+GTK_SET_PROPERTY(startSchluss, "valign", "start")
+DIM startFuss AS GTKWIDGET = GTK_BOX(FALSE, 12)
+DIM startBalken AS GTKWIDGET = GTK_PROGRESS()
+GTK_SET_PROPERTY(startBalken, "valign", "center")
+GTK_SET_PROPERTY(startBalken, "width-request", 120)
+GTK_ADD(startFuss, startBalken)
+DIM startZahl AS GTKWIDGET = startZeile("startzahl", startFuss)
+DIM startLos AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(startLos, "startlos")
+GTK_ADD(startFuss, startLos)
+GTK_ADD(startText, startFuss)
+GTK_ADD(startOben, startWeiter, expand: TRUE)
+
+' Etwas Neues anfangen
+DIM startNeues AS GTKWIDGET = GTK_BOX(TRUE, 10)
+SUB startKnopf(sinnbild AS STRING, wort AS STRING, hinweis AS STRING, bereich AS STRING, tag AS STRING)
+    DIM k AS GTKWIDGET = GTK_BUTTON("")
+    GTK_ADD_CLASS(k, "startknopf")
+    GTK_ADD_CLASS(k, "b_" + bereich)
+    DIM r AS GTKWIDGET = GTK_BOX(FALSE, 14)
+    DIM bild AS GTKWIDGET = GTK_ICON(sinnbild, 16)
+    GTK_ADD_CLASS(bild, "startbild")
+    GTK_SET_PROPERTY(bild, "valign", "center")
+    GTK_ADD(r, bild)
+    DIM s AS GTKWIDGET = GTK_BOX(TRUE, 1)
+    GTK_SET_PROPERTY(s, "valign", "center")
+    GTK_SET_TEXT(startZeile("startwort", s), wort)
+    GTK_SET_TEXT(startZeile("starthinweis", s), hinweis)
+    GTK_ADD(r, s, expand: TRUE)
+    GTK_ADD(k, r)
+    GTK_CONNECT(k, "clicked", tag)
+    GTK_ADD(startNeues, k, expand: TRUE)
+END SUB
+startKnopf("accessories-dictionary-symbolic", "Neues Buch", "Teile, Kapitel und Szenen", "schreiben", "projekt_neu")
+startKnopf("document-new-symbolic", "Neuer Text", "Ein leeres Blatt", "ueber", "neu")
+startKnopf("document-open-symbolic", "Öffnen …", "Buch oder Text von der Platte", "szene", "oeffnen")
+GTK_SET_PROPERTY(startNeues, "width-request", 268)
+GTK_SET_PROPERTY(startNeues, "hexpand", FALSE)     ' die Zeilen darin dehnten sie sonst
+GTK_ADD(startOben, startNeues)
+GTK_SET_PROPERTY(startOben, "vexpand", FALSE)
+GTK_ADD(startMitte, startOben)
+
+' Das Regal; die Buecher darin baut ansicht/startseite.dh
+DIM startRegalTitel AS GTKWIDGET = startZeile("startzwischen", startMitte)
+GTK_SET_TEXT(startRegalTitel, "IM REGAL")
+DIM startRegalHuelle AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD(startMitte, startRegalHuelle)
+DIM startRaster AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD(startRegalHuelle, startRaster)
+DIM startFueller AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD(startMitte, startFueller, expand: TRUE)
+DIM startImmer AS GTKWIDGET = GTK_CHECKBOX("Beim Start zeigen", startBeiStart)
+GTK_ADD_CLASS(startImmer, "startimmer")
+GTK_SET_PROPERTY(startImmer, "halign", "start")
+GTK_SET_PROPERTY(startImmer, "tooltip-text", "Sonst geht es beim Start gleich mit dem letzten Text weiter")
+GTK_CONNECT(startImmer, "toggled", "start_immer")
+GTK_ADD(startMitte, startImmer)
+GTK_ADD(saeule, startFeld, expand: TRUE)
 
 CONST FELD_BREITE = 340             ' ein Feld rechts
 

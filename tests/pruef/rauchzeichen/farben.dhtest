@@ -55,6 +55,13 @@ FOR EACH t IN ["papier", "nacht"]
     FOR EACH n IN ["s_idee", "s_entwurf", "s_ueberarbeiten", "s_fertig"]
         pruefe(t + " chip " + n, farbe$(t, n), chipGrund$(t, n))
     NEXT
+    ' die Startseite: Einbaende und ihr Band, der Hauptknopf
+    FOR EACH n IN ["sf0", "sf1", "sf2", "sf3", "sf4", "sf5", "sf6", "sf7"]
+        pruefe(t + " einband " + n, EINBAND_SCHRIFT, einbandGrund$(t, n))
+    NEXT
+    pruefe(t + " band", farbe$(t, "rahmentext"), farbe$(t, "rahmenhell"))
+    pruefe(t + " hauptknopf", farbe$(t, "seite"), farbe$(t, "akzent"))
+    pruefe(t + " unter dem regal", farbe$(t, "navtext"), farbe$(t, "tisch"))
     ' der Rahmen
     FOR EACH n IN ["rahmentext", "rahmenleise"]
         pruefe(t + " " + n, farbe$(t, n), farbe$(t, "rahmen"))

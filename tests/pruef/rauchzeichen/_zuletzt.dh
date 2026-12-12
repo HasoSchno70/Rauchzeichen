@@ -1,0 +1,25 @@
+' Gemeinsames der Faelle in zuletzt.dhtest
+IMPORT "regex"
+IMPORT "../../../kern/text.dh"
+IMPORT "../../../kern/datei.dh"
+IMPORT "../../../kern/markdown.dh"
+IMPORT "../../../kern/projekt.dh"
+IMPORT "../../../kern/karten.dh"
+IMPORT "../../../kern/zeitangabe.dh"
+IMPORT "../../../kern/zuletzt.dh"
+
+DIM liste AS ARRAY OF Letztes
+
+SUB dazu(datei AS STRING, titel AS STRING)
+    DIM l AS Letztes = NEW Letztes(datei)
+    l.titel = titel
+    letztesMerken(liste, l)
+END SUB
+
+SUB zeigen()
+    PRINT LEN(liste); ":"
+    DIM l AS Letztes
+    FOR EACH l IN liste
+        PRINT "  "; l.datei; " | "; l.wann; " | "; l.titel; " | "; l.autor; " | "; l.anzahl; " | "; l.ziel; " | "; l.stelle; " | "; l.szene; " | "; l.ort
+    NEXT
+END SUB

@@ -287,6 +287,40 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .uebersicht row .zteil label { color: " + farbe$(t, "akzent") + "; }" + nl
     c = c + k + " .uebersicht row .zszene .spalte1, " + k + " .uebersicht row .zszene .spalte3, " + k + " .uebersicht row .spalte4 { color: " + farbe$(t, "leise") + "; }" + nl
     c = c + k + " .uebersicht row .zszene .spalte2 { color: " + farbe$(t, "b_karten") + "; }" + nl
+    ' Startseite
+    c = c + k + " .startband { background-color: " + farbe$(t, "rahmen") + "; background-image: linear-gradient(to bottom, " + farbe$(t, "rahmen") + ", " + farbe$(t, "rahmenhell") + "); }" + nl
+    c = c + k + " .startgruss { color: " + farbe$(t, "rahmentext") + "; }" + nl
+    c = c + k + " .starttag { color: " + farbe$(t, "rahmentext") + "; }" + nl
+    c = c + k + " .startkarte, " + k + " .startknopf { background-color: " + farbe$(t, "seite") + "; box-shadow: 0 1px 4px " + farbe$(t, "schatten") + "; }" + nl
+    c = c + k + " .startkarte:hover, " + k + " .startknopf:hover { box-shadow: 0 4px 14px " + farbe$(t, "schatten") + "; }" + nl
+    c = c + k + " .startkarte:focus, " + k + " .startknopf:focus { box-shadow: 0 0 0 2px " + farbe$(t, "akzent") + "; }" + nl
+    c = c + k + " .startwas { color: " + farbe$(t, "akzent") + "; }" + nl
+    c = c + k + " .starttitel, " + k + " .startwort { color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + k + " .startwo, " + k + " .startzahl, " + k + " .starthinweis { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + k + " .startschluss { color: " + farbe$(t, "zitat") + "; }" + nl
+    c = c + k + " .startlos { background-color: " + farbe$(t, "akzent") + "; color: " + farbe$(t, "seite") + "; }" + nl
+    c = c + k + " .startkarte progressbar trough { background-color: " + farbe$(t, "linie") + "; }" + nl
+    c = c + k + " .startkarte progressbar progress { background-color: " + farbe$(t, "akzent") + "; }" + nl
+    c = c + k + " .startzwischen, " + k + " .regalwann, " + k + " .regalzahl, " + k + " .startimmer label { color: " + farbe$(t, "navtext") + "; }" + nl
+    c = c + k + " .startmitte .regalweg { color: " + farbe$(t, "navtext") + "; }" + nl
+    c = c + k + " .startseite check { background-image: none; background-color: " + farbe$(t, "seite") + "; border-color: " + farbe$(t, "leise") + "; color: " + farbe$(t, "akzent") + "; box-shadow: none; }" + nl
+    c = c + k + " .regalbuch:focus .einband { box-shadow: 0 0 0 3px " + farbe$(t, "akzent") + "; }" + nl
+    DIM sn AS STRING
+    FOR EACH sn IN ["schreiben", "ueber", "szene"]
+        c = c + k + " .startknopf.b_" + sn + " .startbild { color: " + farbe$(t, "seite") + "; background-color: " + farbe$(t, "b_" + sn) + "; }" + nl
+        c = c + k + " .startknopf.b_" + sn + " { border-left: 5px solid " + farbe$(t, "b_" + sn) + "; }" + nl
+    NEXT
+    DIM en AS INTEGER
+    FOR en = 0 TO STRANG_FARBEN - 1
+        DIM eg AS STRING = einbandGrund$(t, "sf" + STR$(en))
+        ' der Ruecken: eine dunkle Kante und ein heller Falz
+        c = c + k + " .einband.buch.sf" + STR$(en) + " { background-color: " + eg + "; background-image: linear-gradient(to right, " + misch$(eg, "#000000", 0.35) + ", " + misch$(eg, "#000000", 0.12) + " 7px, " + misch$(eg, "#ffffff", 0.22) + " 9px, " + eg + " 13px, " + eg + "); }" + nl
+    NEXT
+    c = c + k + " .einband { box-shadow: 0 2px 6px " + farbe$(t, "schatten") + "; }" + nl
+    c = c + k + " .regalbuch:hover .einband { box-shadow: 0 7px 16px " + farbe$(t, "schatten") + "; }" + nl
+    c = c + k + " .einband.buch label { color: " + EINBAND_SCHRIFT + "; }" + nl
+    c = c + k + " .einband.heft { background-color: " + farbe$(t, "seite") + "; border: 1px solid " + farbe$(t, "linie") + "; }" + nl
+    c = c + k + " .einband.heft label { color: " + farbe$(t, "tinte") + "; }" + nl
     ' Statusleiste
     c = c + k + " .statusleiste { background-color: " + farbe$(t, "rahmen") + "; }" + nl
     c = c + k + " .statusleiste label { color: " + farbe$(t, "rahmenleise") + "; }" + nl
@@ -299,6 +333,39 @@ FUNCTION stilCss$() AS STRING
     c = c + "headerbar { min-height: 44px; padding: 0 6px; }" + nl
     c = c + "headerbar .title { font-family: " + SERIF + "; font-size: 12pt; font-weight: bold; }" + nl
     c = c + "headerbar .subtitle { font-size: 8.5pt; }" + nl
+    c = c + ".startband { padding: 24px 20px 26px 20px; }" + nl
+    c = c + ".startsymbol { min-width: 72px; min-height: 72px; background-size: 72px 72px; background-repeat: no-repeat; background-position: center; }" + nl
+    c = c + ".startgruss { font-family: " + SERIF + "; font-size: 24pt; }" + nl
+    c = c + ".starttag { font-size: 10.5pt; }" + nl
+    c = c + ".startmitte { padding: 26px 0 22px 0; }" + nl
+    c = c + ".startkarte, .startknopf, .regalbuch { background-image: none; text-shadow: none; border: none; outline-style: none; min-height: 0; min-width: 0; }" + nl
+    c = c + ".startkarte { border-radius: 8px; padding: 20px 24px 20px 20px; }" + nl
+    c = c + ".startwas { font-size: 8.5pt; font-weight: bold; letter-spacing: 2px; }" + nl
+    c = c + ".starttitel { font-family: " + SERIF + "; font-size: 21pt; font-weight: bold; }" + nl
+    c = c + ".startwo { font-size: 10.5pt; }" + nl
+    c = c + ".startschluss { font-family: " + SERIF + "; font-size: 12pt; font-style: italic; margin-top: 10px; }" + nl
+    c = c + ".startzahl { font-size: 9.5pt; }" + nl
+    c = c + ".startlos { font-size: 10.5pt; font-weight: bold; border-radius: 6px; padding: 8px 20px; }" + nl
+    c = c + ".startkarte progressbar trough, .startkarte progressbar progress { min-height: 6px; border-radius: 3px; }" + nl
+    c = c + ".startknopf { border-radius: 8px; padding: 8px 14px; }" + nl
+    c = c + ".startbild { min-width: 38px; min-height: 38px; border-radius: 19px; }" + nl
+    c = c + ".startwort { font-family: " + SERIF + "; font-size: 12.5pt; font-weight: bold; }" + nl
+    c = c + ".starthinweis { font-size: 9pt; }" + nl
+    c = c + ".startzwischen { font-size: 8.5pt; font-weight: bold; letter-spacing: 2px; margin: 28px 0 14px 0; }" + nl
+    c = c + ".regalbuch { padding: 0; background-color: transparent; box-shadow: none; }" + nl
+    c = c + ".regalbuch.fehlt { opacity: 0.45; }" + nl
+    c = c + ".regalzahl { font-size: 9pt; }" + nl
+    c = c + ".regalwann { font-size: 8.5pt; }" + nl
+    c = c + ".startmitte .regalweg { padding: 2px; min-height: 18px; min-width: 18px; background-image: none; border: none; box-shadow: none; opacity: 0.55; }" + nl
+    c = c + ".startmitte .regalweg:hover { opacity: 1; }" + nl
+    c = c + ".startimmer { margin-top: 24px; }" + nl
+    c = c + ".startimmer label { font-size: 9.5pt; }" + nl
+    c = c + ".einband { border-radius: 3px 6px 6px 3px; padding: 26px 12px 14px 22px; }" + nl
+    c = c + ".einband.heft { border-radius: 2px; padding: 26px 14px 14px 14px; }" + nl
+    c = c + ".einbandtitel { font-family: " + SERIF + "; font-size: 12.5pt; font-weight: bold; }" + nl
+    c = c + ".einbandtitel.mittel { font-size: 10.5pt; }" + nl
+    c = c + ".einbandtitel.klein, .einbandtitel.lang { font-size: 8.5pt; }" + nl
+    c = c + ".einbandautor { font-family: " + SERIF + "; font-size: 9pt; }" + nl
     c = c + ".schiene { padding: 8px 0; }" + nl
     c = c + ".schiene button { padding: 7px 8px 5px 4px; margin: 0; border-radius: 0; min-width: 72px; }" + nl
     c = c + ".schiene button label { font-size: 8pt; }" + nl

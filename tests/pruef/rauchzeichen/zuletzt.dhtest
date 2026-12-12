@@ -1,0 +1,119 @@
+' Was zuletzt offen war, ohne Oberflaeche: die Liste hinter der Startseite,
+' wo es weitergeht und wie ein Einband aussieht.
+
+=== das neueste vorn, jedes nur einmal
+IMPORT "rz.dh"
+dazu("C:\Buch\projekt.rauch", "Buch")
+dazu("C:/text.md", "Text")
+dazu("c:/buch/Projekt.rauch", "Buch neu")
+zeigen()
+letztesVergessen(liste, "C:\TEXT.md")
+letztesVergessen(liste, "C:/nie.md")
+zeigen()
+DIM i AS INTEGER
+FOR i = 1 TO 30
+    dazu("C:/t" + STR$(i) + ".md", STR$(i))
+NEXT
+PRINT LEN(liste); " "; liste[0].titel; " "; liste[LEN(liste) - 1].titel; " "; letzteStelle(liste, "c:\T30.MD"); " "; letzteStelle(liste, "C:/t1.md")
+--- datei rz.dh
+IMPORT "{sammlung}/_zuletzt.dh"
+--- erwartet
+2:
+  c:/buch/Projekt.rauch |  | Buch neu |  | 0 | 0 | 0 |  | 
+  C:/text.md |  | Text |  | 0 | 0 | 0 |  | 
+1:
+  c:/buch/Projekt.rauch |  | Buch neu |  | 0 | 0 | 0 |  | 
+24 30 7 0 -1
+
+=== auf die platte und zurueck
+IMPORT "rz.dh"
+DIM l AS Letztes = NEW Letztes("D:/Bücher/Nebel/projekt.rauch")
+l.wann = "2026-12-12 18:30:05"
+l.titel = !"Nebel\tüber\ndem Tal"
+l.autor = "Elanda Asche"
+l.anzahl = 1234
+l.ziel = 80000
+l.stelle = 77
+l.szene = "Die Brücke"
+l.ort = "szenen/Die Brücke.md"
+ARRAY_PUSH(liste, l)
+dazu("C:/brief.md", "")
+WRITEALL("zuletzt.txt", letzteText$(liste))
+liste = letzteLaden("zuletzt.txt")
+zeigen()
+PRINT LEN(letzteLaden("gibtsnicht.txt"))
+' von Hand verdorben: ohne Datei, doppelt, zu kurz, Unsinn statt Zahlen
+liste = letzteAusText(!"\tohne\nC:/a.md\r\nc:/A.md\t\tdoppelt\n\nC:/b.rauch\twann\tB\t\tviele\t-\t-5\n")
+zeigen()
+--- datei rz.dh
+IMPORT "{sammlung}/_zuletzt.dh"
+--- erwartet
+2:
+  C:/brief.md |  | brief.md |  | 0 | 0 | 0 |  | 
+  D:/Bücher/Nebel/projekt.rauch | 2026-12-12 18:30:05 | Nebel über dem Tal | Elanda Asche | 1234 | 80000 | 77 | Die Brücke | szenen/Die Brücke.md
+0
+2:
+  C:/a.md |  | a.md |  | 0 | 0 | 0 |  | 
+  C:/b.rauch | wann | B |  | 0 | 0 | 0 |  | 
+
+=== wo man aufgehoert hat
+IMPORT "rz.dh"
+PRINT "["; textSchluss$(""); "]"
+PRINT textSchluss$(!"# Titel\n\nErster  Satz.\n\n---\n\n## Kapitel\n\n- Ein **fettes** _Wort_\n<!-- merken\nund mehr -->\n")
+PRINT textSchluss$("Ende offen <!-- mittendrin")
+DIM viel AS STRING = ""
+DIM i AS INTEGER
+FOR i = 1 TO 60
+    viel = viel + "wort" + STR$(i) + IIF(i MOD 10 = 0, LF, " ")
+NEXT
+PRINT textSchluss$(viel)
+PRINT LEN(textSchluss$(viel)) <= SCHLUSS_LAENGE + 2
+PRINT LEN(textSchluss$(REPEAT$("x", 400)))
+--- datei rz.dh
+IMPORT "{sammlung}/_zuletzt.dh"
+--- erwartet
+[]
+Erster Satz. Ein fettes Wort
+Ende offen
+… wort30 wort31 wort32 wort33 wort34 wort35 wort36 wort37 wort38 wort39 wort40 wort41 wort42 wort43 wort44 wort45 wort46 wort47 wort48 wort49 wort50 wort51 wort52 wort53 wort54 wort55 wort56 wort57 wort58 wort59 wort60
+TRUE
+222
+
+=== einband, gruss und tag
+IMPORT "rz.dh"
+DIM farben AS MAP OF BOOLEAN
+DIM t AS STRING
+FOR EACH t IN ["Der Nebel", "Aschewinter", "Nebelkinder", "Die Glutkarte", "Rauk", "Brief", "Glut", "Asche", "Das Tal", "Die Brücke", "Mira", "Winterlicht"]
+    DIM f AS INTEGER = einbandFarbe(t, 8)
+    IF f < 0 OR f > 7 OR f <> einbandFarbe(t, 8) THEN PRINT "daneben: "; t
+    MAPPUT(farben, STR$(f), TRUE)
+NEXT
+PRINT LEN(farben) >= 6; " "; einbandFarbe("", 8); " "; einbandFarbe("ab", 8) <> einbandFarbe("ba", 8)
+FOR EACH t IN ["Der Nebel", "Das Rauchzeichen", "Donaudampf-Schifffahrt", "Fünfzehnlettern", "Donaudampfschifffahrt", ""]
+    PRINT t; ": "; einbandGroesse$(t)
+NEXT
+FOR EACH t IN ["00:10:00", "04:59:59", "05:00:00", "10:59:00", "11:00:00", "17:59:00", "18:00:00", "23:59:00"]
+    PRINT t; " "; gruss$(t)
+NEXT
+PRINT langerTag$("2026-12-12"); "; "; langerTag$("2024-02-29"); "; "; langerTag$("2027-01-01")
+PRINT istBuch(NEW Letztes("a\Projekt.RAUCH")); " "; istBuch(NEW Letztes("rauch.md"))
+--- datei rz.dh
+IMPORT "{sammlung}/_zuletzt.dh"
+--- erwartet
+TRUE 0 TRUE
+Der Nebel: gross
+Das Rauchzeichen: mittel
+Donaudampf-Schifffahrt: mittel
+Fünfzehnlettern: klein
+Donaudampfschifffahrt: lang
+: gross
+00:10:00 Noch wach?
+04:59:59 Noch wach?
+05:00:00 Guten Morgen
+10:59:00 Guten Morgen
+11:00:00 Guten Tag
+17:59:00 Guten Tag
+18:00:00 Guten Abend
+23:59:00 Guten Abend
+Samstag, 12. Dezember; Donnerstag, 29. Februar; Freitag, 1. Januar
+TRUE FALSE

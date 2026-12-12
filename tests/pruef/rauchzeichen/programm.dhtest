@@ -131,6 +131,7 @@ nachzeit=nein
 rechts=szene
 stil=wieder fuell satz absatz
 navibreite=n
+startseite=ja
 
 [ausgabe]
 art=pdf
@@ -190,6 +191,119 @@ RAUCHZEICHEN_DATEN={fall}/daten
 --- enthaelt
 Neustart: kapitel.md | 2 Wörter · 12 Zeichen · ca. 1 Min. Lesezeit | Geöffnet hh:mm
 Text: Kapitel eins
+
+=== die startseite: weiterschreiben, regal, neuer text
+IMPORT "rz.dh"
+--- datei rz.dh
+DIM titelB AS IMAGE = IMAGE_NEW(40, 60, RGB(200, 80, 20))
+IMAGE_SAVE(titelB, "nebel/titelbild.png", TRUE)
+IMPORT "{sammlung}/../../../main.dh"
+--- datei brief.md
+# Brief an _Oma_
+
+Liebe Oma,
+
+<!-- Dank nicht vergessen -->
+danke für den **Kuchen**. Er war gut.
+--- datei nebel/projekt.rauch
+Titel: Nebel über dem Tal
+Autor: Elanda Asche
+Ziel: 20
+
+## Anfang
+- [Eins](szenen/Eins.md)
+- [Zwei](szenen/Zwei.md)
+--- datei nebel/szenen/Eins.md
+Nur eins.
+--- datei nebel/szenen/Zwei.md
+Der Nebel hob sich. Rauk sah das Tal.
+--- datei notiz.txt
+Milch holen
+--- datei daten/zuletzt.txt
+{fall}/nebel/projekt.rauch	2026-12-01 10:00:00	Nebel über dem Tal	Elanda Asche	10	20	19	Zwei	szenen/Zwei.md
+{fall}/weg/projekt.rauch	2026-11-01 10:00:00	Verschollen	Rauk	300
+{fall}/brief.md	2026-10-01 10:00:00	alter Titel		3	0	50
+{fall}/notiz.txt	2026-09-01 10:00:00	notiz		2
+--- datei daten/einstellungen.ini
+[fenster]
+breite=1180
+hoehe=717
+[schreiben]
+ziel=500
+[datei]
+zuletzt={fall}/brief.md
+[projekt]
+szene=szenen/Eins.md
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-start
+--- inhalt daten/einstellungen.ini
+startseite=nein
+--- erwartet
+Start: Startseite - | Rauchzeichen /  | Leisten FALSE FALSE FALSE | Menue FALSE FALSE FALSE TRUE
+  WEITERSCHREIBEN | Brief an Oma | ~ | 15 Wörter | FALSE 0.00 | Weiterschreiben TRUE
+  » Liebe Oma,
+  Regal TRUE TRUE 3 von 4
+    Nebel über dem Tal | Elanda Asche | 10 Wörter | Zwei | 19 | TRUE | TRUE
+    Verschollen | Rauk | 300 Wörter |  | 0 | FALSE | FALSE
+    notiz |  | 2 Wörter |  | 0 | FALSE | TRUE
+  TRUE TRUE TRUE
+Weiter: - Blatt | brief.md / Brief an Oma | Leisten TRUE TRUE TRUE | Menue TRUE FALSE TRUE TRUE
+  Marke 50 FALSE
+Wieder: Startseite - | Rauchzeichen /  | Leisten FALSE FALSE FALSE | Menue FALSE FALSE FALSE TRUE
+  WEITERSCHREIBEN | Brief an Oma | ~ | 15 Wörter | FALSE 0.00 | Weiterschreiben TRUE
+  » Liebe Oma, danke für den Kuchen. Er war gut.
+Esc: - Blatt | brief.md / Brief an Oma | Leisten TRUE TRUE TRUE | Menue TRUE FALSE TRUE TRUE
+Buch aus dem Regal: - Blatt | Zwei / Nebel über dem Tal · Anfang | Leisten TRUE TRUE TRUE | Menue TRUE TRUE TRUE TRUE
+  Marke 19 szenen/Zwei.md
+Ueber der Uebersicht: Startseite - | Rauchzeichen /  | Leisten FALSE FALSE FALSE | Menue FALSE FALSE FALSE TRUE
+  WEITERSCHREIBEN | Nebel über dem Tal | Anfang · Zwei | 10 von 20 Wörtern | TRUE 0.50 | Weiterschreiben TRUE
+  » Der Nebel hob sich.
+  Regal TRUE TRUE 3 von 4
+    Brief an Oma |  | 15 Wörter |  | 5 | FALSE | TRUE
+    Verschollen | Rauk | 300 Wörter |  | 0 | FALSE | FALSE
+    notiz |  | 2 Wörter |  | 0 | FALSE | TRUE
+  Platte: Nebel über dem Tal 19; Brief an Oma 5; Verschollen 0; notiz 0;
+  Regal TRUE TRUE 2 von 3
+    Brief an Oma |  | 15 Wörter |  | 5 | FALSE | TRUE
+    notiz |  | 2 Wörter |  | 0 | FALSE | TRUE
+  Platte: Nebel über dem Tal 19; Brief an Oma 5; notiz 0;
+  Datei bleibt: TRUE
+Zurueck: TRUE TRUE
+Neuer Text: - Blatt | Unbenannt /  | Leisten TRUE TRUE TRUE | Menue TRUE FALSE TRUE TRUE
+  LOSSCHREIBEN | Ein leeres Blatt | Gesichert wird von selbst, einen Namen braucht es erst später |  | FALSE 0.00 | Losschreiben TRUE
+  » Ein Satz genügt.
+Entwurf: Startseite - | Rauchzeichen /  | Leisten FALSE FALSE FALSE | Menue FALSE FALSE FALSE TRUE
+  WEITERSCHREIBEN | Es war einmal ein Drache, der nur Rauch | Entwurf, noch ohne Datei | 9 Wörter | FALSE 0.00 | Weiterschreiben TRUE
+  » Es war einmal
+  Regal TRUE TRUE 3 von 3
+    Nebel über dem Tal | Elanda Asche | 10 Wörter | Zwei | 3 | TRUE | TRUE
+    Brief an Oma |  | 15 Wörter |  | 5 | FALSE | TRUE
+    notiz |  | 2 Wörter |  | 0 | FALSE | TRUE
+  Schalter: FALSE
+Ende.
+
+=== wer den schalter umlegt, bekommt gleich sein blatt
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei kapitel.md
+Kapitel eins
+--- datei daten/einstellungen.ini
+[ansicht]
+startseite=nein
+[datei]
+zuletzt={fall}/kapitel.md
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+--- argumente
+--probe-start
+--- enthaelt
+Start: - Blatt | kapitel.md /  | Leisten TRUE TRUE TRUE | Menue TRUE FALSE TRUE TRUE
+Aus dem Menue: Startseite - | Rauchzeichen /  | Leisten FALSE FALSE FALSE | Menue FALSE FALSE FALSE TRUE
+Ende.
 
 === unsinnige einstellungen werden zurechtgerueckt
 IMPORT "rz.dh"

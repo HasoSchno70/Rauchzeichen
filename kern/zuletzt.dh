@@ -1,0 +1,166 @@
+' Rauchzeichen -- was zuletzt offen war, fuer die Startseite
+'
+' Eine Datei "zuletzt.txt" im Datenordner, je Zeile ein Buch oder ein Text,
+' das neueste zuerst, die Angaben durch Tabulatoren getrennt:
+'
+'   Datei  wann  Titel  Autor  Woerter  Ziel  Stelle  Szene  Datei der Szene
+'
+' Was darin fehlt, ist leer; eine Zeile ohne Datei zaehlt nicht. Ohne
+' Oberflaeche; braucht text, markdown, karten (ohneNotizen$) und zeitangabe.
+
+CONST LETZTE_MAX = 24
+CONST SCHLUSS_LAENGE = 220
+
+CLASS Letztes
+    DIM datei AS STRING             ' ein Text oder die projekt.rauch eines Buchs
+    DIM wann AS STRING              ' "2026-12-12 18:30:05"
+    DIM titel AS STRING
+    DIM autor AS STRING
+    DIM anzahl AS INTEGER           ' Woerter
+    DIM ziel AS INTEGER             ' und wie viele es werden sollen, 0 = kein Ziel
+    DIM stelle AS INTEGER           ' die Schreibmarke im Text (der Szene)
+    DIM szene AS STRING             ' nur Buch: die offene Szene ...
+    DIM ort AS STRING               ' ... und ihre Datei, "szenen/Der Nebel.md"
+    SUB Init(d AS STRING)
+        datei = REPLACE$(d, "\", "/")
+    END SUB
+END CLASS
+
+FUNCTION istBuch(l AS Letztes) AS BOOLEAN
+    RETURN LOWER$(RIGHT$(l.datei, 6)) = ".rauch"
+END FUNCTION
+
+' Dieselbe Datei? Gross und klein zaehlt nicht: lieber zwei Namen
+' zusammengelegt als ein Buch zweimal im Regal.
+FUNCTION letzteStelle(liste AS ARRAY OF Letztes, datei AS STRING) AS INTEGER
+    DIM d AS STRING = LOWER$(REPLACE$(datei, "\", "/"))
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(liste) - 1
+        IF LOWER$(liste[i].datei) = d THEN RETURN i
+    NEXT
+    RETURN -1
+END FUNCTION
+
+' Nach vorn damit; was es schon gab, weicht
+SUB letztesMerken(liste AS ARRAY OF Letztes, l AS Letztes)
+    letztesVergessen(liste, l.datei)
+    ARRAY_INSERT(liste, 0, l)
+    WHILE LEN(liste) > LETZTE_MAX
+        ARRAY_REMOVE_AT(liste, LEN(liste) - 1)
+    WEND
+END SUB
+
+SUB letztesVergessen(liste AS ARRAY OF Letztes, datei AS STRING)
+    DIM i AS INTEGER = letzteStelle(liste, datei)
+    IF i >= 0 THEN ARRAY_REMOVE_AT(liste, i)
+END SUB
+
+FUNCTION letztesFeld$(s AS STRING) AS STRING
+    RETURN TRIM$(REGEX_REPLACE(s, "\s+", " "))
+END FUNCTION
+
+FUNCTION letzteText$(liste AS ARRAY OF Letztes) AS STRING
+    DIM aus AS STRING = ""
+    DIM l AS Letztes
+    FOR EACH l IN liste
+        aus = aus + JOIN$([l.datei, l.wann, letztesFeld$(l.titel), letztesFeld$(l.autor), STR$(l.anzahl), STR$(l.ziel), STR$(l.stelle), letztesFeld$(l.szene), l.ort], CHR$(9)) + LF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION letzteAusText(text AS STRING) AS ARRAY OF Letztes
+    DIM aus AS ARRAY OF Letztes
+    DIM zeile AS STRING
+    FOR EACH zeile IN SPLIT$(text, LF)
+        DIM f AS ARRAY OF STRING = SPLIT$(ohneCr$(zeile), CHR$(9))
+        WHILE LEN(f) < 9
+            ARRAY_PUSH(f, "")
+        WEND
+        IF TRIM$(f[0]) <> "" AND letzteStelle(aus, f[0]) < 0 AND LEN(aus) < LETZTE_MAX THEN
+            DIM l AS Letztes = NEW Letztes(f[0])
+            l.wann = f[1]
+            l.titel = IIF(f[2] = "", BASENAME(l.datei), f[2])
+            l.autor = f[3]
+            l.anzahl = INT(VAL(f[4]))
+            l.ziel = INT(VAL(f[5]))
+            l.stelle = MAX(0, INT(VAL(f[6])))
+            l.szene = f[7]
+            l.ort = f[8]
+            ARRAY_PUSH(aus, l)
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Eine Liste, die sich nicht lesen laesst, ist leer: sie waechst wieder nach
+FUNCTION letzteLaden(datei AS STRING) AS ARRAY OF Letztes
+    DIM aus AS ARRAY OF Letztes
+    IF NOT FILE_EXISTS(datei) THEN RETURN aus
+    TRY
+        aus = letzteAusText(READALL(datei))
+    CATCH e
+        PRINT "Zuletzt geöffnete nicht lesbar: "; e
+    END TRY
+    RETURN aus
+END FUNCTION
+
+' Wo man aufgehoert hat: die letzten Worte des Textes, ohne Notizen und Zeichen
+FUNCTION textSchluss$(text AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(ohneNotizen$(text), LF)
+    DIM i AS INTEGER
+    FOR i = LEN(zeilen) - 1 TO 0 STEP -1
+        DIM zeile AS STRING = ohneCr$(zeilen[i])
+        DIM art AS STRING = zeilenArt$(zeile)
+        IF art <> "szene" AND LEFT$(art, 1) <> "h" THEN
+            DIM rest AS STRING = letztesFeld$(REPLACE$(MID$(zeile, praefixLaenge(zeile)), "*", ""))
+            IF rest <> "" THEN aus = rest + IIF(aus = "", "", " " + aus)
+            IF LEN(aus) > SCHLUSS_LAENGE THEN EXIT FOR
+        END IF
+    NEXT
+    IF LEN(aus) <= SCHLUSS_LAENGE THEN RETURN aus
+    ' nicht mitten im Wort
+    aus = RIGHT$(aus, SCHLUSS_LAENGE)
+    DIM luecke AS INTEGER = INSTR(aus, " ")
+    RETURN "… " + MID$(aus, luecke + 1)
+END FUNCTION
+
+' Die Farbe des Einbands, 0 bis `farben`-1: ein Titel behaelt seine
+FUNCTION einbandFarbe(titel AS STRING, farben AS INTEGER) AS INTEGER
+    DIM summe AS INTEGER = 0
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(titel) - 1
+        summe = (summe * 31 + ASC(MID$(titel, i, 1))) MOD 100003
+    NEXT
+    RETURN summe MOD farben
+END FUNCTION
+
+' "Guten Morgen" nach der Uhrzeit "07:30"
+FUNCTION gruss$(uhr AS STRING) AS STRING
+    DIM h AS INTEGER = INT(VAL(LEFT$(uhr, 2)))
+    IF h < 5 THEN RETURN "Noch wach?"
+    IF h < 11 THEN RETURN "Guten Morgen"
+    IF h < 18 THEN RETURN "Guten Tag"
+    RETURN "Guten Abend"
+END FUNCTION
+
+' "Samstag, 12. Dezember" zu "2026-12-12"
+FUNCTION langerTag$(datum AS STRING) AS STRING
+    DIM m AS INTEGER = INT(VAL(MID$(datum, 5, 2)))
+    DIM t AS INTEGER = INT(VAL(MID$(datum, 8, 2)))
+    RETURN ZEIT_WOCHE[(tagNummer(INT(VAL(LEFT$(datum, 4))), m, t) + 3) MOD 7] + ", " + STR$(t) + ". " + ZEIT_MONATE[m - 1]
+END FUNCTION
+
+' Wie gross der Titel auf dem Einband steht: so, dass sein laengstes Wort in
+' eine Zeile passt; bei "lang" darf es umbrechen
+FUNCTION einbandGroesse$(titel AS STRING) AS STRING
+    DIM laengstes AS INTEGER = 0
+    DIM w AS STRING
+    FOR EACH w IN REGEX_SPLIT(titel, "\s+|-")
+        laengstes = MAX(laengstes, LEN(w))
+    NEXT
+    IF laengstes <= 10 THEN RETURN "gross"
+    IF laengstes <= 13 THEN RETURN "mittel"
+    IF laengstes <= 16 THEN RETURN "klein"
+    RETURN "lang"
+END FUNCTION

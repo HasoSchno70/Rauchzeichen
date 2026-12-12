@@ -45,7 +45,7 @@ SUB naviZeigen()
     GTK_SET_PROPERTY(titelHuelle, "visible", projektOffen)
     DIM w AS GTKWIDGET
     FOR EACH w IN nurImProjekt
-        GTK_SET_PROPERTY(w, "sensitive", projektOffen)
+        GTK_SET_PROPERTY(w, "sensitive", projektOffen AND NOT startAn)
     NEXT
 END SUB
 
@@ -161,6 +161,7 @@ FUNCTION szeneOeffnen(e AS Eintrag) AS BOOLEAN
 END FUNCTION
 
 SUB projektUebernehmen(p AS Projekt, szene AS INTEGER)
+    startSetzen(FALSE)                   ' solange noch das Vorige gilt
     zielleisteSetzen(FALSE)
     karteZu()                            ' die Karte eines vorigen Projekts
     rechercheSchliessen()
@@ -194,9 +195,14 @@ FUNCTION projektOeffnen(datei AS STRING) AS BOOLEAN
         RETURN FALSE
     END TRY
     ' dieselbe Szene wie beim letzten Mal, sonst die erste
-    DIM i AS INTEGER = szeneMitDatei(p, einstText$("projekt.szene", ""))
+    DIM k AS INTEGER = letzteStelle(letzte, projektDatei$(p))
+    DIM ort AS STRING = einstText$("projekt.szene", "")
+    IF k >= 0 THEN ort = letzte[k].ort
+    DIM i AS INTEGER = szeneMitDatei(p, ort)
     IF i < 0 THEN i = nachbarSzene(p, -1, TRUE)
     projektUebernehmen(p, i)
+    markeHolen()
+    letztesFesthalten()
     melden("Projekt geöffnet " + uhrzeit$())
     RETURN TRUE
 END FUNCTION
@@ -250,6 +256,7 @@ FUNCTION projektNeu(ordner AS STRING, ausText AS BOOLEAN) AS BOOLEAN
     ' der unbenannte Text steht jetzt im Projekt
     IF ausText AND pfad = "" THEN entwurfWeg()
     projektUebernehmen(p, nachbarSzene(p, -1, TRUE))
+    letztesFesthalten()
     melden("Projekt angelegt: " + tausender$(szenenAnzahl(p)) + IIF(szenenAnzahl(p) = 1, " Szene", " Szenen"))
     RETURN TRUE
 END FUNCTION

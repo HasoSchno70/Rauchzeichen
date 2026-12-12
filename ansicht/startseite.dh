@@ -1,0 +1,350 @@
+' Rauchzeichen -- die Startseite: womit es weitergeht, etwas Neues, und das
+' Regal mit dem, was zuletzt offen war.
+'
+' Sie liegt ueber dem, was geladen ist. Beim Start geht also alles wie ohne
+' sie -- der Entwurf oder der letzte Text steht schon auf dem Blatt --, und
+' "Weiterschreiben" deckt ihn nur auf. Was am Text arbeitet, ruht solange.
+
+CONST START_SCHMAL = 660            ' so breit ist die Mitte mindestens ...
+CONST START_WEIT = 1180             ' ... und hoechstens
+CONST EINBAND_BREIT = 148
+CONST EINBAND_HOCH = 208
+CONST REGAL_LUECKE = 24
+CONST EINBAND_FARBEN = 8            ' dieselben wie die Handlungsstraenge
+
+' Das Symbol des Programms (installer/symbol.svg), kraeftiger auf dunklem Grund
+CONST START_SYMBOL = "<svg xmlns='http://www.w3.org/2000/svg' width='256' height='256' viewBox='0 0 256 256'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#cf6f31'/><stop offset='1' stop-color='#963f16'/></linearGradient></defs><rect x='8' y='8' width='240' height='240' rx='54' fill='url(#g)'/><path d='M128 124 C94 106 92 82 122 66 C146 53 148 42 132 26 C176 38 186 70 150 90 C128 102 124 110 128 124 Z' fill='#fffdf6'/><path d='M128 130 C150 156 163 176 163 196 L152 226 L104 226 L93 196 C93 176 106 156 128 130 Z' fill='#f4ecd9'/><path d='M128 138 L128 184' stroke='#963f16' stroke-width='7' stroke-linecap='round'/><circle cx='128' cy='190' r='10' fill='#963f16'/></svg>"
+
+SUB startSetzen(an AS BOOLEAN)
+    IF an = startAn THEN RETURN
+    IF an THEN
+        textHolen()
+        IF fokus THEN fokusSetzen(FALSE)
+        IF suchOffen THEN sucheSchliessen()
+        zielleisteSetzen(FALSE)
+        IF titelOffen THEN titelFeldZu()
+        letztesFesthalten()
+    END IF
+    startAn = an
+    ansichtAnwenden()
+    verlaufKnoepfe()
+    titelAktualisieren()
+    kapitelZeigen()
+    IF startAn THEN
+        startZeigen()
+        GTK_SET_PROPERTY(startWeiter, "has-focus", TRUE)      ' Enter genuegt
+    ELSE
+        arbeitsfeldFokus()
+        startRollen = TRUE
+    END IF
+END SUB
+
+' Auf dem eben aufgedeckten Blatt stehen die Zeilen erst nach einem Takt fest
+SUB startNachrollen()
+    IF NOT startRollen OR startAn THEN RETURN
+    startRollen = FALSE
+    IF NOT ueberAn THEN GTK_TEXT_SCROLL_TO(blatt, GTK_TEXT_GET_CURSOR(blatt), 0.45)
+END SUB
+
+SUB startAnsicht()
+    GTK_SET_PROPERTY(startFeld, "visible", startAn)
+    GTK_SET_PROPERTY(mitte, "visible", NOT startAn)
+    DIM w AS GTKWIDGET
+    FOR EACH w IN [kNavi, kSpeichern, verlauf, kSuche]
+        GTK_SET_PROPERTY(w, "visible", NOT startAn)
+    NEXT
+    FOR EACH w IN nurAmDokument
+        GTK_SET_PROPERTY(w, "sensitive", NOT startAn)
+    NEXT
+END SUB
+
+' --- Merken, was offen ist ----------------------------------------------------
+
+' Nach vorn in der Liste mit dem, was auf dem Blatt steht. Ein unbenannter
+' Text hat keine Datei: er ist der Entwurf und kommt von selbst wieder.
+SUB letztesFesthalten()
+    IF zuletzt$() = "" OR NOT FILE_EXISTS(zuletzt$()) THEN RETURN
+    letztesMerken(letzte, letztesJetzt())
+    TRY
+        sicherSchreiben(letzteDatei, letzteText$(letzte))
+    CATCH e
+        PRINT "Zuletzt geöffnete nicht gesichert: "; e
+    END TRY
+END SUB
+
+FUNCTION letztesJetzt() AS Letztes
+    DIM l AS Letztes = NEW Letztes(zuletzt$())
+    l.wann = DATE$() + " " + TIME$()
+    l.stelle = GTK_TEXT_GET_CURSOR(blatt)
+    IF projektOffen THEN
+        l.titel = buch.titel
+        l.autor = buch.autor
+        l.anzahl = projektWoerter(buch)
+        l.ziel = buch.ziel
+        l.szene = offenEintrag.titel
+        l.ort = offenEintrag.datei
+    ELSE
+        l.titel = textTitel$()
+        ' auch die Ueberschrift eines Briefs, die fuer ein Buch ein Kapitel waere
+        IF LEN(kapitel) > 0 THEN
+            IF TRIM$(ohneNotizen$(LEFT$(letzterText, kapitel[0].stelle))) = "" THEN l.titel = kapitel[0].titel
+        END IF
+        l.anzahl = woerter(letzterText)
+    END IF
+    RETURN l
+END FUNCTION
+
+' Nach dem Oeffnen: die Schreibmarke dorthin, wo sie zuletzt stand
+SUB markeHolen()
+    DIM i AS INTEGER = letzteStelle(letzte, zuletzt$())
+    IF i < 0 THEN RETURN
+    IF projektOffen THEN
+        IF letzte[i].ort <> offenEintrag.datei THEN RETURN
+    END IF
+    IF letzte[i].stelle = 0 OR letzte[i].stelle > LEN(letzterText) THEN RETURN
+    GTK_TEXT_SET_CURSOR(blatt, letzte[i].stelle)
+    startRollen = TRUE
+END SUB
+
+' --- Zeigen -------------------------------------------------------------------
+
+SUB startZeigen()
+    startSymbolBereit()
+    GTK_SET_TEXT(startGruss, gruss$(TIME$()))
+    GTK_SET_TEXT(startTag, startTag$())
+    GTK_SET_CHECKED(startImmer, startBeiStart)
+    startWeiterZeigen()
+    startRegal = []
+    DIM l AS Letztes
+    FOR EACH l IN letzte
+        ' was offen ist, liegt schon gross darueber
+        IF LOWER$(l.datei) <> LOWER$(REPLACE$(zuletzt$(), "\", "/")) THEN ARRAY_PUSH(startRegal, l)
+    NEXT
+    startBreite = 0
+    startAnpassen()
+END SUB
+
+' "Samstag, 12. Dezember · 312 von 500 heute"
+FUNCTION startTag$() AS STRING
+    tagPruefen(schreibtag, heute$())
+    DIM t AS STRING = langerTag$(heute$())
+    IF schreibtag.ziel > 0 THEN RETURN t + " · " + tausender$(schreibtag.woerter) + " von " + tausender$(schreibtag.ziel) + " Wörtern heute"
+    IF schreibtag.woerter > 0 THEN RETURN t + " · " + tausender$(schreibtag.woerter) + IIF(schreibtag.woerter = 1, " Wort", " Wörter") + " heute"
+    RETURN t
+END FUNCTION
+
+SUB startWeiterZeigen()
+    GTK_FREE(startBuch)
+    DIM l AS Letztes = letztesJetzt()
+    DIM leer AS BOOLEAN = NOT projektOffen AND pfad = "" AND TRIM$(letzterText) = ""
+    IF NOT projektOffen AND pfad = "" THEN
+        IF leer THEN l.titel = ""
+    END IF
+    startBuch = einband(l, 0)
+    GTK_ADD(startBuchPlatz, startBuch)
+    GTK_SHOW(startBuch)
+    GTK_SET_TEXT(startWas, IIF(leer, "LOSSCHREIBEN", "WEITERSCHREIBEN"))
+    GTK_SET_TEXT(startTitel, IIF(leer, "Ein leeres Blatt", l.titel))
+    DIM wo AS STRING = "Entwurf, noch ohne Datei"
+    IF leer THEN wo = "Gesichert wird von selbst, einen Namen braucht es erst später"
+    IF pfad <> "" THEN wo = PATH_DIR(l.datei)
+    IF projektOffen THEN
+        DIM k AS STRING = ueberschriftVon$(buch, stelleVon(offenEintrag))
+        wo = IIF(k = "", "", k + " · ") + offenEintrag.titel
+    END IF
+    GTK_SET_TEXT(startWo, wo)
+    ' die letzten Worte vor der Schreibmarke: dort geht es weiter
+    DIM schluss AS STRING = textSchluss$(LEFT$(letzterText, l.stelle))
+    IF schluss = "" THEN schluss = textAnfang$(letzterText)
+    GTK_SET_TEXT(startSchluss, IIF(schluss = "", IIF(leer, "Ein Satz genügt.", "Noch leer."), schluss))
+    GTK_SET_TEXT(startZahl, IIF(leer, "", startWoerter$(l)))
+    GTK_SET_PROPERTY(startBalken, "visible", l.ziel > 0)
+    GTK_SET_VALUE(startBalken, zielAnteil(l.anzahl, l.ziel))
+    GTK_SET_TEXT(startLos, IIF(leer, "Losschreiben", "Weiterschreiben"))
+END SUB
+
+FUNCTION startWoerter$(l AS Letztes) AS STRING
+    IF l.ziel > 0 THEN RETURN tausender$(l.anzahl) + " von " + tausender$(l.ziel) + " Wörtern"
+    RETURN startWoerterKurz$(l)
+END FUNCTION
+
+' Ein Buch: Einband mit Ruecken, Titel und Autor -- oder sein Titelbild. Ein
+' Text: ein Blatt Papier. `nr` > 0 ist der Platz im Regal, 0 die grosse Karte.
+FUNCTION einband(l AS Letztes, nr AS INTEGER) AS GTKWIDGET
+    DIM b AS GTKWIDGET = GTK_BOX(TRUE, 6)
+    GTK_ADD_CLASS(b, "einband")
+    GTK_SET_PROPERTY(b, "width-request", EINBAND_BREIT)
+    GTK_SET_PROPERTY(b, "height-request", EINBAND_HOCH)
+    IF istBuch(l) THEN
+        GTK_ADD_CLASS(b, "buch")
+        GTK_ADD_CLASS(b, "sf" + STR$(einbandFarbe(l.titel, EINBAND_FARBEN)))
+        DIM bild AS STRING = einbandBild$(l)
+        IF bild <> "" THEN
+            GTK_ADD_CLASS(b, "eb" + STR$(nr))
+            GTK_CSS(".einband.buch.eb" + STR$(nr) + " { background-image: url(" + q$(dateiAdresse$(bild)) + "); background-size: cover; background-position: center; }", "einband" + STR$(nr))
+            GTK_ADD(b, GTK_LABEL(""), expand: TRUE)      ' Titel und Autor stehen im Bild
+            RETURN b
+        END IF
+    ELSE
+        GTK_ADD_CLASS(b, "heft")
+    END IF
+    DIM t AS GTKWIDGET = GTK_LABEL(l.titel)
+    GTK_ADD_CLASS(t, "einbandtitel")
+    GTK_ADD_CLASS(t, einbandGroesse$(l.titel))
+    GTK_SET_PROPERTY(t, "wrap", TRUE)
+    GTK_SET_PROPERTY(t, "wrap-mode", IIF(einbandGroesse$(l.titel) = "lang", "word-char", "word"))
+    GTK_SET_PROPERTY(t, "lines", 5)
+    GTK_SET_PROPERTY(t, "ellipsize", "end")
+    GTK_SET_PROPERTY(t, "max-width-chars", 1)
+    GTK_SET_PROPERTY(t, "justify", "center")
+    GTK_ADD(b, t)
+    GTK_ADD(b, GTK_LABEL(""), expand: TRUE)
+    DIM a AS GTKWIDGET = GTK_LABEL(l.autor)
+    GTK_ADD_CLASS(a, "einbandautor")
+    GTK_SET_PROPERTY(a, "ellipsize", "end")
+    GTK_SET_PROPERTY(a, "max-width-chars", 1)
+    GTK_ADD(b, a)
+    RETURN b
+END FUNCTION
+
+' Das Titelbild eines Buchs, verkleinert; "" = keins
+FUNCTION einbandBild$(l AS Letztes) AS STRING
+    DIM name AS STRING = titelbild$(NEW Projekt(PATH_DIR(l.datei), ""))
+    IF name = "" THEN RETURN ""
+    DIM datei AS STRING = PATH_DIR(l.datei) + "/" + name
+    ' ein anderes Bild ist fast immer verschieden gross
+    DIM kennung AS STRING = datei + "|" + STR$(FILE_SIZE(datei))
+    IF MAP_HAS(startBilder, kennung) THEN RETURN MAPGETOR(startBilder, kennung, "")
+    DIM klein AS STRING = vorschauOrdner$() + "/einband-" + STR$(einbandFarbe(kennung, 99991)) + ".png"
+    TRY
+        IF NOT FILE_EXISTS(klein) THEN
+            IF NOT DIR_EXISTS(vorschauOrdner$()) THEN DIR_CREATE(vorschauOrdner$())
+            DIM b AS IMAGE = LOADIMAGE(datei)
+            DIM k AS IMAGE = IMAGE_SCALE(b, 2 * EINBAND_BREIT, MAX(1, IMAGE_HEIGHT(b) * 2 * EINBAND_BREIT \ IMAGE_WIDTH(b)))
+            IMAGE_SAVE(k, klein, TRUE)
+            IMAGE_FREE(k)
+            IMAGE_FREE(b)
+        END IF
+    CATCH e
+        klein = ""                       ' dann eben ein gewoehnlicher Einband
+    END TRY
+    MAPPUT(startBilder, kennung, klein)
+    RETURN klein
+END FUNCTION
+
+' Mit dem Fenster waechst die Mitte; neu gebaut wird nur bei anderer Breite
+SUB startAnpassen()
+    IF NOT startAn THEN RETURN
+    DIM b AS INTEGER = GTK_GET_WIDTH(kopf)
+    IF b <= 1 THEN RETURN
+    b = CLAMP(b - 110, START_SCHMAL, START_WEIT)
+    IF b = startBreite THEN RETURN
+    startBreite = b
+    GTK_SET_PROPERTY(startMitte, "width-request", b)
+    GTK_SET_PROPERTY(startBandReihe, "width-request", b)
+    DIM je AS INTEGER = (b + REGAL_LUECKE) \ (EINBAND_BREIT + REGAL_LUECKE)
+    startJe = je
+    startRegalBauen()
+END SUB
+
+SUB startRegalBauen()
+    GTK_FREE(startRaster)
+    startRaster = GTK_GRID()
+    GTK_SET_PROPERTY(startRaster, "column-spacing", REGAL_LUECKE)
+    GTK_SET_PROPERTY(startRaster, "row-spacing", REGAL_LUECKE)
+    GTK_SET_PROPERTY(startRaster, "halign", "start")
+    GTK_ADD(startRegalHuelle, startRaster)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(startRegal) - 1
+        GTK_ATTACH(startRaster, regalPlatz(startRegal[i], i), i MOD startJe, i \ startJe)
+    NEXT
+    GTK_SHOW(startRaster)
+    GTK_SET_PROPERTY(startRegalTitel, "visible", LEN(startRegal) > 0)
+END SUB
+
+' Ein Platz im Regal: das Buch, darunter Umfang und wann -- und ein Kreuz
+FUNCTION regalPlatz(l AS Letztes, i AS INTEGER) AS GTKWIDGET
+    DIM da AS BOOLEAN = FILE_EXISTS(l.datei)
+    DIM p AS GTKWIDGET = GTK_BOX(TRUE, 6)
+    DIM k AS GTKWIDGET = GTK_BUTTON("")
+    GTK_ADD_CLASS(k, "regalbuch")
+    IF NOT da THEN GTK_ADD_CLASS(k, "fehlt")
+    GTK_ADD(k, einband(l, i + 1))
+    GTK_SET_PROPERTY(k, "tooltip-text", l.titel + IIF(l.autor = "", "", LF + l.autor) + IIF(l.szene = "", "", LF + "zuletzt: " + l.szene) + LF + LF + l.datei)
+    GTK_CONNECT(k, "clicked", "start_auf:" + STR$(i))
+    GTK_ADD(p, k)
+    DIM r AS GTKWIDGET = GTK_BOX(FALSE, 2)
+    DIM s AS GTKWIDGET = GTK_BOX(TRUE, 0)
+    GTK_SET_TEXT(startZeile("regalzahl", s), startWoerterKurz$(l))
+    GTK_SET_TEXT(startZeile("regalwann", s), IIF(da, fassungWann$(l.wann, heute$()), "nicht gefunden"))
+    GTK_ADD(r, s, expand: TRUE)
+    DIM x AS GTKWIDGET = knopf("window-close-symbolic", "Aus dem Regal nehmen – die Datei bleibt", "start_weg:" + STR$(i))
+    GTK_ADD_CLASS(x, "regalweg")
+    GTK_SET_PROPERTY(x, "valign", "center")
+    GTK_ADD(r, x)
+    GTK_ADD(p, r)
+    RETURN p
+END FUNCTION
+
+FUNCTION startWoerterKurz$(l AS Letztes) AS STRING
+    RETURN tausender$(l.anzahl) + IIF(l.anzahl = 1, " Wort", " Wörter")
+END FUNCTION
+
+' Das Symbol des Programms als Datei, damit GTK es zeichnen kann
+SUB startSymbolBereit()
+    DIM datei AS STRING = vorschauOrdner$() + "/symbol.svg"
+    IF startSymbolDa THEN RETURN
+    startSymbolDa = TRUE
+    TRY
+        IF NOT DIR_EXISTS(vorschauOrdner$()) THEN DIR_CREATE(vorschauOrdner$())
+        sicherSchreiben(datei, START_SYMBOL)
+        GTK_CSS(".startsymbol { background-image: url(" + q$(dateiAdresse$(datei)) + "); }", "startsymbol")
+    CATCH e
+        GTK_SET_PROPERTY(startSymbol, "visible", FALSE)
+    END TRY
+END SUB
+
+' --- Befehle --------------------------------------------------------------------
+
+SUB startOeffnen(i AS INTEGER)
+    IF i < 0 OR i >= LEN(startRegal) THEN RETURN
+    DIM l AS Letztes = startRegal[i]
+    IF NOT FILE_EXISTS(l.datei) THEN
+        IF GTK_MESSAGE$(fenster, "„" + l.titel + "“ liegt nicht mehr dort:" + LF + l.datei + LF + LF + "Aus dem Regal nehmen?", "question") = "yes" THEN startWeg(i)
+        RETURN
+    END IF
+    IF dokumentVerlassen() THEN ladenAus(l.datei)
+END SUB
+
+SUB startWeg(i AS INTEGER)
+    IF i < 0 OR i >= LEN(startRegal) THEN RETURN
+    letztesVergessen(letzte, startRegal[i].datei)
+    ARRAY_REMOVE_AT(startRegal, i)
+    TRY
+        sicherSchreiben(letzteDatei, letzteText$(letzte))
+    CATCH e
+        PRINT "Zuletzt geöffnete nicht gesichert: "; e
+    END TRY
+    startRegalBauen()
+END SUB
+
+FUNCTION startBefehl(tag AS STRING) AS BOOLEAN
+    IF LEFT$(tag, 10) = "start_auf:" THEN
+        startOeffnen(INT(VAL(MID$(tag, 10))))
+        RETURN TRUE
+    ELSEIF LEFT$(tag, 10) = "start_weg:" THEN
+        startWeg(INT(VAL(MID$(tag, 10))))
+        RETURN TRUE
+    END IF
+    SELECT CASE tag
+        CASE "startseite"
+            startSetzen(NOT startAn)
+        CASE "start_weiter"
+            startSetzen(FALSE)
+        CASE "start_immer"
+            startBeiStart = GTK_GET_CHECKED(startImmer)
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    RETURN TRUE
+END FUNCTION

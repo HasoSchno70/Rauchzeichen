@@ -25,7 +25,28 @@ ihren Farben, ebenso der Stand jeder Szene.
 hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text.
 
-## Stand: Stufe 13 – Fassungen einer Szene
+## Stand: Stufe 14 – Startseite
+
+![Die Startseite](screenshot-start.png)
+
+**Startseite** (beim Start, mit `Alt+Pos1` oder dem Haus oben links). Sie
+liegt über dem, was zuletzt offen war – auch über einem Entwurf, der noch
+keinen Namen hat.
+
+- **Weiterschreiben:** `Enter`, `Esc` oder ein Klick auf die große Karte. Die
+  Schreibmarke steht dort, wo sie zuletzt stand, und die letzten Worte davor
+  sind schon auf der Karte zu lesen.
+- **Im Regal** stehen die anderen Bücher und Texte, das jüngste vorn: ein Buch
+  mit farbigem Einband oder mit seinem Titelbild, ein Text als Blatt. Jedes
+  Buch öffnet sich bei der Szene, an der man aufgehört hat. Das Kreuz nimmt
+  etwas aus dem Regal, die Datei bleibt. Was nicht mehr an seinem Platz liegt,
+  ist blass.
+- **Neues Buch, Neuer Text, Öffnen** stehen rechts.
+- Wer lieber gleich auf dem Blatt anfängt, nimmt unten den Haken bei *Beim
+  Start zeigen* weg. Wer eine Datei oder ein Buch direkt öffnet, sieht sie
+  ohnehin nicht.
+
+Aus Stufe 13 – Fassungen einer Szene:
 
 ![Eine Fassung im Vergleich](screenshot-fassungen.png)
 
@@ -356,13 +377,14 @@ Aus Stufe 1:
   **Entwurf** im Datenordner gesichert und ist beim nächsten Start wieder da.
 - **Buchschrift**, **Schrift ohne Serifen** oder **Schreibmaschine**, Größe
   mit `Strg+Plus`/`Strg+Minus`; die Seite in der Mitte ist abschaltbar.
-- Ohne Datei startet es mit dem Entwurf oder der zuletzt offenen Datei.
+- Ohne Datei startet es mit dem Entwurf oder der zuletzt offenen Datei, davor
+  liegt die Startseite.
 
 ## Starten
 
 ```
 dhrt paket hole                 # einmal: das Modul gtk nach pakete/
-dhrt run main.dh                # Entwurf, letzte Datei oder leeres Blatt
+dhrt run main.dh                # die Startseite: Entwurf, letzte Datei oder leeres Blatt
 dhrt run main.dh -- text.md     # eine Datei öffnen (gibt es sie nicht: neu anlegen)
 dhrt run main.dh -- Mein-Buch   # ein Projekt: sein Ordner oder projekt.rauch darin
 ```
@@ -424,6 +446,7 @@ je Szene und das Schreibziel, `stil.dhtest` die Stilprüfung,
 ordnen, `zeitstrahl.dhtest` Handlungsstränge, Reihen, Linien und das Ziehen,
 `fassungen.dhtest` das Festhalten, Benennen und Entfernen von Fassungen,
 `vergleich.dhtest` was zwischen zwei Texten weg und was neu ist,
+`zuletzt.dhtest` die Liste hinter der Startseite und die Einbände,
 `rechtschreibung.dhtest` Wörterbücher und eigene Wörter, `ausgabe.dhtest`
 HTML, EPUB, Silbentrennung und den Satz der Seiten, `projektsuche.dhtest`
 Suchen, Ersetzen und Zurücknehmen über alle Szenen, `buchformate.dhtest`
@@ -431,12 +454,12 @@ Maße und Ränder der Seiten, `installer.dhtest` was der Installer von GTK
 mitnimmt, `farben.dhtest` ob jede Schrift auf ihrem Grund zu lesen ist (bei
 Tag und bei Nacht), die Farben der Kapitel und die Größe des Fensters,
 `recherche.dhtest` die Einträge der Recherche, ihre Verknüpfungen und was
-sich öffnen lässt – alle neunzehn ohne Oberfläche. `programm.dhtest` prüft das ganze Programm mit GTK:
+sich öffnen lässt – alle zwanzig ohne Oberfläche. `programm.dhtest` prüft das ganze Programm mit GTK:
 `--probe` bedient es selbst (tippen, sichern, formatieren, rückgängig,
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
 dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
-`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-recht` mit der Rechtschreibung, `--probe-ausgabe` mit dem Ausgeben, `--probe-suche` mit der Suche im
+`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-ausgabe` mit dem Ausgeben, `--probe-suche` mit der Suche im
 ganzen Projekt, `--probe-bereiche` mit der Leiste links, `--probe-recherche` mit der
 Recherche (geöffnet wird dabei nichts); `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
@@ -481,8 +504,8 @@ das Ziehen und Ablegen (`GTK_DRAG_SOURCE`, `GTK_DROP_TARGET`) und
 12. ~~Recherche: Notizen, Zitate, Links, Bilder und Dokumente~~
 13. ~~Pinnwand: die Szenen als Karten zum Schieben~~
 14. ~~Handlungsstränge und Zeitstrahl~~
-15. ~~Fassungen einer Szene~~ (dieser Stand)
-16. Startseite
+15. ~~Fassungen einer Szene~~
+16. ~~Startseite~~ (dieser Stand)
 17. Englische Oberfläche
 
 ## Lizenz

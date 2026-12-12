@@ -65,7 +65,7 @@ SUB uebersichtAnsicht()
     ' was am Text arbeitet, ruht samt seinem Kuerzel
     DIM w AS GTKWIDGET
     FOR EACH w IN nurAmBlatt
-        GTK_SET_PROPERTY(w, "sensitive", NOT ueberAn)
+        GTK_SET_PROPERTY(w, "sensitive", NOT ueberAn AND NOT startAn)
     NEXT
 END SUB
 

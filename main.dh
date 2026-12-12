@@ -1,6 +1,6 @@
 ' Rauchzeichen -- ein Schreibprogramm in Drachenhauch mit GTK 3
 '
-'   dhrt run main.dh                  das leere Blatt, der Entwurf oder der letzte Text
+'   dhrt run main.dh                  die Startseite: weiter mit dem Entwurf oder dem letzten Text
 '   dhrt run main.dh -- text.md       eine Datei oeffnen
 '   dhrt run main.dh -- buch/projekt.rauch   ein Projekt (auch: der Ordner buch)
 '   dhrt run main.dh -- --probe       bedient sich selbst, schreibt ein Protokoll und endet
@@ -13,6 +13,7 @@
 '   dhrt run main.dh -- --probe-pinnwand    dasselbe fuer die Pinnwand
 '   dhrt run main.dh -- --probe-zeitstrahl  dasselbe fuer Handlungsstraenge und Zeitstrahl
 '   dhrt run main.dh -- --probe-fassungen   dasselbe fuer die Fassungen einer Szene
+'   dhrt run main.dh -- --probe-start       dasselbe fuer die Startseite
 '   dhrt run main.dh -- --probe-recht     dasselbe fuer die Rechtschreibung
 '   dhrt run main.dh -- --probe-ausgabe   dasselbe fuer das Ausgeben als Buch
 '   dhrt run main.dh -- --probe-suche     dasselbe fuer die Suche im ganzen Projekt
@@ -34,6 +35,8 @@
 ' Stufe 10: Recherche -- Notizen, Zitate, Links, Bilder, Dokumente, verknuepft.
 ' Stufe 11: Pinnwand -- die Szenen als Karten zum Schieben.
 ' Stufe 12: Handlungsstraenge und Zeitstrahl.
+' Stufe 13: Fassungen einer Szene.
+' Stufe 14: Startseite -- weiterschreiben, das Regal, Neues anfangen.
 '
 ' RAUCHZEICHEN_DATEN    anderer Ordner fuer Einstellungen und Entwurf (Pruefungen)
 ' RAUCHZEICHEN_HINTEN   1 = das Fenster nimmt dem, der gerade tippt, nicht die Tastatur (wie die Proben)
@@ -66,6 +69,7 @@ IMPORT "kern/ausgabe.dh"
 IMPORT "kern/trennung.dh"
 IMPORT "kern/satz.dh"
 IMPORT "kern/ausgeben.dh"
+IMPORT "kern/zuletzt.dh"
 IMPORT "ansicht/stil.dh"
 
 CONST PROGRAMM = "Rauchzeichen"
@@ -93,6 +97,7 @@ DIM probeRecht AS BOOLEAN = FALSE
 DIM probeAusgabe AS BOOLEAN = FALSE
 DIM probeSuche AS BOOLEAN = FALSE
 DIM probeFormat AS BOOLEAN = FALSE
+DIM probeStart AS BOOLEAN = FALSE
 DIM startDatei AS STRING = ""
 DIM ai AS INTEGER
 FOR ai = 0 TO ARGC() - 1
@@ -143,6 +148,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-format" THEN
         probe = TRUE
         probeFormat = TRUE
+    ELSEIF ARG$(ai) = "--probe-start" THEN
+        probe = TRUE
+        probeStart = TRUE
     ELSEIF LEFT$(ARG$(ai), 2) <> "--" THEN
         startDatei = ARGPATH$(ai)
     END IF
@@ -169,6 +177,18 @@ DIM rechts AS STRING = einstText$("ansicht.rechts", "szene")   ' was rechts steh
 IF rechts = "ausgabe" OR rechts = "suche" THEN rechts = ""     ' beides geht erst auf Zuruf auf
 DIM fokus AS BOOLEAN = FALSE
 DIM suchOffen AS BOOLEAN = FALSE
+
+' --- Zustand der Startseite (ansicht/startseite.dh) ---------------------------
+DIM startAn AS BOOLEAN = FALSE      ' sie liegt ueber dem, was geladen ist
+DIM startBeiStart AS BOOLEAN = einstJa("ansicht.startseite", TRUE)
+DIM letzteDatei AS STRING = datenOrdner + "/zuletzt.txt"
+DIM letzte AS ARRAY OF Letztes = letzteLaden(letzteDatei)
+DIM startRegal AS ARRAY OF Letztes  ' was im Regal steht, Platz fuer Platz
+DIM startJe AS INTEGER = 0          ' Buecher nebeneinander
+DIM startBreite AS INTEGER = 0
+DIM startSymbolDa AS BOOLEAN = FALSE
+DIM startRollen AS BOOLEAN = FALSE  ' das Blatt muss noch zur Schreibmarke rollen
+DIM startBilder AS MAP OF STRING    ' je Titelbild seine kleine Fassung, "" = nicht zu lesen
 
 ' --- Zustand des Dokuments ------------------------------------------------
 DIM pfad AS STRING = ""             ' "" = unbenannt
@@ -374,6 +394,10 @@ FUNCTION dokumentName$() AS STRING
 END FUNCTION
 
 SUB titelAktualisieren()
+    IF startAn THEN
+        GTK_SET_TEXT(fenster, PROGRAMM)
+        RETURN
+    END IF
     ' Der Fenstertitel ist zugleich der Titel der Kopfleiste (GTK 3)
     GTK_SET_TEXT(fenster, IIF(geaendert, "• ", "") + dokumentName$())
 END SUB
@@ -460,8 +484,9 @@ SUB ansichtAnwenden()
     GTK_SET_CHECKED(kFokus, fokus)
     GTK_SET_CHECKED(kSuche, suchOffen)
     GTK_SET_PROPERTY(navi, "visible", navigator AND NOT fokus)
-    GTK_SET_PROPERTY(fuss, "visible", NOT fokus)
-    GTK_SET_PROPERTY(schiene, "visible", NOT fokus)
+    GTK_SET_PROPERTY(fuss, "visible", NOT fokus AND NOT startAn)
+    GTK_SET_PROPERTY(schiene, "visible", NOT fokus AND NOT startAn)
+    startAnsicht()
     naviZeigen()
     kartenAnsicht()
     infoAnsicht()
@@ -472,7 +497,7 @@ SUB ansichtAnwenden()
     uebersichtAnsicht()
     ausgabeZeigen()
     zielZeigen()
-    GTK_SET_PROPERTY(zielHuelle, "visible", NOT fokus)
+    GTK_SET_PROPERTY(zielHuelle, "visible", NOT fokus AND NOT startAn)
     tagsFaerben(blatt)
     fassungFaerben()
     karteFaerben()
@@ -619,6 +644,7 @@ SUB kapitelZeigen()
     DIM unter AS STRING = ""
     IF i >= 0 THEN unter = kapitel[i].titel
     IF projektOffen THEN unter = projektUntertitel$()
+    IF startAn THEN unter = ""
     IF GTK_GET_PROPERTY$(kopf, "subtitle") <> unter THEN GTK_SET_PROPERTY(kopf, "subtitle", unter)
 END SUB
 
@@ -848,6 +874,7 @@ FUNCTION speichernNach(ziel AS STRING, automatisch AS BOOLEAN) AS BOOLEAN
     IF pfad = "" THEN entwurfWeg()
     pfad = ziel
     einstSetzen("datei.zuletzt", zuletzt$())
+    IF NOT automatisch THEN letztesFesthalten()
     geaendert = FALSE
     offen = FALSE
     melden(IIF(automatisch, "Automatisch gesichert ", "Gespeichert ") + uhrzeit$())
@@ -893,7 +920,10 @@ FUNCTION ladenAus(p AS STRING) AS BOOLEAN
     projektSchliessen()
     pfad = p
     einstSetzen("datei.zuletzt", pfad)
+    startSetzen(FALSE)
     textSetzen(inhalt)
+    markeHolen()
+    letztesFesthalten()
     melden("Geöffnet " + uhrzeit$())
     RETURN TRUE
 END FUNCTION
@@ -902,6 +932,7 @@ END FUNCTION
 ' automatischem Sichern wird still gesichert, sonst gefragt.
 FUNCTION dokumentVerlassen() AS BOOLEAN
     textHolen()
+    letztesFesthalten()
     IF NOT geaendert THEN RETURN TRUE
     IF pfad <> "" AND autoSichern THEN RETURN speichernNach(pfad, TRUE)
     DIM frage AS STRING
@@ -941,6 +972,7 @@ SUB automatischSichern()
 END SUB
 
 SUB beenden()
+    letztesFesthalten()
     karteSichern()
     rechercheSichern()
     infoSichern()
@@ -962,6 +994,7 @@ SUB beenden()
     einstSetzen("schreiben.ziel", STR$(schreibtag.ziel))
     einstSetzen("ansicht.navibreite", STR$(GTK_GET_PROPERTY_INT(teiler, "position")))
     einstSetzenJa("datei.automatisch", autoSichern)
+    einstSetzenJa("ansicht.startseite", startBeiStart)
     IF NOT fokus THEN
         ' gemessen wird der Inhalt: am Fenster zaehlten Schatten und Kopfleiste
         ' mit, und es ginge jedes Mal groesser auf
@@ -1014,7 +1047,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
         absatzSetzen(MID$(tag, 7))
         RETURN FALSE
     END IF
-    IF projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR ausgabeBefehl(tag) OR psBefehl(tag) THEN RETURN FALSE
+    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR ausgabeBefehl(tag) OR psBefehl(tag) THEN RETURN FALSE
     SELECT CASE tag
         CASE "takt"
             IF textNeu THEN textHolen()
@@ -1028,6 +1061,8 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
             spalteAnpassen()
             ueberSpalten()
             leisteAnpassen()
+            startAnpassen()
+            startNachrollen()
             GTK_TIMEOUT(TAKT_MS, "takt")
         CASE "getippt"
             textNeu = TRUE
@@ -1061,6 +1096,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
         CASE "neu"
             IF dokumentVerlassen() THEN
                 projektSchliessen()
+                startSetzen(FALSE)
                 pfad = ""
                 textSetzen("")
                 melden("Neues Blatt")
@@ -1114,7 +1150,9 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
         CASE "alle"
             ersetzenAlle()
         CASE "esc"
-            IF strangNameLassen() THEN
+            IF startAn THEN
+                startSetzen(FALSE)
+            ELSEIF strangNameLassen() THEN
                 ' im Kopf eines Strangs: dort steht wieder der alte Name
             ELSEIF titelOffen THEN
                 titelFeldZu()
@@ -1184,6 +1222,8 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
                 probeSucheSchritt()
             ELSEIF probeAusgabe THEN
                 probeAusgabeSchritt()
+            ELSEIF probeStart THEN
+                probeStartSchritt()
             ELSEIF probeRecht THEN
                 probeRechtSchritt()
             ELSEIF probeBereiche THEN
@@ -1225,6 +1265,7 @@ IMPORT "ansicht/pinnwand.dh"
 IMPORT "ansicht/zeitstrahl.dh"
 IMPORT "ansicht/ausgabe.dh"
 IMPORT "ansicht/projektsuche.dh"
+IMPORT "ansicht/startseite.dh"
 
 ' --- Start -----------------------------------------------------------------
 IF hinten THEN
@@ -1234,7 +1275,7 @@ END IF
 ' GTK_SHOW zeigt alles auf einmal -- diese draengten dabei ein schmales Fenster
 ' auseinander und die Gliederung auf null
 DIM ruhend AS GTKWIDGET
-FOR EACH ruhend IN [kartenFeld, szenenFeld, rechercheFeld, rechercheBild, szenenRechercheHuelle, stilFeld, ausgabeFeld, ausMassZeile, psSuchteil, ueberFeld, pinnFeld, strangFeld, strangWahl, ueberFilter, fsFeld, fsRoll, fsBand]
+FOR EACH ruhend IN [startFeld, kartenFeld, szenenFeld, rechercheFeld, rechercheBild, szenenRechercheHuelle, stilFeld, ausgabeFeld, ausMassZeile, psSuchteil, ueberFeld, pinnFeld, strangFeld, strangWahl, ueberFilter, fsFeld, fsRoll, fsBand]
     GTK_SHOW(ruhend)
     GTK_SET_PROPERTY(ruhend, "visible", FALSE)
     GTK_SET_PROPERTY(ruhend, "no-show-all", TRUE)
@@ -1269,6 +1310,8 @@ ELSE
     melden("Bereit")
 END IF
 GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+' ueber dem, was geladen ist -- wer eine Datei mitbringt, will zu ihr
+IF startDatei = "" AND startBeiStart AND (NOT probe OR probeStart) THEN startSetzen(TRUE)
 
 IMPORT "probe.dh"
 IMPORT "probe_projekt.dh"
@@ -1285,6 +1328,7 @@ IMPORT "probe_recht.dh"
 IMPORT "probe_ausgabe.dh"
 IMPORT "probe_suche.dh"
 IMPORT "probe_format.dh"
+IMPORT "probe_start.dh"
 
 GTK_TIMEOUT(TAKT_MS, "takt")
 IF probe THEN GTK_TIMEOUT(TAKT_MS * 2, "probe")

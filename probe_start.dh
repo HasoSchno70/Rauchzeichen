@@ -1,0 +1,104 @@
+' Rauchzeichen -- die Probe fuer die Startseite (--probe-start): was sie beim
+' Start zeigt, weiterschreiben, aus dem Regal oeffnen, etwas herausnehmen, ein
+' neuer Text und sein Entwurf, der Schalter. Ohne Dialoge, mit Protokoll.
+
+' Was offen ist: die Seite oder das Blatt, und was in der Kopfleiste steht
+SUB startLesen(was AS STRING)
+    PRINT was; ": "; IIF(GTK_GET_PROPERTY_BOOL(startFeld, "visible"), "Startseite", "-"); IIF(GTK_GET_PROPERTY_BOOL(mitte, "visible"), " Blatt", " -"); " | "; GTK_GET_TEXT$(fenster); " / "; GTK_GET_PROPERTY$(kopf, "subtitle"); " | Leisten "; GTK_GET_PROPERTY_BOOL(schiene, "visible"); " "; GTK_GET_PROPERTY_BOOL(fuss, "visible"); " "; GTK_GET_PROPERTY_BOOL(kSpeichern, "visible"); " | Menue "; GTK_GET_PROPERTY_BOOL(pStil, "sensitive"); " "; GTK_GET_PROPERTY_BOOL(pUeber, "sensitive"); " "; GTK_GET_PROPERTY_BOOL(nurAmBlatt[0], "sensitive"); " "; GTK_GET_PROPERTY_BOOL(pNacht, "sensitive")
+END SUB
+
+SUB startKarteLesen()
+    PRINT "  "; GTK_GET_TEXT$(startWas); " | "; GTK_GET_TEXT$(startTitel); " | "; REPLACE$(GTK_GET_TEXT$(startWo), PATH_DIR(datenOrdner), "~"); " | "; GTK_GET_TEXT$(startZahl); " | "; GTK_GET_PROPERTY_BOOL(startBalken, "visible"); " "; FORMAT$(GTK_GET_VALUE(startBalken), "%.2f"); " | "; GTK_GET_TEXT$(startLos); " "; GTK_GET_PROPERTY_BOOL(startWeiter, "is-focus")
+    PRINT "  » "; GTK_GET_TEXT$(startSchluss)
+END SUB
+
+SUB startRegalLesen()
+    PRINT "  Regal "; GTK_GET_PROPERTY_BOOL(startRegalTitel, "visible"); " "; startJe > 2; " "; LEN(startRegal); " von "; LEN(letzte)
+    DIM l AS Letztes
+    FOR EACH l IN startRegal
+        PRINT "    "; l.titel; " | "; l.autor; " | "; startWoerterKurz$(l); " | "; l.szene; " | "; l.stelle; " | "; einbandBild$(l) <> ""; " | "; FILE_EXISTS(l.datei)
+    NEXT
+END SUB
+
+SUB startPlatte()
+    PRINT "  Platte:";
+    DIM l AS Letztes
+    FOR EACH l IN letzteLaden(letzteDatei)
+        PRINT " "; l.titel; " "; l.stelle; ";";
+    NEXT
+    PRINT
+END SUB
+
+SUB probeStartSchritt()
+    schritt = schritt + 1
+    SELECT CASE schritt
+        CASE 1
+            startLesen("Start")
+            IF NOT startAn THEN
+                ' abgeschaltet: gleich das Blatt, im Menue gibt es sie noch
+                beiSignal("startseite", "activate")
+                startLesen("Aus dem Menue")
+                beiSignal("beenden", "activate")
+                RETURN
+            END IF
+            startKarteLesen()
+            startRegalLesen()
+            PRINT "  "; GTK_GET_TEXT$(startGruss) = gruss$(TIME$()); " "; GTK_GET_TEXT$(startTag) = langerTag$(heute$()) + " · 0 von 500 Wörtern heute"; " "; GTK_GET_CHECKED(startImmer)
+            GTK_BUTTON_CLICK(startWeiter)
+        CASE 2
+            startLesen("Weiter")
+            PRINT "  Marke "; GTK_TEXT_GET_CURSOR(blatt); " "; startRollen
+            GTK_TEXT_SET_CURSOR(blatt, 5)
+            beiSignal("startseite", "activate")
+        CASE 3
+            startLesen("Wieder")
+            startKarteLesen()
+            beiSignal("esc", "activate")
+        CASE 4
+            startLesen("Esc")
+            beiSignal("startseite", "activate")
+            beiSignal("start_auf:0", "clicked")
+        CASE 5
+            startLesen("Buch aus dem Regal")
+            PRINT "  Marke "; GTK_TEXT_GET_CURSOR(blatt); " "; offenEintrag.datei
+            uebersichtSetzen(TRUE)
+            beiSignal("startseite", "activate")
+        CASE 6
+            startLesen("Ueber der Uebersicht")
+            startKarteLesen()
+            startRegalLesen()
+            startPlatte()
+            beiSignal("start_weg:1", "clicked")
+            startRegalLesen()
+            startPlatte()
+            PRINT "  Datei bleibt: "; FILE_EXISTS(PATH_DIR(datenOrdner) + "/brief.md")
+            beiSignal("start_weiter", "clicked")
+        CASE 7
+            PRINT "Zurueck: "; ueberAn; " "; GTK_GET_PROPERTY_BOOL(ueberFeld, "visible")
+            ' ein Buch verlassen, ohne die Startseite gesehen zu haben
+            GTK_TEXT_SET_CURSOR(blatt, 3)
+            beiSignal("neu", "activate")
+            beiSignal("startseite", "activate")
+            beiSignal("neu", "clicked")
+        CASE 8
+            startLesen("Neuer Text")
+            beiSignal("startseite", "activate")
+            startKarteLesen()
+            startSetzen(FALSE)
+            GTK_SET_TEXT(blatt, "Es war einmal ein Drache, der nur Rauch konnte.")
+            textNeu = TRUE
+            textHolen()
+            GTK_TEXT_SET_CURSOR(blatt, 13)
+            beiSignal("startseite", "activate")
+        CASE 9
+            startLesen("Entwurf")
+            startKarteLesen()
+            startRegalLesen()
+            GTK_SET_CHECKED(startImmer, FALSE)
+            beiSignal("start_immer", "toggled")
+            PRINT "  Schalter: "; startBeiStart
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(ruheMs + 2 * TAKT_MS, "probe")
+END SUB
