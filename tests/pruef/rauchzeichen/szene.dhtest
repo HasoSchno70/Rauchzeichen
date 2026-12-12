@@ -1,0 +1,168 @@
+' Was zu einer Szene in der Gliederung steht (Stand, Zusammenfassung, Notiz)
+' und das Schreibziel -- ohne Oberflaeche.
+
+=== stand zusammenfassung notiz lesen
+IMPORT "rz.dh"
+DIM t AS STRING = !"Titel: Buch\r\nZiel: 80000\r\n\r\n# Teil\n  > gehoert niemandem\n- [Eins](szenen/1.md)\n  Stand: überarbeiten\n  > Rauk geht los.\n  >\n  >   eingerueckt > hier\n  Notiz: # kein Teil\n\n  Notiz:\n  Notiz: - [x](szenen/y.md)\n"
+t = t + !"- [Draussen](../boese.md)\n  Stand: Fertig\n  > auch niemandem\n- [Zwei](szenen/2.md)\n  Stand: Raumschiff\n## Kapitel\n  Notiz: verloren\n- [Drei](szenen/3.md)\n  Stand: Fertig\nStand: Idee\n> Schluss.\nNotiz: Ende?\n"
+DIM p AS Projekt = projektAusText("b", t)
+PRINT p.titel; " "; p.ziel
+zeig(p)
+PRINT projektAusText("b", "Ziel: viel").ziel; projektAusText("b", "Ziel: -5").ziel; projektAusText("b", "").ziel
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/ziel.dh"
+SUB zeig(p AS Projekt)
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        PRINT e.titel; " ("; e.stand; ") ["; REPLACE$(e.kurz, LF, "/"); "] ["; REPLACE$(e.notiz, LF, "/"); "]"
+    NEXT
+END SUB
+--- erwartet
+Buch 80000
+Teil () [] []
+Eins (ueberarbeiten) [Rauk geht los.//  eingerueckt > hier] [# kein Teil//- [x](szenen/y.md)]
+Zwei () [] []
+Kapitel () [] []
+Drei (idee) [Schluss.] [Ende?]
+000
+
+=== schreiben und wieder lesen
+IMPORT "rz.dh"
+DIM p AS Projekt = NEW Projekt("b", "Buch")
+p.ziel = 1200
+DIM e AS Eintrag = NEW Eintrag("szene", "Eins", "szenen/1.md")
+e.stand = "entwurf"
+e.kurz = !"Rauk geht los.\n\n> Zitat\nStand: Fertig\n"
+e.notiz = !"\nTitel: Anders"
+ARRAY_PUSH(p.liste, e)
+ARRAY_PUSH(p.liste, NEW Eintrag("szene", "Zwei", "szenen/2.md"))
+PRINT projektText$(p);
+PRINT "---"
+DIM q AS Projekt = projektAusText("b", projektText$(p))
+PRINT q.titel; " "; q.ziel; " "; q.liste[0].kurz = e.kurz; " "; q.liste[0].notiz = e.notiz; " "; q.liste[0].stand; " "; projektText$(q) = projektText$(p)
+' ohne Ziel und Angaben bleibt die Datei, wie sie war
+p.ziel = 0
+e.stand = ""
+e.kurz = ""
+e.notiz = ""
+PRINT projektText$(p);
+DIM aus AS STRING = ""
+DIM s AS STRING
+FOR EACH s IN STAENDE
+    aus = aus + " " + standZeichen$(s) + standName$(s) + "=" + standAusName$(" " + UPPER$(standName$(s)))
+NEXT
+PRINT TRIM$(aus)
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/ziel.dh"
+SUB zeig(p AS Projekt)
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        PRINT e.titel; " ("; e.stand; ") ["; REPLACE$(e.kurz, LF, "/"); "] ["; REPLACE$(e.notiz, LF, "/"); "]"
+    NEXT
+END SUB
+--- erwartet
+Titel: Buch
+Ziel: 1200
+- [Eins](szenen/1.md)
+  Stand: Entwurf
+  > Rauk geht los.
+  >
+  > > Zitat
+  > Stand: Fertig
+  >
+  Notiz:
+  Notiz: Titel: Anders
+- [Zwei](szenen/2.md)
+---
+Buch 1200 TRUE TRUE entwurf TRUE
+Titel: Buch
+- [Eins](szenen/1.md)
+- [Zwei](szenen/2.md)
+Ohne Stand= ○Idee=idee ◔Entwurf=entwurf ◑Überarbeiten=ueberarbeiten ●Fertig=fertig
+
+=== angaben ziehen mit und gehen in den papierkorb
+IMPORT "rz.dh"
+DIM p AS Projekt = projektAnlegen("buch", "Buch")
+DIM i AS INTEGER = szeneEinfuegenBei(p, "Nebel", "Es war.", 1)
+p.liste[i].kurz = !"Rauk --> Berg"
+p.liste[i].notiz = "Wetter?"
+p.liste[i].stand = "idee"
+umbenennen(p, p.liste[i], "Dunst")
+i = verschieben(p, i, TRUE)
+projektSpeichern(p)
+zeig(projektLaden("buch/projekt.rauch"))
+PRINT entfernen(p, i); " "; JOIN$(DIR_LIST("buch/papierkorb"), ", ")
+PRINT READALL("buch/papierkorb/Dunst.md");
+' ohne Angaben bleibt der Text, wie er ist
+i = szeneEinfuegenBei(p, "Schlicht", "Nur Text.", 0)
+PRINT entfernen(p, i); " ["; READALL("buch/papierkorb/Schlicht.md"); "]"
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/ziel.dh"
+SUB zeig(p AS Projekt)
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        PRINT e.titel; " ("; e.stand; ") ["; REPLACE$(e.kurz, LF, "/"); "] ["; REPLACE$(e.notiz, LF, "/"); "]"
+    NEXT
+END SUB
+--- erwartet
+Kapitel 1 () [] []
+Dunst (idee) [Rauk --> Berg] [Wetter?]
+Szene 1 () [] []
+TRUE Dunst.md
+Es war.
+
+<!--
+Zusammenfassung: Rauk -- > Berg
+Notiz: Wetter?
+-->
+TRUE [Nur Text.]
+
+=== das schreibziel zaehlt
+IMPORT "rz.dh"
+DIM t AS Tagewerk = NEW Tagewerk("2026-12-11", 400, 500)
+' ein neuer Tag beginnt bei null
+PRINT geschrieben(t, "2026-12-12", 10); " "; t.woerter; " "; t.tag; " "; tagewerk$(t)
+' streichen nimmt zurueck, nie unter null
+PRINT geschrieben(t, "2026-12-12", -300); " "; t.woerter
+PRINT geschrieben(t, "2026-12-12", 499); " "; geschrieben(t, "2026-12-12", 1); " "; geschrieben(t, "2026-12-12", 1200); " "; tagewerk$(t)
+' ohne Ziel wird gezaehlt, aber nichts erreicht
+t = NEW Tagewerk("2026-12-12", -3, -7)
+PRINT geschrieben(t, "2026-12-12", 5); " "; t.woerter; " "; t.ziel; " ["; tagewerk$(t); "]"
+PRINT zielAnteil(1, 4); " "; zielAnteil(9, 4); " "; zielAnteil(3, 0)
+PRINT projektZaehler$(796, 0); " | "; projektZaehler$(41000, 80000); " | "; projektZaehler$(90000, 80000)
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/ziel.dh"
+SUB zeig(p AS Projekt)
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        PRINT e.titel; " ("; e.stand; ") ["; REPLACE$(e.kurz, LF, "/"); "] ["; REPLACE$(e.notiz, LF, "/"); "]"
+    NEXT
+END SUB
+--- erwartet
+FALSE 10 2026-12-12 10 von 500 heute
+FALSE 0
+FALSE TRUE FALSE 1.700 von 500 heute
+FALSE 5 0 []
+0.25 1.0 0.0
+Projekt 796 Wörter | Projekt 41.000 von 80.000 Wörtern (51 %) | Projekt 90.000 von 80.000 Wörtern (112 %)
+

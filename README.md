@@ -9,10 +9,24 @@ einem modernen BASIC; die Oberfläche kommt aus dem Modul `gtk`.
 
 ![Rauchzeichen bei Tag](screenshot.png)
 
-## Stand: Stufe 4 – Figuren, Orte und Dinge
+## Stand: Stufe 4 – Figuren, Szenen und Ziele
+
+**Zur Szene** (`F7`, nur in einem Projekt). Rechts stehen Stand,
+Zusammenfassung und Notiz der offenen Szene und wer darin vorkommt. Der Stand
+zeigt sich links in der Liste als Kreis, der sich füllt: ○ Idee, ◔ Entwurf,
+◑ Überarbeiten, ● Fertig. Alles steht lesbar in `projekt.rauch` und sichert
+sich von selbst; mit dem ganzen Manuskript wird es nicht ausgegeben. Wird
+eine Szene entfernt, kommen ihre Angaben als Kommentar mit in den Papierkorb.
+
+**Schreibziel** (*Menü → Schreibziel*, `Strg+G` oder ein Klick auf das
+Ziel unten). So viele Wörter am Tag sollen es sein; ein schmaler Balken in der
+Statusleiste zeigt, wie weit man ist. Gezählt wird, was beim Schreiben
+dazukommt, über alle Texte und Neustarts hinweg. Streichen nimmt zurück, aber
+nie unter null; Eingefügtes zählt mit. Ein Projekt kann außerdem ein Ziel für
+das ganze Buch haben („796 von 2.000 Wörtern“).
 
 **Karten** (`F8` oder der Knopf mit den Figuren, nur in einem Projekt).
-Rechts stehen Figuren, Orte und Dinge; die Zahl sagt, wie oft die offene
+Rechts stehen dann Figuren, Orte und Dinge; die Zahl sagt, wie oft die offene
 Szene sie nennt. Darunter die gewählte Karte: Name, Zweitnamen, in welchen
 Szenen sie vorkommt und ein freier Text.
 
@@ -49,7 +63,7 @@ Projekt geht beim nächsten Start mit derselben Szene wieder auf.
 
 ```
 Das Rauchzeichen/
-  projekt.rauch       die Gliederung, als lesbares Markdown
+  projekt.rauch       die Gliederung samt Stand, Zusammenfassung und Notiz
   szenen/*.md         je Szene eine Datei
   karten/*.md         je Figur, Ort und Ding eine Datei
   papierkorb/*.md     was entfernt wurde
@@ -144,11 +158,12 @@ dhrt test tests/pruef
 `kern.dhtest` prüft Zählen, Namen, sicheres Schreiben und Einstellungen,
 `markdown.dhtest` Auszeichnung, Gliederung, Formatieren und Suche,
 `projekt.dhtest` Anlegen, Umbauen und Zusammensetzen der Projekte,
-`karten.dhtest` die Karten und ihre Namen im Text – alle vier ohne Oberfläche. `programm.dhtest` prüft das ganze Programm mit GTK:
+`karten.dhtest` die Karten und ihre Namen im Text, `szene.dhtest` die Angaben
+je Szene und das Schreibziel – alle fünf ohne Oberfläche. `programm.dhtest` prüft das ganze Programm mit GTK:
 `--probe` bedient es selbst (tippen, sichern, formatieren, rückgängig,
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
-dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-neustart`
+dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
 Entwurf in einen anderen Ordner, `RAUCHZEICHEN_RUHE_MS` verkürzt die
 Wartezeit vor dem automatischen Sichern.
@@ -169,8 +184,8 @@ Umschaltknöpfe mit Sinnbild, Liste, Vollbild, das dunkle Thema zur Laufzeit
 1. ~~Schlichter Editor~~
 2. ~~Modul `gtk` erweitern; Seite, Gliederung, Markdown, Suchen, Fokus~~
 3. ~~Projektmodus: Gliederung (Teile → Kapitel → Szenen), eine Datei je Szene~~
-4. ~~Karten für Figuren, Orte und Dinge~~ (dieser Stand); dazu je Szene Stand,
-   Zusammenfassung und Notiz, und ein Schreibziel
+4. ~~Karten für Figuren, Orte und Dinge; Stand, Zusammenfassung und Notiz je
+   Szene; Schreibziel~~ (dieser Stand)
 5. Stilprüfung: Wiederholungen, Füllwörter, lange Sätze, Lesbarkeit
 6. Das ganze Buch als Tabelle
 7. Export: PDF, EPUB, HTML

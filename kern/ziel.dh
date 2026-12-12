@@ -1,0 +1,47 @@
+' Rauchzeichen -- das Schreibziel: so viele Woerter am Tag, ohne Oberflaeche
+'
+' Gezaehlt wird, um wie viel der Text beim Schreiben waechst. Streichen
+' nimmt zurueck, aber nie unter null: wer gestern Geschriebenes kuerzt,
+' faengt nicht mit Schulden an. Um Mitternacht beginnt es von vorn.
+
+CLASS Tagewerk
+    DIM tag AS STRING               ' "2026-12-12"
+    DIM woerter AS INTEGER          ' heute geschrieben
+    DIM ziel AS INTEGER             ' 0 = kein Ziel
+    SUB Init(t AS STRING, w AS INTEGER, z AS INTEGER)
+        tag = t
+        woerter = MAX(0, w)
+        ziel = MAX(0, z)
+    END SUB
+END CLASS
+
+SUB tagPruefen(t AS Tagewerk, heute AS STRING)
+    IF t.tag = heute THEN RETURN
+    t.tag = heute
+    t.woerter = 0
+END SUB
+
+' Zaehlt mit; TRUE = damit ist das Ziel eben erreicht
+FUNCTION geschrieben(t AS Tagewerk, heute AS STRING, mehr AS INTEGER) AS BOOLEAN
+    tagPruefen(t, heute)
+    DIM vorher AS INTEGER = t.woerter
+    t.woerter = MAX(0, t.woerter + mehr)
+    RETURN t.ziel > 0 AND vorher < t.ziel AND t.woerter >= t.ziel
+END FUNCTION
+
+' 0..1 fuer den Balken
+FUNCTION zielAnteil(ist AS INTEGER, soll AS INTEGER) AS FLOAT
+    IF soll <= 0 THEN RETURN 0.0
+    RETURN MIN(1.0, ist / soll)
+END FUNCTION
+
+FUNCTION tagewerk$(t AS Tagewerk) AS STRING
+    IF t.ziel = 0 THEN RETURN ""
+    RETURN tausender$(t.woerter) + " von " + tausender$(t.ziel) + " heute"
+END FUNCTION
+
+' "Projekt 796 Wörter" oder "Projekt 796 von 80.000 Wörtern (0 %)"
+FUNCTION projektZaehler$(ist AS INTEGER, soll AS INTEGER) AS STRING
+    IF soll = 0 THEN RETURN "Projekt " + tausender$(ist) + " Wörter"
+    RETURN "Projekt " + tausender$(ist) + " von " + tausender$(soll) + " Wörtern (" + STR$(ist * 100 \ soll) + " %)"
+END FUNCTION

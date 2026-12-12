@@ -1,6 +1,7 @@
 ' Rauchzeichen -- Einstellungen als INI-Datei im Datenordner
 '
-'   [ansicht]  thema, schrift, groesse, umbruch, spalte
+'   [ansicht]  thema, schrift, groesse, umbruch, spalte, karten, szene ...
+'   [schreiben] tag, woerter, ziel
 '   [fenster]  breite, hoehe
 '   [datei]    zuletzt, automatisch
 

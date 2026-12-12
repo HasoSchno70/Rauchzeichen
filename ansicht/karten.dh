@@ -20,6 +20,7 @@ SUB kartenMarkieren()
             GTK_TEXT_TAG_APPLY(blatt, "karte", n.von, n.bis)
         NEXT
     END IF
+    infoGenannteZeigen()
     DIM i AS INTEGER
     FOR i = 0 TO LEN(kartenZeilen) - 1
         IF kartenZeilen[i] >= 0 THEN GTK_SET_TEXT(kartenZahlen[i], kartenZahl$(kartenZeilen[i]))
@@ -102,6 +103,10 @@ SUB kartenFeldSetzen(an AS BOOLEAN)
     IF an = kartenAn OR NOT projektOffen THEN RETURN
     karteSichern()
     kartenAn = an
+    IF an AND szeneAn THEN
+        infoSichern()
+        szeneAn = FALSE
+    END IF
     ansichtAnwenden()
     IF NOT an THEN GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
 END SUB

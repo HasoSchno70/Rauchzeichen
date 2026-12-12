@@ -24,6 +24,7 @@ FUNCTION stelleVon(e AS Eintrag) AS INTEGER
 END FUNCTION
 
 FUNCTION projektSichern() AS BOOLEAN
+    infoHolen()                          ' was rechts zur Szene steht, gehoert dazu
     TRY
         projektSpeichern(buch)
         RETURN TRUE
@@ -59,24 +60,44 @@ END FUNCTION
 SUB projektListeBauen(wahl AS INTEGER)
     GTK_LISTBOX_CLEAR(projektLeiste)
     zahlFelder = []
+    standFelder = []
     DIM e AS Eintrag
     FOR EACH e IN buch.liste
         DIM zeile AS GTKWIDGET = GTK_BOX(FALSE, 6)
         DIM name AS GTKWIDGET = GTK_LABEL(IIF(e.art = "teil", UPPER$(e.titel), e.titel))
         GTK_SET_PROPERTY(name, "xalign", 0.0)
         GTK_SET_PROPERTY(name, "ellipsize", "end")
-        GTK_SET_PROPERTY(name, "tooltip-text", e.titel)
+        GTK_SET_PROPERTY(name, "tooltip-text", e.titel + IIF(e.kurz = "", "", LF + LF + e.kurz))
+        DIM stand AS GTKWIDGET = GTK_LABEL("")
+        GTK_ADD_CLASS(stand, "stand")
         DIM zahl AS GTKWIDGET = GTK_LABEL(IIF(e.art = "szene", zahlText$(e.anzahl), ""))
         GTK_ADD_CLASS(zahl, "zahl")
+        GTK_SET_PROPERTY(zahl, "width-chars", 5)     ' so stehen die Kreise untereinander
+        GTK_SET_PROPERTY(zahl, "xalign", 1.0)
         GTK_ADD_CLASS(name, "p" + e.art)
         IF e = offenEintrag THEN GTK_ADD_CLASS(name, "offen")
         GTK_ADD(zeile, name, expand: TRUE)
+        GTK_ADD(zeile, stand)
         GTK_ADD(zeile, zahl)
         GTK_ADD(projektLeiste, zeile)
         GTK_SHOW(zeile)
         ARRAY_PUSH(zahlFelder, zahl)
+        ARRAY_PUSH(standFelder, stand)
+        standFeldZeigen(LEN(standFelder) - 1)
     NEXT
     GTK_SET_SELECTED(projektLeiste, wahl)
+END SUB
+
+' Der Kreis neben der Wortzahl
+SUB standFeldZeigen(i AS INTEGER)
+    DIM s AS STRING = buch.liste[i].stand
+    GTK_SET_TEXT(standFelder[i], standZeichen$(s))
+    GTK_SET_PROPERTY(standFelder[i], "tooltip-text", IIF(s = "", "", standName$(s)))
+    IF s = "fertig" THEN
+        GTK_ADD_CLASS(standFelder[i], "fertig")
+    ELSE
+        GTK_REMOVE_CLASS(standFelder[i], "fertig")
+    END IF
 END SUB
 
 ' Die Wortzahl der offenen Szene, waehrend getippt wird
@@ -104,7 +125,9 @@ FUNCTION szeneZeigen(e AS Eintrag) AS BOOLEAN
         GTK_MESSAGE$(fenster, "„" + e.titel + "“ ließ sich nicht öffnen:" + CHR$(10) + f, "error")
         RETURN FALSE
     END TRY
+    infoSichern()                        ' noch zur vorigen Szene
     offenEintrag = e
+    infoZeigen(e)
     pfad = szenenPfad$(buch, e)
     einstSetzen("projekt.szene", e.datei)
     textSetzen(inhalt)
@@ -129,7 +152,10 @@ FUNCTION szeneOeffnen(e AS Eintrag) AS BOOLEAN
 END FUNCTION
 
 SUB projektUebernehmen(p AS Projekt, szene AS INTEGER)
+    zielleisteSetzen(FALSE)
     karteZu()                            ' die Karte eines vorigen Projekts
+    infoSichern()
+    infoEintrag = NIL
     buch = p
     projektOffen = TRUE
     kartenFuerProjekt()
@@ -163,12 +189,16 @@ SUB projektSchliessen()
     IF NOT projektOffen THEN RETURN
     titelFeldZu()
     karteZu()
+    infoSichern()
+    infoEintrag = NIL
+    zielleisteSetzen(FALSE)
     karten = []
     genannt = []
     projektOffen = FALSE
     offenEintrag = NIL
     GTK_LISTBOX_CLEAR(projektLeiste)
     zahlFelder = []
+    standFelder = []
     kapitelKennung = "-"
     ansichtAnwenden()
 END SUB
@@ -264,6 +294,7 @@ SUB eintragEntfernen(i AS INTEGER)
         END IF
         DIM n AS INTEGER = nachbarSzene(buch, i, TRUE)
         IF n < 0 THEN n = nachbarSzene(buch, i, FALSE)
+        infoHolen()
         IF n >= 0 THEN weiter = buch.liste[n]
     END IF
     TRY
@@ -341,6 +372,7 @@ SUB titelUebernehmen()
         IF titelEintrag = offenEintrag THEN
             pfad = szenenPfad$(buch, offenEintrag)
             einstSetzen("projekt.szene", offenEintrag.datei)
+            GTK_SET_TEXT(infoTitel, offenEintrag.titel)
         END IF
         projektListeBauen(stelleVon(titelEintrag))
     END IF

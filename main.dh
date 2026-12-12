@@ -6,6 +6,7 @@
 '   dhrt run main.dh -- --probe       bedient sich selbst, schreibt ein Protokoll und endet
 '   dhrt run main.dh -- --probe-projekt   dasselbe fuer die Projekte
 '   dhrt run main.dh -- --probe-karten    dasselbe fuer die Karten
+'   dhrt run main.dh -- --probe-szene     dasselbe fuer Szeneninfo und Schreibziel
 '   dhrt run main.dh -- --probe-neustart [datei]   zeigt nur, womit es startet
 '
 ' Stufe 1: oeffnen und speichern, Woerter zaehlen, automatisch sichern,
@@ -13,7 +14,8 @@
 ' Stufe 2: Seite auf dem Schreibtisch, Kopfleiste, Formatleiste, Gliederung,
 ' Markdown ausgezeichnet, Suchen und Ersetzen, Rueckgaengig, Fokus.
 ' Stufe 3: Projekte -- Teile, Kapitel und Szenen, eine Datei je Szene.
-' Stufe 4: Karten fuer Figuren, Orte und Dinge; ihre Namen im Text farbig.
+' Stufe 4: Karten fuer Figuren, Orte und Dinge; ihre Namen im Text farbig;
+' je Szene Stand, Zusammenfassung und Notiz; ein Schreibziel.
 '
 ' RAUCHZEICHEN_DATEN    anderer Ordner fuer Einstellungen und Entwurf (Pruefungen)
 ' RAUCHZEICHEN_RUHE_MS  so lange nach dem letzten Tippen wird gesichert (Vorgabe 2000)
@@ -28,6 +30,7 @@ IMPORT "kern/format.dh"
 IMPORT "kern/suche.dh"
 IMPORT "kern/projekt.dh"
 IMPORT "kern/karten.dh"
+IMPORT "kern/ziel.dh"
 IMPORT "ansicht/stil.dh"
 
 CONST PROGRAMM = "Rauchzeichen"
@@ -43,6 +46,7 @@ DIM probe AS BOOLEAN = FALSE
 DIM probeNeustart AS BOOLEAN = FALSE
 DIM probeProjekt AS BOOLEAN = FALSE
 DIM probeKarten AS BOOLEAN = FALSE
+DIM probeSzene AS BOOLEAN = FALSE
 DIM startDatei AS STRING = ""
 DIM ai AS INTEGER
 FOR ai = 0 TO ARGC() - 1
@@ -57,6 +61,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-karten" THEN
         probe = TRUE
         probeKarten = TRUE
+    ELSEIF ARG$(ai) = "--probe-szene" THEN
+        probe = TRUE
+        probeSzene = TRUE
     ELSEIF LEFT$(ARG$(ai), 2) <> "--" THEN
         startDatei = ARGPATH$(ai)
     END IF
@@ -107,6 +114,7 @@ DIM projektOffen AS BOOLEAN = FALSE
 DIM buch AS Projekt                 ' das offene Projekt
 DIM offenEintrag AS Eintrag         ' die Szene auf dem Blatt
 DIM zahlFelder AS ARRAY OF GTKWIDGET ' die Wortzahlen in der Liste, je Eintrag
+DIM standFelder AS ARRAY OF GTKWIDGET ' und der Stand daneben
 DIM titelOffen AS BOOLEAN = FALSE   ' das Feld zum Umbenennen ist offen
 DIM titelEintrag AS Eintrag         ' wen es umbenennt, NIL = das Projekt
 
@@ -120,6 +128,15 @@ DIM karteWoStand AS STRING = ""
 DIM karteZeit AS INTEGER = 0
 DIM kartenZeilen AS ARRAY OF INTEGER ' je Zeile der Liste die Karte, -1 = Ueberschrift
 DIM kartenZahlen AS ARRAY OF GTKWIDGET
+
+' --- Zustand der Szeneninfo und des Schreibziels (ansicht/szene.dh) -------------
+DIM szeneAn AS BOOLEAN = einstJa("ansicht.szene", FALSE) AND NOT kartenAn
+DIM infoEintrag AS Eintrag          ' wessen Angaben rechts stehen, NIL = keine
+DIM infoGetippt AS BOOLEAN = FALSE
+DIM infoZeit AS INTEGER = 0
+DIM schreibtag AS Tagewerk = NEW Tagewerk(einstText$("schreiben.tag", ""), einstZahl("schreiben.woerter", 0), einstZahl("schreiben.ziel", 0))
+DIM woerterJetzt AS INTEGER = 0     ' Woerter auf dem Blatt, soweit mitgezaehlt
+DIM zielOffen AS BOOLEAN = FALSE
 
 ' --- GTK finden ----------------------------------------------------------
 ' Zuerst, was GTK_INIT selbst findet (neben dem Modul, DHRT_GTK_PATH, Suchweg),
@@ -172,7 +189,7 @@ SUB zaehlerAktualisieren()
     DIM t AS STRING = zaehlerzeile$(letzterText)
     IF projektOffen THEN
         szeneZaehlen()
-        t = t + " · Projekt " + tausender$(projektWoerter(buch)) + " Wörter"
+        t = t + " · " + projektZaehler$(projektWoerter(buch), buch.ziel)
     END IF
     GTK_SET_TEXT(statusRechts, t)
 END SUB
@@ -244,6 +261,9 @@ SUB ansichtAnwenden()
     GTK_SET_PROPERTY(fuss, "visible", NOT fokus)
     naviZeigen()
     kartenAnsicht()
+    infoAnsicht()
+    zielZeigen()
+    GTK_SET_PROPERTY(zielHuelle, "visible", NOT fokus)
     tagsFaerben(blatt)
     karteFaerben()
     kartenMarkieren()
@@ -282,6 +302,7 @@ SUB textHolen()
     ELSE
         geaendert = TRUE
     END IF
+    zielMitzaehlen()
     zaehlerAktualisieren()
     titelAktualisieren()
 END SUB
@@ -289,6 +310,7 @@ END SUB
 SUB textSetzen(t AS STRING)
     GTK_SET_TEXT(blatt, t)           ' leert auch den Verlauf fuer Rueckgaengig
     letzterText = GTK_GET_TEXT$(blatt)
+    woerterJetzt = woerter(letzterText)
     textNeu = FALSE
     geaendert = FALSE
     offen = FALSE
@@ -677,6 +699,7 @@ END SUB
 
 SUB beenden()
     karteSichern()
+    infoSichern()
     einstSetzen("ansicht.thema", thema)
     einstSetzen("ansicht.schrift", schrift)
     einstSetzen("ansicht.groesse", STR$(groesse))
@@ -684,6 +707,10 @@ SUB beenden()
     einstSetzenJa("ansicht.spalte", spalte)
     einstSetzenJa("ansicht.navigator", navigator)
     einstSetzenJa("ansicht.karten", kartenAn)
+    einstSetzenJa("ansicht.szene", szeneAn)
+    einstSetzen("schreiben.tag", schreibtag.tag)
+    einstSetzen("schreiben.woerter", STR$(schreibtag.woerter))
+    einstSetzen("schreiben.ziel", STR$(schreibtag.ziel))
     einstSetzen("ansicht.navibreite", STR$(GTK_GET_PROPERTY_INT(teiler, "position")))
     einstSetzenJa("datei.automatisch", autoSichern)
     IF NOT fokus THEN
@@ -700,6 +727,30 @@ SUB beenden()
     GTK_FREE(fenster)                ' das letzte Fenster beendet GTK_MAIN
 END SUB
 
+' Das Feld mit der Schreibmarke: die Karte, die Angaben zur Szene, sonst das Blatt
+FUNCTION schreibFeldJetzt() AS GTKWIDGET
+    DIM w AS GTKWIDGET
+    FOR EACH w IN [karteBlatt, infoKurz, infoNotiz]
+        IF GTK_GET_PROPERTY_BOOL(w, "is-focus") THEN RETURN w
+    NEXT
+    RETURN blatt
+END FUNCTION
+
+' Rueckgaengig und Wiederholen gelten dort, wo geschrieben wird
+SUB imVerlauf(zurueck AS BOOLEAN)
+    DIM feld AS GTKWIDGET = schreibFeldJetzt()
+    DIM ging AS BOOLEAN
+    IF zurueck THEN
+        ging = GTK_TEXT_UNDO(feld)
+    ELSE
+        ging = GTK_TEXT_REDO(feld)
+    END IF
+    IF ging AND feld = blatt THEN
+        textHolen()
+        auszeichnen()
+    END IF
+END SUB
+
 ' --- Signale ---------------------------------------------------------------
 FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
     IF beendet THEN RETURN FALSE
@@ -707,12 +758,13 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
         absatzSetzen(MID$(tag, 7))
         RETURN FALSE
     END IF
-    IF projektBefehl(tag) OR kartenBefehl(tag) THEN RETURN FALSE
+    IF projektBefehl(tag) OR kartenBefehl(tag) OR szenenBefehl(tag) THEN RETURN FALSE
     SELECT CASE tag
         CASE "takt"
             IF textNeu THEN textHolen()
             IF offen AND MILLIS() - zuletztGetippt >= ruheMs THEN automatischSichern()
             IF karteGetippt AND MILLIS() - karteZeit >= ruheMs THEN karteSichern()
+            IF infoGetippt AND MILLIS() - infoZeit >= ruheMs THEN infoSichern()
             spalteAnpassen()
             GTK_TIMEOUT(TAKT_MS, "takt")
         CASE "getippt"
@@ -760,20 +812,8 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
             speichernUnter()
         CASE "automatisch"
             autoSichern = GTK_GET_CHECKED(pAuto)
-        CASE "rueckgaengig"
-            IF GTK_GET_PROPERTY_BOOL(karteBlatt, "is-focus") THEN
-                GTK_TEXT_UNDO(karteBlatt)        ' dort, wo geschrieben wird
-            ELSEIF GTK_TEXT_UNDO(blatt) THEN
-                textHolen()
-                auszeichnen()
-            END IF
-        CASE "wiederholen"
-            IF GTK_GET_PROPERTY_BOOL(karteBlatt, "is-focus") THEN
-                GTK_TEXT_REDO(karteBlatt)
-            ELSEIF GTK_TEXT_REDO(blatt) THEN
-                textHolen()
-                auszeichnen()
-            END IF
+        CASE "rueckgaengig", "wiederholen"
+            imVerlauf(tag = "rueckgaengig")
         CASE "fett"
             umschliessenMit("**")
         CASE "kursiv"
@@ -812,6 +852,8 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
         CASE "esc"
             IF titelOffen THEN
                 titelFeldZu()
+            ELSEIF zielOffen THEN
+                zielleisteSetzen(FALSE)
             ELSEIF suchOffen THEN
                 sucheSchliessen()
             ELSEIF fokus THEN
@@ -866,7 +908,9 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
                 RETURN TRUE              ' Fenster bleibt offen
             END IF
         CASE "probe"
-            IF probeKarten THEN
+            IF probeSzene THEN
+                probeSzeneSchritt()
+            ELSEIF probeKarten THEN
                 probeKartenSchritt()
             ELSEIF probeProjekt THEN
                 probeProjektSchritt()
@@ -879,6 +923,7 @@ END FUNCTION
 
 IMPORT "ansicht/projekt.dh"
 IMPORT "ansicht/karten.dh"
+IMPORT "ansicht/szene.dh"
 
 ' --- Start -----------------------------------------------------------------
 ansichtAnwenden()
@@ -913,6 +958,7 @@ GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
 IMPORT "probe.dh"
 IMPORT "probe_projekt.dh"
 IMPORT "probe_karten.dh"
+IMPORT "probe_szene.dh"
 
 GTK_TIMEOUT(TAKT_MS, "takt")
 IF probe THEN GTK_TIMEOUT(TAKT_MS * 2, "probe")

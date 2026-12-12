@@ -125,7 +125,7 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " headerbar .title { color: " + farbe$(t, "tinte") + "; }" + nl
     c = c + k + " headerbar .subtitle { color: " + farbe$(t, "leise") + "; }" + nl
     ' flache Knoepfe in den Leisten
-    DIM leisten AS ARRAY OF STRING = [k + " headerbar", k + " .formatleiste", k + " .suchleiste", k + " .naviwerkzeug"]
+    DIM leisten AS ARRAY OF STRING = [k + " headerbar", k + " .formatleiste", k + " .suchleiste", k + " .naviwerkzeug", k + " .statusleiste"]
     DIM l AS STRING
     FOR EACH l IN leisten
         c = c + l + " button { background-image: none; background-color: transparent; border-color: transparent; box-shadow: none; color: " + farbe$(t, "leise") + "; -gtk-icon-shadow: none; text-shadow: none; }" + nl
@@ -135,6 +135,7 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     ' Formatleiste und Suche
     c = c + k + " .formatleiste, " + k + " .suchleiste { background-color: " + farbe$(t, "leiste") + "; border-bottom: 1px solid " + farbe$(t, "linie") + "; }" + nl
     c = c + k + " .formatleiste combobox button { border-color: " + farbe$(t, "linie") + "; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + k + " .szenenfeld combobox button { background-image: none; box-shadow: none; text-shadow: none; border-color: " + farbe$(t, "linie") + "; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; }" + nl
     c = c + k + " .formatleiste separator, " + k + " .suchleiste separator { background-color: " + farbe$(t, "linie") + "; }" + nl
     c = c + k + " .suchleiste entry { background-image: none; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; border-color: " + farbe$(t, "linie") + "; box-shadow: none; }" + nl
     c = c + k + " .suchleiste entry:focus { border-color: " + farbe$(t, "akzent") + "; }" + nl
@@ -163,6 +164,21 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .karte entry:focus { border-color: " + farbe$(t, "akzent") + "; }" + nl
     c = c + k + " .karte scrolledwindow, " + k + " .karte textview, " + k + " .karte textview text { background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; caret-color: " + farbe$(t, "akzent") + "; border: none; }" + nl
     c = c + k + " .karte textview text selection { background-color: " + farbe$(t, "auswahl") + "; color: " + farbe$(t, "tinte") + "; }" + nl
+    ' Die Szene rechts, der Stand in der Liste links
+    c = c + k + " .szenenfeld .szenentitel { color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + k + " .szenenfeld .genannt { color: " + farbe$(t, "karte") + "; }" + nl
+    c = c + k + " .szenenfeld .papier { border: 1px solid " + farbe$(t, "linie") + "; }" + nl
+    c = c + k + " .szenenfeld .papier, " + k + " .szenenfeld textview, " + k + " .szenenfeld textview text { background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; caret-color: " + farbe$(t, "akzent") + "; }" + nl
+    c = c + k + " .szenenfeld textview text selection { background-color: " + farbe$(t, "auswahl") + "; color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + k + " .navigator row .stand, " + k + " .navigator row:selected .stand { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + k + " .navigator row .fertig, " + k + " .navigator row:selected .fertig { color: " + farbe$(t, "karte") + "; }" + nl
+    c = c + k + " .zielleiste { border-bottom: none; border-top: 1px solid " + farbe$(t, "linie") + "; }" + nl
+    c = c + k + " .zielleiste spinbutton { background-image: none; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; border: 1px solid " + farbe$(t, "linie") + "; box-shadow: none; }" + nl
+    c = c + k + " .zielleiste spinbutton:focus { border-color: " + farbe$(t, "akzent") + "; }" + nl
+    c = c + k + " .zielleiste spinbutton selection { background-color: " + farbe$(t, "auswahl") + "; color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + k + " progressbar trough { background-image: none; background-color: " + farbe$(t, "linie") + "; border: none; }" + nl
+    c = c + k + " progressbar progress { background-image: none; background-color: " + farbe$(t, "akzent") + "; border: none; }" + nl
+    c = c + k + " progressbar.erreicht progress { background-color: " + farbe$(t, "karte") + "; }" + nl
     c = c + k + " entry selection { background-color: " + farbe$(t, "auswahl") + "; color: " + farbe$(t, "tinte") + "; }" + nl
     c = c + k + " paned > separator { background-color: " + farbe$(t, "linie") + "; background-image: none; min-width: 1px; }" + nl
     ' Statusleiste
@@ -208,6 +224,17 @@ FUNCTION stilCss$() AS STRING
     c = c + ".karte .name { font-family: " + SERIF + "; font-size: 14pt; font-weight: bold; min-height: 32px; }" + nl
     c = c + ".karte .vorkommen { font-size: 8.5pt; font-style: italic; padding: 4px 6px 8px 6px; }" + nl
     c = c + ".karte textview { font-family: " + SERIF + "; font-size: 10.5pt; }" + nl
+    c = c + ".szenenfeld .szenentitel { font-family: " + SERIF + "; font-size: 14pt; font-weight: bold; padding: 2px 18px 10px 18px; }" + nl
+    c = c + ".szenenfeld combobox { margin: 0 14px; }" + nl
+    c = c + ".szenenfeld combobox button { padding: 2px 8px; min-height: 26px; }" + nl
+    c = c + ".szenenfeld .papier { margin: 0 14px; border-radius: 4px; }" + nl
+    c = c + ".szenenfeld textview { font-family: " + SERIF + "; font-size: 10.5pt; }" + nl
+    c = c + ".szenenfeld .genannt { font-family: " + SERIF + "; font-size: 10pt; padding: 0 18px 18px 18px; }" + nl
+    c = c + ".navigator .stand { font-family: " + q$("Segoe UI Symbol") + ", " + q$("DejaVu Sans") + ", sans-serif; font-size: 10pt; }" + nl
+    c = c + ".zielleiste spinbutton { min-height: 26px; }" + nl
+    c = c + "progressbar, progressbar trough, progressbar progress { min-height: 4px; border-radius: 2px; }" + nl
+    c = c + "progressbar trough { min-width: 60px; }" + nl
+    c = c + ".statusleiste button { padding: 0; min-height: 0; border: none; }" + nl
     c = c + ".statusleiste label { font-size: 9pt; padding: 4px 14px; }" + nl
     c = c + ".schrift-serif .schreibtisch textview { font-family: " + SERIF + "; }" + nl
     c = c + ".schrift-sans .schreibtisch textview { font-family: " + SANS + "; }" + nl

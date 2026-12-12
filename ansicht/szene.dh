@@ -1,0 +1,161 @@
+' Rauchzeichen -- die Angaben zur offenen Szene (rechts, F7) und das
+' Schreibziel (unten in der Statusleiste, einzustellen in der Zielleiste).
+'
+' Stand, Zusammenfassung und Notiz stehen in der Gliederung (projekt.rauch)
+' und sichern sich mit ihr: beim Wechsel und nach einer Schreibpause.
+
+' --- Die Szene -----------------------------------------------------------------
+
+' Traegt ein, was in den Feldern steht; TRUE = es war neu
+FUNCTION infoHolen() AS BOOLEAN
+    IF infoEintrag = NIL THEN RETURN FALSE
+    infoGetippt = FALSE
+    DIM k AS STRING = GTK_GET_TEXT$(infoKurz)
+    DIM n AS STRING = GTK_GET_TEXT$(infoNotiz)
+    IF k = infoEintrag.kurz AND n = infoEintrag.notiz THEN RETURN FALSE
+    infoEintrag.kurz = k
+    infoEintrag.notiz = n
+    RETURN TRUE
+END FUNCTION
+
+SUB infoSichern()
+    IF infoHolen() THEN
+        IF projektSichern() THEN melden("Angaben gesichert: " + infoEintrag.titel)
+    END IF
+END SUB
+
+SUB infoZeigen(e AS Eintrag)
+    infoEintrag = e
+    GTK_SET_TEXT(infoTitel, e.titel)
+    GTK_SET_SELECTED(infoStand, ARRAY_INDEXOF(STAENDE, e.stand))
+    GTK_SET_TEXT(infoKurz, e.kurz)
+    GTK_SET_TEXT(infoNotiz, e.notiz)
+    infoGetippt = FALSE
+END SUB
+
+' Wer in der Szene vorkommt, der Haeufigste zuerst
+SUB infoGenannteZeigen()
+    DIM namen AS ARRAY OF STRING
+    DIM zahl AS ARRAY OF INTEGER
+    DIM i AS INTEGER
+    DIM k AS INTEGER
+    FOR i = 0 TO LEN(karten) - 1
+        DIM n AS INTEGER = nennungenZaehlen(genannt, i)
+        IF n > 0 THEN
+            k = 0
+            WHILE k < LEN(zahl)
+                IF n > zahl[k] THEN EXIT WHILE
+                k = k + 1
+            WEND
+            ARRAY_INSERT(zahl, k, n)
+            ARRAY_INSERT(namen, k, karten[i].name + " (" + STR$(n) + ")")
+        END IF
+    NEXT
+    GTK_SET_TEXT(infoGenannt, IIF(LEN(namen) = 0, "Niemand mit einer Karte.", JOIN$(namen, " · ")))
+END SUB
+
+SUB infoAnsicht()
+    GTK_SET_PROPERTY(szenenFeld, "visible", projektOffen AND szeneAn AND NOT fokus)
+    GTK_SET_CHECKED(kSzene, szeneAn AND projektOffen)
+    GTK_SET_CHECKED(pSzene, szeneAn AND projektOffen)
+    GTK_SET_PROPERTY(zielBuchHuelle, "visible", projektOffen)
+END SUB
+
+' Rechts ist Platz fuer eines: die Szene oder die Karten
+SUB infoFeldSetzen(an AS BOOLEAN)
+    IF an = szeneAn OR NOT projektOffen THEN RETURN
+    infoSichern()
+    szeneAn = an
+    IF an AND kartenAn THEN
+        karteSichern()
+        kartenAn = FALSE
+    END IF
+    ansichtAnwenden()
+    IF NOT an THEN GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+END SUB
+
+SUB standSetzen(stand AS STRING)
+    IF infoEintrag = NIL THEN RETURN
+    IF stand = infoEintrag.stand THEN RETURN
+    infoEintrag.stand = stand
+    IF projektSichern() THEN melden("„" + infoEintrag.titel + "“: " + standName$(stand))
+    standFeldZeigen(stelleVon(infoEintrag))
+END SUB
+
+' --- Das Schreibziel ----------------------------------------------------------------
+
+FUNCTION heute$() AS STRING
+    RETURN DATE$()
+END FUNCTION
+
+' Nach jeder Aenderung des Textes durch Schreiben (nicht durch Oeffnen)
+SUB zielMitzaehlen()
+    DIM n AS INTEGER = woerter(letzterText)
+    IF geschrieben(schreibtag, heute$(), n - woerterJetzt) THEN melden("Schreibziel erreicht: " + tausender$(schreibtag.woerter) + " Wörter heute")
+    woerterJetzt = n
+    zielZeigen()
+END SUB
+
+SUB zielZeigen()
+    tagPruefen(schreibtag, heute$())
+    DIM da AS BOOLEAN = schreibtag.ziel > 0
+    GTK_SET_PROPERTY(zielBalken, "visible", da)
+    GTK_SET_PROPERTY(zielKnopf, "visible", da)
+    IF NOT da THEN RETURN
+    GTK_SET_VALUE(zielBalken, zielAnteil(schreibtag.woerter, schreibtag.ziel))
+    GTK_SET_TEXT(zielKnopf, tagewerk$(schreibtag))
+    IF schreibtag.woerter >= schreibtag.ziel THEN
+        GTK_ADD_CLASS(zielBalken, "erreicht")
+    ELSE
+        GTK_REMOVE_CLASS(zielBalken, "erreicht")
+    END IF
+END SUB
+
+' Uebernimmt, was in den Feldern der Zielleiste steht
+SUB zieleUebernehmen()
+    schreibtag.ziel = INT(GTK_GET_VALUE(zielFeldTag))
+    zielZeigen()
+    IF NOT projektOffen THEN RETURN
+    DIM z AS INTEGER = INT(GTK_GET_VALUE(zielFeldBuch))
+    IF z = buch.ziel THEN RETURN
+    buch.ziel = z
+    projektSichern()
+    zaehlerAktualisieren()
+END SUB
+
+SUB zielleisteSetzen(auf AS BOOLEAN)
+    IF auf = zielOffen THEN RETURN
+    IF auf THEN
+        IF fokus THEN fokusSetzen(FALSE)
+        GTK_SET_VALUE(zielFeldTag, schreibtag.ziel)
+        IF projektOffen THEN GTK_SET_VALUE(zielFeldBuch, buch.ziel)
+    END IF
+    GTK_SET_PROPERTY(zielHuelle, "reveal-child", auf)
+    GTK_SET_PROPERTY(IIF(auf, zielFeldTag, blatt), "has-focus", TRUE)
+    ' Getipptes gilt erst, wenn die Schreibmarke das Feld verlassen hat
+    IF NOT auf THEN zieleUebernehmen()
+    zielOffen = auf
+END SUB
+
+FUNCTION szenenBefehl(tag AS STRING) AS BOOLEAN
+    SELECT CASE tag
+        CASE "szene_knopf", "szene_menue"
+            infoFeldSetzen(GTK_GET_CHECKED(IIF(tag = "szene_menue", pSzene, kSzene)))
+        CASE "info_getippt"
+            infoGetippt = TRUE
+            infoZeit = MILLIS()
+        CASE "info_stand"
+            ' gilt auch, wenn die Wahl nur nachgefuehrt wurde: dann ist es derselbe Stand
+            DIM i AS INTEGER = GTK_GET_SELECTED(infoStand)
+            IF i >= 0 THEN standSetzen(STAENDE[i])
+        CASE "ziel_leiste"
+            zielleisteSetzen(NOT zielOffen)
+        CASE "ziel_zu"
+            zielleisteSetzen(FALSE)
+        CASE "ziele"
+            IF zielOffen THEN zieleUebernehmen()
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    RETURN TRUE
+END FUNCTION

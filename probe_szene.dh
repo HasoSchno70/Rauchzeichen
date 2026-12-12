@@ -1,0 +1,138 @@
+' Rauchzeichen -- die Probe fuer Szeneninfo und Schreibziel (--probe-szene):
+' Stand, Zusammenfassung und Notiz eintragen, Szene wechseln, entfernen;
+' das Ziel am Tag und im Buch. Wie probe.dh ohne Dialoge, mit Protokoll.
+
+DIM szenenBuch AS STRING = datenOrdner + "/Nebel"
+
+SUB infoLesen(was AS STRING)
+    PRINT was; ": "; GTK_GET_TEXT$(infoTitel); " | "; GTK_GET_TEXT$(infoStand); " | "; REPLACE$(GTK_GET_TEXT$(infoKurz), LF, "/"); " | "; REPLACE$(GTK_GET_TEXT$(infoNotiz), LF, "/"); " | "; GTK_GET_TEXT$(infoGenannt)
+END SUB
+
+SUB infoSicht(was AS STRING)
+    PRINT was; ": Szene "; GTK_GET_PROPERTY_BOOL(szenenFeld, "visible"); " "; GTK_GET_CHECKED(kSzene); " "; GTK_GET_CHECKED(pSzene); ", Karten "; GTK_GET_PROPERTY_BOOL(kartenFeld, "visible"); " "; GTK_GET_CHECKED(kKarten)
+END SUB
+
+SUB zielLesen(was AS STRING)
+    PRINT was; ": "; GTK_GET_PROPERTY_BOOL(zielBalken, "visible"); " "; GTK_GET_PROPERTY_BOOL(zielKnopf, "visible"); " ["; GTK_GET_TEXT$(zielKnopf); "] "; ROUND(GTK_GET_VALUE(zielBalken) * 100); " %, Leiste "; GTK_GET_PROPERTY_BOOL(zielHuelle, "reveal-child"); " "; GTK_GET_PROPERTY_BOOL(zielBuchHuelle, "visible")
+END SUB
+
+SUB kreiseLesen()
+    DIM aus AS STRING = "Kreise:"
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(buch.liste) - 1
+        aus = aus + " " + LEFT$(buch.liste[i].titel, 4) + GTK_GET_TEXT$(standFelder[i])
+    NEXT
+    PRINT aus
+END SUB
+
+SUB gliederungLesen(was AS STRING)
+    PRINT was; ": "; REPLACE$(TRIM$(READALL(szenenBuch + "/projekt.rauch")), LF, "/")
+END SUB
+
+SUB probeSzeneSchritt()
+    schritt = schritt + 1
+    DIM warten AS INTEGER = ruheMs + 4 * TAKT_MS
+    SELECT CASE schritt
+        CASE 1
+            ' vom vorigen Tag ist nur das Ziel uebrig
+            zielLesen("Gestern war gestern")
+            beiSignal("szene_knopf", "toggled")
+            infoSicht("Ohne Projekt")
+            GTK_SET_TEXT(blatt, !"# Ankunft\nRauk geht. Anna sieht Rauk.\n\n* * *\n\nAnna bleibt.\n")
+        CASE 2
+            zielLesen("Geschrieben")
+            PRINT "Meldung: "; REGEX_REPLACE(GTK_GET_TEXT$(statusLinks), "\d\d:\d\d", "hh:mm")
+            PRINT projektNeu(szenenBuch, TRUE)
+            ' Oeffnen zaehlt nicht als Schreiben
+            zielLesen("Projekt")
+            DIM k AS Karte = karteAnlegen(buch, karten, "figur", "Rauk")
+            k = karteAnlegen(buch, karten, "figur", "Anna")
+            kartenMarkieren()
+            kartenListeBauen()
+            GTK_SET_CHECKED(kKarten, TRUE)
+            beiSignal("karten_knopf", "toggled")
+            infoSicht("Karten")
+            GTK_SET_CHECKED(pSzene, TRUE)
+            beiSignal("szene_menue", "activate")
+            infoSicht("Szene")
+            infoLesen("Leer")
+            GTK_SET_SELECTED(infoStand, 2)
+            beiSignal("info_stand", "changed")
+            PRINT "Meldung: "; GTK_GET_TEXT$(statusLinks)
+            GTK_SET_TEXT(infoKurz, !"Rauk bricht auf.\nAnna sieht es.")
+            beiSignal("info_getippt", "changed")
+            gliederungLesen("Gliederung")
+        CASE 3
+            gliederungLesen("Nach der Pause")
+            ' tippen und gleich wechseln: es geht mit der alten Szene
+            GTK_SET_TEXT(infoNotiz, "Wetter?")
+            beiSignal("szene_vor", "activate")
+            infoLesen("Zweite")
+            gliederungLesen("Gewechselt")
+            GTK_SET_SELECTED(infoStand, 4)
+            beiSignal("info_stand", "changed")
+            kreiseLesen()
+            beiSignal("szene_zurueck", "activate")
+            infoLesen("Erste")
+            kreiseLesen()
+            ' nachgefuehrt ist nicht gewaehlt
+            beiSignal("info_stand", "changed")
+            gliederungLesen("Unveraendert")
+            beiSignal("eintrag_titel", "activate")
+            GTK_SET_TEXT(titelFeld, "Aufbruch")
+            beiSignal("titel_fertig", "activate")
+            infoLesen("Umbenannt")
+            ' Rueckgaengig gilt dort, wo geschrieben wird
+            GTK_SET_PROPERTY(infoNotiz, "has-focus", TRUE)
+            GTK_TEXT_SET_CURSOR(infoNotiz, -1)
+            GTK_TEXT_INSERT(infoNotiz, " Nebel!")
+            DIM vorher AS STRING = GTK_GET_TEXT$(blatt)
+            beiSignal("rueckgaengig", "activate")
+            PRINT "Rueckgaengig: "; GTK_GET_TEXT$(infoNotiz); " "; GTK_GET_TEXT$(blatt) = vorher
+            beiSignal("wiederholen", "activate")
+            PRINT "Wiederholt: "; GTK_GET_TEXT$(infoNotiz)
+            GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+            fokusSetzen(TRUE)
+            infoSicht("Fokus")
+            fokusSetzen(FALSE)
+            ' das Ziel im Buch
+            beiSignal("ziel_leiste", "activate")
+            zielLesen("Zielleiste")
+            PRINT "Felder: "; GTK_GET_VALUE(zielFeldTag); " "; GTK_GET_VALUE(zielFeldBuch)
+            GTK_SET_VALUE(zielFeldBuch, 2000)
+            beiSignal("ziele", "value-changed")
+            PRINT "Zaehler: "; GTK_GET_TEXT$(statusRechts)
+            ' ohne das Signal: beim Schliessen gilt, was im Feld steht
+            GTK_SET_VALUE(zielFeldTag, 10)
+            beiSignal("esc", "activate")
+            zielLesen("Esc")
+            GTK_TEXT_SET_CURSOR(blatt, 0)
+            GTK_TEXT_INSERT(blatt, "Eins zwei drei. ")
+            textHolen()
+            PRINT "Meldung: "; GTK_GET_TEXT$(statusLinks)
+        CASE 4
+            zielLesen("Drei Woerter mehr")
+            GTK_TEXT_REPLACE(blatt, 0, 16, "")
+        CASE 5
+            zielLesen("Gestrichen")
+            ' entfernt: die Angaben liegen beim Text im Papierkorb
+            GTK_SET_TEXT(infoKurz, "Eben noch getippt")
+            eintragEntfernen(stelleVon(offenEintrag))
+            PRINT "Papierkorb: "; REPLACE$(READALL(szenenBuch + "/papierkorb/Aufbruch.md"), LF, "/")
+            infoLesen("Weiter")
+            GTK_SET_TEXT(infoNotiz, "Zum Schluss")
+            beiSignal("neu", "activate")
+            infoSicht("Projekt zu")
+            gliederungLesen("Zu")
+            PRINT ladenAus(szenenBuch + "/projekt.rauch")
+            infoLesen("Wieder offen")
+            zielleisteSetzen(TRUE)
+            GTK_SET_VALUE(zielFeldTag, 0)
+            beiSignal("ziele", "value-changed")
+            zielLesen("Kein Ziel")
+        CASE 6
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(warten, "probe")
+END SUB

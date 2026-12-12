@@ -81,6 +81,7 @@ IMPORT "regex"
 PRINT READALL("daten/geschichte.md")
 PRINT "---"
 DIM e AS STRING = READALL("daten/einstellungen.ini")
+e = REGEX_REPLACE(e, "tag=\d\d\d\d-\d\d-\d\d", "tag=t")
 PRINT REGEX_REPLACE(REGEX_REPLACE(REGEX_REPLACE(e, "navibreite=\d+", "navibreite=n"), "(?m)^breite=\d+", "breite=n"), "hoehe=\d+", "hoehe=n")
 --- erwartet
 # Rauchzeichen
@@ -98,7 +99,13 @@ umbruch=nein
 spalte=ja
 navigator=ja
 karten=nein
+szene=nein
 navibreite=n
+
+[schreiben]
+tag=t
+woerter=18
+ziel=0
 
 [fenster]
 breite=n
@@ -333,4 +340,57 @@ Karten: 0, Datei: # Berta/Art: Figur//Mürrisch.
 TRUE
 Wieder offen: Feld TRUE, Karte FALSE, leer FALSE, Knopf TRUE TRUE, Korb FALSE
 Wieder offen: -- Berta=1 -- Turm=
+Ende.
+
+=== szeneninfo und schreibziel
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei daten/einstellungen.ini
+[schreiben]
+tag=2020-01-01
+woerter=400
+ziel=5
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-szene
+--- erwartet
+Gestern war gestern: TRUE TRUE [0 von 5 heute] 0 %, Leiste FALSE FALSE
+Ohne Projekt: Szene FALSE FALSE FALSE, Karten FALSE FALSE
+Geschrieben: TRUE TRUE [8 von 5 heute] 100 %, Leiste FALSE FALSE
+Meldung: Entwurf gesichert hh:mm
+TRUE
+Projekt: TRUE TRUE [8 von 5 heute] 100 %, Leiste FALSE TRUE
+Karten: Szene FALSE FALSE FALSE, Karten TRUE TRUE
+Szene: Szene TRUE TRUE TRUE, Karten FALSE FALSE
+Leer: Rauk geht. Anna sieht Rauk | Ohne Stand |  |  | Rauk (2) · Anna (1)
+Meldung: „Rauk geht. Anna sieht Rauk“: Entwurf
+Gliederung: Titel: Nebel//## Ankunft/- [Rauk geht. Anna sieht Rauk](szenen/Rauk geht. Anna sieht Rauk.md)/  Stand: Entwurf/- [Anna bleibt](szenen/Anna bleibt.md)
+Nach der Pause: Titel: Nebel//## Ankunft/- [Rauk geht. Anna sieht Rauk](szenen/Rauk geht. Anna sieht Rauk.md)/  Stand: Entwurf/  > Rauk bricht auf./  > Anna sieht es./- [Anna bleibt](szenen/Anna bleibt.md)
+Zweite: Anna bleibt | Ohne Stand |  |  | Anna (1)
+Gewechselt: Titel: Nebel//## Ankunft/- [Rauk geht. Anna sieht Rauk](szenen/Rauk geht. Anna sieht Rauk.md)/  Stand: Entwurf/  > Rauk bricht auf./  > Anna sieht es./  Notiz: Wetter?/- [Anna bleibt](szenen/Anna bleibt.md)
+Kreise: Anku Rauk◔ Anna●
+Erste: Rauk geht. Anna sieht Rauk | ◔  Entwurf | Rauk bricht auf./Anna sieht es. | Wetter? | Rauk (2) · Anna (1)
+Kreise: Anku Rauk◔ Anna●
+Unveraendert: Titel: Nebel//## Ankunft/- [Rauk geht. Anna sieht Rauk](szenen/Rauk geht. Anna sieht Rauk.md)/  Stand: Entwurf/  > Rauk bricht auf./  > Anna sieht es./  Notiz: Wetter?/- [Anna bleibt](szenen/Anna bleibt.md)/  Stand: Fertig
+Umbenannt: Aufbruch | ◔  Entwurf | Rauk bricht auf./Anna sieht es. | Wetter? | Rauk (2) · Anna (1)
+Rueckgaengig: Wetter? TRUE
+Wiederholt: Wetter? Nebel!
+Fokus: Szene FALSE TRUE TRUE, Karten FALSE FALSE
+Zielleiste: TRUE TRUE [8 von 5 heute] 100 %, Leiste TRUE TRUE
+Felder: 5.0 0.0
+Zaehler: 5 Wörter · 27 Zeichen · ca. 1 Min. Lesezeit · Projekt 7 von 2.000 Wörtern (0 %)
+Esc: TRUE TRUE [8 von 10 heute] 80 %, Leiste FALSE TRUE
+Meldung: Schreibziel erreicht: 11 Wörter heute
+Drei Woerter mehr: TRUE TRUE [11 von 10 heute] 100 %, Leiste FALSE TRUE
+Gestrichen: TRUE TRUE [8 von 10 heute] 80 %, Leiste FALSE TRUE
+Papierkorb: Rauk geht. Anna sieht Rauk.///<!--/Zusammenfassung: Eben noch getippt/Notiz: Wetter? Nebel!/-->/
+Weiter: Anna bleibt | ●  Fertig |  |  | Anna (1)
+Projekt zu: Szene FALSE FALSE FALSE, Karten FALSE FALSE
+Zu: Titel: Nebel/Ziel: 2000//## Ankunft/- [Anna bleibt](szenen/Anna bleibt.md)/  Stand: Fertig/  Notiz: Zum Schluss
+TRUE
+Wieder offen: Anna bleibt | ●  Fertig |  | Zum Schluss | Anna (1)
+Kein Ziel: FALSE FALSE [8 von 10 heute] 80 %, Leiste TRUE TRUE
 Ende.

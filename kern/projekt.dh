@@ -6,10 +6,14 @@
 '     papierkorb/*.md   entfernte Szenen (nichts geht verloren)
 '
 '   projekt.rauch:      Titel: Der Drache im Nebel
+'                       Ziel: 80000
 '
 '                       # Erster Teil
 '                       ## Ankunft
 '                       - [Die Brücke](szenen/Die Brücke.md)
+'                         Stand: Entwurf
+'                         > Was geschieht, in Kurzform
+'                         Notiz: woran noch zu denken ist
 '
 ' Die Gliederung ist eine flache Liste in Lesereihenfolge. Was zu einem
 ' Kapitel gehoert, steht dahinter, bis das naechste Kapitel oder der naechste
@@ -21,11 +25,17 @@ CONST PROJEKT_DATEI = "projekt.rauch"
 CONST SZENEN_ORDNER = "szenen"
 CONST PAPIERKORB = "papierkorb"
 
+' Wie weit eine Szene ist; "" = nicht gesagt
+DIM STAENDE AS ARRAY OF STRING = ["", "idee", "entwurf", "ueberarbeiten", "fertig"]
+
 CLASS Eintrag
     DIM art AS STRING               ' "teil", "kapitel" oder "szene"
     DIM titel AS STRING
     DIM datei AS STRING             ' nur Szene: "szenen/Die Brücke.md"
     DIM anzahl AS INTEGER           ' nur Szene: Woerter
+    DIM stand AS STRING             ' nur Szene: eines aus STAENDE
+    DIM kurz AS STRING              ' nur Szene: die Zusammenfassung
+    DIM notiz AS STRING             ' nur Szene
     SUB Init(a AS STRING, t AS STRING, d AS STRING)
         art = a
         titel = t
@@ -36,6 +46,7 @@ END CLASS
 CLASS Projekt
     DIM ordner AS STRING
     DIM titel AS STRING
+    DIM ziel AS INTEGER             ' so viele Woerter soll es haben, 0 = kein Ziel
     DIM liste AS ARRAY OF Eintrag
     SUB Init(o AS STRING, t AS STRING)
         ordner = o
@@ -49,7 +60,55 @@ FUNCTION titelSauber$(t AS STRING, vorgabe AS STRING) AS STRING
     RETURN IIF(s = "", vorgabe, s)
 END FUNCTION
 
+FUNCTION standName$(stand AS STRING) AS STRING
+    SELECT CASE stand
+        CASE "idee"
+            RETURN "Idee"
+        CASE "entwurf"
+            RETURN "Entwurf"
+        CASE "ueberarbeiten"
+            RETURN "Überarbeiten"
+        CASE "fertig"
+            RETURN "Fertig"
+    END SELECT
+    RETURN "Ohne Stand"
+END FUNCTION
+
+' Ein Kreis, der sich fuellt -- in der Liste neben der Wortzahl
+FUNCTION standZeichen$(stand AS STRING) AS STRING
+    SELECT CASE stand
+        CASE "idee"
+            RETURN "○"
+        CASE "entwurf"
+            RETURN "◔"
+        CASE "ueberarbeiten"
+            RETURN "◑"
+        CASE "fertig"
+            RETURN "●"
+    END SELECT
+    RETURN ""
+END FUNCTION
+
+FUNCTION standAusName$(name AS STRING) AS STRING
+    DIM s AS STRING
+    FOR EACH s IN STAENDE
+        IF s <> "" AND LOWER$(standName$(s)) = LOWER$(TRIM$(name)) THEN RETURN s
+    NEXT
+    RETURN ""
+END FUNCTION
+
 ' --- Lesen und Schreiben ---------------------------------------------------
+
+' Jede Zeile eines Textes mit einem Vorsatz: "  > erste" / "  >" / "  > dritte"
+FUNCTION mitVorsatz$(t AS STRING, vorsatz AS STRING) AS STRING
+    IF t = "" THEN RETURN ""
+    DIM aus AS STRING = ""
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(t, LF)
+        aus = aus + RTRIM$(vorsatz + z) + LF
+    NEXT
+    RETURN aus
+END FUNCTION
 
 ' Nur Dateien im Projektordner: ein fremdes Projekt darf nicht nach draussen zeigen
 FUNCTION dateiErlaubt(d AS STRING) AS BOOLEAN
@@ -59,6 +118,7 @@ END FUNCTION
 
 FUNCTION projektText$(p AS Projekt) AS STRING
     DIM aus AS STRING = "Titel: " + p.titel + LF
+    IF p.ziel > 0 THEN aus = aus + "Ziel: " + STR$(p.ziel) + LF
     DIM e AS Eintrag
     FOR EACH e IN p.liste
         SELECT CASE e.art
@@ -68,6 +128,8 @@ FUNCTION projektText$(p AS Projekt) AS STRING
                 aus = aus + LF + "## " + e.titel + LF
             CASE ELSE
                 aus = aus + "- [" + e.titel + "](" + e.datei + ")" + LF
+                IF e.stand <> "" THEN aus = aus + "  Stand: " + standName$(e.stand) + LF
+                aus = aus + mitVorsatz$(e.kurz, "  > ") + mitVorsatz$(e.notiz, "  Notiz: ")
         END SELECT
     NEXT
     RETURN aus
@@ -76,11 +138,38 @@ END FUNCTION
 ' Was keine der bekannten Zeilen ist, wird uebergangen
 FUNCTION projektAusText(ordner AS STRING, text AS STRING) AS Projekt
     DIM p AS Projekt = NEW Projekt(ordner, BASENAME(ordner))
+    DIM szene AS Eintrag = NIL      ' zu wem Stand, Kurzfassung und Notiz gehoeren
+    DIM kurz AS ARRAY OF STRING
+    DIM notiz AS ARRAY OF STRING
     DIM roh AS STRING
     FOR EACH roh IN SPLIT$(text, LF)
         DIM z AS STRING = TRIM$(ohneCr$(roh))
+        IF LEFT$(z, 1) = ">" THEN
+            IF szene <> NIL THEN
+                ARRAY_PUSH(kurz, REGEX_REPLACE(z, "^> ?", ""))
+                szene.kurz = JOIN$(kurz, LF)
+            END IF
+            CONTINUE
+        ELSEIF LEFT$(z, 6) = "Notiz:" THEN
+            IF szene <> NIL THEN
+                ARRAY_PUSH(notiz, REGEX_REPLACE(z, "^Notiz: ?", ""))
+                szene.notiz = JOIN$(notiz, LF)
+            END IF
+            CONTINUE
+        ELSEIF LEFT$(z, 6) = "Stand:" THEN
+            IF szene <> NIL THEN szene.stand = standAusName$(MID$(z, 6))
+            CONTINUE
+        ELSEIF z = "" THEN
+            CONTINUE
+        END IF
+        ' jede andere Zeile beendet, was zur letzten Szene gehoerte
+        szene = NIL
+        kurz = []
+        notiz = []
         IF LEFT$(z, 6) = "Titel:" THEN
             p.titel = titelSauber$(MID$(z, 6), p.titel)
+        ELSEIF LEFT$(z, 5) = "Ziel:" THEN
+            p.ziel = MAX(0, INT(VAL(TRIM$(MID$(z, 5)))))
         ELSEIF LEFT$(z, 3) = "## " THEN
             ARRAY_PUSH(p.liste, NEW Eintrag("kapitel", titelSauber$(MID$(z, 3), "Kapitel"), ""))
         ELSEIF LEFT$(z, 2) = "# " THEN
@@ -90,7 +179,10 @@ FUNCTION projektAusText(ordner AS STRING, text AS STRING) AS Projekt
             DIM m AS INTEGER = INSTRREV(z, "](")
             IF m >= 0 THEN
                 DIM d AS STRING = MID$(z, m + 2, LEN(z) - m - 3)
-                IF dateiErlaubt(d) THEN ARRAY_PUSH(p.liste, NEW Eintrag("szene", titelSauber$(MID$(z, 3, m - 3), "Szene"), d))
+                IF dateiErlaubt(d) THEN
+                    szene = NEW Eintrag("szene", titelSauber$(MID$(z, 3, m - 3), "Szene"), d)
+                    ARRAY_PUSH(p.liste, szene)
+                END IF
             END IF
         END IF
     NEXT
@@ -326,6 +418,11 @@ FUNCTION entfernen(p AS Projekt, i AS INTEGER) AS BOOLEAN
     DIM e AS Eintrag = p.liste[i]
     IF e.art = "szene" THEN
         IF szenenAnzahl(p) = 1 THEN RETURN FALSE
+        ' was in der Gliederung zu ihr stand, kommt als Kommentar mit
+        DIM dazu AS STRING = ""
+        IF e.kurz <> "" THEN dazu = LF + "Zusammenfassung: " + e.kurz
+        IF e.notiz <> "" THEN dazu = dazu + LF + "Notiz: " + e.notiz
+        IF dazu <> "" THEN sicherSchreiben(szenenPfad$(p, e), szenenText$(p, e) + LF + LF + "<!--" + REPLACE$(dazu, "-->", "-- >") + LF + "-->" + LF)
         inDenPapierkorb(p, e.datei)
     END IF
     ARRAY_REMOVE_AT(p.liste, i)

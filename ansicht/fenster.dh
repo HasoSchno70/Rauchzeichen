@@ -6,8 +6,10 @@
 '   Formatleiste  Absatzformat · Fett Kursiv · Zitat Liste Szene Notiz · Groesse
 '   Suchleiste    (eingeblendet) Suchen · Treffer · Ersetzen
 '   Gliederung | Schreibtisch mit der Seite
-'     im Projekt: Teile, Kapitel, Szenen, darunter Werkzeuge; rechts die Karten
-'   Statusleiste  Meldung ............ Zaehler
+'     im Projekt: Teile, Kapitel, Szenen, darunter Werkzeuge; rechts die Szene
+'     oder die Karten
+'   Zielleiste    (eingeblendet) Woerter am Tag · im Buch
+'   Statusleiste  Meldung ............ Schreibziel · Zaehler
 '
 ' Wird von main.dh nach GTK_INIT eingebunden; die Namen sind global.
 
@@ -66,6 +68,8 @@ GTK_HEADERBAR_ADD(kopf, kFokus, TRUE)
 GTK_HEADERBAR_ADD(kopf, kSuche, TRUE)
 DIM kKarten AS GTKWIDGET = schalter("system-users-symbolic", "Figuren, Orte und Dinge (F8)", "karten_knopf", FALSE)
 GTK_HEADERBAR_ADD(kopf, kKarten, TRUE)
+DIM kSzene AS GTKWIDGET = schalter("document-properties-symbolic", "Zur Szene: Stand, Zusammenfassung, Notiz (F7)", "szene_knopf", FALSE)
+GTK_HEADERBAR_ADD(kopf, kSzene, TRUE)
 
 ' --- Menue hinter dem Knopf -------------------------------------------------
 DIM menue AS GTKWIDGET = GTK_MENU(kMenue, "")
@@ -95,6 +99,7 @@ ARRAY_PUSH(nurImProjekt, GTK_MENU_ITEM(mProjekt, "Nach u_nten", "eintrag_runter"
 ARRAY_PUSH(nurImProjekt, GTK_MENU_ITEM(mProjekt, "Ent_fernen", "eintrag_weg"))
 GTK_MENU_ITEM(mProjekt, "-")
 ARRAY_PUSH(nurImProjekt, kKarten)
+ARRAY_PUSH(nurImProjekt, kSzene)
 ARRAY_PUSH(nurImProjekt, GTK_MENU_ITEM(mProjekt, "Karte zum _Namen", "karte_marke", "<Control>k"))
 DIM mKarte AS GTKWIDGET = GTK_MENU(mProjekt, "Neue Ka_rte")
 ARRAY_PUSH(nurImProjekt, GTK_MENU_ITEM(mKarte, "_Figur", "figur_neu"))
@@ -129,6 +134,8 @@ GTK_MENU_ITEM(mAbsatz, "_Liste", "absatz:liste", "<Control>5")
 
 DIM mAnsicht AS GTKWIDGET = GTK_MENU(menue, "A_nsicht")
 DIM pNavi AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "_Gliederung", "navi_menue", "F9", navigator)
+DIM pSzene AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "S_zene", "szene_menue", "F7", FALSE)
+ARRAY_PUSH(nurImProjekt, pSzene)
 DIM pKarten AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "_Karten", "karten_menue", "F8", FALSE)
 ARRAY_PUSH(nurImProjekt, pKarten)
 DIM pFokus AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "_Fokus", "fokus_menue", "F11", FALSE)
@@ -146,6 +153,7 @@ DIM pUmbruch AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "Zeilen _umbrechen", "umbru
 DIM pSpalte AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "_Seite in der Mitte", "spalte", "", spalte)
 
 GTK_MENU_ITEM(menue, "-")
+GTK_MENU_ITEM(menue, "Schreib_ziel …", "ziel_leiste", "<Control>g")
 GTK_MENU_ITEM(menue, "Ü_ber Rauchzeichen", "ueber")
 GTK_MENU_ITEM(menue, "_Beenden", "beenden", "<Control>q")
 
@@ -374,6 +382,90 @@ GTK_ADD(kartenWerkzeug, karteWeg)
 GTK_ADD(kartenFeld, kartenWerkzeug)
 GTK_ADD(mitte, kartenFeld)
 
+' Die offene Szene: Stand, Zusammenfassung, Notiz, wer vorkommt
+DIM szenenFeld AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD_CLASS(szenenFeld, "navigator")
+GTK_ADD_CLASS(szenenFeld, "kartenfeld")
+GTK_ADD_CLASS(szenenFeld, "szenenfeld")
+GTK_SET_PROPERTY(szenenFeld, "width-request", 290)
+SUB ueberschrift(t AS STRING)
+    DIM l AS GTKWIDGET = GTK_LABEL(t)
+    GTK_ADD_CLASS(l, "kopf")
+    GTK_SET_PROPERTY(l, "xalign", 0.0)
+    GTK_ADD(szenenFeld, l)
+END SUB
+FUNCTION schreibfeld() AS GTKWIDGET
+    DIM f AS GTKWIDGET = GTK_TEXTAREA()
+    GTK_SET_PROPERTY(f, "wrap-mode", "word-char")
+    GTK_SET_PROPERTY(f, "accepts-tab", FALSE)
+    GTK_SET_PROPERTY(f, "pixels-below-lines", 2)
+    GTK_SET_PROPERTY(f, "left-margin", 10)
+    GTK_SET_PROPERTY(f, "right-margin", 8)
+    GTK_SET_PROPERTY(f, "top-margin", 8)
+    GTK_SET_PROPERTY(f, "bottom-margin", 8)
+    GTK_CONNECT(f, "changed", "info_getippt")
+    DIM r AS GTKWIDGET = GTK_SCROLLED()
+    GTK_ADD_CLASS(r, "papier")
+    GTK_SET_PROPERTY(r, "hscrollbar-policy", "never")
+    GTK_ADD(r, f)
+    GTK_ADD(szenenFeld, r, expand: TRUE)
+    RETURN f
+END FUNCTION
+ueberschrift("SZENE")
+DIM infoTitel AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(infoTitel, "szenentitel")
+GTK_SET_PROPERTY(infoTitel, "xalign", 0.0)
+GTK_SET_PROPERTY(infoTitel, "wrap", TRUE)
+GTK_SET_PROPERTY(infoTitel, "max-width-chars", 22)
+GTK_ADD(szenenFeld, infoTitel)
+DIM infoStand AS GTKWIDGET = GTK_DROPDOWN([])
+DIM standWort AS STRING
+FOR EACH standWort IN STAENDE
+    GTK_DROPDOWN_ADD(infoStand, TRIM$(standZeichen$(standWort) + "  " + standName$(standWort)))
+NEXT
+GTK_SET_PROPERTY(infoStand, "tooltip-text", "Wie weit die Szene ist")
+GTK_SET_SELECTED(infoStand, 0)
+GTK_CONNECT(infoStand, "changed", "info_stand")
+GTK_ADD(szenenFeld, infoStand)
+ueberschrift("ZUSAMMENFASSUNG")
+DIM infoKurz AS GTKWIDGET = schreibfeld()
+ueberschrift("NOTIZ")
+DIM infoNotiz AS GTKWIDGET = schreibfeld()
+ueberschrift("WER UND WAS VORKOMMT")
+DIM infoGenannt AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(infoGenannt, "genannt")
+GTK_SET_PROPERTY(infoGenannt, "xalign", 0.0)
+GTK_SET_PROPERTY(infoGenannt, "wrap", TRUE)
+GTK_SET_PROPERTY(infoGenannt, "max-width-chars", 30)
+GTK_ADD(szenenFeld, infoGenannt)
+GTK_ADD(mitte, szenenFeld)
+
+' Zielleiste: schiebt sich ueber die Statusleiste
+DIM zielHuelle AS GTKWIDGET = GTK_REVEALER()
+GTK_SET_PROPERTY(zielHuelle, "transition-type", "slide-up")
+GTK_SET_PROPERTY(zielHuelle, "transition-duration", 150)
+DIM zielleiste AS GTKWIDGET = GTK_BOX(FALSE, 4)
+GTK_ADD_CLASS(zielleiste, "suchleiste")
+GTK_ADD_CLASS(zielleiste, "zielleiste")
+GTK_ADD(zielleiste, GTK_LABEL("Schreibziel: Wörter am Tag"))
+DIM zielFeldTag AS GTKWIDGET = GTK_SPINBUTTON(0, 20000, 50)
+GTK_CONNECT(zielFeldTag, "value-changed", "ziele")
+GTK_CONNECT(zielFeldTag, "activate", "ziel_zu")
+GTK_ADD(zielleiste, zielFeldTag)
+DIM zielBuchHuelle AS GTKWIDGET = GTK_BOX(FALSE, 4)
+GTK_ADD(zielBuchHuelle, GTK_LABEL("im ganzen Buch"))
+DIM zielFeldBuch AS GTKWIDGET = GTK_SPINBUTTON(0, 2000000, 1000)
+GTK_CONNECT(zielFeldBuch, "value-changed", "ziele")
+GTK_CONNECT(zielFeldBuch, "activate", "ziel_zu")
+GTK_ADD(zielBuchHuelle, zielFeldBuch)
+GTK_ADD(zielleiste, zielBuchHuelle)
+GTK_ADD(zielleiste, GTK_LABEL("0 = kein Ziel"))
+DIM fuellerZiel AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD(zielleiste, fuellerZiel, expand: TRUE)
+GTK_ADD(zielleiste, knopf("window-close-symbolic", "Fertig (Esc)", "ziel_zu"))
+GTK_ADD(zielHuelle, zielleiste)
+GTK_ADD(saeule, zielHuelle)
+
 ' Statusleiste
 DIM fuss AS GTKWIDGET = GTK_BOX(FALSE, 0)
 GTK_ADD_CLASS(fuss, "statusleiste")
@@ -382,6 +474,12 @@ GTK_SET_PROPERTY(statusLinks, "xalign", 0.0)
 DIM statusRechts AS GTKWIDGET = GTK_LABEL("")
 GTK_SET_PROPERTY(statusRechts, "xalign", 1.0)
 GTK_ADD(fuss, statusLinks, expand: TRUE)
+DIM zielBalken AS GTKWIDGET = GTK_PROGRESS()
+GTK_SET_PROPERTY(zielBalken, "valign", "center")
+GTK_SET_PROPERTY(zielBalken, "width-request", 110)
+DIM zielKnopf AS GTKWIDGET = knopf("", "Schreibziel einstellen (Strg+G)", "ziel_leiste")
+GTK_ADD(fuss, zielBalken)
+GTK_ADD(fuss, zielKnopf)
 GTK_ADD(fuss, statusRechts)
 GTK_ADD(saeule, fuss)
 
