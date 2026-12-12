@@ -28,6 +28,7 @@ IMPORT "{sammlung}/../../../kern/datei.dh"
 IMPORT "{sammlung}/../../../kern/markdown.dh"
 IMPORT "{sammlung}/../../../kern/projekt.dh"
 IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/regeln.dh"
 IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
 DIM nichts AS MAP OF INTEGER
 --- verzeichnis buecher
@@ -108,6 +109,7 @@ IMPORT "{sammlung}/../../../kern/datei.dh"
 IMPORT "{sammlung}/../../../kern/markdown.dh"
 IMPORT "{sammlung}/../../../kern/projekt.dh"
 IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/regeln.dh"
 IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
 DIM erlaubt AS MAP OF INTEGER
 SUB zeig(text AS STRING)
@@ -164,6 +166,7 @@ IMPORT "{sammlung}/../../../kern/datei.dh"
 IMPORT "{sammlung}/../../../kern/markdown.dh"
 IMPORT "{sammlung}/../../../kern/projekt.dh"
 IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/regeln.dh"
 IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
 DIM nichts AS MAP OF INTEGER
 --- verzeichnis buecher
@@ -219,6 +222,7 @@ IMPORT "{sammlung}/../../../kern/datei.dh"
 IMPORT "{sammlung}/../../../kern/markdown.dh"
 IMPORT "{sammlung}/../../../kern/projekt.dh"
 IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/regeln.dh"
 IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
 --- erwartet
 0

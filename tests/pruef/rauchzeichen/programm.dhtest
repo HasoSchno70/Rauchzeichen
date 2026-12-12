@@ -147,6 +147,10 @@ titelei=ja
 [recht]
 an=ja
 woerterbuch=
+gruppen=wort regel zeichen
+ganz=ja
+tippen=ja
+anfuehrung=deutsch
 
 [schreiben]
 tag=t
@@ -1284,12 +1288,12 @@ Weiter: <Hasu,> Hasu am Baum. <!-- Hasu -->/Das Haus am Baun | Wörterbuch gewec
 Wort fertig: <Hasu,Baun,> Hasu am Baum. <!-- Hasu -->/Das Haus am Baun  | Wörterbuch gewechselt
 Noch dabei: <Hasu,Baun,> Hasu am Baum. <!-- Hasu -->/Das Haus am Baun Katse | Entwurf gesichert hh:mm
 Marke weg: <Hasu,Baun,Katse> Hasu am Baum. <!-- Hasu -->/Das Haus am Baun Katse | Entwurf gesichert hh:mm
-Rechtsklick Baun: | recht_nimm:0=Baum | - | recht_alle=„Baun“ ins eigene Wörterbuch | -
+Rechtsklick Baun: | recht_nimm:0=Baum | - | recht_alle=„Baun“ ins eigene Wörterbuch | recht_uebergehen=Hier übergehen | -
 Genommen: <Hasu,Katse> Hasu am Baum. <!-- Hasu -->/Das Haus am Baum Katse | Entwurf gesichert hh:mm
 Marke hinter dem Wort: 4
 Rueckgaengig: <Hasu,Baun,Katse> Hasu am Baum. <!-- Hasu -->/Das Haus am Baun Katse | Entwurf gesichert hh:mm
 Rechtsklick Das:
-Rechtsklick Katse: | =Kein Vorschlag | - | recht_alle=„Katse“ ins eigene Wörterbuch | -
+Rechtsklick Katse: | =Kein Vorschlag | - | recht_alle=„Katse“ ins eigene Wörterbuch | recht_uebergehen=Hier übergehen | -
 Gemerkt: <Hasu,Baun,> Hasu am Baum. <!-- Hasu -->/Das Haus am Baun Katse | „Katse“ steht im eigenen Wörterbuch
 Rechtsklick Katse: | recht_weg=„Katse“ aus dem Wörterbuch nehmen | -
 Vergessen: <Hasu,Baun,Katse> Hasu am Baum. <!-- Hasu -->/Das Haus am Baun Katse | „Katse“ steht nicht mehr im Wörterbuch
@@ -1297,11 +1301,11 @@ Weiter zu Baun 40
 Weiter zu Katse45
 Weiter zu Hasu 0
 Weiter zu Baun 40
-Rechtsklick Baun: | recht_nimm:0=Baum | - | recht_alle=„Baun“ ins eigene Wörterbuch | -
+Rechtsklick Baun: | recht_nimm:0=Baum | - | recht_alle=„Baun“ ins eigene Wörterbuch | recht_uebergehen=Hier übergehen | -
 Zu spaet: <> Haus am Baum Hasu | „Katse“ steht nicht mehr im Wörterbuch
 TRUE
 Projekt: <Rauk,Flumm,Rauks,Hasu,> Rauk am Haus. Flumm, Rauks Haus. Haus am Baum Hasu/ | Projekt angelegt: 1 Szene
-Rechtsklick Flumm: | =Kein Vorschlag | - | recht_buch=„Flumm“ ins Wörterbuch dieses Buchs | recht_alle=„Flumm“ ins eigene Wörterbuch | -
+Rechtsklick Flumm: | =Kein Vorschlag | - | recht_buch=„Flumm“ ins Wörterbuch dieses Buchs | recht_alle=„Flumm“ ins eigene Wörterbuch | recht_uebergehen=Hier übergehen | -
 Im Buch: <Rauk,Rauks,Hasu,> Rauk am Haus. Flumm, Rauks Haus. Haus am Baum Hasu/ | „Flumm“ steht im Wörterbuch dieses Buchs
 Dateien: TRUE Flumm
 Mit Karte: <Hasu,> Rauk am Haus. Flumm, Rauks Haus. Haus am Baum Hasu/ | „Flumm“ steht im Wörterbuch dieses Buchs
@@ -1319,7 +1323,7 @@ Aus: an FALSE, FALSE FALSE eigen_buch.dic [Wörterbuch-_Datei …  (eigen__buch.
 Aus: <> Rauk am Haus. Flumm, Rauks Haus. Hasu Haus am Baum Hasu/ | Wörterbuch gewechselt
 An: <Baum,> Rauk am Haus. Flumm, Rauks Haus. Hasu Haus am Baum Hasu/ | Wörterbuch gewechselt
 Ohne Projekt: <Flumm,Rauk,Hasu> Flumm Rauk Hasu | Wörterbuch gewechselt
-Gesichert: [recht] woerterbuch=system:de-DE an=nein  
+Gesichert: [recht] woerterbuch=system:de-DE an=nein gruppen=wort regel zeichen ganz=ja tippen=ja anfuehrung=deutsch  
 Ende.
 
 === als buch ausgeben
@@ -1570,4 +1574,161 @@ Esc: [] FALSE
 Esc: Am Ende rief Rauk laut, und Asche kam 5 [] gelb 0
 TRUE 2
 Zu: FALSE 0 0
+Ende.
+
+=== korrektur ueber das ganze buch, berichtigen beim tippen
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- verzeichnis buecher
+--- datei buecher/de_DE.dic
+43
+Haus
+Das
+das
+Sie
+sie
+ging
+in
+Komm
+sagte
+er
+Er
+Im
+im
+Laufe
+des
+Tages
+Tage
+dass
+kommt
+Nur
+nur
+weil
+kam
+ihr
+Seid
+seid
+seit
+Seit
+gut
+her
+ist
+rief
+Halt
+und
+geht's
+Ja
+ja
+war
+auch
+nicht
+so
+GmbH
+PKWs
+
+--- datei buecher/de_DE.aff
+SET UTF-8
+
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+DHRT_DICTIONARIES={fall}/buecher
+--- argumente
+--probe-korrektur
+--- erwartet
+Zu: Feld FALSE FALSE FALSE |  | ,, | ganz FALSE
+  rot <Hasu|> blau <in in|„Komm|Im laufe|er dass|>
+Auf: Feld TRUE TRUE TRUE | 5 Stellen | 1,2,2 | ganz FALSE
+  rot <Hasu|> blau <in in|„Komm|Im laufe|er dass|>
+    f ; Sie ging -in in- +in+ das Haus. &lt;!-- in in --&gt; ; regel
+    f ; <b>„Komm</b>, sagte er. ; zeichen
+    f ; -Im laufe- +Im Laufe+ des Tages sagte er dass Hasu kommt. Nur weil er kam, ihr Se… ; regel
+    f ; …laufe des Tages sagte -er dass- +er, dass+ Hasu kommt. Nur weil er kam, ihr Seid gut. ; zeichen
+    f ; …Tages sagte er dass <b>Hasu</b> kommt. Nur weil er kam, ihr Seid gut. ; wort
+Ohne Wahl: keine Stelle, Zeile -1 | Bereit
+Erste: „in in“ Zeile 0 [in] Woerterbuch FALSE | Das Wort steht zweimal da.
+  auf dem Blatt <in in> Unbenannt
+Eingesetzt: Sie ging in das Haus. <!-- in in -->//„Komm, sagte er.//Im laufe des Tages sagte er dass Hasu kommt. Nur weil er kam, ihr Seid gut.
+Zweite: „„Komm“ Zeile 0 Woerterbuch FALSE | Die Anführung geht auf, aber nicht wieder zu. Einen Vorschlag gibt es nicht.
+  auf dem Blatt <„Komm> Unbenannt
+Immer noch: „„Komm“ Zeile 0 Woerterbuch FALSE | Die Anführung geht auf, aber nicht wieder zu. Einen Vorschlag gibt es nicht.
+  auf dem Blatt <„Komm> Unbenannt
+Uebergangen: „Im laufe“ Zeile 0 [Im Laufe] Woerterbuch FALSE | Als Hauptwort schreibt man es groß.
+  auf dem Blatt <Im laufe> Unbenannt
+Uebergangen: Feld TRUE TRUE TRUE | 3 Stellen | 1,1,1 | ganz FALSE
+  rot <Hasu|> blau <Im laufe|er dass|>
+  Datei: anfuehrung [„Komm], sagte er.
+Angeklickt: „er dass“ Zeile 1 [er, dass] Woerterbuch FALSE | Vor dem Nebensatz steht ein Komma.
+  auf dem Blatt <er dass> Unbenannt
+Umschalt+F4: „Hasu“ Zeile 2 [Haus] Woerterbuch TRUE | Das Wörterbuch kennt es nicht.
+  auf dem Blatt <Hasu> Unbenannt
+Ins Woerterbuch: „Im laufe“ Zeile 0 [Im Laufe] Woerterbuch FALSE | Als Hauptwort schreibt man es groß.
+  auf dem Blatt <Im laufe> Unbenannt
+  Datei: Hasu
+    f ; -Im laufe- +Im Laufe+ des Tages sagte er dass Hasu kommt. Nur weil er kam, ihr Se… ; regel
+    f ; …laufe des Tages sagte -er dass- +er, dass+ Hasu kommt. Nur weil er kam, ihr Seid gut. ; zeichen
+Wieder gemeldet: Feld TRUE TRUE TRUE | 3 Stellen | 0,1,2 | ganz FALSE
+  rot <> blau <„Komm|Im laufe|er dass|>
+  1 Stelle wird wieder gemeldet FALSE
+Ohne Zeichen: Feld TRUE TRUE TRUE | 1 Stelle | 0,1, | ganz FALSE
+  rot <> blau <Im laufe|>
+Zu spaet: ging in das Haus. <!-- in in -->//„Komm, sagte er.//Im laufe des Tages sagte er dass Hasu kommt. Nur weil er kam, ihr Seid gut.
+  Rechtsklick: =Als Hauptwort schreibt man es groß.
+  Rechtsklick: recht_nimm:0=Im Laufe
+  Rechtsklick: -
+  Rechtsklick: recht_uebergehen=Hier übergehen
+  Rechtsklick: -
+Rechts uebergangen: Feld TRUE TRUE TRUE | 2 Stellen | 0,1,1 | ganz FALSE
+  rot <> blau <ging|„Komm|>
+TRUE
+Leeres Buch: Feld TRUE TRUE TRUE | Nichts zu berichtigen. | 0,0,0 | ganz TRUE
+  rot <> blau <>
+Buch: Feld TRUE TRUE TRUE | 3 Stellen in 2 Szenen | 0,2,1 | ganz TRUE
+  rot <> blau <Im laufe|in in|>
+    s ; Szene 1 ; 1
+    f ; Das Haus ist gut. Er -sagte dass- +sagte, dass+ er kommt. ; zeichen
+    s ; Neue Szene ; 2
+    f ; -Im laufe- +Im Laufe+ des Tages. Sie ging in in das Haus. Hasu. ; regel
+    f ; …des Tages. Sie ging -in in- +in+ das Haus. Hasu. ; regel
+Weiter, letzte: „sagte dass“ Zeile 1 [sagte, dass] Woerterbuch FALSE | Vor dem Nebensatz steht ein Komma.
+  auf dem Blatt <sagte dass> Szene 1
+  Datei: FALSE
+Andere Szene: „Im laufe“ Zeile 3 [Im Laufe] Woerterbuch FALSE | Als Hauptwort schreibt man es groß.
+  auf dem Blatt <Im laufe> Neue Szene
+Eingesetzt: Im Laufe des Tages. Sie ging in in das Haus. Hasu.
+Naechste Szene: „in in“ Zeile 3 [in] Woerterbuch FALSE | Das Wort steht zweimal da.
+  auf dem Blatt <in in> Neue Szene
+Nur die Szene: Feld TRUE TRUE TRUE | 1 Stelle | 0,1,0 | ganz TRUE
+  rot <> blau <in in|>
+    f ; …des Tages. Sie ging -in in- +in+ das Haus. Hasu. ; regel
+Fertig: keine Stelle, Zeile -1 | Nichts mehr zu berichtigen
+Fertig: Feld TRUE TRUE TRUE | Nichts zu berichtigen. | 0,0,0 | ganz TRUE
+  rot <> blau <>
+Rueckgaengig: Das Haus ist gut. Er sagte dass er kommt.
+Fokus: Feld FALSE TRUE TRUE | 1 Stelle in 1 Szene | 0,0,1 | ganz TRUE
+  rot <> blau <>
+F4 aus, Feld offen: Feld TRUE TRUE TRUE | 1 Stelle in 1 Szene | 0,0,1 | ganz TRUE
+  rot <> blau <sagte dass|>
+Feld zu: Feld FALSE FALSE FALSE | 1 Stelle in 1 Szene | 0,0,1 | ganz TRUE
+  rot <> blau <>
+Getippt:
+  "Komm", sagte er. ("Ja") 27" -> „Komm“, sagte er. („Ja“) 27" TRUE
+  "Er rief 'Halt' und geht's" Rauk's Haus -> „Er rief ‚Halt‘ und geht’s“ Rauk’s Haus TRUE
+  Er kam ... und - ja -- ging./---/- Punkt -> Er kam … und – ja – ging./---/- Punkt TRUE
+  Nciht udn auhc, DAs war. DRache Hasu -> Nicht und auch, Das war. Drache Hasu TRUE
+  PKWs und DVs und GmbH, 3 - 2 ..../ -> PKWs und DVs und GmbH, 3 – 2 …./ TRUE
+Spitz: FALSE TRUE FALSE
+  "Er rief 'Halt'". -> »Er rief ›Halt‹«. TRUE
+Zurueckgenommen: Er ...
+Eingefuegt: "so" ... nciht 
+Geglaettet: »so« … nciht 
+  1 Absatz geglättet
+Wieder rau: "so" ... nciht 
+  "so" ... -> "so" ... TRUE
+In der Rede: Feld FALSE FALSE FALSE | 1 Stelle in 1 Szene | 0,0,1 | ganz FALSE
+  rot <> blau <>
+Verlassen: Feld FALSE FALSE FALSE | 1 Stelle in 1 Szene | 0,0,1 | ganz FALSE
+  rot <> blau <„Komm|>
+Gesichert: [recht] an=ja woerterbuch= gruppen=wort regel zeichen ganz=ja tippen=ja anfuehrung=deutsch  
 Ende.

@@ -1,0 +1,649 @@
+' Rauchzeichen -- Regeln fuer das, was kein Woerterbuch sieht: doppelte Woerter,
+' Satzanfaenge, Leer- und Satzzeichen, Anfuehrungen, woertliche Rede und
+' Woerter, die es gibt, die hier aber falsch sind ("seid gestern").
+'
+' Jede Regel kennt nur ihren Absatz und fragt niemanden; sie schweigt lieber,
+' als etwas Richtiges anzustreichen. Grammatik versteht sie nicht.
+' Alle Stellen gelten im Text mit seinen Markdown-Zeichen; Notizen liest sie
+' nicht. Braucht text, markdown, karten.
+
+CONST REGEL_ABSAETZE_MAX = 20000
+
+' Steht fuer ein Zeichen einer Notiz: kein Wort, kein Leerzeichen
+DIM REGEL_LUECKE AS STRING = CHR$(&HE000)
+
+CLASS Schreibfehler
+    DIM von AS INTEGER
+    DIM bis AS INTEGER
+    DIM wort AS STRING              ' was da steht
+    DIM art AS STRING               ' "wort" = kennt das Woerterbuch nicht, sonst eine Regel
+    DIM neu AS ARRAY OF STRING      ' Vorschlaege der Regel
+    DIM grund AS STRING
+    SUB Init(a AS INTEGER, b AS INTEGER, w AS STRING, welche AS STRING = "wort", g AS STRING = "")
+        von = a
+        bis = b
+        wort = w
+        art = welche
+        grund = g
+    END SUB
+END CLASS
+
+' Die drei Gruppen, die sich einzeln abwaehlen lassen
+DIM RECHT_GRUPPEN AS ARRAY OF STRING = ["wort", "regel", "zeichen"]
+
+FUNCTION rechtGruppe$(art AS STRING) AS STRING
+    IF art = "wort" THEN RETURN "wort"
+    IF art = "doppelt" OR art = "gross" OR art = "verwechselt" THEN RETURN "regel"
+    RETURN "zeichen"
+END FUNCTION
+
+' --- Die Tafel der Verwechslungen --------------------------------------------------
+
+' `muster` findet, `ersatz` macht es richtig ("\g<1>"; ↑ und ↓ davor: der
+' naechste Buchstabe gross oder klein). Kommt dasselbe heraus, war es richtig.
+CLASS Regel
+    DIM art AS STRING
+    DIM muster AS STRING
+    DIM ersatz AS STRING
+    DIM grund AS STRING
+    DIM nurNach AS STRING           ' "" oder: so muss es weitergehen
+    DIM nichtNach AS STRING         ' "" oder: so darf es nicht weitergehen
+    DIM nichtIm AS STRING           ' "" oder: das darf nirgends im Absatz stehen
+    DIM nicht AS STRING             ' "" oder: so darf das Gefundene nicht anfangen
+    SUB Init(a AS STRING, m AS STRING, e AS STRING, g AS STRING, nurNach AS STRING = "", nichtNach AS STRING = "", nichtIm AS STRING = "", nicht AS STRING = "")
+        art = a
+        muster = m
+        ersatz = e
+        grund = g
+        SELF.nurNach = nurNach
+        SELF.nichtNach = nichtNach
+        SELF.nichtIm = nichtIm
+        SELF.nicht = nicht
+    END SUB
+END CLASS
+
+CONST ZEITWORT = "(?:Tag|Tagen|Abend|Mittag|Nacht|Morgen|Woche|Wochen|Monat|Monaten|Jahr|Jahren|Stunde|Stunden|Minuten|Weile|Zeit|Kindheit|Tod|Krieg|Unfall|Geburt|Sommer|Winter|Herbst|Frühling)"
+CONST SAGEVERB = "(?:sagte|sagt|fragte|fragt|rief|ruft|flüsterte|flüstert|antwortete|antwortet|meinte|meint|murmelte|brummte|schrie|erwiderte|entgegnete|wisperte|knurrte|seufzte|lachte|stammelte|stotterte|brüllte|hauchte|zischte|erklärte|bemerkte|unterbrach|befahl)"
+CONST REDENDER = "^ (?:er|sie|es|ich|wir|du|man|der|die|das|ein|eine|mein|meine|sein|seine|\p{Lu}\p{L}+|ihre? \p{Lu})\b"
+CONST NEBENSATZ_OHNE = "(?i)^(?:und|oder|so|als|ohne|statt|anstatt|außer|auf|nur|kaum|bis|sondern|aber|denn|vorausgesetzt|angenommen|je|wie|nicht|selbst|auch|gerade|besonders|insofern|doch|eben|genau|allein|bloß|einfach|schon|teils|vielleicht|zumal|sogar|erst|allem|fall|nämlich|insbesondere|weder|noch|hauptsächlich|vermutlich|wahrscheinlich|wohl|etwa|dennoch|trotzdem|und/oder) "
+
+' Vor einem Hauptwort bleibt es klein: "im folgenden Kapitel", "im dunkeln, kalten Wald"
+CONST HAUPTWORT_FOLGT = "^,? (?:\p{Ll}+(?:e|en|er|es)[, ]+)*\p{Lu}"
+
+FUNCTION regelTafel() AS ARRAY OF Regel
+    DIM r AS ARRAY OF Regel
+    DIM gross AS STRING = "Als Hauptwort schreibt man es groß."
+    DIM zusammen AS STRING = "Das ist ein Wort."
+    ' gross
+    ARRAY_PUSH(r, NEW Regel("verwechselt", "(?i)\b(im) (laufe|grunde|gegenteil|gegensatz|moment|augenblick|prinzip|ernst|voraus|nachhinein|vorhinein)\b", "\g<1> ↑\g<2>", gross))
+    ARRAY_PUSH(r, NEW Regel("verwechselt", "(?i)\b(zu|am|zum|zur|nach|in) (anfang|beginn|ende|hause|beispiel|glück|teil|schluss|hälfte|not|bezug)\b", "\g<1> ↑\g<2>", gross, nicht: "(?i)^in (?:not|teil|hälfte|beispiel)"))
+    ARRAY_PUSH(r, NEW Regel("verwechselt", "(?i)\b(im|des) (allgemeinen|folgenden|übrigen|wesentlichen|klaren|freien|dunkeln|stillen|einzelnen|weiteren)\b", "\g<1> ↑\g<2>", gross, nichtNach: HAUPTWORT_FOLGT, nicht: "(?i)^des (?:all|fol|übr|wes|kla|fre|dun|sti|ein)"))
+    ARRAY_PUSH(r, NEW Regel("verwechselt", "(?i)\b(im) (großen) und (ganzen)\b", "\g<1> ↑\g<2> und ↑\g<3>", gross, nichtNach: HAUPTWORT_FOLGT))
+    ARRAY_PUSH(r, NEW Regel("verwechselt", "(?i)\b(heute|gestern|morgen|vorgestern|übermorgen) (abend|mittag|nacht|nachmittag|vormittag|morgen)\b", "\g<1> ↑\g<2>", "Nach „heute“, „gestern“ und „morgen“ ist die Tageszeit ein Hauptwort.", nicht: "(?i)^morgen morgen"))
+    ARRAY_PUSH(r, NEW Regel("verwechselt", "(?i)\b(eines) (tages|abends|morgens|nachts|nachmittags|vormittags|mittags)\b", "\g<1> ↑\g<2>", gross))
+    ' klein
+    ARRAY_PUSH(r, NEW Regel("verwechselt", "\b([Aa]m) (Besten|Meisten|Liebsten|Schönsten|Schnellsten|Größten|Stärksten|Wichtigsten|Häufigsten|Ehesten|Allerbesten|Allermeisten)\b", "\g<1> ↓\g<2>", "Auf „am“ folgt die Steigerung, und die ist klein: am besten, am meisten.", nichtNach: "^ \p{Lu}"))
+    ' zusammen und getrennt
+    ARRAY_PUSH(r, NEW Regel("verwechselt", "(?i)\b(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag) (abend|mittag|nacht|nachmittag|vormittag|morgen)\b", "\g<1>↓\g<2>", "Wochentag und Tageszeit sind ein Wort: Montagabend."))
+    ARRAY_PUSH(r, NEW Regel("verwechselt", "(?i)\b(der|die|das|den|dem|des) (selben?)\b", "\g<1>↓\g<2>", zusammen))
+    ARRAY_PUSH(r, NEW Regel("verwechselt", "(?i)\b(irgend) (etwas|jemand(?:em|en|es)?|ein(?:e[mnrs]?)?|wann|was|wo|wie|wer|wen|wem|wohin|woher|welche[mnrs]?)\b", "\g<1>\g<2>", zusammen))
+    ARRAY_PUSH(r, NEW Regel("verwechselt", "(?i)\b(nichts) ?(desto) (trotz|weniger)\b", "\g<1>\g<2>\g<3>", zusammen))
+    ARRAY_PUSH(r, NEW Regel("verwechselt", "(?i)\b(gar)(nichts?|kein(?:e[mnrs]?)?)\b", "\g<1> \g<2>", "„gar“ steht immer für sich.", nichtNach: "^[\p{L}]"))
+    ARRAY_PUSH(r, NEW Regel("verwechselt", "(?i)\b(vor)(allem)\b", "\g<1> \g<2>", "Das sind zwei Wörter."))
+    ' ein Wort fuer ein anderes
+    ARRAY_PUSH(r, NEW Regel("verwechselt", "(?i)\b(w)ieder (besseren Wissens|besseres Wissen|Willen|Erwarten)\b", "\g<1>ider \g<2>", "„wider“ heißt gegen, „wieder“ noch einmal."))
+    ARRAY_PUSH(r, NEW Regel("verwechselt", "\b(Für und) [Ww]ieder\b", "\g<1> Wider", "„wider“ heißt gegen, „wieder“ noch einmal."))
+    DIM seit AS STRING = "„seit“ meint die Zeit, „seid“ kommt von „sein“: ihr seid."
+    ARRAY_PUSH(r, NEW Regel("verwechselt", "(?i)\b(sei)d (gestern|vorgestern|jeher|damals|langem|kurzem|neuestem|anfang|beginn|wann|ewigkeiten|jahren|wochen|tagen|monaten|stunden|minuten|jahrzehnten|jahrhunderten)\b", "\g<1>t \g<2>", seit, nichtIm: "(?i)\bihr\b"))
+    ARRAY_PUSH(r, NEW Regel("verwechselt", "(?i)\b(sei)d ((?:dem|der|einem|einer|diesem|dieser|jenem|jener|meiner|seiner|einigen|einiger|vielen|mehreren|ein paar|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|\d+) (?:\p{Ll}+ )?" + ZEITWORT + ")\b", "\g<1>t \g<2>", seit, nichtIm: "(?i)\bihr\b"))
+    ARRAY_PUSH(r, NEW Regel("verwechselt", "(?i)\b((?:wo|wie|wer|was|warum|wann|woher|weshalb|jetzt|nun) sei)t (ihr)\b", "\g<1>d \g<2>", seit, nichtNach: "^ \p{Lu}"))
+    ARRAY_PUSH(r, NEW Regel("verwechselt", "(?i)\b(ihr sei)t\b", "\g<1>d", seit, nichtNach: "^ (?:(?i:gestern|vorgestern|heute|jeher|damals|langem|kurzem|neuestem|wann|anfang|beginn|dem|der|einem|einer|einigen|einiger|vielen|mehreren|diesem|dieser|jenem|jener|jahren|wochen|tagen|monaten|stunden|minuten|ewigkeiten)\b|\d|\p{Lu}|\p{L}+ " + ZEITWORT + "\b)"))
+    DIM dass AS STRING = "„dass“ leitet einen Nebensatz ein; „das“ lässt sich durch „dieses“ oder „welches“ ersetzen."
+    ARRAY_PUSH(r, NEW Regel("verwechselt", "(?i)\b((?:wusste|wussten|weiß|wissen|glaube|glaubt|glaubte|glaubten|dachte|dachten|denke|denkt|sage|sagt|sagte|sagten|meint|meinte|hoffe|hofft|hoffte|hofften|fürchtete|befürchtete|spürte|spürten|merkte|merkten|bemerkte|behauptete|erzählte|versprach|ahnte|begriff|erkannte|vergaß|schwor|froh|sicher|klar|schade|überzeugt), da)s (ich|du|er|sie|es|wir|ihr|man)\b", "\g<1>ss \g<2>", dass))
+    ARRAY_PUSH(r, NEW Regel("verwechselt", "(?i)\b(da)ss (ist|war|wäre|wird|hat|hatte|kann|muss|heißt|geht|stimmt|reicht|klingt)\b", "\g<1>s \g<2>", dass))
+    ARRAY_PUSH(r, NEW Regel("verwechselt", "\b([Dd]a)ss (\p{Lu}\p{L}+)", "\g<1>s \g<2>", dass, nurNach: "^[.!?]"))
+    ARRAY_PUSH(r, NEW Regel("verwechselt", "(?i)\b(größer|kleiner|besser|schlechter|älter|jünger|schneller|höher|stärker|schwerer|leichter|schlimmer|wärmer|kälter) wie\b", "\g<1> als", "Nach einer Steigerung steht „als“: größer als, aber so groß wie.", nichtNach: "^ (?:durch|von|im|bei|es|sie)\b"))
+    ARRAY_PUSH(r, NEW Regel("verwechselt", "(?i)\b(einzig)st(e[mnrs]?)\b", "\g<1>\g<2>", "„einzig“ lässt sich nicht steigern."))
+    ARRAY_PUSH(r, NEW Regel("verwechselt", "(?i)\b((?:\p{L}{3,}er|mehr) den)( je)\b", "\g<1>n\g<2>", "„denn je“ heißt: als jemals."))
+    ARRAY_PUSH(r, NEW Regel("verwechselt", "(?i)\b(es sei den)\b", "\g<1>n", "Es heißt „es sei denn“.", nichtNach: "^ \p{Lu}"))
+    ARRAY_PUSH(r, NEW Regel("verwechselt", "\bmann\b", "man", "„man“ meint irgendwen, „Mann“ ist ein Hauptwort."))
+    ARRAY_PUSH(r, NEW Regel("verwechselt", "(?i)\b((?:ich|er|sie|es|man|wer|niemand|keiner|jeder) wei)s\b", "\g<1>ß", "Von „wissen“ kommt „weiß“."))
+    ARRAY_PUSH(r, NEW Regel("verwechselt", "\bRückrad(?:e?s)?\b", "Rückgrat", "Das Rückgrat hat mit einem Rad nichts zu tun."))
+    ARRAY_PUSH(r, NEW Regel("verwechselt", "\bGall(ions\p{Ll}+)\b", "Gal\g<1>", "Sie sitzt am Galion, dem Bug des Schiffs."))
+    ARRAY_PUSH(r, NEW Regel("verwechselt", "\bWehrmuts?(tropfen)?\b", "Wermuts\g<1>", "Der Wermut ist ein bitteres Kraut."))
+    ' Kommas und woertliche Rede
+    ARRAY_PUSH(r, NEW Regel("komma", "(?i)\b(\p{L}+) (dass|weil|obwohl)\b", "\g<1>, \g<2>", "Vor dem Nebensatz steht ein Komma.", nicht: NEBENSATZ_OHNE))
+    DIM rede AS STRING = "Nach der wörtlichen Rede steht ein Komma, wenn der Satz weitergeht."
+    ARRAY_PUSH(r, NEW Regel("rede", "\.([“”«»\x22]),? (" + SAGEVERB + ")\b", "\g<1>, \g<2>", "Geht der Satz nach der Rede weiter, verliert sie ihren Punkt. Das Komma steht hinter dem Schlusszeichen.", nurNach: REDENDER))
+    ARRAY_PUSH(r, NEW Regel("rede", ",([“”«»\x22]),? (" + SAGEVERB + ")\b", "\g<1>, \g<2>", "Das Komma steht hinter dem Schlusszeichen.", nurNach: REDENDER))
+    ARRAY_PUSH(r, NEW Regel("rede", "([“”«»\x22]) (" + SAGEVERB + ")\b", "\g<1>, \g<2>", rede, nurNach: REDENDER))
+    RETURN r
+END FUNCTION
+
+' Fuer jede Sprache: Leer- und Satzzeichen
+FUNCTION zeichenTafel() AS ARRAY OF Regel
+    DIM r AS ARRAY OF Regel
+    ARRAY_PUSH(r, NEW Regel("leer", "\p{L}+[,;]\p{L}+", "", "Nach dem Satzzeichen fehlt ein Leerzeichen."))
+    ARRAY_PUSH(r, NEW Regel("leer", "\p{Ll}{2,}[.!?]\p{Lu}\p{Ll}+", "", "Nach dem Satzzeichen fehlt ein Leerzeichen."))
+    ARRAY_PUSH(r, NEW Regel("leer", "([,;:.!?])„", "\g<1> „", "Vor der Anführung fehlt ein Leerzeichen."))
+    ARRAY_PUSH(r, NEW Regel("leer", "(\p{L}+)[ \t]+([,;])(\p{L}+)", "\g<1>\g<2> \g<3>", "Das Leerzeichen gehört hinter das Satzzeichen."))
+    ARRAY_PUSH(r, NEW Regel("leer", "(\p{L}+)[ \t]+([,;!?.:])", "\g<1>\g<2>", "Vor dem Satzzeichen steht kein Leerzeichen.", nurNach: "^(?:\s|$|[“”«»\x22])"))
+    ARRAY_PUSH(r, NEW Regel("zeichen", "(\p{L}+),{2,}", "\g<1>,", "Ein Satzzeichen zu viel."))
+    ARRAY_PUSH(r, NEW Regel("zeichen", "(\p{L}+)[,;]([.!?])", "\g<1>\g<2>", "Ein Satzzeichen zu viel."))
+    RETURN r
+END FUNCTION
+
+DIM regelnDeutsch AS ARRAY OF Regel = regelTafel()
+DIM regelnZeichen AS ARRAY OF Regel = zeichenTafel()
+
+' Was zweimal hintereinander stehen darf
+FUNCTION regelMenge(liste AS STRING) AS MAP OF INTEGER
+    DIM m AS MAP OF INTEGER
+    DIM w AS STRING
+    FOR EACH w IN SPLIT$(liste, " ")
+        MAPPUT(m, w, 1)
+    NEXT
+    RETURN m
+END FUNCTION
+DIM doppeltErlaubt AS MAP OF INTEGER = regelMenge("der die das den dem des sie ihr ihnen es wir bitte sehr ganz viel lange nie ja nein so ha hm na tick tack klopf had that ho he la da")
+' Nach ihnen geht der Satz weiter
+DIM punktWoerter AS MAP OF INTEGER = regelMenge("abb abs art bd bzw ca chr co dr ebd etc evtl ff fr geb gest ggf hl hr inkl jh jhd max mind min mio mrd mr mrs nr od prof sek sog st std str tel usf usw vgl vs zit zzgl")
+
+' --- Ein Absatz -----------------------------------------------------------------------
+
+CLASS Absatzregeln
+    DIM funde AS ARRAY OF Schreibfehler  ' Stellen im Absatz
+    DIM klein AS Schreibfehler      ' er faengt klein an -- gilt nur, wenn davor ein Satz zu Ende ist
+    DIM auf AS Schreibfehler        ' die Anfuehrung, die offen bleibt
+    DIM zu AS Schreibfehler         ' das Schlusszeichen ohne Anfang
+    DIM beginntAuf AS BOOLEAN       ' mit einer Anfuehrung
+    DIM endetGanz AS BOOLEAN        ' mit einem Satzzeichen
+END CLASS
+
+DIM regelBekannt AS MAP OF Absatzregeln
+
+' Derselbe Text, gleich lang, jede Notiz nur noch Luecken
+FUNCTION regelText$(text AS STRING) AS STRING
+    CONST MUSTER = "(?s)<!--.*?(?:-->|$)"
+    DIM notizen AS ARRAY OF STRING = REGEX_FIND_ALL(text, MUSTER)
+    IF LEN(notizen) = 0 THEN RETURN text
+    DIM stuecke AS ARRAY OF STRING = REGEX_SPLIT(text, MUSTER)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(notizen) - 1
+        stuecke[i] = stuecke[i] + REPEAT$(REGEL_LUECKE, LEN(notizen[i]))
+    NEXT
+    RETURN JOIN$(stuecke, "")
+END FUNCTION
+
+' Der naechste Buchstabe hinter einem Pfeil: ↑ gross, ↓ klein
+FUNCTION pfeileAus$(t AS STRING) AS STRING
+    DIM aus AS STRING = t
+    DIM i AS INTEGER = INSTR(aus, "↑")
+    WHILE i >= 0
+        aus = LEFT$(aus, i) + UPPER$(MID$(aus, i + 1, 1)) + MID$(aus, i + 2)
+        i = INSTR(aus, "↑")
+    WEND
+    i = INSTR(aus, "↓")
+    WHILE i >= 0
+        aus = LEFT$(aus, i) + LOWER$(MID$(aus, i + 1, 1)) + MID$(aus, i + 2)
+        i = INSTR(aus, "↓")
+    WEND
+    RETURN aus
+END FUNCTION
+
+' Das Stueck ohne Leerraum um diese Stelle -- eine Adresse im Netz ist kein Satz
+FUNCTION istAdresse(z AS STRING, von AS INTEGER, bis AS INTEGER) AS BOOLEAN
+    DIM a AS INTEGER = INSTRREV(LEFT$(z, von), " ") + 1
+    DIM e AS INTEGER = INSTR(z, " ", bis)
+    IF e < 0 THEN e = LEN(z)
+    RETURN REGEX_TEST(MID$(z, a, e - a), "://|www\.|@")
+END FUNCTION
+
+' Eine Datei, ein Ordner, ein Aufruf ("main.dh", "bilder/") -- klein, weil sie so heissen
+FUNCTION istName(z AS STRING, von AS INTEGER, bis AS INTEGER) AS BOOLEAN
+    RETURN istAdresse(z, von, bis) OR REGEX_TEST(MID$(z, bis, 2), "^(?:[/\\_(\d]|\.\p{L})")
+END FUNCTION
+
+SUB regelAnwenden(r AS Regel, z AS STRING, b AS Absatzregeln)
+    DIM ab AS INTEGER = 0
+    WHILE ab < LEN(z)
+        DIM a, l AS INTEGER
+        (a, l) = REGEX_FIND_POS(z, r.muster, ab)
+        IF a < 0 THEN RETURN
+        ab = a + MAX(1, l)
+        DIM da AS STRING = MID$(z, a, l)
+        DIM neu AS STRING
+        IF r.ersatz = "" THEN
+            neu = REGEX_REPLACE(da, "([,;.!?])", "\g<1> ")
+        ELSE
+            neu = pfeileAus$(REGEX_REPLACE(da, r.muster, r.ersatz))
+        END IF
+        IF neu = da OR UPPER$(da) = da AND LOWER$(da) <> da THEN CONTINUE
+        DIM danach AS STRING = MID$(z, a + l, 60)
+        IF r.nurNach <> "" THEN
+            IF NOT REGEX_TEST(danach, r.nurNach) THEN CONTINUE
+        END IF
+        IF r.nichtNach <> "" THEN
+            IF REGEX_TEST(danach, r.nichtNach) THEN CONTINUE
+        END IF
+        IF r.nicht <> "" THEN
+            ' "als er sagte dass": das naechste Paar faengt beim zweiten Wort an
+            IF REGEX_TEST(da, r.nicht) THEN CONTINUE
+        END IF
+        IF r.nichtIm <> "" THEN
+            IF REGEX_TEST(z, r.nichtIm) THEN RETURN
+        END IF
+        IF r.art = "leer" THEN
+            IF istAdresse(z, a, a + l) THEN CONTINUE
+        END IF
+        regelDazu(b, a, a + l, da, r.art, neu, r.grund)
+    WEND
+END SUB
+
+' Was schon angestrichen ist, wird es nicht noch einmal: die erste Regel gilt
+SUB regelDazu(b AS Absatzregeln, von AS INTEGER, bis AS INTEGER, da AS STRING, art AS STRING, neu AS STRING, grund AS STRING)
+    DIM f AS Schreibfehler
+    FOR EACH f IN b.funde
+        IF von < f.bis AND bis > f.von THEN RETURN
+    NEXT
+    f = NEW Schreibfehler(von, bis, da, art, grund)
+    f.neu = [neu]
+    ARRAY_PUSH(b.funde, f)
+END SUB
+
+FUNCTION grossAnfang$(w AS STRING) AS STRING
+    RETURN UPPER$(LEFT$(w, 1)) + MID$(w, 1)
+END FUNCTION
+
+' Doppelte Woerter und kleine Satzanfaenge: Wort fuer Wort
+SUB woerterRegeln(z AS STRING, b AS Absatzregeln)
+    DIM w AS ARRAY OF STRING = REGEX_FIND_ALL(z, "\p{L}+")
+    IF LEN(w) = 0 THEN RETURN
+    DIM luecke AS ARRAY OF STRING = REGEX_SPLIT(z, "\p{L}+")
+    DIM pos AS INTEGER = 0
+    DIM davor AS INTEGER = 0
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(w) - 1
+        pos = pos + LEN(luecke[i])
+        DIM klein AS STRING = LOWER$(w[i])
+        IF i > 0 THEN
+            DIM vor AS STRING = LOWER$(w[i - 1])
+            IF vor = klein THEN
+                IF LEN(klein) > 1 AND TRIM$(luecke[i]) = "" AND NOT MAPHAS(doppeltErlaubt, klein) THEN regelDazu(b, davor, pos + LEN(w[i]), MID$(z, davor, pos + LEN(w[i]) - davor), "doppelt", w[i - 1], "Das Wort steht zweimal da.")
+            END IF
+            IF klein = w[i] AND LEN(vor) > 1 AND NOT MAPHAS(punktWoerter, vor) THEN
+                IF REGEX_TEST(luecke[i], "^(?:[.!?]|[!?]{2,3})[\s*_]+[„»*_]*$") THEN
+                    IF NOT istName(z, pos, pos + LEN(w[i])) THEN regelDazu(b, pos, pos + LEN(w[i]), w[i], "gross", grossAnfang$(w[i]), "Ein neuer Satz fängt groß an.")
+                END IF
+            END IF
+        END IF
+        davor = pos
+        pos = pos + LEN(w[i])
+    NEXT
+    IF LEN(w) < 3 OR zeilenArt$(z) <> "" OR LOWER$(w[0]) <> w[0] THEN RETURN
+    IF LEN(w[0]) < 2 OR MAPHAS(punktWoerter, w[0]) THEN RETURN      ' "z. B." und "ca. drei"
+    ' "… und dann" und "1890 war" fangen nicht mit dem Wort an
+    IF NOT REGEX_TEST(luecke[0], "^[„»\x22*_]*$") OR NOT b.endetGanz THEN RETURN
+    IF istName(z, LEN(luecke[0]), LEN(luecke[0]) + LEN(w[0])) THEN RETURN
+    b.klein = NEW Schreibfehler(LEN(luecke[0]), LEN(luecke[0]) + LEN(w[0]), w[0], "gross", "Ein neuer Satz fängt groß an.")
+    b.klein.neu = [grossAnfang$(w[0])]
+END SUB
+
+' Anfuehrungen: was aufgeht, geht auch wieder zu
+SUB anfuehrungRegeln(z AS STRING, deutsch AS BOOLEAN, b AS Absatzregeln)
+    DIM offenBei AS INTEGER = -1
+    DIM offenMit AS STRING = ""
+    DIM ab AS INTEGER = 0
+    WHILE ab < LEN(z)
+        DIM a, l AS INTEGER
+        (a, l) = REGEX_FIND_POS(z, "[„“”\x22«»]", ab)
+        IF a < 0 THEN EXIT WHILE
+        ab = a + 1
+        DIM c AS STRING = MID$(z, a, 1)
+        DIM vorn AS BOOLEAN = a > 0 AND NOT REGEX_TEST(MID$(z, MAX(0, a - 1), 1), "[\s(\[*_–—-]")
+        DIM hinten AS BOOLEAN = REGEX_TEST(MID$(z, a + 1, 1), "[\p{L}\p{N}…]")
+        IF offenBei < 0 THEN
+            DIM geht AS BOOLEAN = INSTR("„«»" + CHR$(34), c) >= 0
+            ' 27" und ein » oder « am Wortende machen nichts auf
+            IF c = CHR$(34) AND vorn AND NOT hinten THEN
+                IF REGEX_TEST(MID$(z, a - 1, 1), "\d") THEN CONTINUE
+                geht = FALSE
+            END IF
+            IF (c = "«" OR c = "»") AND vorn AND NOT hinten THEN geht = FALSE
+            ' “so” ist englisch, und das gibt es auch in einem deutschen Text
+            IF c = "“" THEN geht = NOT deutsch OR INSTR(z, "”", a) >= 0
+            IF geht THEN
+                offenBei = a
+                offenMit = c
+            ELSEIF b.zu = NIL THEN
+                b.zu = NEW Schreibfehler(wortVor(z, a), a + 1, MID$(z, wortVor(z, a), a + 1 - wortVor(z, a)), "anfuehrung", "Das Schlusszeichen hat keinen Anfang.")
+            END IF
+            CONTINUE
+        END IF
+        DIM passt AS BOOLEAN = FALSE
+        SELECT CASE offenMit
+            CASE "„"
+                passt = c = "“"
+                ' „so" und „so” und „so„
+                IF deutsch AND (c = CHR$(34) OR c = "”" OR c = "„") AND vorn AND NOT hinten THEN
+                    passt = TRUE
+                    DIM wv AS INTEGER = wortVor(z, a)
+                    regelDazu(b, wv, a + 1, MID$(z, wv, a + 1 - wv), "anfuehrung", MID$(z, wv, a - wv) + "“", "Nach „ schließt ein “.")
+                ELSEIF NOT deutsch AND c = "”" THEN
+                    passt = TRUE
+                END IF
+            CASE "»"
+                passt = c = "«"
+            CASE "«"
+                passt = c = "»"
+            CASE "“"
+                passt = c = "”" OR c = "“"
+            CASE ELSE
+                passt = c = CHR$(34) OR c = "“" OR c = "”"
+        END SELECT
+        IF passt THEN
+            offenBei = -1
+        ELSEIF c = offenMit THEN
+            ' noch einmal auf: die erste blieb offen
+            anfuehrungOffen(b, z, offenBei)
+            offenBei = a
+        END IF
+    WEND
+    IF offenBei >= 0 THEN b.auf = NEW Schreibfehler(offenBei, wortNach(z, offenBei), MID$(z, offenBei, wortNach(z, offenBei) - offenBei), "anfuehrung", "Die Anführung geht auf, aber nicht wieder zu.")
+END SUB
+
+SUB anfuehrungOffen(b AS Absatzregeln, z AS STRING, a AS INTEGER)
+    DIM f AS Schreibfehler = NEW Schreibfehler(a, wortNach(z, a), MID$(z, a, wortNach(z, a) - a), "anfuehrung", "Die Anführung geht auf, aber nicht wieder zu.")
+    ARRAY_PUSH(b.funde, f)
+END SUB
+
+' Wo das Wort vor dieser Stelle anfaengt, samt Satzzeichen
+FUNCTION wortVor(z AS STRING, a AS INTEGER) AS INTEGER
+    DIM i AS INTEGER = a
+    WHILE i > 0
+        IF REGEX_TEST(MID$(z, i - 1, 1), "[\s„“”«»\x22*_]") THEN EXIT WHILE
+        i = i - 1
+    WEND
+    RETURN i
+END FUNCTION
+
+' Wo das Wort hinter dem Zeichen an dieser Stelle aufhoert
+FUNCTION wortNach(z AS STRING, a AS INTEGER) AS INTEGER
+    DIM s, l AS INTEGER
+    (s, l) = REGEX_FIND_POS(z, "\p{L}+", a)
+    RETURN IIF(s < 0, a + 1, s + l)
+END FUNCTION
+
+' Alle Regeln fuer einen Absatz. `sprache`: "de", "en" -- fuer andere gilt keine
+FUNCTION absatzRegeln(z AS STRING, sprache AS STRING) AS Absatzregeln
+    DIM b AS Absatzregeln = NEW Absatzregeln()
+    IF zeilenArt$(z) = "szene" OR LEFT$(z, 1) = "|" OR (sprache <> "de" AND sprache <> "en") THEN RETURN b
+    b.beginntAuf = REGEX_TEST(z, "^[>\s*_]*[„“»«\x22]")
+    b.endetGanz = REGEX_TEST(z, "[.!?…:][“”«»\x22’‘)*_\s" + REGEL_LUECKE + "]*$")
+    DIM r AS Regel
+    IF sprache = "de" THEN
+        FOR EACH r IN regelnDeutsch
+            regelAnwenden(r, z, b)
+        NEXT
+    END IF
+    FOR EACH r IN regelnZeichen
+        regelAnwenden(r, z, b)
+    NEXT
+    woerterRegeln(z, b)
+    anfuehrungRegeln(z, sprache = "de", b)
+    ' mehrere Leerzeichen, nicht am Anfang und nicht am Ende (dort: Umbruch)
+    DIM ab AS INTEGER = LEN(REGEX_FIND(z, "^[\s>]*"))
+    WHILE ab < LEN(RTRIM$(z))
+        DIM a, l AS INTEGER
+        (a, l) = REGEX_FIND_POS(z, "[ \t]{2,}", ab)
+        IF a < 0 OR a + l >= LEN(z) THEN EXIT WHILE
+        DIM wv AS INTEGER = wortVor(z, a)
+        DIM wn AS INTEGER = wortNach(z, a)
+        IF TRIM$(MID$(z, a + l, wn - a - l)) = "" THEN wn = a + l + 1
+        regelDazu(b, wv, wn, MID$(z, wv, wn - wv), "leer", MID$(z, wv, a - wv) + " " + MID$(z, a + l, wn - a - l), "Ein Leerzeichen reicht.")
+        ab = a + l
+    WEND
+    ' genau zwei Punkte
+    ab = 0
+    WHILE ab < LEN(z)
+        DIM p, n AS INTEGER
+        (p, n) = REGEX_FIND_POS(z, "\p{L}+[”“)]*\.{2,}", ab)
+        IF p < 0 THEN EXIT WHILE
+        ab = p + n
+        DIM stueck AS STRING = MID$(z, p, n)
+        ' "0..1" und "A..Z" sind Bereiche, kein Satzende
+        IF RIGHT$(stueck, 3) <> "..." AND REGEX_TEST(MID$(z, ab, 1) + " ", "^[\s“”«\x22]") THEN
+            regelDazu(b, p, p + n, stueck, "zeichen", LEFT$(stueck, n - 1), "Ein Satzzeichen zu viel.")
+            DIM f AS Schreibfehler
+            FOR EACH f IN b.funde
+                IF f.von = p AND f.wort = stueck THEN f.neu = [LEFT$(stueck, n - 1), LEFT$(stueck, n - 2) + "…"]
+            NEXT
+        END IF
+    WEND
+    RETURN b
+END FUNCTION
+
+' --- Der ganze Text --------------------------------------------------------------------
+
+SUB regelnVergessen()
+    DIM leer AS MAP OF Absatzregeln
+    regelBekannt = leer
+END SUB
+
+' Ein Fund des Absatzes als Fund des Textes
+SUB regelFund(BYREF aus AS ARRAY OF Schreibfehler, f AS Schreibfehler, ab AS INTEGER)
+    IF f = NIL THEN RETURN
+    DIM g AS Schreibfehler = NEW Schreibfehler(f.von + ab, f.bis + ab, f.wort, f.art, f.grund)
+    g.neu = f.neu
+    ARRAY_PUSH(aus, g)
+END SUB
+
+' Alles, was die Regeln im Text finden, in seiner Reihenfolge. Absaetze, die
+' schon geprueft sind, kosten nichts; `bisWann` (MILLIS) wie bei schreibfehler.
+' Liefert FALSE, wenn die Zeit nicht reichte.
+FUNCTION regelfunde(text AS STRING, sprache AS STRING, bisWann AS INTEGER, BYREF aus AS ARRAY OF Schreibfehler) AS BOOLEAN
+    IF LEN(regelBekannt) > REGEL_ABSAETZE_MAX THEN regelnVergessen()
+    DIM ab AS INTEGER = 0
+    DIM satzZuEnde AS BOOLEAN = TRUE        ' vor diesem Absatz
+    DIM offen AS Schreibfehler = NIL        ' eine Anfuehrung von weiter oben
+    DIM offenAb AS INTEGER = 0
+    DIM leerDavor AS BOOLEAN = TRUE
+    DIM fertig AS BOOLEAN = TRUE
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(regelText$(text), LF)
+        IF TRIM$(z) = "" THEN
+            leerDavor = TRUE
+            ab = ab + LEN(z) + 1
+            CONTINUE
+        END IF
+        DIM schluessel AS STRING = sprache + z
+        DIM bekannt AS BOOLEAN = MAPHAS(regelBekannt, schluessel)
+        IF NOT bekannt AND fertig THEN
+            MAPPUT(regelBekannt, schluessel, absatzRegeln(z, sprache))
+            bekannt = TRUE
+            IF MILLIS() > bisWann THEN fertig = FALSE
+        END IF
+        IF bekannt THEN
+            DIM b AS Absatzregeln = regelBekannt[schluessel]
+            DIM f AS Schreibfehler
+            FOR EACH f IN b.funde
+                regelFund(aus, f, ab)
+            NEXT
+            IF satzZuEnde THEN regelFund(aus, b.klein, ab)
+            ' Rede ueber mehrere Absaetze: jeder macht neu auf, erst der letzte zu
+            DIM zu AS Schreibfehler = b.zu
+            IF offen <> NIL THEN
+                IF zu <> NIL AND NOT leerDavor THEN
+                    zu = NIL
+                ELSEIF NOT b.beginntAuf THEN
+                    regelFund(aus, offen, offenAb)
+                END IF
+                offen = NIL
+            END IF
+            regelFund(aus, zu, ab)
+            offen = b.auf
+            offenAb = ab
+            satzZuEnde = b.endetGanz OR zeilenArt$(z) <> ""
+        END IF
+        leerDavor = FALSE
+        ab = ab + LEN(z) + 1
+    NEXT
+    IF offen <> NIL THEN regelFund(aus, offen, offenAb)
+    SORT(aus, FUNCTION(a, b) a.von - b.von)
+    RETURN fertig
+END FUNCTION
+
+' --- Glaetten: gerade Zeichen gegen richtige --------------------------------------------
+
+CONST ANFUEHRUNGEN = "deutsch spitz englisch"
+
+' Auf, zu, innen auf, innen zu
+FUNCTION anfuehrungen$(stil AS STRING) AS STRING
+    IF stil = "spitz" THEN RETURN "»«›‹"
+    IF stil = "englisch" THEN RETURN "“”‘’"
+    RETURN "„“‚‘"
+END FUNCTION
+
+' Geht eine Anfuehrung hier auf? `davor` ist das Zeichen links davon.
+FUNCTION gehtAuf(davor AS STRING) AS BOOLEAN
+    RETURN davor = "" OR REGEX_TEST(davor, "[\s(\[–—„»“‚›/*_]")
+END FUNCTION
+
+' Einen Absatz glaetten: "so" -> „so“, ... -> …, " - " -> " – ", Rauk's -> Rauk’s
+FUNCTION absatzGlatt$(z AS STRING, stil AS STRING) AS STRING
+    IF zeilenArt$(z) = "szene" OR LEFT$(z, 1) = "|" THEN RETURN z
+    DIM a AS STRING = anfuehrungen$(stil)
+    DIM vorn AS INTEGER = praefixLaenge(z)
+    DIM t AS STRING = MID$(z, vorn)
+    t = REGEX_REPLACE(t, "(^|[^.])\.{3}([^.]|$)", "\g<1>…\g<2>")
+    t = REGEX_REPLACE(t, "(\S) --? ", "\g<1> – ")
+    t = REGEX_REPLACE(t, "(\p{L})--(\p{L})", "\g<1>–\g<2>")
+    t = REGEX_REPLACE(t, "(\p{L})'(\p{L})", "\g<1>’\g<2>")
+    DIM aus AS STRING = ""
+    DIM auf AS BOOLEAN = FALSE
+    DIM i AS INTEGER
+    DIM stuecke AS ARRAY OF STRING = SPLIT$(t, CHR$(34))
+    FOR i = 0 TO LEN(stuecke) - 1
+        IF i > 0 THEN
+            DIM davor AS STRING = RIGHT$(stuecke[i - 1], 1)
+            IF davor = "" AND i > 1 THEN davor = IIF(auf, "„", "x")
+            IF REGEX_TEST(davor, "\d") AND NOT auf THEN
+                aus = aus + CHR$(34)        ' 27"
+            ELSEIF NOT auf AND gehtAuf(davor) THEN
+                aus = aus + MID$(a, 0, 1)
+                auf = TRUE
+            ELSE
+                aus = aus + MID$(a, 1, 1)
+                auf = FALSE
+            END IF
+        END IF
+        aus = aus + stuecke[i]
+    NEXT
+    RETURN LEFT$(z, vorn) + aus
+END FUNCTION
+
+' Der ganze Text ohne seine Notizen; gibt auch, wie viele Absaetze anders sind
+FUNCTION textGlatt(text AS STRING, stil AS STRING) AS TUPLE
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(text, LF)
+    DIM anders AS INTEGER = 0
+    DIM inNotiz AS BOOLEAN = FALSE
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(zeilen) - 1
+        DIM notiz AS BOOLEAN = inNotiz OR INSTR(zeilen[i], "<!--") >= 0
+        IF INSTRREV(zeilen[i], "<!--") > INSTRREV(zeilen[i], "-->") THEN
+            inNotiz = TRUE
+        ELSEIF INSTR(zeilen[i], "-->") >= 0 THEN
+            inNotiz = FALSE
+        END IF
+        ' Zeilen mit Notizen bleiben, wie sie sind -- auch Adressen
+        IF NOT notiz AND NOT REGEX_TEST(zeilen[i], "://") THEN
+            DIM neu AS STRING = absatzGlatt$(zeilen[i], stil)
+            IF neu <> zeilen[i] THEN
+                zeilen[i] = neu
+                anders = anders + 1
+            END IF
+        END IF
+    NEXT
+    RETURN (JOIN$(zeilen, LF), anders)
+END FUNCTION
+
+' --- Beim Tippen ------------------------------------------------------------------------
+
+' Was so oft danebengeht, dass niemand danach gefragt werden will
+FUNCTION vertipperTafel() AS MAP OF STRING
+    DIM m AS MAP OF STRING
+    DIM p AS STRING
+    FOR EACH p IN SPLIT$("nciht=nicht nihct=nicht udn=und dsa=das ahben=haben haebn=haben isnd=sind wsa=was vno=von shcon=schon scohn=schon auhc=auch acuh=auch cih=ich ihc=ich iene=eine eien=eine enie=eine adnn=dann dnan=dann dnen=denn wiel=weil mti=mit imt=mit üebr=über übre=über wnen=wenn wnn=wenn zruück=zurück zurcük=zurück zuürck=zurück wiedre=wieder weider=wieder aebr=aber abre=aber jeddoch=jedoch nru=nur vielelicht=vielleicht villeicht=vielleicht vieleicht=vielleicht shcnell=schnell imemr=immer immre=immer nohc=noch ncoh=noch wra=war agnz=ganz gnaz=ganz dcoh=doch dohc=doch jetz=jetzt jetzz=jetzt ebenfals=ebenfalls ziemlcih=ziemlich plötzlcih=plötzlich wirklcih=wirklich eigentlcih=eigentlich nämlcih=nämlich", " ")
+        DIM t AS ARRAY OF STRING = SPLIT$(p, "=")
+        MAPPUT(m, t[0], t[1])
+    NEXT
+    RETURN m
+END FUNCTION
+DIM vertipper AS MAP OF STRING = vertipperTafel()
+
+' Eine Berichtigung beim Tippen: text[von, bis) wird zu neu; von < 0 = nichts
+CLASS Tipphilfe
+    DIM von AS INTEGER
+    DIM bis AS INTEGER
+    DIM neu AS STRING
+    DIM wort AS STRING              ' ein ganzes Wort: erst das Woerterbuch fragen
+    SUB Init(a AS INTEGER, b AS INTEGER, n AS STRING, w AS STRING = "")
+        von = a
+        bis = b
+        neu = n
+        wort = w
+    END SUB
+END CLASS
+
+' Nach dem Zeichen links von `pos`: was waere da richtiger gewesen?
+FUNCTION tippHilfe(text AS STRING, pos AS INTEGER, stil AS STRING, deutsch AS BOOLEAN) AS Tipphilfe
+    DIM h AS Tipphilfe = NEW Tipphilfe(-1, -1, "")
+    IF pos < 1 OR pos > LEN(text) THEN RETURN h
+    DIM ab AS INTEGER = zeilenAnfang(text, pos - 1)
+    DIM z AS STRING = MID$(text, ab, pos - ab)      ' die Zeile bis zur Marke
+    DIM n AS INTEGER = LEN(z)
+    DIM c AS STRING = RIGHT$(z, 1)
+    DIM davor AS STRING = IIF(n >= 2, MID$(z, MAX(0, n - 2), 1), "")
+    DIM a AS STRING = anfuehrungen$(stil)
+    IF INSTR(z, "<!--") >= 0 THEN RETURN h
+    SELECT CASE c
+        CASE CHR$(34)
+            IF REGEX_TEST(davor, "\d") AND NOT tippOffen(z, MID$(a, 0, 1), MID$(a, 1, 1)) THEN RETURN h
+            RETURN NEW Tipphilfe(pos - 1, pos, MID$(a, IIF(gehtAuf(davor), 0, 1), 1))
+        CASE "'"
+            IF gehtAuf(davor) AND tippOffen(z, MID$(a, 0, 1), MID$(a, 1, 1)) THEN RETURN NEW Tipphilfe(pos - 1, pos, MID$(a, 2, 1))
+            IF NOT gehtAuf(davor) AND tippOffen(z, MID$(a, 2, 1), MID$(a, 3, 1)) THEN RETURN NEW Tipphilfe(pos - 1, pos, MID$(a, 3, 1))
+            RETURN NEW Tipphilfe(pos - 1, pos, "’")
+        CASE "."
+            IF REGEX_TEST(z, "(?:^|[^.])\.\.\.$") THEN RETURN NEW Tipphilfe(pos - 3, pos, "…")
+        CASE "-"
+            ' am Anfang der Zeile trennt --- zwei Szenen
+            IF REGEX_TEST(z, "[^\s-] ?--$") THEN RETURN NEW Tipphilfe(pos - 2, pos, "–")
+        CASE " "
+            IF REGEX_TEST(z, "[^\s-] - $") THEN RETURN NEW Tipphilfe(pos - 2, pos - 1, "–")
+    END SELECT
+    IF REGEX_TEST(c, "\p{L}") THEN
+        ' ‚Wie geht‘s: das war ein Apostroph
+        IF davor = MID$(a, 3, 1) AND davor <> "’" AND n >= 3 THEN
+            IF REGEX_TEST(MID$(z, n - 3, 1), "\p{L}") THEN RETURN NEW Tipphilfe(pos - 2, pos - 1, "’")
+        END IF
+        RETURN h
+    END IF
+    ' ein Wort ist zu Ende
+    DIM wort AS STRING = REGEX_FIND(LEFT$(z, n - 1), "\p{L}+$")
+    IF wort = "" OR NOT REGEX_TEST(c, "[\s.,;:!?)“«]") THEN RETURN h
+    DIM neu AS STRING = ""
+    IF deutsch AND MAPHAS(vertipper, LOWER$(wort)) THEN
+        neu = MAPGET(vertipper, LOWER$(wort))
+        IF LOWER$(wort) <> wort THEN neu = grossAnfang$(neu)
+    ELSEIF REGEX_TEST(wort, "^\p{Lu}{2}\p{Ll}+$") THEN
+        neu = LEFT$(wort, 1) + LOWER$(MID$(wort, 1))
+    END IF
+    IF neu = "" THEN RETURN h
+    RETURN NEW Tipphilfe(pos - 1 - LEN(wort), pos - 1, neu, wort)
+END FUNCTION
+
+' Ist in dieser Zeile eine Anfuehrung offen?
+FUNCTION tippOffen(z AS STRING, auf AS STRING, zu AS STRING) AS BOOLEAN
+    RETURN INSTRREV(z, auf) > INSTRREV(z, zu)
+END FUNCTION

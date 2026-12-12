@@ -119,7 +119,8 @@ DIM kStrang AS GTKWIDGET = bereichKnopf("document-open-recent-symbolic", "Zeitst
 DIM kSzene AS GTKWIDGET = bereichKnopf("document-properties-symbolic", "Szene", "Zur Szene: Stand, Zusammenfassung, Notiz (F7)", "szene_knopf", "szene")
 DIM kKarten AS GTKWIDGET = bereichKnopf("system-users-symbolic", "Karten", "Figuren, Orte und Dinge (F8)", "karten_knopf", "karten")
 DIM kRecherche AS GTKWIDGET = bereichKnopf("user-bookmarks-symbolic", "Recherche", "Notizen, Zitate, Links, Bilder und Dokumente (F12)", "recherche_knopf", "recherche")
-DIM kStil AS GTKWIDGET = bereichKnopf("tools-check-spelling-symbolic", "Stil", "Stilprüfung (F6)", "stil_knopf", "stil")
+DIM kStil AS GTKWIDGET = bereichKnopf("format-text-italic-symbolic", "Stil", "Stilprüfung (F6)", "stil_knopf", "stil")
+DIM kKorr AS GTKWIDGET = bereichKnopf("tools-check-spelling-symbolic", "Korrektur", "Rechtschreibung, Zeichen und Kommas durchgehen (Strg+F4)", "kk_knopf", "korrektur")
 DIM kPs AS GTKWIDGET = bereichKnopf("edit-find-replace-symbolic", "Finden", "Im ganzen Projekt suchen und ersetzen (Strg+Umschalt+F)", "ps_knopf", "suche")
 DIM kBuch AS GTKWIDGET = bereichKnopf("accessories-dictionary-symbolic", "Buch", "Als Buch ausgeben: PDF, EPUB, HTML (Strg+E)", "ausgabe_knopf", "buch")
 DIM kFokus AS GTKWIDGET = bereichKnopf("view-fullscreen-symbolic", "Fokus", "Nur die Seite (F11)", "fokus_knopf", "")
@@ -130,7 +131,7 @@ GTK_ADD(schiene, kPinn)
 GTK_ADD(schiene, kStrang)
 GTK_ADD(schiene, GTK_SEPARATOR(FALSE))
 DIM schienenKnopf AS GTKWIDGET
-FOR EACH schienenKnopf IN [kSzene, kKarten, kRecherche, kStil, kPs, kBuch]
+FOR EACH schienenKnopf IN [kSzene, kKarten, kRecherche, kKorr, kStil, kPs, kBuch]
     GTK_ADD(schiene, schienenKnopf)
 NEXT
 DIM fuellerSchiene AS GTKWIDGET = GTK_LABEL("")
@@ -251,7 +252,15 @@ DIM pSpalte AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "_Seite in der Mitte", "spal
 
 DIM mRecht AS GTKWIDGET = GTK_MENU(menue, "_Rechtschreibung")
 DIM pRecht AS GTKWIDGET = GTK_MENU_CHECK(mRecht, "Beim Schreiben _prüfen", "recht_menue", "F4", rechtAn)
-ARRAY_PUSH(nurAmDokument, GTK_MENU_ITEM(mRecht, "_Nächstes unbekannte Wort", "recht_weiter", "<Shift>F4"))
+DIM pKorr AS GTKWIDGET = GTK_MENU_CHECK(mRecht, "_Korrektur durchgehen", "kk_menue", "<Control>F4", FALSE)
+ARRAY_PUSH(nurAmDokument, GTK_MENU_ITEM(mRecht, "_Nächste Stelle", "recht_weiter", "<Shift>F4"))
+ARRAY_PUSH(nurAmDokument, GTK_MENU_ITEM(mRecht, "Übergangenes _wieder melden", "recht_wieder"))
+GTK_MENU_ITEM(mRecht, "-")
+DIM pTippen AS GTKWIDGET = GTK_MENU_CHECK(mRecht, "Beim _Tippen berichtigen", "recht_tippen", "", tippAn)
+DIM pZeichenDeutsch AS GTKWIDGET = GTK_MENU_CHECK(mRecht, "Anführungen „so“", "recht_deutsch", "", tippStil = "deutsch")
+DIM pZeichenSpitz AS GTKWIDGET = GTK_MENU_CHECK(mRecht, "Anführungen »so«", "recht_spitz", "", tippStil = "spitz")
+DIM pZeichenEnglisch AS GTKWIDGET = GTK_MENU_CHECK(mRecht, "Anführungen “so”", "recht_englisch", "", tippStil = "englisch")
+ARRAY_PUSH(nurAmBlatt, GTK_MENU_ITEM(mRecht, "_Zeichen im Text glätten", "recht_glatt"))
 GTK_MENU_ITEM(mRecht, "-")
 DIM rechtEines AS Woerterbuch
 FOR EACH rechtEines IN rechtListe
@@ -265,7 +274,7 @@ GTK_MENU_ITEM(menue, "Ü_ber Rauchzeichen", "ueber")
 GTK_MENU_ITEM(menue, "_Beenden", "beenden", "<Control>q")
 
 DIM dokPunkt AS GTKWIDGET
-FOR EACH dokPunkt IN [pNavi, pStil, pFokus, pSerif, pSans, pMono, pUmbruch, pSpalte, pRecht]
+FOR EACH dokPunkt IN [pNavi, pStil, pFokus, pSerif, pSans, pMono, pUmbruch, pSpalte, pRecht, pKorr]
     ARRAY_PUSH(nurAmDokument, dokPunkt)
 NEXT
 
@@ -1215,6 +1224,110 @@ GTK_CONNECT(psAlle, "clicked", "ps_alle")
 GTK_ADD(psKnoepfe, psAlle, expand: TRUE)
 GTK_ADD(psSuchteil, psKnoepfe)
 GTK_ADD(mitte, psSuchteil)
+
+' Korrektur: was geprueft wird, alle Stellen, darunter die eine mit ihren Vorschlaegen
+DIM kkFeld AS GTKWIDGET = GTK_BOX(TRUE, 0)
+DIM kkKlasse AS STRING
+FOR EACH kkKlasse IN ["navigator", "kartenfeld", "stilfeld", "korrekturfeld"]
+    GTK_ADD_CLASS(kkFeld, kkKlasse)
+NEXT
+GTK_SET_PROPERTY(kkFeld, "width-request", FELD_BREITE)
+feldKopf("KORREKTUR", kkFeld, "korrektur", "kk_zu")
+DIM kkSumme AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(kkSumme, "lesbarkeit")
+GTK_SET_PROPERTY(kkSumme, "xalign", 0.0)
+GTK_SET_PROPERTY(kkSumme, "wrap", TRUE)
+GTK_SET_PROPERTY(kkSumme, "max-width-chars", 34)
+GTK_ADD(kkFeld, kkSumme)
+DIM kkKaesten AS ARRAY OF GTKWIDGET
+DIM kkZahlen AS ARRAY OF GTKWIDGET
+SUB kkZeileBauen(gruppe AS STRING, was AS STRING, hinweis AS STRING)
+    DIM zeile AS GTKWIDGET = GTK_BOX(FALSE, 8)
+    GTK_ADD_CLASS(zeile, "stilart")
+    DIM farbe AS GTKWIDGET = GTK_LABEL(" ")
+    GTK_ADD_CLASS(farbe, "chip")
+    GTK_ADD_CLASS(farbe, "kk_" + gruppe)
+    DIM kasten AS GTKWIDGET = GTK_CHECKBOX(was, TRUE)
+    GTK_SET_PROPERTY(kasten, "tooltip-text", hinweis)
+    GTK_SET_PROPERTY(kasten, "focus-on-click", FALSE)
+    GTK_CONNECT(kasten, "toggled", "kk_gruppe")
+    DIM zahl AS GTKWIDGET = GTK_LABEL("")
+    GTK_ADD_CLASS(zahl, "zahl")
+    GTK_ADD(zeile, farbe)
+    GTK_ADD(zeile, kasten, expand: TRUE)
+    GTK_ADD(zeile, zahl)
+    GTK_ADD(kkFeld, zeile)
+    ARRAY_PUSH(kkKaesten, kasten)
+    ARRAY_PUSH(kkZahlen, zahl)
+END SUB
+' in der Reihenfolge von RECHT_GRUPPEN
+kkZeileBauen("wort", "Unbekannte Wörter", "Was das Wörterbuch nicht kennt")
+kkZeileBauen("regel", "Verwechselt und doppelt", "„seid“ statt „seit“, „im laufe“, „in in“, kleine Satzanfänge")
+kkZeileBauen("zeichen", "Kommas und Zeichen", "Komma vor „dass“, wörtliche Rede, offene Anführungen, Leerzeichen")
+DIM kkGanzKasten AS GTKWIDGET = GTK_CHECKBOX("Im ganzen Buch", TRUE)
+GTK_SET_PROPERTY(kkGanzKasten, "tooltip-text", "Sonst nur in der offenen Szene")
+GTK_SET_PROPERTY(kkGanzKasten, "focus-on-click", FALSE)
+GTK_SET_PROPERTY(kkGanzKasten, "margin-start", 14)
+GTK_SET_PROPERTY(kkGanzKasten, "margin-top", 6)
+GTK_CONNECT(kkGanzKasten, "toggled", "kk_ganz")
+GTK_ADD(kkFeld, kkGanzKasten)
+ueberschrift("STELLEN", kkFeld)
+DIM kkRoll AS GTKWIDGET = GTK_SCROLLED()
+GTK_SET_PROPERTY(kkRoll, "hscrollbar-policy", "never")
+DIM kkLeiste AS GTKWIDGET = GTK_LISTBOX()
+GTK_CONNECT(kkLeiste, "row-activated", "kk_wahl")
+GTK_ADD(kkRoll, kkLeiste)
+GTK_ADD(kkFeld, kkRoll, expand: TRUE)
+DIM kkRest AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(kkRest, "leer")
+GTK_SET_PROPERTY(kkRest, "xalign", 0.0)
+GTK_ADD(kkFeld, kkRest)
+' die Stelle an der Schreibmarke
+DIM kkKarte AS GTKWIDGET = GTK_BOX(TRUE, 6)
+GTK_ADD_CLASS(kkKarte, "kkkarte")
+DIM kkWort AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(kkWort, "kkwort")
+GTK_SET_PROPERTY(kkWort, "xalign", 0.0)
+GTK_SET_PROPERTY(kkWort, "ellipsize", "end")
+GTK_ADD(kkKarte, kkWort)
+DIM kkGrund AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(kkGrund, "kkgrund")
+GTK_SET_PROPERTY(kkGrund, "xalign", 0.0)
+GTK_SET_PROPERTY(kkGrund, "wrap", TRUE)
+GTK_SET_PROPERTY(kkGrund, "max-width-chars", 34)
+GTK_ADD(kkKarte, kkGrund)
+DIM kkKnoepfe AS ARRAY OF GTKWIDGET
+DIM kkI AS INTEGER
+FOR kkI = 0 TO 3
+    DIM kkK AS GTKWIDGET = GTK_BUTTON("")
+    GTK_SET_PROPERTY(kkK, "tooltip-text", "Einsetzen und weiter")
+    GTK_ADD_CLASS(kkK, "vorschlag")
+    IF kkI = 0 THEN GTK_ADD_CLASS(kkK, "erster")
+    GTK_CONNECT(kkK, "clicked", "kk_nimm:" + STR$(kkI))
+    GTK_ADD(kkKarte, kkK)
+    ARRAY_PUSH(kkKnoepfe, kkK)
+NEXT
+DIM kkUnten AS GTKWIDGET = GTK_BOX(FALSE, 8)
+GTK_ADD_CLASS(kkUnten, "ausknoepfe")
+GTK_ADD_CLASS(kkUnten, "kkunten")
+DIM kkUeber AS GTKWIDGET = GTK_BUTTON("_Übergehen")
+GTK_SET_PROPERTY(kkUeber, "tooltip-text", "Diese Stelle ist richtig so und wird nicht mehr gemeldet")
+GTK_CONNECT(kkUeber, "clicked", "kk_uebergehen")
+GTK_ADD(kkUnten, kkUeber, expand: TRUE)
+DIM kkInsBuch AS GTKWIDGET = GTK_BUTTON("Ins _Wörterbuch")
+GTK_CONNECT(kkInsBuch, "clicked", "kk_buch")
+GTK_ADD(kkUnten, kkInsBuch, expand: TRUE)
+GTK_ADD(kkKarte, kkUnten)
+GTK_ADD(kkFeld, kkKarte)
+DIM kkFuss AS GTKWIDGET = GTK_BOX(FALSE, 8)
+GTK_ADD_CLASS(kkFuss, "ausknoepfe")
+DIM kkWeiterKnopf AS GTKWIDGET = GTK_BUTTON("_Nächste Stelle")
+GTK_SET_PROPERTY(kkWeiterKnopf, "tooltip-text", "Zur nächsten Stelle, auch in der nächsten Szene (Umschalt+F4)")
+GTK_ADD_CLASS(kkWeiterKnopf, "haupt")
+GTK_CONNECT(kkWeiterKnopf, "clicked", "kk_weiter")
+GTK_ADD(kkFuss, kkWeiterKnopf, expand: TRUE)
+GTK_ADD(kkFeld, kkFuss)
+GTK_ADD(mitte, kkFeld)
 
 ' Als Buch ausgeben: Format, Titel, Umfang, Seite, Titelbild
 DIM ausgabeFeld AS GTKWIDGET = GTK_BOX(TRUE, 0)

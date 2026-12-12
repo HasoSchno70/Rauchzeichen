@@ -136,6 +136,19 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     FOR EACH art IN ["wieder", "fuell", "satz", "absatz"]
         c = c + k + " .chip.st_" + art + " { background-color: " + farbe$(t, "st_" + art) + "; border: 1px solid " + farbe$(t, "leise") + "; }" + nl
     NEXT
+    FOR EACH art IN ["wort fehler", "regel hinweis", "zeichen b_szene"]
+        DIM kf2 AS ARRAY OF STRING = SPLIT$(art, " ")
+        c = c + k + " .chip.kk_" + kf2[0] + " { background-color: " + farbe$(t, kf2[1]) + "; border: none; }" + nl
+    NEXT
+    DIM kg AS STRING = k + " .korrekturfeld"
+    c = c + kg + " row { border-bottom: 1px solid " + misch$(feldGrund$(t, "korrektur"), farbe$(t, "linie"), 0.6) + "; }" + nl
+    c = c + kg + " row:selected { background-color: " + chipGrund$(t, "b_korrektur") + "; border-left-color: " + farbe$(t, "b_korrektur") + "; }" + nl
+    c = c + kg + " .kkkarte { background-color: " + farbe$(t, "seite") + "; border-top: 1px solid " + farbe$(t, "linie") + "; }" + nl
+    c = c + kg + " .kkwort { color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + kg + " .kkgrund { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + kg + " button.vorschlag { background-image: none; box-shadow: none; text-shadow: none; background-color: " + chipGrund$(t, "b_korrektur") + "; border-color: " + misch$(farbe$(t, "seite"), farbe$(t, "b_korrektur"), 0.4) + "; color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + kg + " button.vorschlag:hover { border-color: " + farbe$(t, "b_korrektur") + "; }" + nl
+    c = c + kg + " .ausknoepfe button.haupt { background-color: " + farbe$(t, "b_korrektur") + "; border-color: " + farbe$(t, "b_korrektur") + "; }" + nl
     c = c + k + " .stilfeld .lesbarkeit, " + k + " .stilfeld checkbutton { color: " + farbe$(t, "navtext") + "; }" + nl
     c = c + k + " .stilfeld .zahl { color: " + farbe$(t, "leise") + "; }" + nl
     c = c + k + " .stilfeld check { background-image: none; background-color: " + farbe$(t, "seite") + "; border-color: " + farbe$(t, "leise") + "; color: " + farbe$(t, "akzent") + "; box-shadow: none; }" + nl
@@ -367,7 +380,7 @@ FUNCTION stilCss$() AS STRING
     c = c + ".einbandtitel.klein, .einbandtitel.lang { font-size: 8.5pt; }" + nl
     c = c + ".einbandautor { font-family: " + SERIF + "; font-size: 9pt; }" + nl
     c = c + ".schiene { padding: 8px 0; }" + nl
-    c = c + ".schiene button { padding: 7px 8px 5px 4px; margin: 0; border-radius: 0; min-width: 72px; }" + nl
+    c = c + ".schiene button { padding: 6px 8px 4px 4px; margin: 0; border-radius: 0; min-width: 72px; }" + nl
     c = c + ".schiene button label { font-size: 8pt; }" + nl
     c = c + ".schiene button image { -gtk-icon-transform: scale(1.35); margin-bottom: 5px; }" + nl
     c = c + ".schiene separator { min-height: 1px; margin: 7px 14px; }" + nl
@@ -435,6 +448,15 @@ FUNCTION stilCss$() AS STRING
     c = c + ".projektsuche > entry { margin: 0 14px 6px 14px; }" + nl
     c = c + ".projektsuche > .feldkopf { margin-bottom: 12px; }" + nl
     c = c + ".projektsuche > .lesbarkeit { padding-bottom: 8px; }" + nl
+    c = c + ".korrekturfeld row .fundszene { font-family: " + SERIF + "; font-weight: bold; font-size: 10.5pt; }" + nl
+    c = c + ".korrekturfeld row .fundzeile { font-family: " + SERIF + "; font-size: 10.5pt; padding: 2px 0; }" + nl
+    c = c + ".kkkarte { padding: 12px 14px 4px 14px; }" + nl
+    c = c + ".kkwort { font-family: " + SERIF + "; font-size: 13pt; font-weight: bold; }" + nl
+    c = c + ".kkgrund { font-size: 9.5pt; padding-bottom: 4px; }" + nl
+    c = c + ".kkkarte button.vorschlag { min-height: 26px; font-family: " + SERIF + "; font-size: 11pt; border-width: 1px; border-style: solid; border-radius: 4px; padding: 1px 10px; }" + nl
+    c = c + ".kkkarte button.vorschlag.erster { font-weight: bold; }" + nl
+    c = c + ".ausknoepfe.kkunten { padding: 2px 0 8px 0; }" + nl
+    c = c + ".korrekturfeld > .ausknoepfe { padding-top: 10px; }" + nl
     c = c + ".projektsuche row .fundszene { font-family: " + SERIF + "; font-weight: bold; font-size: 10.5pt; }" + nl
     c = c + ".projektsuche row .fundzeile { font-family: " + SERIF + "; font-size: 10pt; padding: 2px 0 2px 8px; }" + nl
     c = c + ".ausknoepfe { padding: 0 14px 14px 14px; }" + nl

@@ -1,0 +1,98 @@
+' Rauchzeichen -- die Korrektur ueber alle Szenen: was in welcher anzustreichen
+' ist und wie es von einer Stelle zur naechsten geht. Ohne Oberflaeche.
+' Braucht projekt, regeln, rechtschreibung.
+
+' Eine Szene; ohne Projekt gibt es eine einzige, ihr Eintrag ist NIL
+CLASS Korrekturszene
+    DIM eintrag AS Eintrag
+    DIM text AS STRING
+    DIM gelesen AS BOOLEAN
+    DIM fertig AS BOOLEAN           ' geprueft, so wie der Text dasteht
+    DIM funde AS ARRAY OF Schreibfehler
+    SUB Init(e AS Eintrag)
+        eintrag = e
+    END SUB
+END CLASS
+
+FUNCTION korrekturSzenen(p AS Projekt) AS ARRAY OF Korrekturszene
+    DIM aus AS ARRAY OF Korrekturszene
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        IF e.art = "szene" THEN ARRAY_PUSH(aus, NEW Korrekturszene(e))
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Prueft weiter, hoechstens `zeitMs` lang; TRUE = alles geprueft. Eine Szene,
+' die sich nicht lesen laesst, gilt als leer -- beim Oeffnen sagt es das Programm.
+FUNCTION korrekturPruefen(p AS Projekt, szenen AS ARRAY OF Korrekturszene, erlaubt AS MAP OF INTEGER, uebergangen AS MAP OF INTEGER, wahl AS ARRAY OF STRING, zeitMs AS INTEGER) AS BOOLEAN
+    DIM bisWann AS INTEGER = MILLIS() + zeitMs
+    DIM s AS Korrekturszene
+    FOR EACH s IN szenen
+        IF NOT s.fertig THEN
+            IF MILLIS() >= bisWann THEN RETURN FALSE
+            IF NOT s.gelesen THEN
+                TRY
+                    s.text = szenenText$(p, s.eintrag)
+                CATCH f
+                    s.text = ""
+                END TRY
+                s.gelesen = TRUE
+            END IF
+            s.funde = textFehler(s.text, erlaubt, uebergangen, wahl, MAX(1, bisWann - MILLIS()))
+            s.fertig = rechtFertig
+        END IF
+    NEXT
+    FOR EACH s IN szenen
+        IF NOT s.fertig THEN RETURN FALSE
+    NEXT
+    RETURN TRUE
+END FUNCTION
+
+FUNCTION korrekturAnzahl(szenen AS ARRAY OF Korrekturszene, gruppe AS STRING = "") AS INTEGER
+    DIM n AS INTEGER = 0
+    DIM s AS Korrekturszene
+    DIM f AS Schreibfehler
+    FOR EACH s IN szenen
+        IF gruppe = "" THEN
+            n = n + LEN(s.funde)
+        ELSE
+            FOR EACH f IN s.funde
+                IF rechtGruppe$(f.art) = gruppe THEN n = n + 1
+            NEXT
+        END IF
+    NEXT
+    RETURN n
+END FUNCTION
+
+' Die naechste Stelle ab `pos` in der Szene `nr`, dann in den folgenden, am
+' Ende wieder von vorn: (Szene, Fund), (-1, -1) = es gibt keine
+FUNCTION korrekturNach(szenen AS ARRAY OF Korrekturszene, nr AS INTEGER, pos AS INTEGER) AS TUPLE
+    DIM n AS INTEGER = LEN(szenen)
+    DIM i AS INTEGER
+    DIM k AS INTEGER
+    FOR i = 0 TO n
+        DIM s AS INTEGER = (MAX(0, nr) + i) MOD MAX(1, n)
+        IF n > 0 THEN
+            FOR k = 0 TO LEN(szenen[s].funde) - 1
+                IF i > 0 OR szenen[s].funde[k].von >= pos THEN RETURN (s, k)
+            NEXT
+        END IF
+    NEXT
+    RETURN (-1, -1)
+END FUNCTION
+
+' "37 Stellen in 4 Szenen"
+FUNCTION korrekturZeile$(szenen AS ARRAY OF Korrekturszene, fertig AS BOOLEAN) AS STRING
+    DIM n AS INTEGER = korrekturAnzahl(szenen)
+    DIM rest AS STRING = IIF(fertig, "", " – es wird noch geprüft …")
+    IF n = 0 THEN RETURN IIF(fertig, "Nichts zu berichtigen.", "Es wird geprüft …")
+    DIM t AS STRING = tausender$(n) + IIF(n = 1, " Stelle", " Stellen")
+    DIM mit AS INTEGER = 0
+    DIM s AS Korrekturszene
+    FOR EACH s IN szenen
+        IF LEN(s.funde) > 0 THEN mit = mit + 1
+    NEXT
+    IF LEN(szenen) > 1 THEN t = t + " in " + tausender$(mit) + IIF(mit = 1, " Szene", " Szenen")
+    RETURN t + rest
+END FUNCTION

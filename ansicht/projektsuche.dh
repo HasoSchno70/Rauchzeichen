@@ -99,6 +99,7 @@ SUB psListeZeigen()
     IF kennung = psKennung THEN RETURN
     psKennung = kennung
     GTK_LISTBOX_CLEAR(psLeiste)
+    psBoxen = []
     DIM t AS STRING
     FOR EACH t IN texte
         DIM teile AS ARRAY OF STRING = SPLIT$(t, CHR$(9))
@@ -123,8 +124,15 @@ SUB psListeZeigen()
             GTK_ADD(zeile, z)
         END IF
         GTK_ADD(psLeiste, zeile)
+        ARRAY_PUSH(psBoxen, zeile)
         GTK_SHOW(zeile)
     NEXT
+END SUB
+
+' Die gewaehlte Zeile einer Liste; `boxen`: was in ihren Zeilen steht
+SUB zeileInSicht(liste AS GTKWIDGET, boxen AS ARRAY OF GTKWIDGET)
+    DIM z AS INTEGER = GTK_GET_SELECTED(liste)
+    IF z >= 0 AND z < LEN(boxen) THEN GTK_SCROLL_TO(boxen[z])
 END SUB
 
 ' Zahl der Treffer, gewaehlte Zeile und was die Knoepfe gerade koennen
@@ -140,7 +148,10 @@ SUB psStandZeigen()
             IF psZeilen[k] = i THEN zeile = k
         NEXT
     END IF
-    IF GTK_GET_SELECTED(psLeiste) <> zeile THEN GTK_SET_SELECTED(psLeiste, zeile)
+    IF GTK_GET_SELECTED(psLeiste) <> zeile THEN
+        GTK_SET_SELECTED(psLeiste, zeile)
+        GTK_TIMEOUT(60, "ps_rollen")
+    END IF
     GTK_SET_PROPERTY(psEines, "sensitive", psFund.anzahl > 0)
     GTK_SET_PROPERTY(psAlle, "sensitive", psFund.anzahl > 0)
     GTK_SET_PROPERTY(psZurueck, "visible", LEN(psUmschriften) > 0)
@@ -322,6 +333,8 @@ FUNCTION psBefehl(tag AS STRING) AS BOOLEAN
             psGeplant = FALSE
             IF textNeu THEN auszeichnen()
             psAktualisieren()
+        CASE "ps_rollen"
+            zeileInSicht(psLeiste, psBoxen)
         CASE "ps_weiter"
             psWeiter(TRUE)
         CASE "ps_wahl"

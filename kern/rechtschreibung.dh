@@ -8,21 +8,13 @@
 '
 ' Eigene Woerter stehen in woerterbuch.txt, eines je Zeile: im Datenordner
 ' fuer alle Texte, im Projektordner fuer ein Buch. Die Namen der Karten
-' gelten von selbst. Braucht text, markdown, datei, karten.
+' gelten von selbst. Was ein Woerterbuch nicht sieht, finden die Regeln
+' (regeln.dh); textFehler legt beides zusammen.
+' Braucht text, markdown, datei, karten, regeln.
 
 CONST WOERTER_DATEI = "woerterbuch.txt"
+CONST UEBERGANGEN_DATEI = "uebergangen.txt"
 CONST RECHT_ZEILEN_MAX = 20000      ' so viele gepruefte Absaetze merkt es sich
-
-CLASS Schreibfehler
-    DIM von AS INTEGER
-    DIM bis AS INTEGER
-    DIM wort AS STRING
-    SUB Init(a AS INTEGER, b AS INTEGER, w AS STRING)
-        von = a
-        bis = b
-        wort = w
-    END SUB
-END CLASS
 
 ' Ein Woerterbuch, das es hier gibt. Kennung: "system:de-DE" oder der Pfad
 ' einer .dic-Datei.
@@ -135,6 +127,19 @@ SUB rechtVergessen()
     DIM leer AS MAP OF Absatzbefund
     rechtBekannt = leer
 END SUB
+
+' "de", "en", ... -- ohne Woerterbuch gelten die deutschen Regeln
+FUNCTION rechtSprache$() AS STRING
+    IF rechtKennung = "" THEN RETURN "de"
+    DIM name AS STRING = rechtKennung
+    IF LEFT$(name, 7) = "system:" THEN
+        name = MID$(name, 7)
+    ELSE
+        name = BASENAME(name)
+    END IF
+    IF NOT REGEX_TEST(name, "^[a-z]{2}(?:[_\-.]|$)") THEN RETURN "de"
+    RETURN LEFT$(name, 2)
+END FUNCTION
 
 ' Oeffnet ein Woerterbuch; "" = gelungen, sonst der Grund. Misslingt es,
 ' bleibt das vorige offen.
@@ -275,6 +280,78 @@ FUNCTION schreibfehler(text AS STRING, erlaubt AS MAP OF INTEGER, zeitMs AS INTE
         ab = ab + LEN(z) + 1
     NEXT
     RETURN aus
+END FUNCTION
+
+' --- Woerterbuch und Regeln zusammen -------------------------------------------------
+
+' Woran man eine uebergangene Stelle wiedererkennt: was da steht und was
+' im selben Absatz gleich daneben. Aendert sich das, wird sie wieder gemeldet.
+FUNCTION fehlerKennung$(text AS STRING, f AS Schreibfehler) AS STRING
+    CONST NACHBARN = 16
+    DIM a AS INTEGER = MAX(zeilenAnfang(text, f.von), f.von - NACHBARN)
+    DIM danach AS STRING = SPLIT$(MID$(text, f.bis, NACHBARN) + LF, LF)[0]
+    RETURN TRIM$(f.art + " " + REGEX_REPLACE(MID$(text, a, f.von - a) + "[" + f.wort + "]" + danach, "\s+", " "))
+END FUNCTION
+
+' Alles Anzustreichende in der Reihenfolge des Textes. `wahl`: welche Gruppen
+' (RECHT_GRUPPEN) zaehlen, `uebergangen`: Kennungen, die es nicht tun. Reicht
+' die Zeit nicht, ist rechtFertig FALSE.
+FUNCTION textFehler(text AS STRING, erlaubt AS MAP OF INTEGER, uebergangen AS MAP OF INTEGER, wahl AS ARRAY OF STRING, zeitMs AS INTEGER) AS ARRAY OF Schreibfehler
+    DIM bisWann AS INTEGER = MILLIS() + zeitMs
+    DIM alle AS ARRAY OF Schreibfehler
+    DIM regeln AS ARRAY OF Schreibfehler
+    DIM woerterbuch AS ARRAY OF Schreibfehler
+    rechtFertig = TRUE
+    DIM f AS Schreibfehler
+    IF ARRAY_INDEXOF(wahl, "wort") >= 0 THEN woerterbuch = schreibfehler(text, erlaubt, zeitMs)
+    IF ARRAY_INDEXOF(wahl, "regel") >= 0 OR ARRAY_INDEXOF(wahl, "zeichen") >= 0 THEN
+        IF NOT regelfunde(text, rechtSprache$(), bisWann, alle) THEN rechtFertig = FALSE
+        FOR EACH f IN alle
+            IF ARRAY_INDEXOF(wahl, rechtGruppe$(f.art)) >= 0 THEN ARRAY_PUSH(regeln, f)
+        NEXT
+    END IF
+    ' Wo beide dasselbe anstreichen, weiss die Regel mehr -- nur der kleine
+    ' Satzanfang verriete nicht, dass das Wort auch noch falsch ist
+    DIM aus AS ARRAY OF Schreibfehler
+    DIM i AS INTEGER = 0
+    DIM r AS Schreibfehler
+    FOR EACH r IN regeln
+        DIM weg AS BOOLEAN = FALSE
+        WHILE i < LEN(woerterbuch)
+            IF woerterbuch[i].von >= r.bis THEN EXIT WHILE
+            IF woerterbuch[i].bis > r.von THEN
+                IF r.art = "gross" THEN
+                    weg = TRUE
+                    ARRAY_PUSH(aus, woerterbuch[i])
+                END IF
+            ELSE
+                ARRAY_PUSH(aus, woerterbuch[i])
+            END IF
+            i = i + 1
+        WEND
+        IF NOT weg THEN ARRAY_PUSH(aus, r)
+    NEXT
+    WHILE i < LEN(woerterbuch)
+        ARRAY_PUSH(aus, woerterbuch[i])
+        i = i + 1
+    WEND
+    IF LEN(uebergangen) = 0 THEN RETURN aus
+    DIM bleibt AS ARRAY OF Schreibfehler
+    FOR EACH f IN aus
+        IF NOT MAPHAS(uebergangen, fehlerKennung$(text, f)) THEN ARRAY_PUSH(bleibt, f)
+    NEXT
+    RETURN bleibt
+END FUNCTION
+
+' Was man dafuer einsetzen koennte
+FUNCTION fehlerVorschlaege(f AS Schreibfehler, hoechstens AS INTEGER) AS ARRAY OF STRING
+    IF f.art <> "wort" OR rechtGriff < 0 THEN RETURN f.neu
+    RETURN SPELL_SUGGEST(rechtGriff, f.wort, hoechstens)
+END FUNCTION
+
+FUNCTION fehlerGrund$(f AS Schreibfehler) AS STRING
+    IF f.art = "wort" THEN RETURN "Das Wörterbuch kennt es nicht."
+    RETURN f.grund
 END FUNCTION
 
 ' Der Fehler an dieser Stelle, NIL = keiner

@@ -1,0 +1,325 @@
+' Die Textregeln von Rauchzeichen ohne Oberflaeche: was sie anstreichen und
+' was nicht, das Glaetten der Zeichen und die Hilfe beim Tippen.
+
+=== was die regeln finden
+IMPORT "rz.dh"
+zeigAlle("falsch.txt")
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/regeln.dh"
+SUB zeig(t AS STRING, sprache AS STRING = "de")
+    DIM aus AS ARRAY OF Schreibfehler
+    regelfunde(t, sprache, MILLIS() + 60000, aus)
+    DIM f AS Schreibfehler
+    PRINT REPLACE$(t, LF, "/")
+    FOR EACH f IN aus
+        PRINT "    "; f.art; " "; f.von; " ["; f.wort; "] -> ["; JOIN$(f.neu, "|"); "]"; IIF(MID$(t, f.von, f.bis - f.von) = f.wort, "", " STELLE FALSCH")
+    NEXT
+END SUB
+' "/" in der Datei trennt Zeilen
+SUB zeigAlle(datei AS STRING)
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(REPLACE$(READALL(datei), CHR$(13), ""), LF)
+        IF z <> "" THEN zeig(REPLACE$(z, "/", LF))
+    NEXT
+END SUB
+--- datei falsch.txt
+Seid gestern regnet es. Sie kennt ihn seid drei Jahren.
+Sie ging in in das Haus.
+er kam spät. sie auch.
+Er kam ,ging und lachte.
+„Komm her, sagte sie.
+Im laufe des Tages wurde es warm, im allgemeinen.
+Wieder besseren Wissens ging er, wieder Willen.
+Ihm war kalt,er fror. Dann kam er.Er sprach.
+Sie sagte dass es regnet. Er blieb weil er müde war.
+Der Mann,  der kam.
+Er nahm dass Buch. Dass ist gut.
+Er wusste, das sie kommt.
+Heute abend kommt er, am Sonntag morgen geht er.
+Der selbe Mann sagte irgend etwas.
+„Komm“ sagte er. „Komm.“, sagte sie. „Komm,“ rief er.
+„Komm" sagte er.
+Ihr seit spät dran. Wo seit ihr?
+Das Wetter ist schöner den je.
+Ich weis es nicht..
+Sie ist größer wie er, die einzigste, am Besten.
+Das ist gut !
+Nicht weit , sagte er.
+Er kam zu hause an, nach hause wollte er.
+Im großen und ganzen war es vorallem garnicht schlecht.
+„Eins.//„Zwei.“/Drei.“//Vier
+"Auf. Und nun?
+»Komm! Und nun?
+Komm“, sagte er.
+er sah den Mond.//Dann schlief er.
+--- erwartet
+Seid gestern regnet es. Sie kennt ihn seid drei Jahren.
+    verwechselt 0 [Seid gestern] -> [Seit gestern]
+    verwechselt 38 [seid drei Jahren] -> [seit drei Jahren]
+Sie ging in in das Haus.
+    doppelt 9 [in in] -> [in]
+er kam spät. sie auch.
+    gross 0 [er] -> [Er]
+    gross 13 [sie] -> [Sie]
+Er kam ,ging und lachte.
+    leer 3 [kam ,ging] -> [kam, ging]
+„Komm her, sagte sie.
+    anfuehrung 0 [„Komm] -> []
+Im laufe des Tages wurde es warm, im allgemeinen.
+    verwechselt 0 [Im laufe] -> [Im Laufe]
+    verwechselt 34 [im allgemeinen] -> [im Allgemeinen]
+Wieder besseren Wissens ging er, wieder Willen.
+    verwechselt 0 [Wieder besseren Wissens] -> [Wider besseren Wissens]
+    verwechselt 33 [wieder Willen] -> [wider Willen]
+Ihm war kalt,er fror. Dann kam er.Er sprach.
+    leer 8 [kalt,er] -> [kalt, er]
+    leer 31 [er.Er] -> [er. Er]
+Sie sagte dass es regnet. Er blieb weil er müde war.
+    komma 4 [sagte dass] -> [sagte, dass]
+    komma 29 [blieb weil] -> [blieb, weil]
+Der Mann,  der kam.
+    leer 4 [Mann,  der] -> [Mann, der]
+Er nahm dass Buch. Dass ist gut.
+    verwechselt 8 [dass Buch] -> [das Buch]
+    verwechselt 19 [Dass ist] -> [Das ist]
+Er wusste, das sie kommt.
+    verwechselt 3 [wusste, das sie] -> [wusste, dass sie]
+Heute abend kommt er, am Sonntag morgen geht er.
+    verwechselt 0 [Heute abend] -> [Heute Abend]
+    verwechselt 25 [Sonntag morgen] -> [Sonntagmorgen]
+Der selbe Mann sagte irgend etwas.
+    verwechselt 0 [Der selbe] -> [Derselbe]
+    verwechselt 21 [irgend etwas] -> [irgendetwas]
+„Komm“ sagte er. „Komm.“, sagte sie. „Komm,“ rief er.
+    rede 5 [“ sagte] -> [“, sagte]
+    rede 22 [.“, sagte] -> [“, sagte]
+    rede 42 [,“ rief] -> [“, rief]
+„Komm" sagte er.
+    rede 5 [" sagte] -> [", sagte]
+Ihr seit spät dran. Wo seit ihr?
+    verwechselt 0 [Ihr seit] -> [Ihr seid]
+    verwechselt 20 [Wo seit ihr] -> [Wo seid ihr]
+Das Wetter ist schöner den je.
+    verwechselt 15 [schöner den je] -> [schöner denn je]
+Ich weis es nicht..
+    verwechselt 0 [Ich weis] -> [Ich weiß]
+    zeichen 12 [nicht..] -> [nicht.|nicht…]
+Sie ist größer wie er, die einzigste, am Besten.
+    verwechselt 8 [größer wie] -> [größer als]
+    verwechselt 27 [einzigste] -> [einzige]
+    verwechselt 38 [am Besten] -> [am besten]
+Das ist gut !
+    leer 8 [gut !] -> [gut!]
+Nicht weit , sagte er.
+    leer 6 [weit ,] -> [weit,]
+Er kam zu hause an, nach hause wollte er.
+    verwechselt 7 [zu hause] -> [zu Hause]
+    verwechselt 20 [nach hause] -> [nach Hause]
+Im großen und ganzen war es vorallem garnicht schlecht.
+    verwechselt 0 [Im großen und ganzen] -> [Im Großen und Ganzen]
+    verwechselt 28 [vorallem] -> [vor allem]
+    verwechselt 37 [garnicht] -> [gar nicht]
+„Eins.//„Zwei.“/Drei.“//Vier
+    anfuehrung 16 [Drei.“] -> []
+"Auf. Und nun?
+    anfuehrung 0 ["Auf] -> []
+»Komm! Und nun?
+    anfuehrung 0 [»Komm] -> []
+Komm“, sagte er.
+    anfuehrung 0 [Komm“] -> []
+er sah den Mond.//Dann schlief er.
+    gross 0 [er] -> [Er]
+
+=== was richtig ist, bleibt unbehelligt
+IMPORT "rz.dh"
+DIM z AS STRING
+DIM n AS INTEGER = 0
+DIM aus AS ARRAY OF Schreibfehler
+FOR EACH z IN SPLIT$(REPLACE$(READALL("gut.txt"), CHR$(13), ""), LF)
+    aus = []
+    regelfunde(REPLACE$(z, "/", LF), "de", MILLIS() + 60000, aus)
+    IF LEN(aus) > 0 THEN zeig(REPLACE$(z, "/", LF))
+    IF z <> "" THEN n = n + 1
+NEXT
+PRINT n; " Zeilen"
+' Adressen und Namen von Dateien
+zeig("Siehe https://www.beispiel.de/a,b.Html und hans@beispiel.de. Das steht in main.dh und kern.dh, gut.")
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/regeln.dh"
+SUB zeig(t AS STRING, sprache AS STRING = "de")
+    DIM aus AS ARRAY OF Schreibfehler
+    regelfunde(t, sprache, MILLIS() + 60000, aus)
+    DIM f AS Schreibfehler
+    PRINT REPLACE$(t, LF, "/")
+    FOR EACH f IN aus
+        PRINT "    "; f.art; " "; f.von; " ["; f.wort; "] -> ["; JOIN$(f.neu, "|"); "]"; IIF(MID$(t, f.von, f.bis - f.von) = f.wort, "", " STELLE FALSCH")
+    NEXT
+END SUB
+' "/" in der Datei trennt Zeilen
+SUB zeigAlle(datei AS STRING)
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(REPLACE$(READALL(datei), CHR$(13), ""), LF)
+        IF z <> "" THEN zeig(REPLACE$(z, "/", LF))
+    NEXT
+END SUB
+--- datei gut.txt
+„Komm her“, sagte sie. „Es ist spät.“
+„Komm!“, rief er. »Nein«, sagte sie. "Ja", sagte er.
+Die Frau, die die Tür öffnete, das das Kind las. Wenn sie sie sieht.
+Ihr seid gestern gekommen. Seid ihr der Bote? Ihr seid der Grund.
+Im folgenden Kapitel, im dunkeln Wald, im übrigen Land.
+Er weiß, dass Peter kommt. Er ging, ohne dass er sprach. Nur weil er kam.
+Das Buch, das sie las. Er sah das Haus, das er kannte.
+z. B. am 3. mai usw. und so weiter, d. h. nie. Dr. med. Meier.
+Sie wartete … und wartete. Er … ging... und kam.
+* * *
+- erster Punkt
+Er kam <!-- hier, ,notiz  notiz -->. Dann ging er.
+**Fett** und _kursiv_ , nein: _kursiv_, gut.
+Ein „Wort“ und noch „eins“. Das 27"-Rad und 3,5 Meter um 12.30 Uhr.
+„Eins.//„Zwei.“
+„Was? Wo?“, fragte sie. „Dort!“ Er zeigte hin.
+Das Wort „Ja“ sagte ihr nichts.
+Heute früh, morgen früh, eines Tages, heute Abend.
+Er kam bald wieder. Das Für und Wider. Sie widersprach wieder.
+Er half ihr seit langem. Seit ihr Vater starb, schwieg sie.
+Das ist mehr wie ein Traum. So groß wie er.
+Wer weiß. Er weise ihn ab. Am Besten Tag.
+“English,” she said. “Yes.”
+Ein Lied:/kommt ein Vogel geflogen,/setzt sich nieder.
+Sehr sehr müde, nein nein, der der Frau.
+"Komm", sagte er, "es ist Zeit."
+Zeile eins  /zeile zwei
+Er sagte: „Ja.“ Und ging.
+Darum geht es: das Haus.
+--- erwartet
+29 Zeilen
+Siehe https://www.beispiel.de/a,b.Html und hans@beispiel.de. Das steht in main.dh und kern.dh, gut.
+
+=== stellen ueber absaetze, englisch, notizen
+IMPORT "rz.dh"
+' die Stelle zaehlt im ganzen Text; eine Notiz zaehlt nicht mit, auch nicht ueber Zeilen
+zeig("Er ging." + LF + LF + "Sie ging in in das Haus. <!-- in in" + LF + "in in --> Er er kam." + LF + LF + "Er ging.")
+' auf Englisch nur, was fuer alle Sprachen gilt
+zeig("He said the the truth , dass es regnet. she left.", "en")
+zeig("Im laufe des Tages, ihr seit da.", "en")
+' ohne Zeit kommt nichts, und es sagt es
+regelnVergessen()
+DIM aus AS ARRAY OF Schreibfehler
+PRINT regelfunde("Er er kam.", "de", MILLIS() - 1, aus); " "; LEN(aus)
+PRINT regelfunde("Er er kam.", "de", MILLIS() + 60000, aus); " "; LEN(aus)
+PRINT rechtGruppe$("wort"); " "; rechtGruppe$("doppelt"); " "; rechtGruppe$("verwechselt"); " "; rechtGruppe$("gross"); " "; rechtGruppe$("komma"); " "; rechtGruppe$("rede"); " "; rechtGruppe$("anfuehrung"); " "; rechtGruppe$("leer")
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/regeln.dh"
+SUB zeig(t AS STRING, sprache AS STRING = "de")
+    DIM aus AS ARRAY OF Schreibfehler
+    regelfunde(t, sprache, MILLIS() + 60000, aus)
+    DIM f AS Schreibfehler
+    PRINT REPLACE$(t, LF, "/")
+    FOR EACH f IN aus
+        PRINT "    "; f.art; " "; f.von; " ["; f.wort; "] -> ["; JOIN$(f.neu, "|"); "]"; IIF(MID$(t, f.von, f.bis - f.von) = f.wort, "", " STELLE FALSCH")
+    NEXT
+END SUB
+' "/" in der Datei trennt Zeilen
+SUB zeigAlle(datei AS STRING)
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(REPLACE$(READALL(datei), CHR$(13), ""), LF)
+        IF z <> "" THEN zeig(REPLACE$(z, "/", LF))
+    NEXT
+END SUB
+--- erwartet
+Er ging.//Sie ging in in das Haus. <!-- in in/in in --> Er er kam.//Er ging.
+    doppelt 19 [in in] -> [in]
+    doppelt 56 [Er er] -> [Er]
+He said the the truth , dass es regnet. she left.
+    doppelt 8 [the the] -> [the]
+    leer 16 [truth ,] -> [truth,]
+    gross 40 [she] -> [She]
+Im laufe des Tages, ihr seit da.
+FALSE 1
+TRUE 2
+wort regel regel regel zeichen zeichen zeichen zeichen
+
+=== zeichen glaetten
+IMPORT "rz.dh"
+SUB glatt(t AS STRING, stil AS STRING = "deutsch")
+    DIM neu AS STRING
+    DIM n AS INTEGER
+    (neu, n) = textGlatt(t, stil)
+    PRINT n; " "; REPLACE$(neu, LF, "/")
+END SUB
+DIM a AS STRING = CHR$(34)
+glatt(a + "Komm" + a + ", sagte er. (" + a + "Ja" + a + ") " + a + "Er rief 'Halt'" + a)
+glatt(a + "Komm" + a + ", sagte er. " + a + "Er rief 'Halt'" + a, "spitz")
+glatt(a + "Come" + a + ", he said. " + a + "It's 'fine'" + a, "englisch")
+glatt("Das geht's ... und - nein -- doch. 3 - 2")
+' Trenner, Aufzaehlung, Zitat, Notiz und Zoll bleiben
+glatt("---" + LF + "- Punkt" + LF + "> " + a + "Ja" + a + LF + "<!-- " + a + "x" + a + " ... -->" + LF + "27" + a + " breit" + LF + "* * *")
+glatt("Schon „gut“ – so …")
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/regeln.dh"
+--- erwartet
+1 „Komm“, sagte er. („Ja“) „Er rief 'Halt'“
+1 »Komm«, sagte er. »Er rief 'Halt'«
+1 “Come”, he said. “It’s 'fine'”
+1 Das geht’s … und – nein – doch. 3 – 2
+1 ---/- Punkt/> „Ja“/<!-- "x" ... -->/27" breit/* * *
+0 Schon „gut“ – so …
+
+=== beim tippen
+IMPORT "rz.dh"
+' Wie getippt: nach jedem Zeichen fragen und es gleich einsetzen
+SUB tipp(t AS STRING, stil AS STRING = "deutsch", deutsch AS BOOLEAN = TRUE)
+    DIM aus AS STRING = ""
+    DIM gefragt AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(t) - 1
+        aus = aus + MID$(t, i, 1)
+        DIM h AS Tipphilfe = tippHilfe(aus + " danach", LEN(aus), stil, deutsch)
+        IF h.von >= 0 THEN
+            IF h.wort <> "" THEN gefragt = gefragt + " " + h.wort
+            aus = LEFT$(aus, h.von) + h.neu + MID$(aus, h.bis)
+        END IF
+    NEXT
+    PRINT REPLACE$(aus, LF, "/"); IIF(gefragt = "", "", "  |" + gefragt)
+END SUB
+DIM a AS STRING = CHR$(34)
+tipp(a + "Komm" + a + ", sagte er. (" + a + "Ja" + a + ") 27" + a + " breit")
+tipp(a + "Er rief 'Halt' und geht's" + a + " Rauk's Haus")
+tipp(a + "Er rief 'Halt'" + a, "spitz")
+tipp(a + "It's 'fine'" + a, "englisch")
+' drei Punkte, vier nicht; der Strich zwischen Woertern, nicht der Trenner
+tipp("Er kam ... und .... ja - nein -- doch")
+tipp("---" + LF + "- Punkt" + LF + "-- x")
+' Vertipper, auch gross; was dazu zu fragen ist, steht dahinter
+tipp("Nciht udn auhc, DAs HAus GmbH PKWs USA")
+tipp("nciht udn DAs ", "deutsch", FALSE)
+' in einer Notiz bleibt alles
+tipp("<!-- " + a + "x" + a + " ... nciht ")
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/regeln.dh"
+--- erwartet
+„Komm“, sagte er. („Ja“) 27" breit
+„Er rief ‚Halt‘ und geht’s“ Rauk’s Haus
+»Er rief ›Halt‹«
+“It’s ‘fine’”
+Er kam … und …. ja – nein – doch
+---/- Punkt/-- x
+Nicht und auch, Das Haus GmbH PKWs USA  | Nciht udn auhc DAs HAus
+nciht udn Das   | DAs
+<!-- "x" ... nciht 

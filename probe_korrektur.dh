@@ -1,0 +1,225 @@
+' Rauchzeichen -- die Probe fuer die Korrektur (--probe-korrektur): die Liste,
+' einsetzen, uebergehen, von Szene zu Szene, die Gruppen, und was sich beim
+' Tippen von selbst berichtigt. Wie probe.dh ohne Dialoge, mit Protokoll.
+
+' Was unterschlaengelt ist, rot und blau
+FUNCTION korrTag$(tag AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(letzterText) - 1
+        IF GTK_TEXT_HAS_TAG(blatt, tag, i) THEN
+            aus = aus + MID$(letzterText, i, 1)
+        ELSEIF aus <> "" AND RIGHT$(aus, 1) <> "|" THEN
+            aus = aus + "|"
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+SUB korrSicht(was AS STRING)
+    PRINT was; ": Feld "; GTK_GET_PROPERTY_BOOL(kkFeld, "visible"); " "; GTK_GET_CHECKED(kKorr); " "; GTK_GET_CHECKED(pKorr); " | "; GTK_GET_TEXT$(kkSumme); " | "; GTK_GET_TEXT$(kkZahlen[0]); ","; GTK_GET_TEXT$(kkZahlen[1]); ","; GTK_GET_TEXT$(kkZahlen[2]); " | ganz "; GTK_GET_PROPERTY_BOOL(kkGanzKasten, "visible")
+    PRINT "  rot <"; korrTag$("fehler"); "> blau <"; korrTag$("hinweis"); ">"
+END SUB
+
+SUB korrListe()
+    DIM t AS STRING
+    FOR EACH t IN SPLIT$(kkListenKennung, LF)
+        PRINT "    "; REPLACE$(REGEX_REPLACE(REGEX_REPLACE(t, "<span strike[^>]*>([^<]*)</span>", "-\g<1>-"), "<span weight[^>]*>([^<]*)</span>", "+\g<1>+"), CHR$(9), " ; ")
+    NEXT
+END SUB
+
+SUB korrKarte(was AS STRING)
+    IF NOT GTK_GET_PROPERTY_BOOL(kkKarte, "visible") THEN
+        PRINT was; ": keine Stelle, Zeile "; GTK_GET_SELECTED(kkLeiste); " | "; GTK_GET_TEXT$(statusLinks)
+        RETURN
+    END IF
+    DIM aus AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(kkKnoepfe) - 1
+        IF GTK_GET_PROPERTY_BOOL(kkKnoepfe[i], "visible") THEN aus = aus + " [" + GTK_GET_TEXT$(kkKnoepfe[i]) + "]"
+    NEXT
+    PRINT was; ": "; GTK_GET_TEXT$(kkWort); " Zeile "; GTK_GET_SELECTED(kkLeiste); aus; " Woerterbuch "; GTK_GET_PROPERTY_BOOL(kkInsBuch, "visible"); " | "; GTK_GET_TEXT$(kkGrund)
+    PRINT "  auf dem Blatt <"; MID$(letzterText, GTK_TEXT_GET_SELECTION_START(blatt), GTK_TEXT_GET_SELECTION_END(blatt) - GTK_TEXT_GET_SELECTION_START(blatt)); "> "; dokumentName$()
+END SUB
+
+SUB korrText(was AS STRING)
+    PRINT was; ": "; REPLACE$(letzterText, LF, "/")
+END SUB
+
+' Wie getippt: Zeichen fuer Zeichen, nach jedem das Signal
+SUB korrTippen(t AS STRING)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(t) - 1
+        GTK_TEXT_INSERT(blatt, MID$(t, i, 1))
+        beiSignal("getippt", "changed")
+    NEXT
+END SUB
+
+SUB korrGetippt(t AS STRING)
+    textSetzen("")
+    korrTippen(t)
+    PRINT "  "; REPLACE$(t, LF, "/"); " -> "; REPLACE$(GTK_GET_TEXT$(blatt), LF, "/"); " "; GTK_TEXT_GET_CURSOR(blatt) = LEN(GTK_GET_TEXT$(blatt))
+END SUB
+
+SUB probeKorrSchritt()
+    schritt = schritt + 1
+    SELECT CASE schritt
+        CASE 1
+            rechtWaehlen$("system:de-DE")
+            textSetzen("Sie ging in in das Haus. <!-- in in -->" + LF + LF + "„Komm, sagte er." + LF + LF + "Im laufe des Tages sagte er dass Hasu kommt. Nur weil er kam, ihr Seid gut.")
+            korrSicht("Zu")
+            GTK_SET_CHECKED(kKorr, TRUE)
+            beiSignal("kk_knopf", "toggled")
+            korrSicht("Auf")
+            korrListe()
+            korrKarte("Ohne Wahl")
+            beiSignal("kk_weiter", "clicked")
+            korrKarte("Erste")
+            beiSignal("kk_nimm:0", "clicked")
+            korrText("Eingesetzt")
+            korrKarte("Zweite")
+            ' dafuer gibt es keinen Vorschlag
+            beiSignal("kk_nimm:0", "clicked")
+            korrKarte("Immer noch")
+        CASE 2
+            beiSignal("kk_uebergehen", "clicked")
+            korrKarte("Uebergangen")
+            korrSicht("Uebergangen")
+            PRINT "  Datei: "; TRIM$(READALL(datenOrdner + "/uebergangen.txt"))
+            GTK_SET_SELECTED(kkLeiste, 1)
+            beiSignal("kk_wahl", "row-activated")
+            korrKarte("Angeklickt")
+            beiSignal("recht_weiter", "activate")
+            korrKarte("Umschalt+F4")
+            beiSignal("kk_buch", "clicked")
+            korrKarte("Ins Woerterbuch")
+            PRINT "  Datei: "; TRIM$(READALL(datenOrdner + "/woerterbuch.txt"))
+            korrListe()
+        CASE 3
+            beiSignal("recht_wieder", "activate")
+            korrSicht("Wieder gemeldet")
+            PRINT "  "; GTK_GET_TEXT$(statusLinks); " "; FILE_EXISTS(datenOrdner + "/uebergangen.txt")
+            GTK_SET_CHECKED(kkKaesten[2], FALSE)
+            beiSignal("kk_gruppe", "toggled")
+            korrSicht("Ohne Zeichen")
+            GTK_SET_CHECKED(kkKaesten[2], TRUE)
+            beiSignal("kk_gruppe", "toggled")
+            ' eine Stelle, die nicht mehr da ist
+            beiSignal("kk_weiter", "clicked")
+            GTK_TEXT_REPLACE(blatt, 0, 4, "")
+            beiSignal("kk_nimm:0", "clicked")
+            korrText("Zu spaet")
+            rechtFehler = NIL
+            DIM z AS STRING
+            FOR EACH z IN rechtAngebot(INSTR(letzterText, "laufe") + 1)
+                PRINT "  Rechtsklick: "; REPLACE$(z, CHR$(9), "=")
+            NEXT
+            beiSignal("recht_uebergehen", "activate")
+            korrSicht("Rechts uebergangen")
+        CASE 4
+            PRINT projektNeu(datenOrdner + "/Buch", FALSE)
+            korrSicht("Leeres Buch")
+            GTK_TEXT_INSERT(blatt, "Das Haus ist gut. Er sagte dass er kommt.")
+            textHolen()
+            auszeichnen()
+            beiSignal("speichern", "activate")
+            eintragNeu("szene")
+            GTK_TEXT_INSERT(blatt, "Im laufe des Tages. Sie ging in in das Haus. Hasu.")
+            textHolen()
+            auszeichnen()
+            beiSignal("speichern", "activate")
+        CASE 5
+            rechtMarkeFolgen()
+            korrSicht("Buch")
+            korrListe()
+            GTK_TEXT_SET_CURSOR(blatt, LEN(letzterText))
+            kkStandZeigen()
+            beiSignal("kk_weiter", "clicked")
+            korrKarte("Weiter, letzte")
+            ' keine zwei Woerter ins Woerterbuch
+            beiSignal("kk_buch", "clicked")
+            PRINT "  Datei: "; FILE_EXISTS(buch.ordner + "/woerterbuch.txt")
+            beiSignal("kk_weiter", "clicked")
+            korrKarte("Andere Szene")
+            beiSignal("kk_nimm:0", "clicked")
+            korrText("Eingesetzt")
+            korrKarte("Naechste Szene")
+            GTK_SET_CHECKED(kkGanzKasten, FALSE)
+            beiSignal("kk_ganz", "toggled")
+            korrSicht("Nur die Szene")
+            korrListe()
+        CASE 6
+            GTK_SET_CHECKED(kkGanzKasten, TRUE)
+            beiSignal("kk_ganz", "toggled")
+            beiSignal("kk_nimm:0", "clicked")
+            beiSignal("kk_nimm:0", "clicked")
+            korrKarte("Fertig")
+            korrSicht("Fertig")
+            beiSignal("rueckgaengig", "activate")
+            korrText("Rueckgaengig")
+            fokusSetzen(TRUE)
+            korrSicht("Fokus")
+            fokusSetzen(FALSE)
+            GTK_SET_CHECKED(pRecht, FALSE)
+            beiSignal("recht_menue", "activate")
+            korrSicht("F4 aus, Feld offen")
+            beiSignal("kk_zu", "clicked")
+            korrSicht("Feld zu")
+            GTK_SET_CHECKED(pRecht, TRUE)
+            beiSignal("recht_menue", "activate")
+            beiSignal("speichern", "activate")
+        CASE 7
+            projektSchliessen()
+            pfad = ""
+            PRINT "Getippt:"
+            korrGetippt(q$("Komm") + ", sagte er. (" + q$("Ja") + ") 27" + CHR$(34))
+            korrGetippt(q$("Er rief 'Halt' und geht's") + " Rauk's Haus")
+            korrGetippt("Er kam ... und - ja -- ging." + LF + "---" + LF + "- Punkt")
+            korrGetippt("Nciht udn auhc, DAs war. DRache Hasu")
+            korrGetippt("PKWs und DVs und GmbH, 3 - 2 ...." + LF)
+            GTK_SET_CHECKED(pZeichenSpitz, TRUE)
+            beiSignal("recht_spitz", "activate")
+            PRINT "Spitz: "; GTK_GET_CHECKED(pZeichenDeutsch); " "; GTK_GET_CHECKED(pZeichenSpitz); " "; GTK_GET_CHECKED(pZeichenEnglisch)
+            korrGetippt(q$("Er rief 'Halt'") + ".")
+            ' zurueck nimmt die Berichtigung, und dabei bleibt es
+            textSetzen("")
+            korrTippen("Er ...")
+            beiSignal("rueckgaengig", "activate")
+            beiSignal("getippt", "changed")
+            korrText("Zurueckgenommen")
+            ' Eingefuegtes bleibt, wie es war
+            textSetzen("")
+            GTK_TEXT_INSERT(blatt, q$("so") + " ... nciht ")
+            beiSignal("getippt", "changed")
+            textHolen()
+            korrText("Eingefuegt")
+            beiSignal("recht_glatt", "activate")
+            korrText("Geglaettet")
+            PRINT "  "; GTK_GET_TEXT$(statusLinks)
+            beiSignal("rueckgaengig", "activate")
+            korrText("Wieder rau")
+            GTK_SET_CHECKED(pTippen, FALSE)
+            beiSignal("recht_tippen", "activate")
+            korrGetippt(q$("so") + " ...")
+        CASE 8
+            ' eine Rede, an der geschrieben wird, darf offen sein
+            GTK_SET_CHECKED(pZeichenDeutsch, TRUE)
+            beiSignal("recht_deutsch", "activate")
+            GTK_SET_CHECKED(pTippen, TRUE)
+            beiSignal("recht_tippen", "activate")
+            textSetzen("")
+            korrTippen(CHR$(34) + "Komm her")
+            textHolen()
+            auszeichnen()
+            korrSicht("In der Rede")
+            GTK_TEXT_SET_CURSOR(blatt, 0)
+            rechtMarkeFolgen()
+            korrSicht("Verlassen")
+            textSetzen("")
+            entwurfWeg()
+            beiSignal("beenden", "activate")
+            PRINT "Gesichert: "; REPLACE$(REGEX_FIND(READALL(datenOrdner + "/einstellungen.ini"), "(?s)\[recht\].*?\n\r?\n"), LF, " ")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(ruheMs + 2 * TAKT_MS, "probe")
+END SUB

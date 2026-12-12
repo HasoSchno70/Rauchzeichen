@@ -15,6 +15,7 @@
 '   dhrt run main.dh -- --probe-fassungen   dasselbe fuer die Fassungen einer Szene
 '   dhrt run main.dh -- --probe-start       dasselbe fuer die Startseite
 '   dhrt run main.dh -- --probe-recht     dasselbe fuer die Rechtschreibung
+'   dhrt run main.dh -- --probe-korrektur dasselbe fuer die Korrektur und das Berichtigen beim Tippen
 '   dhrt run main.dh -- --probe-ausgabe   dasselbe fuer das Ausgeben als Buch
 '   dhrt run main.dh -- --probe-suche     dasselbe fuer die Suche im ganzen Projekt
 '   dhrt run main.dh -- --probe-format    dasselbe fuer die Buchformate
@@ -37,6 +38,8 @@
 ' Stufe 12: Handlungsstraenge und Zeitstrahl.
 ' Stufe 13: Fassungen einer Szene.
 ' Stufe 14: Startseite -- weiterschreiben, das Regal, Neues anfangen.
+' Stufe 15: Korrektur -- Regeln fuer das, was kein Woerterbuch sieht, die Liste
+' ueber das ganze Buch, Berichtigen beim Tippen.
 '
 ' RAUCHZEICHEN_DATEN    anderer Ordner fuer Einstellungen und Entwurf (Pruefungen)
 ' RAUCHZEICHEN_HINTEN   1 = das Fenster nimmt dem, der gerade tippt, nicht die Tastatur (wie die Proben)
@@ -62,7 +65,9 @@ IMPORT "kern/fassungen.dh"
 IMPORT "kern/vergleich.dh"
 IMPORT "kern/ziel.dh"
 IMPORT "kern/stilpruefung.dh"
+IMPORT "kern/regeln.dh"
 IMPORT "kern/rechtschreibung.dh"
+IMPORT "kern/korrektur.dh"
 IMPORT "kern/buch.dh"
 IMPORT "kern/zip.dh"
 IMPORT "kern/ausgabe.dh"
@@ -94,6 +99,7 @@ DIM probeBereiche AS BOOLEAN = FALSE
 DIM probeStrang AS BOOLEAN = FALSE
 DIM probeFassung AS BOOLEAN = FALSE
 DIM probeRecht AS BOOLEAN = FALSE
+DIM probeKorr AS BOOLEAN = FALSE
 DIM probeAusgabe AS BOOLEAN = FALSE
 DIM probeSuche AS BOOLEAN = FALSE
 DIM probeFormat AS BOOLEAN = FALSE
@@ -139,6 +145,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-recht" THEN
         probe = TRUE
         probeRecht = TRUE
+    ELSEIF ARG$(ai) = "--probe-korrektur" THEN
+        probe = TRUE
+        probeKorr = TRUE
     ELSEIF ARG$(ai) = "--probe-ausgabe" THEN
         probe = TRUE
         probeAusgabe = TRUE
@@ -173,8 +182,8 @@ DIM umbruch AS BOOLEAN = einstJa("ansicht.umbruch", TRUE)
 DIM spalte AS BOOLEAN = einstJa("ansicht.spalte", TRUE)
 DIM navigator AS BOOLEAN = einstJa("ansicht.navigator", TRUE)
 DIM autoSichern AS BOOLEAN = einstJa("datei.automatisch", TRUE)
-DIM rechts AS STRING = einstText$("ansicht.rechts", "szene")   ' was rechts steht: "", "karten", "szene", "fassungen", "recherche", "stil", "ausgabe" oder "suche"
-IF rechts = "ausgabe" OR rechts = "suche" THEN rechts = ""     ' beides geht erst auf Zuruf auf
+DIM rechts AS STRING = einstText$("ansicht.rechts", "szene")   ' was rechts steht: "", "karten", "szene", "fassungen", "recherche", "korrektur", "stil", "ausgabe" oder "suche"
+IF rechts = "ausgabe" OR rechts = "suche" OR rechts = "korrektur" THEN rechts = ""     ' das geht erst auf Zuruf auf
 DIM fokus AS BOOLEAN = FALSE
 DIM suchOffen AS BOOLEAN = FALSE
 
@@ -310,7 +319,13 @@ DIM rechtPunkte AS ARRAY OF GTKWIDGET   ' ihre Menuepunkte
 DIM rechtVersucht AS BOOLEAN = FALSE    ' das Oeffnen ist schon misslungen oder gelungen
 DIM rechtGeplant AS BOOLEAN = FALSE
 DIM rechtTippt AS INTEGER = -1          ' hier wurde zuletzt getippt, -1 = die Schreibmarke ist weg
-DIM rechtHalb AS Schreibfehler          ' dieses, wenn es noch falsch ist
+DIM rechtHalb AS ARRAY OF Schreibfehler ' was dort noch entsteht
+DIM rechtGruppen AS ARRAY OF STRING = [g FOR g IN SPLIT$(einstText$("recht.gruppen", JOIN$(RECHT_GRUPPEN, " ")), " ") WHERE ARRAY_INDEXOF(RECHT_GRUPPEN, g) >= 0]
+DIM rechtUebergangen AS MAP OF INTEGER  ' Kennungen, siehe fehlerKennung$
+DIM tippAn AS BOOLEAN = einstJa("recht.tippen", TRUE)
+DIM tippStil AS STRING = einstText$("recht.anfuehrung", "deutsch")
+IF ARRAY_INDEXOF(SPLIT$(ANFUEHRUNGEN, " "), tippStil) < 0 THEN tippStil = "deutsch"
+DIM tippStand AS STRING = ""            ' der Text vor dem letzten Anschlag
 DIM rechtFunde AS ARRAY OF Schreibfehler
 DIM rechtErlaubt AS MAP OF INTEGER
 DIM rechtStelle AS INTEGER = -1         ' das Zeichen unter dem letzten Klick
@@ -319,6 +334,21 @@ DIM rechtVorschlaege AS ARRAY OF STRING
 DIM rechtEigen AS STRING = ""
 DIM woerterAlle AS ARRAY OF STRING
 DIM woerterBuch AS ARRAY OF STRING
+
+' --- Zustand der Korrektur (ansicht/korrektur.dh) -------------------------------
+DIM kkGanzesBuch AS BOOLEAN = einstJa("recht.ganz", TRUE)
+DIM kkSzenen AS ARRAY OF Korrekturszene
+DIM kkOffen AS Eintrag                  ' die offene Szene beim letzten Pruefen
+DIM kkKennung AS STRING = ""            ' womit geprueft ist; "" = noch gar nicht
+DIM kkFertig AS BOOLEAN = TRUE
+DIM kkGeplant AS BOOLEAN = FALSE
+DIM kkBoxen AS ARRAY OF GTKWIDGET       ' der Inhalt jeder Zeile, zum Rollen
+DIM kkZeileSzene AS ARRAY OF INTEGER    ' je Zeile der Liste die Szene ...
+DIM kkZeileFund AS ARRAY OF INTEGER     ' ... und ihre Stelle
+DIM kkListenKennung AS STRING = ""
+DIM kkStandKennung AS STRING = ""
+DIM kkFund AS Schreibfehler             ' die Stelle an der Marke, NIL = keine
+DIM kkVorschlaege AS ARRAY OF STRING
 
 ' --- Zustand des Ausgebens (ansicht/ausgabe.dh) --------------------------------
 DIM ausSchriften AS ARRAY OF Buchschrift = buchSchriften(schriftOrdner())
@@ -346,6 +376,7 @@ DIM psFund AS Projektfund = NEW Projektfund()
 DIM psGesucht AS STRING = "-"       ' wonach und worin er gesucht ist
 DIM psOffen AS Eintrag              ' die offene Szene beim letzten Suchen
 DIM psZeilen AS ARRAY OF INTEGER    ' je Zeile der Liste der Treffer
+DIM psBoxen AS ARRAY OF GTKWIDGET       ' ihr Inhalt, zum Rollen
 DIM psKennung AS STRING = ""        ' was die Liste gerade zeigt
 DIM psGeplant AS BOOLEAN = FALSE
 DIM psUmschriften AS ARRAY OF Umschrift ' das letzte Ersetzen, zum Zuruecknehmen
@@ -452,6 +483,8 @@ SUB tagsFaerben(ziel AS GTKWIDGET)
     NEXT
     GTK_TEXT_TAG_SET(ziel, "fehler", "underline", "error")
     GTK_TEXT_TAG_SET(ziel, "fehler", "underline-rgba", farbe$(t, "fehler"))
+    GTK_TEXT_TAG_SET(ziel, "hinweis", "underline", "error")
+    GTK_TEXT_TAG_SET(ziel, "hinweis", "underline-rgba", farbe$(t, "hinweis"))
     GTK_TEXT_TAG_SET(ziel, "fund", "background", farbe$(t, "fund"))
     GTK_TEXT_TAG_SET(ziel, "fern", "foreground", farbe$(t, "fern"))
 END SUB
@@ -494,6 +527,7 @@ SUB ansichtAnwenden()
     rechercheAnsicht()
     stilAnsicht()
     rechtAnsicht()
+    kkAnsicht()
     uebersichtAnsicht()
     ausgabeZeigen()
     zielZeigen()
@@ -511,15 +545,17 @@ SUB ansichtAnwenden()
 END SUB
 
 ' Rechts ist Platz fuer eines: die Karten, die Szene, ihre Fassungen, die
-' Recherche, der Stil, das Ausgeben oder die Suche im Projekt. Nur Stil und Ausgeben gibt es auch ohne Projekt.
+' Recherche, die Korrektur, der Stil, das Ausgeben oder die Suche im Projekt.
+' Nur Korrektur, Stil und Ausgeben gibt es auch ohne Projekt.
 SUB rechtsSetzen(was AS STRING, an AS BOOLEAN)
     IF an = (rechts = was) THEN RETURN
-    IF was <> "stil" AND was <> "ausgabe" AND NOT projektOffen THEN RETURN
+    IF was <> "stil" AND was <> "ausgabe" AND was <> "korrektur" AND NOT projektOffen THEN RETURN
     karteSichern()
     infoSichern()
     rechercheSichern()
     ausgabeSichern()
     rechts = IIF(an, was, "")
+    rechtBereit()
     ansichtAnwenden()
     IF NOT an THEN arbeitsfeldFokus()
 END SUB
@@ -548,6 +584,7 @@ END SUB
 SUB textHolen()
     textNeu = FALSE
     DIM t AS STRING = GTK_GET_TEXT$(blatt)
+    tippStand = t
     IF t = letzterText THEN RETURN
     letzterText = t
     offen = TRUE
@@ -566,6 +603,7 @@ END SUB
 SUB textSetzen(t AS STRING)
     GTK_SET_TEXT(blatt, t)           ' leert auch den Verlauf fuer Rueckgaengig
     letzterText = GTK_GET_TEXT$(blatt)
+    tippStand = letzterText
     woerterJetzt = woerter(letzterText)
     ausgabeAndererText()
     textNeu = FALSE
@@ -985,10 +1023,14 @@ SUB beenden()
     einstSetzenJa("ansicht.nachzeit", strangNachZeit)
     ausgabeSichern()
     ausgabeMerken()
-    einstSetzen("ansicht.rechts", IIF(rechts = "ausgabe" OR rechts = "suche", "", rechts))
+    einstSetzen("ansicht.rechts", IIF(rechts = "ausgabe" OR rechts = "suche" OR rechts = "korrektur", "", rechts))
     einstSetzen("ansicht.stil", JOIN$(stilWahl, " "))
     einstSetzenJa("recht.an", rechtAn)
     einstSetzen("recht.woerterbuch", rechtWahl)
+    einstSetzen("recht.gruppen", JOIN$(rechtGruppen, " "))
+    einstSetzenJa("recht.ganz", kkGanzesBuch)
+    einstSetzenJa("recht.tippen", tippAn)
+    einstSetzen("recht.anfuehrung", tippStil)
     einstSetzen("schreiben.tag", schreibtag.tag)
     einstSetzen("schreiben.woerter", STR$(schreibtag.woerter))
     einstSetzen("schreiben.ziel", STR$(schreibtag.ziel))
@@ -1047,7 +1089,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
         absatzSetzen(MID$(tag, 7))
         RETURN FALSE
     END IF
-    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR ausgabeBefehl(tag) OR psBefehl(tag) THEN RETURN FALSE
+    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR kkBefehl(tag) OR ausgabeBefehl(tag) OR psBefehl(tag) THEN RETURN FALSE
     SELECT CASE tag
         CASE "takt"
             IF textNeu THEN textHolen()
@@ -1065,6 +1107,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
             startNachrollen()
             GTK_TIMEOUT(TAKT_MS, "takt")
         CASE "getippt"
+            tippen()
             textNeu = TRUE
             getipptSeitMarke = TRUE
             IF NOT auszeichnenGeplant THEN
@@ -1089,6 +1132,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
             verlaufKnoepfe()
             kartenMarkeFolgen()
             rechtMarkeFolgen()
+            kkStandZeigen()
             psStandZeigen()
             ' Schreibmaschine: im Fokus bleibt die Zeile, in der getippt wird, in der Mitte
             IF fokus AND getipptSeitMarke THEN GTK_TEXT_SCROLL_TO(blatt, GTK_TEXT_GET_CURSOR(blatt), 0.45)
@@ -1226,6 +1270,8 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
                 probeStartSchritt()
             ELSEIF probeRecht THEN
                 probeRechtSchritt()
+            ELSEIF probeKorr THEN
+                probeKorrSchritt()
             ELSEIF probeBereiche THEN
                 probeBereicheSchritt()
             ELSEIF probeUeber THEN
@@ -1260,6 +1306,7 @@ IMPORT "ansicht/fassungen.dh"
 IMPORT "ansicht/recherche.dh"
 IMPORT "ansicht/stilpruefung.dh"
 IMPORT "ansicht/rechtschreibung.dh"
+IMPORT "ansicht/korrektur.dh"
 IMPORT "ansicht/uebersicht.dh"
 IMPORT "ansicht/pinnwand.dh"
 IMPORT "ansicht/zeitstrahl.dh"
@@ -1275,7 +1322,7 @@ END IF
 ' GTK_SHOW zeigt alles auf einmal -- diese draengten dabei ein schmales Fenster
 ' auseinander und die Gliederung auf null
 DIM ruhend AS GTKWIDGET
-FOR EACH ruhend IN [startFeld, kartenFeld, szenenFeld, rechercheFeld, rechercheBild, szenenRechercheHuelle, stilFeld, ausgabeFeld, ausMassZeile, psSuchteil, ueberFeld, pinnFeld, strangFeld, strangWahl, ueberFilter, fsFeld, fsRoll, fsBand]
+FOR EACH ruhend IN [startFeld, kartenFeld, szenenFeld, rechercheFeld, rechercheBild, szenenRechercheHuelle, stilFeld, kkFeld, kkKarte, kkRest, ausgabeFeld, ausMassZeile, psSuchteil, ueberFeld, pinnFeld, strangFeld, strangWahl, ueberFilter, fsFeld, fsRoll, fsBand]
     GTK_SHOW(ruhend)
     GTK_SET_PROPERTY(ruhend, "visible", FALSE)
     GTK_SET_PROPERTY(ruhend, "no-show-all", TRUE)
@@ -1325,6 +1372,7 @@ IMPORT "probe_zeitstrahl.dh"
 IMPORT "probe_fassungen.dh"
 IMPORT "probe_bereiche.dh"
 IMPORT "probe_recht.dh"
+IMPORT "probe_korrektur.dh"
 IMPORT "probe_ausgabe.dh"
 IMPORT "probe_suche.dh"
 IMPORT "probe_format.dh"

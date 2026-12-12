@@ -1,17 +1,29 @@
 ' Rauchzeichen -- die Rechtschreibung in der Oberflaeche (F4 schaltet):
-' falsche Woerter rot unterschlaengelt, Vorschlaege mit der rechten
-' Maustaste, eigene Woerter fuer das Buch oder fuer alles. Im Fokus ist Ruhe.
+' falsche Woerter rot unterschlaengelt, was eine Regel findet blau,
+' Vorschlaege mit der rechten Maustaste, eigene Woerter fuer das Buch oder
+' fuer alles. Beim Tippen setzt sie Anfuehrungen, Striche und Punkte richtig
+' und die haeufigsten Vertipper. Im Fokus ist Ruhe. Das ganze Buch auf einmal:
+' korrektur.dh.
 
 CONST RECHT_FRIST_MS = 40       ' so lange darf das Pruefen das Tippen aufhalten
 CONST RECHT_VORSCHLAEGE = 6
 
 FUNCTION rechtSichtbar() AS BOOLEAN
-    RETURN rechtAn AND rechtGriff >= 0 AND NOT fokus
+    RETURN (rechtAn OR kkSichtbar()) AND NOT fokus
+END FUNCTION
+
+FUNCTION rechtZaehlt(gruppe AS STRING) AS BOOLEAN
+    RETURN ARRAY_INDEXOF(rechtGruppen, gruppe) >= 0
+END FUNCTION
+
+' Womit es auf dem Blatt unterschlaengelt ist
+FUNCTION rechtTag$(f AS Schreibfehler) AS STRING
+    RETURN IIF(f.art = "wort", "fehler", "hinweis")
 END FUNCTION
 
 ' Beim ersten Mal: das gewaehlte Woerterbuch, sonst ein deutsches
 SUB rechtBereit()
-    IF NOT rechtAn OR rechtGriff >= 0 OR rechtVersucht THEN RETURN
+    IF NOT (rechtAn OR rechts = "korrektur") OR rechtGriff >= 0 OR rechtVersucht THEN RETURN
     rechtVersucht = TRUE
     DIM k AS STRING
     IF rechtWahl <> "" THEN
@@ -27,37 +39,58 @@ END SUB
 ' Frist nicht schafft (ein langer Text beim Oeffnen), folgt gleich danach.
 SUB rechtAktualisieren()
     GTK_TEXT_TAG_REMOVE(blatt, "fehler")
+    GTK_TEXT_TAG_REMOVE(blatt, "hinweis")
     rechtFunde = []
+    rechtHalb = []
     IF NOT rechtSichtbar() THEN RETURN
     rechtErlaubt = erlaubteWoerter(woerterAlle, woerterBuch, karten)
-    rechtFunde = schreibfehler(letzterText, rechtErlaubt, RECHT_FRIST_MS)
+    rechtFunde = textFehler(letzterText, rechtErlaubt, rechtUebergangen, rechtGruppen, RECHT_FRIST_MS)
     DIM marke AS INTEGER = GTK_TEXT_GET_CURSOR(blatt)
-    rechtHalb = NIL
+    DIM zeileAb AS INTEGER = zeilenAnfang(letzterText, MIN(marke, LEN(letzterText)))
     DIM f AS Schreibfehler
     FOR EACH f IN rechtFunde
-        ' das Wort, das gerade entsteht, ist noch nicht falsch
-        IF marke = rechtTippt AND marke >= f.von AND marke <= f.bis THEN
-            rechtHalb = f
+        ' Das Wort, das gerade entsteht, ist noch nicht falsch -- und eine Rede,
+        ' an der noch geschrieben wird, darf offen sein
+        IF marke = rechtTippt AND marke >= f.von AND (marke <= f.bis OR (f.art = "anfuehrung" AND f.von >= zeileAb)) THEN
+            ARRAY_PUSH(rechtHalb, f)
         ELSE
-            GTK_TEXT_TAG_APPLY(blatt, "fehler", f.von, f.bis)
+            GTK_TEXT_TAG_APPLY(blatt, rechtTag$(f), f.von, f.bis)
         END IF
     NEXT
     IF NOT rechtFertig AND NOT rechtGeplant THEN
         rechtGeplant = TRUE
         GTK_TIMEOUT(10, "recht_rest")
     END IF
+    kkAktualisieren()
 END SUB
+
+FUNCTION rechtIstHalb(f AS Schreibfehler) AS BOOLEAN
+    DIM h AS Schreibfehler
+    FOR EACH h IN rechtHalb
+        IF h = f THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
+END FUNCTION
 
 ' Die Schreibmarke ist weitergegangen: das eben getippte Wort gilt
 SUB rechtMarkeFolgen()
     IF GTK_TEXT_GET_CURSOR(blatt) = rechtTippt THEN RETURN
-    IF rechtHalb <> NIL THEN GTK_TEXT_TAG_APPLY(blatt, "fehler", rechtHalb.von, rechtHalb.bis)
-    rechtHalb = NIL
     rechtTippt = -1
+    IF LEN(rechtHalb) = 0 THEN RETURN
+    DIM f AS Schreibfehler
+    FOR EACH f IN rechtHalb
+        GTK_TEXT_TAG_APPLY(blatt, rechtTag$(f), f.von, f.bis)
+    NEXT
+    rechtHalb = []
+    kkAktualisieren()
 END SUB
 
 SUB rechtAnsicht()
-    GTK_SET_CHECKED(pRecht, rechtAn AND rechtGriff >= 0)
+    GTK_SET_CHECKED(pRecht, rechtAn)
+    GTK_SET_CHECKED(pTippen, tippAn)
+    GTK_SET_CHECKED(pZeichenDeutsch, tippStil = "deutsch")
+    GTK_SET_CHECKED(pZeichenSpitz, tippStil = "spitz")
+    GTK_SET_CHECKED(pZeichenEnglisch, tippStil = "englisch")
     DIM i AS INTEGER
     FOR i = 0 TO LEN(rechtListe) - 1
         GTK_SET_CHECKED(rechtPunkte[i], rechtListe[i].kennung = rechtKennung)
@@ -76,7 +109,7 @@ FUNCTION rechtDateiName$() AS STRING
 END FUNCTION
 
 SUB rechtSetzen(an AS BOOLEAN)
-    IF an = (rechtAn AND rechtGriff >= 0) THEN RETURN
+    IF an = rechtAn THEN RETURN
     rechtAn = an
     rechtVersucht = FALSE
     rechtBereit()
@@ -117,6 +150,109 @@ SUB woerterHolen()
     woerterAlle = eigeneLaden(woerterDatei$(FALSE))
     woerterBuch = []
     IF projektOffen THEN woerterBuch = eigeneLaden(woerterDatei$(TRUE))
+    DIM leer AS MAP OF INTEGER
+    rechtUebergangen = leer
+    DIM z AS STRING
+    FOR EACH z IN eigeneLaden(uebergangenDatei$())
+        MAPPUT(rechtUebergangen, z, 1)
+    NEXT
+END SUB
+
+' --- Uebergangene Stellen ---------------------------------------------------------------
+
+' Die eines Buchs stehen bei ihm, die der losen Texte beisammen
+FUNCTION uebergangenDatei$() AS STRING
+    RETURN IIF(projektOffen, buch.ordner, datenOrdner) + "/" + UEBERGANGEN_DATEI
+END FUNCTION
+
+' Diese Stelle (rechtFehler) nicht mehr melden
+SUB rechtUebergehen()
+    IF rechtFehler = NIL THEN RETURN
+    TRY
+        eigenesDazu(uebergangenDatei$(), fehlerKennung$(letzterText, rechtFehler))
+    CATCH e
+        melden("Das ließ sich nicht merken: " + e)
+        RETURN
+    END TRY
+    woerterHolen()
+    rechtAktualisieren()
+    melden("Wird hier übergangen")
+END SUB
+
+SUB uebergangeneWieder()
+    DIM n AS INTEGER = LEN(rechtUebergangen)
+    IF n = 0 THEN
+        melden("Es ist nichts übergangen")
+        RETURN
+    END IF
+    FILE_DELETE(uebergangenDatei$())
+    woerterHolen()
+    rechtAktualisieren()
+    melden(tausender$(n) + IIF(n = 1, " Stelle wird wieder gemeldet", " Stellen werden wieder gemeldet"))
+END SUB
+
+' --- Beim Tippen berichtigen -------------------------------------------------------------
+
+' Nach jeder Aenderung am Blatt. `tippStand` ist der Text davor: nur was eben
+' hinter der Marke dazukam, wird angesehen -- nie etwas Eingefuegtes oder
+' Zurueckgeholtes. Strg+Z nimmt erst die Berichtigung zurueck.
+SUB tippen()
+    IF NOT tippAn THEN RETURN
+    DIM t AS STRING = GTK_GET_TEXT$(blatt)
+    DIM n AS INTEGER = LEN(t) - LEN(tippStand)
+    DIM pos AS INTEGER = GTK_TEXT_GET_CURSOR(blatt)
+    DIM vorher AS STRING = tippStand
+    tippStand = t
+    IF n < 1 OR n > 3 OR pos < n THEN RETURN
+    IF LEFT$(t, pos - n) <> LEFT$(vorher, pos - n) OR MID$(t, pos) <> MID$(vorher, pos - n) THEN RETURN
+    DIM i AS INTEGER = pos - n
+    WHILE i < pos
+        i = i + 1
+        DIM h AS Tipphilfe = tippHilfe(t, i, tippStil, rechtSprache$() = "de")
+        IF h.von >= 0 AND h.wort <> "" THEN
+            ' ein eigenes Wort oder eines, das es gibt, ist kein Vertipper
+            IF erlaubtVon$(rechtErlaubt, h.wort) <> "" THEN h.von = -1
+            IF rechtGriff >= 0 THEN
+                IF SPELL_CHECK(rechtGriff, h.wort) THEN h.von = -1
+            END IF
+            ' "DAs" ist "Das", aber "DVs" ist nicht "Dvs": da muss es das Wort geben
+            IF REGEX_TEST(h.wort, "^\p{Lu}{2}\p{Ll}$") THEN
+                IF rechtGriff < 0 THEN
+                    h.von = -1
+                ELSEIF NOT SPELL_CHECK(rechtGriff, h.neu) THEN
+                    h.von = -1
+                END IF
+            END IF
+        END IF
+        IF h.von >= 0 THEN
+            DIM um AS INTEGER = LEN(h.neu) - (h.bis - h.von)
+            GTK_TEXT_REPLACE(blatt, h.von, h.bis, h.neu)
+            t = LEFT$(t, h.von) + h.neu + MID$(t, h.bis)
+            pos = pos + um
+            i = i + um
+            GTK_TEXT_SET_CURSOR(blatt, pos)
+        END IF
+    WEND
+    tippStand = t
+END SUB
+
+' Den ganzen Text auf dem Blatt: gerade Anfuehrungen, drei Punkte, " - "
+SUB zeichenGlaetten()
+    textHolen()
+    DIM neu AS STRING
+    DIM n AS INTEGER
+    (neu, n) = textGlatt(letzterText, tippStil)
+    IF n = 0 THEN
+        melden("Alle Zeichen stehen schon richtig")
+        RETURN
+    END IF
+    DIM pos AS INTEGER = GTK_TEXT_GET_CURSOR(blatt)
+    GTK_TEXT_REPLACE(blatt, 0, LEN(letzterText), neu)
+    GTK_TEXT_SET_CURSOR(blatt, MIN(pos, LEN(neu)))
+    textHolen()
+    rechtTippt = -1
+    auszeichnen()
+    melden(tausender$(n) + IIF(n = 1, " Absatz geglättet", " Absätze geglättet"))
 END SUB
 
 SUB wortMerken(wort AS STRING, imBuch AS BOOLEAN)
@@ -172,15 +308,19 @@ FUNCTION rechtAngebot(stelle AS INTEGER) AS ARRAY OF STRING
         IF rechtEigen <> "" AND wortEigenes(rechtEigen) THEN aus = ["recht_weg" + tab + "„" + rechtEigen + "“ aus dem Wörterbuch nehmen", "-"]
         RETURN aus
     END IF
-    rechtVorschlaege = SPELL_SUGGEST(rechtGriff, rechtFehler.wort, RECHT_VORSCHLAEGE)
+    rechtVorschlaege = fehlerVorschlaege(rechtFehler, RECHT_VORSCHLAEGE)
     DIM i AS INTEGER
+    IF rechtFehler.art <> "wort" THEN ARRAY_PUSH(aus, tab + rechtFehler.grund)
     FOR i = 0 TO LEN(rechtVorschlaege) - 1
         ARRAY_PUSH(aus, "recht_nimm:" + STR$(i) + tab + rechtVorschlaege[i])
     NEXT
     IF LEN(rechtVorschlaege) = 0 THEN ARRAY_PUSH(aus, tab + "Kein Vorschlag")
     ARRAY_PUSH(aus, "-")
-    IF projektOffen THEN ARRAY_PUSH(aus, "recht_buch" + tab + "„" + rechtFehler.wort + "“ ins Wörterbuch dieses Buchs")
-    ARRAY_PUSH(aus, "recht_alle" + tab + "„" + rechtFehler.wort + "“ ins eigene Wörterbuch")
+    IF rechtFehler.art = "wort" THEN
+        IF projektOffen THEN ARRAY_PUSH(aus, "recht_buch" + tab + "„" + rechtFehler.wort + "“ ins Wörterbuch dieses Buchs")
+        ARRAY_PUSH(aus, "recht_alle" + tab + "„" + rechtFehler.wort + "“ ins eigene Wörterbuch")
+    END IF
+    ARRAY_PUSH(aus, "recht_uebergehen" + tab + "Hier übergehen")
     ARRAY_PUSH(aus, "-")
     RETURN aus
 END FUNCTION
@@ -221,13 +361,17 @@ END SUB
 
 ' Zum naechsten falschen Wort hinter der Auswahl, am Ende wieder von vorn
 SUB rechtWeiter()
+    IF kkSichtbar() THEN
+        kkNaechste()                ' dort geht es durch das ganze Buch
+        RETURN
+    END IF
     uebersichtSetzen(FALSE)
     textHolen()
     rechtTippt = -1
     auszeichnen()
     IF NOT rechtSichtbar() THEN RETURN
     IF LEN(rechtFunde) = 0 THEN
-        melden(IIF(rechtFertig, "Kein unbekanntes Wort", "Es wird noch geprüft …"))
+        melden(IIF(rechtFertig, "Nichts zu berichtigen", "Es wird noch geprüft …"))
         RETURN
     END IF
     DIM ab AS INTEGER = GTK_TEXT_GET_SELECTION_END(blatt)
@@ -275,6 +419,20 @@ FUNCTION rechtBefehl(tag AS STRING) AS BOOLEAN
             IF rechtFehler <> NIL AND projektOffen THEN wortMerken(rechtFehler.wort, TRUE)
         CASE "recht_alle"
             IF rechtFehler <> NIL THEN wortMerken(rechtFehler.wort, FALSE)
+        CASE "recht_uebergehen"
+            rechtUebergehen()
+        CASE "recht_wieder"
+            uebergangeneWieder()
+        CASE "recht_tippen"
+            tippAn = GTK_GET_CHECKED(pTippen)
+            tippStand = GTK_GET_TEXT$(blatt)
+        CASE "recht_deutsch", "recht_spitz", "recht_englisch"
+            ' das Haekchen faellt beim Wechsel auch vom alten: nur das neue zaehlt
+            DIM stilPunkt AS GTKWIDGET = IIF(tag = "recht_deutsch", pZeichenDeutsch, IIF(tag = "recht_spitz", pZeichenSpitz, pZeichenEnglisch))
+            IF GTK_GET_CHECKED(stilPunkt) THEN tippStil = MID$(tag, 6)
+            rechtAnsicht()
+        CASE "recht_glatt"
+            zeichenGlaetten()
         CASE "recht_weg"
             IF rechtEigen <> "" THEN wortVergessen(rechtEigen)
         CASE ELSE

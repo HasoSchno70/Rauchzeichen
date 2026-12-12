@@ -1,0 +1,240 @@
+' Die Korrektur von Rauchzeichen ohne Oberflaeche: Woerterbuch und Regeln
+' zusammen, uebergangene Stellen, alle Szenen und der Weg von Stelle zu Stelle.
+
+=== woerterbuch und regeln zusammen
+IMPORT "rz.dh"
+DIM t AS STRING = "Er sagte dass das Huas das das Haus." + LF + LF + "hasu er."
+' ohne Woerterbuch die Regeln allein
+zeig("Ohne", textFehler(t, nichts, nichts, RECHT_GRUPPEN, 60000))
+rechtOeffnen$("system:de-DE")
+DIM f AS ARRAY OF Schreibfehler = textFehler(t, nichts, nichts, RECHT_GRUPPEN, 60000)
+zeig("Alle", f)
+DIM g AS STRING
+FOR EACH g IN RECHT_GRUPPEN
+    zeig(g, textFehler(t, nichts, nichts, [g], 60000))
+NEXT
+zeig("Keine", textFehler(t, nichts, nichts, [], 60000))
+DIM erlaubt AS MAP OF INTEGER
+MAPPUT(erlaubt, "Huas", 1)
+zeig("Erlaubt", textFehler(t, erlaubt, nichts, RECHT_GRUPPEN, 60000))
+PRINT fehlerGrund$(f[0]); " | "; fehlerGrund$(f[1])
+PRINT rechtFertig
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/regeln.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+IMPORT "{sammlung}/../../../kern/korrektur.dh"
+DIM nichts AS MAP OF INTEGER
+DIM p AS Projekt = NEW Projekt("buch", "Buch")
+DIR_CREATE("buch/szenen")
+SUB szene(titel AS STRING, inhalt AS STRING)
+    DIM e AS Eintrag = NEW Eintrag("szene", titel, "szenen/" + titel + ".md")
+    IF inhalt <> "" THEN WRITEALL("buch/" + e.datei, inhalt)
+    ARRAY_PUSH(p.liste, e)
+END SUB
+SUB zeig(was AS STRING, f AS ARRAY OF Schreibfehler)
+    DIM x AS Schreibfehler
+    PRINT was; ":";
+    FOR EACH x IN f
+        PRINT " "; x.art; "@"; x.von; "["; x.wort; ">"; JOIN$(fehlerVorschlaege(x, 2), "|"); "]";
+    NEXT
+    PRINT
+END SUB
+--- verzeichnis buecher
+--- datei buecher/de_DE.dic
+7
+Haus
+Das
+das
+er
+Er
+dass
+sagte
+
+--- datei buecher/de_DE.aff
+SET UTF-8
+TRY nsumae
+
+--- umgebung
+DHRT_DICTIONARIES={fall}/buecher
+--- erwartet
+Ohne: komma@3[sagte dass>sagte, dass]
+Alle: komma@3[sagte dass>sagte, dass] wort@18[Huas>Haus] wort@38[hasu>Haus]
+wort: wort@18[Huas>Haus] wort@38[hasu>Haus]
+regel:
+zeichen: komma@3[sagte dass>sagte, dass]
+Keine:
+Erlaubt: komma@3[sagte dass>sagte, dass] wort@38[hasu>Haus]
+Vor dem Nebensatz steht ein Komma. | Das Wörterbuch kennt es nicht.
+TRUE
+
+=== uebergangene stellen
+IMPORT "rz.dh"
+DIM t AS STRING = "Vorher." + LF + "Er sagte dass er das das Haus." + LF + "Nachher dass"
+DIM f AS ARRAY OF Schreibfehler = textFehler(t, nichts, nichts, RECHT_GRUPPEN, 60000)
+zeig("Alle", f)
+DIM weg AS MAP OF INTEGER
+DIM s AS STRING = fehlerKennung$(t, f[0])
+PRINT "<"; s; ">"
+MAPPUT(weg, s, 1)
+zeig("Ohne das erste", textFehler(t, nichts, weg, RECHT_GRUPPEN, 60000))
+' ein Absatz davor oder danach aendert daran nichts, ein anderes Wort daneben schon
+zeig("Verschoben", textFehler("Neu." + LF + REPLACE$(t, LF + "Nachher dass", ""), nichts, weg, RECHT_GRUPPEN, 60000))
+zeig("Geaendert", textFehler(REPLACE$(t, "Er sagte dass er", "Er sagte dass sie"), nichts, weg, RECHT_GRUPPEN, 60000))
+' so kommt sie auch aus der Datei wieder: ohne Leerraum am Rand
+PRINT TRIM$(s) = s; " <"; fehlerKennung$("a dass ", NEW Schreibfehler(2, 6, "dass", "komma")); ">"
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/regeln.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+IMPORT "{sammlung}/../../../kern/korrektur.dh"
+DIM nichts AS MAP OF INTEGER
+DIM p AS Projekt = NEW Projekt("buch", "Buch")
+DIR_CREATE("buch/szenen")
+SUB szene(titel AS STRING, inhalt AS STRING)
+    DIM e AS Eintrag = NEW Eintrag("szene", titel, "szenen/" + titel + ".md")
+    IF inhalt <> "" THEN WRITEALL("buch/" + e.datei, inhalt)
+    ARRAY_PUSH(p.liste, e)
+END SUB
+SUB zeig(was AS STRING, f AS ARRAY OF Schreibfehler)
+    DIM x AS Schreibfehler
+    PRINT was; ":";
+    FOR EACH x IN f
+        PRINT " "; x.art; "@"; x.von; "["; x.wort; ">"; JOIN$(fehlerVorschlaege(x, 2), "|"); "]";
+    NEXT
+    PRINT
+END SUB
+--- verzeichnis buecher
+--- datei buecher/de_DE.dic
+7
+Haus
+Das
+das
+er
+Er
+dass
+sagte
+
+--- datei buecher/de_DE.aff
+SET UTF-8
+TRY nsumae
+
+--- umgebung
+DHRT_DICTIONARIES={fall}/buecher
+--- erwartet
+Alle: komma@11[sagte dass>sagte, dass] komma@39[Nachher dass>Nachher, dass]
+<komma Er [sagte dass] er das das Haus>
+Ohne das erste: komma@39[Nachher dass>Nachher, dass]
+Verschoben:
+Geaendert: komma@11[sagte dass>sagte, dass] komma@40[Nachher dass>Nachher, dass]
+TRUE <komma a [dass]>
+
+=== alle szenen, von stelle zu stelle
+IMPORT "rz.dh"
+ARRAY_PUSH(p.liste, NEW Eintrag("kapitel", "er er", ""))
+szene("Eins", "Er sagte dass er kam. Das das Haus.")
+szene("Zwei", "Er sagte, das Haus.")
+szene("Drei", "")
+szene("Vier", "Das Haus , er er.")
+DIM alle AS ARRAY OF Korrekturszene = korrekturSzenen(p)
+PRINT LEN(alle); " | "; korrekturZeile$(alle, FALSE)
+' ohne Zeit geschieht nichts, mit Zeit geht es weiter
+PRINT korrekturPruefen(p, alle, nichts, nichts, RECHT_GRUPPEN, 0); " "; alle[0].fertig
+PRINT korrekturPruefen(p, alle, nichts, nichts, RECHT_GRUPPEN, 60000)
+DIM s AS Korrekturszene
+FOR EACH s IN alle
+    zeig(s.eintrag.titel + " " + STR$(s.gelesen), s.funde)
+NEXT
+PRINT korrekturZeile$(alle, TRUE); " | "; korrekturZeile$(alle, FALSE); " | "; korrekturAnzahl(alle, "zeichen"); " "; korrekturAnzahl(alle, "regel"); " "; korrekturAnzahl(alle, "wort")
+' was fertig ist, wird nicht noch einmal gelesen; was neu ist, schon
+alle[0].text = "Er kam."
+PRINT korrekturPruefen(p, alle, nichts, nichts, RECHT_GRUPPEN, 60000); " "; LEN(alle[0].funde)
+SUB nach(nr AS INTEGER, pos AS INTEGER)
+    DIM a, b AS INTEGER
+    (a, b) = korrekturNach(alle, nr, pos)
+    PRINT " "; nr; ":"; pos; ">"; a; ","; b;
+END SUB
+nach(0, 0)
+nach(0, 4)
+nach(0, 22)
+nach(0, 30)
+nach(1, 0)
+nach(3, 99)
+' nur in einer Szene: am Ende wieder von vorn
+alle = [alle[0]]
+nach(0, 30)
+PRINT
+PRINT korrekturZeile$(alle, TRUE)
+alle[0].fertig = FALSE
+PRINT korrekturPruefen(p, alle, nichts, nichts, RECHT_GRUPPEN, 60000); " "; korrekturZeile$(alle, TRUE); " | "; korrekturZeile$(alle, FALSE)
+nach(0, 0)
+alle = []
+nach(0, 0)
+PRINT
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/regeln.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+IMPORT "{sammlung}/../../../kern/korrektur.dh"
+DIM nichts AS MAP OF INTEGER
+DIM p AS Projekt = NEW Projekt("buch", "Buch")
+DIR_CREATE("buch/szenen")
+SUB szene(titel AS STRING, inhalt AS STRING)
+    DIM e AS Eintrag = NEW Eintrag("szene", titel, "szenen/" + titel + ".md")
+    IF inhalt <> "" THEN WRITEALL("buch/" + e.datei, inhalt)
+    ARRAY_PUSH(p.liste, e)
+END SUB
+SUB zeig(was AS STRING, f AS ARRAY OF Schreibfehler)
+    DIM x AS Schreibfehler
+    PRINT was; ":";
+    FOR EACH x IN f
+        PRINT " "; x.art; "@"; x.von; "["; x.wort; ">"; JOIN$(fehlerVorschlaege(x, 2), "|"); "]";
+    NEXT
+    PRINT
+END SUB
+--- verzeichnis buecher
+--- datei buecher/de_DE.dic
+7
+Haus
+Das
+das
+er
+Er
+dass
+sagte
+
+--- datei buecher/de_DE.aff
+SET UTF-8
+TRY nsumae
+
+--- umgebung
+DHRT_DICTIONARIES={fall}/buecher
+--- erwartet
+4 | Es wird geprüft …
+FALSE FALSE
+TRUE
+Eins TRUE: komma@3[sagte dass>sagte, dass]
+Zwei TRUE:
+Drei TRUE:
+Vier TRUE: leer@4[Haus ,>Haus,] doppelt@11[er er>er]
+3 Stellen in 2 Szenen | 3 Stellen in 2 Szenen – es wird noch geprüft … | 2 1 0
+TRUE 1
+ 0:0>0,0 0:4>3,0 0:22>3,0 0:30>3,0 1:0>3,0 3:99>0,0 0:30>0,0
+1 Stelle
+TRUE Nichts zu berichtigen. | Es wird geprüft …
+ 0:0>-1,-1 0:0>-1,-1

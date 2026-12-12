@@ -1,0 +1,331 @@
+' Rauchzeichen -- die Korrektur (Strg+F4 oder links "Korrektur"): rechts alles,
+' was Woerterbuch und Regeln anstreichen, im ganzen Buch; darunter die Stelle
+' an der Schreibmarke mit Grund und Vorschlaegen. Einsetzen oder uebergehen,
+' und es geht zur naechsten, auch in die naechste Szene.
+'
+' Geaendert wird immer auf dem Blatt: so gilt jedes Rueckgaengig.
+
+CONST KK_ZEILEN = 250           ' mehr zeigt die Liste nicht
+CONST KK_FRIST_MS = 40
+
+FUNCTION kkSichtbar() AS BOOLEAN
+    RETURN rechts = "korrektur" AND NOT fokus AND NOT startAn
+END FUNCTION
+
+' Ohne Projekt oder nur fuer die offene Szene: eine einzige
+FUNCTION kkGanz() AS BOOLEAN
+    RETURN projektOffen AND kkGanzesBuch
+END FUNCTION
+
+' --- Pruefen und zeigen ------------------------------------------------------------------
+
+' Nach jeder Pruefung der offenen Szene (rechtAktualisieren)
+SUB kkAktualisieren()
+    IF NOT kkSichtbar() THEN RETURN
+    DIM teile AS ARRAY OF STRING = [rechtKennung, JOIN$(rechtGruppen, " "), STR$(kkGanz()), JOIN$(woerterAlle, " "), JOIN$(woerterBuch, " "), STR$(LEN(rechtUebergangen))]
+    DIM k AS Karte
+    FOR EACH k IN karten
+        ARRAY_PUSH(teile, JOIN$(kartenNamen(k), " "))
+    NEXT
+    IF projektOffen THEN ARRAY_PUSH(teile, buch.ordner + LF + JOIN$([e.datei FOR e IN buch.liste], LF))
+    DIM kennung AS STRING = JOIN$(teile, LF)
+    IF kennung <> kkKennung OR LEN(kkSzenen) = 0 THEN
+        kkKennung = kennung
+        kkOffen = offenEintrag
+        IF kkGanz() THEN
+            kkSzenen = korrekturSzenen(buch)
+        ELSE
+            kkSzenen = [NEW Korrekturszene(offenEintrag)]
+        END IF
+    END IF
+    DIM s AS Korrekturszene
+    IF NOT kkGanz() THEN kkSzenen[0].eintrag = offenEintrag
+    FOR EACH s IN kkSzenen
+        IF s.eintrag = offenEintrag THEN
+            s.text = letzterText
+            s.gelesen = TRUE
+            s.fertig = rechtFertig
+            ' woran gerade getippt wird, ist noch keine Stelle
+            s.funde = [f FOR f IN rechtFunde WHERE NOT rechtIstHalb(f)]
+        ELSEIF s.eintrag = kkOffen THEN
+            s.gelesen = FALSE            ' die vorige: jetzt gilt ihre Datei
+            s.fertig = FALSE
+        END IF
+    NEXT
+    kkOffen = offenEintrag
+    kkWeiterPruefen()
+END SUB
+
+SUB kkWeiterPruefen()
+    IF NOT kkSichtbar() THEN RETURN
+    DIM halb AS BOOLEAN = rechtFertig    ' gehoert der offenen Szene
+    kkFertig = korrekturPruefen(buch, kkSzenen, rechtErlaubt, rechtUebergangen, rechtGruppen, KK_FRIST_MS)
+    rechtFertig = halb
+    kkListeZeigen()
+    kkStandZeigen()
+    IF NOT kkFertig AND NOT kkGeplant THEN
+        kkGeplant = TRUE
+        GTK_TIMEOUT(10, "kk_rest")
+    END IF
+END SUB
+
+' "… <s>seid gestern</s> <b>seit gestern</b> …", ein unbekanntes Wort nur fett
+FUNCTION kkAuszug$(text AS STRING, f AS Schreibfehler) AS STRING
+    DIM vorn, mittig, hinten AS STRING
+    (vorn, mittig, hinten) = fundAuszug(text, f.von, f.bis - f.von)
+    DIM aus AS STRING = xmlText$(vorn)
+    IF LEN(f.neu) = 0 THEN
+        aus = aus + "<b>" + xmlText$(mittig) + "</b>"
+    ELSE
+        aus = aus + "<span strikethrough=" + q$("true") + " foreground=" + q$(farbe$(thema, "v_wegtext")) + ">" + xmlText$(mittig) + "</span> <span weight=" + q$("bold") + " foreground=" + q$(farbe$(thema, "b_buch")) + ">" + xmlText$(f.neu[0]) + "</span>"
+    END IF
+    RETURN REPLACE$(aus + xmlText$(hinten), CHR$(9), " ")
+END FUNCTION
+
+SUB kkListeZeigen()
+    DIM texte AS ARRAY OF STRING
+    DIM szenen AS ARRAY OF INTEGER
+    DIM stellen AS ARRAY OF INTEGER
+    DIM zahl AS INTEGER = 0
+    DIM i AS INTEGER
+    DIM j AS INTEGER
+    FOR i = 0 TO LEN(kkSzenen) - 1
+        IF LEN(kkSzenen[i].funde) > 0 AND zahl < KK_ZEILEN THEN
+            IF kkGanz() THEN
+                ARRAY_PUSH(texte, "s" + CHR$(9) + kkSzenen[i].eintrag.titel + CHR$(9) + tausender$(LEN(kkSzenen[i].funde)))
+                ARRAY_PUSH(szenen, i)
+                ARRAY_PUSH(stellen, 0)
+            END IF
+            FOR j = 0 TO LEN(kkSzenen[i].funde) - 1
+                IF zahl >= KK_ZEILEN THEN EXIT FOR
+                DIM f AS Schreibfehler = kkSzenen[i].funde[j]
+                ARRAY_PUSH(texte, "f" + CHR$(9) + kkAuszug$(kkSzenen[i].text, f) + CHR$(9) + rechtGruppe$(f.art))
+                ARRAY_PUSH(szenen, i)
+                ARRAY_PUSH(stellen, j)
+                zahl = zahl + 1
+            NEXT
+        END IF
+    NEXT
+    kkZeileSzene = szenen
+    kkZeileFund = stellen
+    FOR i = 0 TO LEN(RECHT_GRUPPEN) - 1
+        GTK_SET_TEXT(kkZahlen[i], IIF(rechtZaehlt(RECHT_GRUPPEN[i]), tausender$(korrekturAnzahl(kkSzenen, RECHT_GRUPPEN[i])), ""))
+    NEXT
+    GTK_SET_TEXT(kkSumme, korrekturZeile$(kkSzenen, kkFertig))
+    DIM mehr AS INTEGER = korrekturAnzahl(kkSzenen) - zahl
+    GTK_SET_TEXT(kkRest, IIF(mehr > 0, "… und " + tausender$(mehr) + " weitere", ""))
+    GTK_SET_PROPERTY(kkRest, "visible", mehr > 0)
+    DIM kennung AS STRING = JOIN$(texte, LF)
+    IF kennung = kkListenKennung THEN RETURN
+    kkListenKennung = kennung
+    GTK_LISTBOX_CLEAR(kkLeiste)
+    kkBoxen = []
+    DIM t AS STRING
+    FOR EACH t IN texte
+        DIM teile AS ARRAY OF STRING = SPLIT$(t, CHR$(9))
+        DIM zeile AS GTKWIDGET = GTK_BOX(FALSE, 8)
+        DIM l AS GTKWIDGET = GTK_LABEL(teile[1])
+        GTK_SET_PROPERTY(l, "xalign", 0.0)
+        GTK_SET_PROPERTY(l, "ellipsize", "end")
+        IF teile[0] = "s" THEN
+            GTK_ADD_CLASS(l, "fundszene")
+            GTK_ADD(zeile, l, expand: TRUE)
+            DIM z AS GTKWIDGET = GTK_LABEL(teile[2])
+            GTK_ADD_CLASS(z, "zahl")
+            GTK_ADD(zeile, z)
+        ELSE
+            DIM farbe AS GTKWIDGET = GTK_LABEL(" ")
+            GTK_SET_PROPERTY(farbe, "valign", "start")
+            GTK_ADD_CLASS(farbe, "chip")
+            GTK_ADD_CLASS(farbe, "kk_" + teile[2])
+            GTK_ADD(zeile, farbe)
+            GTK_SET_PROPERTY(l, "use-markup", TRUE)
+            GTK_SET_PROPERTY(l, "wrap", TRUE)
+            GTK_SET_PROPERTY(l, "lines", 2)
+            GTK_ADD_CLASS(l, "fundzeile")
+            GTK_ADD(zeile, l, expand: TRUE)
+        END IF
+        GTK_ADD(kkLeiste, zeile)
+        ARRAY_PUSH(kkBoxen, zeile)
+        GTK_SHOW(zeile)
+    NEXT
+END SUB
+
+' Die Szene auf dem Blatt in der Liste der Szenen
+FUNCTION kkSzeneJetzt() AS INTEGER
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(kkSzenen) - 1
+        IF kkSzenen[i].eintrag = offenEintrag THEN RETURN i
+    NEXT
+    RETURN 0
+END FUNCTION
+
+' Die Stelle, in der die Auswahl oder die Schreibmarke steht; -1 = keine
+FUNCTION kkStelleJetzt(s AS INTEGER) AS INTEGER
+    DIM a AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
+    DIM e AS INTEGER = GTK_TEXT_GET_SELECTION_END(blatt)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(kkSzenen[s].funde) - 1
+        IF a >= kkSzenen[s].funde[i].von AND e <= kkSzenen[s].funde[i].bis THEN RETURN i
+    NEXT
+    RETURN -1
+END FUNCTION
+
+' Was unten steht: die Stelle an der Marke, ihr Grund, die Vorschlaege
+SUB kkStandZeigen()
+    IF NOT kkSichtbar() OR LEN(kkSzenen) = 0 THEN RETURN
+    DIM s AS INTEGER = kkSzeneJetzt()
+    DIM n AS INTEGER = kkStelleJetzt(s)
+    DIM i AS INTEGER
+    DIM zeile AS INTEGER = -1
+    kkFund = NIL
+    IF n >= 0 THEN
+        kkFund = kkSzenen[s].funde[n]
+        FOR i = 0 TO LEN(kkZeileSzene) - 1
+            IF kkZeileSzene[i] = s AND kkZeileFund[i] = n THEN zeile = i    ' die Zeile, nicht die Ueberschrift davor
+        NEXT
+    END IF
+    IF GTK_GET_SELECTED(kkLeiste) <> zeile THEN
+        GTK_SET_SELECTED(kkLeiste, zeile)
+        ' die Karte darunter nimmt der Liste gleich Platz: erst danach rollen
+        GTK_TIMEOUT(60, "kk_rollen")
+    END IF
+    GTK_SET_PROPERTY(kkWeiterKnopf, "sensitive", korrekturAnzahl(kkSzenen) > 0)
+    DIM kennung AS STRING = "-"
+    IF kkFund <> NIL THEN kennung = kkFund.art + LF + kkFund.wort + LF + JOIN$(kkFund.neu, LF) + LF + rechtKennung + STR$(projektOffen)
+    IF kennung = kkStandKennung THEN RETURN
+    kkStandKennung = kennung
+    GTK_SET_PROPERTY(kkKarte, "visible", kkFund <> NIL)
+    kkVorschlaege = []
+    IF kkFund = NIL THEN RETURN
+    kkVorschlaege = fehlerVorschlaege(kkFund, LEN(kkKnoepfe))
+    GTK_SET_TEXT(kkWort, "„" + REGEX_REPLACE(kkFund.wort, "\s+", " ") + "“")
+    GTK_SET_TEXT(kkGrund, fehlerGrund$(kkFund) + IIF(LEN(kkVorschlaege) = 0, " Einen Vorschlag gibt es nicht.", ""))
+    FOR i = 0 TO LEN(kkKnoepfe) - 1
+        IF i < LEN(kkVorschlaege) THEN GTK_SET_TEXT(kkKnoepfe[i], REPLACE$(kkVorschlaege[i], "_", "__"))
+        GTK_SET_PROPERTY(kkKnoepfe[i], "visible", i < LEN(kkVorschlaege))
+    NEXT
+    GTK_SET_PROPERTY(kkInsBuch, "visible", kkFund.art = "wort")
+    GTK_SET_PROPERTY(kkInsBuch, "tooltip-text", IIF(projektOffen, "Gilt in diesem Buch als richtig", "Gilt in allen Texten als richtig"))
+END SUB
+
+SUB kkAnsicht()
+    GTK_SET_PROPERTY(kkFeld, "visible", kkSichtbar())
+    GTK_SET_CHECKED(kKorr, rechts = "korrektur")
+    GTK_SET_CHECKED(pKorr, rechts = "korrektur")
+    GTK_SET_PROPERTY(kkGanzKasten, "visible", projektOffen)
+    GTK_SET_CHECKED(kkGanzKasten, kkGanzesBuch)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(RECHT_GRUPPEN) - 1
+        GTK_SET_CHECKED(kkKaesten[i], rechtZaehlt(RECHT_GRUPPEN[i]))
+    NEXT
+    IF NOT kkSichtbar() THEN kkKennung = ""      ' beim naechsten Mal ganz neu
+    kkListenKennung = "-"                        ' die Farben koennen andere sein
+    kkStandKennung = ""
+END SUB
+
+' --- Von Stelle zu Stelle -------------------------------------------------------------------
+
+' Zeigt eine Stelle auf dem Blatt; FALSE = ihre Szene ging nicht auf
+FUNCTION kkSpringen(s AS INTEGER, n AS INTEGER) AS BOOLEAN
+    IF s < 0 OR s >= LEN(kkSzenen) THEN RETURN FALSE
+    IF n < 0 OR n >= LEN(kkSzenen[s].funde) THEN RETURN FALSE
+    DIM f AS Schreibfehler = kkSzenen[s].funde[n]
+    DIM ziel AS Eintrag = kkSzenen[s].eintrag
+    uebersichtSetzen(FALSE)
+    IF ziel <> offenEintrag THEN
+        IF NOT szeneOeffnen(ziel) THEN RETURN FALSE
+    END IF
+    GTK_TEXT_SELECT(blatt, f.von, f.bis)
+    GTK_TEXT_SCROLL_TO(blatt, f.von, 0.35)
+    kkStandZeigen()
+    RETURN TRUE
+END FUNCTION
+
+SUB kkNaechste()
+    textHolen()
+    rechtTippt = -1
+    auszeichnen()
+    DIM s, n AS INTEGER
+    (s, n) = korrekturNach(kkSzenen, kkSzeneJetzt(), GTK_TEXT_GET_SELECTION_END(blatt))
+    IF s < 0 THEN
+        GTK_TEXT_SET_CURSOR(blatt, GTK_TEXT_GET_SELECTION_END(blatt))
+        kkStandZeigen()
+        melden(IIF(kkFertig, "Nichts mehr zu berichtigen", "Es wird noch geprüft …"))
+        RETURN
+    END IF
+    kkSpringen(s, n)
+END SUB
+
+' Dasselbe noch da? Was eben getippt wurde, verschiebt die Stellen.
+FUNCTION kkNochDa() AS BOOLEAN
+    IF kkFund = NIL THEN RETURN FALSE
+    textHolen()
+    IF MID$(letzterText, kkFund.von, kkFund.bis - kkFund.von) = kkFund.wort THEN RETURN TRUE
+    auszeichnen()
+    RETURN FALSE
+END FUNCTION
+
+FUNCTION kkBefehl(tag AS STRING) AS BOOLEAN
+    IF LEFT$(tag, 3) <> "kk_" THEN RETURN FALSE
+    IF LEFT$(tag, 8) = "kk_nimm:" THEN
+        IF NOT kkNochDa() THEN RETURN TRUE
+        IF VAL(MID$(tag, 8)) >= LEN(kkVorschlaege) THEN RETURN TRUE
+        rechtFehler = kkFund
+        rechtVorschlaege = kkVorschlaege
+        rechtNehmen(INT(VAL(MID$(tag, 8))))
+        kkNaechste()
+        RETURN TRUE
+    END IF
+    SELECT CASE tag
+        CASE "kk_knopf", "kk_menue"
+            rechtsSetzen("korrektur", GTK_GET_CHECKED(IIF(tag = "kk_menue", pKorr, kKorr)))
+        CASE "kk_zu"
+            rechtsSetzen("korrektur", FALSE)
+        CASE "kk_rest"
+            kkGeplant = FALSE
+            kkWeiterPruefen()
+        CASE "kk_rollen"
+            zeileInSicht(kkLeiste, kkBoxen)
+        CASE "kk_ganz"
+            IF GTK_GET_CHECKED(kkGanzKasten) <> kkGanzesBuch THEN
+                kkGanzesBuch = NOT kkGanzesBuch
+                kkAktualisieren()
+            END IF
+        CASE "kk_gruppe"
+            DIM neu AS ARRAY OF STRING
+            DIM i AS INTEGER
+            FOR i = 0 TO LEN(RECHT_GRUPPEN) - 1
+                IF GTK_GET_CHECKED(kkKaesten[i]) THEN ARRAY_PUSH(neu, RECHT_GRUPPEN[i])
+            NEXT
+            IF JOIN$(neu, " ") <> JOIN$(rechtGruppen, " ") THEN
+                rechtGruppen = neu
+                rechtAktualisieren()
+            END IF
+        CASE "kk_wahl"
+            DIM z AS INTEGER = GTK_GET_SELECTED(kkLeiste)
+            IF textNeu THEN
+                auszeichnen()
+                z = MIN(z, LEN(kkZeileSzene) - 1)
+            END IF
+            IF z >= 0 AND z < LEN(kkZeileSzene) THEN
+                IF kkSpringen(kkZeileSzene[z], kkZeileFund[z]) THEN GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+            END IF
+        CASE "kk_weiter"
+            kkNaechste()
+        CASE "kk_uebergehen"
+            IF kkNochDa() THEN
+                rechtFehler = kkFund
+                rechtUebergehen()
+                kkNaechste()
+            END IF
+        CASE "kk_buch"
+            IF kkNochDa() AND GTK_GET_PROPERTY_BOOL(kkInsBuch, "visible") THEN
+                wortMerken(kkFund.wort, projektOffen)
+                kkNaechste()
+            END IF
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    RETURN TRUE
+END FUNCTION
