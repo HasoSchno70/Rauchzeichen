@@ -9,7 +9,40 @@ einem modernen BASIC; die Oberfläche kommt aus dem Modul `gtk`.
 
 ![Rauchzeichen bei Tag](screenshot.png)
 
-## Stand: Stufe 2 – die Seite auf dem Schreibtisch
+## Stand: Stufe 3 – ganze Bücher
+
+**Projekte** (*Menü → Projekt*). Ein Buch ist ein Ordner, jede Szene eine
+eigene Datei. Links stehen Teile, Kapitel und Szenen mit ihren Wortzahlen;
+ein Klick öffnet eine Szene, die vorige ist dann schon gesichert. Ein
+Projekt geht beim nächsten Start mit derselben Szene wieder auf.
+
+- **Anlegen:** leer (`Strg+Umschalt+P`) oder aus dem Text auf dem Blatt –
+  `#` und `##` werden Teile und Kapitel, `* * *` trennt die Szenen.
+- **Umbauen:** neue Szene (`Strg+Umschalt+Eingabe`), Kapitel oder Teil über
+  das **+** unter der Liste; umbenennen mit `F2` (die Datei heißt danach auch
+  so); `Alt+Auf`/`Alt+Ab` verschiebt. Ein Kapitel nimmt seine Szenen mit, ein
+  Teil seine Kapitel.
+- **Blättern:** `Strg+Bild auf`/`Strg+Bild ab` zur vorigen und nächsten Szene,
+  auch im Fokus.
+- **Entfernen** heißt: in den Ordner `papierkorb` des Projekts. Fällt ein
+  Kapitel weg, bleiben seine Szenen stehen.
+- **Ganzes Manuskript speichern:** alles in Lesereihenfolge als eine
+  Markdown-Datei.
+
+```
+Das Rauchzeichen/
+  projekt.rauch       die Gliederung, als lesbares Markdown
+  szenen/*.md         je Szene eine Datei
+  papierkorb/*.md     was entfernt wurde
+```
+
+Alles ist schlichter Text: es lässt sich mit jedem Editor lesen, sichern und
+in Git verfolgen. Eine Datei, die in `szenen/` liegt und in der Gliederung
+fehlt, erscheint beim Öffnen am Ende der Liste.
+
+Suchen und Ersetzen gelten der offenen Szene, nicht dem ganzen Projekt.
+
+Aus Stufe 2 – die Seite auf dem Schreibtisch:
 
 **Aussehen.** Der Text steht auf einer hellen Seite mit leichtem Schatten,
 in der Mitte des Schreibtischs, gleich wie breit das Fenster ist. Oben eine
@@ -64,13 +97,15 @@ Aus Stufe 1:
 dhrt paket hole                 # einmal: das Modul gtk nach pakete/
 dhrt run main.dh                # Entwurf, letzte Datei oder leeres Blatt
 dhrt run main.dh -- text.md     # eine Datei öffnen (gibt es sie nicht: neu anlegen)
+dhrt run main.dh -- Mein-Buch   # ein Projekt: sein Ordner oder projekt.rauch darin
 ```
 
 Voraussetzungen:
 
 - **Drachenhauch 2026.62** oder neuer (`dhrt`).
 - Das **Modul `gtk`** in der Fassung mit Textpuffer (Zweig
-  `thema/gtk-textpuffer` in Drachenhauch, erscheint als nächstes
+  `thema/gtk-textpuffer` in Drachenhauch,
+  [PR 703](https://github.com/HasoSchno70/Drachenhauch/pull/703), erscheint als nächstes
   `modul-gtk`); bis dahin selbst bauen und nach `pakete/gtk/<system>/` legen.
 - **GTK 3**: unter Linux fast immer da (`libgtk-3-0`), unter macOS
   `brew install gtk+3`. Unter Windows findet Rauchzeichen GTK neben dem
@@ -88,11 +123,13 @@ dhrt test tests/pruef
 ```
 
 `kern.dhtest` prüft Zählen, Namen, sicheres Schreiben und Einstellungen,
-`markdown.dhtest` Auszeichnung, Gliederung, Formatieren und Suche – beide
+`markdown.dhtest` Auszeichnung, Gliederung, Formatieren und Suche,
+`projekt.dhtest` Anlegen, Umbauen und Zusammensetzen der Projekte – alle drei
 ohne Oberfläche. `programm.dhtest` prüft das ganze Programm mit GTK:
 `--probe` bedient es selbst (tippen, sichern, formatieren, rückgängig,
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
-mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-neustart`
+mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
+dasselbe mit einem Projekt, `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
 Entwurf in einen anderen Ordner, `RAUCHZEICHEN_RUHE_MS` verkürzt die
 Wartezeit vor dem automatischen Sichern.
@@ -111,8 +148,8 @@ Umschaltknöpfe mit Sinnbild, Liste, Vollbild, das dunkle Thema zur Laufzeit
 ## Wie es weitergeht
 
 1. ~~Schlichter Editor~~
-2. ~~Modul `gtk` erweitern; Seite, Gliederung, Markdown, Suchen, Fokus~~ (dieser Stand)
-3. Projektmodus: Gliederung (Teile → Kapitel → Szenen), eine Datei je Szene
+2. ~~Modul `gtk` erweitern; Seite, Gliederung, Markdown, Suchen, Fokus~~
+3. ~~Projektmodus: Gliederung (Teile → Kapitel → Szenen), eine Datei je Szene~~ (dieser Stand)
 4. Pinnwand, Notizbuch für Figuren und Orte, Schreibziele
 5. Export: PDF, EPUB, HTML
 6. Englische Oberfläche

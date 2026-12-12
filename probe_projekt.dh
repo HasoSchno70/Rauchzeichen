@@ -1,0 +1,128 @@
+' Rauchzeichen -- die Probe fuer Projekte (--probe-projekt): aus einem Text
+' ein Projekt, Szenen wechseln, anlegen, umbenennen, verschieben, entfernen,
+' das Manuskript. Wie probe.dh ohne Dialoge, mit einem Protokoll.
+
+DIM buchOrdner AS STRING = datenOrdner + "/Der Drache"
+
+' Titel und Untertitel, dann die Liste: [x] = auf dem Blatt, > = gewaehlt
+SUB projektZeigen(was AS STRING)
+    PRINT was; ": "; GTK_GET_TEXT$(fenster); " | "; GTK_GET_PROPERTY$(kopf, "subtitle"); " | "; pfad = szenenPfad$(buch, offenEintrag)
+    DIM aus AS STRING = "  "
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(buch.liste) - 1
+        DIM e AS Eintrag = buch.liste[i]
+        IF i = GTK_GET_SELECTED(projektLeiste) THEN aus = aus + ">"
+        aus = aus + UPPER$(LEFT$(e.art, 1)) + ":" + IIF(e = offenEintrag, "[" + e.titel + "]", e.titel)
+        IF e.art = "szene" THEN aus = aus + "=" + GTK_GET_TEXT$(zahlFelder[i])
+        aus = aus + " "
+    NEXT
+    PRINT RTRIM$(aus)
+END SUB
+
+SUB projektMeldung()
+    PRINT "Meldung: "; REGEX_REPLACE(GTK_GET_TEXT$(statusLinks), "\d\d:\d\d", "hh:mm"); " | "; GTK_GET_TEXT$(statusRechts)
+END SUB
+
+' Ein Eintrag der Liste, wie angeklickt
+SUB projektKlick(i AS INTEGER)
+    GTK_SET_SELECTED(projektLeiste, i)
+    beiSignal("projekt_wahl", "row-activated")
+END SUB
+
+SUB titelTippen(t AS STRING)
+    GTK_SET_TEXT(titelFeld, t)
+    beiSignal("titel_fertig", "activate")
+END SUB
+
+SUB probeProjektSchritt()
+    schritt = schritt + 1
+    DIM warten AS INTEGER = ruheMs + 4 * TAKT_MS
+    SELECT CASE schritt
+        CASE 1
+            PRINT "Ohne Projekt: "; GTK_GET_PROPERTY_BOOL(projektRoll, "visible"); " "; GTK_GET_PROPERTY_BOOL(naviRoll, "visible"); " "; GTK_GET_PROPERTY_BOOL(nurImProjekt[0], "sensitive"); " "; GTK_GET_TEXT$(naviKopf)
+            ' die Befehle des Projekts tun ohne eins nichts
+            beiSignal("szene_neu", "activate")
+            beiSignal("eintrag_titel", "activate")
+            beiSignal("szene_vor", "activate")
+            GTK_SET_TEXT(blatt, !"# Ankunft\nDer Nebel lag schwer über dem Tal.\n\n* * *\n\nAm Morgen war alles still.\n\n# Abschied\nNoch ein Blick zurück.\n")
+        CASE 2
+            PRINT "Entwurf: "; FILE_EXISTS(entwurfDatei)
+            PRINT projektNeu(buchOrdner, TRUE); ", Entwurf "; FILE_EXISTS(entwurfDatei)
+            projektZeigen("Aus dem Text")
+            projektMeldung()
+            PRINT "Navigator: "; GTK_GET_PROPERTY_BOOL(projektRoll, "visible"); " "; GTK_GET_PROPERTY_BOOL(naviRoll, "visible"); " "; GTK_GET_PROPERTY_BOOL(naviLeer, "visible"); " "; GTK_GET_PROPERTY_BOOL(nurImProjekt[0], "sensitive"); " "; GTK_GET_TEXT$(naviKopf)
+            ' tippen und gleich wechseln: die alte Szene ist gesichert
+            GTK_TEXT_SET_CURSOR(blatt, 0)
+            GTK_TEXT_INSERT(blatt, "Kalt. ")
+            projektKlick(2)
+            projektZeigen("Zweite Szene")
+            PRINT "Erste Szene: "; TRIM$(READALL(szenenPfad$(buch, buch.liste[1])))
+            probeText("Blatt")
+            PRINT "Rueckgaengig: "; GTK_TEXT_CAN_UNDO(blatt)
+            ' ein Kapitel anklicken waehlt es nur
+            projektKlick(3)
+            projektZeigen("Kapitel gewaehlt")
+            beiSignal("szene_vor", "activate")
+            projektZeigen("Naechste Szene")
+            beiSignal("szene_vor", "activate")
+            projektZeigen("Am Ende")
+            ' neue Szene: hinter der gewaehlten, leer, der Titel gleich zum Tippen
+            projektKlick(1)
+            beiSignal("szene_neu", "activate")
+            PRINT "Titelfeld: "; titelOffen; " "; GTK_GET_PROPERTY_BOOL(titelHuelle, "reveal-child"); " "; GTK_GET_TEXT$(titelFeld)
+            titelTippen("Die Brücke")
+            projektZeigen("Neue Szene")
+            PRINT "Titelfeld: "; titelOffen; " "; GTK_GET_PROPERTY_BOOL(titelHuelle, "reveal-child"); ", "; BASENAME(pfad)
+            GTK_TEXT_INSERT(blatt, "Drei kurze Worte")
+        CASE 3
+            projektZeigen("Getippt und automatisch gesichert")
+            projektMeldung()
+            PRINT "Datei: "; READALL(buchOrdner + "/szenen/Die Brücke.md")
+            ' verschieben: die Szene ins naechste Kapitel, das Kapitel nach oben
+            beiSignal("eintrag_runter", "activate")
+            beiSignal("eintrag_runter", "activate")
+            projektZeigen("Szene weiter unten")
+            projektKlick(3)
+            beiSignal("eintrag_hoch", "activate")
+            projektZeigen("Kapitel nach oben")
+            ' Esc laesst den Titel, wie er war
+            beiSignal("eintrag_titel", "activate")
+            GTK_SET_TEXT(titelFeld, "Verworfen")
+            beiSignal("esc", "activate")
+            PRINT "Nach Esc: "; titelOffen; " "; buch.liste[0].titel
+            ' ein Klick in die Liste auch
+            beiSignal("eintrag_titel", "activate")
+            projektKlick(3)
+            PRINT "Nach einem Klick: "; titelOffen; " "; GTK_GET_SELECTED(projektLeiste)
+            beiSignal("teil_neu", "activate")
+            titelTippen("Nachspiel")
+            beiSignal("projekt_titel", "activate")
+            titelTippen("Der Drache im Nebel")
+            projektZeigen("Teil und Titel")
+            PRINT "Navigator: "; GTK_GET_TEXT$(naviKopf)
+            PRINT READALL(buchOrdner + "/projekt.rauch");
+            ' entfernen: die offene Szene weicht der naechsten, ihr Text liegt im Papierkorb
+            projektKlick(1)
+            GTK_TEXT_SET_CURSOR(blatt, -1)
+            GTK_TEXT_INSERT(blatt, ", nicht mehr")
+            eintragEntfernen(1)
+            projektZeigen("Entfernt")
+            projektMeldung()
+            PRINT "Papierkorb: "; READALL(buchOrdner + "/papierkorb/Die Brücke.md")
+            PRINT manuskriptNach(datenOrdner + "/manuskript.md")
+            PRINT READALL(datenOrdner + "/manuskript.md");
+            ' eine Kopie laesst die Szene, wo sie ist
+            PRINT kopieNach(datenOrdner + "/kopie.md"); " "; pfad = szenenPfad$(buch, offenEintrag); " "; READALL(datenOrdner + "/kopie.md") = letzterText
+            ' Neu verlaesst das Projekt, Oeffnen bringt es mit derselben Szene zurueck
+            beiSignal("szene_vor", "activate")
+            beiSignal("neu", "activate")
+            PRINT "Neu: "; GTK_GET_TEXT$(fenster); " ["; GTK_GET_PROPERTY$(kopf, "subtitle"); "] "; projektOffen; " "; GTK_GET_PROPERTY_BOOL(projektRoll, "visible"); " "; GTK_GET_PROPERTY_BOOL(naviLeer, "visible"); " "; GTK_GET_TEXT$(naviKopf); " "; pfad = ""
+            PRINT ladenAus(buchOrdner + "/projekt.rauch")
+            projektZeigen("Wieder offen")
+            projektMeldung()
+        CASE 4
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(warten, "probe")
+END SUB

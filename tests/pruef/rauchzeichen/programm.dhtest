@@ -157,3 +157,124 @@ PRINT READALL("daten/einstellungen.ini")
 thema=papier
 groesse=36
 schrift=serif
+
+=== ein projekt: anlegen wechseln umbauen entfernen manuskript
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-projekt
+--- erwartet
+Ohne Projekt: FALSE TRUE FALSE GLIEDERUNG
+Entwurf: TRUE
+TRUE, Entwurf FALSE
+Aus dem Text: Der Nebel lag schwer über dem Tal | Der Drache · Ankunft | TRUE
+  K:Ankunft >S:[Der Nebel lag schwer über dem Tal]=7 S:Am Morgen war alles still=5 K:Abschied S:Noch ein Blick zurück=4
+Meldung: Projekt angelegt: 3 Szenen | 7 Wörter · 34 Zeichen · ca. 1 Min. Lesezeit · Projekt 16 Wörter
+Navigator: TRUE FALSE FALSE TRUE DER DRACHE
+Zweite Szene: Am Morgen war alles still | Der Drache · Ankunft | TRUE
+  K:Ankunft S:Der Nebel lag schwer über dem Tal=8 >S:[Am Morgen war alles still]=5 K:Abschied S:Noch ein Blick zurück=4
+Erste Szene: Kalt. Der Nebel lag schwer über dem Tal.
+Blatt: Am Morgen war alles still. / 
+Rueckgaengig: FALSE
+Kapitel gewaehlt: Am Morgen war alles still | Der Drache · Ankunft | TRUE
+  K:Ankunft S:Der Nebel lag schwer über dem Tal=8 S:[Am Morgen war alles still]=5 >K:Abschied S:Noch ein Blick zurück=4
+Naechste Szene: Noch ein Blick zurück | Der Drache · Abschied | TRUE
+  K:Ankunft S:Der Nebel lag schwer über dem Tal=8 S:Am Morgen war alles still=5 K:Abschied >S:[Noch ein Blick zurück]=4
+Am Ende: Noch ein Blick zurück | Der Drache · Abschied | TRUE
+  K:Ankunft S:Der Nebel lag schwer über dem Tal=8 S:Am Morgen war alles still=5 K:Abschied >S:[Noch ein Blick zurück]=4
+Titelfeld: TRUE TRUE Neue Szene
+Neue Szene: Die Brücke | Der Drache · Ankunft | TRUE
+  K:Ankunft S:Der Nebel lag schwer über dem Tal=8 >S:[Die Brücke]=– S:Am Morgen war alles still=5 K:Abschied S:Noch ein Blick zurück=4
+Titelfeld: FALSE FALSE, Die Brücke.md
+Getippt und automatisch gesichert: Die Brücke | Der Drache · Ankunft | TRUE
+  K:Ankunft S:Der Nebel lag schwer über dem Tal=8 >S:[Die Brücke]=3 S:Am Morgen war alles still=5 K:Abschied S:Noch ein Blick zurück=4
+Meldung: Automatisch gesichert hh:mm | 3 Wörter · 16 Zeichen · ca. 1 Min. Lesezeit · Projekt 20 Wörter
+Datei: Drei kurze Worte
+Szene weiter unten: Die Brücke | Der Drache · Abschied | TRUE
+  K:Ankunft S:Der Nebel lag schwer über dem Tal=8 S:Am Morgen war alles still=5 K:Abschied >S:[Die Brücke]=3 S:Noch ein Blick zurück=4
+Kapitel nach oben: Die Brücke | Der Drache · Abschied | TRUE
+  >K:Abschied S:[Die Brücke]=3 S:Noch ein Blick zurück=4 K:Ankunft S:Der Nebel lag schwer über dem Tal=8 S:Am Morgen war alles still=5
+Nach Esc: FALSE Abschied
+Nach einem Klick: FALSE 3
+Teil und Titel: Die Brücke | Der Drache im Nebel · Abschied | TRUE
+  K:Abschied S:[Die Brücke]=3 S:Noch ein Blick zurück=4 K:Ankunft S:Der Nebel lag schwer über dem Tal=8 S:Am Morgen war alles still=5 >T:Nachspiel
+Navigator: DER DRACHE IM NEBEL
+Titel: Der Drache im Nebel
+
+## Abschied
+- [Die Brücke](szenen/Die Brücke.md)
+- [Noch ein Blick zurück](szenen/Noch ein Blick zurück.md)
+
+## Ankunft
+- [Der Nebel lag schwer über dem Tal](szenen/Der Nebel lag schwer über dem Tal.md)
+- [Am Morgen war alles still](szenen/Am Morgen war alles still.md)
+
+# Nachspiel
+Entfernt: Noch ein Blick zurück | Der Drache im Nebel · Abschied | TRUE
+  K:Abschied >S:[Noch ein Blick zurück]=4 K:Ankunft S:Der Nebel lag schwer über dem Tal=8 S:Am Morgen war alles still=5 T:Nachspiel
+Meldung: „Die Brücke“ liegt im Papierkorb des Projekts | 4 Wörter · 22 Zeichen · ca. 1 Min. Lesezeit · Projekt 17 Wörter
+Papierkorb: Drei kurze Worte, nicht mehr
+TRUE
+## Abschied
+
+Noch ein Blick zurück.
+
+## Ankunft
+
+Kalt. Der Nebel lag schwer über dem Tal.
+
+* * *
+
+Am Morgen war alles still.
+
+# Nachspiel
+TRUE TRUE TRUE
+Neu: Unbenannt [] FALSE FALSE TRUE GLIEDERUNG TRUE
+TRUE
+Wieder offen: Der Nebel lag schwer über dem Tal | Der Drache im Nebel · Ankunft | TRUE
+  K:Abschied S:Noch ein Blick zurück=4 K:Ankunft >S:[Der Nebel lag schwer über dem Tal]=8 S:Am Morgen war alles still=5 T:Nachspiel
+Meldung: Projekt geöffnet hh:mm | 8 Wörter · 40 Zeichen · ca. 1 Min. Lesezeit · Projekt 17 Wörter
+Ende.
+
+=== ein projekt geht mit derselben szene wieder auf
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-projekt
+--- nochmal
+--probe-neustart
+--- erwartet
+Neustart: Der Nebel lag schwer über dem Tal | 8 Wörter · 40 Zeichen · ca. 1 Min. Lesezeit · Projekt 17 Wörter | Projekt geöffnet hh:mm
+Text: Kalt. Der Nebel lag schwer über dem Tal.
+
+Ende.
+
+=== der ordner eines projekts als argument, eine datei darin fehlt
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei buch/projekt.rauch
+Titel: Mein Buch
+
+# Teil eins
+- [Verschollen](szenen/weg.md)
+--- datei buch/szenen/da.md
+Liegt nur im Ordner.
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-neustart
+{fall}/buch
+--- erwartet
+Neustart: Verschollen | 0 Wörter · 0 Zeichen · Projekt 4 Wörter | Projekt geöffnet hh:mm
+Text: 
+Ende.

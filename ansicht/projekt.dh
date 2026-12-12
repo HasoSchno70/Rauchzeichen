@@ -1,0 +1,408 @@
+' Rauchzeichen -- das Projekt in der Oberflaeche: links statt der Gliederung
+' die Teile, Kapitel und Szenen, auf dem Blatt die offene Szene.
+'
+' Wird von main.dh nach dem Fenster und den Dokument-Befehlen eingebunden.
+' Gesichert wird die Gliederung bei jedem Umbau sofort; den Text einer Szene
+' sichert das Programm wie jede andere Datei (pfad = Datei der Szene).
+
+FUNCTION istProjekt(p AS STRING) AS BOOLEAN
+    RETURN LOWER$(RIGHT$(p, 6)) = ".rauch"
+END FUNCTION
+
+' Was beim naechsten Start wieder aufgeht: das Projekt, nicht seine Szene
+FUNCTION zuletzt$() AS STRING
+    IF projektOffen THEN RETURN projektDatei$(buch)
+    RETURN pfad
+END FUNCTION
+
+FUNCTION stelleVon(e AS Eintrag) AS INTEGER
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(buch.liste) - 1
+        IF buch.liste[i] = e THEN RETURN i
+    NEXT
+    RETURN -1
+END FUNCTION
+
+FUNCTION projektSichern() AS BOOLEAN
+    TRY
+        projektSpeichern(buch)
+        RETURN TRUE
+    CATCH e
+        GTK_MESSAGE$(fenster, "Die Gliederung ließ sich nicht speichern:" + CHR$(10) + e, "error")
+    END TRY
+    RETURN FALSE
+END FUNCTION
+
+' --- Die Liste links ---------------------------------------------------------
+
+' Was im Navigator steht: die Ueberschriften des Textes oder das Projekt
+SUB naviZeigen()
+    GTK_SET_TEXT(naviKopf, IIF(projektOffen, UPPER$(buch.titel), "GLIEDERUNG"))
+    GTK_SET_PROPERTY(naviKopf, "tooltip-text", IIF(projektOffen, buch.ordner, ""))
+    GTK_SET_PROPERTY(naviLeer, "visible", NOT projektOffen AND LEN(kapitel) = 0)
+    GTK_SET_PROPERTY(naviRoll, "visible", NOT projektOffen)
+    GTK_SET_PROPERTY(projektRoll, "visible", projektOffen)
+    GTK_SET_PROPERTY(projektLeiste, "visible", projektOffen)
+    GTK_SET_PROPERTY(projektWerkzeug, "visible", projektOffen)
+    GTK_SET_PROPERTY(titelHuelle, "visible", projektOffen)
+    DIM w AS GTKWIDGET
+    FOR EACH w IN nurImProjekt
+        GTK_SET_PROPERTY(w, "sensitive", projektOffen)
+    NEXT
+END SUB
+
+FUNCTION zahlText$(n AS INTEGER) AS STRING
+    IF n = 0 THEN RETURN "–"
+    RETURN tausender$(n)
+END FUNCTION
+
+SUB projektListeBauen(wahl AS INTEGER)
+    GTK_LISTBOX_CLEAR(projektLeiste)
+    zahlFelder = []
+    DIM e AS Eintrag
+    FOR EACH e IN buch.liste
+        DIM zeile AS GTKWIDGET = GTK_BOX(FALSE, 6)
+        DIM name AS GTKWIDGET = GTK_LABEL(IIF(e.art = "teil", UPPER$(e.titel), e.titel))
+        GTK_SET_PROPERTY(name, "xalign", 0.0)
+        GTK_SET_PROPERTY(name, "ellipsize", "end")
+        GTK_SET_PROPERTY(name, "tooltip-text", e.titel)
+        DIM zahl AS GTKWIDGET = GTK_LABEL(IIF(e.art = "szene", zahlText$(e.anzahl), ""))
+        GTK_ADD_CLASS(zahl, "zahl")
+        GTK_ADD_CLASS(name, "p" + e.art)
+        IF e = offenEintrag THEN GTK_ADD_CLASS(name, "offen")
+        GTK_ADD(zeile, name, expand: TRUE)
+        GTK_ADD(zeile, zahl)
+        GTK_ADD(projektLeiste, zeile)
+        GTK_SHOW(zeile)
+        ARRAY_PUSH(zahlFelder, zahl)
+    NEXT
+    GTK_SET_SELECTED(projektLeiste, wahl)
+END SUB
+
+' Die Wortzahl der offenen Szene, waehrend getippt wird
+SUB szeneZaehlen()
+    DIM n AS INTEGER = woerter(letzterText)
+    IF n = offenEintrag.anzahl THEN RETURN
+    offenEintrag.anzahl = n
+    DIM i AS INTEGER = stelleVon(offenEintrag)
+    IF i >= 0 AND i < LEN(zahlFelder) THEN GTK_SET_TEXT(zahlFelder[i], zahlText$(n))
+END SUB
+
+FUNCTION projektUntertitel$() AS STRING
+    DIM u AS STRING = ueberschriftVon$(buch, stelleVon(offenEintrag))
+    RETURN buch.titel + IIF(u = "", "", " · " + u)
+END FUNCTION
+
+' --- Oeffnen und Wechseln --------------------------------------------------------
+
+' Zeigt eine Szene auf dem Blatt; was vorher dort stand, ist schon versorgt
+FUNCTION szeneZeigen(e AS Eintrag) AS BOOLEAN
+    DIM inhalt AS STRING = ""
+    TRY
+        inhalt = szenenText$(buch, e)
+    CATCH f
+        GTK_MESSAGE$(fenster, "„" + e.titel + "“ ließ sich nicht öffnen:" + CHR$(10) + f, "error")
+        RETURN FALSE
+    END TRY
+    offenEintrag = e
+    pfad = szenenPfad$(buch, e)
+    einstSetzen("projekt.szene", e.datei)
+    textSetzen(inhalt)
+    projektListeBauen(stelleVon(e))
+    kapitelZeigen()
+    GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+    RETURN TRUE
+END FUNCTION
+
+FUNCTION szeneOeffnen(e AS Eintrag) AS BOOLEAN
+    IF e = offenEintrag THEN
+        GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+        RETURN TRUE
+    END IF
+    IF NOT dokumentVerlassen() THEN
+        GTK_SET_SELECTED(projektLeiste, stelleVon(offenEintrag))
+        RETURN FALSE
+    END IF
+    ' verworfene Aenderungen zaehlen nicht mit
+    IF geaendert THEN offenEintrag.anzahl = woerter(szenenText$(buch, offenEintrag))
+    RETURN szeneZeigen(e)
+END FUNCTION
+
+SUB projektUebernehmen(p AS Projekt, szene AS INTEGER)
+    buch = p
+    projektOffen = TRUE
+    einstSetzen("datei.zuletzt", projektDatei$(p))
+    ansichtAnwenden()
+    szeneZeigen(p.liste[szene])
+END SUB
+
+' Oeffnet ein Projekt; die alte Datei ist schon versorgt
+FUNCTION projektOeffnen(datei AS STRING) AS BOOLEAN
+    DIM p AS Projekt
+    TRY
+        p = projektLaden(datei)
+        IF szenenAnzahl(p) = 0 THEN
+            szeneEinfuegenBei(p, "Szene 1", "", -1)
+            projektSpeichern(p)
+        END IF
+    CATCH e
+        GTK_MESSAGE$(fenster, "Das Projekt „" + BASENAME(PATH_DIR(datei)) + "“ ließ sich nicht öffnen:" + CHR$(10) + e, "error")
+        RETURN FALSE
+    END TRY
+    ' dieselbe Szene wie beim letzten Mal, sonst die erste
+    DIM i AS INTEGER = szeneMitDatei(p, einstText$("projekt.szene", ""))
+    IF i < 0 THEN i = nachbarSzene(p, -1, TRUE)
+    projektUebernehmen(p, i)
+    melden("Projekt geöffnet " + uhrzeit$())
+    RETURN TRUE
+END FUNCTION
+
+SUB projektSchliessen()
+    IF NOT projektOffen THEN RETURN
+    titelFeldZu()
+    projektOffen = FALSE
+    offenEintrag = NIL
+    GTK_LISTBOX_CLEAR(projektLeiste)
+    zahlFelder = []
+    kapitelKennung = "-"
+    ansichtAnwenden()
+END SUB
+
+' Ein neues Projekt in einem neuen Ordner, leer oder aus dem Text auf dem Blatt
+FUNCTION projektNeu(ordner AS STRING, ausText AS BOOLEAN) AS BOOLEAN
+    DIM p AS Projekt
+    textHolen()
+    TRY
+        IF ausText THEN
+            p = projektAusManuskript(ordner, letzterText)
+        ELSE
+            p = projektAnlegen(ordner, BASENAME(ordner))
+        END IF
+    CATCH e
+        GTK_MESSAGE$(fenster, "„" + BASENAME(ordner) + "“ ließ sich nicht anlegen:" + CHR$(10) + e, "error")
+        RETURN FALSE
+    END TRY
+    ' der unbenannte Text steht jetzt im Projekt
+    IF ausText AND pfad = "" THEN entwurfWeg()
+    projektUebernehmen(p, nachbarSzene(p, -1, TRUE))
+    melden("Projekt angelegt: " + tausender$(szenenAnzahl(p)) + IIF(szenenAnzahl(p) = 1, " Szene", " Szenen"))
+    RETURN TRUE
+END FUNCTION
+
+SUB projektNeuFragen(ausText AS BOOLEAN)
+    DIM name AS STRING = "Mein Buch"
+    textHolen()
+    IF ausText AND woerter(letzterText) > 0 THEN
+        name = namensvorschlag$(letzterText)
+        name = LEFT$(name, LEN(name) - 3)
+    END IF
+    DIM ordner AS STRING = GTK_FILE_SAVE$(fenster, "Name und Ort des Projektordners", name)
+    IF ordner = "" THEN RETURN
+    ' der Text eines Projekts aus dem Blatt ist versorgt, eine Datei auf der
+    ' Platte bekommt ihre letzten Aenderungen noch
+    IF NOT ausText OR pfad <> "" THEN
+        IF NOT dokumentVerlassen() THEN RETURN
+    END IF
+    projektNeu(ordner, ausText)
+END SUB
+
+' --- Umbauen ---------------------------------------------------------------------
+
+FUNCTION gewaehlt() AS INTEGER
+    DIM i AS INTEGER = GTK_GET_SELECTED(projektLeiste)
+    IF i < 0 THEN RETURN stelleVon(offenEintrag)
+    RETURN i
+END FUNCTION
+
+SUB eintragNeu(art AS STRING)
+    IF NOT projektOffen THEN RETURN
+    DIM i AS INTEGER
+    IF art = "szene" THEN
+        ' erst die alte Szene versorgen: bleibt sie, entsteht auch keine neue
+        IF NOT dokumentVerlassen() THEN RETURN
+        IF geaendert THEN offenEintrag.anzahl = woerter(szenenText$(buch, offenEintrag))
+        TRY
+            i = szeneEinfuegenBei(buch, "Neue Szene", "", gewaehlt())
+        CATCH e
+            GTK_MESSAGE$(fenster, "Die Szene ließ sich nicht anlegen:" + CHR$(10) + e, "error")
+            RETURN
+        END TRY
+        projektSichern()
+        szeneZeigen(buch.liste[i])
+    ELSE
+        i = ueberschriftEinfuegen(buch, art, IIF(art = "teil", "Neuer Teil", "Neues Kapitel"), gewaehlt())
+        projektSichern()
+        projektListeBauen(i)
+        kapitelZeigen()
+    END IF
+    titelFeldAuf(buch.liste[i])
+END SUB
+
+SUB eintragVerschieben(hoch AS BOOLEAN)
+    IF NOT projektOffen THEN RETURN
+    DIM alt AS INTEGER = gewaehlt()
+    DIM neu AS INTEGER = verschieben(buch, alt, hoch)
+    IF neu = alt THEN RETURN
+    projektSichern()
+    projektListeBauen(neu)
+    kapitelZeigen()
+END SUB
+
+SUB eintragEntfernen(i AS INTEGER)
+    DIM e AS Eintrag = buch.liste[i]
+    DIM weiter AS Eintrag = offenEintrag
+    IF e = offenEintrag THEN
+        ' in den Papierkorb kommt der Text, wie er auf dem Blatt steht
+        textHolen()
+        IF geaendert THEN
+            IF NOT speichernNach(pfad, TRUE) THEN RETURN
+        END IF
+        DIM n AS INTEGER = nachbarSzene(buch, i, TRUE)
+        IF n < 0 THEN n = nachbarSzene(buch, i, FALSE)
+        IF n >= 0 THEN weiter = buch.liste[n]
+    END IF
+    TRY
+        IF NOT entfernen(buch, i) THEN
+            melden("Die letzte Szene bleibt")
+            RETURN
+        END IF
+    CATCH f
+        GTK_MESSAGE$(fenster, "„" + e.titel + "“ ließ sich nicht entfernen:" + CHR$(10) + f, "error")
+        RETURN
+    END TRY
+    titelFeldZu()
+    projektSichern()
+    IF weiter = offenEintrag THEN
+        projektListeBauen(MIN(i, LEN(buch.liste) - 1))
+        kapitelZeigen()
+        zaehlerAktualisieren()
+    ELSE
+        szeneZeigen(weiter)
+    END IF
+    melden("„" + e.titel + "“ " + IIF(e.art = "szene", "liegt im Papierkorb des Projekts", "entfernt, die Szenen bleiben"))
+END SUB
+
+SUB eintragEntfernenFragen()
+    IF NOT projektOffen THEN RETURN
+    DIM i AS INTEGER = gewaehlt()
+    IF buch.liste[i].art = "szene" AND szenenAnzahl(buch) > 1 AND buch.liste[i].anzahl > 0 THEN
+        IF GTK_MESSAGE$(fenster, "Die Szene „" + buch.liste[i].titel + "“ in den Papierkorb des Projekts legen?", "question") <> "yes" THEN RETURN
+    END IF
+    eintragEntfernen(i)
+END SUB
+
+' --- Umbenennen: ein Feld unter der Liste -------------------------------------------
+
+' NIL = der Titel des Projekts
+SUB titelFeldAuf(e AS Eintrag)
+    IF NOT projektOffen THEN RETURN
+    IF fokus THEN fokusSetzen(FALSE)
+    IF NOT navigator THEN
+        navigator = TRUE
+        ansichtAnwenden()
+    END IF
+    titelEintrag = e
+    titelOffen = TRUE
+    IF e = NIL THEN
+        GTK_SET_TEXT(titelFeld, buch.titel)
+    ELSE
+        GTK_SET_TEXT(titelFeld, e.titel)
+    END IF
+    GTK_SET_PROPERTY(titelHuelle, "reveal-child", TRUE)
+    GTK_SET_PROPERTY(titelFeld, "has-focus", TRUE)
+END SUB
+
+SUB titelFeldZu()
+    IF NOT titelOffen THEN RETURN
+    titelOffen = FALSE
+    titelEintrag = NIL
+    GTK_SET_PROPERTY(titelHuelle, "reveal-child", FALSE)
+    GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+END SUB
+
+SUB titelUebernehmen()
+    IF NOT titelOffen THEN RETURN
+    DIM neu AS STRING = GTK_GET_TEXT$(titelFeld)
+    IF titelEintrag = NIL THEN
+        buch.titel = titelSauber$(neu, buch.titel)
+        naviZeigen()
+    ELSE
+        TRY
+            umbenennen(buch, titelEintrag, neu)
+        CATCH e
+            GTK_MESSAGE$(fenster, "Umbenennen ging nicht:" + CHR$(10) + e, "error")
+            RETURN
+        END TRY
+        IF titelEintrag = offenEintrag THEN
+            pfad = szenenPfad$(buch, offenEintrag)
+            einstSetzen("projekt.szene", offenEintrag.datei)
+        END IF
+        projektListeBauen(stelleVon(titelEintrag))
+    END IF
+    projektSichern()
+    titelAktualisieren()
+    kapitelZeigen()
+    titelFeldZu()
+END SUB
+
+' --- Manuskript --------------------------------------------------------------------
+
+FUNCTION manuskriptNach(ziel AS STRING) AS BOOLEAN
+    ' auch das, was eben erst getippt ist (ohne automatisches Sichern: gefragt)
+    IF NOT dokumentVerlassen() THEN RETURN FALSE
+    TRY
+        sicherSchreiben(ziel, manuskript$(buch))
+    CATCH e
+        GTK_MESSAGE$(fenster, "„" + BASENAME(ziel) + "“ ließ sich nicht speichern:" + CHR$(10) + e, "error")
+        RETURN FALSE
+    END TRY
+    melden("Manuskript gespeichert: " + BASENAME(ziel))
+    RETURN TRUE
+END FUNCTION
+
+' Die Befehle des Projekts; FALSE = gehoert nicht hierher
+FUNCTION projektBefehl(tag AS STRING) AS BOOLEAN
+    SELECT CASE tag
+        CASE "projekt_neu"
+            projektNeuFragen(FALSE)
+        CASE "projekt_aus_text"
+            projektNeuFragen(TRUE)
+        CASE "projekt_wahl"
+            DIM i AS INTEGER = GTK_GET_SELECTED(projektLeiste)
+            titelFeldZu()                ' es galt dem vorigen Eintrag
+            IF projektOffen AND i >= 0 THEN
+                IF buch.liste[i].art = "szene" THEN szeneOeffnen(buch.liste[i])
+            END IF
+        CASE "szene_neu"
+            eintragNeu("szene")
+        CASE "kapitel_neu"
+            eintragNeu("kapitel")
+        CASE "teil_neu"
+            eintragNeu("teil")
+        CASE "eintrag_hoch"
+            eintragVerschieben(TRUE)
+        CASE "eintrag_runter"
+            eintragVerschieben(FALSE)
+        CASE "eintrag_weg"
+            eintragEntfernenFragen()
+        CASE "eintrag_titel"
+            IF projektOffen THEN titelFeldAuf(buch.liste[gewaehlt()])
+        CASE "projekt_titel"
+            titelFeldAuf(NIL)
+        CASE "titel_fertig"
+            titelUebernehmen()
+        CASE "szene_vor", "szene_zurueck"
+            IF projektOffen THEN
+                DIM n AS INTEGER = nachbarSzene(buch, stelleVon(offenEintrag), tag = "szene_vor")
+                IF n >= 0 THEN szeneOeffnen(buch.liste[n])
+            END IF
+        CASE "manuskript"
+            IF projektOffen THEN
+                DIM ziel AS STRING = GTK_FILE_SAVE$(fenster, "Ganzes Manuskript speichern", namensvorschlag$(buch.titel), FILTER_TEXT)
+                IF ziel <> "" THEN manuskriptNach(mitEndung$(ziel))
+            END IF
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    RETURN TRUE
+END FUNCTION

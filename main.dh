@@ -2,13 +2,16 @@
 '
 '   dhrt run main.dh                  das leere Blatt, der Entwurf oder der letzte Text
 '   dhrt run main.dh -- text.md       eine Datei oeffnen
+'   dhrt run main.dh -- buch/projekt.rauch   ein Projekt (auch: der Ordner buch)
 '   dhrt run main.dh -- --probe       bedient sich selbst, schreibt ein Protokoll und endet
+'   dhrt run main.dh -- --probe-projekt   dasselbe fuer die Projekte
 '   dhrt run main.dh -- --probe-neustart [datei]   zeigt nur, womit es startet
 '
 ' Stufe 1: oeffnen und speichern, Woerter zaehlen, automatisch sichern,
 ' Papier und Nacht, Schrift und Schreibspalte.
 ' Stufe 2: Seite auf dem Schreibtisch, Kopfleiste, Formatleiste, Gliederung,
 ' Markdown ausgezeichnet, Suchen und Ersetzen, Rueckgaengig, Fokus.
+' Stufe 3: Projekte -- Teile, Kapitel und Szenen, eine Datei je Szene.
 '
 ' RAUCHZEICHEN_DATEN    anderer Ordner fuer Einstellungen und Entwurf (Pruefungen)
 ' RAUCHZEICHEN_RUHE_MS  so lange nach dem letzten Tippen wird gesichert (Vorgabe 2000)
@@ -21,11 +24,13 @@ IMPORT "kern/einstellungen.dh"
 IMPORT "kern/markdown.dh"
 IMPORT "kern/format.dh"
 IMPORT "kern/suche.dh"
+IMPORT "kern/projekt.dh"
 IMPORT "ansicht/stil.dh"
 
 CONST PROGRAMM = "Rauchzeichen"
-CONST FASSUNG = "0.2"
-CONST FILTER = "Text und Markdown|*.md;*.txt;*.markdown;*.text"
+CONST FASSUNG = "0.3"
+CONST FILTER = "Texte und Projekte|*.md;*.txt;*.markdown;*.text;*.rauch"
+CONST FILTER_TEXT = "Text und Markdown|*.md;*.txt;*.markdown;*.text"
 CONST TAKT_MS = 250
 CONST AUSZEICHNEN_MS = 120      ' so lange nach dem Tippen wird neu ausgezeichnet
 CONST MARKE_MS = 60
@@ -33,6 +38,7 @@ CONST MARKE_MS = 60
 ' --- Aufruf ------------------------------------------------------------
 DIM probe AS BOOLEAN = FALSE
 DIM probeNeustart AS BOOLEAN = FALSE
+DIM probeProjekt AS BOOLEAN = FALSE
 DIM startDatei AS STRING = ""
 DIM ai AS INTEGER
 FOR ai = 0 TO ARGC() - 1
@@ -41,6 +47,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-neustart" THEN
         probe = TRUE
         probeNeustart = TRUE
+    ELSEIF ARG$(ai) = "--probe-projekt" THEN
+        probe = TRUE
+        probeProjekt = TRUE
     ELSEIF LEFT$(ARG$(ai), 2) <> "--" THEN
         startDatei = ARGPATH$(ai)
     END IF
@@ -86,6 +95,14 @@ DIM kapitelKennung AS STRING = "-"
 DIM funde AS ARRAY OF INTEGER
 DIM fundJetzt AS INTEGER = -1
 
+' --- Zustand des Projekts (ansicht/projekt.dh) ------------------------------
+DIM projektOffen AS BOOLEAN = FALSE
+DIM buch AS Projekt                 ' das offene Projekt
+DIM offenEintrag AS Eintrag         ' die Szene auf dem Blatt
+DIM zahlFelder AS ARRAY OF GTKWIDGET ' die Wortzahlen in der Liste, je Eintrag
+DIM titelOffen AS BOOLEAN = FALSE   ' das Feld zum Umbenennen ist offen
+DIM titelEintrag AS Eintrag         ' wen es umbenennt, NIL = das Projekt
+
 ' --- GTK finden ----------------------------------------------------------
 ' Zuerst, was GTK_INIT selbst findet (neben dem Modul, DHRT_GTK_PATH, Suchweg),
 ' unter Windows dann Programme, die GTK 3 mitbringen.
@@ -123,6 +140,7 @@ FUNCTION uhrzeit$() AS STRING
 END FUNCTION
 
 FUNCTION dokumentName$() AS STRING
+    IF projektOffen THEN RETURN offenEintrag.titel
     IF pfad = "" THEN RETURN "Unbenannt"
     RETURN BASENAME(pfad)
 END FUNCTION
@@ -133,7 +151,12 @@ SUB titelAktualisieren()
 END SUB
 
 SUB zaehlerAktualisieren()
-    GTK_SET_TEXT(statusRechts, zaehlerzeile$(letzterText))
+    DIM t AS STRING = zaehlerzeile$(letzterText)
+    IF projektOffen THEN
+        szeneZaehlen()
+        t = t + " · Projekt " + tausender$(projektWoerter(buch)) + " Wörter"
+    END IF
+    GTK_SET_TEXT(statusRechts, t)
 END SUB
 
 ' Die Tags des Blatts in den Farben des Themas. Die Reihenfolge des ersten
@@ -200,6 +223,7 @@ SUB ansichtAnwenden()
     GTK_SET_PROPERTY(navi, "visible", navigator AND NOT fokus)
     GTK_SET_PROPERTY(formatleiste, "visible", NOT fokus)
     GTK_SET_PROPERTY(fuss, "visible", NOT fokus)
+    naviZeigen()
     tagsFaerben()
     randJetzt = -1
     spalteAnpassen()
@@ -300,7 +324,7 @@ SUB gliederungAktualisieren()
             GTK_ADD(kapitelLeiste, z)
             GTK_SHOW(z)
         NEXT
-        GTK_SET_PROPERTY(naviLeer, "visible", LEN(kapitel) = 0)
+        GTK_SET_PROPERTY(naviLeer, "visible", LEN(kapitel) = 0 AND NOT projektOffen)
     END IF
     kapitelZeigen()
 END SUB
@@ -312,6 +336,7 @@ SUB kapitelZeigen()
     IF GTK_GET_SELECTED(kapitelLeiste) <> i THEN GTK_SET_SELECTED(kapitelLeiste, i)
     DIM unter AS STRING = ""
     IF i >= 0 THEN unter = kapitel[i].titel
+    IF projektOffen THEN unter = projektUntertitel$()
     IF GTK_GET_PROPERTY$(kopf, "subtitle") <> unter THEN GTK_SET_PROPERTY(kopf, "subtitle", unter)
 END SUB
 
@@ -534,7 +559,7 @@ FUNCTION speichernNach(ziel AS STRING, automatisch AS BOOLEAN) AS BOOLEAN
     END TRY
     IF pfad = "" THEN entwurfWeg()
     pfad = ziel
-    einstSetzen("datei.zuletzt", pfad)
+    einstSetzen("datei.zuletzt", zuletzt$())
     geaendert = FALSE
     offen = FALSE
     melden(IIF(automatisch, "Automatisch gesichert ", "Gespeichert ") + uhrzeit$())
@@ -545,9 +570,22 @@ END FUNCTION
 FUNCTION speichernUnter() AS BOOLEAN
     textHolen()
     DIM vorschlag AS STRING = IIF(pfad = "", namensvorschlag$(letzterText), BASENAME(pfad))
-    DIM ziel AS STRING = GTK_FILE_SAVE$(fenster, "Speichern unter", vorschlag, FILTER)
+    DIM ziel AS STRING = GTK_FILE_SAVE$(fenster, IIF(projektOffen, "Kopie der Szene speichern", "Speichern unter"), vorschlag, FILTER_TEXT)
     IF ziel = "" THEN RETURN FALSE
+    IF projektOffen THEN RETURN kopieNach(mitEndung$(ziel))
     RETURN speichernNach(mitEndung$(ziel), FALSE)
+END FUNCTION
+
+' Eine Szene bleibt, wo sie ist: "Speichern unter" legt eine Kopie ab
+FUNCTION kopieNach(ziel AS STRING) AS BOOLEAN
+    TRY
+        sicherSchreiben(ziel, letzterText)
+    CATCH e
+        GTK_MESSAGE$(fenster, "„" + BASENAME(ziel) + "“ ließ sich nicht speichern:" + CHR$(10) + e, "error")
+        RETURN FALSE
+    END TRY
+    melden("Kopie gespeichert: " + BASENAME(ziel))
+    RETURN TRUE
 END FUNCTION
 
 FUNCTION speichern() AS BOOLEAN
@@ -556,6 +594,7 @@ FUNCTION speichern() AS BOOLEAN
 END FUNCTION
 
 FUNCTION ladenAus(p AS STRING) AS BOOLEAN
+    IF istProjekt(p) THEN RETURN projektOeffnen(p)
     DIM inhalt AS STRING = ""
     TRY
         inhalt = READALL(p)
@@ -563,6 +602,7 @@ FUNCTION ladenAus(p AS STRING) AS BOOLEAN
         GTK_MESSAGE$(fenster, "„" + BASENAME(p) + "“ ließ sich nicht öffnen:" + CHR$(10) + e, "error")
         RETURN FALSE
     END TRY
+    projektSchliessen()
     pfad = p
     einstSetzen("datei.zuletzt", pfad)
     textSetzen(inhalt)
@@ -580,7 +620,7 @@ FUNCTION dokumentVerlassen() AS BOOLEAN
     IF pfad = "" THEN
         frage = "Der Text ist noch nicht gespeichert. Jetzt speichern?"
     ELSE
-        frage = "Änderungen an „" + BASENAME(pfad) + "“ speichern?"
+        frage = "Änderungen an „" + dokumentName$() + "“ speichern?"
     END IF
     SELECT CASE GTK_MESSAGE$(fenster, frage, "question")
         CASE "yes"
@@ -625,7 +665,7 @@ SUB beenden()
         einstSetzen("fenster.breite", STR$(GTK_GET_WIDTH(fenster)))
         einstSetzen("fenster.hoehe", STR$(GTK_GET_HEIGHT(fenster)))
     END IF
-    einstSetzen("datei.zuletzt", pfad)
+    einstSetzen("datei.zuletzt", zuletzt$())
     TRY
         einstSpeichern()
     CATCH e
@@ -642,6 +682,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
         absatzSetzen(MID$(tag, 7))
         RETURN FALSE
     END IF
+    IF projektBefehl(tag) THEN RETURN FALSE
     SELECT CASE tag
         CASE "takt"
             IF textNeu THEN textHolen()
@@ -676,6 +717,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
             getipptSeitMarke = FALSE
         CASE "neu"
             IF dokumentVerlassen() THEN
+                projektSchliessen()
                 pfad = ""
                 textSetzen("")
                 melden("Neues Blatt")
@@ -737,7 +779,9 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
         CASE "alle"
             ersetzenAlle()
         CASE "esc"
-            IF suchOffen THEN
+            IF titelOffen THEN
+                titelFeldZu()
+            ELSEIF suchOffen THEN
                 sucheSchliessen()
             ELSEIF fokus THEN
                 fokusSetzen(FALSE)
@@ -791,15 +835,24 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
                 RETURN TRUE              ' Fenster bleibt offen
             END IF
         CASE "probe"
-            probeSchritt()
+            IF probeProjekt THEN
+                probeProjektSchritt()
+            ELSE
+                probeSchritt()
+            END IF
     END SELECT
     RETURN FALSE
 END FUNCTION
+
+IMPORT "ansicht/projekt.dh"
 
 ' --- Start -----------------------------------------------------------------
 ansichtAnwenden()
 GTK_SHOW(fenster)
 ansichtAnwenden()                    ' was GTK_SHOW zeigte, wieder nach dem Stand
+
+' der Ordner eines Projekts meint das Projekt
+IF startDatei <> "" AND DIR_EXISTS(startDatei) AND FILE_EXISTS(startDatei + "/" + PROJEKT_DATEI) THEN startDatei = startDatei + "/" + PROJEKT_DATEI
 
 IF startDatei <> "" THEN
     IF FILE_EXISTS(startDatei) THEN
@@ -824,6 +877,7 @@ END IF
 GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
 
 IMPORT "probe.dh"
+IMPORT "probe_projekt.dh"
 
 GTK_TIMEOUT(TAKT_MS, "takt")
 IF probe THEN GTK_TIMEOUT(TAKT_MS * 2, "probe")

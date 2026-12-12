@@ -1,0 +1,353 @@
+' Der Projektkern von Rauchzeichen ohne Oberflaeche: die Gliederung lesen und
+' schreiben, Eintraege einfuegen, verschieben und entfernen, ein Manuskript
+' zusammensetzen und zerlegen. Die Projekte liegen im Fallordner.
+
+=== gliederung lesen und schreiben
+IMPORT "rz.dh"
+DIM t AS STRING = !"Titel: Der Drache\r\n\r\n# Erster Teil\n## Ankunft\n- [Die [alte](x) Brücke](szenen/Die Brücke.md)\n\nirgendwas\n- [Böse](../../geheim.md)\n- [Böse](C:/geheim.md)\n- [Böse](/etc/x.md)\n- [Zwei](szenen/..zwei.md)\n"
+DIM p AS Projekt = projektAusText("ordner/buch", t)
+PRINT p.titel; " | "; zeile$(p)
+PRINT p.liste[2].datei
+PRINT projektText$(p);
+' noch einmal durch: bleibt gleich
+PRINT projektText$(projektAusText("x", projektText$(p))) = projektText$(p)
+' ohne Titel gilt der Ordner
+PRINT projektAusText("ordner/buch", "").titel
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+' Die Liste in einer Zeile: T:/K:/S: und Titel
+FUNCTION zeile$(p AS Projekt) AS STRING
+    DIM aus AS STRING = ""
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        aus = aus + IIF(aus = "", "", " ") + UPPER$(LEFT$(e.art, 1)) + ":" + e.titel
+    NEXT
+    RETURN aus
+END FUNCTION
+' "T:A K:1 S:a" -> Projekt ohne Dateien
+FUNCTION bau(s AS STRING) AS Projekt
+    DIM p AS Projekt = NEW Projekt("buch", "Buch")
+    DIM t AS STRING
+    FOR EACH t IN SPLIT$(s, " ")
+        DIM art AS STRING = IIF(LEFT$(t, 1) = "T", "teil", IIF(LEFT$(t, 1) = "K", "kapitel", "szene"))
+        ARRAY_PUSH(p.liste, NEW Eintrag(art, MID$(t, 2), IIF(art = "szene", "szenen/" + MID$(t, 2) + ".md", "")))
+    NEXT
+    RETURN p
+END FUNCTION
+--- erwartet
+Der Drache | T:Erster Teil K:Ankunft S:Die [alte](x) Brücke S:Zwei
+szenen/Die Brücke.md
+Titel: Der Drache
+
+# Erster Teil
+
+## Ankunft
+- [Die [alte](x) Brücke](szenen/Die Brücke.md)
+- [Zwei](szenen/..zwei.md)
+TRUE
+buch
+
+=== wohin ein neuer eintrag kommt
+IMPORT "rz.dh"
+DIM s AS STRING = "S:0 T:A S:a K:1 S:b S:c K:2 T:B"
+DIM p AS Projekt = bau(s)
+DIM i AS INTEGER
+FOR i = -1 TO LEN(p.liste) - 1
+    PRINT i; ": "; stelleFuer(p, "szene", i); " "; stelleFuer(p, "kapitel", i); " "; stelleFuer(p, "teil", i)
+NEXT
+i = ueberschriftEinfuegen(p, "kapitel", "  Neu \n da ", 4)
+PRINT i; " "; zeile$(p)
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+' Die Liste in einer Zeile: T:/K:/S: und Titel
+FUNCTION zeile$(p AS Projekt) AS STRING
+    DIM aus AS STRING = ""
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        aus = aus + IIF(aus = "", "", " ") + UPPER$(LEFT$(e.art, 1)) + ":" + e.titel
+    NEXT
+    RETURN aus
+END FUNCTION
+' "T:A K:1 S:a" -> Projekt ohne Dateien
+FUNCTION bau(s AS STRING) AS Projekt
+    DIM p AS Projekt = NEW Projekt("buch", "Buch")
+    DIM t AS STRING
+    FOR EACH t IN SPLIT$(s, " ")
+        DIM art AS STRING = IIF(LEFT$(t, 1) = "T", "teil", IIF(LEFT$(t, 1) = "K", "kapitel", "szene"))
+        ARRAY_PUSH(p.liste, NEW Eintrag(art, MID$(t, 2), IIF(art = "szene", "szenen/" + MID$(t, 2) + ".md", "")))
+    NEXT
+    RETURN p
+END FUNCTION
+--- erwartet
+-1: 8 8 8
+0: 1 1 1
+1: 3 7 7
+2: 3 3 7
+3: 6 6 7
+4: 5 6 7
+5: 6 6 7
+6: 7 7 7
+7: 8 8 8
+6 S:0 T:A S:a K:1 S:b S:c K:Neu \n da K:2 T:B
+
+=== verschieben nimmt den block mit
+IMPORT "rz.dh"
+SUB zeig(s AS STRING, i AS INTEGER, hoch AS BOOLEAN)
+    DIM p AS Projekt = bau(s)
+    DIM neu AS INTEGER = verschieben(p, i, hoch)
+    PRINT neu; " "; zeile$(p)
+END SUB
+DIM s AS STRING = "T:A K:1 S:a S:b K:2 S:c T:B S:d K:3 S:e"
+' Szene: im Kapitel, ins Nachbarkapitel, am Rand
+zeig(s, 3, TRUE)
+zeig(s, 2, TRUE)
+zeig(s, 3, FALSE)
+zeig(s, 9, FALSE)
+' Kapitel samt Szenen: im Teil, in den naechsten (hinter die losen Szenen), zurueck
+zeig(s, 1, FALSE)
+zeig(s, 4, TRUE)
+zeig(s, 4, FALSE)
+zeig("T:A K:1 T:B S:d K:2 S:c K:3 S:e", 4, TRUE)
+zeig(s, 8, FALSE)
+' Teil samt Kapiteln
+zeig(s, 0, FALSE)
+zeig(s, 6, TRUE)
+zeig(s, 0, TRUE)
+' lose Szenen davor geraten nicht ins Kapitel
+zeig("S:x K:1 S:a", 1, TRUE)
+zeig("K:1 S:a T:A", 2, TRUE)
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+' Die Liste in einer Zeile: T:/K:/S: und Titel
+FUNCTION zeile$(p AS Projekt) AS STRING
+    DIM aus AS STRING = ""
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        aus = aus + IIF(aus = "", "", " ") + UPPER$(LEFT$(e.art, 1)) + ":" + e.titel
+    NEXT
+    RETURN aus
+END FUNCTION
+' "T:A K:1 S:a" -> Projekt ohne Dateien
+FUNCTION bau(s AS STRING) AS Projekt
+    DIM p AS Projekt = NEW Projekt("buch", "Buch")
+    DIM t AS STRING
+    FOR EACH t IN SPLIT$(s, " ")
+        DIM art AS STRING = IIF(LEFT$(t, 1) = "T", "teil", IIF(LEFT$(t, 1) = "K", "kapitel", "szene"))
+        ARRAY_PUSH(p.liste, NEW Eintrag(art, MID$(t, 2), IIF(art = "szene", "szenen/" + MID$(t, 2) + ".md", "")))
+    NEXT
+    RETURN p
+END FUNCTION
+--- erwartet
+2 T:A K:1 S:b S:a K:2 S:c T:B S:d K:3 S:e
+1 T:A S:a K:1 S:b K:2 S:c T:B S:d K:3 S:e
+4 T:A K:1 S:a K:2 S:b S:c T:B S:d K:3 S:e
+9 T:A K:1 S:a S:b K:2 S:c T:B S:d K:3 S:e
+3 T:A K:2 S:c K:1 S:a S:b T:B S:d K:3 S:e
+1 T:A K:2 S:c K:1 S:a S:b T:B S:d K:3 S:e
+6 T:A K:1 S:a S:b T:B S:d K:2 S:c K:3 S:e
+2 T:A K:1 K:2 S:c T:B S:d K:3 S:e
+8 T:A K:1 S:a S:b K:2 S:c T:B S:d K:3 S:e
+4 T:B S:d K:3 S:e T:A K:1 S:a S:b K:2 S:c
+0 T:B S:d K:3 S:e T:A K:1 S:a S:b K:2 S:c
+0 T:A K:1 S:a S:b K:2 S:c T:B S:d K:3 S:e
+1 S:x K:1 S:a
+2 K:1 S:a T:A
+
+=== anlegen, szenen, papierkorb
+IMPORT "rz.dh"
+DIM p AS Projekt = projektAnlegen("buch", "Mein Buch")
+PRINT p.titel; " | "; zeile$(p); " | "; projektWoerter(p)
+' gleiche Titel, verbotene Zeichen: jede Szene behaelt ihre eigene Datei
+DIM i AS INTEGER = szeneEinfuegenBei(p, "Wer? Ich!", "eins zwei", 1)
+i = szeneEinfuegenBei(p, "Wer? Ich!", "drei", i)
+PRINT i; " "; p.liste[2].datei; " "; p.liste[3].datei; " "; projektWoerter(p)
+' entfernt heisst: im Papierkorb, auch zweimal derselbe Name
+PRINT entfernen(p, 2); " "; READALL("buch/papierkorb/Wer Ich!.md"); " "; FILE_EXISTS("buch/szenen/Wer Ich!.md")
+i = szeneEinfuegenBei(p, "Wer? Ich!", "vier", 1)
+PRINT p.liste[i].datei; " "; entfernen(p, i); " "; JOIN$(DIR_LIST("buch/papierkorb"), ", ")
+' eine Ueberschrift faellt weg, ihre Szenen bleiben
+PRINT entfernen(p, 0); " "; zeile$(p)
+PRINT entfernen(p, 0); " "; entfernen(p, 0); " "; zeile$(p)
+projektSpeichern(p)
+' was im Ordner liegt und fehlt, kommt beim Laden dazu; gezaehlt wird neu
+WRITEALL("buch/szenen/Fremd.md", "fuenf sechs sieben")
+WRITEALL("buch/szenen/notiz.txt", "keine Szene")
+DIM q AS Projekt = projektLaden("buch/projekt.rauch")
+PRINT q.ordner; " "; q.titel; " | "; zeile$(q); " | "; projektWoerter(q)
+' eine fehlende Datei ist eine leere Szene
+FILE_DELETE("buch/szenen/Fremd.md")
+PRINT "["; szenenText$(q, q.liste[1]); "] "; nachbarSzene(q, 0, TRUE); " "; nachbarSzene(q, 0, FALSE)
+' nie in einen Ordner, in dem schon etwas liegt
+TRY
+    projektAnlegen("buch", "Noch eins")
+CATCH e
+    PRINT e
+END TRY
+PRINT projektLaden("buch/projekt.rauch").titel
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+' Die Liste in einer Zeile: T:/K:/S: und Titel
+FUNCTION zeile$(p AS Projekt) AS STRING
+    DIM aus AS STRING = ""
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        aus = aus + IIF(aus = "", "", " ") + UPPER$(LEFT$(e.art, 1)) + ":" + e.titel
+    NEXT
+    RETURN aus
+END FUNCTION
+' "T:A K:1 S:a" -> Projekt ohne Dateien
+FUNCTION bau(s AS STRING) AS Projekt
+    DIM p AS Projekt = NEW Projekt("buch", "Buch")
+    DIM t AS STRING
+    FOR EACH t IN SPLIT$(s, " ")
+        DIM art AS STRING = IIF(LEFT$(t, 1) = "T", "teil", IIF(LEFT$(t, 1) = "K", "kapitel", "szene"))
+        ARRAY_PUSH(p.liste, NEW Eintrag(art, MID$(t, 2), IIF(art = "szene", "szenen/" + MID$(t, 2) + ".md", "")))
+    NEXT
+    RETURN p
+END FUNCTION
+--- erwartet
+Mein Buch | K:Kapitel 1 S:Szene 1 | 0
+3 szenen/Wer Ich!.md szenen/Wer Ich! 2.md 3
+TRUE eins zwei FALSE
+szenen/Wer Ich!.md TRUE Wer Ich! 2.md, Wer Ich!.md
+TRUE S:Szene 1 S:Wer? Ich!
+TRUE FALSE S:Wer? Ich!
+buch Mein Buch | S:Wer? Ich! S:Fremd | 4
+[] 1 -1
+der Ordner ist nicht leer
+Mein Buch
+
+=== umbenennen nimmt die datei mit
+IMPORT "rz.dh"
+DIM p AS Projekt = projektAnlegen("buch", "Buch")
+DIM i AS INTEGER = szeneEinfuegenBei(p, "Neue Szene", "Text", 1)
+DIM e AS Eintrag = p.liste[i]
+umbenennen(p, e, !"  Die\tBrücke ")
+PRINT e.titel; " | "; e.datei; " "; READALL("buch/" + e.datei); " "; FILE_EXISTS("buch/szenen/Neue Szene.md")
+' gleicher Dateiname: sie behaelt ihre, auch bei anderer Schreibweise
+umbenennen(p, e, "die Brücke?")
+PRINT e.titel; " | "; e.datei
+' ein vergebener Name wird gezaehlt, der eigene mit Zahl bleibt
+umbenennen(p, p.liste[1], "Die Brücke")
+PRINT p.liste[1].datei; " | "; e.datei
+umbenennen(p, p.liste[1], "Die Brücke!!")
+PRINT p.liste[1].titel; " | "; p.liste[1].datei
+' leer heisst: wie bisher; ein Kapitel hat keine Datei
+umbenennen(p, e, "  ")
+umbenennen(p, p.liste[0], "Ankunft")
+PRINT e.titel; " | "; zeile$(p); " | "; JOIN$(DIR_LIST("buch/szenen"), ", ")
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+' Die Liste in einer Zeile: T:/K:/S: und Titel
+FUNCTION zeile$(p AS Projekt) AS STRING
+    DIM aus AS STRING = ""
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        aus = aus + IIF(aus = "", "", " ") + UPPER$(LEFT$(e.art, 1)) + ":" + e.titel
+    NEXT
+    RETURN aus
+END FUNCTION
+' "T:A K:1 S:a" -> Projekt ohne Dateien
+FUNCTION bau(s AS STRING) AS Projekt
+    DIM p AS Projekt = NEW Projekt("buch", "Buch")
+    DIM t AS STRING
+    FOR EACH t IN SPLIT$(s, " ")
+        DIM art AS STRING = IIF(LEFT$(t, 1) = "T", "teil", IIF(LEFT$(t, 1) = "K", "kapitel", "szene"))
+        ARRAY_PUSH(p.liste, NEW Eintrag(art, MID$(t, 2), IIF(art = "szene", "szenen/" + MID$(t, 2) + ".md", "")))
+    NEXT
+    RETURN p
+END FUNCTION
+--- erwartet
+Die Brücke | szenen/Die Brücke.md Text FALSE
+die Brücke? | szenen/Die Brücke.md
+szenen/Die Brücke 2.md | szenen/Die Brücke.md
+Die Brücke!! | szenen/Die Brücke!!.md
+die Brücke? | K:Ankunft S:Die Brücke!! S:die Brücke? | Die Brücke!!.md, Die Brücke.md
+
+=== aus einem text ein projekt und zurueck
+IMPORT "rz.dh"
+DIM t AS STRING = !"Vorspann.\r\n\r\n# Eins\r\n\r\n## Ankunft\r\n\r\nDer Nebel lag schwer.\r\n\r\n* * *\r\n\r\nAm Morgen.\r\n\r\n### Zwischen\r\n\r\nMehr.\r\n\r\n# Zwei\r\n\r\n## Abschied\r\n\r\nEnde.\r\n"
+DIM p AS Projekt = projektAusManuskript("a", t)
+PRINT p.titel; " | "; zeile$(p)
+PRINT manuskript$(p) = REPLACE$(t, CR, "")
+PRINT READALL("a/szenen/Am Morgen.md");
+PRINT "--"
+' eine # ganz vorn ueber ## ist der Titel
+p = projektAusManuskript("b", !"\n# Der **Drache**\n\nEs war einmal.\n\n## Eins\nText eins.\n## Zwei\n")
+PRINT p.titel; " | "; zeile$(p)
+PRINT manuskript$(p);
+PRINT "--"
+' nur eine Ebene: Kapitel
+p = projektAusManuskript("c", !"# Eins\nA.\n# Zwei\nB.")
+PRINT p.titel; " | "; zeile$(p)
+p = projektAusManuskript("d", "Nur ein Brief.")
+PRINT p.titel; " | "; zeile$(p)
+p = projektAusManuskript("e", "")
+PRINT p.titel; " | "; zeile$(p); " "; FILE_EXISTS("e/projekt.rauch")
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+' Die Liste in einer Zeile: T:/K:/S: und Titel
+FUNCTION zeile$(p AS Projekt) AS STRING
+    DIM aus AS STRING = ""
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        aus = aus + IIF(aus = "", "", " ") + UPPER$(LEFT$(e.art, 1)) + ":" + e.titel
+    NEXT
+    RETURN aus
+END FUNCTION
+' "T:A K:1 S:a" -> Projekt ohne Dateien
+FUNCTION bau(s AS STRING) AS Projekt
+    DIM p AS Projekt = NEW Projekt("buch", "Buch")
+    DIM t AS STRING
+    FOR EACH t IN SPLIT$(s, " ")
+        DIM art AS STRING = IIF(LEFT$(t, 1) = "T", "teil", IIF(LEFT$(t, 1) = "K", "kapitel", "szene"))
+        ARRAY_PUSH(p.liste, NEW Eintrag(art, MID$(t, 2), IIF(art = "szene", "szenen/" + MID$(t, 2) + ".md", "")))
+    NEXT
+    RETURN p
+END FUNCTION
+--- erwartet
+a | S:Vorspann T:Eins K:Ankunft S:Der Nebel lag schwer S:Am Morgen T:Zwei K:Abschied S:Ende
+TRUE
+Am Morgen.
+
+### Zwischen
+
+Mehr.
+--
+Der Drache | S:Es war einmal K:Eins S:Text eins K:Zwei
+Es war einmal.
+
+# Eins
+
+Text eins.
+
+# Zwei
+--
+c | K:Eins S:A K:Zwei S:B
+d | S:Nur ein Brief
+e | S:Szene 1 TRUE
+

@@ -121,7 +121,7 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " headerbar .title { color: " + farbe$(t, "tinte") + "; }" + nl
     c = c + k + " headerbar .subtitle { color: " + farbe$(t, "leise") + "; }" + nl
     ' flache Knoepfe in den Leisten
-    DIM leisten AS ARRAY OF STRING = [k + " headerbar", k + " .formatleiste", k + " .suchleiste"]
+    DIM leisten AS ARRAY OF STRING = [k + " headerbar", k + " .formatleiste", k + " .suchleiste", k + " .naviwerkzeug"]
     DIM l AS STRING
     FOR EACH l IN leisten
         c = c + l + " button { background-image: none; background-color: transparent; border-color: transparent; box-shadow: none; color: " + farbe$(t, "leise") + "; -gtk-icon-shadow: none; text-shadow: none; }" + nl
@@ -144,6 +144,13 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .navigator row:hover { background-color: " + farbe$(t, "schweben") + "; }" + nl
     c = c + k + " .navigator row:selected { background-color: " + farbe$(t, "schweben") + "; color: " + farbe$(t, "tinte") + "; border-left-color: " + farbe$(t, "akzent") + "; }" + nl
     c = c + k + " .navigator row:selected label { color: " + farbe$(t, "tinte") + "; }" + nl
+    ' Projekt: Teile, Kapitel, Szenen, darunter Werkzeuge und Titelfeld
+    c = c + k + " .navigator row .pteil { color: " + farbe$(t, "akzent") + "; }" + nl
+    c = c + k + " .navigator row .zahl, " + k + " .navigator row:selected .zahl { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + k + " .navigator row .offen { color: " + farbe$(t, "akzent") + "; }" + nl
+    c = c + k + " .naviwerkzeug { border-top: 1px solid " + farbe$(t, "linie") + "; }" + nl
+    c = c + k + " .navigator .titelfeld { background-image: none; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; border-color: " + farbe$(t, "akzent") + "; box-shadow: none; }" + nl
+    c = c + k + " entry selection { background-color: " + farbe$(t, "auswahl") + "; color: " + farbe$(t, "tinte") + "; }" + nl
     c = c + k + " paned > separator { background-color: " + farbe$(t, "linie") + "; background-image: none; min-width: 1px; }" + nl
     ' Statusleiste
     c = c + k + " .statusleiste { background-color: " + farbe$(t, "leiste") + "; border-top: 1px solid " + farbe$(t, "linie") + "; }" + nl
@@ -175,6 +182,13 @@ FUNCTION stilCss$() AS STRING
     c = c + ".navigator .ebene1 { font-weight: bold; font-size: 10.5pt; }" + nl
     c = c + ".navigator .ebene2 { font-size: 10pt; }" + nl
     c = c + ".navigator .ebene3 { font-size: 9.5pt; font-style: italic; }" + nl
+    c = c + ".navigator .pteil { font-size: 8.5pt; font-weight: bold; letter-spacing: 2px; margin-top: 10px; }" + nl
+    c = c + ".navigator .pkapitel { font-weight: bold; font-size: 10.5pt; margin-top: 4px; }" + nl
+    c = c + ".navigator .pszene { font-size: 10pt; margin-left: 14px; }" + nl
+    c = c + ".navigator .zahl { font-family: " + SANS + "; font-size: 8pt; }" + nl
+    c = c + ".naviwerkzeug { padding: 3px 8px; }" + nl
+    c = c + ".naviwerkzeug button { padding: 4px 7px; min-height: 22px; min-width: 22px; }" + nl
+    c = c + ".navigator .titelfeld { margin: 8px 10px; min-height: 28px; font-family: " + SERIF + "; }" + nl
     c = c + ".statusleiste label { font-size: 9pt; padding: 4px 14px; }" + nl
     c = c + ".schrift-serif .schreibtisch textview { font-family: " + SERIF + "; }" + nl
     c = c + ".schrift-sans .schreibtisch textview { font-family: " + SANS + "; }" + nl

@@ -1,0 +1,443 @@
+' Rauchzeichen -- ein Buch als Projekt: ein Ordner, eine Datei je Szene
+'
+'   Mein Buch/
+'     projekt.rauch     die Gliederung, selbst lesbares Markdown
+'     szenen/*.md       je Szene eine Datei
+'     papierkorb/*.md   entfernte Szenen (nichts geht verloren)
+'
+'   projekt.rauch:      Titel: Der Drache im Nebel
+'
+'                       # Erster Teil
+'                       ## Ankunft
+'                       - [Die Brücke](szenen/Die Brücke.md)
+'
+' Die Gliederung ist eine flache Liste in Lesereihenfolge. Was zu einem
+' Kapitel gehoert, steht dahinter, bis das naechste Kapitel oder der naechste
+' Teil beginnt. So gibt es keine Verschachtelung, die nicht stimmen koennte.
+'
+' Ohne Oberflaeche (pruefbar ohne GTK); braucht text, datei, markdown.
+
+CONST PROJEKT_DATEI = "projekt.rauch"
+CONST SZENEN_ORDNER = "szenen"
+CONST PAPIERKORB = "papierkorb"
+
+CLASS Eintrag
+    DIM art AS STRING               ' "teil", "kapitel" oder "szene"
+    DIM titel AS STRING
+    DIM datei AS STRING             ' nur Szene: "szenen/Die Brücke.md"
+    DIM anzahl AS INTEGER           ' nur Szene: Woerter
+    SUB Init(a AS STRING, t AS STRING, d AS STRING)
+        art = a
+        titel = t
+        datei = d
+    END SUB
+END CLASS
+
+CLASS Projekt
+    DIM ordner AS STRING
+    DIM titel AS STRING
+    DIM liste AS ARRAY OF Eintrag
+    SUB Init(o AS STRING, t AS STRING)
+        ordner = o
+        titel = t
+    END SUB
+END CLASS
+
+' Ein Titel passt in eine Zeile
+FUNCTION titelSauber$(t AS STRING, vorgabe AS STRING) AS STRING
+    DIM s AS STRING = TRIM$(REGEX_REPLACE(t, "\s+", " "))
+    RETURN IIF(s = "", vorgabe, s)
+END FUNCTION
+
+' --- Lesen und Schreiben ---------------------------------------------------
+
+' Nur Dateien im Projektordner: ein fremdes Projekt darf nicht nach draussen zeigen
+FUNCTION dateiErlaubt(d AS STRING) AS BOOLEAN
+    IF d = "" OR REGEX_TEST(d, "^[/\\]|:") THEN RETURN FALSE
+    RETURN NOT REGEX_TEST(d, "(^|[/\\])\.\.([/\\]|$)")
+END FUNCTION
+
+FUNCTION projektText$(p AS Projekt) AS STRING
+    DIM aus AS STRING = "Titel: " + p.titel + LF
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        SELECT CASE e.art
+            CASE "teil"
+                aus = aus + LF + "# " + e.titel + LF
+            CASE "kapitel"
+                aus = aus + LF + "## " + e.titel + LF
+            CASE ELSE
+                aus = aus + "- [" + e.titel + "](" + e.datei + ")" + LF
+        END SELECT
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Was keine der bekannten Zeilen ist, wird uebergangen
+FUNCTION projektAusText(ordner AS STRING, text AS STRING) AS Projekt
+    DIM p AS Projekt = NEW Projekt(ordner, BASENAME(ordner))
+    DIM roh AS STRING
+    FOR EACH roh IN SPLIT$(text, LF)
+        DIM z AS STRING = TRIM$(ohneCr$(roh))
+        IF LEFT$(z, 6) = "Titel:" THEN
+            p.titel = titelSauber$(MID$(z, 6), p.titel)
+        ELSEIF LEFT$(z, 3) = "## " THEN
+            ARRAY_PUSH(p.liste, NEW Eintrag("kapitel", titelSauber$(MID$(z, 3), "Kapitel"), ""))
+        ELSEIF LEFT$(z, 2) = "# " THEN
+            ARRAY_PUSH(p.liste, NEW Eintrag("teil", titelSauber$(MID$(z, 2), "Teil"), ""))
+        ELSEIF LEFT$(z, 3) = "- [" AND RIGHT$(z, 1) = ")" THEN
+            ' der Titel darf selbst Klammern haben: es zaehlt das letzte "]("
+            DIM m AS INTEGER = INSTRREV(z, "](")
+            IF m >= 0 THEN
+                DIM d AS STRING = MID$(z, m + 2, LEN(z) - m - 3)
+                IF dateiErlaubt(d) THEN ARRAY_PUSH(p.liste, NEW Eintrag("szene", titelSauber$(MID$(z, 3, m - 3), "Szene"), d))
+            END IF
+        END IF
+    NEXT
+    RETURN p
+END FUNCTION
+
+FUNCTION projektDatei$(p AS Projekt) AS STRING
+    RETURN p.ordner + "/" + PROJEKT_DATEI
+END FUNCTION
+
+FUNCTION szenenPfad$(p AS Projekt, e AS Eintrag) AS STRING
+    RETURN p.ordner + "/" + e.datei
+END FUNCTION
+
+SUB projektSpeichern(p AS Projekt)
+    sicherSchreiben(projektDatei$(p), projektText$(p))
+END SUB
+
+' Der Text einer Szene; fehlt ihre Datei, ist sie leer
+FUNCTION szenenText$(p AS Projekt, e AS Eintrag) AS STRING
+    IF NOT FILE_EXISTS(szenenPfad$(p, e)) THEN RETURN ""
+    RETURN READALL(szenenPfad$(p, e))
+END FUNCTION
+
+FUNCTION szeneMitDatei(p AS Projekt, datei AS STRING) AS INTEGER
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(p.liste) - 1
+        IF p.liste[i].art = "szene" AND LOWER$(p.liste[i].datei) = LOWER$(datei) THEN RETURN i
+    NEXT
+    RETURN -1
+END FUNCTION
+
+' Laedt die Gliederung. Szenen, die im Ordner liegen und in ihr fehlen,
+' kommen ans Ende (etwa von einem anderen Rechner dazukopiert).
+FUNCTION projektLaden(datei AS STRING) AS Projekt
+    DIM p AS Projekt = projektAusText(PATH_DIR(datei), READALL(datei))
+    DIM ordner AS STRING = p.ordner + "/" + SZENEN_ORDNER
+    IF DIR_EXISTS(ordner) THEN
+        DIM n AS STRING
+        FOR EACH n IN DIR_LIST(ordner, "*.md")
+            DIM d AS STRING = SZENEN_ORDNER + "/" + BASENAME(n)
+            IF szeneMitDatei(p, d) < 0 THEN ARRAY_PUSH(p.liste, NEW Eintrag("szene", LEFT$(BASENAME(n), LEN(BASENAME(n)) - 3), d))
+        NEXT
+    END IF
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        IF e.art = "szene" THEN e.anzahl = woerter(szenenText$(p, e))
+    NEXT
+    RETURN p
+END FUNCTION
+
+FUNCTION projektWoerter(p AS Projekt) AS INTEGER
+    DIM n AS INTEGER = 0
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        n = n + e.anzahl
+    NEXT
+    RETURN n
+END FUNCTION
+
+' Ein freier Dateiname fuer eine Szene: "Die Brücke.md", "Die Brücke 2.md".
+' `eigene` ist die Datei, die sie schon hat: die darf sie behalten.
+FUNCTION freieDatei$(p AS Projekt, titel AS STRING, eigene AS STRING) AS STRING
+    DIM name AS STRING = namensvorschlag$(titel)
+    name = LEFT$(name, LEN(name) - 3)
+    DIM d AS STRING = SZENEN_ORDNER + "/" + name + ".md"
+    DIM n AS INTEGER = 2
+    WHILE szeneMitDatei(p, d) >= 0 OR FILE_EXISTS(p.ordner + "/" + d)
+        ' auch "brücke" -> "Brücke": fuer Windows dieselbe Datei
+        IF LOWER$(d) = LOWER$(eigene) THEN RETURN eigene
+        d = SZENEN_ORDNER + "/" + name + " " + STR$(n) + ".md"
+        n = n + 1
+    WEND
+    RETURN d
+END FUNCTION
+
+' --- Umbauen -----------------------------------------------------------------
+
+' Die naechste Ueberschrift hinter i: ein Teil, oder auch ein Kapitel
+FUNCTION naechsteUeberschrift(p AS Projekt, i AS INTEGER, nurTeile AS BOOLEAN) AS INTEGER
+    DIM k AS INTEGER
+    FOR k = i + 1 TO LEN(p.liste) - 1
+        IF p.liste[k].art = "teil" OR (p.liste[k].art = "kapitel" AND NOT nurTeile) THEN RETURN k
+    NEXT
+    RETURN LEN(p.liste)
+END FUNCTION
+
+' Der Block eines Eintrags endet vor dieser Stelle: ein Kapitel nimmt seine
+' Szenen mit, ein Teil seine Kapitel
+FUNCTION blockEnde(p AS Projekt, i AS INTEGER) AS INTEGER
+    IF p.liste[i].art = "szene" THEN RETURN i + 1
+    RETURN naechsteUeberschrift(p, i, p.liste[i].art = "teil")
+END FUNCTION
+
+' Wohin kommt ein neuer Eintrag dieser Art, wenn `bei` gewaehlt ist?
+FUNCTION stelleFuer(p AS Projekt, art AS STRING, bei AS INTEGER) AS INTEGER
+    IF bei < 0 OR bei >= LEN(p.liste) THEN RETURN LEN(p.liste)
+    IF art = "szene" THEN
+        IF p.liste[bei].art = "szene" THEN RETURN bei + 1
+        RETURN naechsteUeberschrift(p, bei, FALSE)
+    END IF
+    ' ein Kapitel bei einem Teil kommt an dessen Ende
+    RETURN naechsteUeberschrift(p, bei, art = "teil" OR p.liste[bei].art = "teil")
+END FUNCTION
+
+FUNCTION ueberschriftEinfuegen(p AS Projekt, art AS STRING, titel AS STRING, bei AS INTEGER) AS INTEGER
+    DIM i AS INTEGER = stelleFuer(p, art, bei)
+    ARRAY_INSERT(p.liste, i, NEW Eintrag(art, titelSauber$(titel, IIF(art = "teil", "Teil", "Kapitel")), ""))
+    RETURN i
+END FUNCTION
+
+' Legt auch die Datei an
+FUNCTION szeneEinfuegenBei(p AS Projekt, titel AS STRING, inhalt AS STRING, bei AS INTEGER) AS INTEGER
+    DIM i AS INTEGER = stelleFuer(p, "szene", bei)
+    DIM t AS STRING = titelSauber$(titel, "Szene")
+    DIM e AS Eintrag = NEW Eintrag("szene", t, freieDatei$(p, t, ""))
+    e.anzahl = woerter(inhalt)
+    IF NOT DIR_EXISTS(p.ordner + "/" + SZENEN_ORDNER) THEN DIR_CREATE(p.ordner + "/" + SZENEN_ORDNER)
+    sicherSchreiben(szenenPfad$(p, e), inhalt)
+    ARRAY_INSERT(p.liste, i, e)
+    RETURN i
+END FUNCTION
+
+' Ein neuer Titel; die Datei einer Szene heisst danach auch so
+SUB umbenennen(p AS Projekt, e AS Eintrag, titel AS STRING)
+    DIM neu AS STRING = titelSauber$(titel, e.titel)
+    IF neu = e.titel THEN RETURN
+    IF e.art = "szene" THEN
+        DIM d AS STRING = freieDatei$(p, neu, e.datei)
+        IF d <> e.datei THEN
+            IF FILE_EXISTS(szenenPfad$(p, e)) THEN FILE_RENAME(szenenPfad$(p, e), p.ordner + "/" + d)
+            e.datei = d
+        END IF
+    END IF
+    e.titel = neu
+END SUB
+
+' Den Block [von, bis) vor die Stelle `ziel` setzen (ausserhalb des Blocks)
+SUB blockVersetzen(p AS Projekt, von AS INTEGER, bis AS INTEGER, ziel AS INTEGER)
+    DIM n AS INTEGER = bis - von
+    DIM k AS INTEGER
+    FOR k = 0 TO n - 1
+        IF ziel < von THEN
+            ARRAY_INSERT(p.liste, ziel + k, ARRAY_REMOVE_AT(p.liste, von + k))
+        ELSE
+            ARRAY_INSERT(p.liste, ziel - 1, ARRAY_REMOVE_AT(p.liste, von))
+        END IF
+    NEXT
+END SUB
+
+' Verschiebt einen Eintrag samt Block um einen Platz. Eine Szene wandert auch
+' ins Nachbarkapitel, ein Kapitel in den Nachbarteil. Liefert die neue Stelle;
+' dieselbe, wenn es nicht weitergeht.
+FUNCTION verschieben(p AS Projekt, i AS INTEGER, hoch AS BOOLEAN) AS INTEGER
+    DIM e AS Eintrag = p.liste[i]
+    DIM ende AS INTEGER = blockEnde(p, i)
+    DIM ziel AS INTEGER = -1
+    DIM k AS INTEGER
+    IF e.art = "szene" THEN
+        IF hoch AND i > 0 THEN ziel = i - 1
+        IF NOT hoch AND ende < LEN(p.liste) THEN ziel = ende + 1
+    ELSEIF hoch THEN
+        ' vor die vorige Ueberschrift; davor stehen hoechstens lose Szenen,
+        ' die sonst unversehens in diesen Block gerieten
+        FOR k = i - 1 TO 0 STEP -1
+            IF p.liste[k].art = "teil" OR (p.liste[k].art = "kapitel" AND e.art = "kapitel") THEN
+                ziel = k
+                EXIT FOR
+            END IF
+        NEXT
+    ELSEIF ende < LEN(p.liste) THEN
+        IF p.liste[ende].art = e.art THEN
+            ziel = blockEnde(p, ende)
+        ELSE
+            ' ein Kapitel in den naechsten Teil, hinter dessen lose Szenen
+            ziel = naechsteUeberschrift(p, ende, FALSE)
+        END IF
+    END IF
+    IF ziel < 0 THEN RETURN i
+    blockVersetzen(p, i, ende, ziel)
+    RETURN IIF(ziel < i, ziel, ziel - (ende - i))
+END FUNCTION
+
+FUNCTION szenenAnzahl(p AS Projekt) AS INTEGER
+    DIM n AS INTEGER = 0
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        IF e.art = "szene" THEN n = n + 1
+    NEXT
+    RETURN n
+END FUNCTION
+
+' Die naechste (vorige) Szene ab i, -1 = keine
+FUNCTION nachbarSzene(p AS Projekt, i AS INTEGER, vorwaerts AS BOOLEAN) AS INTEGER
+    DIM k AS INTEGER = i + IIF(vorwaerts, 1, -1)
+    WHILE k >= 0 AND k < LEN(p.liste)
+        IF p.liste[k].art = "szene" THEN RETURN k
+        k = k + IIF(vorwaerts, 1, -1)
+    WEND
+    RETURN -1
+END FUNCTION
+
+' Nimmt einen Eintrag heraus. Die Datei einer Szene kommt in den Papierkorb
+' des Projekts; bei Kapitel und Teil faellt nur die Ueberschrift weg, die
+' Szenen bleiben stehen. Die letzte Szene bleibt (FALSE).
+FUNCTION entfernen(p AS Projekt, i AS INTEGER) AS BOOLEAN
+    DIM e AS Eintrag = p.liste[i]
+    IF e.art = "szene" THEN
+        IF szenenAnzahl(p) = 1 THEN RETURN FALSE
+        IF FILE_EXISTS(szenenPfad$(p, e)) THEN
+            DIM korb AS STRING = p.ordner + "/" + PAPIERKORB
+            IF NOT DIR_EXISTS(korb) THEN DIR_CREATE(korb)
+            DIM name AS STRING = LEFT$(BASENAME(e.datei), LEN(BASENAME(e.datei)) - 3)
+            DIM ziel AS STRING = korb + "/" + name + ".md"
+            DIM n AS INTEGER = 2
+            WHILE FILE_EXISTS(ziel)
+                ziel = korb + "/" + name + " " + STR$(n) + ".md"
+                n = n + 1
+            WEND
+            FILE_RENAME(szenenPfad$(p, e), ziel)
+        END IF
+    END IF
+    ARRAY_REMOVE_AT(p.liste, i)
+    RETURN TRUE
+END FUNCTION
+
+' Das Kapitel (sonst der Teil), in dem ein Eintrag steht; "" = davor
+FUNCTION ueberschriftVon$(p AS Projekt, i AS INTEGER) AS STRING
+    DIM k AS INTEGER
+    FOR k = i TO 0 STEP -1
+        IF p.liste[k].art <> "szene" THEN RETURN p.liste[k].titel
+    NEXT
+    RETURN ""
+END FUNCTION
+
+' --- Anlegen, Zerlegen, Zusammensetzen ------------------------------------------
+
+' Ohne Leerzeilen vorn und hinten, mit LF
+FUNCTION ohneRand$(t AS STRING) AS STRING
+    DIM s AS STRING = REPLACE$(t, CR + LF, LF)
+    s = REGEX_REPLACE(s, "^(?:[ \t]*\n)+", "")
+    RETURN REGEX_REPLACE(s, "\s+$", "")
+END FUNCTION
+
+' Das ganze Buch als ein Text: Teil und Kapitel als Ueberschriften, Szenen
+' durch * * * getrennt. Ohne Teile sind die Kapitel die oberste Ebene.
+FUNCTION manuskript$(p AS Projekt) AS STRING
+    DIM mitTeilen AS BOOLEAN = FALSE
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        IF e.art = "teil" THEN mitTeilen = TRUE
+    NEXT
+    DIM aus AS STRING = ""
+    DIM nachSzene AS BOOLEAN = FALSE
+    FOR EACH e IN p.liste
+        DIM stueck AS STRING
+        IF e.art = "szene" THEN
+            stueck = ohneRand$(szenenText$(p, e))
+            IF stueck <> "" AND nachSzene THEN stueck = "* * *" + LF + LF + stueck
+            IF stueck <> "" THEN nachSzene = TRUE
+        ELSE
+            stueck = IIF(e.art = "teil" OR NOT mitTeilen, "# ", "## ") + e.titel
+            nachSzene = FALSE
+        END IF
+        IF stueck <> "" THEN aus = aus + IIF(aus = "", "", LF) + stueck + LF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Ein neuer Ordner mit einem Kapitel und einer leeren Szene
+FUNCTION projektAnlegen(ordner AS STRING, titel AS STRING) AS Projekt
+    ordnerBereiten(ordner)
+    DIM p AS Projekt = NEW Projekt(ordner, titelSauber$(titel, BASENAME(ordner)))
+    ueberschriftEinfuegen(p, "kapitel", "Kapitel 1", -1)
+    szeneEinfuegenBei(p, "Szene 1", "", 0)
+    projektSpeichern(p)
+    RETURN p
+END FUNCTION
+
+' Nie in einen Ordner, in dem schon etwas liegt
+SUB ordnerBereiten(ordner AS STRING)
+    IF FILE_EXISTS(ordner) AND NOT DIR_EXISTS(ordner) THEN THROW "dort liegt schon eine Datei dieses Namens"
+    IF DIR_EXISTS(ordner) THEN
+        IF LEN(DIR_LIST(ordner)) > 0 THEN THROW "der Ordner ist nicht leer"
+    ELSE
+        DIR_CREATE(ordner)
+    END IF
+END SUB
+
+' Ein Titel fuer eine Szene aus ihrem Anfang
+FUNCTION szenenTitel$(inhalt AS STRING, nummer AS INTEGER) AS STRING
+    DIM t AS STRING = namensvorschlag$(inhalt)
+    IF t = "Unbenannt.md" THEN RETURN "Szene " + STR$(nummer)
+    RETURN LEFT$(t, LEN(t) - 3)
+END FUNCTION
+
+' Aus einem Text ein Projekt. Hat er # und ##, sind das Teile und Kapitel --
+' ausser die einzige # steht ganz vorn: dann ist sie der Titel. Hat er nur
+' eine Ebene, sind das Kapitel. * * * trennt Szenen, ### bleibt im Text.
+FUNCTION projektAusManuskript(ordner AS STRING, text AS STRING) AS Projekt
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(REPLACE$(text, CR + LF, LF), LF)
+    DIM eins AS INTEGER = 0
+    DIM zwei AS INTEGER = 0
+    DIM titelZeile AS INTEGER = -1
+    DIM textDavor AS BOOLEAN = FALSE
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(zeilen) - 1
+        SELECT CASE zeilenArt$(zeilen[i])
+            CASE "h1"
+                eins = eins + 1
+                IF eins = 1 AND NOT textDavor THEN titelZeile = i
+            CASE "h2"
+                zwei = zwei + 1
+        END SELECT
+        IF TRIM$(zeilen[i]) <> "" THEN textDavor = TRUE
+    NEXT
+    ' eine einzige # ganz vorn ueber ## ist der Titel des Buchs
+    IF eins <> 1 OR zwei = 0 THEN titelZeile = -1
+    DIM mitTeilen AS BOOLEAN = eins > 0 AND zwei > 0 AND titelZeile < 0
+
+    ordnerBereiten(ordner)
+    DIM p AS Projekt = NEW Projekt(ordner, BASENAME(ordner))
+    IF titelZeile >= 0 THEN p.titel = kapitelTitel$(zeilen[titelZeile])
+    DIM sammeln AS ARRAY OF STRING
+    FOR i = 0 TO LEN(zeilen) - 1
+        DIM art AS STRING = zeilenArt$(zeilen[i])
+        IF i = titelZeile THEN
+            ' schon der Titel
+        ELSEIF art = "h1" OR art = "h2" THEN
+            szeneAblegen(p, sammeln)
+            sammeln = []
+            ueberschriftEinfuegen(p, IIF(mitTeilen AND art = "h1", "teil", "kapitel"), kapitelTitel$(zeilen[i]), -1)
+        ELSEIF art = "szene" THEN
+            szeneAblegen(p, sammeln)
+            sammeln = []
+        ELSE
+            ARRAY_PUSH(sammeln, zeilen[i])
+        END IF
+    NEXT
+    szeneAblegen(p, sammeln)
+    IF szenenAnzahl(p) = 0 THEN szeneEinfuegenBei(p, "Szene 1", "", -1)
+    projektSpeichern(p)
+    RETURN p
+END FUNCTION
+
+SUB szeneAblegen(p AS Projekt, zeilen AS ARRAY OF STRING)
+    DIM inhalt AS STRING = ohneRand$(JOIN$(zeilen, LF))
+    IF inhalt = "" THEN RETURN
+    szeneEinfuegenBei(p, szenenTitel$(inhalt, szenenAnzahl(p) + 1), inhalt + LF, -1)
+END SUB
