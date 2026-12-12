@@ -1,0 +1,325 @@
+' Rauchzeichen -- die Pinnwand (Umschalt+F5): jede Szene eine Karte, unter
+' ihrem Kapitel und in seiner Farbe. Ziehen ordnet das Buch um: eine Karte
+' zwischen zwei andere, auf ein Kapitel an dessen Anfang, auf das gestrichelte
+' Feld an dessen Ende; ein Kapitel oder Teil auf ein anderes nimmt dessen Platz.
+'
+' Sie teilt mit der Uebersicht die Zeilen (ueberZeilen), die Filter und die
+' Summe. Ein Klick waehlt, ein Doppelklick oder Enter geht zum Text.
+
+' Was von einer Zeile an der Wand haengt
+CLASS Pinnteil
+    DIM knopf AS GTKWIDGET
+    DIM titel AS GTKWIDGET
+    DIM text AS GTKWIDGET           ' ab hier nur die Karte einer Szene
+    DIM wer AS GTKWIDGET
+    DIM stand AS GTKWIDGET
+    DIM zahl AS GTKWIDGET           ' auch der Kopf
+    DIM plus AS GTKWIDGET           ' das gestrichelte Feld, das an diesem Platz haengt
+    DIM farbe AS INTEGER            ' -1 = noch keine
+    DIM markiert AS BOOLEAN         ' als gewaehlt
+    SUB Init()
+        farbe = -1
+    END SUB
+END CLASS
+
+CONST DOPPELKLICK_MS = 500
+
+FUNCTION pinnLabel(klasse AS STRING) AS GTKWIDGET
+    DIM l AS GTKWIDGET = GTK_LABEL("")
+    GTK_ADD_CLASS(l, klasse)
+    GTK_SET_PROPERTY(l, "xalign", 0.0)
+    GTK_SET_PROPERTY(l, "ellipsize", "end")
+    GTK_SET_PROPERTY(l, "max-width-chars", 1)    ' ein langer Text macht nichts breiter
+    RETURN l
+END FUNCTION
+
+' Nach jeder Aenderung am Buch; gebaut wird nur, wenn sich die Anordnung aendert
+SUB pinnZeigen()
+    DIM je AS INTEGER = pinnSpalten(mitteFrei())
+    DIM gefiltert AS BOOLEAN = ueberStand <> JEDER_STAND OR ueberKarte <> NIL
+    DIM kennung AS STRING = STR$(je) + IIF(gefiltert, "f", "a")
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(ueberZeilen) - 1
+        kennung = kennung + LEFT$(ueberZeilen[i].eintrag.art, 1)
+    NEXT
+    DIM neu AS BOOLEAN = kennung <> pinnKennung
+    ' Wandert eine Karte, wandert die Tastatur mit ihr -- auch wenn dieselben
+    ' Knoepfe nur neu beschriftet werden
+    DIM fokusHier AS BOOLEAN = FALSE
+    DIM t AS Pinnteil
+    FOR EACH t IN pinnTeile
+        IF GTK_GET_PROPERTY_BOOL(t.knopf, "is-focus") THEN fokusHier = TRUE
+    NEXT
+    IF neu THEN
+        pinnKennung = kennung
+        pinnJe = je
+        pinnMarkieren(NIL, "")
+        GTK_FREE(pinnTafel)
+        pinnTafel = GTK_BOX(TRUE, 0)
+        GTK_ADD_CLASS(pinnTafel, "tafel")
+        GTK_ADD(pinnHuelle, pinnTafel, expand: TRUE)
+        pinnTeile = []
+        DIM g AS Pinngruppe
+        FOR EACH g IN pinnGruppen(ueberZeilen)
+            pinnGruppeBauen(g, NOT gefiltert)
+        NEXT
+        GTK_SHOW(pinnTafel)
+    END IF
+    DIM farben AS ARRAY OF INTEGER = kapitelFarben(buch, KAPITEL_FARBEN)
+    FOR i = 0 TO LEN(ueberZeilen) - 1
+        pinnFuellen(pinnTeile[i], ueberZeilen[i], farben[stelleVon(ueberZeilen[i].eintrag)])
+    NEXT
+    pinnWahlZeigen()
+    IF fokusHier THEN pinnFokus()
+END SUB
+
+SUB pinnGruppeBauen(g AS Pinngruppe, mitNeu AS BOOLEAN)
+    DIM auf AS INTEGER = LEN(pinnTeile)
+    IF g.kopf <> NIL THEN
+        DIM k AS Pinnteil = NEW Pinnteil()
+        DIM streifen AS GTKWIDGET = GTK_BOX(FALSE, 12)
+        k.titel = pinnLabel("pinntitel")
+        k.zahl = GTK_LABEL("")
+        GTK_ADD_CLASS(k.zahl, "pinnzahl")
+        GTK_ADD(streifen, k.titel, expand: TRUE)
+        GTK_ADD(streifen, k.zahl)
+        k.knopf = pinnKnopf(streifen, "pinn" + g.kopf.eintrag.art, k)
+        GTK_ADD(pinnTafel, k.knopf)
+    END IF
+    IF LEN(g.karten) = 0 AND NOT mitNeu THEN RETURN
+    ' ein Teil mit Kapiteln braucht kein leeres Feld unter sich
+    IF LEN(g.karten) = 0 AND g.kopf.eintrag.art = "teil" AND g.kopf.szenen > 0 THEN RETURN
+    DIM raster AS GTKWIDGET = GTK_GRID()
+    GTK_ADD_CLASS(raster, "pinnraster")
+    GTK_SET_PROPERTY(raster, "column-homogeneous", TRUE)
+    GTK_SET_PROPERTY(raster, "column-spacing", PINN_LUECKE)
+    GTK_SET_PROPERTY(raster, "row-spacing", PINN_LUECKE)
+    DIM n AS INTEGER = 0
+    DIM z AS INTEGER
+    FOR EACH z IN g.karten
+        GTK_ATTACH(raster, pinnKarteBauen(), n MOD pinnJe, n \ pinnJe)
+        n = n + 1
+    NEXT
+    IF mitNeu THEN
+        DIM hin AS INTEGER = IIF(g.kopf = NIL, LEN(pinnTeile) - 1, auf)
+        DIM plus AS GTKWIDGET = GTK_BUTTON("+  Szene")
+        GTK_ADD_CLASS(plus, "pinnneu")
+        GTK_SET_PROPERTY(plus, "hexpand", TRUE)
+        GTK_SET_PROPERTY(plus, "tooltip-text", "Neue Szene – oder eine Karte hierher ziehen")
+        GTK_CONNECT(plus, "clicked", "pinn_neu:" + STR$(hin))
+        pinnZiel(plus, "+" + STR$(hin))
+        pinnTeile[hin].plus = plus
+        GTK_ATTACH(raster, plus, n MOD pinnJe, n \ pinnJe)
+        n = n + 1
+    END IF
+    ' die Plaetze der ersten Reihe, die leer bleiben, halten die Breite
+    WHILE n < pinnJe
+        DIM leer AS GTKWIDGET = GTK_LABEL("")
+        GTK_SET_PROPERTY(leer, "hexpand", TRUE)
+        GTK_ATTACH(raster, leer, n, 0)
+        n = n + 1
+    WEND
+    GTK_ADD(pinnTafel, raster)
+END SUB
+
+FUNCTION pinnKarteBauen() AS GTKWIDGET
+    DIM t AS Pinnteil = NEW Pinnteil()
+    DIM b AS GTKWIDGET = GTK_BOX(TRUE, 4)
+    t.titel = pinnLabel("pinntitel")
+    t.text = pinnLabel("pinntext")
+    GTK_SET_PROPERTY(t.text, "wrap", TRUE)
+    GTK_SET_PROPERTY(t.text, "lines", 4)
+    GTK_SET_PROPERTY(t.text, "yalign", 0.0)
+    t.wer = pinnLabel("pinnwer")
+    DIM fuss AS GTKWIDGET = GTK_BOX(FALSE, 6)
+    t.stand = GTK_LABEL("")
+    GTK_ADD_CLASS(t.stand, "pinnstand")
+    t.zahl = GTK_LABEL("")
+    GTK_ADD_CLASS(t.zahl, "pinnzahl")
+    GTK_ADD(fuss, t.stand)
+    GTK_ADD(fuss, GTK_LABEL(""), expand: TRUE)
+    GTK_ADD(fuss, t.zahl)
+    GTK_ADD(b, t.titel)
+    GTK_ADD(b, t.text, expand: TRUE)
+    GTK_ADD(b, t.wer)
+    GTK_ADD(b, fuss)
+    t.knopf = pinnKnopf(b, "pinnkarte", t)
+    GTK_SET_PROPERTY(t.knopf, "hexpand", TRUE)
+    GTK_SET_PROPERTY(t.knopf, "height-request", 172)
+    RETURN t.knopf
+END FUNCTION
+
+' Kopf oder Karte: zum Waehlen, zum Ziehen und als Ziel. Er bekommt die
+' naechste Stelle in pinnTeile, `t` steht dort dann auch.
+FUNCTION pinnKnopf(inhalt AS GTKWIDGET, klasse AS STRING, t AS Pinnteil) AS GTKWIDGET
+    DIM nr AS STRING = STR$(LEN(pinnTeile))
+    ARRAY_PUSH(pinnTeile, t)
+    DIM k AS GTKWIDGET = GTK_BUTTON("")
+    GTK_ADD(k, inhalt)
+    GTK_ADD_CLASS(k, "pinn")
+    GTK_ADD_CLASS(k, klasse)
+    GTK_CONNECT(k, "focus-in-event", "pinn_wahl:" + nr)
+    GTK_CONNECT(k, "clicked", "pinn_klick:" + nr)
+    GTK_CONNECT(k, "activate", "pinn_auf:" + nr)
+    GTK_DRAG_SOURCE(k, nr)
+    pinnZiel(k, nr)
+    RETURN k
+END FUNCTION
+
+' "3" = Zeile 3, "+3" = ans Ende von dem, was dort steht
+SUB pinnZiel(k AS GTKWIDGET, wo AS STRING)
+    GTK_DROP_TARGET(k, "pinn_fall:" + wo)
+    GTK_CONNECT(k, "drag-motion", "pinn_ueber:" + wo)
+    GTK_CONNECT(k, "drag-leave", "pinn_weg:" + wo)
+END SUB
+
+SUB pinnFuellen(t AS Pinnteil, z AS Tabellenzeile, farbe AS INTEGER)
+    DIM e AS Eintrag = z.eintrag
+    IF farbe <> t.farbe THEN
+        GTK_REMOVE_CLASS(t.knopf, "kf" + STR$(t.farbe))
+        GTK_ADD_CLASS(t.knopf, "kf" + STR$(farbe))
+        t.farbe = farbe
+    END IF
+    GTK_SET_TEXT(t.titel, IIF(e.art = "teil", UPPER$(e.titel), e.titel))
+    IF e.art <> "szene" THEN
+        GTK_SET_TEXT(t.zahl, pinnKopfZahl$(z))
+        RETURN
+    END IF
+    ' ohne Zusammenfassung stehen da die ersten Worte
+    GTK_SET_TEXT(t.text, TRIM$(REPLACE$(IIF(e.kurz = "", e.anfang, e.kurz), LF, " ")))
+    GTK_REMOVE_CLASS(t.text, "anfang")
+    IF e.kurz = "" THEN GTK_ADD_CLASS(t.text, "anfang")
+    GTK_SET_TEXT(t.wer, z.wer)
+    GTK_SET_TEXT(t.stand, IIF(e.stand = "", "", standZeichen$(e.stand) + "  " + standName$(e.stand)))
+    GTK_SET_PROPERTY(t.stand, "visible", e.stand <> "")
+    standFaerben(t.stand, e.stand)
+    GTK_SET_TEXT(t.zahl, zahlText$(z.anzahl))
+    GTK_SET_PROPERTY(t.knopf, "tooltip-text", e.titel + IIF(e.kurz = "", "", LF + LF + e.kurz) + IIF(z.werGenau = "", "", LF + LF + z.werGenau))
+END SUB
+
+' Welche Zeile links gewaehlt ist, -1 = sie ist ausgefiltert
+FUNCTION pinnGewaehlt() AS INTEGER
+    DIM e AS Eintrag = buch.liste[gewaehlt()]
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(ueberZeilen) - 1
+        IF ueberZeilen[i].eintrag = e THEN RETURN i
+    NEXT
+    RETURN -1
+END FUNCTION
+
+SUB pinnWahlZeigen()
+    DIM wahl AS INTEGER = pinnGewaehlt()
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(pinnTeile) - 1
+        IF pinnTeile[i].markiert <> (i = wahl) THEN
+            pinnTeile[i].markiert = (i = wahl)
+            IF i = wahl THEN
+                GTK_ADD_CLASS(pinnTeile[i].knopf, "gewaehlt")
+                GTK_SCROLL_TO(pinnTeile[i].knopf)
+            ELSE
+                GTK_REMOVE_CLASS(pinnTeile[i].knopf, "gewaehlt")
+            END IF
+        END IF
+    NEXT
+END SUB
+
+' Die Tastatur auf die gewaehlte Karte
+SUB pinnFokus()
+    IF titelOffen THEN RETURN                    ' dort wird gerade getippt
+    DIM wahl AS INTEGER = pinnGewaehlt()
+    IF wahl >= 0 AND wahl < LEN(pinnTeile) THEN GTK_SET_PROPERTY(pinnTeile[wahl].knopf, "has-focus", TRUE)
+END SUB
+
+' --- Ziehen ------------------------------------------------------------------
+
+' Zeigt am Ziel, wohin es fiele: "vor", "nach", "ueber", "unter" oder "hinein"
+SUB pinnMarkieren(w AS GTKWIDGET, art AS STRING)
+    IF w = pinnMarke AND art = pinnMarkeArt THEN RETURN
+    IF pinnMarke <> NIL THEN GTK_REMOVE_CLASS(pinnMarke, pinnMarkeArt)
+    pinnMarke = w
+    pinnMarkeArt = art
+    IF w <> NIL THEN GTK_ADD_CLASS(w, art)
+END SUB
+
+' Das Widget zu einer Stelle: die Karte, der Kopf oder bei "+3" das Feld
+FUNCTION pinnWidget(wo AS STRING) AS GTKWIDGET
+    IF LEFT$(wo, 1) = "+" THEN RETURN pinnTeile[INT(VAL(MID$(wo, 1)))].plus
+    RETURN pinnTeile[INT(VAL(wo))].knopf
+END FUNCTION
+
+' Faellt das Gezogene in der hinteren Haelfte dieser Karte?
+FUNCTION pinnDanach(wo AS STRING) AS BOOLEAN
+    IF LEFT$(wo, 1) = "+" THEN RETURN TRUE
+    DIM i AS INTEGER = INT(VAL(wo))
+    IF ueberZeilen[i].eintrag.art <> "szene" THEN RETURN FALSE
+    DIM k AS GTKWIDGET = pinnTeile[i].knopf
+    IF pinnJe = 1 THEN RETURN GTK_DRAG_GET_Y() >= GTK_GET_HEIGHT(k) \ 2
+    RETURN GTK_DRAG_GET_X() >= GTK_GET_WIDTH(k) \ 2
+END FUNCTION
+
+' Der Eintrag zu einer Stelle an der Wand, -1 = es gibt ihn nicht mehr
+FUNCTION pinnEintrag(wo AS STRING) AS INTEGER
+    DIM i AS INTEGER = INT(VAL(REPLACE$(wo, "+", "")))
+    IF wo = "" OR i < 0 OR i >= LEN(ueberZeilen) THEN RETURN -1
+    RETURN stelleVon(ueberZeilen[i].eintrag)
+END FUNCTION
+
+FUNCTION pinnBefehl(tag AS STRING, signal AS STRING) AS BOOLEAN
+    IF LEFT$(tag, 5) <> "pinn_" THEN RETURN FALSE
+    DIM trenn AS INTEGER = INSTR(tag, ":")
+    IF trenn < 0 THEN RETURN FALSE
+    DIM wo AS STRING = MID$(tag, trenn + 1)
+    DIM i AS INTEGER = pinnEintrag(wo)
+    ' was sich noch meldet, wenn die Wand schon zu ist
+    IF NOT ueberAn OR NOT pinnAn OR i < 0 THEN RETURN TRUE
+    DIM e AS Eintrag = buch.liste[i]
+    DIM von AS INTEGER
+    SELECT CASE LEFT$(tag, trenn)
+        CASE "pinn_wahl"
+            ueberWaehle(e)
+        CASE "pinn_klick"
+            IF wo = pinnKlick AND MILLIS() - pinnKlickZeit < DOPPELKLICK_MS THEN
+                pinnKlick = ""
+                pinnOeffnen(e)
+            ELSE
+                pinnKlick = wo
+                pinnKlickZeit = MILLIS()
+                ueberWaehle(e)
+            END IF
+        CASE "pinn_auf"
+            pinnOeffnen(e)
+        CASE "pinn_neu"
+            eintragNeu("szene", i)
+        CASE "pinn_ueber"
+            von = pinnEintrag(GTK_DRAG_GET_TEXT$())
+            IF von < 0 THEN RETURN TRUE
+            DIM danach AS BOOLEAN = pinnDanach(wo)
+            DIM art AS STRING = "hinein"
+            IF LEFT$(wo, 1) <> "+" AND e.art = "szene" AND buch.liste[von].art = "szene" THEN
+                art = IIF(pinnJe = 1, IIF(danach, "unter", "ueber"), IIF(danach, "nach", "vor"))
+            END IF
+            IF ablegeStelle(buch, von, i, danach) < 0 THEN
+                pinnMarkieren(NIL, "")
+            ELSE
+                pinnMarkieren(pinnWidget(wo), art)
+            END IF
+        CASE "pinn_weg"
+            IF pinnMarke = pinnWidget(wo) THEN pinnMarkieren(NIL, "")
+        CASE "pinn_fall"
+            pinnMarkieren(NIL, "")
+            von = pinnEintrag(GTK_DRAG_GET_TEXT$())
+            IF von < 0 THEN RETURN TRUE
+            DIM neu AS INTEGER = ablegen(buch, von, i, pinnDanach(wo))
+            IF neu <> von THEN umgezogen(neu)
+    END SELECT
+    RETURN TRUE
+END FUNCTION
+
+' Zum Text -- oder bei einer Ueberschrift zu ihrem Titel
+SUB pinnOeffnen(e AS Eintrag)
+    IF e.art <> "szene" THEN
+        titelFeldAuf(e)
+    ELSEIF szeneOeffnen(e) THEN
+        uebersichtSetzen(FALSE)
+    END IF
+END SUB

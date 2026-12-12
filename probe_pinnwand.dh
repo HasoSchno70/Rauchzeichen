@@ -1,0 +1,187 @@
+' Rauchzeichen -- die Probe fuer die Pinnwand (--probe-pinnwand): die Karten
+' lesen, waehlen, zum Text gehen, ziehen (GTK_DROP_SEND legt ab, wie es die Maus
+' taete; gemeldet wird es auf dem gewoehnlichen Weg), eine neue Szene und der
+' Filter. Wie probe.dh ohne Dialoge, mit Protokoll.
+
+SUB pinnStehtAuf(was AS STRING)
+    PRINT was; ": Wand "; GTK_GET_PROPERTY_BOOL(pinnFeld, "visible"); " "; GTK_GET_PROPERTY_BOOL(ueberFilter, "visible"); " "; GTK_GET_CHECKED(kPinn); " "; GTK_GET_CHECKED(pPinn); ", Tabelle "; GTK_GET_PROPERTY_BOOL(ueberFeld, "visible"); " "; GTK_GET_CHECKED(kUeber); " "; GTK_GET_CHECKED(pUeber); ", Blatt "; GTK_GET_PROPERTY_BOOL(roll, "visible"); ", Fett "; GTK_GET_PROPERTY_BOOL(nurAmBlatt[0], "sensitive")
+END SUB
+
+' Was an der Wand haengt, ">" vor dem Gewaehlten, "+" mit gestricheltem Feld
+SUB pinnLesen(was AS STRING)
+    PRINT was; " "; pinnKennung; ": "; GTK_GET_TEXT$(ueberSumme)
+    DIM t AS Pinnteil
+    FOR EACH t IN pinnTeile
+        DIM aus AS STRING = IIF(t.markiert, "  > ", "  - ") + GTK_GET_TEXT$(t.titel)
+        IF t.text <> NIL THEN aus = aus + " | " + GTK_GET_TEXT$(t.text) + " | " + GTK_GET_TEXT$(t.wer) + " | " + GTK_GET_TEXT$(t.stand)
+        PRINT aus; " | "; GTK_GET_TEXT$(t.zahl); " | kf"; t.farbe; IIF(t.plus = NIL, "", " +")
+    NEXT
+END SUB
+
+' Die Reihenfolge, wie sie auf der Platte steht
+SUB pinnPlatte()
+    DIM aus AS STRING = ""
+    DIM e AS Eintrag
+    FOR EACH e IN projektLaden(projektDatei$(buch)).liste
+        aus = aus + IIF(aus = "", "", ", ") + e.titel
+    NEXT
+    PRINT "  Platte: "; aus; "; gewaehlt "; buch.liste[gewaehlt()].titel
+END SUB
+
+' Zeile `von` auf `wo` ziehen, dort an x, y (Anteile der Breite und Hoehe)
+SUB pinnZiehen(von AS INTEGER, wo AS STRING, x AS FLOAT, y AS FLOAT)
+    DIM w AS GTKWIDGET = pinnWidget(wo)
+    GTK_DROP_SEND(w, STR$(von), INT(GTK_GET_WIDTH(w) * x), INT(GTK_GET_HEIGHT(w) * y))
+    beiSignal("pinn_ueber:" + wo, "drag-motion")
+    PRINT "Ziehen "; von; " auf "; wo; ": ["; pinnMarkeArt; "] "; pinnMarke = w
+END SUB
+
+SUB pinnTastatur(befehl AS STRING)
+    beiSignal(befehl, "activate")
+    DIM i AS INTEGER = pinnGewaehlt()
+    PRINT befehl; ": Zeile "; i; ", Tastatur dort "; GTK_GET_PROPERTY_BOOL(pinnTeile[i].knopf, "is-focus")
+    pinnPlatte()
+END SUB
+
+SUB probePinnSchritt()
+    schritt = schritt + 1
+    SELECT CASE schritt
+        CASE 1
+            GTK_SET_CHECKED(kPinn, TRUE)
+        CASE 2
+            pinnStehtAuf("Ohne Projekt")
+            GTK_SET_TEXT(blatt, !"# Tal\n## Nebel\nRauk geht **leise**.\n\n* * *\n\nAnna sieht Rauk.\n\n# Berg\n## Glocke\nAnna bleibt.\n")
+            PRINT projektNeu(datenOrdner + "/Buch", TRUE)
+            DIM k AS Karte = karteAnlegen(buch, karten, "figur", "Rauk")
+            k = karteAnlegen(buch, karten, "figur", "Anna")
+            kartenMarkieren()
+            kartenListeBauen()
+            GTK_TEXT_SET_CURSOR(blatt, -1)
+            GTK_TEXT_INSERT(blatt, " Mit Anna.")
+            GTK_SET_CHECKED(kPinn, TRUE)
+        CASE 3
+            pinnStehtAuf("Auf")
+            pinnLesen("Buch")
+            ' waehlen: die Angaben rechts folgen, der Text bleibt zu
+            beiSignal("pinn_wahl:3", "focus-in-event")
+            PRINT "Gewaehlt: "; offenEintrag.titel; ", rechts "; GTK_GET_TEXT$(infoTitel); ", Wand "; pinnAn AND ueberAn
+            GTK_SET_SELECTED(infoStand, 4)
+            beiSignal("info_stand", "changed")
+            GTK_SET_TEXT(infoKurz, !"Zwei am Hang.\nMehr nicht.")
+            beiSignal("info_getippt", "changed")
+        CASE 4
+            ' nach der Ruhe gesichert
+        CASE 5
+            pinnLesen("Angaben")
+            ' ziehen: vor die andere Karte, und dieselbe dahin, wo sie schon ist
+            pinnZiehen(3, "2", 0.2, 0.9)
+        CASE 6
+            PRINT "Danach: ["; pinnMarkeArt; "] "; pinnMarke = NIL
+            pinnPlatte()
+            pinnZiehen(2, "3", 0.2, 0.9)
+        CASE 7
+            pinnPlatte()
+            pinnZiehen(2, "6", 0.8, 0.1)
+        CASE 8
+            pinnPlatte()
+            pinnLesen("Umgezogen")
+            ' ans Ende eines Kapitels, an den Anfang eines anderen
+            pinnZiehen(5, "+1", 0.5, 0.5)
+        CASE 9
+            pinnPlatte()
+            pinnZiehen(3, "1", 0.9, 0.9)
+        CASE 10
+            pinnPlatte()
+            ' ein Kapitel in den anderen Teil, ein Teil vor den anderen
+            pinnZiehen(1, "4", 0.5, 0.5)
+        CASE 11
+            pinnPlatte()
+            pinnLesen("Kapitel")
+            pinnZiehen(1, "0", 0.5, 0.5)
+        CASE 12
+            pinnPlatte()
+            ' vom einen Ziel weg aufs naechste: das neue meldet sich zuerst
+            GTK_DROP_SEND(pinnWidget("0"), "9", 0, 0)
+            beiSignal("pinn_ueber:0", "drag-motion")
+            PRINT "Gibt es nicht: ["; pinnMarkeArt; "]"
+        CASE 13
+            pinnPlatte()
+            pinnMarkieren(pinnTeile[2].knopf, "vor")
+            pinnMarkieren(pinnTeile[3].knopf, "nach")
+            beiSignal("pinn_weg:2", "drag-leave")
+            PRINT "Altes verlassen: ["; pinnMarkeArt; "] "; pinnMarke = pinnTeile[3].knopf
+            beiSignal("pinn_weg:3", "drag-leave")
+            PRINT "Neues verlassen: ["; pinnMarkeArt; "] "; pinnMarke = NIL
+            ' eine Spalte: ueber und unter statt vor und nach
+            GTK_SET_PROPERTY(teiler, "position", 700)
+            ueberSpalten()
+            leisteAnpassen()
+            pinnLesen("Schmal")
+        CASE 14
+            PRINT "Passt in die Mitte: "; GTK_GET_WIDTH(flaeche) <= mitteFrei(); ", Titel "; GTK_GET_PROPERTY_BOOL(ueberTitel, "visible")
+            pinnZiehen(5, "3", 0.1, 0.9)
+        CASE 15
+            pinnZiehen(4, "3", 0.9, 0.1)
+        CASE 16
+            pinnPlatte()
+            ' mit der Tastatur: im Kapitel (dieselben Knoepfe) und darueber hinaus
+            pinnFokus()
+            pinnTastatur("eintrag_hoch")
+            pinnTastatur("eintrag_runter")
+            pinnTastatur("eintrag_runter")
+            pinnTastatur("eintrag_runter")
+            GTK_SET_PROPERTY(teiler, "position", 240)
+            ueberSpalten()
+            leisteAnpassen()
+            PRINT "Breit: "; pinnJe; ", Titel "; GTK_GET_PROPERTY_BOOL(ueberTitel, "visible")
+            ' gefiltert: nur was passt, ohne Feld fuer Neues
+            ueberFiltern(5, 0)
+            pinnLesen("Nur fertige")
+            ueberFiltern(0, 0)
+            ' eine neue Szene im ersten Kapitel, der Titel steht zum Tippen bereit
+            beiSignal("pinn_neu:1", "clicked")
+            PRINT "Neu: "; titelOffen; " "; offenEintrag.titel; " "; pinnAn AND ueberAn
+            GTK_SET_TEXT(titelFeld, "Kamm")
+            beiSignal("titel_fertig", "activate")
+            pinnLesen("Neue Szene")
+            pinnPlatte()
+            ' ein Klick waehlt, der zweite gleich danach geht zum Text
+            beiSignal("pinn_klick:2", "clicked")
+            PRINT "Klick: "; offenEintrag.titel; " "; ueberAn
+            beiSignal("pinn_klick:3", "clicked")
+            PRINT "Klick woanders: "; offenEintrag.titel; " "; ueberAn
+            beiSignal("pinn_klick:3", "clicked")
+            PRINT "Doppelklick: "; offenEintrag.titel; " "; ueberAn
+            ' was sich danach noch meldet, oeffnet nichts
+            beiSignal("pinn_wahl:2", "focus-in-event")
+            PRINT "Zu: "; offenEintrag.titel
+            GTK_SET_CHECKED(pPinn, TRUE)
+        CASE 17
+            pinnStehtAuf("Menue")
+            beiSignal("pinn_klick:2", "clicked")
+            pinnKlickZeit = pinnKlickZeit - DOPPELKLICK_MS
+            beiSignal("pinn_klick:2", "clicked")
+            PRINT "Zwei einzelne: "; ueberAn
+            ' Enter auf einem Kapitel: sein Titel; auf einer Karte: ihr Text
+            beiSignal("pinn_auf:1", "activate")
+            PRINT "Enter: "; titelOffen; " "; GTK_GET_TEXT$(titelFeld); " "; ueberAn
+            beiSignal("esc", "activate")
+            PRINT "Esc: "; titelOffen; " "; ueberAn
+            beiSignal("pinn_auf:2", "activate")
+            pinnStehtAuf("Enter")
+            GTK_SET_CHECKED(kPinn, TRUE)
+        CASE 18
+            GTK_SET_CHECKED(kUeber, TRUE)
+        CASE 19
+            pinnStehtAuf("Uebersicht")
+            GTK_SET_CHECKED(kPinn, TRUE)
+        CASE 20
+            pinnStehtAuf("Wieder Wand")
+            beiSignal("esc", "activate")
+        CASE 21
+            pinnStehtAuf("Esc")
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(ruheMs + 2 * TAKT_MS, "probe")
+END SUB

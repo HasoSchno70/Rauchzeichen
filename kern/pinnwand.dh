@@ -1,0 +1,106 @@
+' Rauchzeichen -- die Pinnwand ohne Oberflaeche: die Szenen als Karten, nach
+' Kapiteln gruppiert, und wohin etwas kommt, das man auf etwas anderes zieht.
+' Braucht text, markdown, projekt, uebersicht.
+
+CONST PINN_BREITE = 216         ' eine Karte wenigstens
+CONST PINN_LUECKE = 14
+CONST PINN_RAND = 22            ' der Wand, links und rechts
+CONST PINN_ANFANG = 180         ' so viele Zeichen vom Anfang einer Szene
+
+' Ein Teil oder Kapitel mit den Karten darunter
+CLASS Pinngruppe
+    DIM kopf AS Tabellenzeile       ' NIL: Szenen vor der ersten Ueberschrift
+    DIM karten AS ARRAY OF INTEGER  ' Stellen in den Zeilen der Uebersicht
+END CLASS
+
+FUNCTION pinnGruppen(zeilen AS ARRAY OF Tabellenzeile) AS ARRAY OF Pinngruppe
+    DIM aus AS ARRAY OF Pinngruppe
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(zeilen) - 1
+        IF zeilen[i].eintrag.art <> "szene" OR LEN(aus) = 0 THEN
+            DIM g AS Pinngruppe = NEW Pinngruppe()
+            IF zeilen[i].eintrag.art <> "szene" THEN g.kopf = zeilen[i]
+            ARRAY_PUSH(aus, g)
+        END IF
+        IF zeilen[i].eintrag.art = "szene" THEN ARRAY_PUSH(aus[LEN(aus) - 1].karten, i)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Wie viele Karten nebeneinander Platz haben
+FUNCTION pinnSpalten(frei AS INTEGER) AS INTEGER
+    RETURN MAX(1, (frei - 2 * PINN_RAND + PINN_LUECKE) \ (PINN_BREITE + PINN_LUECKE))
+END FUNCTION
+
+' "3 Szenen · 872 Wörter"
+FUNCTION pinnKopfZahl$(z AS Tabellenzeile) AS STRING
+    IF z.szenen = 0 THEN RETURN "noch leer"
+    RETURN tausender$(z.szenen) + IIF(z.szenen = 1, " Szene · ", " Szenen · ") + tausender$(z.anzahl) + IIF(z.anzahl = 1, " Wort", " Wörter")
+END FUNCTION
+
+' Die ersten Worte einer Szene, ohne Ueberschriften, Notizen und Zeichen
+FUNCTION textAnfang$(text AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM roh AS STRING
+    FOR EACH roh IN SPLIT$(REGEX_REPLACE(LEFT$(text, 4000), "(?s)<!--.*?(-->|$)", ""), LF)
+        DIM zeile AS STRING = ohneCr$(roh)
+        DIM art AS STRING = zeilenArt$(zeile)
+        IF art <> "szene" AND LEFT$(art, 1) <> "h" THEN
+            DIM rest AS STRING = TRIM$(MID$(zeile, praefixLaenge(zeile)))
+            IF rest <> "" THEN aus = aus + IIF(aus = "", "", " ") + rest
+            IF LEN(aus) > 2 * PINN_ANFANG THEN EXIT FOR
+        END IF
+    NEXT
+    aus = REGEX_REPLACE(aus, "\*+|\b_+|_+\b", "")
+    IF LEN(aus) <= PINN_ANFANG THEN RETURN aus
+    ' nicht mitten im Wort
+    DIM ende AS INTEGER = INSTRREV(LEFT$(aus, PINN_ANFANG), " ")
+    RETURN LEFT$(aus, IIF(ende > 0, ende, PINN_ANFANG)) + " …"
+END FUNCTION
+
+' Die Ueberschrift dieser Art, zu der die Stelle gehoert (auch sie selbst), -1 = keine
+FUNCTION gehoertZu(p AS Projekt, i AS INTEGER, art AS STRING) AS INTEGER
+    DIM k AS INTEGER
+    FOR k = i TO 0 STEP -1
+        IF p.liste[k].art = art THEN RETURN k
+        IF p.liste[k].art = "teil" THEN RETURN -1
+    NEXT
+    RETURN -1
+END FUNCTION
+
+' Wohin kommt `von`, wenn es auf `auf` faellt? Als Stelle, vor die sein Block
+' soll (blockVersetzen); -1 = es bleibt, wo es ist.
+'
+' Eine Szene kommt vor die andere Karte oder `danach` dahinter, auf einer
+' Ueberschrift an deren Anfang (mit `danach` ans Ende). Ein Kapitel nimmt den
+' Platz des anderen ein, auf einem Teil wird es dessen erstes. Ein Teil nimmt
+' den Platz des anderen ein.
+FUNCTION ablegeStelle(p AS Projekt, von AS INTEGER, auf AS INTEGER, danach AS BOOLEAN) AS INTEGER
+    DIM art AS STRING = p.liste[von].art
+    DIM ende AS INTEGER = blockEnde(p, von)
+    DIM ziel AS INTEGER = -1
+    IF art = "szene" THEN
+        ziel = auf + IIF(danach, 1, 0)
+        IF p.liste[auf].art <> "szene" THEN ziel = IIF(danach, naechsteUeberschrift(p, auf, FALSE), auf + 1)
+    ELSE
+        DIM anderes AS INTEGER = gehoertZu(p, auf, art)
+        IF anderes >= 0 THEN
+            ziel = IIF(anderes < von, anderes, blockEnde(p, anderes))
+            IF anderes = von THEN ziel = -1
+        ELSEIF art = "kapitel" AND p.liste[auf].art = "teil" THEN
+            ' hinter die losen Szenen des Teils, sonst gehoerten sie danach ihm
+            ziel = naechsteUeberschrift(p, auf, FALSE)
+        END IF
+    END IF
+    IF ziel >= von AND ziel <= ende THEN RETURN -1
+    RETURN ziel
+END FUNCTION
+
+' Zieht um; liefert die neue Stelle, dieselbe, wenn es bleibt
+FUNCTION ablegen(p AS Projekt, von AS INTEGER, auf AS INTEGER, danach AS BOOLEAN) AS INTEGER
+    DIM ziel AS INTEGER = ablegeStelle(p, von, auf, danach)
+    IF ziel < 0 THEN RETURN von
+    DIM ende AS INTEGER = blockEnde(p, von)
+    blockVersetzen(p, von, ende, ziel)
+    RETURN IIF(ziel < von, ziel, ziel - (ende - von))
+END FUNCTION

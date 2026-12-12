@@ -1,6 +1,6 @@
 ' Rauchzeichen -- das ganze Buch als Tabelle, ohne Oberflaeche: je Teil,
 ' Kapitel und Szene eine Zeile mit Zusammenfassung, Stand, Woertern und den
-' Karten, die vorkommen. Braucht text, projekt, karten.
+' Karten, die vorkommen. Braucht text, projekt, karten, pinnwand (textAnfang$).
 
 CONST JEDER_STAND = "*"
 
@@ -79,9 +79,12 @@ FUNCTION uebersicht(p AS Projekt, karten AS ARRAY OF Karte, offen AS Eintrag, of
             IF e = offen THEN
                 ' dieser Text aendert sich noch
                 e.genannt = nennungenJe(offenText, karten)
+                e.anfang = textAnfang$(offenText)
                 e.genanntMit = ""
             ELSEIF e.genanntMit <> kennung THEN
-                e.genannt = nennungenJe(szenenText$(p, e), karten)
+                DIM inhalt AS STRING = szenenText$(p, e)
+                e.genannt = nennungenJe(inhalt, karten)
+                e.anfang = textAnfang$(inhalt)
                 e.genanntMit = kennung
             END IF
             DIM zahl AS ARRAY OF INTEGER = e.genannt

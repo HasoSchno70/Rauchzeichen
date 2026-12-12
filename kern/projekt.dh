@@ -41,6 +41,7 @@ CLASS Eintrag
     DIM notiz AS STRING             ' nur Szene
     DIM genannt AS ARRAY OF INTEGER ' gemerkt fuer die Uebersicht: wie oft je Karte
     DIM genanntMit AS STRING        ' und fuer welche Karten das galt, "" = nicht gezaehlt
+    DIM anfang AS STRING            ' dazu die ersten Worte, fuer die Pinnwand
     SUB Init(a AS STRING, t AS STRING, d AS STRING)
         art = a
         titel = t

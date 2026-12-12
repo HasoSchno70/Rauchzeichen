@@ -688,6 +688,128 @@ Projekt zu: Tabelle FALSE FALSE FALSE FALSE, Blatt TRUE TRUE, Fett TRUE, Suche F
 Filter: 0 *
 Ende.
 
+=== pinnwand: waehlen, ziehen, neue szene, filter, tastatur
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei daten/einstellungen.ini
+[fenster]
+breite=1180
+hoehe=780
+[ansicht]
+navigator=ja
+rechts=
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-pinnwand
+--- erwartet
+Ohne Projekt: Wand FALSE FALSE FALSE FALSE, Tabelle FALSE FALSE FALSE, Blatt TRUE, Fett TRUE
+TRUE
+Auf: Wand TRUE TRUE TRUE TRUE, Tabelle FALSE FALSE FALSE, Blatt FALSE, Fett FALSE
+Buch 3atksstks: 3 Szenen · 10 Wörter
+  - TAL | 2 Szenen · 8 Wörter | kf-1
+  - Nebel | 2 Szenen · 8 Wörter | kf0 +
+  > Rauk geht leise | Rauk geht leise. Mit Anna. | Anna, Rauk |  | 5 | kf0
+  - Anna sieht Rauk | Anna sieht Rauk. | Anna, Rauk |  | 3 | kf0
+  - BERG | 1 Szene · 2 Wörter | kf-1
+  - Glocke | 1 Szene · 2 Wörter | kf1 +
+  - Anna bleibt | Anna bleibt. | Anna |  | 2 | kf1
+Gewaehlt: Anna sieht Rauk, rechts Anna sieht Rauk, Wand TRUE
+Angaben 3atksstks: 3 Szenen · 10 Wörter · ● 1 Fertig · 2 ohne Stand
+  - TAL | 2 Szenen · 8 Wörter | kf-1
+  - Nebel | 2 Szenen · 8 Wörter | kf0 +
+  - Rauk geht leise | Rauk geht leise. Mit Anna. | Anna, Rauk |  | 5 | kf0
+  > Anna sieht Rauk | Zwei am Hang. Mehr nicht. | Anna, Rauk | ●  Fertig | 3 | kf0
+  - BERG | 1 Szene · 2 Wörter | kf-1
+  - Glocke | 1 Szene · 2 Wörter | kf1 +
+  - Anna bleibt | Anna bleibt. | Anna |  | 2 | kf1
+Ziehen 3 auf 2: [vor] TRUE
+Danach: [] TRUE
+  Platte: Tal, Nebel, Anna sieht Rauk, Rauk geht leise, Berg, Glocke, Anna bleibt; gewaehlt Anna sieht Rauk
+Ziehen 2 auf 3: [] FALSE
+  Platte: Tal, Nebel, Anna sieht Rauk, Rauk geht leise, Berg, Glocke, Anna bleibt; gewaehlt Anna sieht Rauk
+Ziehen 2 auf 6: [nach] TRUE
+  Platte: Tal, Nebel, Rauk geht leise, Berg, Glocke, Anna bleibt, Anna sieht Rauk; gewaehlt Anna sieht Rauk
+Umgezogen 3atkstkss: 3 Szenen · 10 Wörter · ● 1 Fertig · 2 ohne Stand
+  - TAL | 1 Szene · 5 Wörter | kf-1
+  - Nebel | 1 Szene · 5 Wörter | kf0 +
+  - Rauk geht leise | Rauk geht leise. Mit Anna. | Anna, Rauk |  | 5 | kf0
+  - BERG | 2 Szenen · 5 Wörter | kf-1
+  - Glocke | 2 Szenen · 5 Wörter | kf1 +
+  - Anna bleibt | Anna bleibt. | Anna |  | 2 | kf1
+  > Anna sieht Rauk | Zwei am Hang. Mehr nicht. | Anna, Rauk | ●  Fertig | 3 | kf1
+Ziehen 5 auf +1: [hinein] TRUE
+  Platte: Tal, Nebel, Rauk geht leise, Anna bleibt, Berg, Glocke, Anna sieht Rauk; gewaehlt Anna bleibt
+Ziehen 3 auf 1: [hinein] TRUE
+  Platte: Tal, Nebel, Anna bleibt, Rauk geht leise, Berg, Glocke, Anna sieht Rauk; gewaehlt Anna bleibt
+Ziehen 1 auf 4: [hinein] TRUE
+  Platte: Tal, Berg, Nebel, Anna bleibt, Rauk geht leise, Glocke, Anna sieht Rauk; gewaehlt Nebel
+Kapitel 3attkssks: 3 Szenen · 10 Wörter · ● 1 Fertig · 2 ohne Stand
+  - TAL | noch leer | kf-1 +
+  - BERG | 3 Szenen · 10 Wörter | kf-1
+  > Nebel | 2 Szenen · 7 Wörter | kf0 +
+  - Anna bleibt | Anna bleibt. | Anna |  | 2 | kf0
+  - Rauk geht leise | Rauk geht leise. Mit Anna. | Anna, Rauk |  | 5 | kf0
+  - Glocke | 1 Szene · 3 Wörter | kf1 +
+  - Anna sieht Rauk | Zwei am Hang. Mehr nicht. | Anna, Rauk | ●  Fertig | 3 | kf1
+Ziehen 1 auf 0: [hinein] TRUE
+  Platte: Berg, Nebel, Anna bleibt, Rauk geht leise, Glocke, Anna sieht Rauk, Tal; gewaehlt Berg
+Gibt es nicht: []
+  Platte: Berg, Nebel, Anna bleibt, Rauk geht leise, Glocke, Anna sieht Rauk, Tal; gewaehlt Berg
+Altes verlassen: [nach] TRUE
+Neues verlassen: [] TRUE
+Schmal 1atksskst: 3 Szenen · 10 Wörter · ● 1 Fertig · 2 ohne Stand
+  > BERG | 3 Szenen · 10 Wörter | kf-1
+  - Nebel | 2 Szenen · 7 Wörter | kf0 +
+  - Anna bleibt | Anna bleibt. | Anna |  | 2 | kf0
+  - Rauk geht leise | Rauk geht leise. Mit Anna. | Anna, Rauk |  | 5 | kf0
+  - Glocke | 1 Szene · 3 Wörter | kf1 +
+  - Anna sieht Rauk | Zwei am Hang. Mehr nicht. | Anna, Rauk | ●  Fertig | 3 | kf1
+  - TAL | noch leer | kf-1 +
+Passt in die Mitte: TRUE, Titel FALSE
+Ziehen 5 auf 3: [unter] TRUE
+Ziehen 4 auf 3: [ueber] TRUE
+  Platte: Berg, Nebel, Anna bleibt, Anna sieht Rauk, Rauk geht leise, Glocke, Tal; gewaehlt Anna sieht Rauk
+eintrag_hoch: Zeile 2, Tastatur dort TRUE
+  Platte: Berg, Nebel, Anna sieht Rauk, Anna bleibt, Rauk geht leise, Glocke, Tal; gewaehlt Anna sieht Rauk
+eintrag_runter: Zeile 3, Tastatur dort TRUE
+  Platte: Berg, Nebel, Anna bleibt, Anna sieht Rauk, Rauk geht leise, Glocke, Tal; gewaehlt Anna sieht Rauk
+eintrag_runter: Zeile 4, Tastatur dort TRUE
+  Platte: Berg, Nebel, Anna bleibt, Rauk geht leise, Anna sieht Rauk, Glocke, Tal; gewaehlt Anna sieht Rauk
+eintrag_runter: Zeile 5, Tastatur dort TRUE
+  Platte: Berg, Nebel, Anna bleibt, Rauk geht leise, Glocke, Anna sieht Rauk, Tal; gewaehlt Anna sieht Rauk
+Breit: 3, Titel TRUE
+Nur fertige 3ftks: 1 Szene · 3 Wörter · ● 1 Fertig
+  - BERG | 1 Szene · 3 Wörter | kf-1
+  - Glocke | 1 Szene · 3 Wörter | kf1
+  > Anna sieht Rauk | Zwei am Hang. Mehr nicht. | Anna, Rauk | ●  Fertig | 3 | kf1
+Neu: TRUE Neue Szene TRUE
+Neue Szene 3atkssskst: 4 Szenen · 10 Wörter · ● 1 Fertig · 3 ohne Stand
+  - BERG | 4 Szenen · 10 Wörter | kf-1
+  - Nebel | 3 Szenen · 7 Wörter | kf0 +
+  - Anna bleibt | Anna bleibt. | Anna |  | 2 | kf0
+  - Rauk geht leise | Rauk geht leise. Mit Anna. | Anna, Rauk |  | 5 | kf0
+  > Kamm |  |  |  | – | kf0
+  - Glocke | 1 Szene · 3 Wörter | kf1 +
+  - Anna sieht Rauk | Zwei am Hang. Mehr nicht. | Anna, Rauk | ●  Fertig | 3 | kf1
+  - TAL | noch leer | kf-1 +
+  Platte: Berg, Nebel, Anna bleibt, Rauk geht leise, Kamm, Glocke, Anna sieht Rauk, Tal; gewaehlt Kamm
+Klick: Anna bleibt TRUE
+Klick woanders: Rauk geht leise TRUE
+Doppelklick: Rauk geht leise FALSE
+Zu: Rauk geht leise
+Menue: Wand TRUE TRUE TRUE TRUE, Tabelle FALSE FALSE FALSE, Blatt FALSE, Fett FALSE
+Zwei einzelne: TRUE
+Enter: TRUE Nebel TRUE
+Esc: FALSE TRUE
+Enter: Wand FALSE FALSE FALSE FALSE, Tabelle FALSE FALSE FALSE, Blatt TRUE, Fett TRUE
+Uebersicht: Wand FALSE TRUE FALSE FALSE, Tabelle TRUE TRUE TRUE, Blatt FALSE, Fett FALSE
+Wieder Wand: Wand TRUE TRUE TRUE TRUE, Tabelle FALSE FALSE FALSE, Blatt FALSE, Fett FALSE
+Esc: Wand FALSE FALSE FALSE FALSE, Tabelle FALSE FALSE FALSE, Blatt TRUE, Fett TRUE
+Ende.
+
 === rechtschreibung beim schreiben, rechtsklick, eigene woerter
 IMPORT "rz.dh"
 --- datei rz.dh
@@ -870,23 +992,25 @@ RAUCHZEICHEN_DATEN={fall}/daten
 --- argumente
 --probe-bereiche
 --- erwartet
-Ohne Projekt: X--------- Tabelle FALSE, rechts ------, Leiste TRUE
+Ohne Projekt: X---------- Tabelle FALSE, Wand FALSE, rechts ------, Leiste TRUE
 TRUE
-Mit Projekt: X-X------- Tabelle FALSE, rechts X-----, Leiste TRUE
-Uebersicht: -XX------- Tabelle TRUE, rechts X-----, Leiste TRUE
-Schreiben: X-X------- Tabelle FALSE, rechts X-----, Leiste TRUE
-Noch einmal: X-X------- Tabelle FALSE, rechts X-----, Leiste TRUE
-Karten: X--X------ Tabelle FALSE, rechts -X----, Leiste TRUE
-Recherche: X---X----- Tabelle FALSE, rechts --X---, Leiste TRUE
-Stil: X----X---- Tabelle FALSE, rechts ---X--, Leiste TRUE
-Finden: X-----X--- Tabelle FALSE, rechts ----X-, Leiste TRUE
-Buch: X------X-- Tabelle FALSE, rechts -----X, Leiste TRUE
-Zu: X--------- Tabelle FALSE, rechts ------, Leiste TRUE
-Szene: X-X------- Tabelle FALSE, rechts X-----, Leiste TRUE
-Kreuz: X--------- Tabelle FALSE, rechts ------, Leiste TRUE
-Finden aus: X--------- Tabelle FALSE, rechts ------, Leiste TRUE
-Fokus: X-------X- Tabelle FALSE, rechts ------, Leiste FALSE
-Fokus aus: X--------- Tabelle FALSE, rechts ------, Leiste TRUE
+Mit Projekt: X--X------- Tabelle FALSE, Wand FALSE, rechts X-----, Leiste TRUE
+Uebersicht: -X-X------- Tabelle TRUE, Wand FALSE, rechts X-----, Leiste TRUE
+Pinnwand: --XX------- Tabelle FALSE, Wand TRUE, rechts X-----, Leiste TRUE
+Zurueck: -X-X------- Tabelle TRUE, Wand FALSE, rechts X-----, Leiste TRUE
+Schreiben: X--X------- Tabelle FALSE, Wand FALSE, rechts X-----, Leiste TRUE
+Noch einmal: X--X------- Tabelle FALSE, Wand FALSE, rechts X-----, Leiste TRUE
+Karten: X---X------ Tabelle FALSE, Wand FALSE, rechts -X----, Leiste TRUE
+Recherche: X----X----- Tabelle FALSE, Wand FALSE, rechts --X---, Leiste TRUE
+Stil: X-----X---- Tabelle FALSE, Wand FALSE, rechts ---X--, Leiste TRUE
+Finden: X------X--- Tabelle FALSE, Wand FALSE, rechts ----X-, Leiste TRUE
+Buch: X-------X-- Tabelle FALSE, Wand FALSE, rechts -----X, Leiste TRUE
+Zu: X---------- Tabelle FALSE, Wand FALSE, rechts ------, Leiste TRUE
+Szene: X--X------- Tabelle FALSE, Wand FALSE, rechts X-----, Leiste TRUE
+Kreuz: X---------- Tabelle FALSE, Wand FALSE, rechts ------, Leiste TRUE
+Finden aus: X---------- Tabelle FALSE, Wand FALSE, rechts ------, Leiste TRUE
+Fokus: X--------X- Tabelle FALSE, Wand FALSE, rechts ------, Leiste FALSE
+Fokus aus: X---------- Tabelle FALSE, Wand FALSE, rechts ------, Leiste TRUE
 Links 300: Absatz TRUE, Groesse TRUE
 Links 600: Absatz TRUE, Groesse FALSE
 Links 760: Absatz FALSE, Groesse FALSE

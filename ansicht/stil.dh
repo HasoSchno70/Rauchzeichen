@@ -187,6 +187,36 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     ' Uebersicht
     c = c + k + " .uebersicht, " + k + " .uebersicht scrolledwindow, " + k + " .uebersicht list { background-color: " + farbe$(t, "seite") + "; }" + nl
     c = c + k + " .filterleiste .summe { color: " + farbe$(t, "leise") + "; }" + nl
+    ' die Pinnwand: der Schreibtisch, darauf Karten im Ton des Blatts
+    c = c + k + " .filterleiste.f_pinn { background-color: " + kopfGrund$(t, "pinn") + "; }" + nl
+    c = c + k + " .filterleiste.f_pinn label.bandtitel, " + k + " .filterleiste.f_pinn label.summe { color: " + kopfSchrift$(t, "pinn") + "; }" + nl
+    c = c + k + " .pinnwand, " + k + " .pinnwand scrolledwindow, " + k + " .pinnwand viewport { background-color: " + misch$(farbe$(t, "tisch"), farbe$(t, "seite"), 0.35) + "; }" + nl
+    c = c + k + " .pinn { color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + k + " .pinnkarte { background-color: " + farbe$(t, "seite") + "; border: 1px solid " + misch$(farbe$(t, "tisch"), farbe$(t, "schatten"), 0.6) + "; box-shadow: 0 1px 3px " + farbe$(t, "schatten") + "; }" + nl
+    c = c + k + " .pinnkarte:hover { box-shadow: 0 3px 8px " + farbe$(t, "schatten") + "; }" + nl
+    c = c + k + " .pinnkarte .pinntext { color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + k + " .pinnkarte .pinntext.anfang, " + k + " .pinn .pinnzahl { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + k + " .pinnkarte .pinnwer { color: " + farbe$(t, "b_karten") + "; }" + nl
+    c = c + k + " .pinnteil .pinntitel { color: " + farbe$(t, "akzent") + "; }" + nl
+    c = c + k + " .pinnteil { border-bottom: 2px solid " + farbe$(t, "akzent") + "; }" + nl
+    c = c + k + " .pinnneu { color: " + farbe$(t, "leise") + "; border: 2px dashed " + misch$(farbe$(t, "tisch"), farbe$(t, "leise"), 0.45) + "; }" + nl
+    c = c + k + " .pinnneu:hover { color: " + farbe$(t, "b_pinn") + "; border-color: " + farbe$(t, "b_pinn") + "; }" + nl
+    FOR nr = 0 TO KAPITEL_FARBEN - 1
+        DIM kf AS STRING = farbe$(t, "kf" + STR$(nr))
+        c = c + k + " .pinnkarte.kf" + STR$(nr) + " { border-top: 4px solid " + kf + "; }" + nl
+        c = c + k + " .pinnkapitel.kf" + STR$(nr) + " { border-left: 5px solid " + kf + "; background-color: " + misch$(farbe$(t, "seite"), kf, 0.22) + "; }" + nl
+    NEXT
+    FOR EACH sorte IN ["idee", "entwurf", "ueberarbeiten", "fertig"]
+        c = c + k + " .pinnkarte .pinnstand.s_" + sorte + " { color: " + farbe$(t, "s_" + sorte) + "; background-color: " + chipGrund$(t, "s_" + sorte) + "; }" + nl
+    NEXT
+    ' gewaehlt, und wohin das Gezogene fiele -- beides ueber allem anderen
+    c = c + k + " .pinn.gewaehlt { box-shadow: 0 0 0 2px " + farbe$(t, "b_pinn") + "; }" + nl
+    DIM hin AS STRING = farbe$(t, "akzent")
+    c = c + k + " .pinn.vor { box-shadow: -8px 0 0 -3px " + hin + "; }" + nl
+    c = c + k + " .pinn.nach { box-shadow: 8px 0 0 -3px " + hin + "; }" + nl
+    c = c + k + " .pinn.ueber { box-shadow: 0 -8px 0 -3px " + hin + "; }" + nl
+    c = c + k + " .pinn.unter { box-shadow: 0 8px 0 -3px " + hin + "; }" + nl
+    c = c + k + " .pinn.hinein, " + k + " .pinnneu.hinein { box-shadow: 0 0 0 3px " + hin + "; }" + nl
     c = c + k + " .spaltenkopf { border-bottom: 1px solid " + farbe$(t, "linie") + "; }" + nl
     c = c + k + " .spaltenkopf label { color: " + farbe$(t, "b_ueber") + "; }" + nl
     c = c + k + " .uebersicht row { color: " + farbe$(t, "tinte") + "; border-bottom: 1px solid " + farbe$(t, "leiste") + "; }" + nl
@@ -304,6 +334,22 @@ FUNCTION stilCss$() AS STRING
     c = c + ".filterleiste .summe, .filterleiste combobox, .szenenfeld combobox, .uebersicht row .spalte3 { font-family: " + q$("Segoe UI Symbol") + ", " + q$("DejaVu Sans") + ", sans-serif; }" + nl
     c = c + ".filterleiste button { padding: 2px 8px; }" + nl
     c = c + ".uebersicht row { outline-style: none; }" + nl
+    c = c + ".tafel { padding: 14px 22px 40px 22px; }" + nl
+    c = c + ".pinn, .pinnneu { background-image: none; background-color: transparent; box-shadow: none; text-shadow: none; border: none; outline-style: none; min-height: 0; min-width: 0; }" + nl
+    c = c + ".pinn:drop(active), .pinnneu:drop(active) { border-image: none; }" + nl
+    c = c + ".pinnkarte { border-radius: 5px; padding: 9px 12px 9px 12px; }" + nl
+    c = c + ".pinnkapitel { border-radius: 4px; padding: 6px 14px 6px 11px; margin-top: 16px; margin-bottom: 12px; }" + nl
+    c = c + ".pinnteil { border-radius: 0; padding: 4px 2px 5px 2px; margin-top: 22px; margin-bottom: 4px; }" + nl
+    c = c + ".pinnneu { border-radius: 5px; padding: 8px; font-size: 10pt; min-height: 60px; }" + nl
+    c = c + ".pinn label { font-family: " + SERIF + "; }" + nl
+    c = c + ".pinnkarte .pinntitel { font-size: 11pt; font-weight: bold; }" + nl
+    c = c + ".pinnkarte .pinntext { font-size: 10pt; }" + nl
+    c = c + ".pinnkarte .pinntext.anfang { font-style: italic; }" + nl
+    c = c + ".pinnkarte .pinnwer { font-size: 9.5pt; }" + nl
+    c = c + ".pinnkarte .pinnstand { font-family: " + q$("Segoe UI Symbol") + ", " + q$("DejaVu Sans") + ", sans-serif; font-size: 8.5pt; border-radius: 9px; padding: 1px 8px; }" + nl
+    c = c + ".pinn .pinnzahl { font-family: " + SANS + "; font-size: 9pt; }" + nl
+    c = c + ".pinnkapitel .pinntitel { font-size: 12pt; font-weight: bold; }" + nl
+    c = c + ".pinnteil .pinntitel { font-family: " + SANS + "; font-size: 9.5pt; font-weight: bold; letter-spacing: 2px; }" + nl
     c = c + ".spaltenkopf { padding: 14px 22px 8px 20px; }" + nl
     c = c + ".spaltenkopf label { font-size: 8pt; font-weight: bold; letter-spacing: 1px; }" + nl
     c = c + ".uebersicht row { padding: 0; }" + nl

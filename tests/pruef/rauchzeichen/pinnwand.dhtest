@@ -1,0 +1,566 @@
+' Die Pinnwand ohne Oberflaeche: Gruppen, Spalten, die ersten Worte einer
+' Szene und wohin etwas kommt, das man auf etwas anderes zieht.
+
+=== gruppen: jede ueberschrift eine, die szenen darunter
+IMPORT "rz.dh"
+gruppen("")
+gruppen("ss")
+gruppen("sTsKssKT")
+PRINT pinnKopfZahl$(zeile("kapitel", 0, 0)); " | "; pinnKopfZahl$(zeile("kapitel", 1, 1)); " | "; pinnKopfZahl$(zeile("teil", 12, 3456))
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/uebersicht.dh"
+IMPORT "{sammlung}/../../../kern/pinnwand.dh"
+FUNCTION zeile(art AS STRING, szenen AS INTEGER, anzahl AS INTEGER) AS Tabellenzeile
+    DIM z AS Tabellenzeile = NEW Tabellenzeile(NEW Eintrag(art, "x", ""))
+    z.szenen = szenen
+    z.anzahl = anzahl
+    RETURN z
+END FUNCTION
+FUNCTION artAus$(b AS STRING) AS STRING
+    RETURN IIF(b = "T", "teil", IIF(b = "K", "kapitel", "szene"))
+END FUNCTION
+SUB gruppen(arten AS STRING)
+    DIM zeilen AS ARRAY OF Tabellenzeile = []
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(arten) - 1
+        ARRAY_PUSH(zeilen, zeile(artAus$(MID$(arten, i, 1)), 0, 0))
+    NEXT
+    DIM g AS Pinngruppe
+    DIM aus AS STRING = ""
+    FOR EACH g IN pinnGruppen(zeilen)
+        IF g.kopf = NIL THEN
+            aus = aus + " lose"
+        ELSE
+            aus = aus + " " + g.kopf.eintrag.art
+        END IF
+        FOR EACH i IN g.karten
+            aus = aus + "," + STR$(i)
+        NEXT
+    NEXT
+    PRINT "["; arten; "]"; aus
+END SUB
+' Ein Projekt aus Namen: "TA" = Teil A, "K1" = Kapitel 1, sonst Szenen
+FUNCTION buchAus(namen AS STRING) AS Projekt
+    DIM p AS Projekt = NEW Projekt("buch", "Buch")
+    DIM n AS STRING
+    FOR EACH n IN SPLIT$(namen, " ")
+        ARRAY_PUSH(p.liste, NEW Eintrag(artAus$(LEFT$(n, 1)), n, n))
+    NEXT
+    RETURN p
+END FUNCTION
+FUNCTION folge$(p AS Projekt) AS STRING
+    DIM aus AS ARRAY OF STRING
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        ARRAY_PUSH(aus, e.titel)
+    NEXT
+    RETURN JOIN$(aus, " ")
+END FUNCTION
+FUNCTION wo(p AS Projekt, name AS STRING) AS INTEGER
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(p.liste) - 1
+        IF p.liste[i].titel = name THEN RETURN i
+    NEXT
+    RETURN -1
+END FUNCTION
+CONST BUCH = "s TA a K1 b c K2 d TB e K3 f K4"
+' "b" auf "d", "b" hinter "d" (mit +)
+SUB zieh(was AS STRING, auf AS STRING)
+    DIM p AS Projekt = buchAus(BUCH)
+    DIM danach AS BOOLEAN = LEFT$(auf, 1) = "+"
+    DIM von AS INTEGER = wo(p, was)
+    DIM neu AS INTEGER = ablegen(p, von, wo(p, REPLACE$(auf, "+", "")), danach)
+    PRINT was; " auf "; auf; ": "; IIF(folge$(p) = BUCH, "bleibt", folge$(p)); IIF(p.liste[neu].titel = was, "", " FALSCHE STELLE " + STR$(neu))
+END SUB
+--- erwartet
+[]
+[ss] lose,0,1
+[sTsKssKT] lose,0 teil,2 kapitel,4,5 kapitel teil
+noch leer | 1 Szene · 1 Wort | 12 Szenen · 3.456 Wörter
+
+=== so viele karten nebeneinander, wie platz ist
+IMPORT "rz.dh"
+' n Karten brauchen n * 216 + (n - 1) * 14 + 2 * 22
+PRINT pinnSpalten(0); pinnSpalten(260); pinnSpalten(489); pinnSpalten(490); pinnSpalten(719); pinnSpalten(720); pinnSpalten(1180)
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/uebersicht.dh"
+IMPORT "{sammlung}/../../../kern/pinnwand.dh"
+--- erwartet
+1112235
+
+=== die ersten worte einer szene
+IMPORT "rz.dh"
+PRINT "["; textAnfang$(""); "]"
+PRINT "["; textAnfang$(!"# Titel\r\n\r\nEr **lief** _schnell_.\r\n\r\n* * *\r\n\r\n> Wer snake_case sagt,\r\n- der *irrt*.\r\n"); "]"
+PRINT "["; textAnfang$(!"<!-- Notiz\nueber zwei Zeilen -->Da. <!-- nie zu"); "]"
+' nicht mitten im Wort, und ohne Leerzeichen eben doch
+DIM lang AS STRING = textAnfang$(REPEAT$("Rauch ", 60))
+PRINT LEN(lang); " ["; RIGHT$(lang, 9); "]"
+PRINT LEN(textAnfang$(REPEAT$("x", 400)))
+PRINT textAnfang$(REPEAT$("x", 180)) = REPEAT$("x", 180)
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/uebersicht.dh"
+IMPORT "{sammlung}/../../../kern/pinnwand.dh"
+--- erwartet
+[]
+[Er lief schnell. Wer snake_case sagt, der irrt.]
+[Da.]
+181 [h Rauch …]
+182
+TRUE
+
+=== die uebersicht merkt sich die ersten worte, auch die vom blatt
+IMPORT "rz.dh"
+DIR_CREATE("buch")
+DIM p AS Projekt = buchAus("a b")
+WRITEALL("buch/a", "Alt.")
+WRITEALL("buch/b", "Auf der Platte.")
+DIM z AS ARRAY OF Tabellenzeile = uebersicht(p, [], p.liste[0], "Auf dem Blatt.", JEDER_STAND, NIL)
+PRINT z[0].eintrag.anfang; " "; z[1].eintrag.anfang
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/uebersicht.dh"
+IMPORT "{sammlung}/../../../kern/pinnwand.dh"
+FUNCTION zeile(art AS STRING, szenen AS INTEGER, anzahl AS INTEGER) AS Tabellenzeile
+    DIM z AS Tabellenzeile = NEW Tabellenzeile(NEW Eintrag(art, "x", ""))
+    z.szenen = szenen
+    z.anzahl = anzahl
+    RETURN z
+END FUNCTION
+FUNCTION artAus$(b AS STRING) AS STRING
+    RETURN IIF(b = "T", "teil", IIF(b = "K", "kapitel", "szene"))
+END FUNCTION
+SUB gruppen(arten AS STRING)
+    DIM zeilen AS ARRAY OF Tabellenzeile = []
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(arten) - 1
+        ARRAY_PUSH(zeilen, zeile(artAus$(MID$(arten, i, 1)), 0, 0))
+    NEXT
+    DIM g AS Pinngruppe
+    DIM aus AS STRING = ""
+    FOR EACH g IN pinnGruppen(zeilen)
+        IF g.kopf = NIL THEN
+            aus = aus + " lose"
+        ELSE
+            aus = aus + " " + g.kopf.eintrag.art
+        END IF
+        FOR EACH i IN g.karten
+            aus = aus + "," + STR$(i)
+        NEXT
+    NEXT
+    PRINT "["; arten; "]"; aus
+END SUB
+' Ein Projekt aus Namen: "TA" = Teil A, "K1" = Kapitel 1, sonst Szenen
+FUNCTION buchAus(namen AS STRING) AS Projekt
+    DIM p AS Projekt = NEW Projekt("buch", "Buch")
+    DIM n AS STRING
+    FOR EACH n IN SPLIT$(namen, " ")
+        ARRAY_PUSH(p.liste, NEW Eintrag(artAus$(LEFT$(n, 1)), n, n))
+    NEXT
+    RETURN p
+END FUNCTION
+FUNCTION folge$(p AS Projekt) AS STRING
+    DIM aus AS ARRAY OF STRING
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        ARRAY_PUSH(aus, e.titel)
+    NEXT
+    RETURN JOIN$(aus, " ")
+END FUNCTION
+FUNCTION wo(p AS Projekt, name AS STRING) AS INTEGER
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(p.liste) - 1
+        IF p.liste[i].titel = name THEN RETURN i
+    NEXT
+    RETURN -1
+END FUNCTION
+CONST BUCH = "s TA a K1 b c K2 d TB e K3 f K4"
+' "b" auf "d", "b" hinter "d" (mit +)
+SUB zieh(was AS STRING, auf AS STRING)
+    DIM p AS Projekt = buchAus(BUCH)
+    DIM danach AS BOOLEAN = LEFT$(auf, 1) = "+"
+    DIM von AS INTEGER = wo(p, was)
+    DIM neu AS INTEGER = ablegen(p, von, wo(p, REPLACE$(auf, "+", "")), danach)
+    PRINT was; " auf "; auf; ": "; IIF(folge$(p) = BUCH, "bleibt", folge$(p)); IIF(p.liste[neu].titel = was, "", " FALSCHE STELLE " + STR$(neu))
+END SUB
+--- erwartet
+Auf dem Blatt. Auf der Platte.
+
+=== eine szene: davor, dahinter, an den anfang, ans ende
+IMPORT "rz.dh"
+zieh("b", "d")
+zieh("b", "+d")
+zieh("d", "b")
+zieh("d", "+b")
+zieh("f", "s")
+zieh("s", "+f")
+zieh("b", "K3")
+zieh("b", "+K3")
+zieh("b", "K4")
+zieh("b", "+K4")
+zieh("f", "TA")
+zieh("f", "+TA")
+zieh("b", "TB")
+' was schon dort steht, bleibt: auf sich selbst, vor den naechsten, hinter den vorigen
+zieh("b", "b")
+zieh("b", "+b")
+zieh("b", "c")
+zieh("c", "+b")
+zieh("b", "K1")
+zieh("c", "+K1")
+zieh("d", "K2")
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/uebersicht.dh"
+IMPORT "{sammlung}/../../../kern/pinnwand.dh"
+FUNCTION zeile(art AS STRING, szenen AS INTEGER, anzahl AS INTEGER) AS Tabellenzeile
+    DIM z AS Tabellenzeile = NEW Tabellenzeile(NEW Eintrag(art, "x", ""))
+    z.szenen = szenen
+    z.anzahl = anzahl
+    RETURN z
+END FUNCTION
+FUNCTION artAus$(b AS STRING) AS STRING
+    RETURN IIF(b = "T", "teil", IIF(b = "K", "kapitel", "szene"))
+END FUNCTION
+SUB gruppen(arten AS STRING)
+    DIM zeilen AS ARRAY OF Tabellenzeile = []
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(arten) - 1
+        ARRAY_PUSH(zeilen, zeile(artAus$(MID$(arten, i, 1)), 0, 0))
+    NEXT
+    DIM g AS Pinngruppe
+    DIM aus AS STRING = ""
+    FOR EACH g IN pinnGruppen(zeilen)
+        IF g.kopf = NIL THEN
+            aus = aus + " lose"
+        ELSE
+            aus = aus + " " + g.kopf.eintrag.art
+        END IF
+        FOR EACH i IN g.karten
+            aus = aus + "," + STR$(i)
+        NEXT
+    NEXT
+    PRINT "["; arten; "]"; aus
+END SUB
+' Ein Projekt aus Namen: "TA" = Teil A, "K1" = Kapitel 1, sonst Szenen
+FUNCTION buchAus(namen AS STRING) AS Projekt
+    DIM p AS Projekt = NEW Projekt("buch", "Buch")
+    DIM n AS STRING
+    FOR EACH n IN SPLIT$(namen, " ")
+        ARRAY_PUSH(p.liste, NEW Eintrag(artAus$(LEFT$(n, 1)), n, n))
+    NEXT
+    RETURN p
+END FUNCTION
+FUNCTION folge$(p AS Projekt) AS STRING
+    DIM aus AS ARRAY OF STRING
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        ARRAY_PUSH(aus, e.titel)
+    NEXT
+    RETURN JOIN$(aus, " ")
+END FUNCTION
+FUNCTION wo(p AS Projekt, name AS STRING) AS INTEGER
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(p.liste) - 1
+        IF p.liste[i].titel = name THEN RETURN i
+    NEXT
+    RETURN -1
+END FUNCTION
+CONST BUCH = "s TA a K1 b c K2 d TB e K3 f K4"
+' "b" auf "d", "b" hinter "d" (mit +)
+SUB zieh(was AS STRING, auf AS STRING)
+    DIM p AS Projekt = buchAus(BUCH)
+    DIM danach AS BOOLEAN = LEFT$(auf, 1) = "+"
+    DIM von AS INTEGER = wo(p, was)
+    DIM neu AS INTEGER = ablegen(p, von, wo(p, REPLACE$(auf, "+", "")), danach)
+    PRINT was; " auf "; auf; ": "; IIF(folge$(p) = BUCH, "bleibt", folge$(p)); IIF(p.liste[neu].titel = was, "", " FALSCHE STELLE " + STR$(neu))
+END SUB
+--- erwartet
+b auf d: s TA a K1 c K2 b d TB e K3 f K4
+b auf +d: s TA a K1 c K2 d b TB e K3 f K4
+d auf b: s TA a K1 d b c K2 TB e K3 f K4
+d auf +b: s TA a K1 b d c K2 TB e K3 f K4
+f auf s: f s TA a K1 b c K2 d TB e K3 K4
+s auf +f: TA a K1 b c K2 d TB e K3 f s K4
+b auf K3: s TA a K1 c K2 d TB e K3 b f K4
+b auf +K3: s TA a K1 c K2 d TB e K3 f b K4
+b auf K4: s TA a K1 c K2 d TB e K3 f K4 b
+b auf +K4: s TA a K1 c K2 d TB e K3 f K4 b
+f auf TA: s TA f a K1 b c K2 d TB e K3 K4
+f auf +TA: s TA a f K1 b c K2 d TB e K3 K4
+b auf TB: s TA a K1 c K2 d TB b e K3 f K4
+b auf b: bleibt
+b auf +b: bleibt
+b auf c: bleibt
+c auf +b: bleibt
+b auf K1: bleibt
+c auf +K1: bleibt
+d auf K2: bleibt
+
+=== ein kapitel oder teil nimmt den platz des anderen ein, mit allem darin
+IMPORT "rz.dh"
+zieh("K1", "K2")
+zieh("K2", "K1")
+zieh("K1", "d")
+zieh("K1", "+d")
+zieh("K1", "K3")
+zieh("K4", "K1")
+zieh("K1", "TB")
+zieh("K3", "TA")
+zieh("TA", "TB")
+zieh("TB", "TA")
+zieh("TB", "b")
+zieh("K1", "b")
+zieh("K1", "K1")
+zieh("K1", "TA")
+zieh("K1", "e")
+zieh("K1", "s")
+zieh("TB", "s")
+zieh("TA", "K2")
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/uebersicht.dh"
+IMPORT "{sammlung}/../../../kern/pinnwand.dh"
+FUNCTION zeile(art AS STRING, szenen AS INTEGER, anzahl AS INTEGER) AS Tabellenzeile
+    DIM z AS Tabellenzeile = NEW Tabellenzeile(NEW Eintrag(art, "x", ""))
+    z.szenen = szenen
+    z.anzahl = anzahl
+    RETURN z
+END FUNCTION
+FUNCTION artAus$(b AS STRING) AS STRING
+    RETURN IIF(b = "T", "teil", IIF(b = "K", "kapitel", "szene"))
+END FUNCTION
+SUB gruppen(arten AS STRING)
+    DIM zeilen AS ARRAY OF Tabellenzeile = []
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(arten) - 1
+        ARRAY_PUSH(zeilen, zeile(artAus$(MID$(arten, i, 1)), 0, 0))
+    NEXT
+    DIM g AS Pinngruppe
+    DIM aus AS STRING = ""
+    FOR EACH g IN pinnGruppen(zeilen)
+        IF g.kopf = NIL THEN
+            aus = aus + " lose"
+        ELSE
+            aus = aus + " " + g.kopf.eintrag.art
+        END IF
+        FOR EACH i IN g.karten
+            aus = aus + "," + STR$(i)
+        NEXT
+    NEXT
+    PRINT "["; arten; "]"; aus
+END SUB
+' Ein Projekt aus Namen: "TA" = Teil A, "K1" = Kapitel 1, sonst Szenen
+FUNCTION buchAus(namen AS STRING) AS Projekt
+    DIM p AS Projekt = NEW Projekt("buch", "Buch")
+    DIM n AS STRING
+    FOR EACH n IN SPLIT$(namen, " ")
+        ARRAY_PUSH(p.liste, NEW Eintrag(artAus$(LEFT$(n, 1)), n, n))
+    NEXT
+    RETURN p
+END FUNCTION
+FUNCTION folge$(p AS Projekt) AS STRING
+    DIM aus AS ARRAY OF STRING
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        ARRAY_PUSH(aus, e.titel)
+    NEXT
+    RETURN JOIN$(aus, " ")
+END FUNCTION
+FUNCTION wo(p AS Projekt, name AS STRING) AS INTEGER
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(p.liste) - 1
+        IF p.liste[i].titel = name THEN RETURN i
+    NEXT
+    RETURN -1
+END FUNCTION
+CONST BUCH = "s TA a K1 b c K2 d TB e K3 f K4"
+' "b" auf "d", "b" hinter "d" (mit +)
+SUB zieh(was AS STRING, auf AS STRING)
+    DIM p AS Projekt = buchAus(BUCH)
+    DIM danach AS BOOLEAN = LEFT$(auf, 1) = "+"
+    DIM von AS INTEGER = wo(p, was)
+    DIM neu AS INTEGER = ablegen(p, von, wo(p, REPLACE$(auf, "+", "")), danach)
+    PRINT was; " auf "; auf; ": "; IIF(folge$(p) = BUCH, "bleibt", folge$(p)); IIF(p.liste[neu].titel = was, "", " FALSCHE STELLE " + STR$(neu))
+END SUB
+--- erwartet
+K1 auf K2: s TA a K2 d K1 b c TB e K3 f K4
+K2 auf K1: s TA a K2 d K1 b c TB e K3 f K4
+K1 auf d: s TA a K2 d K1 b c TB e K3 f K4
+K1 auf +d: s TA a K2 d K1 b c TB e K3 f K4
+K1 auf K3: s TA a K2 d TB e K3 f K1 b c K4
+K4 auf K1: s TA a K4 K1 b c K2 d TB e K3 f
+K1 auf TB: s TA a K2 d TB e K1 b c K3 f K4
+K3 auf TA: s TA a K3 f K1 b c K2 d TB e K4
+TA auf TB: s TB e K3 f K4 TA a K1 b c K2 d
+TB auf TA: s TB e K3 f K4 TA a K1 b c K2 d
+TB auf b: s TB e K3 f K4 TA a K1 b c K2 d
+K1 auf b: bleibt
+K1 auf K1: bleibt
+K1 auf TA: bleibt
+K1 auf e: bleibt
+K1 auf s: bleibt
+TB auf s: bleibt
+TA auf K2: bleibt
+
+=== beim umziehen geht nichts verloren, und kein kapitel nimmt fremde szenen mit
+IMPORT "rz.dh"
+' jedes auf jedes: der Block kommt heil an, und ausser ihm steht alles in der
+' alten Reihenfolge; ein Kapitel oder Teil, das umzieht, laesst jeder anderen
+' Ueberschrift ihre Szenen
+FUNCTION besitz$(p AS Projekt) AS STRING
+    DIM je AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(p.liste) - 1
+        IF p.liste[i].art = "szene" THEN ARRAY_PUSH(je, p.liste[i].titel + ":" + besitzer$(p, i))
+    NEXT
+    SORT(je)
+    RETURN JOIN$(je, " ")
+END FUNCTION
+FUNCTION besitzer$(p AS Projekt, i AS INTEGER) AS STRING
+    DIM k AS INTEGER
+    FOR k = i TO 0 STEP -1
+        IF p.liste[k].art <> "szene" THEN RETURN p.liste[k].titel
+    NEXT
+    RETURN "-"
+END FUNCTION
+DIM n AS INTEGER = LEN(buchAus(BUCH).liste)
+DIM von AS INTEGER
+DIM auf AS INTEGER
+DIM danach AS INTEGER
+DIM versuche AS INTEGER = 0
+DIM umgezogen AS INTEGER = 0
+DIM schlecht AS INTEGER = 0
+FOR von = 0 TO n - 1
+    FOR auf = 0 TO n - 1
+        FOR danach = 0 TO 1
+            DIM p AS Projekt = buchAus(BUCH)
+            DIM block AS ARRAY OF STRING = []
+            DIM rest AS ARRAY OF STRING = []
+            DIM i AS INTEGER
+            DIM bis AS INTEGER = blockEnde(p, von)
+            FOR i = 0 TO n - 1
+                IF i >= von AND i < bis THEN
+                    ARRAY_PUSH(block, p.liste[i].titel)
+                ELSE
+                    ARRAY_PUSH(rest, p.liste[i].titel)
+                END IF
+            NEXT
+            DIM vorher AS STRING = besitz$(p)
+            DIM art AS STRING = p.liste[von].art
+            DIM neu AS INTEGER = ablegen(p, von, auf, danach = 1)
+            versuche = versuche + 1
+            IF folge$(p) <> BUCH THEN umgezogen = umgezogen + 1
+            DIM b AS STRING = " " + JOIN$(block, " ") + " "
+            DIM heil AS BOOLEAN = INSTR(" " + folge$(p) + " ", b) >= 0 AND TRIM$(REPLACE$(" " + folge$(p) + " ", b, " ")) = JOIN$(rest, " ")
+            IF NOT heil OR p.liste[neu].titel <> block[0] OR (art <> "szene" AND besitz$(p) <> vorher) THEN schlecht = schlecht + 1
+        NEXT
+    NEXT
+NEXT
+PRINT versuche; " "; umgezogen > 100; " "; schlecht
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/uebersicht.dh"
+IMPORT "{sammlung}/../../../kern/pinnwand.dh"
+FUNCTION zeile(art AS STRING, szenen AS INTEGER, anzahl AS INTEGER) AS Tabellenzeile
+    DIM z AS Tabellenzeile = NEW Tabellenzeile(NEW Eintrag(art, "x", ""))
+    z.szenen = szenen
+    z.anzahl = anzahl
+    RETURN z
+END FUNCTION
+FUNCTION artAus$(b AS STRING) AS STRING
+    RETURN IIF(b = "T", "teil", IIF(b = "K", "kapitel", "szene"))
+END FUNCTION
+SUB gruppen(arten AS STRING)
+    DIM zeilen AS ARRAY OF Tabellenzeile = []
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(arten) - 1
+        ARRAY_PUSH(zeilen, zeile(artAus$(MID$(arten, i, 1)), 0, 0))
+    NEXT
+    DIM g AS Pinngruppe
+    DIM aus AS STRING = ""
+    FOR EACH g IN pinnGruppen(zeilen)
+        IF g.kopf = NIL THEN
+            aus = aus + " lose"
+        ELSE
+            aus = aus + " " + g.kopf.eintrag.art
+        END IF
+        FOR EACH i IN g.karten
+            aus = aus + "," + STR$(i)
+        NEXT
+    NEXT
+    PRINT "["; arten; "]"; aus
+END SUB
+' Ein Projekt aus Namen: "TA" = Teil A, "K1" = Kapitel 1, sonst Szenen
+FUNCTION buchAus(namen AS STRING) AS Projekt
+    DIM p AS Projekt = NEW Projekt("buch", "Buch")
+    DIM n AS STRING
+    FOR EACH n IN SPLIT$(namen, " ")
+        ARRAY_PUSH(p.liste, NEW Eintrag(artAus$(LEFT$(n, 1)), n, n))
+    NEXT
+    RETURN p
+END FUNCTION
+FUNCTION folge$(p AS Projekt) AS STRING
+    DIM aus AS ARRAY OF STRING
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        ARRAY_PUSH(aus, e.titel)
+    NEXT
+    RETURN JOIN$(aus, " ")
+END FUNCTION
+FUNCTION wo(p AS Projekt, name AS STRING) AS INTEGER
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(p.liste) - 1
+        IF p.liste[i].titel = name THEN RETURN i
+    NEXT
+    RETURN -1
+END FUNCTION
+CONST BUCH = "s TA a K1 b c K2 d TB e K3 f K4"
+' "b" auf "d", "b" hinter "d" (mit +)
+SUB zieh(was AS STRING, auf AS STRING)
+    DIM p AS Projekt = buchAus(BUCH)
+    DIM danach AS BOOLEAN = LEFT$(auf, 1) = "+"
+    DIM von AS INTEGER = wo(p, was)
+    DIM neu AS INTEGER = ablegen(p, von, wo(p, REPLACE$(auf, "+", "")), danach)
+    PRINT was; " auf "; auf; ": "; IIF(folge$(p) = BUCH, "bleibt", folge$(p)); IIF(p.liste[neu].titel = was, "", " FALSCHE STELLE " + STR$(neu))
+END SUB
+--- erwartet
+338 TRUE 0

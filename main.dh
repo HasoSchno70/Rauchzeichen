@@ -10,6 +10,7 @@
 '   dhrt run main.dh -- --probe-szene     dasselbe fuer Szeneninfo und Schreibziel
 '   dhrt run main.dh -- --probe-stil      dasselbe fuer die Stilpruefung
 '   dhrt run main.dh -- --probe-uebersicht  dasselbe fuer die Uebersicht
+'   dhrt run main.dh -- --probe-pinnwand    dasselbe fuer die Pinnwand
 '   dhrt run main.dh -- --probe-recht     dasselbe fuer die Rechtschreibung
 '   dhrt run main.dh -- --probe-ausgabe   dasselbe fuer das Ausgeben als Buch
 '   dhrt run main.dh -- --probe-suche     dasselbe fuer die Suche im ganzen Projekt
@@ -47,6 +48,7 @@ IMPORT "kern/projektsuche.dh"
 IMPORT "kern/karten.dh"
 IMPORT "kern/recherche.dh"
 IMPORT "kern/uebersicht.dh"
+IMPORT "kern/pinnwand.dh"
 IMPORT "kern/ziel.dh"
 IMPORT "kern/stilpruefung.dh"
 IMPORT "kern/rechtschreibung.dh"
@@ -75,6 +77,7 @@ DIM probeSzene AS BOOLEAN = FALSE
 DIM probeRecherche AS BOOLEAN = FALSE
 DIM probeStil AS BOOLEAN = FALSE
 DIM probeUeber AS BOOLEAN = FALSE
+DIM probePinn AS BOOLEAN = FALSE
 DIM probeBereiche AS BOOLEAN = FALSE
 DIM probeRecht AS BOOLEAN = FALSE
 DIM probeAusgabe AS BOOLEAN = FALSE
@@ -106,6 +109,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-uebersicht" THEN
         probe = TRUE
         probeUeber = TRUE
+    ELSEIF ARG$(ai) = "--probe-pinnwand" THEN
+        probe = TRUE
+        probePinn = TRUE
     ELSEIF ARG$(ai) = "--probe-bereiche" THEN
         probe = TRUE
         probeBereiche = TRUE
@@ -226,6 +232,15 @@ DIM ueberWeg AS INTEGER = -1        ' wie viele Spalten keinen Platz haben
 DIM ueberStand AS STRING = JEDER_STAND
 DIM ueberKarte AS Karte             ' nur Szenen mit dieser, NIL = alle
 DIM ueberNamen AS STRING = ""       ' was in der Klappliste der Karten steht
+' --- und der Pinnwand (ansicht/pinnwand.dh): dieselben Zeilen als Karten -------
+DIM pinnAn AS BOOLEAN = FALSE       ' steht sie da, wo sonst die Tabelle steht?
+DIM pinnTeile AS ARRAY OF Pinnteil  ' je Zeile der Uebersicht: Kopf oder Karte
+DIM pinnKennung AS STRING = ""      ' wie sie gebaut ist
+DIM pinnJe AS INTEGER = 0           ' Karten nebeneinander
+DIM pinnMarke AS GTKWIDGET = NIL    ' ueber wem gerade gezogen wird
+DIM pinnMarkeArt AS STRING = ""
+DIM pinnKlick AS STRING = ""        ' der letzte Klick, fuer den Doppelklick
+DIM pinnKlickZeit AS INTEGER = 0
 
 ' --- Zustand der Rechtschreibung (ansicht/rechtschreibung.dh) ------------------
 DIM rechtAn AS BOOLEAN = einstJa("recht.an", TRUE)
@@ -949,7 +964,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
         absatzSetzen(MID$(tag, 7))
         RETURN FALSE
     END IF
-    IF projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR rechtBefehl(tag) OR ausgabeBefehl(tag) OR psBefehl(tag) THEN RETURN FALSE
+    IF projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR rechtBefehl(tag) OR ausgabeBefehl(tag) OR psBefehl(tag) THEN RETURN FALSE
     SELECT CASE tag
         CASE "takt"
             IF textNeu THEN textHolen()
@@ -1123,6 +1138,8 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
                 probeBereicheSchritt()
             ELSEIF probeUeber THEN
                 probeUeberSchritt()
+            ELSEIF probePinn THEN
+                probePinnSchritt()
             ELSEIF probeStil THEN
                 probeStilSchritt()
             ELSEIF probeRecherche THEN
@@ -1147,6 +1164,7 @@ IMPORT "ansicht/recherche.dh"
 IMPORT "ansicht/stilpruefung.dh"
 IMPORT "ansicht/rechtschreibung.dh"
 IMPORT "ansicht/uebersicht.dh"
+IMPORT "ansicht/pinnwand.dh"
 IMPORT "ansicht/ausgabe.dh"
 IMPORT "ansicht/projektsuche.dh"
 
@@ -1158,7 +1176,7 @@ END IF
 ' GTK_SHOW zeigt alles auf einmal -- diese draengten dabei ein schmales Fenster
 ' auseinander und die Gliederung auf null
 DIM ruhend AS GTKWIDGET
-FOR EACH ruhend IN [kartenFeld, szenenFeld, rechercheFeld, rechercheBild, szenenRechercheHuelle, stilFeld, ausgabeFeld, ausMassZeile, psSuchteil, ueberFeld, ueberFilter]
+FOR EACH ruhend IN [kartenFeld, szenenFeld, rechercheFeld, rechercheBild, szenenRechercheHuelle, stilFeld, ausgabeFeld, ausMassZeile, psSuchteil, ueberFeld, pinnFeld, ueberFilter]
     GTK_SHOW(ruhend)
     GTK_SET_PROPERTY(ruhend, "visible", FALSE)
     GTK_SET_PROPERTY(ruhend, "no-show-all", TRUE)
@@ -1201,6 +1219,7 @@ IMPORT "probe_szene.dh"
 IMPORT "probe_recherche.dh"
 IMPORT "probe_stil.dh"
 IMPORT "probe_uebersicht.dh"
+IMPORT "probe_pinnwand.dh"
 IMPORT "probe_bereiche.dh"
 IMPORT "probe_recht.dh"
 IMPORT "probe_ausgabe.dh"

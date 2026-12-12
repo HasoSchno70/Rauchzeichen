@@ -12,8 +12,8 @@ einem modernen BASIC; die Oberfläche kommt aus dem Modul `gtk`.
 ## Die Oberfläche
 
 **Ein Arbeitsplatz mit eigenen Farben.** Ganz links steht die Leiste mit den
-Bereichen, jeder in seiner Farbe: *Schreiben*, *Übersicht*, *Szene*,
-*Karten*, *Recherche*, *Stil*, *Finden* und *Buch*; dieselbe Farbe trägt rechts der Kopf
+Bereichen, jeder in seiner Farbe: *Schreiben*, *Übersicht*, *Pinnwand*,
+*Szene*, *Karten*, *Recherche*, *Stil*, *Finden* und *Buch*; dieselbe Farbe trägt rechts der Kopf
 des Feldes, das der Knopf öffnet. Ein zweiter Klick oder das Kreuz im Kopf
 schließt es. Was ein Projekt braucht, ist blass, solange keines offen ist.
 
@@ -25,7 +25,27 @@ ihren Farben, ebenso der Stand jeder Szene.
 hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text.
 
-## Stand: Stufe 10 – Recherche
+## Stand: Stufe 11 – Pinnwand
+
+![Die Pinnwand](screenshot-pinnwand.png)
+
+**Pinnwand** (`Umschalt+F5` oder der Knopf mit den vier Feldern, nur in einem
+Projekt). Jede Szene ist eine Karte unter ihrem Kapitel und in seiner Farbe:
+Titel, Zusammenfassung, wer vorkommt, Stand und Wörter. Fehlt die
+Zusammenfassung, stehen dort die ersten Worte der Szene.
+
+- **Ordnen durch Ziehen:** eine Karte zwischen zwei andere, auf ein Kapitel
+  an dessen Anfang, auf das gestrichelte Feld an dessen Ende. Ein Kapitel oder
+  ein Teil, auf ein anderes gezogen, nimmt dessen Platz ein, mit allem, was
+  darin ist. Ein Strich zeigt vorher, wohin es kommt; am Rand rollt die Wand
+  mit. Gesichert ist es sofort.
+- **Mit der Tastatur:** die Pfeiltasten gehen von Karte zu Karte, dieselben
+  Befehle wie links verschieben sie.
+- **Ein Klick** wählt die Szene (rechts stehen ihre Angaben), ein Doppelklick
+  oder Enter geht zu ihrem Text. **+ Szene** legt am Ende des Kapitels eine neue an.
+- Filter nach Stand und Karte und die Summe oben sind die der Übersicht.
+
+Aus Stufe 10 – Recherche:
 
 ![Die Recherche neben dem Text](screenshot-recherche.png)
 
@@ -301,7 +321,7 @@ Voraussetzungen:
 - **Drachenhauch 2026.62** oder neuer (`dhrt`). Mit 2026.62 gehen nur
   Wörterbücher in UTF-8 und die von Windows; die deutschen von LibreOffice und
   Debian liest erst die Fassung danach.
-- Das **Modul `gtk`** ab `modul-gtk-3`; `dhrt paket hole` holt es für Windows,
+- Das **Modul `gtk`** ab `modul-gtk-5`; `dhrt paket hole` holt es für Windows,
   Linux und macOS. Wer schon ein älteres in `pakete/` hat: `dhrt paket hole --erneuern`.
 - **GTK 3**: unter Linux fast immer da (`libgtk-3-0`), unter macOS
   `brew install gtk+3`. Unter Windows findet Rauchzeichen GTK neben dem
@@ -325,8 +345,7 @@ und öffnet auf Wunsch Projekte (`.rauch`) per Doppelklick; bei `.md` und
 `.txt` steht Rauchzeichen unter „Öffnen mit“. Beim Entfernen bleiben Texte
 und Einstellungen liegen.
 
-Gebraucht werden Inno Setup 6, das Modul `gtk` ab `modul-gtk-4` (ein früheres
-zeigt mit mitgeliefertem GTK falsche Sinnbilder) und GTK 3 von MSYS2
+Gebraucht werden Inno Setup 6, das Modul `gtk` ab `modul-gtk-5` und GTK 3 von MSYS2
 (`mingw-w64-ucrt-x86_64-gtk3` und `mingw-w64-ucrt-x86_64-librsvg`; ein anderer
 Ort mit `--gtk`). Mit `--zum-probieren` geht auch das GTK von Inkscape. So ein
 Installer ist nur für den eigenen Rechner: Inkscape liefert die Lizenztexte
@@ -349,6 +368,7 @@ dhrt test tests/pruef
 `karten.dhtest` die Karten und ihre Namen im Text, `szene.dhtest` die Angaben
 je Szene und das Schreibziel, `stil.dhtest` die Stilprüfung,
 `uebersicht.dhtest` Zeilen, Summen und Filter der Tabelle,
+`pinnwand.dhtest` wohin eine Karte kommt, die man auf etwas anderes zieht,
 `rechtschreibung.dhtest` Wörterbücher und eigene Wörter, `ausgabe.dhtest`
 HTML, EPUB, Silbentrennung und den Satz der Seiten, `projektsuche.dhtest`
 Suchen, Ersetzen und Zurücknehmen über alle Szenen, `buchformate.dhtest`
@@ -356,12 +376,12 @@ Maße und Ränder der Seiten, `installer.dhtest` was der Installer von GTK
 mitnimmt, `farben.dhtest` ob jede Schrift auf ihrem Grund zu lesen ist (bei
 Tag und bei Nacht), die Farben der Kapitel und die Größe des Fensters,
 `recherche.dhtest` die Einträge der Recherche, ihre Verknüpfungen und was
-sich öffnen lässt – alle vierzehn ohne Oberfläche. `programm.dhtest` prüft das ganze Programm mit GTK:
+sich öffnen lässt – alle fünfzehn ohne Oberfläche. `programm.dhtest` prüft das ganze Programm mit GTK:
 `--probe` bedient es selbst (tippen, sichern, formatieren, rückgängig,
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
 dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
-`--probe-uebersicht` mit der Tabelle, `--probe-recht` mit der Rechtschreibung, `--probe-ausgabe` mit dem Ausgeben, `--probe-suche` mit der Suche im
+`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-recht` mit der Rechtschreibung, `--probe-ausgabe` mit dem Ausgeben, `--probe-suche` mit der Suche im
 ganzen Projekt, `--probe-bereiche` mit der Leiste links, `--probe-recherche` mit der
 Recherche (geöffnet wird dabei nichts); `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
@@ -385,7 +405,9 @@ Umschaltknöpfe mit Sinnbild, Liste, Vollbild, das dunkle Thema zur Laufzeit
 (`GTK_SET_SETTING`) und eine CSS mit Namen, die ihre Vorgängerin ersetzt
 (die Seite folgt so der Fensterbreite). Für die Rechtschreibung kamen das
 Zeichen unter der Maus (`GTK_TEXT_POS_AT`), das Menü der rechten Maustaste
-(`GTK_TEXT_GET_MENU`) und Farben als Eigenschaft dazu.
+(`GTK_TEXT_GET_MENU`) und Farben als Eigenschaft dazu, für die Pinnwand
+das Ziehen und Ablegen (`GTK_DRAG_SOURCE`, `GTK_DROP_TARGET`) und
+`GTK_SCROLL_TO`.
 
 ## Wie es weitergeht
 
@@ -401,8 +423,8 @@ Zeichen unter der Maus (`GTK_TEXT_POS_AT`), das Menü der rechten Maustaste
 9. ~~Suchen und Ersetzen im ganzen Projekt~~
 10. ~~Installer für Windows~~
 11. ~~Eigene Farbwelt, Bereichsleiste, großes Fenster~~
-12. ~~Recherche: Notizen, Zitate, Links, Bilder und Dokumente~~ (dieser Stand)
-13. Pinnwand: die Szenen als Karten zum Schieben
+12. ~~Recherche: Notizen, Zitate, Links, Bilder und Dokumente~~
+13. ~~Pinnwand: die Szenen als Karten zum Schieben~~ (dieser Stand)
 14. Handlungsstränge und Zeitstrahl
 15. Fassungen einer Szene
 16. Startseite

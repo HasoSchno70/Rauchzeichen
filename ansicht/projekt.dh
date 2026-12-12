@@ -280,15 +280,17 @@ FUNCTION gewaehlt() AS INTEGER
     RETURN i
 END FUNCTION
 
-SUB eintragNeu(art AS STRING)
+' Hinter `bei`, sonst hinter dem gewaehlten Eintrag
+SUB eintragNeu(art AS STRING, bei AS INTEGER = -1)
     IF NOT projektOffen THEN RETURN
+    IF bei < 0 THEN bei = gewaehlt()
     DIM i AS INTEGER
     IF art = "szene" THEN
         ' erst die alte Szene versorgen: bleibt sie, entsteht auch keine neue
         IF NOT dokumentVerlassen() THEN RETURN
         IF geaendert THEN offenEintrag.anzahl = woerter(szenenText$(buch, offenEintrag))
         TRY
-            i = szeneEinfuegenBei(buch, "Neue Szene", "", gewaehlt())
+            i = szeneEinfuegenBei(buch, "Neue Szene", "", bei)
         CATCH e
             GTK_MESSAGE$(fenster, "Die Szene ließ sich nicht anlegen:" + CHR$(10) + e, "error")
             RETURN
@@ -296,7 +298,7 @@ SUB eintragNeu(art AS STRING)
         projektSichern()
         szeneZeigen(buch.liste[i])
     ELSE
-        i = ueberschriftEinfuegen(buch, art, IIF(art = "teil", "Neuer Teil", "Neues Kapitel"), gewaehlt())
+        i = ueberschriftEinfuegen(buch, art, IIF(art = "teil", "Neuer Teil", "Neues Kapitel"), bei)
         projektSichern()
         projektListeBauen(i)
         kapitelZeigen()
@@ -308,7 +310,11 @@ SUB eintragVerschieben(hoch AS BOOLEAN)
     IF NOT projektOffen THEN RETURN
     DIM alt AS INTEGER = gewaehlt()
     DIM neu AS INTEGER = verschieben(buch, alt, hoch)
-    IF neu = alt THEN RETURN
+    IF neu <> alt THEN umgezogen(neu)
+END SUB
+
+' Der Eintrag steht jetzt an dieser Stelle
+SUB umgezogen(neu AS INTEGER)
     projektSichern()
     projektListeBauen(neu)
     kapitelZeigen()
