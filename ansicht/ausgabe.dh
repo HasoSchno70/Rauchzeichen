@@ -35,6 +35,9 @@ SUB ausgabeZeigen()
     GTK_SET_PROPERTY(ausBildTeil, "visible", w.art = "epub")
     GTK_SET_PROPERTY(ausTitelei, "visible", w.art = "pdf" OR w.art = "html")
     GTK_SET_SELECTED(ausPapier, ARRAY_INDEXOF(BUCH_PAPIERE, w.papier))
+    GTK_SET_PROPERTY(ausMassZeile, "visible", w.papier = "eigen")
+    GTK_SET_VALUE(ausBreite, w.breite)
+    GTK_SET_VALUE(ausHoehe, w.hoehe)
     DIM i AS INTEGER
     FOR i = 0 TO LEN(ausSchriften) - 1
         IF ausSchriften[i].kennung = w.schrift THEN GTK_SET_SELECTED(ausSchrift, i)
@@ -158,6 +161,7 @@ SUB ausgabeLesen()
     IF GTK_GET_SELECTED(ausArt) >= 0 THEN w.art = AUSGABE_ARTEN[GTK_GET_SELECTED(ausArt)]
     IF GTK_GET_SELECTED(ausPapier) >= 0 THEN w.papier = BUCH_PAPIERE[GTK_GET_SELECTED(ausPapier)]
     IF GTK_GET_SELECTED(ausSchrift) >= 0 THEN w.schrift = ausSchriften[GTK_GET_SELECTED(ausSchrift)].kennung
+    eigenesMass(w, GTK_GET_VALUE(ausBreite), GTK_GET_VALUE(ausHoehe))
     w.punkt = GTK_GET_VALUE(ausPunkt)
     w.blocksatz = GTK_GET_CHECKED(ausBlocksatz)
     w.trennen = GTK_GET_CHECKED(ausTrennen)
@@ -184,7 +188,7 @@ FUNCTION wahlKennung$() AS STRING
     DIM w AS Ausgabewahl = ausJetzt
     DIM ab AS INTEGER = -1
     IF projektOffen AND ausAb <> NIL THEN ab = stelleVon(ausAb)
-    RETURN JOIN$([w.art, w.papier, w.schrift, STR$(w.punkt), STR$(w.blocksatz), STR$(w.trennen), STR$(w.titelei), ausgabeSprache$(), STR$(ab), STR$(ausNur)], "|")
+    RETURN JOIN$([w.art, papierMass$(w), w.schrift, STR$(w.punkt), STR$(w.blocksatz), STR$(w.trennen), STR$(w.titelei), ausgabeSprache$(), STR$(ab), STR$(ausNur)], "|")
 END FUNCTION
 
 SUB ausgabeGetippt()
@@ -225,6 +229,8 @@ END SUB
 SUB ausgabeMerken()
     einstSetzen("ausgabe.art", ausJetzt.art)
     einstSetzen("ausgabe.papier", ausJetzt.papier)
+    einstSetzen("ausgabe.breite", STR$(ausJetzt.breite))
+    einstSetzen("ausgabe.hoehe", STR$(ausJetzt.hoehe))
     einstSetzen("ausgabe.schrift", ausJetzt.schrift)
     einstSetzen("ausgabe.punkt", STR$(ausJetzt.punkt))
     einstSetzenJa("ausgabe.blocksatz", ausJetzt.blocksatz)

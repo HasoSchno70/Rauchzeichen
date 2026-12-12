@@ -8,14 +8,35 @@
 IMPORT "zeit"
 
 DIM AUSGABE_ARTEN AS ARRAY OF STRING = ["pdf", "norm", "epub", "html"]
-DIM BUCH_PAPIERE AS ARRAY OF STRING = ["a5", "a4", "a6"]
+' Kennung (Breite x Hoehe in mm) und Name; die ersten drei kann jedes Drachenhauch
+CONST ALTE_PAPIERE = 3
+DIM ALLE_PAPIERE AS ARRAY OF STRING = [
+    "a5|A5 – 14,8 × 21 cm",
+    "a4|A4 – Ausdruck",
+    "a6|A6 – klein",
+    "120x190|Taschenbuch – 12 × 19 cm",
+    "125x190|Taschenbuch – 12,5 × 19 cm",
+    "135x215|Roman – 13,5 × 21,5 cm",
+    "155x220|Paperback – 15,5 × 22 cm",
+    "170x240|Sachbuch – 17 × 24 cm",
+    "127x203.2|US – 5 × 8 Zoll",
+    "152.4x228.6|US – 6 × 9 Zoll",
+    "eigen|Eigenes Maß …"]
+DIM BUCH_FREI AS BOOLEAN = freieMasse()
+DIM BUCH_PAPIERE AS ARRAY OF STRING = buchPapiere(BUCH_FREI, 0)
+CONST BUCH_BREITE_MIN = 90.0        ' mm; ein eigenes Mass
+CONST BUCH_BREITE_MAX = 300.0
+CONST BUCH_HOEHE_MIN = 130.0
+CONST BUCH_HOEHE_MAX = 420.0
 DIM BUCH_SPRACHEN AS ARRAY OF STRING = ["de", "en"]
 CONST BUCH_PUNKT_MIN = 7.0
 CONST BUCH_PUNKT_MAX = 18.0
 
 CLASS Ausgabewahl
     DIM art AS STRING               ' eine aus AUSGABE_ARTEN
-    DIM papier AS STRING
+    DIM papier AS STRING            ' eine aus BUCH_PAPIERE
+    DIM breite AS FLOAT             ' mm, nur fuer "eigen"
+    DIM hoehe AS FLOAT
     DIM schrift AS STRING           ' Kennung einer Buchschrift
     DIM punkt AS FLOAT
     DIM blocksatz AS BOOLEAN
@@ -23,11 +44,34 @@ CLASS Ausgabewahl
     DIM titelei AS BOOLEAN          ' Titelseite und Inhaltsverzeichnis (PDF, HTML)
 END CLASS
 
+' Die Papiere zur Wahl: teil 0 = ihre Kennungen, 1 = ihre Namen
+FUNCTION buchPapiere(frei AS BOOLEAN, teil AS INTEGER) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR i = 0 TO IIF(frei, LEN(ALLE_PAPIERE), ALTE_PAPIERE) - 1
+        ARRAY_PUSH(aus, SPLIT$(ALLE_PAPIERE[i], "|")[teil])
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Das Papier, wie der Satz es braucht: "a5" oder "125x190"
+FUNCTION papierMass$(w AS Ausgabewahl) AS STRING
+    IF w.papier <> "eigen" THEN RETURN w.papier
+    RETURN STR$(w.breite) + "x" + STR$(w.hoehe)
+END FUNCTION
+
+' Ein eigenes Mass, auf das Moegliche begrenzt
+SUB eigenesMass(w AS Ausgabewahl, breite AS FLOAT, hoehe AS FLOAT)
+    w.breite = CLAMP(breite, BUCH_BREITE_MIN, BUCH_BREITE_MAX)
+    w.hoehe = CLAMP(hoehe, BUCH_HOEHE_MIN, BUCH_HOEHE_MAX)
+END SUB
+
 ' Aus den Einstellungen; Unsinn darin wird zurechtgerueckt
 FUNCTION ausgabewahl(art AS STRING, papier AS STRING, schrift AS STRING, punkt AS FLOAT, schriften AS ARRAY OF Buchschrift) AS Ausgabewahl
     DIM w AS Ausgabewahl = NEW Ausgabewahl()
     w.art = IIF(ARRAY_INDEXOF(AUSGABE_ARTEN, art) >= 0, art, "pdf")
     w.papier = IIF(ARRAY_INDEXOF(BUCH_PAPIERE, papier) >= 0, papier, "a5")
+    eigenesMass(w, 135.0, 215.0)
     w.schrift = schriften[0].kennung
     DIM s AS Buchschrift
     FOR EACH s IN schriften
@@ -77,7 +121,7 @@ FUNCTION buchAusgeben(b AS Buchtext, w AS Ausgabewahl, umschlag AS STRING, muste
         IF w.art = "norm" THEN
             art = normseite()
         ELSE
-            art = buchseite(w.papier, w.schrift, w.punkt, w.blocksatz, w.titelei, IIF(w.trennen, muster, NIL))
+            art = buchseite(papierMass$(w), w.schrift, w.punkt, w.blocksatz, w.titelei, IIF(w.trennen, muster, NIL))
         END IF
         DIM s AS Satz = satzPdf(b, art, schriften)
         PDF_SAVE(s.p, zwischen)

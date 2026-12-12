@@ -733,7 +733,24 @@ DIM ausFertig AS GTKWIDGET = ausKasten("Nur fertige Szenen", "Nur Szenen mit dem
 GTK_SET_CHECKED(ausFertig, FALSE)
 
 DIM ausSeitenTeil AS GTKWIDGET = ausAbschnitt("SEITE")
-DIM ausPapier AS GTKWIDGET = ausWahl(["A5 – Taschenbuch", "A4 – Ausdruck", "A6 – klein"], "Größe der Seite", ausSeitenTeil)
+DIM ausPapier AS GTKWIDGET = ausWahl(buchPapiere(BUCH_FREI, 1), IIF(BUCH_FREI, "Größe der Seite", "Größe der Seite. Taschenbuch und eigene Maße kann erst die Fassung von Drachenhauch nach 2026.62."), ausSeitenTeil)
+' nur fuer "Eigenes Mass"
+DIM ausMassZeile AS GTKWIDGET = GTK_BOX(FALSE, 6)
+GTK_ADD_CLASS(ausMassZeile, "masszeile")
+FUNCTION ausMass(von AS FLOAT, bis AS FLOAT, hinweis AS STRING) AS GTKWIDGET
+    DIM f AS GTKWIDGET = GTK_SPINBUTTON(von, bis, 1)
+    GTK_SET_PROPERTY(f, "digits", 1)
+    GTK_SET_PROPERTY(f, "width-chars", 5)
+    GTK_SET_PROPERTY(f, "tooltip-text", hinweis)
+    GTK_CONNECT(f, "value-changed", "ausgabe_wahl")
+    GTK_ADD(ausMassZeile, f)
+    RETURN f
+END FUNCTION
+DIM ausBreite AS GTKWIDGET = ausMass(BUCH_BREITE_MIN, BUCH_BREITE_MAX, "Breite der Seite in mm")
+GTK_ADD(ausMassZeile, GTK_LABEL("×"))
+DIM ausHoehe AS GTKWIDGET = ausMass(BUCH_HOEHE_MIN, BUCH_HOEHE_MAX, "Höhe der Seite in mm")
+GTK_ADD(ausMassZeile, GTK_LABEL("mm"))
+GTK_ADD(ausSeitenTeil, ausMassZeile)
 DIM ausSchriftZeile AS GTKWIDGET = GTK_BOX(FALSE, 0)
 DIM ausSchriftNamen AS ARRAY OF STRING
 DIM ausSchriftEine AS Buchschrift

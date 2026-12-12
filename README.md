@@ -40,7 +40,9 @@ Ergebnis im Programm, das der Rechner dafür vorsieht, **Speichern** legt es ab.
 
 - **PDF, gesetzt wie ein Buch:** Titelseite, Inhalt mit Seitenzahlen, jedes
   Kapitel auf einer neuen Seite, Blocksatz mit Silbentrennung, und kein Absatz
-  lässt eine einzelne Zeile zurück. A4, A5 oder A6, dazu Schrift und Größe.
+  lässt eine einzelne Zeile zurück. Dazu Schrift, Größe und das Format: A4,
+  A5, A6, gängige Buchformate von 12 × 19 bis 17 × 24 cm, zwei amerikanische
+  oder ein **eigenes Maß** in Millimetern.
 - **PDF als Normseite** für Verlage: 30 Zeilen zu höchstens 60 Zeichen in
   Schreibmaschinenschrift.
 - **EPUB** für Lesegeräte, mit Titelbild (JPG oder PNG), Autor und einem
@@ -53,7 +55,8 @@ Notizen, Karten und Zusammenfassungen kommen nie hinein. Die Trennmuster
 bringt Rauchzeichen nicht mit, es nimmt die von LibreOffice oder vom System
 (unter Debian und Ubuntu das Paket `hyphen-de`); ohne sie bleiben die Wörter
 ganz. Auch die Buchschriften sind die des Rechners, eine ist immer dabei.
-Andere Buchformate als A4, A5 und A6 gibt es noch nicht.
+Andere Formate als A4, A5 und A6 braucht ein Drachenhauch, das neuer ist als
+die Fassung 2026.62; mit dieser bietet Rauchzeichen nur die drei an.
 
 Aus Stufe 7 – Rechtschreibung:
 
@@ -277,7 +280,8 @@ je Szene und das Schreibziel, `stil.dhtest` die Stilprüfung,
 `uebersicht.dhtest` Zeilen, Summen und Filter der Tabelle,
 `rechtschreibung.dhtest` Wörterbücher und eigene Wörter, `ausgabe.dhtest`
 HTML, EPUB, Silbentrennung und den Satz der Seiten, `projektsuche.dhtest`
-Suchen, Ersetzen und Zurücknehmen über alle Szenen – alle zehn ohne
+Suchen, Ersetzen und Zurücknehmen über alle Szenen, `buchformate.dhtest`
+Maße und Ränder der Seiten – alle elf ohne
 Oberfläche. `programm.dhtest` prüft das ganze Programm mit GTK:
 `--probe` bedient es selbst (tippen, sichern, formatieren, rückgängig,
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
@@ -290,6 +294,10 @@ Entwurf in einen anderen Ordner, `RAUCHZEICHEN_RUHE_MS` verkürzt die
 Wartezeit vor dem automatischen Sichern. Die Proben nehmen dem, der gerade
 etwas anderes tippt, nicht die Tastatur weg; `RAUCHZEICHEN_HINTEN=1` tut das
 auch für einen gewöhnlichen Start.
+
+`dhrt test tests/neu` prüft die Buchformate im ganzen Programm
+(`--probe-format`); das geht nur mit einem Drachenhauch, das freie
+Seitenmaße kann, und läuft darum für sich.
 
 ## Was das Modul gtk dafür gelernt hat
 

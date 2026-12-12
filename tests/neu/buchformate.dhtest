@@ -1,0 +1,49 @@
+' Was ein neueres Drachenhauch braucht als die Fassung 2026.62: freie
+' Seitenmasse im Modul pdf. Laeuft darum nicht mit tests/pruef mit, sondern
+' fuer sich: dhrt test tests/neu
+
+=== buchformate im programm: waehlen, eigenes mass, ausgeben
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../main.dh"
+--- datei daten/einstellungen.ini
+[ausgabe]
+papier=eigen
+breite=140.0
+hoehe=5000
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-format
+--- erwartet
+TRUE
+Aus den Einstellungen: Eigenes Maß … | eigenes TRUE 140.0 420.0 | 140.0x420.0
+Taschenbuch: Taschenbuch – 12,5 × 19 cm | eigenes FALSE 140.0 420.0 | 125x190
+eins TRUE MediaBox[0 0 354.33072 538.5827]
+Summe TRUE
+Eigenes: Eigenes Maß … | eigenes TRUE 140.0 420.0 | 140.0x420.0
+Summe FALSE
+Eingetragen: Eigenes Maß … | eigenes TRUE 140.5 210.0 | 140.5x210.0
+zwei TRUE MediaBox[0 0 398.26773 595.2756]
+Ende.
+
+=== das eigene mass steht danach in den einstellungen
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../main.dh"
+--- datei daten/einstellungen.ini
+[ausgabe]
+papier=eigen
+breite=140.0
+hoehe=5000
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-format
+--- nachher
+IMPORT "regex"
+PRINT REPLACE$(REGEX_FIND_ALL(READALL("daten/einstellungen.ini"), "papier=\S+\s+breite=\S+\s+hoehe=\S+")[0], CHR$(10), " ")
+--- erwartet
+papier=eigen breite=140.5 hoehe=210.0

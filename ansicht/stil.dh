@@ -202,6 +202,7 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .ausgabefeld entry, " + k + " .ausgabefeld spinbutton { background-image: none; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; border: 1px solid " + farbe$(t, "linie") + "; box-shadow: none; }" + nl
     c = c + k + " .ausgabefeld entry:focus, " + k + " .ausgabefeld spinbutton:focus { border-color: " + farbe$(t, "akzent") + "; }" + nl
     c = c + k + " .ausgabefeld spinbutton button { background-image: none; background-color: transparent; border-color: " + farbe$(t, "linie") + "; color: " + farbe$(t, "leise") + "; box-shadow: none; }" + nl
+    c = c + k + " .masszeile label { color: " + farbe$(t, "leise") + "; }" + nl
     c = c + k + " .ausgabefeld .ergebnis { border-top: 1px solid " + farbe$(t, "linie") + "; color: " + farbe$(t, "leise") + "; }" + nl
     c = c + k + " .ausknoepfe button { background-image: none; text-shadow: none; box-shadow: none; background-color: " + farbe$(t, "seite") + "; border-color: " + farbe$(t, "linie") + "; color: " + farbe$(t, "tinte") + "; }" + nl
     c = c + k + " .ausknoepfe button:hover { background-color: " + farbe$(t, "schweben") + "; }" + nl
@@ -289,6 +290,9 @@ FUNCTION stilCss$() AS STRING
     c = c + ".ausgabefeld entry { margin: 0 14px; min-height: 28px; font-family: " + SERIF + "; }" + nl
     c = c + ".ausgabefeld spinbutton { margin: 0 14px 0 0; min-height: 28px; }" + nl
     c = c + ".ausgabefeld spinbutton entry { margin: 0; }" + nl
+    c = c + ".masszeile { margin: 0 14px; }" + nl
+    c = c + ".ausgabefeld .masszeile spinbutton { margin: 0; }" + nl
+    c = c + ".masszeile spinbutton button { min-width: 18px; padding: 0 3px; }" + nl
     c = c + ".ausgabefeld checkbutton { margin: 2px 18px; }" + nl
     c = c + ".ausgabefeld .lesbarkeit { padding: 6px 18px 2px 18px; }" + nl
     c = c + ".ausgabefeld .ergebnis { font-style: italic; padding: 10px 18px; margin-top: 6px; }" + nl

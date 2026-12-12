@@ -12,6 +12,7 @@
 '   dhrt run main.dh -- --probe-recht     dasselbe fuer die Rechtschreibung
 '   dhrt run main.dh -- --probe-ausgabe   dasselbe fuer das Ausgeben als Buch
 '   dhrt run main.dh -- --probe-suche     dasselbe fuer die Suche im ganzen Projekt
+'   dhrt run main.dh -- --probe-format    dasselbe fuer die Buchformate
 '   dhrt run main.dh -- --probe-neustart [datei]   zeigt nur, womit es startet
 '
 ' Stufe 1: oeffnen und speichern, Woerter zaehlen, automatisch sichern,
@@ -73,6 +74,7 @@ DIM probeUeber AS BOOLEAN = FALSE
 DIM probeRecht AS BOOLEAN = FALSE
 DIM probeAusgabe AS BOOLEAN = FALSE
 DIM probeSuche AS BOOLEAN = FALSE
+DIM probeFormat AS BOOLEAN = FALSE
 DIM startDatei AS STRING = ""
 DIM ai AS INTEGER
 FOR ai = 0 TO ARGC() - 1
@@ -105,6 +107,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-suche" THEN
         probe = TRUE
         probeSuche = TRUE
+    ELSEIF ARG$(ai) = "--probe-format" THEN
+        probe = TRUE
+        probeFormat = TRUE
     ELSEIF LEFT$(ARG$(ai), 2) <> "--" THEN
         startDatei = ARGPATH$(ai)
     END IF
@@ -218,6 +223,7 @@ DIM woerterBuch AS ARRAY OF STRING
 ' --- Zustand des Ausgebens (ansicht/ausgabe.dh) --------------------------------
 DIM ausSchriften AS ARRAY OF Buchschrift = buchSchriften(schriftOrdner())
 DIM ausJetzt AS Ausgabewahl = ausgabewahl(einstText$("ausgabe.art", "pdf"), einstText$("ausgabe.papier", "a5"), einstText$("ausgabe.schrift", ""), VAL(einstText$("ausgabe.punkt", "10.5")), ausSchriften)
+eigenesMass(ausJetzt, VAL(einstText$("ausgabe.breite", "135")), VAL(einstText$("ausgabe.hoehe", "215")))
 ausJetzt.blocksatz = einstJa("ausgabe.blocksatz", TRUE)
 ausJetzt.trennen = einstJa("ausgabe.trennen", TRUE)
 ausJetzt.titelei = einstJa("ausgabe.titelei", TRUE)
@@ -1066,7 +1072,9 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
                 RETURN TRUE              ' Fenster bleibt offen
             END IF
         CASE "probe"
-            IF probeSuche THEN
+            IF probeFormat THEN
+                probeFormatSchritt()
+            ELSEIF probeSuche THEN
                 probeSucheSchritt()
             ELSEIF probeAusgabe THEN
                 probeAusgabeSchritt()
@@ -1106,7 +1114,7 @@ END IF
 ' GTK_SHOW zeigt alles auf einmal -- diese draengten dabei ein schmales Fenster
 ' auseinander und die Gliederung auf null
 DIM ruhend AS GTKWIDGET
-FOR EACH ruhend IN [kartenFeld, szenenFeld, stilFeld, ausgabeFeld, psSuchteil, ueberFeld, ueberFilter]
+FOR EACH ruhend IN [kartenFeld, szenenFeld, stilFeld, ausgabeFeld, ausMassZeile, psSuchteil, ueberFeld, ueberFilter]
     GTK_SHOW(ruhend)
     GTK_SET_PROPERTY(ruhend, "visible", FALSE)
     GTK_SET_PROPERTY(ruhend, "no-show-all", TRUE)
@@ -1151,6 +1159,7 @@ IMPORT "probe_uebersicht.dh"
 IMPORT "probe_recht.dh"
 IMPORT "probe_ausgabe.dh"
 IMPORT "probe_suche.dh"
+IMPORT "probe_format.dh"
 
 GTK_TIMEOUT(TAKT_MS, "takt")
 IF probe THEN GTK_TIMEOUT(TAKT_MS * 2, "probe")

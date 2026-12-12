@@ -82,8 +82,8 @@ PRINT READALL("daten/geschichte.md")
 PRINT "---"
 DIM e AS STRING = READALL("daten/einstellungen.ini")
 e = REGEX_REPLACE(e, "tag=\d\d\d\d-\d\d-\d\d", "tag=t")
-e = REGEX_REPLACE(e, "papier=a5\s+schrift=\w+", "papier=a5" + CHR$(10) + "schrift=s")
-PRINT REGEX_REPLACE(REGEX_REPLACE(REGEX_REPLACE(e, "navibreite=\d+", "navibreite=n"), "(?m)^breite=\d+", "breite=n"), "hoehe=\d+", "hoehe=n")
+e = REGEX_REPLACE(e, "hoehe=215.0\s+schrift=\w+", "hoehe=215.0" + CHR$(10) + "schrift=s")
+PRINT REGEX_REPLACE(REGEX_REPLACE(REGEX_REPLACE(e, "navibreite=\d+", "navibreite=n"), "(?m)^breite=\d+$", "breite=n"), "(?m)^hoehe=\d+$", "hoehe=n")
 --- erwartet
 # Rauchzeichen
 Es war einmal ein **kleiner** Drache. Er hauchte Zeichen in den Himmel. Ende.
@@ -106,6 +106,8 @@ navibreite=n
 [ausgabe]
 art=pdf
 papier=a5
+breite=135.0
+hoehe=215.0
 schrift=s
 punkt=10.5
 blocksatz=ja

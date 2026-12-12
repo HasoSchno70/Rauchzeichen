@@ -1,0 +1,41 @@
+' Rauchzeichen -- die Probe fuer die Buchformate (--probe-format): Papier
+' waehlen, ein eigenes Mass eintragen, ausgeben. Sie braucht ein Drachenhauch
+' mit freien Seitenmassen und steht darum in tests/neu.
+
+SUB formatLesen(was AS STRING)
+    PRINT was; ": "; GTK_GET_TEXT$(ausPapier); " | eigenes "; GTK_GET_PROPERTY_BOOL(ausMassZeile, "visible"); " "; GTK_GET_VALUE(ausBreite); " "; GTK_GET_VALUE(ausHoehe); " | "; papierMass$(ausJetzt)
+END SUB
+
+' Gibt aus und nennt das Mass, das in der Datei steht (in Punkt)
+SUB formatAusgeben(name AS STRING)
+    DIM ziel AS STRING = datenOrdner + "/" + name + ".pdf"
+    PRINT name; " "; ausgabeSpeichernNach(ziel); " "; REGEX_FIND_ALL(READALL(ziel, "latin1"), "MediaBox\[[^\]]*\]")[0]
+END SUB
+
+SUB probeFormatSchritt()
+    schritt = schritt + 1
+    SELECT CASE schritt
+        CASE 1
+            GTK_SET_TEXT(blatt, "# Salz" + LF + "Vorn." + LF)
+            beiSignal("ausgabe_auf", "activate")
+        CASE 2
+            PRINT BUCH_FREI
+            formatLesen("Aus den Einstellungen")
+            ausWaehlen(ausPapier, ARRAY_INDEXOF(BUCH_PAPIERE, "125x190"))
+            formatLesen("Taschenbuch")
+            formatAusgeben("eins")
+            PRINT "Summe "; ausErgebnis <> ""
+            ausWaehlen(ausPapier, ARRAY_INDEXOF(BUCH_PAPIERE, "eigen"))
+            formatLesen("Eigenes")
+            PRINT "Summe "; ausErgebnis <> ""
+            GTK_SET_VALUE(ausBreite, 140.5)
+            beiSignal("ausgabe_wahl", "value-changed")
+            GTK_SET_VALUE(ausHoehe, 210)
+            beiSignal("ausgabe_wahl", "value-changed")
+            formatLesen("Eingetragen")
+            formatAusgeben("zwei")
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(ruheMs + 4 * TAKT_MS, "probe")
+END SUB

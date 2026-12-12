@@ -1,0 +1,174 @@
+' Die Buchformate ohne Oberflaeche und ohne sie zu zeichnen: Namen, Masse, die
+' Wahl aus den Einstellungen, Raender und Zeilen. Was ein Drachenhauch mit
+' freien Seitenmassen braucht, steht in tests/neu.
+
+=== papiere, namen und masse
+IMPORT "rz.dh"
+PRINT JOIN$(buchPapiere(FALSE, 0), " "); " | "; JOIN$(buchPapiere(FALSE, 1), ", ")
+PRINT JOIN$(buchPapiere(TRUE, 0), " ")
+PRINT LEN(buchPapiere(TRUE, 1)); " "; buchPapiere(TRUE, 1)[4]
+' die Namen nennen das Mass, das gilt
+DIM t AS STRING
+FOR EACH t IN ALLE_PAPIERE
+    DIM teile AS ARRAY OF STRING = SPLIT$(t, "|")
+    IF INSTR(teile[1], " cm") >= 0 THEN
+        DIM b, h AS FLOAT
+        (b, h) = papierMm(teile[0])
+        DIM zahlen AS ARRAY OF STRING = REGEX_FIND_ALL(REPLACE$(teile[1], "A5", ""), "[\d,]+")
+        PRINT teile[0]; " "; b / 10.0 = VAL(REPLACE$(zahlen[0], ",", ".")); " "; h / 10.0 = VAL(REPLACE$(zahlen[1], ",", "."))
+    END IF
+NEXT
+PRINT papierMm("a4"); " "; papierMm("a6"); " "; papierMm("152.4x228.6")
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+IMPORT "{sammlung}/../../../kern/buch.dh"
+IMPORT "{sammlung}/../../../kern/zip.dh"
+IMPORT "{sammlung}/../../../kern/ausgabe.dh"
+IMPORT "{sammlung}/../../../kern/trennung.dh"
+IMPORT "{sammlung}/../../../kern/satz.dh"
+IMPORT "{sammlung}/../../../kern/ausgeben.dh"
+SUB zeigen(b AS Buchtext)
+    PRINT RTRIM$("[" + b.titel + "] " + b.autor)
+    DIM k AS Block
+    DIM l AS Lauf
+    FOR EACH k IN b.bloecke
+        DIM t AS ARRAY OF STRING = []
+        FOR EACH l IN k.laeufe
+            ARRAY_PUSH(t, IIF(l.stil = "", "", l.stil + ":") + l.text)
+        NEXT
+        PRINT RTRIM$(k.art + " " + IIF(k.marke = "", "", k.marke + " ") + JOIN$(t, "|"))
+    NEXT
+END SUB
+--- erwartet
+a5 a4 a6 | A5 – 14,8 × 21 cm, A4 – Ausdruck, A6 – klein
+a5 a4 a6 120x190 125x190 135x215 155x220 170x240 127x203.2 152.4x228.6 eigen
+11 Taschenbuch – 12,5 × 19 cm
+a5 TRUE TRUE
+120x190 TRUE TRUE
+125x190 TRUE TRUE
+135x215 TRUE TRUE
+155x220 TRUE TRUE
+170x240 TRUE TRUE
+(210.0, 297.0) (105.0, 148.0) (152.4, 228.6)
+
+=== die wahl aus den einstellungen
+IMPORT "rz.dh"
+DIM sch AS ARRAY OF Buchschrift = buchSchriften([])
+SUB wahl(papier AS STRING, breite AS FLOAT, hoehe AS FLOAT)
+    DIM w AS Ausgabewahl = ausgabewahl("pdf", papier, "serif", 10.0, sch)
+    eigenesMass(w, breite, hoehe)
+    PRINT papier; ": "; w.papier; " "; papierMass$(w)
+END SUB
+BUCH_PAPIERE = buchPapiere(TRUE, 0)
+wahl("125x190", 1, 1)
+wahl("eigen", 140.5, 210)
+wahl("eigen", 1, 1)
+wahl("eigen", 9999, 9999)
+wahl("126x190", 140, 210)
+PRINT papierMass$(ausgabewahl("pdf", "eigen", "serif", 10.0, sch))
+' ein aelteres Drachenhauch kann nur die ersten drei
+BUCH_PAPIERE = buchPapiere(FALSE, 0)
+wahl("125x190", 1, 1)
+wahl("eigen", 140, 210)
+wahl("a6", 1, 1)
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+IMPORT "{sammlung}/../../../kern/buch.dh"
+IMPORT "{sammlung}/../../../kern/zip.dh"
+IMPORT "{sammlung}/../../../kern/ausgabe.dh"
+IMPORT "{sammlung}/../../../kern/trennung.dh"
+IMPORT "{sammlung}/../../../kern/satz.dh"
+IMPORT "{sammlung}/../../../kern/ausgeben.dh"
+SUB zeigen(b AS Buchtext)
+    PRINT RTRIM$("[" + b.titel + "] " + b.autor)
+    DIM k AS Block
+    DIM l AS Lauf
+    FOR EACH k IN b.bloecke
+        DIM t AS ARRAY OF STRING = []
+        FOR EACH l IN k.laeufe
+            ARRAY_PUSH(t, IIF(l.stil = "", "", l.stil + ":") + l.text)
+        NEXT
+        PRINT RTRIM$(k.art + " " + IIF(k.marke = "", "", k.marke + " ") + JOIN$(t, "|"))
+    NEXT
+END SUB
+--- erwartet
+125x190: 125x190 125x190
+eigen: eigen 140.5x210.0
+eigen: eigen 90.0x130.0
+eigen: eigen 300.0x420.0
+126x190: a5 a5
+135.0x215.0
+125x190: a5 a5
+eigen: a5 a5
+a6: a6 a6
+
+=== raender und zeilen folgen dem papier
+IMPORT "rz.dh"
+DIM k AS STRING
+FOR EACH k IN buchPapiere(TRUE, 0) + ["90x130", "300x420", "300x130"]
+    IF k <> "eigen" THEN
+        DIM g AS FLOAT
+        PRINT k; ":";
+        FOR EACH g IN [7.0, 10.5, 18.0]
+            DIM a AS Satzart = buchseite(k, "serif", g, TRUE, TRUE, NIL)
+            DIM b, h AS FLOAT
+            (b, h) = papierMm(k)
+            PRINT " "; ROUND(a.links, 1); "/"; ROUND(b - a.links - a.rechts, 1); "/"; a.zeilen;
+            ' unter der letzten Zeile bleibt Platz fuer die Seitenzahl
+            IF a.oben + a.zeilen * a.zeile > h * 0.9 THEN PRINT " ZU TIEF";
+        NEXT
+        PRINT
+    END IF
+NEXT
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+IMPORT "{sammlung}/../../../kern/buch.dh"
+IMPORT "{sammlung}/../../../kern/zip.dh"
+IMPORT "{sammlung}/../../../kern/ausgabe.dh"
+IMPORT "{sammlung}/../../../kern/trennung.dh"
+IMPORT "{sammlung}/../../../kern/satz.dh"
+IMPORT "{sammlung}/../../../kern/ausgeben.dh"
+SUB zeigen(b AS Buchtext)
+    PRINT RTRIM$("[" + b.titel + "] " + b.autor)
+    DIM k AS Block
+    DIM l AS Lauf
+    FOR EACH k IN b.bloecke
+        DIM t AS ARRAY OF STRING = []
+        FOR EACH l IN k.laeufe
+            ARRAY_PUSH(t, IIF(l.stil = "", "", l.stil + ":") + l.text)
+        NEXT
+        PRINT RTRIM$(k.art + " " + IIF(k.marke = "", "", k.marke + " ") + JOIN$(t, "|"))
+    NEXT
+END SUB
+--- erwartet
+a5: 32.0/84.0/47 19.2/109.5/31 19.2/109.5/18
+a4: 63.0/84.0/67 42.0/126.0/45 27.3/155.4/26
+a6: 13.7/77.7/33 13.7/77.7/22 13.7/77.7/13
+120x190: 18.0/84.0/43 15.6/88.8/28 15.6/88.8/16
+125x190: 20.5/84.0/43 16.2/92.5/28 16.2/92.5/16
+135x215: 25.5/84.0/48 17.6/99.9/32 17.6/99.9/19
+155x220: 35.5/84.0/50 20.2/114.7/33 20.2/114.7/19
+170x240: 43.0/84.0/54 22.1/125.8/36 22.1/125.8/21
+127x203.2: 21.5/84.0/46 16.5/94.0/30 16.5/94.0/17
+152.4x228.6: 34.2/84.0/51 19.8/112.8/34 19.8/112.8/20
+90x130: 11.7/66.6/29 11.7/66.6/19 11.7/66.6/11
+300x420: 108.0/84.0/95 87.0/126.0/63 42.0/216.0/37
+300x130: 108.0/84.0/29 87.0/126.0/19 42.0/216.0/11
