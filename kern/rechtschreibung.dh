@@ -1,0 +1,307 @@
+' Rauchzeichen -- die Rechtschreibung, ohne Oberflaeche: Woerterbuecher
+' finden, Woerter pruefen, eigene Woerter.
+'
+' Pruefen tut Drachenhauch (SPELL_*): unter Windows mit der Pruefung des
+' Systems, sonst mit Hunspell-Woerterbuechern -- denen des Systems oder von
+' LibreOffice. Rauchzeichen bringt keins mit, und kein Wort verlaesst den
+' Rechner.
+'
+' Eigene Woerter stehen in woerterbuch.txt, eines je Zeile: im Datenordner
+' fuer alle Texte, im Projektordner fuer ein Buch. Die Namen der Karten
+' gelten von selbst. Braucht text, markdown, datei, karten.
+
+CONST WOERTER_DATEI = "woerterbuch.txt"
+CONST RECHT_ZEILEN_MAX = 20000      ' so viele gepruefte Absaetze merkt es sich
+
+CLASS Schreibfehler
+    DIM von AS INTEGER
+    DIM bis AS INTEGER
+    DIM wort AS STRING
+    SUB Init(a AS INTEGER, b AS INTEGER, w AS STRING)
+        von = a
+        bis = b
+        wort = w
+    END SUB
+END CLASS
+
+' Ein Woerterbuch, das es hier gibt. Kennung: "system:de-DE" oder der Pfad
+' einer .dic-Datei.
+CLASS Woerterbuch
+    DIM kennung AS STRING
+    DIM name AS STRING
+    SUB Init(k AS STRING, n AS STRING)
+        kennung = k
+        name = n
+    END SUB
+END CLASS
+
+' Das Ergebnis je Absatz: Stellen und Laengen abwechselnd, im Absatz
+CLASS Absatzbefund
+    DIM stellen AS ARRAY OF INTEGER
+END CLASS
+
+DIM rechtGriff AS INTEGER = -1      ' das offene Woerterbuch, -1 = keins
+DIM rechtKennung AS STRING = ""
+DIM rechtBekannt AS MAP OF Absatzbefund
+DIM rechtFertig AS BOOLEAN = TRUE   ' FALSE: die Zeit reichte nicht, es fehlt noch etwas
+
+' --- Woerterbuecher finden und oeffnen -----------------------------------------
+
+' "de_DE_frami" -> "de-DE"
+FUNCTION sprachKuerzel$(stamm AS STRING) AS STRING
+    DIM s AS STRING = REGEX_FIND(stamm, "^[a-z]{2,3}[_\-][A-Z]{2}")
+    IF s = "" THEN RETURN stamm
+    RETURN REPLACE$(s, "_", "-")
+END FUNCTION
+
+FUNCTION sprachName$(kuerzel AS STRING) AS STRING
+    DIM orte AS ARRAY OF STRING = ["DE", "Deutschland", "AT", "Österreich", "CH", "Schweiz", "LI", "Liechtenstein", "LU", "Luxemburg", "US", "USA", "GB", "Großbritannien", "AU", "Australien", "CA", "Kanada", "ZA", "Südafrika"]
+    DIM sprache AS STRING = ""
+    IF LEFT$(kuerzel, 3) = "de-" THEN sprache = "Deutsch"
+    IF LEFT$(kuerzel, 3) = "en-" THEN sprache = "Englisch"
+    DIM i AS INTEGER = ARRAY_INDEXOF(orte, MID$(kuerzel, 3, 2))
+    IF sprache = "" OR i < 0 THEN RETURN kuerzel
+    RETURN sprache + " (" + orte[i + 1] + ")"
+END FUNCTION
+
+' Die Ordner, in denen LibreOffice seine Woerterbuecher hat
+FUNCTION officeOrdner() AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM o AS STRING
+    FOR EACH o IN ["C:/Program Files/LibreOffice/share/extensions", "C:/Program Files (x86)/LibreOffice/share/extensions", "/usr/lib/libreoffice/share/extensions", "/usr/lib64/libreoffice/share/extensions", "/Applications/LibreOffice.app/Contents/Resources/extensions"]
+        IF DIR_EXISTS(o) THEN ARRAY_PUSH(aus, o)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Was es hier gibt: alles vom System, dazu Deutsch und Englisch von
+' LibreOffice, soweit das System die Sprache nicht hat
+FUNCTION woerterbuecher(ordner AS ARRAY OF STRING) AS ARRAY OF Woerterbuch
+    DIM aus AS ARRAY OF Woerterbuch
+    DIM da AS ARRAY OF STRING
+    DIM s AS STRING
+    FOR EACH s IN SPELL_LANGUAGES()
+        ARRAY_PUSH(aus, NEW Woerterbuch("system:" + s, sprachName$(sprachKuerzel$(s))))
+        ARRAY_PUSH(da, sprachKuerzel$(s))
+    NEXT
+    DIM o AS STRING
+    FOR EACH o IN ordner
+        DIM unter AS STRING
+        FOR EACH unter IN ["dict-de", "dict-en"]
+            IF DIR_EXISTS(o + "/" + unter) THEN
+                DIM d AS STRING
+                FOR EACH d IN DIR_LIST(o + "/" + unter, "*.dic")
+                    DIM k AS STRING = sprachKuerzel$(LEFT$(BASENAME(d), LEN(BASENAME(d)) - 4))
+                    ' hyph_de_DE.dic trennt nur Silben
+                    IF LEFT$(BASENAME(d), 5) <> "hyph_" AND ARRAY_INDEXOF(da, k) < 0 THEN
+                        ARRAY_PUSH(da, k)
+                        ARRAY_PUSH(aus, NEW Woerterbuch(o + "/" + unter + "/" + BASENAME(d), sprachName$(k) + " – LibreOffice"))
+                    END IF
+                NEXT
+            END IF
+        NEXT
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Ohne Wahl: Deutsch, am liebsten das aus Deutschland
+FUNCTION rechtVorgabe(liste AS ARRAY OF Woerterbuch) AS ARRAY OF STRING
+    DIM vorn AS ARRAY OF STRING
+    DIM weitere AS ARRAY OF STRING
+    DIM w AS Woerterbuch
+    FOR EACH w IN liste
+        IF LEFT$(w.name, 21) = "Deutsch (Deutschland)" THEN
+            ARRAY_PUSH(vorn, w.kennung)
+        ELSEIF LEFT$(w.name, 7) = "Deutsch" THEN
+            ARRAY_PUSH(weitere, w.kennung)
+        END IF
+    NEXT
+    DIM k AS STRING
+    FOR EACH k IN weitere
+        ARRAY_PUSH(vorn, k)
+    NEXT
+    RETURN vorn
+END FUNCTION
+
+SUB rechtSchliessen()
+    IF rechtGriff >= 0 THEN SPELL_FREE(rechtGriff)
+    rechtGriff = -1
+    rechtKennung = ""
+    rechtVergessen()
+END SUB
+
+' Was geprueft war, gilt nicht mehr
+SUB rechtVergessen()
+    DIM leer AS MAP OF Absatzbefund
+    rechtBekannt = leer
+END SUB
+
+' Oeffnet ein Woerterbuch; "" = gelungen, sonst der Grund. Misslingt es,
+' bleibt das vorige offen.
+FUNCTION rechtOeffnen$(kennung AS STRING) AS STRING
+    DIM neu AS INTEGER
+    TRY
+        IF LEFT$(kennung, 7) = "system:" THEN
+            neu = SPELL_SYSTEM(MID$(kennung, 7))
+        ELSE
+            neu = SPELL_LOAD(kennung)
+        END IF
+    CATCH e
+        RETURN e
+    END TRY
+    rechtSchliessen()
+    rechtGriff = neu
+    rechtKennung = kennung
+    RETURN ""
+END FUNCTION
+
+' --- Eigene Woerter ----------------------------------------------------------------
+
+FUNCTION eigeneLaden(datei AS STRING) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    IF NOT FILE_EXISTS(datei) THEN RETURN aus
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(REPLACE$(READALL(datei), CR, ""), LF)
+        IF TRIM$(z) <> "" AND LEFT$(TRIM$(z), 1) <> "#" THEN ARRAY_PUSH(aus, TRIM$(z))
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Haengt ein Wort an die Datei an; was jemand darin geschrieben hat, bleibt
+SUB eigenesDazu(datei AS STRING, wort AS STRING)
+    IF ARRAY_INDEXOF(eigeneLaden(datei), wort) >= 0 THEN RETURN
+    DIM t AS STRING = ""
+    IF FILE_EXISTS(datei) THEN t = READALL(datei)
+    IF t <> "" AND RIGHT$(t, 1) <> LF THEN t = t + LF
+    sicherSchreiben(datei, t + wort + LF)
+END SUB
+
+SUB eigenesWeg(datei AS STRING, wort AS STRING)
+    IF NOT FILE_EXISTS(datei) THEN RETURN
+    DIM bleibt AS ARRAY OF STRING
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(READALL(datei), LF)
+        IF TRIM$(REPLACE$(z, CR, "")) <> wort THEN ARRAY_PUSH(bleibt, z)
+    NEXT
+    sicherSchreiben(datei, JOIN$(bleibt, LF))
+END SUB
+
+' Der Eintrag, der dieses Wort erlaubt, "" = keiner: es selbst, gross am
+' Satzanfang oder mit Genitiv ("Rauks", "Rauk's", "Andreas'")
+FUNCTION erlaubtVon$(menge AS MAP OF INTEGER, wort AS STRING) AS STRING
+    DIM w AS STRING = REPLACE$(wort, "’", "'")
+    DIM klein AS STRING = LOWER$(LEFT$(w, 1)) + MID$(w, 1)
+    DIM form AS STRING
+    FOR EACH form IN [w, klein]
+        IF MAPHAS(menge, form) THEN RETURN form
+        DIM ende AS STRING
+        FOR EACH ende IN ["'s", "s", "'"]
+            IF LEN(form) > LEN(ende) AND RIGHT$(form, LEN(ende)) = ende THEN
+                IF MAPHAS(menge, LEFT$(form, LEN(form) - LEN(ende))) THEN RETURN LEFT$(form, LEN(form) - LEN(ende))
+            END IF
+        NEXT
+    NEXT
+    RETURN ""
+END FUNCTION
+
+' Alles, was ohne Woerterbuch gilt: eigene Woerter und die Namen der Karten,
+' Wort fuer Wort ("Elanda Thorne" erlaubt "Thorne")
+FUNCTION erlaubteWoerter(alle AS ARRAY OF STRING, imBuch AS ARRAY OF STRING, karten AS ARRAY OF Karte) AS MAP OF INTEGER
+    DIM m AS MAP OF INTEGER
+    DIM w AS STRING
+    FOR EACH w IN alle
+        MAPPUT(m, REPLACE$(w, "’", "'"), 1)
+    NEXT
+    FOR EACH w IN imBuch
+        MAPPUT(m, REPLACE$(w, "’", "'"), 1)
+    NEXT
+    DIM k AS Karte
+    FOR EACH k IN karten
+        FOR EACH w IN kartenNamen(k)
+            DIM t AS STRING
+            FOR EACH t IN REGEX_FIND_ALL(w, "\p{L}+(?:['’]\p{L}+)*")
+                MAPPUT(m, REPLACE$(t, "’", "'"), 1)
+            NEXT
+        NEXT
+    NEXT
+    RETURN m
+END FUNCTION
+
+' --- Pruefen -------------------------------------------------------------------------
+
+' Die Fehler eines Absatzes. Windows meldet auch doppelte Woerter; die sind
+' richtig geschrieben und Sache der Stilpruefung.
+FUNCTION absatzPruefen(zeile AS STRING) AS Absatzbefund
+    DIM b AS Absatzbefund = NEW Absatzbefund()
+    DIM t AS TUPLE = SPELL_ERRORS(rechtGriff, zeile)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(t[0]) - 1
+        IF NOT SPELL_CHECK(rechtGriff, MID$(zeile, t[0][i], t[1][i])) THEN
+            ARRAY_PUSH(b.stellen, t[0][i])
+            ARRAY_PUSH(b.stellen, t[1][i])
+        END IF
+    NEXT
+    RETURN b
+END FUNCTION
+
+' Alle falschen Woerter des Textes, ohne Notizen und erlaubte. Absaetze, die
+' schon geprueft sind, kosten nichts; nach `zeitMs` ist Schluss, dann ist
+' rechtFertig FALSE und der naechste Aufruf macht weiter.
+FUNCTION schreibfehler(text AS STRING, erlaubt AS MAP OF INTEGER, zeitMs AS INTEGER) AS ARRAY OF Schreibfehler
+    DIM aus AS ARRAY OF Schreibfehler
+    rechtFertig = TRUE
+    IF rechtGriff < 0 THEN RETURN aus
+    IF LEN(rechtBekannt) > RECHT_ZEILEN_MAX THEN rechtVergessen()
+    DIM bisWann AS INTEGER = MILLIS() + zeitMs
+    DIM ab AS INTEGER = 0
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(REPLACE$(ohneNotizen$(text), "*", " "), LF)
+        DIM bekannt AS BOOLEAN = MAPHAS(rechtBekannt, z)
+        IF NOT bekannt AND TRIM$(z) <> "" THEN
+            IF rechtFertig THEN
+                MAPPUT(rechtBekannt, z, absatzPruefen(z))
+                bekannt = TRUE
+                IF MILLIS() > bisWann THEN rechtFertig = FALSE
+            END IF
+        END IF
+        IF bekannt THEN
+            DIM s AS ARRAY OF INTEGER = rechtBekannt[z].stellen
+            DIM i AS INTEGER
+            FOR i = 0 TO LEN(s) - 2 STEP 2
+                DIM w AS STRING = MID$(z, s[i], s[i + 1])
+                IF erlaubtVon$(erlaubt, w) = "" THEN ARRAY_PUSH(aus, NEW Schreibfehler(ab + s[i], ab + s[i] + s[i + 1], w))
+            NEXT
+        END IF
+        ab = ab + LEN(z) + 1
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Der Fehler an dieser Stelle, NIL = keiner
+FUNCTION fehlerBei(liste AS ARRAY OF Schreibfehler, pos AS INTEGER) AS Schreibfehler
+    DIM f AS Schreibfehler
+    FOR EACH f IN liste
+        IF pos >= f.von AND pos <= f.bis THEN RETURN f
+    NEXT
+    RETURN NIL
+END FUNCTION
+
+' Das Wort an dieser Stelle samt Apostroph, "" = keins
+FUNCTION wortBei$(text AS STRING, pos AS INTEGER) AS STRING
+    IF pos < 0 OR pos > LEN(text) THEN RETURN ""
+    DIM a AS INTEGER = pos
+    DIM e AS INTEGER = pos
+    WHILE wortStueck(text, a - 1)
+        a = a - 1
+    WEND
+    WHILE wortStueck(text, e)
+        e = e + 1
+    WEND
+    RETURN MID$(text, a, e - a)
+END FUNCTION
+
+FUNCTION wortStueck(text AS STRING, i AS INTEGER) AS BOOLEAN
+    IF wortzeichenBei(text, i) THEN RETURN TRUE
+    IF i < 1 OR i >= LEN(text) THEN RETURN FALSE
+    RETURN INSTR("'’", MID$(text, i, 1)) >= 0 AND wortzeichenBei(text, i - 1) AND wortzeichenBei(text, i + 1)
+END FUNCTION

@@ -145,6 +145,7 @@ SUB karteSichern()
         ARRAY_REMOVE_AT(karten, stelleDerKarte(karteOffen))
         karteEinordnen(karten, karteOffen)
         kartenMarkieren()
+        rechtAktualisieren()             ' ihr Name gilt jetzt als richtig
         kartenListeBauen()
         karteVorkommenZeigen()
     END IF
@@ -187,6 +188,7 @@ END SUB
 
 SUB kartenFuerProjekt()
     karten = kartenLaden(buch)
+    woerterHolen()
     karteOffen = NIL
     genannt = []
     kartenListeBauen()

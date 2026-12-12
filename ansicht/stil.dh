@@ -62,6 +62,8 @@ FUNCTION farbe$(thema AS STRING, name AS STRING) AS STRING
                 RETURN "#443a63"
             CASE "st_absatz"
                 RETURN "#304a2c"
+            CASE "fehler"
+                RETURN "#ff6e5c"
             CASE "fern"
                 RETURN "#47443f"
         END SELECT
@@ -111,6 +113,8 @@ FUNCTION farbe$(thema AS STRING, name AS STRING) AS STRING
             RETURN "#ddd0f2"
         CASE "st_absatz"
             RETURN "#d3e6bd"
+        CASE "fehler"
+            RETURN "#d0301c"
         CASE "fern"
             RETURN "#c6bdb0"
     END SELECT

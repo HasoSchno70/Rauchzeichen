@@ -102,6 +102,10 @@ rechts=
 stil=wieder fuell satz absatz
 navibreite=n
 
+[recht]
+an=ja
+woerterbuch=
+
 [schreiben]
 tag=t
 woerter=18
@@ -547,4 +551,96 @@ Befund: Tabelle FALSE FALSE FALSE FALSE, Blatt TRUE TRUE, Fett TRUE, Suche FALSE
 Markiert: wohl
 Projekt zu: Tabelle FALSE FALSE FALSE FALSE, Blatt TRUE TRUE, Fett TRUE, Suche FALSE, Fokus FALSE
 Filter: 0 *
+Ende.
+
+=== rechtschreibung beim schreiben, rechtsklick, eigene woerter
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- verzeichnis buecher
+--- datei buecher/de_DE.dic
+5
+Haus
+Baum
+das
+am
+Feld
+
+--- datei buecher/de_DE.aff
+SET UTF-8
+TRY nsumae
+
+--- datei buecher/en_US.dic
+2
+tree
+Hasu
+
+--- datei buecher/en_US.aff
+SET UTF-8
+
+--- datei daten/einstellungen.ini
+[recht]
+woerterbuch=system:en-US
+
+--- datei eigen_buch.dic
+3
+Hasu
+Haus
+am
+
+--- datei eigen_buch.aff
+SET UTF-8
+
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+DHRT_DICTIONARIES={fall}/buecher
+--- argumente
+--probe-recht
+--- erwartet
+Gemerkt: an TRUE, FALSE TRUE system:en-US [Wörterbuch-_Datei …]
+Start: an TRUE, TRUE FALSE system:de-DE [Wörterbuch-_Datei …]
+Geladen: <Hasu,> Hasu am Baum. <!-- Hasu --> | Wörterbuch gewechselt
+Kurz danach: <Hasu,> Hasu am Baum. <!-- Hasu --> | Wörterbuch gewechselt
+Halb getippt: <Hasu,> Hasu am Baum. <!-- Hasu -->/Das Hau | Wörterbuch gewechselt
+Weiter: <Hasu,> Hasu am Baum. <!-- Hasu -->/Das Haus am Baun | Wörterbuch gewechselt
+Wort fertig: <Hasu,Baun,> Hasu am Baum. <!-- Hasu -->/Das Haus am Baun  | Wörterbuch gewechselt
+Noch dabei: <Hasu,Baun,> Hasu am Baum. <!-- Hasu -->/Das Haus am Baun Katse | Entwurf gesichert hh:mm
+Marke weg: <Hasu,Baun,Katse> Hasu am Baum. <!-- Hasu -->/Das Haus am Baun Katse | Entwurf gesichert hh:mm
+Rechtsklick Baun: | recht_nimm:0=Baum | - | recht_alle=„Baun“ ins eigene Wörterbuch | -
+Genommen: <Hasu,Katse> Hasu am Baum. <!-- Hasu -->/Das Haus am Baum Katse | Entwurf gesichert hh:mm
+Marke hinter dem Wort: 4
+Rueckgaengig: <Hasu,Baun,Katse> Hasu am Baum. <!-- Hasu -->/Das Haus am Baun Katse | Entwurf gesichert hh:mm
+Rechtsklick Das:
+Rechtsklick Katse: | =Kein Vorschlag | - | recht_alle=„Katse“ ins eigene Wörterbuch | -
+Gemerkt: <Hasu,Baun,> Hasu am Baum. <!-- Hasu -->/Das Haus am Baun Katse | „Katse“ steht im eigenen Wörterbuch
+Rechtsklick Katse: | recht_weg=„Katse“ aus dem Wörterbuch nehmen | -
+Vergessen: <Hasu,Baun,Katse> Hasu am Baum. <!-- Hasu -->/Das Haus am Baun Katse | „Katse“ steht nicht mehr im Wörterbuch
+Weiter zu Baun 40
+Weiter zu Katse45
+Weiter zu Hasu 0
+Weiter zu Baun 40
+Rechtsklick Baun: | recht_nimm:0=Baum | - | recht_alle=„Baun“ ins eigene Wörterbuch | -
+Zu spaet: <> Haus am Baum Hasu | „Katse“ steht nicht mehr im Wörterbuch
+TRUE
+Projekt: <Rauk,Flumm,Rauks,Hasu,> Rauk am Haus. Flumm, Rauks Haus. Haus am Baum Hasu/ | Projekt angelegt: 1 Szene
+Rechtsklick Flumm: | =Kein Vorschlag | - | recht_buch=„Flumm“ ins Wörterbuch dieses Buchs | recht_alle=„Flumm“ ins eigene Wörterbuch | -
+Im Buch: <Rauk,Rauks,Hasu,> Rauk am Haus. Flumm, Rauks Haus. Haus am Baum Hasu/ | „Flumm“ steht im Wörterbuch dieses Buchs
+Dateien: TRUE Flumm
+Mit Karte: <Hasu,> Rauk am Haus. Flumm, Rauks Haus. Haus am Baum Hasu/ | „Flumm“ steht im Wörterbuch dieses Buchs
+Rechtsklick Rauk:
+Fokus: <> Rauk am Haus. Flumm, Rauks Haus. Hasu Haus am Baum Hasu/ | „Flumm“ steht im Wörterbuch dieses Buchs
+Danach: <Hasu,Hasu,> Rauk am Haus. Flumm, Rauks Haus. Hasu Haus am Baum Hasu/ | „Flumm“ steht im Wörterbuch dieses Buchs
+Englisch: an TRUE, FALSE TRUE system:en-US [Wörterbuch-_Datei …]
+Englisch: <am,Haus,Haus,am,Baum,> Rauk am Haus. Flumm, Rauks Haus. Hasu Haus am Baum Hasu/ | Wörterbuch gewechselt
+Nochmal: an TRUE, FALSE TRUE system:en-US [Wörterbuch-_Datei …]
+Gibt es nicht: TRUE
+Fehlt: an TRUE, FALSE TRUE system:en-US [Wörterbuch-_Datei …]
+Datei: an TRUE, FALSE FALSE eigen_buch.dic [Wörterbuch-_Datei …  (eigen__buch.dic)]
+Datei: <Baum,> Rauk am Haus. Flumm, Rauks Haus. Hasu Haus am Baum Hasu/ | Wörterbuch gewechselt
+Aus: an FALSE, FALSE FALSE eigen_buch.dic [Wörterbuch-_Datei …  (eigen__buch.dic)]
+Aus: <> Rauk am Haus. Flumm, Rauks Haus. Hasu Haus am Baum Hasu/ | Wörterbuch gewechselt
+An: <Baum,> Rauk am Haus. Flumm, Rauks Haus. Hasu Haus am Baum Hasu/ | Wörterbuch gewechselt
+Ohne Projekt: <Flumm,Rauk,Hasu> Flumm Rauk Hasu | Wörterbuch gewechselt
+Gesichert: [recht] woerterbuch=system:de-DE an=nein  
 Ende.

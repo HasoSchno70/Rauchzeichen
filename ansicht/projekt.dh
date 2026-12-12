@@ -200,6 +200,7 @@ SUB projektSchliessen()
     karten = []
     genannt = []
     projektOffen = FALSE
+    woerterHolen()
     offenEintrag = NIL
     GTK_LISTBOX_CLEAR(projektLeiste)
     zahlFelder = []

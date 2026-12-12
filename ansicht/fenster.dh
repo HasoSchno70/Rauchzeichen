@@ -161,6 +161,16 @@ GTK_MENU_ITEM(mAnsicht, "-")
 DIM pUmbruch AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "Zeilen _umbrechen", "umbruch", "", umbruch)
 DIM pSpalte AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "_Seite in der Mitte", "spalte", "", spalte)
 
+DIM mRecht AS GTKWIDGET = GTK_MENU(menue, "_Rechtschreibung")
+DIM pRecht AS GTKWIDGET = GTK_MENU_CHECK(mRecht, "Beim Schreiben _prüfen", "recht_menue", "F4", rechtAn)
+GTK_MENU_ITEM(mRecht, "_Nächstes unbekannte Wort", "recht_weiter", "<Shift>F4")
+GTK_MENU_ITEM(mRecht, "-")
+DIM rechtEines AS Woerterbuch
+FOR EACH rechtEines IN rechtListe
+    ARRAY_PUSH(rechtPunkte, GTK_MENU_CHECK(mRecht, rechtEines.name, "recht_mit:" + STR$(LEN(rechtPunkte)), "", FALSE))
+NEXT
+DIM pRechtDatei AS GTKWIDGET = GTK_MENU_ITEM(mRecht, "Wörterbuch-_Datei …", "recht_datei")
+
 GTK_MENU_ITEM(menue, "-")
 GTK_MENU_ITEM(menue, "Schreib_ziel …", "ziel_leiste", "<Control>g")
 GTK_MENU_ITEM(menue, "Ü_ber Rauchzeichen", "ueber")

@@ -1,0 +1,229 @@
+' Die Rechtschreibung von Rauchzeichen ohne Oberflaeche: Woerterbuecher
+' finden, eigene Woerter, Namen der Karten, Notizen und das Merken je Absatz.
+' Geprueft wird mit einem winzigen Woerterbuch (DHRT_DICTIONARIES) -- so ist
+' das Ergebnis auf jedem System dasselbe.
+
+=== woerterbuecher finden und oeffnen
+IMPORT "rz.dh"
+' hyph_ ist keins, en-US hat schon das System, Franzoesisch fragt niemand
+DIM liste AS ARRAY OF Woerterbuch = woerterbuecher(["office"])
+DIM w AS Woerterbuch
+FOR EACH w IN liste
+    PRINT w.kennung; " = "; w.name
+NEXT
+PRINT JOIN$(rechtVorgabe(liste), " ")
+' Deutschland geht vor, wo immer es steht, Englisch kommt nicht von selbst
+PRINT JOIN$(rechtVorgabe([NEW Woerterbuch("a", "Deutsch (Schweiz)"), NEW Woerterbuch("b", "Englisch (USA)"), NEW Woerterbuch("c", "Deutsch (Deutschland) – LibreOffice")]), " ")
+PRINT sprachName$("de-AT"); " "; sprachName$("fr-FR"); " "; sprachName$("de"); " "; sprachKuerzel$("de_DE_frami"); " "; sprachKuerzel$("latein")
+PRINT "["; rechtOeffnen$("system:de-DE"); "] "; rechtKennung; " "; rechtGriff >= 0
+' was nicht geht, laesst das vorige offen
+PRINT rechtOeffnen$("gibtsnicht.dic") <> ""; " "; rechtKennung
+PRINT "["; rechtOeffnen$("office/dict-de/de_AT_frami.dic"); "] "; rechtKennung
+rechtSchliessen()
+PRINT "["; rechtKennung; "] "; rechtGriff; " "; LEN(schreibfehler("Hasu", nichts, 1000))
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+DIM nichts AS MAP OF INTEGER
+--- verzeichnis buecher
+--- verzeichnis office
+--- verzeichnis office/dict-de
+--- verzeichnis office/dict-en
+--- verzeichnis office/dict-fr
+--- datei buecher/de_DE.dic
+2
+Haus
+Baum
+
+--- datei buecher/de_DE.aff
+SET UTF-8
+
+--- datei buecher/en_US.dic
+1
+tree
+
+--- datei buecher/en_US.aff
+SET UTF-8
+
+--- datei office/dict-de/de_AT_frami.dic
+1
+Jänner
+
+--- datei office/dict-de/de_AT_frami.aff
+SET UTF-8
+
+--- datei office/dict-de/de_DE_frami.dic
+1
+Haus
+
+--- datei office/dict-de/hyph_de_DE.dic
+x
+--- datei office/dict-en/en_US.dic
+x
+--- datei office/dict-en/en_GB.dic
+x
+--- datei office/dict-fr/fr_FR.dic
+x
+--- umgebung
+DHRT_DICTIONARIES={fall}/buecher
+--- erwartet
+system:de-DE = Deutsch (Deutschland)
+system:en-US = Englisch (USA)
+office/dict-de/de_AT_frami.dic = Deutsch (Österreich) – LibreOffice
+office/dict-en/en_GB.dic = Englisch (Großbritannien) – LibreOffice
+system:de-DE office/dict-de/de_AT_frami.dic
+c a
+Deutsch (Österreich) fr-FR de de-DE latein
+[] system:de-DE TRUE
+TRUE system:de-DE
+[] office/dict-de/de_AT_frami.dic
+[] -1 0
+
+=== fehler im text
+IMPORT "rz.dh"
+rechtOeffnen$("system:de-DE")
+zeig("Das Haus am Baun, der Baum")
+' Zeichen und Notizen gehoeren nicht dazu, auch ueber Zeilen nicht; die Stellen stimmen
+zeig(!"# Das Hasu\n\nDas <!-- Hasu\nHasu --> _Hasu_ **Hasu** am Baum")
+zeig(!"Das Haus\r\nHasu\r\nBaum")
+zeig("")
+' Namen der Karten, Wort fuer Wort und mit Genitiv
+DIM k AS Karte = NEW Karte("figur", "Elanda Thorne")
+k.auch = "Rauk, O’Neil"
+erlaubt = erlaubteWoerter([], [], [k])
+zeig("Elanda Thornes Haus, Rauks Haus, Rauk’s Baum, O'Neil, Rauken, thorne")
+' eigene Woerter: klein eingetragen gelten sie auch am Satzanfang, gross nicht klein
+erlaubt = erlaubteWoerter(["flumm", "Andreas"], ["Krax"], [])
+zeig("Flumm flumms Krax krax Andreas' Haus, Flummi")
+PRINT "["; erlaubtVon$(erlaubt, "Flumms"); "] ["; erlaubtVon$(erlaubt, "Krax"); "] ["; erlaubtVon$(erlaubt, "s"); "]"
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+DIM erlaubt AS MAP OF INTEGER
+SUB zeig(text AS STRING)
+    DIM f AS Schreibfehler
+    DIM aus AS STRING = ""
+    FOR EACH f IN schreibfehler(text, erlaubt, 10000)
+        aus = aus + " " + STR$(f.von) + ":" + MID$(text, f.von, f.bis - f.von) + IIF(f.wort = MID$(text, f.von, f.bis - f.von), "", "!!")
+    NEXT
+    PRINT "-"; aus
+END SUB
+--- verzeichnis buecher
+--- datei buecher/de_DE.dic
+5
+Haus
+Baum
+das
+der
+am
+
+--- datei buecher/de_DE.aff
+SET UTF-8
+
+--- umgebung
+DHRT_DICTIONARIES={fall}/buecher
+--- erwartet
+- 12:Baun
+- 6:Hasu 36:Hasu 44:Hasu
+- 10:Hasu
+-
+- 54:Rauken 62:thorne
+- 18:krax 38:Flummi
+[flumm] [Krax] []
+
+=== je absatz gemerkt, mit frist
+IMPORT "rz.dh"
+rechtOeffnen$("system:de-DE")
+DIM t AS STRING = "Hasu" + LF + "Baun" + LF + "Hasu" + LF + "Haus" + LF + "Katse"
+' Frist vorbei: genau ein Absatz je Aufruf, schon Gepruefte kommen immer mit
+DIM n AS INTEGER
+FOR n = 1 TO 5
+    DIM f AS ARRAY OF Schreibfehler = schreibfehler(t, nichts, -1)
+    PRINT LEN(f); " "; rechtFertig; " "; LEN(rechtBekannt)
+NEXT
+' ein neues Wort braucht kein neues Pruefen
+MAPPUT(nichts, "Hasu", 1)
+PRINT LEN(schreibfehler(t, nichts, -1)); " "; LEN(rechtBekannt)
+' ein anderes Woerterbuch schon
+rechtOeffnen$("system:en-US")
+PRINT LEN(rechtBekannt); " "; LEN(schreibfehler(t, nichts, 10000))
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+DIM nichts AS MAP OF INTEGER
+--- verzeichnis buecher
+--- datei buecher/de_DE.dic
+1
+Haus
+
+--- datei buecher/de_DE.aff
+SET UTF-8
+
+--- datei buecher/en_US.dic
+1
+tree
+
+--- datei buecher/en_US.aff
+SET UTF-8
+
+--- umgebung
+DHRT_DICTIONARIES={fall}/buecher
+--- erwartet
+2 FALSE 1
+3 FALSE 2
+3 FALSE 3
+4 FALSE 4
+4 TRUE 4
+2 4
+0 3
+
+=== die datei mit eigenen woertern
+IMPORT "rz.dh"
+PRINT LEN(eigeneLaden("w.txt"))
+eigenesDazu("w.txt", "Rauk")
+eigenesDazu("w.txt", "Flumm")
+eigenesDazu("w.txt", "Rauk")
+PRINT REPLACE$(READALL("w.txt"), LF, "/")
+' von Hand geschrieben: Kommentar, Leerzeilen, Windows-Zeilen, kein Ende
+WRITEALL("w.txt", "# Namen" + CR + LF + CR + LF + " Rauk " + CR + LF + "Flumm")
+PRINT JOIN$(eigeneLaden("w.txt"), ",")
+eigenesDazu("w.txt", "Krax")
+eigenesWeg("w.txt", "Rauk")
+eigenesWeg("w.txt", "gibtsnicht")
+eigenesWeg("fehlt.txt", "x")
+PRINT REPLACE$(REPLACE$(READALL("w.txt"), LF, "/"), CR, "~"); " "; FILE_EXISTS("fehlt.txt")
+' das Wort unter der Maus
+DIM t AS STRING = "Rauk's Haus, ''ja''"
+PRINT wortBei$(t, 0); " "; wortBei$(t, 4); " "; wortBei$(t, 6); " "; wortBei$(t, 8); " ["; wortBei$(t, 12); "] "; wortBei$(t, 15); " ["; wortBei$(t, LEN(t)); "] ["; wortBei$(t, 99); "]"
+DIM f AS ARRAY OF Schreibfehler = [NEW Schreibfehler(3, 7, "Baun")]
+PRINT fehlerBei(f, 2) = NIL; " "; fehlerBei(f, 3) = NIL; " "; fehlerBei(f, 7) = NIL; " "; fehlerBei(f, 8) = NIL
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+--- erwartet
+0
+Rauk/Flumm/
+Rauk,Flumm
+# Namen~/~/Flumm/Krax/ FALSE
+Rauk's Rauk's Rauk's Haus [] ja [] []
+TRUE FALSE FALSE TRUE

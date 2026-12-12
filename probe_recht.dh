@@ -1,0 +1,144 @@
+' Rauchzeichen -- die Probe fuer die Rechtschreibung (--probe-recht):
+' Unterschlaengeln beim Schreiben, was ein Rechtsklick anbietet, Vorschlaege,
+' eigene Woerter, Karten, Woerterbuch wechseln und der Fokus. Wie probe.dh
+' ohne Dialoge, mit Protokoll.
+
+' Was auf dem Blatt unterschlaengelt ist
+SUB rechtLesen(was AS STRING)
+    DIM t AS STRING = GTK_GET_TEXT$(blatt)
+    DIM aus AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(t) - 1
+        IF GTK_TEXT_HAS_TAG(blatt, "fehler", i) THEN
+            aus = aus + MID$(t, i, 1)
+        ELSEIF aus <> "" AND RIGHT$(aus, 1) <> "," THEN
+            aus = aus + ","
+        END IF
+    NEXT
+    PRINT was; ": <"; aus; "> "; REPLACE$(LEFT$(t, 80), LF, "/"); " | "; REGEX_REPLACE(GTK_GET_TEXT$(statusLinks), "\d\d:\d\d", "hh:mm")
+END SUB
+
+SUB rechtKlick(wort AS STRING)
+    DIM z AS STRING
+    DIM aus AS STRING = ""
+    FOR EACH z IN rechtAngebot(INSTR(letzterText, wort) + 1)
+        aus = aus + " | " + REPLACE$(z, CHR$(9), "=")
+    NEXT
+    PRINT "Rechtsklick "; wort; ":"; aus
+END SUB
+
+SUB rechtSchreiben(t AS STRING)
+    GTK_TEXT_INSERT(blatt, t)
+    textHolen()
+    auszeichnen()
+END SUB
+
+SUB rechtStand(was AS STRING)
+    ' nur die beiden der Probe: was LibreOffice mitbringt, ist je Rechner anders
+    PRINT was; ": an "; GTK_GET_CHECKED(pRecht); ", "; GTK_GET_CHECKED(rechtPunkte[0]); " "; GTK_GET_CHECKED(rechtPunkte[1]); " "; BASENAME(rechtKennung); " ["; GTK_GET_PROPERTY$(pRechtDatei, "label"); "]"
+END SUB
+
+SUB probeRechtSchritt()
+    schritt = schritt + 1
+    DIM warten AS INTEGER = ruheMs + 4 * TAKT_MS
+    SELECT CASE schritt
+        CASE 1
+            rechtStand("Gemerkt")
+            rechtWaehlen$("system:de-DE")
+            rechtStand("Start")
+            ' ein geladener Text ist sofort geprueft, auch das Wort an der Marke
+            textSetzen("Hasu am Baum. <!-- Hasu -->")
+            rechtLesen("Geladen")
+        CASE 2
+            rechtLesen("Kurz danach")
+            GTK_TEXT_SET_CURSOR(blatt, -1)
+            rechtSchreiben(LF + "Das Hau")
+            rechtLesen("Halb getippt")
+            rechtSchreiben("s am Baun")
+            rechtLesen("Weiter")
+            rechtSchreiben(" ")
+            rechtLesen("Wort fertig")
+            rechtSchreiben("Katse")
+        CASE 3
+            ' hier ruht der Text, nur die Marke geht
+            rechtLesen("Noch dabei")
+            GTK_TEXT_SET_CURSOR(blatt, 0)
+        CASE 4
+            rechtLesen("Marke weg")
+            rechtKlick("Baun")
+            beiSignal("recht_nimm:0", "activate")
+            rechtLesen("Genommen")
+            PRINT "Marke hinter dem Wort: "; GTK_TEXT_GET_CURSOR(blatt) - INSTRREV(letzterText, "Baum")
+            beiSignal("rueckgaengig", "activate")
+            rechtLesen("Rueckgaengig")
+            rechtKlick("Das")
+            rechtKlick("Katse")
+            beiSignal("recht_alle", "activate")
+            rechtLesen("Gemerkt")
+            rechtKlick("Katse")
+            beiSignal("recht_weg", "activate")
+            rechtLesen("Vergessen")
+            GTK_TEXT_SET_CURSOR(blatt, 2)
+            DIM i AS INTEGER
+            FOR i = 1 TO 4
+                beiSignal("recht_weiter", "activate")
+                PRINT "Weiter zu "; MID$(letzterText, GTK_TEXT_GET_SELECTION_START(blatt), 5); GTK_TEXT_GET_SELECTION_START(blatt)
+            NEXT
+            ' das Wort verschwand, bevor der Vorschlag kam
+            rechtKlick("Baun")
+            GTK_SET_TEXT(blatt, "Haus am Baum Hasu")
+            beiSignal("recht_nimm:0", "activate")
+            rechtLesen("Zu spaet")
+        CASE 5
+            PRINT projektNeu(datenOrdner + "/Buch", TRUE)
+            rechtSchreiben("Rauk am Haus. Flumm, Rauks Haus. ")
+            rechtLesen("Projekt")
+            rechtKlick("Flumm")
+            beiSignal("recht_buch", "activate")
+            rechtLesen("Im Buch")
+            PRINT "Dateien: "; FILE_EXISTS(datenOrdner + "/woerterbuch.txt"); " "; TRIM$(READALL(buch.ordner + "/woerterbuch.txt"))
+            DIM k AS Karte = karteAnlegen(buch, karten, "figur", "Rauk")
+            auszeichnen()
+            rechtLesen("Mit Karte")
+            rechtKlick("Rauk")
+            fokusSetzen(TRUE)
+            rechtSchreiben("Hasu ")
+            rechtLesen("Fokus")
+            fokusSetzen(FALSE)
+            rechtLesen("Danach")
+        CASE 6
+            GTK_SET_CHECKED(rechtPunkte[1], TRUE)
+            beiSignal("recht_mit:1", "activate")
+            rechtStand("Englisch")
+            rechtLesen("Englisch")
+            ' dasselbe noch einmal abgewaehlt: es bleibt
+            GTK_SET_CHECKED(rechtPunkte[1], FALSE)
+            beiSignal("recht_mit:1", "activate")
+            rechtStand("Nochmal")
+            PRINT "Gibt es nicht: "; rechtWaehlen$("gibtsnicht.dic") <> ""
+            rechtStand("Fehlt")
+            rechtWaehlen$(ENV_GET$("DHRT_DICTIONARIES") + "/../eigen_buch.dic")
+            rechtStand("Datei")
+            rechtLesen("Datei")
+            GTK_SET_CHECKED(pRecht, FALSE)
+            beiSignal("recht_menue", "activate")
+            rechtStand("Aus")
+            rechtLesen("Aus")
+            GTK_SET_CHECKED(pRecht, TRUE)
+            beiSignal("recht_menue", "activate")
+            rechtLesen("An")
+        CASE 7
+            ' das Projekt zu: seine Woerter und Karten gelten nicht mehr
+            beiSignal("speichern", "activate")
+            projektSchliessen()
+            pfad = ""
+            textSetzen("Flumm Rauk Hasu")
+            rechtWaehlen$("system:de-DE")
+            rechtLesen("Ohne Projekt")
+            rechtSetzen(FALSE)
+            beiSignal("beenden", "activate")
+            PRINT "Gesichert: "; REPLACE$(REGEX_FIND(READALL(datenOrdner + "/einstellungen.ini"), "(?s)\[recht\].*?\n\r?\n"), LF, " ")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(warten, "probe")
+END SUB

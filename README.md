@@ -9,7 +9,34 @@ einem modernen BASIC; die Oberfläche kommt aus dem Modul `gtk`.
 
 ![Rauchzeichen bei Tag](screenshot.png)
 
-## Stand: Stufe 6 – Übersicht
+## Stand: Stufe 7 – Rechtschreibung
+
+![Die Rechtschreibung](screenshot-recht.png)
+
+**Rechtschreibung** (`F4` schaltet sie, in jedem Text). Was das Wörterbuch
+nicht kennt, ist rot unterschlängelt; das Wort, an dem man gerade tippt, erst,
+wenn die Schreibmarke weiterzieht. Notizen liest sie nicht, und im Fokus ist
+Ruhe.
+
+- **Rechtsklick** auf so ein Wort: Vorschläge zum Einsetzen (ein Schritt für
+  Rückgängig) oder das Wort ins Wörterbuch nehmen. `Umschalt+F4` springt zum
+  nächsten.
+- **Eigene Wörter** für ein Buch stehen in seinem Ordner in `woerterbuch.txt`,
+  die für alle Texte im Datenordner, ein Wort je Zeile. Sie gelten auch am
+  Satzanfang und mit Genitiv; ein Rechtsklick auf ein solches Wort nimmt es
+  wieder heraus.
+- **Namen mit einer Karte** gelten von selbst, auch „Rauks“.
+- **Das Wörterbuch** bringt Rauchzeichen nicht mit, es nimmt, was da ist:
+  unter Windows die Rechtschreibprüfung des Systems, sonst die
+  Hunspell-Wörterbücher des Systems (unter Debian und Ubuntu das Paket
+  `hunspell-de-de`) oder die von LibreOffice. Unter *Menü → Rechtschreibung*
+  steht die Auswahl, auch Englisch, und jede andere `.dic`-Datei.
+
+Geprüft wird Wort für Wort auf diesem Rechner; der Text verlässt ihn nicht.
+Grammatik und Zeichensetzung prüft Rauchzeichen nicht, und ein falsches Wort,
+das es auch gibt, fällt ihm nicht auf.
+
+Aus Stufe 6 – Übersicht:
 
 ![Die Übersicht](screenshot-uebersicht.png)
 
@@ -47,8 +74,7 @@ Jede Art lässt sich abwählen, und ist das Feld zu, liest niemand mit.
   Lesbarkeitsindex LIX: Wörter je Satz und der Anteil langer Wörter. Unter 40
   liest sich ein Text leicht, ab 50 schwer.
 
-Geprüft wird die offene Szene, nach festen Regeln und nur auf Deutsch. Es ist
-keine Rechtschreibprüfung, und nicht jeder Treffer ist ein Fehler.
+Geprüft wird die offene Szene, nach festen Regeln und nur auf Deutsch. Nicht jeder Treffer ist ein Fehler.
 
 Aus Stufe 4 – Figuren, Szenen und Ziele:
 
@@ -108,6 +134,7 @@ Das Rauchzeichen/
   szenen/*.md         je Szene eine Datei
   karten/*.md         je Figur, Ort und Ding eine Datei
   papierkorb/*.md     was entfernt wurde
+  woerterbuch.txt     eigene Wörter dieses Buchs
 ```
 
 Alles ist schlichter Text: es lässt sich mit jedem Editor lesen, sichern und
@@ -176,8 +203,10 @@ dhrt run main.dh -- Mein-Buch   # ein Projekt: sein Ordner oder projekt.rauch da
 
 Voraussetzungen:
 
-- **Drachenhauch 2026.62** oder neuer (`dhrt`).
-- Das **Modul `gtk`** ab `modul-gtk-2`; `dhrt paket hole` holt es für Windows,
+- **Drachenhauch 2026.62** oder neuer (`dhrt`). Mit 2026.62 gehen nur
+  Wörterbücher in UTF-8 und die von Windows; die deutschen von LibreOffice und
+  Debian liest erst die Fassung danach.
+- Das **Modul `gtk`** ab `modul-gtk-3`; `dhrt paket hole` holt es für Windows,
   Linux und macOS. Wer schon ein älteres in `pakete/` hat: `dhrt paket hole --erneuern`.
 - **GTK 3**: unter Linux fast immer da (`libgtk-3-0`), unter macOS
   `brew install gtk+3`. Unter Windows findet Rauchzeichen GTK neben dem
@@ -199,13 +228,14 @@ dhrt test tests/pruef
 `projekt.dhtest` Anlegen, Umbauen und Zusammensetzen der Projekte,
 `karten.dhtest` die Karten und ihre Namen im Text, `szene.dhtest` die Angaben
 je Szene und das Schreibziel, `stil.dhtest` die Stilprüfung,
-`uebersicht.dhtest` Zeilen, Summen und Filter der Tabelle – alle sieben ohne
+`uebersicht.dhtest` Zeilen, Summen und Filter der Tabelle,
+`rechtschreibung.dhtest` Wörterbücher und eigene Wörter – alle acht ohne
 Oberfläche. `programm.dhtest` prüft das ganze Programm mit GTK:
 `--probe` bedient es selbst (tippen, sichern, formatieren, rückgängig,
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
 dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
-`--probe-uebersicht` mit der Tabelle; `--probe-neustart`
+`--probe-uebersicht` mit der Tabelle, `--probe-recht` mit der Rechtschreibung; `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
 Entwurf in einen anderen Ordner, `RAUCHZEICHEN_RUHE_MS` verkürzt die
 Wartezeit vor dem automatischen Sichern. Die Proben nehmen dem, der gerade
@@ -221,7 +251,9 @@ Die Lücken aus Stufe 1 sind ins Modul gewandert, nicht ins Programm:
 Rückgängig (`GTK_TEXT_UNDO`), Kopfleiste, Menüknopf, Häkchen-Menüpunkte,
 Umschaltknöpfe mit Sinnbild, Liste, Vollbild, das dunkle Thema zur Laufzeit
 (`GTK_SET_SETTING`) und eine CSS mit Namen, die ihre Vorgängerin ersetzt
-(die Seite folgt so der Fensterbreite).
+(die Seite folgt so der Fensterbreite). Für die Rechtschreibung kamen das
+Zeichen unter der Maus (`GTK_TEXT_POS_AT`), das Menü der rechten Maustaste
+(`GTK_TEXT_GET_MENU`) und Farben als Eigenschaft dazu.
 
 ## Wie es weitergeht
 
@@ -231,9 +263,10 @@ Umschaltknöpfe mit Sinnbild, Liste, Vollbild, das dunkle Thema zur Laufzeit
 4. ~~Karten für Figuren, Orte und Dinge; Stand, Zusammenfassung und Notiz je
    Szene; Schreibziel~~
 5. ~~Stilprüfung: Wiederholungen, Füllwörter, lange Sätze, Lesbarkeit~~
-6. ~~Das ganze Buch als Tabelle~~ (dieser Stand)
-7. Export: PDF, EPUB, HTML
-8. Englische Oberfläche
+6. ~~Das ganze Buch als Tabelle~~
+7. ~~Rechtschreibung mit eigenen Wörtern~~ (dieser Stand)
+8. Export: PDF, EPUB, HTML
+9. Englische Oberfläche
 
 ## Lizenz
 
