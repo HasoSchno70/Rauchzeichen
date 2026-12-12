@@ -24,6 +24,13 @@ FOR EACH t IN ["papier", "nacht"]
     FOR EACH n IN ["auswahl", "fund", "st_wieder", "st_fuell", "st_satz", "st_absatz"]
         pruefe(t + " tinte auf " + n, farbe$(t, "tinte"), farbe$(t, n))
     NEXT
+    ' der Vergleich zweier Fassungen
+    FOR EACH n IN ["v_neu", "v_neuhier"]
+        pruefe(t + " tinte auf " + n, farbe$(t, "tinte"), farbe$(t, n))
+    NEXT
+    FOR EACH n IN ["v_weg", "v_weghier"]
+        pruefe(t + " wegtext auf " + n, farbe$(t, "v_wegtext"), farbe$(t, n))
+    NEXT
     pruefe(t + " notiz", farbe$(t, "notiztext"), farbe$(t, "notiz"))
     ' links
     FOR EACH n IN ["navtext", "leise", "akzent"]

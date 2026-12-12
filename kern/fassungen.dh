@@ -1,0 +1,161 @@
+' Rauchzeichen -- Fassungen einer Szene: ein festgehaltener Stand ihres Textes,
+' zu dem man zurueck kann, waehrend man frei umschreibt.
+'
+' Jede ist eine eigene Datei, lesbar wie alles im Projekt:
+'
+'   fassungen/Der Nebel/2026-12-12 18.30.05.md
+'     Fassung: erster Entwurf
+'     Vom: 2026-12-12 18:30:05
+'
+'     (der Text, Zeichen fuer Zeichen)
+'
+' Der Ordner heisst wie die Datei der Szene und zieht mit ihr um
+' (kern/projekt.dh). Ohne Oberflaeche; braucht projekt und zeitangabe.
+
+CLASS Szenenfassung
+    DIM datei AS STRING             ' im Projekt: "fassungen/Der Nebel/….md"
+    DIM name AS STRING              ' "" = nur der Zeitpunkt
+    DIM wann AS STRING              ' "2026-12-12 18:30:05", "" = unbekannt
+    DIM text AS STRING
+    DIM anzahl AS INTEGER           ' Woerter
+END CLASS
+
+CONST VOR_DEM_HOLEN = "Vor dem Zurückholen"
+
+FUNCTION fassungInhalt$(f AS Szenenfassung) AS STRING
+    RETURN IIF(f.name = "", "", "Fassung: " + f.name + LF) + "Vom: " + f.wann + LF + LF + f.text
+END FUNCTION
+
+' Nur die beiden Zeilen vorn gehoeren nicht zum Text. Fehlen sie, hat jemand
+' eine Datei dazugelegt: dann ist alles Text und der Dateiname der Name.
+FUNCTION fassungAusText(datei AS STRING, inhalt AS STRING) AS Szenenfassung
+    DIM f AS Szenenfassung = NEW Szenenfassung()
+    DIM muster AS STRING = "^(?:Fassung: ([^\r\n]*)\r?\n)?Vom: ([^\r\n]*)\r?\n\r?\n"
+    f.datei = datei
+    IF REGEX_TEST(inhalt, muster) THEN
+        DIM vorn AS STRING = REGEX_FIND(inhalt, muster)
+        f.name = TRIM$(REGEX_REPLACE(vorn, muster, "\g<1>"))
+        f.wann = TRIM$(REGEX_REPLACE(vorn, muster, "\g<2>"))
+        f.text = MID$(inhalt, LEN(vorn))
+    ELSE
+        f.name = BASENAME(datei)
+        f.name = LEFT$(f.name, LEN(f.name) - 3)
+        f.text = inhalt
+    END IF
+    f.anzahl = woerter(f.text)
+    RETURN f
+END FUNCTION
+
+' Wonach sie stehen: was keine Zeit hat, ganz unten
+FUNCTION fassungVor(a AS Szenenfassung, b AS Szenenfassung) AS BOOLEAN
+    IF a.wann <> b.wann THEN RETURN a.wann > b.wann
+    ' in derselben Sekunde: "… 2.md" kam nach "….md"
+    IF LEN(a.datei) <> LEN(b.datei) THEN RETURN LEN(a.datei) > LEN(b.datei)
+    RETURN a.datei > b.datei
+END FUNCTION
+
+' Die Fassungen einer Szene, die neueste zuerst. Was sich nicht lesen laesst, fehlt.
+FUNCTION fassungenLaden(p AS Projekt, e AS Eintrag) AS ARRAY OF Szenenfassung
+    DIM aus AS ARRAY OF Szenenfassung
+    DIM ordner AS STRING = fassungsOrdner$(p, e.datei)
+    IF NOT DIR_EXISTS(ordner) THEN RETURN aus
+    DIM n AS STRING
+    FOR EACH n IN DIR_LIST(ordner)
+        IF LOWER$(RIGHT$(n, 3)) = ".md" THEN
+            TRY
+                fassungEinordnen(aus, fassungAusText(FASSUNGS_ORDNER + "/" + BASENAME(ordner) + "/" + n, READALL(ordner + "/" + n)))
+            CATCH f
+                ' kein Text: gehoert nicht dazu
+            END TRY
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+SUB fassungEinordnen(liste AS ARRAY OF Szenenfassung, f AS Szenenfassung)
+    DIM i AS INTEGER = 0
+    WHILE i < LEN(liste)
+        IF fassungVor(f, liste[i]) THEN EXIT WHILE
+        i = i + 1
+    WEND
+    ARRAY_INSERT(liste, i, f)
+END SUB
+
+' Die Fassung mit genau diesem Text, -1 = keine
+FUNCTION fassungMit(liste AS ARRAY OF Szenenfassung, text AS STRING) AS INTEGER
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(liste) - 1
+        IF liste[i].text = text THEN RETURN i
+    NEXT
+    RETURN -1
+END FUNCTION
+
+' Haelt den Text fest, `wann` ist "2026-12-12 18:30:05". Gibt es genau diesen
+' Stand schon, bleibt es bei dem (und er bekommt den Namen, wenn er keinen hat).
+FUNCTION fassungFesthalten(p AS Projekt, e AS Eintrag, liste AS ARRAY OF Szenenfassung, text AS STRING, name AS STRING, wann AS STRING) AS Szenenfassung
+    DIM titel AS STRING = titelSauber$(name, "")
+    DIM i AS INTEGER = fassungMit(liste, text)
+    IF i >= 0 THEN
+        IF titel <> "" AND liste[i].name = "" THEN fassungNennen(p, liste[i], titel)
+        RETURN liste[i]
+    END IF
+    DIM ordner AS STRING = fassungsOrdner$(p, e.datei)
+    IF NOT DIR_EXISTS(ordner) THEN DIR_CREATE(ordner)
+    DIM f AS Szenenfassung = NEW Szenenfassung()
+    f.name = titel
+    f.wann = wann
+    f.text = text
+    f.anzahl = woerter(text)
+    ' ein Doppelpunkt darf unter Windows nicht im Dateinamen stehen
+    f.datei = FASSUNGS_ORDNER + "/" + BASENAME(ordner) + "/" + freierName$(ordner, REPLACE$(wann, ":", "."), "")
+    sicherSchreiben(p.ordner + "/" + f.datei, fassungInhalt$(f))
+    fassungEinordnen(liste, f)
+    RETURN f
+END FUNCTION
+
+' Der Name steht in der Datei; leer = wieder nur der Zeitpunkt
+SUB fassungNennen(p AS Projekt, f AS Szenenfassung, name AS STRING)
+    DIM neu AS STRING = titelSauber$(name, "")
+    IF neu = f.name THEN RETURN
+    DIM alt AS STRING = f.name
+    f.name = neu
+    TRY
+        sicherSchreiben(p.ordner + "/" + f.datei, fassungInhalt$(f))
+    CATCH e
+        f.name = alt
+        THROW e
+    END TRY
+END SUB
+
+' In den Papierkorb des Projekts, unter dem Namen der Szene
+SUB fassungEntfernen(p AS Projekt, liste AS ARRAY OF Szenenfassung, i AS INTEGER)
+    DIM f AS Szenenfassung = liste[i]
+    inDenPapierkorb(p, f.datei, BASENAME(PATH_DIR(f.datei)) + ", " + BASENAME(f.datei))
+    ARRAY_REMOVE_AT(liste, i)
+    ' ein leerer Ordner bleibt nicht zurueck
+    DIM ordner AS STRING = PATH_DIR(p.ordner + "/" + f.datei)
+    IF LEN(liste) = 0 AND DIR_EXISTS(ordner) THEN
+        IF LEN(DIR_LIST(ordner)) = 0 THEN DIR_DELETE(ordner)
+    END IF
+END SUB
+
+' "heute, 18:30", "gestern, 9:05", "3. Mai, 9:05", "3. Mai 2025, 9:05"
+FUNCTION fassungWann$(wann AS STRING, heute AS STRING) AS STRING
+    IF NOT REGEX_TEST(wann, "^\d{4}-\d{2}-\d{2} \d{2}:\d{2}") THEN RETURN "ohne Datum"
+    DIM j AS INTEGER = INT(VAL(LEFT$(wann, 4)))
+    DIM m AS INTEGER = INT(VAL(MID$(wann, 5, 2)))
+    DIM t AS INTEGER = INT(VAL(MID$(wann, 8, 2)))
+    DIM uhr AS STRING = STR$(INT(VAL(MID$(wann, 11, 2)))) + MID$(wann, 13, 3)
+    IF m < 1 OR m > 12 THEN RETURN "ohne Datum"
+    DIM her AS INTEGER = tagNummer(INT(VAL(LEFT$(heute, 4))), INT(VAL(MID$(heute, 5, 2))), INT(VAL(MID$(heute, 8, 2)))) - tagNummer(j, m, t)
+    IF her = 0 THEN RETURN "heute, " + uhr
+    IF her = 1 THEN RETURN "gestern, " + uhr
+    RETURN STR$(t) + ". " + ZEIT_MONATE[m - 1] + IIF(LEFT$(wann, 4) = LEFT$(heute, 4), "", " " + STR$(j)) + ", " + uhr
+END FUNCTION
+
+' Wie sie in der Liste heisst
+FUNCTION fassungTitel$(f AS Szenenfassung, heute AS STRING) AS STRING
+    IF f.name <> "" THEN RETURN f.name
+    DIM t AS STRING = fassungWann$(f.wann, heute)
+    RETURN UPPER$(LEFT$(t, 1)) + MID$(t, 1)
+END FUNCTION

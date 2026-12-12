@@ -12,6 +12,7 @@
 '   dhrt run main.dh -- --probe-uebersicht  dasselbe fuer die Uebersicht
 '   dhrt run main.dh -- --probe-pinnwand    dasselbe fuer die Pinnwand
 '   dhrt run main.dh -- --probe-zeitstrahl  dasselbe fuer Handlungsstraenge und Zeitstrahl
+'   dhrt run main.dh -- --probe-fassungen   dasselbe fuer die Fassungen einer Szene
 '   dhrt run main.dh -- --probe-recht     dasselbe fuer die Rechtschreibung
 '   dhrt run main.dh -- --probe-ausgabe   dasselbe fuer das Ausgeben als Buch
 '   dhrt run main.dh -- --probe-suche     dasselbe fuer die Suche im ganzen Projekt
@@ -54,6 +55,8 @@ IMPORT "kern/uebersicht.dh"
 IMPORT "kern/pinnwand.dh"
 IMPORT "kern/zeitangabe.dh"
 IMPORT "kern/zeitstrahl.dh"
+IMPORT "kern/fassungen.dh"
+IMPORT "kern/vergleich.dh"
 IMPORT "kern/ziel.dh"
 IMPORT "kern/stilpruefung.dh"
 IMPORT "kern/rechtschreibung.dh"
@@ -85,6 +88,7 @@ DIM probeUeber AS BOOLEAN = FALSE
 DIM probePinn AS BOOLEAN = FALSE
 DIM probeBereiche AS BOOLEAN = FALSE
 DIM probeStrang AS BOOLEAN = FALSE
+DIM probeFassung AS BOOLEAN = FALSE
 DIM probeRecht AS BOOLEAN = FALSE
 DIM probeAusgabe AS BOOLEAN = FALSE
 DIM probeSuche AS BOOLEAN = FALSE
@@ -121,6 +125,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-zeitstrahl" THEN
         probe = TRUE
         probeStrang = TRUE
+    ELSEIF ARG$(ai) = "--probe-fassungen" THEN
+        probe = TRUE
+        probeFassung = TRUE
     ELSEIF ARG$(ai) = "--probe-bereiche" THEN
         probe = TRUE
         probeBereiche = TRUE
@@ -158,7 +165,7 @@ DIM umbruch AS BOOLEAN = einstJa("ansicht.umbruch", TRUE)
 DIM spalte AS BOOLEAN = einstJa("ansicht.spalte", TRUE)
 DIM navigator AS BOOLEAN = einstJa("ansicht.navigator", TRUE)
 DIM autoSichern AS BOOLEAN = einstJa("datei.automatisch", TRUE)
-DIM rechts AS STRING = einstText$("ansicht.rechts", "szene")   ' was rechts steht: "", "karten", "szene", "recherche", "stil", "ausgabe" oder "suche"
+DIM rechts AS STRING = einstText$("ansicht.rechts", "szene")   ' was rechts steht: "", "karten", "szene", "fassungen", "recherche", "stil", "ausgabe" oder "suche"
 IF rechts = "ausgabe" OR rechts = "suche" THEN rechts = ""     ' beides geht erst auf Zuruf auf
 DIM fokus AS BOOLEAN = FALSE
 DIM suchOffen AS BOOLEAN = FALSE
@@ -210,6 +217,18 @@ DIM schreibtag AS Tagewerk = NEW Tagewerk(einstText$("schreiben.tag", ""), einst
 DIM woerterJetzt AS INTEGER = 0     ' Woerter auf dem Blatt, soweit mitgezaehlt
 DIM zielOffen AS BOOLEAN = FALSE
 
+' --- Zustand der Fassungen (ansicht/fassungen.dh) --------------------------------
+DIM fsListe AS ARRAY OF Szenenfassung ' die der offenen Szene, die neueste zuerst
+DIM fsOffen AS Szenenfassung        ' steht zum Vergleich in der Mitte, NIL = keine
+DIM fsGanz AS BOOLEAN = FALSE       ' dort nur sie selbst, nicht der Vergleich
+DIM fsStellen AS ARRAY OF Aenderung
+DIM fsSchau AS Schaublatt = NEW Schaublatt()
+DIM fsStelle AS INTEGER = -1        ' die gewaehlte
+DIM fsKennung AS STRING = ""        ' was in der Mitte steht
+DIM fsListenKennung AS STRING = ""  ' und was rechts in der Liste
+DIM fsGeholt AS ARRAY OF ARRAY OF STRING ' [davor, danach] je Zurueckholen auf diesem Blatt
+DIM fsNennt AS BOOLEAN = FALSE      ' das Feld zum Benennen ist offen
+
 ' --- Zustand der Recherche (ansicht/recherche.dh) -------------------------------
 DIM recherchen AS ARRAY OF Recherche
 DIM rechercheOffen AS Recherche     ' der Eintrag im Feld rechts, NIL = keiner
@@ -232,7 +251,7 @@ DIM hinten AS BOOLEAN = probe OR ENV_GET$("RAUCHZEICHEN_HINTEN", "") <> ""
 
 ' --- Zustand der Uebersicht (ansicht/uebersicht.dh) ---------------------------
 DIM ueberAn AS BOOLEAN = FALSE
-DIM ueberAls AS STRING = "tabelle" ' oder "pinn" oder "strang": was dann dasteht
+DIM ueberAls AS STRING = "tabelle" ' oder "pinn", "strang", "fassung": was dann dasteht
 DIM ueberZeilen AS ARRAY OF Tabellenzeile
 DIM ueberFelder AS ARRAY OF GTKWIDGET   ' ihre Zellen, Zeile fuer Zeile
 DIM ueberArten AS STRING = ""       ' ihre Arten, wie sie gebaut sind: "tkss"
@@ -446,6 +465,7 @@ SUB ansichtAnwenden()
     naviZeigen()
     kartenAnsicht()
     infoAnsicht()
+    fassungAnsicht()
     rechercheAnsicht()
     stilAnsicht()
     rechtAnsicht()
@@ -454,6 +474,7 @@ SUB ansichtAnwenden()
     zielZeigen()
     GTK_SET_PROPERTY(zielHuelle, "visible", NOT fokus)
     tagsFaerben(blatt)
+    fassungFaerben()
     karteFaerben()
     kartenMarkieren()
     stilAktualisieren()
@@ -464,8 +485,8 @@ SUB ansichtAnwenden()
     fokusAuszeichnen()
 END SUB
 
-' Rechts ist Platz fuer eines: die Karten, die Szene, die Recherche, der Stil,
-' das Ausgeben oder die Suche im Projekt. Nur Stil und Ausgeben gibt es auch ohne Projekt.
+' Rechts ist Platz fuer eines: die Karten, die Szene, ihre Fassungen, die
+' Recherche, der Stil, das Ausgeben oder die Suche im Projekt. Nur Stil und Ausgeben gibt es auch ohne Projekt.
 SUB rechtsSetzen(was AS STRING, an AS BOOLEAN)
     IF an = (rechts = was) THEN RETURN
     IF was <> "stil" AND was <> "ausgabe" AND NOT projektOffen THEN RETURN
@@ -481,16 +502,19 @@ END SUB
 ' Die Schreibspalte steht in der Mitte, auf einer Seite, egal wie breit das
 ' Fenster ist; Zitate ruecken darin ein.
 SUB spalteAnpassen()
-    DIM b AS INTEGER = GTK_GET_WIDTH(blatt)
+    DIM b AS INTEGER = GTK_GET_WIDTH(IIF(vergleichAn(), fsBlatt, blatt))
     IF b <= 1 THEN RETURN
     DIM r AS INTEGER = spaltenRand(b, groesse, spalte)
     IF r = randJetzt AND b = breiteJetzt THEN RETURN
     randJetzt = r
     breiteJetzt = b
-    GTK_SET_PROPERTY(blatt, "left-margin", r)
-    GTK_SET_PROPERTY(blatt, "right-margin", r)
-    GTK_TEXT_TAG_SET(blatt, "zitat", "left-margin", r + groesse * 2)
-    GTK_TEXT_TAG_SET(blatt, "zitat", "right-margin", r + groesse * 2)
+    DIM w AS GTKWIDGET
+    FOR EACH w IN [blatt, fsBlatt]
+        GTK_SET_PROPERTY(w, "left-margin", r)
+        GTK_SET_PROPERTY(w, "right-margin", r)
+        GTK_TEXT_TAG_SET(w, "zitat", "left-margin", r + groesse * 2)
+        GTK_TEXT_TAG_SET(w, "zitat", "right-margin", r + groesse * 2)
+    NEXT
     GTK_CSS(seitenCss$(thema, b, r), "seite")
 END SUB
 
@@ -543,6 +567,7 @@ SUB auszeichnen()
     rechtAktualisieren()
     IF suchOffen THEN fundeMarkieren()
     psAktualisieren()
+    fassungStand()
     fokusAuszeichnen()
     verlaufKnoepfe()
 END SUB
@@ -965,7 +990,9 @@ END FUNCTION
 ' Rueckgaengig und Wiederholen gelten dort, wo geschrieben wird
 SUB imVerlauf(zurueck AS BOOLEAN)
     DIM feld AS GTKWIDGET = schreibFeldJetzt()
-    IF feld = blatt AND ueberAn THEN RETURN      ' was man nicht sieht, aendert sich nicht
+    ' was man nicht sieht, aendert sich nicht; der Vergleich zeigt es
+    IF feld = blatt AND ueberAn AND NOT vergleichAn() THEN RETURN
+    IF feld = blatt THEN textHolen()     ' erst zaehlen, was getippt ist
     DIM ging AS BOOLEAN
     IF zurueck THEN
         ging = GTK_TEXT_UNDO(feld)
@@ -973,6 +1000,7 @@ SUB imVerlauf(zurueck AS BOOLEAN)
         ging = GTK_TEXT_REDO(feld)
     END IF
     IF ging AND feld = blatt THEN
+        geholtPruefen()
         textHolen()
         rechtTippt = -1              ' zurueckgeholt, nicht getippt
         auszeichnen()
@@ -986,7 +1014,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
         absatzSetzen(MID$(tag, 7))
         RETURN FALSE
     END IF
-    IF projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR ausgabeBefehl(tag) OR psBefehl(tag) THEN RETURN FALSE
+    IF projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR ausgabeBefehl(tag) OR psBefehl(tag) THEN RETURN FALSE
     SELECT CASE tag
         CASE "takt"
             IF textNeu THEN textHolen()
@@ -1164,6 +1192,8 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
                 probeUeberSchritt()
             ELSEIF probeStrang THEN
                 probeStrangSchritt()
+            ELSEIF probeFassung THEN
+                probeFassungSchritt()
             ELSEIF probePinn THEN
                 probePinnSchritt()
             ELSEIF probeStil THEN
@@ -1186,6 +1216,7 @@ END FUNCTION
 IMPORT "ansicht/projekt.dh"
 IMPORT "ansicht/karten.dh"
 IMPORT "ansicht/szene.dh"
+IMPORT "ansicht/fassungen.dh"
 IMPORT "ansicht/recherche.dh"
 IMPORT "ansicht/stilpruefung.dh"
 IMPORT "ansicht/rechtschreibung.dh"
@@ -1203,7 +1234,7 @@ END IF
 ' GTK_SHOW zeigt alles auf einmal -- diese draengten dabei ein schmales Fenster
 ' auseinander und die Gliederung auf null
 DIM ruhend AS GTKWIDGET
-FOR EACH ruhend IN [kartenFeld, szenenFeld, rechercheFeld, rechercheBild, szenenRechercheHuelle, stilFeld, ausgabeFeld, ausMassZeile, psSuchteil, ueberFeld, pinnFeld, strangFeld, strangWahl, ueberFilter]
+FOR EACH ruhend IN [kartenFeld, szenenFeld, rechercheFeld, rechercheBild, szenenRechercheHuelle, stilFeld, ausgabeFeld, ausMassZeile, psSuchteil, ueberFeld, pinnFeld, strangFeld, strangWahl, ueberFilter, fsFeld, fsRoll, fsBand]
     GTK_SHOW(ruhend)
     GTK_SET_PROPERTY(ruhend, "visible", FALSE)
     GTK_SET_PROPERTY(ruhend, "no-show-all", TRUE)
@@ -1248,6 +1279,7 @@ IMPORT "probe_stil.dh"
 IMPORT "probe_uebersicht.dh"
 IMPORT "probe_pinnwand.dh"
 IMPORT "probe_zeitstrahl.dh"
+IMPORT "probe_fassungen.dh"
 IMPORT "probe_bereiche.dh"
 IMPORT "probe_recht.dh"
 IMPORT "probe_ausgabe.dh"

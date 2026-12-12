@@ -1,0 +1,57 @@
+' Gemeinsames der Faelle in fassungen.dhtest und vergleich.dhtest
+IMPORT "regex"
+IMPORT "../../../kern/text.dh"
+IMPORT "../../../kern/datei.dh"
+IMPORT "../../../kern/markdown.dh"
+IMPORT "../../../kern/format.dh"
+IMPORT "../../../kern/projekt.dh"
+IMPORT "../../../kern/zeitangabe.dh"
+IMPORT "../../../kern/fassungen.dh"
+IMPORT "../../../kern/vergleich.dh"
+
+DIM liste AS ARRAY OF Szenenfassung
+
+SUB zeigen(was AS STRING)
+    DIM f AS Szenenfassung
+    PRINT was; " ("; LEN(liste); ")"
+    FOR EACH f IN liste
+        PRINT "  "; f.datei; " | "; f.name; " | "; f.wann; " | "; f.anzahl; " | "; REPLACE$(REPLACE$(f.text, CR, "~"), LF, "/")
+    NEXT
+END SUB
+
+SUB ordnerZeigen(o AS STRING)
+    DIM n AS STRING
+    DIM aus AS STRING = ""
+    IF DIR_EXISTS(o) THEN
+        DIM namen AS ARRAY OF STRING = DIR_LIST(o)
+        SORT(namen)
+        FOR EACH n IN namen
+            aus = aus + " [" + n + "]"
+        NEXT
+    ELSE
+        aus = " gibt es nicht"
+    END IF
+    PRINT BASENAME(o); ":"; aus
+END SUB
+
+' [-weg|neu+], Zeilenenden als /
+SUB vergleichen(alt AS STRING, neu AS STRING)
+    DIM l AS ARRAY OF Aenderung = textVergleich(alt, neu)
+    DIM b AS Schaublatt = schaublatt(l, alt, neu)
+    DIM aus AS STRING = ""
+    DIM p AS INTEGER = 0
+    DIM s AS Schaustelle
+    FOR EACH s IN b.stellen
+        aus = aus + MID$(b.text, p, s.von - p) + "[-" + MID$(b.text, s.von, s.mitte - s.von) + "|" + MID$(b.text, s.mitte, s.bis - s.mitte) + "+]"
+        p = s.bis
+    NEXT
+    PRINT REPLACE$(aus + MID$(b.text, p), LF, "/")
+    PRINT "    "; vergleichZeile$(l, alt, neu)
+    ' alles Neue durch das Alte ersetzt, von hinten: das muss der alte Text sein
+    DIM t AS STRING = neu
+    DIM i AS INTEGER
+    FOR i = LEN(l) - 1 TO 0 STEP -1
+        t = LEFT$(t, l[i].neuVon) + altesStueck$(l[i], alt) + MID$(t, l[i].neuBis)
+    NEXT
+    IF t <> alt THEN PRINT "    NICHT WIEDER DER ALTE: "; t
+END SUB

@@ -138,6 +138,7 @@ FUNCTION szeneZeigen(e AS Eintrag) AS BOOLEAN
     infoZeigen(e)
     pfad = szenenPfad$(buch, e)
     einstSetzen("projekt.szene", e.datei)
+    fassungenHolen()                     ' ein Vergleich der vorigen endet
     textSetzen(inhalt)
     projektListeBauen(stelleVon(e))
     kapitelZeigen()
@@ -223,6 +224,8 @@ SUB projektSchliessen()
     projektOffen = FALSE
     woerterHolen()
     offenEintrag = NIL
+    fsOffen = NIL
+    fsListe = []
     GTK_LISTBOX_CLEAR(projektLeiste)
     zahlFelder = []
     standFelder = []
@@ -406,6 +409,7 @@ SUB titelUebernehmen()
             pfad = szenenPfad$(buch, offenEintrag)
             einstSetzen("projekt.szene", offenEintrag.datei)
             GTK_SET_TEXT(infoTitel, offenEintrag.titel)
+            fassungenNachziehen()
         END IF
         projektListeBauen(stelleVon(titelEintrag))
     END IF

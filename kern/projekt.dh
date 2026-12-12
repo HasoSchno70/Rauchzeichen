@@ -3,6 +3,7 @@
 '   Mein Buch/
 '     projekt.rauch     die Gliederung, selbst lesbares Markdown
 '     szenen/*.md       je Szene eine Datei
+'     fassungen/Die Brücke/*.md  festgehaltene Staende einer Szene
 '     papierkorb/*.md   entfernte Szenen (nichts geht verloren)
 '     titelbild.jpg     fuer das EPUB, wenn es eins gibt (oder .png)
 '
@@ -30,6 +31,7 @@
 CONST PROJEKT_DATEI = "projekt.rauch"
 CONST SZENEN_ORDNER = "szenen"
 CONST PAPIERKORB = "papierkorb"
+CONST FASSUNGS_ORDNER = "fassungen"     ' darin je Szene ein Ordner (kern/fassungen.dh)
 
 ' Wie weit eine Szene ist; "" = nicht gesagt
 DIM STAENDE AS ARRAY OF STRING = ["", "idee", "entwurf", "ueberarbeiten", "fertig"]
@@ -422,7 +424,8 @@ FUNCTION freieDatei$(p AS Projekt, titel AS STRING, eigene AS STRING) AS STRING
     DIM name AS STRING = dateiStamm$(titel)
     DIM d AS STRING = SZENEN_ORDNER + "/" + name + ".md"
     DIM n AS INTEGER = 2
-    WHILE szeneMitDatei(p, d) >= 0 OR FILE_EXISTS(p.ordner + "/" + d)
+    ' auch keiner, unter dem noch Fassungen einer anderen liegen
+    WHILE szeneMitDatei(p, d) >= 0 OR FILE_EXISTS(p.ordner + "/" + d) OR DIR_EXISTS(fassungsOrdner$(p, d))
         ' auch "brücke" -> "Brücke": fuer Windows dieselbe Datei
         IF LOWER$(d) = LOWER$(eigene) THEN RETURN eigene
         d = SZENEN_ORDNER + "/" + name + " " + STR$(n) + ".md"
@@ -485,7 +488,13 @@ SUB umbenennen(p AS Projekt, e AS Eintrag, titel AS STRING)
     IF e.art = "szene" THEN
         DIM d AS STRING = freieDatei$(p, neu, e.datei)
         IF d <> e.datei THEN
-            IF FILE_EXISTS(szenenPfad$(p, e)) THEN FILE_RENAME(szenenPfad$(p, e), p.ordner + "/" + d)
+            fassungenVersetzen(fassungsOrdner$(p, e.datei), fassungsOrdner$(p, d))
+            TRY
+                IF FILE_EXISTS(szenenPfad$(p, e)) THEN FILE_RENAME(szenenPfad$(p, e), p.ordner + "/" + d)
+            CATCH f
+                fassungenVersetzen(fassungsOrdner$(p, d), fassungsOrdner$(p, e.datei))
+                THROW f
+            END TRY
             e.datei = d
         END IF
     END IF
@@ -575,19 +584,46 @@ FUNCTION dateiStamm$(titel AS STRING) AS STRING
     RETURN LEFT$(name, LEN(name) - 3)
 END FUNCTION
 
-' Eine Datei des Projekts in seinen Papierkorb legen, ohne eine andere zu ersetzen
-SUB inDenPapierkorb(p AS Projekt, datei AS STRING)
+' Eine Datei des Projekts in seinen Papierkorb legen, ohne eine andere zu
+' ersetzen; `als` nennt sie dort anders
+SUB inDenPapierkorb(p AS Projekt, datei AS STRING, als AS STRING = "")
     IF NOT FILE_EXISTS(p.ordner + "/" + datei) THEN RETURN
     DIM korb AS STRING = p.ordner + "/" + PAPIERKORB
     IF NOT DIR_EXISTS(korb) THEN DIR_CREATE(korb)
-    DIM name AS STRING = BASENAME(datei)
+    DIM name AS STRING = IIF(als = "", BASENAME(datei), als)
     DIM endung AS STRING = MID$(name, INSTRREV(name, "."))
     FILE_RENAME(p.ordner + "/" + datei, korb + "/" + freierName$(korb, LEFT$(name, LEN(name) - LEN(endung)), "", endung))
 END SUB
 
+' Der Ordner, in dem die Fassungen einer Szene liegen: er heisst wie ihre Datei
+FUNCTION fassungsOrdner$(p AS Projekt, datei AS STRING) AS STRING
+    DIM name AS STRING = BASENAME(datei)
+    RETURN p.ordner + "/" + FASSUNGS_ORDNER + "/" + LEFT$(name, LEN(name) - 3)
+END FUNCTION
+
+SUB fassungenVersetzen(von AS STRING, nach AS STRING)
+    IF DIR_EXISTS(von) THEN FILE_RENAME(von, nach)
+END SUB
+
+' Mit ihrer Szene in den Papierkorb
+SUB fassungenWeg(p AS Projekt, datei AS STRING)
+    DIM von AS STRING = fassungsOrdner$(p, datei)
+    IF NOT DIR_EXISTS(von) THEN RETURN
+    DIM korb AS STRING = p.ordner + "/" + PAPIERKORB
+    IF NOT DIR_EXISTS(korb) THEN DIR_CREATE(korb)
+    DIM stamm AS STRING = BASENAME(von) + ", Fassungen"
+    DIM name AS STRING = stamm
+    DIM n AS INTEGER = 2
+    WHILE DIR_EXISTS(korb + "/" + name)
+        name = stamm + " " + STR$(n)
+        n = n + 1
+    WEND
+    FILE_RENAME(von, korb + "/" + name)
+END SUB
+
 ' Nimmt einen Eintrag heraus. Die Datei einer Szene kommt in den Papierkorb
-' des Projekts; bei Kapitel und Teil faellt nur die Ueberschrift weg, die
-' Szenen bleiben stehen. Die letzte Szene bleibt (FALSE).
+' des Projekts, ihre Fassungen ebenso; bei Kapitel und Teil faellt nur die
+' Ueberschrift weg, die Szenen bleiben stehen. Die letzte Szene bleibt (FALSE).
 FUNCTION entfernen(p AS Projekt, i AS INTEGER) AS BOOLEAN
     DIM e AS Eintrag = p.liste[i]
     IF e.art = "szene" THEN
@@ -603,6 +639,7 @@ FUNCTION entfernen(p AS Projekt, i AS INTEGER) AS BOOLEAN
         NEXT
         IF dazu <> "" THEN sicherSchreiben(szenenPfad$(p, e), szenenText$(p, e) + LF + LF + "<!--" + REPLACE$(dazu, "-->", "-- >") + LF + "-->" + LF)
         inDenPapierkorb(p, e.datei)
+        fassungenWeg(p, e.datei)
     END IF
     ARRAY_REMOVE_AT(p.liste, i)
     RETURN TRUE

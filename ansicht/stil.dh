@@ -213,10 +213,22 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     DIM strahlGrund AS STRING = misch$(farbe$(t, "tisch"), farbe$(t, "seite"), 0.35)
     c = c + k + " .filterleiste.f_strang { background-color: " + kopfGrund$(t, "strang") + "; }" + nl
     c = c + k + " .filterleiste.f_strang label.bandtitel, " + k + " .filterleiste.f_strang label.summe { color: " + kopfSchrift$(t, "strang") + "; }" + nl
-    c = c + k + " .filterleiste .reihung button { background-image: none; box-shadow: none; text-shadow: none; border-color: " + farbe$(t, "linie") + "; background-color: " + misch$(kopfGrund$(t, "strang"), farbe$(t, "seite"), 0.16) + "; }" + nl
-    c = c + k + " .filterleiste .reihung button label { color: " + kopfSchrift$(t, "strang") + "; }" + nl
-    c = c + k + " .filterleiste .reihung button:checked { background-color: " + kopfSchrift$(t, "strang") + "; }" + nl
-    c = c + k + " .filterleiste .reihung button:checked label { color: " + kopfGrund$(t, "strang") + "; }" + nl
+    ' die Schalter in einem Band, auf dem Zeitstrahl und im Vergleich
+    FOR EACH bereich IN ["strang", "szene"]
+        DIM fb AS STRING = k + " .filterleiste.f_" + bereich
+        c = c + fb + " .reihung button, " + fb + " .bandknopf { background-image: none; box-shadow: none; text-shadow: none; border-color: " + farbe$(t, "linie") + "; background-color: " + misch$(kopfGrund$(t, bereich), farbe$(t, "seite"), 0.16) + "; }" + nl
+        c = c + fb + " .reihung button label, " + fb + " .bandknopf label, " + fb + " button image { color: " + kopfSchrift$(t, bereich) + "; }" + nl
+        c = c + fb + " .reihung button:checked { background-color: " + kopfSchrift$(t, bereich) + "; }" + nl
+        c = c + fb + " .reihung button:checked label { color: " + kopfGrund$(t, bereich) + "; }" + nl
+        c = c + fb + " .bandknopf:hover { background-color: " + misch$(kopfGrund$(t, bereich), farbe$(t, "seite"), 0.28) + "; }" + nl
+    NEXT
+    c = c + k + " .filterleiste.f_szene { background-color: " + kopfGrund$(t, "szene") + "; }" + nl
+    c = c + k + " .filterleiste.f_szene label.summe { color: " + kopfSchrift$(t, "szene") + "; }" + nl
+    c = c + k + " .fassungsfeld row { border-bottom: 1px solid " + misch$(feldGrund$(t, "szene"), farbe$(t, "linie"), 0.6) + "; }" + nl
+    c = c + k + " .fassungsfeld row:selected { background-color: " + chipGrund$(t, "b_szene") + "; border-left-color: " + farbe$(t, "b_szene") + "; }" + nl
+    c = c + k + " .fassungsfeld row .fsname { color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + k + " .fassungsfeld row .fsdazu, " + k + " .fassungsfeld row:selected .fsdazu { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + k + " .fassungsfeld .ausknoepfe button.haupt { background-color: " + farbe$(t, "b_szene") + "; border-color: " + farbe$(t, "b_szene") + "; }" + nl
     c = c + k + " .zeitstrahl, " + k + " .zeitstrahl scrolledwindow, " + k + " .zeitstrahl viewport { background-color: " + strahlGrund + "; }" + nl
     c = c + k + " .strangkoepfe { background-color: " + farbe$(t, "seite") + "; border-bottom: 1px solid " + farbe$(t, "linie") + "; }" + nl
     c = c + k + " .strangneu label, " + k + " .strangkopf .strangzahl, " + k + " .strangrand .randdazu { color: " + farbe$(t, "leise") + "; }" + nl
@@ -401,7 +413,12 @@ FUNCTION stilCss$() AS STRING
     c = c + ".pinnteil .pinntitel { font-family: " + SANS + "; font-size: 9.5pt; font-weight: bold; letter-spacing: 2px; }" + nl
     ' der Zeitstrahl: die Linie laeuft 13 px vom Rand, der Knoten sitzt auf ihr
     ' in der Hoehe des Titels
-    c = c + ".filterleiste .reihung button { min-height: 24px; padding: 2px 12px; }" + nl
+    c = c + ".filterleiste .reihung button, .filterleiste .bandknopf { min-height: 24px; padding: 2px 12px; }" + nl
+    c = c + ".fassungsfeld entry { margin: 0 14px 8px 14px; min-height: 28px; }" + nl
+    c = c + ".fassungsfeld row { padding: 8px 14px 8px 15px; }" + nl
+    c = c + ".fassungsfeld row .fsname { font-weight: bold; font-size: 10.5pt; }" + nl
+    c = c + ".fassungsfeld row .fsdazu { font-family: " + SANS + "; font-size: 8.5pt; }" + nl
+    c = c + ".fassungsfeld .leer { padding: 10px 18px 18px 18px; }" + nl
     c = c + ".strangneu { padding: 4px 8px; background-image: none; border-radius: 0; }" + nl
     c = c + ".strangneu label { font-size: 10pt; font-weight: bold; }" + nl
     c = c + ".strangkopf { padding: 4px 4px 6px 6px; }" + nl

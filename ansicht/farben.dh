@@ -74,6 +74,17 @@ FUNCTION farbPaar$(name AS STRING) AS STRING
             RETURN "#e0d0f7 #4a3d70"
         CASE "st_absatz"
             RETURN "#cfe8b8 #2f5228"
+        ' der Vergleich zweier Fassungen; "hier" = die gewaehlte Stelle
+        CASE "v_weg"
+            RETURN "#f8dcd5 #4a2824"
+        CASE "v_weghier"
+            RETURN "#f0b9ac #6f352e"
+        CASE "v_wegtext"
+            RETURN "#85281a #ffb0a3"
+        CASE "v_neu"
+            RETURN "#d8ecce #24432a"
+        CASE "v_neuhier"
+            RETURN "#aad89a #32653a"
         ' die Bereiche
         CASE "b_schreiben"
             RETURN "#a8410f #ff9a4d"

@@ -1016,6 +1016,106 @@ Wand: pinn FALSE FALSE FALSE
 Esc: FALSE TRUE
 Ende.
 
+=== fassungen: festhalten, vergleichen, zurueckholen, umbenennen, entfernen
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei daten/einstellungen.ini
+[fenster]
+breite=1180
+hoehe=780
+[ansicht]
+navigator=ja
+rechts=
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-fassungen
+--- erwartet
+Ohne Projekt: FALSE [] FALSE
+TRUE
+Auf: TRUE FALSE TRUE
+Leer: Rauk geht leise durch das Tal | Diesen Stand festhalten TRUE | Hinweis TRUE | Fassungen …
+  > Auf dem Blatt | jetzt
+Meldung: Fassung festgehalten hh:mm
+Name leer: []
+Noch einmal: Dieser Stand ist schon festgehalten: Erster Entwurf
+Festgehalten: Rauk geht leise durch das Tal | Dieser Stand ist festgehalten FALSE | Hinweis FALSE | Eine Fassung
+  > Auf dem Blatt | jetzt
+  - Erster Entwurf | heute, h:mm · 9 Wörter
+Umgeschrieben: Rauk geht leise durch das Tal | Diesen Stand festhalten TRUE | Hinweis FALSE | Eine Fassung
+  > Auf dem Blatt | jetzt
+  - Erster Entwurf | heute, h:mm · 9 Wörter
+Heute: 16
+Baender: TRUE FALSE FALSE Knoepfe TRUE TRUE, Raender gleich TRUE, aenderbar FALSE
+Verglichen: Rauk geht leise durch das Tal | Diesen Stand festhalten TRUE | Hinweis FALSE | Eine Fassung
+  - Auf dem Blatt | jetzt
+  > Erster Entwurf | heute, h:mm · 9 Wörter
+Mitte: TRUE FALSE | 1 von 3 Stellen · 3 Wörter neu, 1 weg | TRUE FALSE | TRUE TRUE
+    Rauk [-!geht][+!schleicht] leise durch das [+tiefe ]Tal.//Dann ruft er[-./][+ laut.]
+Weiter: TRUE FALSE | 2 von 3 Stellen · 3 Wörter neu, 1 weg | TRUE FALSE | TRUE TRUE
+    Rauk [-geht][+schleicht] leise durch das [+!tiefe ]Tal.//Dann ruft er[-./][+ laut.]
+Zurueck, herum: TRUE FALSE | 3 von 3 Stellen · 3 Wörter neu, 1 weg | TRUE FALSE | TRUE TRUE
+    Rauk [-geht][+schleicht] leise durch das [+tiefe ]Tal.//Dann ruft er[-!./][+! laut.]
+Klick: 0
+Daneben: 0
+Nur sie: TRUE FALSE | 9 Wörter · heute, h:mm | FALSE TRUE | FALSE TRUE
+    Rauk geht leise durch das Tal.//Dann ruft er./
+Wieder Vergleich: TRUE FALSE | 1 von 3 Stellen · 3 Wörter neu, 1 weg | TRUE FALSE | TRUE TRUE
+    Rauk [-!geht][+!schleicht] leise durch das [+tiefe ]Tal.//Dann ruft er[-./][+ laut.]
+Eine Stelle: Stelle zurückgeholt – rückgängig mit Strg+Z
+Blatt: Rauk schleicht leise durch das Tal. /  / Dann ruft er laut.
+Danach: TRUE FALSE | 2 von 2 Stellen · 2 Wörter neu, 1 weg | TRUE FALSE | TRUE TRUE
+    Rauk [-geht][+schleicht] leise durch das Tal.//Dann ruft er[-!./][+! laut.]
+Heute: 16
+  Platte: Rauk geht leise durch das Tal 1;  Szene: Rauk schleicht leise durch das Tal.//Dann ruft er laut.
+Rueckgaengig: Rauk schleicht leise durch das tiefe Tal. /  / Dann ruft er laut.
+Heute: 16
+Vergleich folgt: TRUE FALSE | 2 von 3 Stellen · 3 Wörter neu, 1 weg | TRUE FALSE | TRUE TRUE
+    Rauk [-geht][+schleicht] leise durch das [+!tiefe ]Tal.//Dann ruft er[-./][+ laut.]
+Alles: Zurückgeholt: Erster Entwurf – der Text davor ist festgehalten
+Blatt: Rauk geht leise durch das Tal. /  / Dann ruft er. / 
+Zu: FALSE TRUE, heute 16
+Zurueckgeholt: Rauk geht leise durch das Tal | Dieser Stand ist festgehalten FALSE | Hinweis FALSE | 2 Fassungen
+  > Auf dem Blatt | jetzt
+  - Vor dem Zurückholen | heute, h:mm · 11 Wörter
+  - Erster Entwurf | heute, h:mm · 9 Wörter
+  Platte: Rauk geht leise durch das Tal 2;  Szene: Rauk geht leise durch das Tal.//Dann ruft er./
+Wieder hin: Zurückgeholt: Vor dem Zurückholen
+Nichts dazu: Rauk geht leise durch das Tal | Dieser Stand ist festgehalten FALSE | Hinweis FALSE | 2 Fassungen
+  > Auf dem Blatt | jetzt
+  - Vor dem Zurückholen | heute, h:mm · 11 Wörter
+  - Erster Entwurf | heute, h:mm · 9 Wörter
+In einem Schritt: Rauk geht leise durch das Tal. /  / Dann ruft er. / 
+Benennen: TRUE [Vor dem Zurückholen]
+Esc: FALSE Vor dem Zurückholen TRUE
+Benannt: Rauk geht leise durch das Tal | Dieser Stand ist festgehalten FALSE | Hinweis FALSE | 2 Fassungen
+  - Auf dem Blatt | jetzt
+  > Schleichend | heute, h:mm · 11 Wörter
+  - Erster Entwurf | heute, h:mm · 9 Wörter
+Szene umbenannt: Im Nebel | Dieser Stand ist festgehalten FALSE | Hinweis FALSE | 2 Fassungen
+  - Auf dem Blatt | jetzt
+  > Schleichend | heute, h:mm · 11 Wörter
+  - Erster Entwurf | heute, h:mm · 9 Wörter
+Noch im Vergleich: TRUE TRUE
+  Platte: Im Nebel 2;  Szene: Rauk geht leise durch das Tal.//Dann ruft er./
+Esc: FALSE 0
+Entfernt: „Erster Entwurf“ liegt im Papierkorb des Projekts
+Danach: Im Nebel | Diesen Stand festhalten TRUE | Hinweis FALSE | Eine Fassung
+  > Auf dem Blatt | jetzt
+  - Schleichend | heute, h:mm · 11 Wörter
+Papierkorb: 1, Im Nebel, 
+Gewechselt: FALSE
+Andere Szene: Anna sieht Rauk | Diesen Stand festhalten TRUE | Hinweis TRUE | Fassungen …
+  > Auf dem Blatt | jetzt
+Gleich: TRUE FALSE | Kein Unterschied | TRUE FALSE | FALSE FALSE
+    Anna sieht Rauk./
+Uebersicht: tabelle FALSE FALSE 0
+Feld zu: [] FALSE
+Projekt zu: 0 FALSE
+Ende.
+
 === rechtschreibung beim schreiben, rechtsklick, eigene woerter
 IMPORT "rz.dh"
 --- datei rz.dh

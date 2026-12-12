@@ -1,0 +1,130 @@
+' Zwei Fassungen eines Textes verglichen, ohne Oberflaeche. Geschrieben steht
+' [-weg|neu+], ein Zeilenende als /. _fassungen.dh sieht bei jedem Vergleich
+' nach, dass aus dem neuen Text wieder der alte wird, wenn man alles zurueckholt.
+
+=== woerter getauscht, dazu, weg
+IMPORT "rz.dh"
+vergleichen("Rauk kam nur ein dünner Faden aus der Nase.", "Rauk kam bloß ein grauer Faden aus der Nase.")
+vergleichen("ein Drache", "ein kleiner Drache")
+vergleichen("ein kleiner Drache", "ein Drache")
+vergleichen("Ein Drache kam über den Berg und lachte.", "Ein Drache kam über den Berg. Er lachte laut.")
+vergleichen("eins zwei drei vier fünf sechs sieben acht", "EINS zwei drei vier FÜNF sechs sieben ACHT")
+--- datei rz.dh
+IMPORT "{sammlung}/_fassungen.dh"
+--- erwartet
+Rauk kam [-nur|bloß+] ein [-dünner|grauer+] Faden aus der Nase.
+    2 Stellen · 2 Wörter neu, 2 weg
+ein [-|kleiner +]Drache
+    1 Stelle · 1 Wort neu
+ein [-kleiner |+]Drache
+    1 Stelle · 1 Wort weg
+Ein Drache kam über den Berg[- und|. Er+] lachte[-| laut+].
+    2 Stellen · 2 Wörter neu, 1 weg
+[-eins|EINS+] zwei drei vier [-fünf|FÜNF+] sechs sieben [-acht|ACHT+]
+    3 Stellen · 3 Wörter neu, 3 weg
+
+=== woerter, die sich wiederholen
+IMPORT "rz.dh"
+vergleichen("Nun so so so so fort.", "Ach so so so so dahin.")
+vergleichen("Nun da so so so so fort.", "Ach da so so so so da dahin.")
+vergleichen("Ach da so so so so da dahin.", "Nun da so so so so fort.")
+--- datei rz.dh
+IMPORT "{sammlung}/_fassungen.dh"
+--- erwartet
+[-Nun|Ach+] so so so so [-fort|dahin+].
+    2 Stellen · 2 Wörter neu, 2 weg
+[-Nun|Ach+] da so so so so [-fort|da dahin+].
+    2 Stellen · 3 Wörter neu, 2 weg
+[-Ach|Nun+] da so so so so [-da dahin|fort+].
+    2 Stellen · 2 Wörter neu, 3 weg
+
+=== leer und gleich
+IMPORT "rz.dh"
+vergleichen("", "")
+vergleichen("", "Hallo Welt")
+vergleichen("Hallo Welt", "")
+vergleichen(!"Gleich.\n\nGenauso.", !"Gleich.\n\nGenauso.")
+--- datei rz.dh
+IMPORT "{sammlung}/_fassungen.dh"
+--- erwartet
+
+    Kein Unterschied
+[-|Hallo Welt+]
+    1 Stelle · 2 Wörter neu
+[-Hallo Welt|+]
+    1 Stelle · 2 Wörter weg
+Gleich.//Genauso.
+    Kein Unterschied
+
+=== absaetze dazu, weg, verbunden, geteilt
+IMPORT "rz.dh"
+vergleichen(!"A eins.\n\nB zwei.\n\nC drei.", !"A eins.\n\nNeu hier.\n\nB zwei.\n\nC drei.")
+vergleichen(!"A eins.\n\nB zwei.\n\nC drei.", !"A eins.\n\nC drei.")
+vergleichen(!"A eins.\n\nB zwei.", "A eins. B zwei.")
+vergleichen("A eins. B zwei.", !"A eins.\n\nB zwei.")
+vergleichen(!"Der Morgen war kalt. Rauk fror.\n\nDie Glocke schwieg.\n\nAm Abend kam Mira.", !"Der Morgen war bitter kalt, und Rauk fror.\n\nMira schlief noch.\n\nDie alte Glocke schwieg.\n\nAm Abend kam sie.")
+--- datei rz.dh
+IMPORT "{sammlung}/_fassungen.dh"
+--- erwartet
+A eins.//[-|Neu hier.//+]B zwei.//C drei.
+    1 Stelle · 2 Wörter neu
+A eins.//[-B zwei.//|+]C drei.
+    1 Stelle · 2 Wörter weg
+A eins.[-¶¶| +]B zwei.
+    1 Stelle
+A eins.[- |¶/¶/+]B zwei.
+    1 Stelle
+Der Morgen war [-|bitter +]kalt[-.|, und+] Rauk fror.//[-|Mira schlief noch.//+]Die [-|alte +]Glocke schwieg.//Am Abend kam [-Mira|sie+].
+    5 Stellen · 7 Wörter neu, 1 weg
+
+=== ganz anderer text ist eine stelle
+IMPORT "rz.dh"
+vergleichen("Es war einmal ein kleiner Drache der nicht Feuer spucken konnte", "Früher lebte ein Riese mit großen Füßen im Wald")
+--- datei rz.dh
+IMPORT "{sammlung}/_fassungen.dh"
+--- erwartet
+[-Es war einmal ein kleiner Drache der nicht Feuer spucken konnte|Früher lebte ein Riese mit großen Füßen im Wald+]
+    1 Stelle · 9 Wörter neu, 11 weg
+
+=== stelle unter dem zeiger
+IMPORT "rz.dh"
+DIM l AS ARRAY OF Aenderung = textVergleich("ein Drache lacht über den Berg", "kein Drache lacht über einen Berg")
+DIM b AS Schaublatt = schaublatt(l, "ein Drache lacht über den Berg", "kein Drache lacht über einen Berg")
+PRINT b.text
+DIM i AS INTEGER
+DIM aus AS STRING = ""
+FOR i = 0 TO LEN(b.text)
+    aus = aus + STR$(stelleAn(b, i)) + " "
+NEXT
+PRINT REPLACE$(aus, "-1", ".")
+--- datei rz.dh
+IMPORT "{sammlung}/_fassungen.dh"
+--- erwartet
+einkein Drache lacht über deneinen Berg
+0 0 0 0 0 0 0 0 . . . . . . . . . . . . . . . . . . 1 1 1 1 1 1 1 1 1 . . . . . 
+
+=== ein langes kapitel, jedes vierzigste wort anders
+IMPORT "rz.dh"
+' wie echter Text: wenige haeufige, viele seltene Woerter; die Zeit zaehlt nicht mit
+DIM teile AS ARRAY OF STRING
+DIM i AS INTEGER
+RANDOMIZE(3)
+FOR i = 1 TO 8000
+    ARRAY_PUSH(teile, "w" + STR$(INT(EXP(RND() * 8.5))) + IIF(i MOD 60 = 0, "." + LF + LF, " "))
+NEXT
+DIM alt AS STRING = JOIN$(teile, "")
+FOR i = 5 TO 7999 STEP 40
+    teile[i] = "ander" + STR$(i) + " "
+NEXT
+DIM neu AS STRING = JOIN$(teile, "")
+DIM l AS ARRAY OF Aenderung = textVergleich(alt, neu)
+DIM falsch AS INTEGER = 0
+DIM a AS Aenderung
+FOR EACH a IN l
+    IF LEFT$(neuesStueck$(a, neu), 5) <> "ander" OR INSTR(TRIM$(neuesStueck$(a, neu)), " ") >= 0 THEN falsch = falsch + 1
+NEXT
+PRINT LEN(l); " Stellen, "; falsch; " falsch"
+--- datei rz.dh
+IMPORT "{sammlung}/_fassungen.dh"
+--- erwartet
+200 Stellen, 0 falsch

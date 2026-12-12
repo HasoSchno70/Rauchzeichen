@@ -1,0 +1,151 @@
+' Fassungen einer Szene auf der Platte: festhalten, laden, benennen, entfernen,
+' und wie ihr Ordner mit der Szene umzieht.
+
+=== festhalten, dieselbe sekunde, wieder laden
+IMPORT "rz.dh"
+DIM p AS Projekt = projektAnlegen("Nebel", "Nebel")
+DIM e AS Eintrag = p.liste[1]
+liste = fassungenLaden(p, e)
+zeigen("leer")
+fassungFesthalten(p, e, liste, !"Eins.\n\nZwei.\n", "", "2026-12-11 09:05:00")
+fassungFesthalten(p, e, liste, !"Eins.\r\n\r\nFassung: drei vier", !"  erster\tEntwurf ", "2026-12-12 18:30:05")
+fassungFesthalten(p, e, liste, "Vom Ende her.", "", "2026-12-12 18:30:05")
+zeigen("drei")
+liste = fassungenLaden(p, e)
+zeigen("geladen")
+PRINT liste[1].text = !"Eins.\r\n\r\nFassung: drei vier"
+PRINT REPLACE$(REPLACE$(READALL("Nebel/" + liste[1].datei), CR, "~"), LF, "/")
+PRINT REPLACE$(READALL("Nebel/" + liste[0].datei), LF, "/")
+--- datei rz.dh
+IMPORT "{sammlung}/_fassungen.dh"
+--- erwartet
+leer (0)
+drei (3)
+  fassungen/Szene 1/2026-12-12 18.30.05 2.md |  | 2026-12-12 18:30:05 | 3 | Vom Ende her.
+  fassungen/Szene 1/2026-12-12 18.30.05.md | erster Entwurf | 2026-12-12 18:30:05 | 4 | Eins.~/~/Fassung: drei vier
+  fassungen/Szene 1/2026-12-11 09.05.00.md |  | 2026-12-11 09:05:00 | 2 | Eins.//Zwei./
+geladen (3)
+  fassungen/Szene 1/2026-12-12 18.30.05 2.md |  | 2026-12-12 18:30:05 | 3 | Vom Ende her.
+  fassungen/Szene 1/2026-12-12 18.30.05.md | erster Entwurf | 2026-12-12 18:30:05 | 4 | Eins.~/~/Fassung: drei vier
+  fassungen/Szene 1/2026-12-11 09.05.00.md |  | 2026-12-11 09:05:00 | 2 | Eins.//Zwei./
+TRUE
+Fassung: erster Entwurf/Vom: 2026-12-12 18:30:05//Eins.~/~/Fassung: drei vier
+Vom: 2026-12-12 18:30:05//Vom Ende her.
+
+=== derselbe stand nur einmal, benennen
+IMPORT "rz.dh"
+DIM p AS Projekt = projektAnlegen("Nebel", "Nebel")
+DIM e AS Eintrag = p.liste[1]
+fassungFesthalten(p, e, liste, "Eins.", "", "2026-12-11 09:05:00")
+fassungFesthalten(p, e, liste, "Zwei.", "Zweite", "2026-12-12 09:05:00")
+fassungFesthalten(p, e, liste, "Eins.", "Erste", "2027-01-01 00:00:00")
+fassungFesthalten(p, e, liste, "Zwei.", "Anders", "2027-01-01 00:00:00")
+zeigen("zwei")
+PRINT fassungMit(liste, "Eins."); " "; fassungMit(liste, "Eins")
+fassungNennen(p, liste[0], "  ")
+liste = fassungenLaden(p, e)
+zeigen("ohne Namen")
+ordnerZeigen("Nebel/fassungen/" + BASENAME(fassungsOrdner$(p, e.datei)))
+--- datei rz.dh
+IMPORT "{sammlung}/_fassungen.dh"
+--- erwartet
+zwei (2)
+  fassungen/Szene 1/2026-12-12 09.05.00.md | Zweite | 2026-12-12 09:05:00 | 1 | Zwei.
+  fassungen/Szene 1/2026-12-11 09.05.00.md | Erste | 2026-12-11 09:05:00 | 1 | Eins.
+1 -1
+ohne Namen (2)
+  fassungen/Szene 1/2026-12-12 09.05.00.md |  | 2026-12-12 09:05:00 | 1 | Zwei.
+  fassungen/Szene 1/2026-12-11 09.05.00.md | Erste | 2026-12-11 09:05:00 | 1 | Eins.
+Szene 1: [2026-12-11 09.05.00.md] [2026-12-12 09.05.00.md]
+
+=== dateien von hand dazugelegt
+IMPORT "rz.dh"
+DIM p AS Projekt = projektAnlegen("Nebel", "Nebel")
+DIM e AS Eintrag = p.liste[1]
+DIM o AS STRING = fassungsOrdner$(p, e.datei)
+DIR_CREATE(o)
+WRITEALL(o + "/Alt.md", "Fassung: kein Kopf" + LF + "Text.")
+WRITEALL(o + "/notiz.txt", "gehoert nicht dazu")
+WRITEALL(o + "/x.md", !"Vom: 2026-01-02 03:04:05\r\n\r\nMit Kopf.")
+liste = fassungenLaden(p, e)
+zeigen("zwei")
+--- datei rz.dh
+IMPORT "{sammlung}/_fassungen.dh"
+--- erwartet
+zwei (2)
+  fassungen/Szene 1/x.md |  | 2026-01-02 03:04:05 | 2 | Mit Kopf.
+  fassungen/Szene 1/Alt.md | Alt |  | 4 | Fassung: kein Kopf/Text.
+
+=== die szene heisst anders, verschwindet, eine andere heisst so
+IMPORT "rz.dh"
+DIM p AS Projekt = projektAnlegen("Nebel", "Nebel")
+DIM e AS Eintrag = p.liste[1]
+fassungFesthalten(p, e, liste, "Eins.", "Erste", "2026-12-11 09:05:00")
+fassungFesthalten(p, e, liste, "Zwei.", "", "2026-12-12 09:05:00")
+umbenennen(p, e, "Die Brücke")
+ordnerZeigen("Nebel/fassungen")
+liste = fassungenLaden(p, e)
+zeigen("umbenannt")
+fassungEntfernen(p, liste, 0)
+zeigen("eine weg")
+ordnerZeigen("Nebel/papierkorb")
+DIM i AS INTEGER = szeneEinfuegenBei(p, "Zwei", "", 1)
+entfernen(p, 1)
+ordnerZeigen("Nebel/papierkorb")
+ordnerZeigen("Nebel/papierkorb/Die Brücke, Fassungen")
+ordnerZeigen("Nebel/fassungen")
+' liegt ein Ordner noch da, bekommt keine neue Szene fremde Fassungen
+DIR_CREATE("Nebel/fassungen/Drei")
+i = szeneEinfuegenBei(p, "Drei", "", 1)
+PRINT p.liste[i].datei
+--- datei rz.dh
+IMPORT "{sammlung}/_fassungen.dh"
+--- erwartet
+fassungen: [Die Brücke]
+umbenannt (2)
+  fassungen/Die Brücke/2026-12-12 09.05.00.md |  | 2026-12-12 09:05:00 | 1 | Zwei.
+  fassungen/Die Brücke/2026-12-11 09.05.00.md | Erste | 2026-12-11 09:05:00 | 1 | Eins.
+eine weg (1)
+  fassungen/Die Brücke/2026-12-11 09.05.00.md | Erste | 2026-12-11 09:05:00 | 1 | Eins.
+papierkorb: [Die Brücke, 2026-12-12 09.05.00.md]
+papierkorb: [Die Brücke, 2026-12-12 09.05.00.md] [Die Brücke, Fassungen] [Die Brücke.md]
+Die Brücke, Fassungen: [2026-12-11 09.05.00.md]
+fassungen:
+szenen/Drei 2.md
+
+=== die letzte fassung weg, der ordner auch
+IMPORT "rz.dh"
+DIM p AS Projekt = projektAnlegen("Nebel", "Nebel")
+DIM e AS Eintrag = p.liste[1]
+fassungFesthalten(p, e, liste, "Eins.", "", "2026-12-11 09:05:00")
+fassungEntfernen(p, liste, 0)
+PRINT LEN(liste); " "; DIR_EXISTS(fassungsOrdner$(p, e.datei))
+--- datei rz.dh
+IMPORT "{sammlung}/_fassungen.dh"
+--- erwartet
+0 FALSE
+
+=== wann es war
+IMPORT "rz.dh"
+DIM w AS STRING
+FOR EACH w IN ["2026-12-12 18:30:05", "2026-12-11 09:05:00", "2026-05-03 00:07:00", "2025-12-31 23:59:00", "2026-12-13 10:00:00", "2026-13-01 10:00:00", "", "Unfug"]
+    PRINT w; " -> "; fassungWann$(w, "2026-12-12")
+NEXT
+DIM f AS Szenenfassung = NEW Szenenfassung()
+f.wann = "2026-12-11 09:05:00"
+PRINT fassungTitel$(f, "2026-12-12"); " "; fassungWann$("2025-12-31 23:59:00", "2026-01-01")
+f.name = "Erste"
+PRINT fassungTitel$(f, "2026-12-12")
+--- datei rz.dh
+IMPORT "{sammlung}/_fassungen.dh"
+--- erwartet
+2026-12-12 18:30:05 -> heute, 18:30
+2026-12-11 09:05:00 -> gestern, 9:05
+2026-05-03 00:07:00 -> 3. Mai, 0:07
+2025-12-31 23:59:00 -> 31. Dezember 2025, 23:59
+2026-12-13 10:00:00 -> 13. Dezember, 10:00
+2026-13-01 10:00:00 -> ohne Datum
+ -> ohne Datum
+Unfug -> ohne Datum
+Gestern, 9:05 gestern, 23:59
+Erste

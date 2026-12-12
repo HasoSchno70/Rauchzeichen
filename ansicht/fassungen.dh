@@ -1,0 +1,365 @@
+' Rauchzeichen -- die Fassungen der offenen Szene (rechts, Umschalt+F7) und der
+' Vergleich einer Fassung mit dem Blatt (in der Mitte, dort, wo auch die
+' Uebersicht steht).
+'
+' Festhalten geht jederzeit mit Strg+F7. Zurueck geht es ganz oder Stelle fuer
+' Stelle; vor dem Ganzen wird festgehalten, was gerade auf dem Blatt steht.
+' Ein Schritt fuer Rueckgaengig ist beides.
+
+FUNCTION fassungenSichtbar() AS BOOLEAN
+    RETURN projektOffen AND rechts = "fassungen" AND NOT fokus
+END FUNCTION
+
+FUNCTION vergleichAn() AS BOOLEAN
+    RETURN ueberAn AND ueberAls = "fassung"
+END FUNCTION
+
+' --- Die Liste ----------------------------------------------------------------------
+
+' Eine andere Szene liegt auf dem Blatt
+SUB fassungenHolen()
+    fsOffen = NIL
+    fsGeholt = []
+    fsKennung = ""
+    fsNennenSetzen(FALSE)
+    fsListe = fassungenLaden(buch, offenEintrag)
+    IF vergleichAn() THEN uebersichtSetzen(FALSE)
+    fassungenZeigen()
+END SUB
+
+' Die Szene heisst anders, ihr Ordner also auch: dieselben Fassungen, neu gelesen
+SUB fassungenNachziehen()
+    DIM name AS STRING = ""
+    IF fsOffen <> NIL THEN name = BASENAME(fsOffen.datei)
+    fsListe = fassungenLaden(buch, offenEintrag)
+    fsOffen = NIL
+    DIM f AS Szenenfassung
+    FOR EACH f IN fsListe
+        IF BASENAME(f.datei) = name THEN fsOffen = f
+    NEXT
+    IF fsOffen = NIL AND vergleichAn() THEN uebersichtSetzen(FALSE)
+    fassungenZeigen()
+END SUB
+
+FUNCTION woerterText$(n AS INTEGER) AS STRING
+    RETURN tausender$(n) + IIF(n = 1, " Wort", " Wörter")
+END FUNCTION
+
+' Oben das Blatt, darunter die Fassungen
+SUB fassungenZeigen()
+    DIM n AS INTEGER = LEN(fsListe)
+    GTK_SET_TEXT(szenenFassungen, IIF(n = 0, "Fassungen …", IIF(n = 1, "Eine Fassung", tausender$(n) + " Fassungen")))
+    IF NOT projektOffen OR offenEintrag = NIL THEN RETURN
+    GTK_SET_TEXT(fsTitel, offenEintrag.titel)
+    GTK_SET_PROPERTY(fsLeer, "visible", n = 0)
+    DIM texte AS ARRAY OF STRING = ["Auf dem Blatt" + CHR$(9) + "jetzt"]
+    DIM f AS Szenenfassung
+    FOR EACH f IN fsListe
+        ARRAY_PUSH(texte, fassungTitel$(f, heute$()) + CHR$(9) + IIF(f.name = "", "", fassungWann$(f.wann, heute$()) + " · ") + woerterText$(f.anzahl))
+    NEXT
+    DIM kennung AS STRING = JOIN$(texte, LF)
+    IF kennung <> fsListenKennung THEN
+        fsListenKennung = kennung
+        GTK_LISTBOX_CLEAR(fsLeiste)
+        DIM t AS STRING
+        FOR EACH t IN texte
+            DIM teile AS ARRAY OF STRING = SPLIT$(t, CHR$(9))
+            DIM zeile AS GTKWIDGET = GTK_BOX(TRUE, 2)
+            DIM i AS INTEGER
+            FOR i = 0 TO 1
+                DIM l AS GTKWIDGET = GTK_LABEL(teile[i])
+                GTK_ADD_CLASS(l, IIF(i = 0, "fsname", "fsdazu"))
+                GTK_SET_PROPERTY(l, "xalign", 0.0)
+                GTK_SET_PROPERTY(l, "ellipsize", "end")
+                GTK_ADD(zeile, l)
+            NEXT
+            GTK_ADD(fsLeiste, zeile)
+            GTK_SHOW(zeile)
+        NEXT
+    END IF
+    fassungStand()
+END SUB
+
+' Nach jeder Aenderung am Text: ist dieser Stand schon festgehalten?
+SUB fassungStand()
+    IF NOT projektOffen THEN RETURN
+    DIM da AS BOOLEAN = fassungMit(fsListe, letzterText) >= 0
+    GTK_SET_TEXT(fsFest, IIF(da, "Dieser Stand ist festgehalten", "Diesen Stand festhalten"))
+    GTK_SET_PROPERTY(fsFest, "sensitive", NOT da AND letzterText <> "")
+    ' die gewaehlte Zeile ist, was in der Mitte steht
+    DIM zeile AS INTEGER = 0
+    IF vergleichAn() AND fsOffen <> NIL THEN zeile = ARRAY_INDEXOF(fsListe, fsOffen) + 1
+    IF GTK_GET_SELECTED(fsLeiste) <> zeile THEN GTK_SET_SELECTED(fsLeiste, zeile)
+    GTK_SET_PROPERTY(kFsNennen, "sensitive", zeile > 0)
+    GTK_SET_PROPERTY(kFsWeg, "sensitive", zeile > 0)
+    vergleichZeigen()
+END SUB
+
+SUB fassungAnsicht()
+    GTK_SET_PROPERTY(fsFeld, "visible", fassungenSichtbar())
+    GTK_SET_CHECKED(pFassungen, rechts = "fassungen" AND projektOffen)
+    IF NOT vergleichAn() THEN fsNennenSetzen(FALSE)
+    fassungenZeigen()
+END SUB
+
+' --- Festhalten, benennen, entfernen ----------------------------------------------------
+
+FUNCTION jetzt$() AS STRING
+    RETURN DATE$() + " " + TIME$()
+END FUNCTION
+
+' FALSE = es ging nicht, und das ist gesagt
+FUNCTION fassungAblegen(name AS STRING) AS BOOLEAN
+    TRY
+        fassungFesthalten(buch, offenEintrag, fsListe, letzterText, name, jetzt$())
+    CATCH e
+        GTK_MESSAGE$(fenster, "Die Fassung ließ sich nicht festhalten:" + LF + e, "error")
+        RETURN FALSE
+    END TRY
+    RETURN TRUE
+END FUNCTION
+
+SUB fassungFest(name AS STRING)
+    IF NOT projektOffen THEN RETURN
+    textHolen()
+    IF letzterText = "" THEN
+        melden("Noch nichts zum Festhalten")
+        RETURN
+    END IF
+    DIM da AS INTEGER = fassungMit(fsListe, letzterText)
+    IF NOT fassungAblegen(name) THEN RETURN
+    GTK_SET_TEXT(fsName, "")
+    fassungenZeigen()
+    IF da >= 0 THEN
+        melden("Dieser Stand ist schon festgehalten: " + fassungTitel$(fsListe[da], heute$()))
+    ELSE
+        melden("Fassung festgehalten " + uhrzeit$())
+    END IF
+END SUB
+
+SUB fsNennenSetzen(auf AS BOOLEAN)
+    IF auf = fsNennt THEN RETURN
+    IF auf AND fsOffen = NIL THEN RETURN
+    fsNennt = auf
+    IF auf THEN GTK_SET_TEXT(fsNennFeld, fsOffen.name)
+    GTK_SET_PROPERTY(fsNennHuelle, "reveal-child", auf)
+    IF auf THEN GTK_SET_PROPERTY(fsNennFeld, "has-focus", TRUE)
+END SUB
+
+SUB fassungUmbenennen()
+    IF NOT fsNennt OR fsOffen = NIL THEN RETURN
+    TRY
+        fassungNennen(buch, fsOffen, GTK_GET_TEXT$(fsNennFeld))
+    CATCH e
+        GTK_MESSAGE$(fenster, "Benennen ging nicht:" + LF + e, "error")
+        RETURN
+    END TRY
+    fsNennenSetzen(FALSE)
+    fassungenZeigen()
+    arbeitsfeldFokus()
+END SUB
+
+SUB fassungLoeschen()
+    IF NOT vergleichAn() OR fsOffen = NIL THEN RETURN
+    DIM titel AS STRING = fassungTitel$(fsOffen, heute$())
+    TRY
+        fassungEntfernen(buch, fsListe, ARRAY_INDEXOF(fsListe, fsOffen))
+    CATCH e
+        GTK_MESSAGE$(fenster, "Die Fassung ließ sich nicht entfernen:" + LF + e, "error")
+        RETURN
+    END TRY
+    fsOffen = NIL
+    uebersichtSetzen(FALSE)
+    fassungenZeigen()
+    melden("„" + titel + "“ liegt im Papierkorb des Projekts")
+END SUB
+
+' --- Vergleichen ----------------------------------------------------------------------
+
+SUB fassungVergleichen(f AS Szenenfassung)
+    textHolen()
+    fsNennenSetzen(FALSE)
+    fsOffen = f
+    fsKennung = ""
+    fsStelle = 0
+    uebersichtSetzen(TRUE, "fassung")
+    fassungStand()
+END SUB
+
+SUB fassungFaerben()
+    DIM t AS STRING = thema
+    tagsFaerben(fsBlatt)
+    GTK_SET_PROPERTY(fsBlatt, "wrap-mode", IIF(umbruch, "word-char", "none"))
+    ' nach den anderen angelegt, gelten diese obenauf
+    GTK_TEXT_TAG_SET(fsBlatt, "weg", "background", farbe$(t, "v_weg"))
+    GTK_TEXT_TAG_SET(fsBlatt, "weg", "foreground", farbe$(t, "v_wegtext"))
+    GTK_TEXT_TAG_SET(fsBlatt, "weg", "strikethrough", TRUE)
+    GTK_TEXT_TAG_SET(fsBlatt, "neu", "background", farbe$(t, "v_neu"))
+    GTK_TEXT_TAG_SET(fsBlatt, "weghier", "background", farbe$(t, "v_weghier"))
+    GTK_TEXT_TAG_SET(fsBlatt, "neuhier", "background", farbe$(t, "v_neuhier"))
+END SUB
+
+' Zeigt die Fassung; rechnet nur neu, wenn sie oder das Blatt sich geaendert hat
+SUB vergleichZeigen()
+    IF NOT vergleichAn() OR fsOffen = NIL THEN RETURN
+    DIM kennung AS STRING = fsOffen.datei + LF + STR$(fsGanz) + LF + letzterText
+    IF kennung = fsKennung THEN RETURN
+    fsKennung = kennung
+    fsStellen = []
+    fsSchau = NEW Schaublatt()
+    fsSchau.text = fsOffen.text
+    IF NOT fsGanz THEN
+        fsStellen = textVergleich(fsOffen.text, letzterText)
+        fsSchau = schaublatt(fsStellen, fsOffen.text, letzterText)
+    END IF
+    GTK_SET_TEXT(fsBlatt, fsSchau.text)
+    DIM b AS Bereich
+    FOR EACH b IN auszeichnungen(fsSchau.text)
+        GTK_TEXT_TAG_APPLY(fsBlatt, b.tag, b.von, b.bis)
+    NEXT
+    DIM s AS Schaustelle
+    FOR EACH s IN fsSchau.stellen
+        IF s.mitte > s.von THEN GTK_TEXT_TAG_APPLY(fsBlatt, "weg", s.von, s.mitte)
+        IF s.bis > s.mitte THEN GTK_TEXT_TAG_APPLY(fsBlatt, "neu", s.mitte, s.bis)
+    NEXT
+    GTK_SET_CHECKED(kFsVergleich, NOT fsGanz)
+    GTK_SET_CHECKED(kFsGanz, fsGanz)
+    GTK_SET_PROPERTY(fsStellenWahl, "sensitive", LEN(fsStellen) > 0)
+    GTK_SET_PROPERTY(kFsAlles, "sensitive", fsOffen.text <> letzterText)
+    fsStelle = CLAMP(fsStelle, 0, MAX(LEN(fsStellen) - 1, 0))
+    stelleZeigen(TRUE)
+END SUB
+
+' Hebt die gewaehlte Stelle hervor
+SUB stelleZeigen(rollen AS BOOLEAN)
+    GTK_TEXT_TAG_REMOVE(fsBlatt, "weghier")
+    GTK_TEXT_TAG_REMOVE(fsBlatt, "neuhier")
+    IF fsGanz THEN
+        GTK_SET_TEXT(fsSumme, woerterText$(fsOffen.anzahl) + " · " + fassungWann$(fsOffen.wann, heute$()))
+        RETURN
+    END IF
+    DIM zeile AS STRING = vergleichZeile$(fsStellen, fsOffen.text, letzterText)
+    GTK_SET_TEXT(fsSumme, IIF(LEN(fsStellen) > 1, STR$(fsStelle + 1) + " von ", "") + zeile)
+    IF LEN(fsStellen) = 0 THEN RETURN
+    DIM s AS Schaustelle = fsSchau.stellen[fsStelle]
+    IF s.mitte > s.von THEN GTK_TEXT_TAG_APPLY(fsBlatt, "weghier", s.von, s.mitte)
+    IF s.bis > s.mitte THEN GTK_TEXT_TAG_APPLY(fsBlatt, "neuhier", s.mitte, s.bis)
+    IF rollen THEN
+        GTK_TEXT_SET_CURSOR(fsBlatt, s.von)
+        GTK_TEXT_SCROLL_TO(fsBlatt, s.von, 0.35)
+    END IF
+END SUB
+
+SUB stelleWeiter(vorwaerts AS BOOLEAN)
+    DIM n AS INTEGER = LEN(fsStellen)
+    IF n = 0 THEN RETURN
+    fsStelle = (fsStelle + IIF(vorwaerts, 1, n - 1)) MOD n
+    stelleZeigen(TRUE)
+END SUB
+
+' --- Zurueckholen ---------------------------------------------------------------------
+
+' Aendert das Blatt in einem Schritt. Was man schon einmal geschrieben hat,
+' zaehlt nicht noch einmal fuer das Ziel des Tages, und sein Rueckgaengig auch
+' nicht (geholtPruefen).
+SUB blattUmschreiben(von AS INTEGER, bis AS INTEGER, durch AS STRING)
+    DIM vor AS STRING = letzterText
+    GTK_TEXT_REPLACE(blatt, von, bis, durch)
+    ARRAY_PUSH(fsGeholt, [vor, GTK_GET_TEXT$(blatt)])
+    geholtPruefen()
+    textHolen()
+    rechtTippt = -1                      ' zurueckgeholt, nicht getippt
+    IF autoSichern THEN speichernNach(pfad, TRUE)
+    auszeichnen()
+END SUB
+
+' Fuehrte der letzte Schritt ueber ein Zurueckholen, in die eine oder andere
+' Richtung? Dann zaehlen seine Woerter nicht.
+SUB geholtPruefen()
+    DIM jetzt AS STRING = GTK_GET_TEXT$(blatt)
+    DIM g AS ARRAY OF STRING
+    FOR EACH g IN fsGeholt
+        IF (g[0] = letzterText AND g[1] = jetzt) OR (g[1] = letzterText AND g[0] = jetzt) THEN
+            woerterJetzt = woerter(jetzt)
+            RETURN
+        END IF
+    NEXT
+END SUB
+
+SUB stelleHolen()
+    IF NOT vergleichAn() OR fsStelle < 0 OR fsStelle >= LEN(fsStellen) THEN RETURN
+    DIM a AS Aenderung = fsStellen[fsStelle]
+    blattUmschreiben(a.neuVon, a.neuBis, altesStueck$(a, fsOffen.text))
+    melden("Stelle zurückgeholt – rückgängig mit Strg+Z")
+END SUB
+
+SUB fassungHolen()
+    IF NOT vergleichAn() OR fsOffen = NIL THEN RETURN
+    textHolen()
+    DIM f AS Szenenfassung = fsOffen
+    IF f.text = letzterText THEN RETURN
+    ' was jetzt dasteht, darf dabei nicht verloren gehen
+    DIM neu AS BOOLEAN = letzterText <> "" AND fassungMit(fsListe, letzterText) < 0
+    IF neu THEN
+        IF NOT fassungAblegen(VOR_DEM_HOLEN) THEN RETURN
+    END IF
+    uebersichtSetzen(FALSE)
+    blattUmschreiben(0, LEN(letzterText), f.text)
+    GTK_TEXT_SET_CURSOR(blatt, 0)
+    fassungenZeigen()
+    melden("Zurückgeholt: " + fassungTitel$(f, heute$()) + IIF(neu, " – der Text davor ist festgehalten", ""))
+END SUB
+
+FUNCTION fassungBefehl(tag AS STRING) AS BOOLEAN
+    SELECT CASE tag
+        CASE "fs_menue"
+            rechtsSetzen("fassungen", GTK_GET_CHECKED(pFassungen))
+        CASE "fs_auf"
+            rechtsSetzen("fassungen", TRUE)
+        CASE "fs_zu"
+            rechtsSetzen("fassungen", FALSE)
+        CASE "fs_gleich"
+            fassungFest("")
+        CASE "fs_fest"
+            fassungFest(GTK_GET_TEXT$(fsName))
+        CASE "fs_wahl"
+            DIM i AS INTEGER = GTK_GET_SELECTED(fsLeiste)
+            IF i = 0 THEN
+                uebersichtSetzen(FALSE)
+            ELSEIF i > 0 AND i <= LEN(fsListe) THEN
+                fassungVergleichen(fsListe[i - 1])
+            END IF
+        CASE "fs_vergleich", "fs_ganz"
+            ' melden sich auch, wenn sie nur nachgefuehrt wurden: dann stimmt es schon
+            fsGanz = IIF(tag = "fs_ganz", GTK_GET_CHECKED(kFsGanz), NOT GTK_GET_CHECKED(kFsVergleich))
+            GTK_SET_CHECKED(kFsVergleich, NOT fsGanz)
+            GTK_SET_CHECKED(kFsGanz, fsGanz)
+            vergleichZeigen()
+        CASE "fs_marke"
+            DIM s AS INTEGER = stelleAn(fsSchau, GTK_TEXT_GET_CURSOR(fsBlatt))
+            IF vergleichAn() AND s >= 0 AND s <> fsStelle THEN
+                fsStelle = s
+                stelleZeigen(FALSE)
+            END IF
+        CASE "fs_stelle"
+            stelleHolen()
+        CASE "fs_alles"
+            fassungHolen()
+        CASE "fs_nennen"
+            fsNennenSetzen(NOT fsNennt)
+        CASE "fs_genannt"
+            fassungUmbenennen()
+        CASE "fs_weg"
+            fassungLoeschen()
+        CASE "weiter", "zurueck"
+            IF NOT vergleichAn() THEN RETURN FALSE
+            stelleWeiter(tag = "weiter")
+        CASE "esc"
+            IF NOT fsNennt THEN RETURN FALSE
+            fsNennenSetzen(FALSE)
+            arbeitsfeldFokus()
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    RETURN TRUE
+END FUNCTION

@@ -1,0 +1,326 @@
+' Rauchzeichen -- zwei Texte vergleichen: was ist weg, was ist neu?
+'
+' Verglichen werden Woerter, nicht Zeilen: in Prosa ist ein Absatz eine Zeile,
+' und in einem langen Absatz soll man sehen, welches Wort anders ist.
+' Halt geben zuerst gleich gebliebene Absaetze, dann Woerter, die in beiden
+' Texten genau einmal vorkommen -- so findet sich auch, was verschoben
+' zwischen Neuem steht, ohne alles mit allem zu vergleichen.
+' Ohne Oberflaeche; braucht regex und kern/text.dh.
+
+' Eine Stelle, an der sich die Texte unterscheiden: alt[altVon, altBis) ist neu[neuVon, neuBis)
+CLASS Aenderung
+    DIM altVon AS INTEGER
+    DIM altBis AS INTEGER
+    DIM neuVon AS INTEGER
+    DIM neuBis AS INTEGER
+    SUB Init(a AS INTEGER, b AS INTEGER, c AS INTEGER, d AS INTEGER)
+        altVon = a
+        altBis = b
+        neuVon = c
+        neuBis = d
+    END SUB
+END CLASS
+
+CONST TEXTSTUECKE = "[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*|\n|[^\S\n]+|[^\p{L}\p{N}\s]"
+CONST KLEIN_GENUG = 60000       ' bis zu so vielen Paaren wird jedes geprueft
+
+FUNCTION istWort(t AS STRING) AS BOOLEAN
+    RETURN REGEX_TEST(t, "[\p{L}\p{N}]")
+END FUNCTION
+
+' Wo die Stuecke anfangen, dahinter noch das Ende
+FUNCTION anfaenge(teile AS ARRAY OF STRING) AS ARRAY OF INTEGER
+    DIM aus AS ARRAY OF INTEGER = [0]
+    DIM s AS STRING
+    DIM p AS INTEGER = 0
+    FOR EACH s IN teile
+        p = p + LEN(s)
+        ARRAY_PUSH(aus, p)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Was in a[av, ab) und b[bv, bb) je genau einmal vorkommt, in derselben
+' Reihenfolge: die laengste Folge davon, als Paare hintereinander
+FUNCTION ankerpaare(a AS ARRAY OF STRING, av AS INTEGER, ab AS INTEGER, b AS ARRAY OF STRING, bv AS INTEGER, bb AS INTEGER) AS ARRAY OF INTEGER
+    DIM wo AS MAP OF INTEGER            ' -1 = mehrmals
+    DIM woB AS MAP OF INTEGER
+    DIM i AS INTEGER
+    FOR i = av TO ab - 1
+        wo[a[i]] = IIF(MAP_HAS(wo, a[i]), -1, i)
+    NEXT
+    FOR i = bv TO bb - 1
+        IF MAP_HAS(wo, b[i]) THEN woB[b[i]] = IIF(MAP_HAS(woB, b[i]), -1, i)
+    NEXT
+    ' die laengste aufsteigende Folge: je Laenge das Paar mit dem kleinsten Ende
+    DIM paarA AS ARRAY OF INTEGER
+    DIM paarB AS ARRAY OF INTEGER
+    DIM vor AS ARRAY OF INTEGER
+    DIM enden AS ARRAY OF INTEGER
+    FOR i = av TO ab - 1
+        IF wo[a[i]] = i AND MAP_HAS(woB, a[i]) AND istWort(a[i]) THEN
+            DIM j AS INTEGER = woB[a[i]]
+            IF j >= 0 THEN
+                DIM u AS INTEGER = 0
+                DIM o AS INTEGER = LEN(enden)
+                WHILE u < o
+                    DIM m AS INTEGER = (u + o) \ 2
+                    IF paarB[enden[m]] < j THEN
+                        u = m + 1
+                    ELSE
+                        o = m
+                    END IF
+                WEND
+                ARRAY_PUSH(paarA, i)
+                ARRAY_PUSH(paarB, j)
+                ARRAY_PUSH(vor, IIF(u = 0, -1, 0))
+                IF u > 0 THEN vor[LEN(vor) - 1] = enden[u - 1]
+                IF u = LEN(enden) THEN
+                    ARRAY_PUSH(enden, LEN(vor) - 1)
+                ELSE
+                    enden[u] = LEN(vor) - 1
+                END IF
+            END IF
+        END IF
+    NEXT
+    DIM aus AS ARRAY OF INTEGER
+    IF LEN(enden) = 0 THEN RETURN aus
+    DIM k AS INTEGER = enden[LEN(enden) - 1]
+    WHILE k >= 0
+        ARRAY_INSERT(aus, 0, paarB[k])
+        ARRAY_INSERT(aus, 0, paarA[k])
+        k = vor[k]
+    WEND
+    RETURN aus
+END FUNCTION
+
+' Traegt in `zu` ein, welches Stueck von b zu welchem von a gehoert
+SUB abgleichen(a AS ARRAY OF STRING, av AS INTEGER, ab AS INTEGER, b AS ARRAY OF STRING, bv AS INTEGER, bb AS INTEGER, zu AS ARRAY OF INTEGER, genau AS BOOLEAN)
+    WHILE av < ab AND bv < bb
+        IF a[av] <> b[bv] THEN EXIT WHILE
+        zu[av] = bv
+        av = av + 1
+        bv = bv + 1
+    WEND
+    WHILE av < ab AND bv < bb
+        IF a[ab - 1] <> b[bb - 1] THEN EXIT WHILE
+        ab = ab - 1
+        bb = bb - 1
+        zu[ab] = bb
+    WEND
+    IF av = ab OR bv = bb THEN RETURN
+    DIM anker AS ARRAY OF INTEGER = ankerpaare(a, av, ab, b, bv, bb)
+    DIM i AS INTEGER
+    IF LEN(anker) = 0 THEN
+        IF genau AND (ab - av) * (bb - bv) <= KLEIN_GENUG THEN gemeinsamesFinden(a, av, ab, b, bv, bb, zu)
+        RETURN
+    END IF
+    FOR i = 0 TO LEN(anker) - 1 STEP 2
+        zu[anker[i]] = anker[i + 1]
+        abgleichen(a, av, anker[i], b, bv, anker[i + 1], zu, genau)
+        av = anker[i] + 1
+        bv = anker[i + 1] + 1
+    NEXT
+    abgleichen(a, av, ab, b, bv, bb, zu, genau)
+END SUB
+
+' Die laengste gemeinsame Folge, jedes mit jedem verglichen
+SUB gemeinsamesFinden(a AS ARRAY OF STRING, av AS INTEGER, ab AS INTEGER, b AS ARRAY OF STRING, bv AS INTEGER, bb AS INTEGER, zu AS ARRAY OF INTEGER)
+    DIM breit AS INTEGER = bb - bv + 1
+    DIM laenge AS ARRAY OF INTEGER = lauter((ab - av + 1) * breit, 0)
+    DIM i AS INTEGER
+    DIM j AS INTEGER
+    FOR i = ab - av - 1 TO 0 STEP -1
+        FOR j = bb - bv - 1 TO 0 STEP -1
+            IF a[av + i] = b[bv + j] THEN
+                laenge[i * breit + j] = laenge[(i + 1) * breit + j + 1] + 1
+            ELSE
+                laenge[i * breit + j] = MAX(laenge[(i + 1) * breit + j], laenge[i * breit + j + 1])
+            END IF
+        NEXT
+    NEXT
+    i = 0
+    j = 0
+    WHILE i < ab - av AND j < bb - bv
+        IF a[av + i] = b[bv + j] THEN
+            zu[av + i] = bv + j
+            i = i + 1
+            j = j + 1
+        ELSEIF laenge[(i + 1) * breit + j] >= laenge[i * breit + j + 1] THEN
+            i = i + 1
+        ELSE
+            j = j + 1
+        END IF
+    WEND
+END SUB
+
+FUNCTION lauter(n AS INTEGER, wert AS INTEGER) AS ARRAY OF INTEGER
+    DIM aus[n] AS INTEGER
+    ARRAY_FILL(aus, wert)
+    RETURN aus
+END FUNCTION
+
+' Die Stuecke einer Zeile, und wo in der Liste aller jede Zeile anfaengt
+FUNCTION zeilenStarts(teile AS ARRAY OF STRING) AS ARRAY OF INTEGER
+    DIM aus AS ARRAY OF INTEGER = [0]
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(teile) - 1
+        IF teile[i] = LF THEN ARRAY_PUSH(aus, i + 1)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION textVergleich(alt AS STRING, neu AS STRING) AS ARRAY OF Aenderung
+    DIM aus AS ARRAY OF Aenderung
+    IF alt = neu THEN RETURN aus
+    DIM a AS ARRAY OF STRING = REGEX_FIND_ALL(alt, TEXTSTUECKE)
+    DIM b AS ARRAY OF STRING = REGEX_FIND_ALL(neu, TEXTSTUECKE)
+    DIM zu AS ARRAY OF INTEGER = lauter(LEN(a), -1)
+    ' erst ganze Absaetze, dann die Woerter dazwischen
+    DIM za AS ARRAY OF STRING = SPLIT$(alt, LF)
+    DIM zb AS ARRAY OF STRING = SPLIT$(neu, LF)
+    DIM sa AS ARRAY OF INTEGER = zeilenStarts(a)
+    DIM sb AS ARRAY OF INTEGER = zeilenStarts(b)
+    DIM zeileZu AS ARRAY OF INTEGER = lauter(LEN(za), -1)
+    abgleichen(za, 0, LEN(za), zb, 0, LEN(zb), zeileZu, FALSE)
+    DIM i AS INTEGER
+    DIM j AS INTEGER
+    DIM av AS INTEGER = 0
+    DIM bv AS INTEGER = 0
+    FOR i = 0 TO LEN(za) - 1
+        IF zeileZu[i] >= 0 THEN
+            DIM az AS INTEGER = sa[i]
+            DIM bz AS INTEGER = sb[zeileZu[i]]
+            abgleichen(a, av, az, b, bv, bz, zu, TRUE)
+            DIM ende AS INTEGER = LEN(a)
+            IF i < LEN(za) - 1 THEN ende = sa[i + 1] - 1     ' ohne das Zeilenende
+            FOR j = 0 TO ende - az - 1
+                zu[az + j] = bz + j
+            NEXT
+            av = ende
+            bv = bz + ende - az
+        END IF
+    NEXT
+    abgleichen(a, av, LEN(a), b, bv, LEN(b), zu, TRUE)
+    ' was dazwischen uebrig bleibt, sind die Stellen
+    DIM pa AS ARRAY OF INTEGER = anfaenge(a)
+    DIM pb AS ARRAY OF INTEGER = anfaenge(b)
+    i = 0
+    j = 0
+    WHILE i < LEN(a) OR j < LEN(b)
+        DIM treffer AS BOOLEAN = FALSE
+        IF i < LEN(a) THEN treffer = (zu[i] = j)
+        IF treffer THEN
+            i = i + 1
+            j = j + 1
+        ELSE
+            DIM vi AS INTEGER = i
+            DIM vj AS INTEGER = j
+            WHILE i < LEN(a)
+                IF zu[i] >= 0 THEN EXIT WHILE
+                i = i + 1
+            WEND
+            j = LEN(b)
+            IF i < LEN(a) THEN j = zu[i]
+            stelleDazu(aus, NEW Aenderung(pa[vi], pa[i], pb[vj], pb[j]), alt, neu)
+        END IF
+    WEND
+    RETURN aus
+END FUNCTION
+
+' Haengt eine Stelle an. Steht zwischen ihr und der vorigen kaum etwas Gleiches,
+' sind beide eine: sonst laese sich ein umgeschriebener Satz wie Konfetti.
+SUB stelleDazu(liste AS ARRAY OF Aenderung, s AS Aenderung, alt AS STRING, neu AS STRING)
+    IF LEN(liste) > 0 THEN
+        DIM v AS Aenderung = liste[LEN(liste) - 1]
+        DIM gleich AS STRING = MID$(alt, v.altBis, s.altVon - v.altBis)
+        IF INSTR(gleich, LF) < 0 AND woerter(gleich) * 4 < geaenderteWoerter(v, alt, neu) + geaenderteWoerter(s, alt, neu) THEN
+            IF woerter(gleich) <= 3 THEN
+                v.altBis = s.altBis
+                v.neuBis = s.neuBis
+                RETURN
+            END IF
+        END IF
+    END IF
+    ARRAY_PUSH(liste, s)
+END SUB
+
+FUNCTION altesStueck$(s AS Aenderung, alt AS STRING) AS STRING
+    RETURN MID$(alt, s.altVon, s.altBis - s.altVon)
+END FUNCTION
+
+FUNCTION neuesStueck$(s AS Aenderung, neu AS STRING) AS STRING
+    RETURN MID$(neu, s.neuVon, s.neuBis - s.neuVon)
+END FUNCTION
+
+FUNCTION geaenderteWoerter(s AS Aenderung, alt AS STRING, neu AS STRING) AS INTEGER
+    RETURN woerter(altesStueck$(s, alt)) + woerter(neuesStueck$(s, neu))
+END FUNCTION
+
+' "3 Stellen · 12 Wörter neu, 4 weg"
+FUNCTION vergleichZeile$(liste AS ARRAY OF Aenderung, alt AS STRING, neu AS STRING) AS STRING
+    IF LEN(liste) = 0 THEN RETURN "Kein Unterschied"
+    DIM weg AS INTEGER = 0
+    DIM dazu AS INTEGER = 0
+    DIM s AS Aenderung
+    FOR EACH s IN liste
+        weg = weg + woerter(altesStueck$(s, alt))
+        dazu = dazu + woerter(neuesStueck$(s, neu))
+    NEXT
+    DIM aus AS STRING = tausender$(LEN(liste)) + IIF(LEN(liste) = 1, " Stelle", " Stellen")
+    IF dazu > 0 THEN aus = aus + " · " + tausender$(dazu) + IIF(dazu = 1, " Wort neu", " Wörter neu")
+    IF weg > 0 THEN aus = aus + IIF(dazu > 0, ", ", " · ") + tausender$(weg) + IIF(dazu > 0, "", IIF(weg = 1, " Wort", " Wörter")) + " weg"
+    RETURN aus
+END FUNCTION
+
+' --- Beides auf einem Blatt -----------------------------------------------------------
+
+' Eine Stelle auf dem gemeinsamen Blatt: [von, mitte) ist weg, [mitte, bis) neu
+CLASS Schaustelle
+    DIM von AS INTEGER
+    DIM mitte AS INTEGER
+    DIM bis AS INTEGER
+END CLASS
+
+CLASS Schaublatt
+    DIM text AS STRING
+    DIM stellen AS ARRAY OF Schaustelle
+END CLASS
+
+' Aus lauter Zeilenenden ist nichts zu sehen: dafuer steht ein ¶
+FUNCTION sichtbar$(t AS STRING, umbruch AS BOOLEAN) AS STRING
+    IF t = "" OR TRIM$(REPLACE$(t, LF, "")) <> "" OR INSTR(t, LF) < 0 THEN RETURN t
+    RETURN REPLACE$(t, LF, "¶" + IIF(umbruch, LF, ""))
+END FUNCTION
+
+FUNCTION schaublatt(liste AS ARRAY OF Aenderung, alt AS STRING, neu AS STRING) AS Schaublatt
+    DIM b AS Schaublatt = NEW Schaublatt()
+    DIM teile AS ARRAY OF STRING
+    DIM p AS INTEGER = 0
+    DIM n AS INTEGER = 0
+    DIM a AS Aenderung
+    FOR EACH a IN liste
+        DIM gleich AS STRING = MID$(neu, p, a.neuVon - p)
+        DIM weg AS STRING = sichtbar$(altesStueck$(a, alt), FALSE)
+        DIM dazu AS STRING = sichtbar$(neuesStueck$(a, neu), TRUE)
+        DIM s AS Schaustelle = NEW Schaustelle()
+        s.von = n + LEN(gleich)
+        s.mitte = s.von + LEN(weg)
+        s.bis = s.mitte + LEN(dazu)
+        ARRAY_PUSH(b.stellen, s)
+        ARRAY_PUSH(teile, gleich + weg + dazu)
+        n = s.bis
+        p = a.neuBis
+    NEXT
+    b.text = JOIN$(teile, "") + MID$(neu, p)
+    RETURN b
+END FUNCTION
+
+' Die Stelle an dieser Position des Schaublatts, -1 = keine
+FUNCTION stelleAn(b AS Schaublatt, pos AS INTEGER) AS INTEGER
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(b.stellen) - 1
+        IF pos >= b.stellen[i].von AND pos <= b.stellen[i].bis THEN RETURN i
+    NEXT
+    RETURN -1
+END FUNCTION

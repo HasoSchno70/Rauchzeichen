@@ -25,7 +25,31 @@ ihren Farben, ebenso der Stand jeder Szene.
 hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text.
 
-## Stand: Stufe 12 – Handlungsstränge und Zeitstrahl
+## Stand: Stufe 13 – Fassungen einer Szene
+
+![Eine Fassung im Vergleich](screenshot-fassungen.png)
+
+**Fassungen** (`Umschalt+F7` oder der Knopf in den Angaben zur Szene, nur in
+einem Projekt). Vor dem Umschreiben hält man fest, wie die Szene jetzt ist,
+und schreibt dann frei drauflos: zurück geht es immer.
+
+- **Festhalten:** `Strg+F7` oder der Knopf rechts, mit einem Namen („Erster
+  Entwurf“) oder ohne, dann heißt die Fassung nach ihrem Zeitpunkt. Derselbe
+  Stand liegt nie zweimal da.
+- **Vergleichen:** ein Klick auf eine Fassung legt sie über den Text. Rot
+  durchgestrichen ist, was seither weg ist, grün, was neu ist, Wort für Wort,
+  auch mitten im Absatz. `F3` und `Umschalt+F3` gehen von Stelle zu Stelle.
+  *Fassung* zeigt nur den Text von damals.
+- **Zurückholen:** eine einzelne Stelle oder alles. Vor dem Ganzen wird
+  festgehalten, was gerade auf dem Blatt steht, und beides lässt sich mit
+  `Strg+Z` zurücknehmen. Für das Schreibziel zählt es nicht noch einmal.
+- `Esc` oder *Auf dem Blatt* führt zurück zum Schreiben. Wird die Szene
+  umbenannt, ziehen ihre Fassungen mit; was man entfernt, liegt im Papierkorb
+  des Projekts.
+
+Festgehalten wird der Text, nicht Stand, Zusammenfassung und Notiz.
+
+Aus Stufe 12 – Handlungsstränge und Zeitstrahl:
 
 ![Der Zeitstrahl](screenshot-zeitstrahl.png)
 
@@ -272,6 +296,7 @@ Das Rauchzeichen/
   projekt.rauch       Titel, Autor und Sprache, dann die Gliederung samt
                       Stand, Zeit, Strängen, Zusammenfassung und Notiz
   szenen/*.md         je Szene eine Datei
+  fassungen/…/*.md    je Szene ein Ordner, je Fassung eine Datei
   karten/*.md         je Figur, Ort und Ding eine Datei
   recherche/*.md      je Eintrag der Recherche eine Datei
   recherche/dateien/  die Bilder und Dokumente dazu
@@ -397,6 +422,8 @@ je Szene und das Schreibziel, `stil.dhtest` die Stilprüfung,
 `pinnwand.dhtest` wohin eine Karte kommt, die man auf etwas anderes zieht,
 `zeitangabe.dhtest` welche Zeitangaben verstanden werden und wie sie sich
 ordnen, `zeitstrahl.dhtest` Handlungsstränge, Reihen, Linien und das Ziehen,
+`fassungen.dhtest` das Festhalten, Benennen und Entfernen von Fassungen,
+`vergleich.dhtest` was zwischen zwei Texten weg und was neu ist,
 `rechtschreibung.dhtest` Wörterbücher und eigene Wörter, `ausgabe.dhtest`
 HTML, EPUB, Silbentrennung und den Satz der Seiten, `projektsuche.dhtest`
 Suchen, Ersetzen und Zurücknehmen über alle Szenen, `buchformate.dhtest`
@@ -404,12 +431,12 @@ Maße und Ränder der Seiten, `installer.dhtest` was der Installer von GTK
 mitnimmt, `farben.dhtest` ob jede Schrift auf ihrem Grund zu lesen ist (bei
 Tag und bei Nacht), die Farben der Kapitel und die Größe des Fensters,
 `recherche.dhtest` die Einträge der Recherche, ihre Verknüpfungen und was
-sich öffnen lässt – alle siebzehn ohne Oberfläche. `programm.dhtest` prüft das ganze Programm mit GTK:
+sich öffnen lässt – alle neunzehn ohne Oberfläche. `programm.dhtest` prüft das ganze Programm mit GTK:
 `--probe` bedient es selbst (tippen, sichern, formatieren, rückgängig,
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
 dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
-`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-recht` mit der Rechtschreibung, `--probe-ausgabe` mit dem Ausgeben, `--probe-suche` mit der Suche im
+`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-recht` mit der Rechtschreibung, `--probe-ausgabe` mit dem Ausgeben, `--probe-suche` mit der Suche im
 ganzen Projekt, `--probe-bereiche` mit der Leiste links, `--probe-recherche` mit der
 Recherche (geöffnet wird dabei nichts); `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
@@ -453,8 +480,8 @@ das Ziehen und Ablegen (`GTK_DRAG_SOURCE`, `GTK_DROP_TARGET`) und
 11. ~~Eigene Farbwelt, Bereichsleiste, großes Fenster~~
 12. ~~Recherche: Notizen, Zitate, Links, Bilder und Dokumente~~
 13. ~~Pinnwand: die Szenen als Karten zum Schieben~~
-14. ~~Handlungsstränge und Zeitstrahl~~ (dieser Stand)
-15. Fassungen einer Szene
+14. ~~Handlungsstränge und Zeitstrahl~~
+15. ~~Fassungen einer Szene~~ (dieser Stand)
 16. Startseite
 17. Englische Oberfläche
 

@@ -1,7 +1,7 @@
 ' Rauchzeichen -- die Uebersicht (F5): das ganze Buch als Tabelle, dort, wo
 ' sonst das Blatt liegt -- oder als Pinnwand (ansicht/pinnwand.dh) oder als
 ' Zeitstrahl (ansicht/zeitstrahl.dh), die mit ihr Zeilen, Filter und Summe
-' teilen. Die gewaehlte Zeile ist die offene Szene: ein Klick
+' teilen; oder statt ihrer eine Fassung der Szene (ansicht/fassungen.dh). Die gewaehlte Zeile ist die offene Szene: ein Klick
 ' waehlt sie (rechts stehen dann ihre Angaben), ein Doppelklick oder Enter
 ' geht zu ihrem Text, Esc ebenso.
 
@@ -32,6 +32,8 @@ SUB arbeitsfeldFokus()
         pinnFokus()
     ELSEIF ueberAls = "strang" THEN
         strangFokus()
+    ELSEIF ueberAls = "fassung" THEN
+        GTK_SET_PROPERTY(fsBlatt, "has-focus", TRUE)
     ELSEIF GTK_GET_SELECTED(ueberListe) >= 0 THEN
         GTK_SET_PROPERTY(ueberListe, "has-focus", TRUE)
     END IF
@@ -42,10 +44,12 @@ SUB uebersichtAnsicht()
     GTK_SET_PROPERTY(ueberFeld, "visible", ueberAn AND ueberAls = "tabelle")
     GTK_SET_PROPERTY(pinnFeld, "visible", ueberAn AND ueberAls = "pinn")
     GTK_SET_PROPERTY(strangFeld, "visible", ueberAn AND ueberAls = "strang")
+    GTK_SET_PROPERTY(fsRoll, "visible", vergleichAn())
+    GTK_SET_PROPERTY(fsBand, "visible", vergleichAn())
     GTK_SET_PROPERTY(strangWahl, "visible", ueberAls = "strang")
     strangWahlZeigen()
     GTK_SET_PROPERTY(formatleiste, "visible", NOT fokus AND NOT ueberAn)
-    GTK_SET_PROPERTY(ueberFilter, "visible", ueberAn)
+    GTK_SET_PROPERTY(ueberFilter, "visible", ueberAn AND NOT vergleichAn())
     GTK_REMOVE_CLASS(ueberFilter, "f_pinn")
     GTK_REMOVE_CLASS(ueberFilter, "f_strang")
     GTK_ADD_CLASS(ueberFilter, "f_" + ueberAls)
@@ -83,6 +87,8 @@ SUB leisteAnpassen()
     DIM frei AS INTEGER = mitteFrei()
     GTK_SET_PROPERTY(leisteGroesse, "visible", frei >= 560)
     GTK_SET_PROPERTY(leisteAbsatz, "visible", frei >= 430)
+    GTK_SET_PROPERTY(fsSumme, "visible", frei >= 640)
+    GTK_SET_PROPERTY(fsBandWahl, "visible", frei >= 560)
     GTK_SET_PROPERTY(ueberTitel, "visible", frei >= IIF(ueberAls = "strang", 720, 560))
 END SUB
 
@@ -97,6 +103,8 @@ SUB ueberSpalten()
         RETURN
     ELSEIF ueberAls = "strang" THEN
         strangBreiteAnpassen()
+        RETURN
+    ELSEIF ueberAls = "fassung" THEN
         RETURN
     END IF
     DIM weg AS INTEGER = IIF(frei >= 700, 0, IIF(frei >= 540, 1, 2))
@@ -137,6 +145,10 @@ END SUB
 ' Nach jeder Aenderung am Buch; baut nur neu, wenn sich die Zeilen aendern
 SUB uebersichtZeigen()
     IF NOT ueberAn OR offenEintrag = NIL THEN RETURN
+    IF ueberAls = "fassung" THEN
+        vergleichZeigen()
+        RETURN
+    END IF
     ueberKartenZeigen()
     ueberZeilen = uebersicht(buch, karten, offenEintrag, letzterText, ueberStand, ueberKarte)
     GTK_SET_TEXT(ueberSumme, uebersichtSumme$(ueberZeilen))

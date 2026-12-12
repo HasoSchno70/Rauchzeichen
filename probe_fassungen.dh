@@ -1,0 +1,194 @@
+' Rauchzeichen -- die Probe fuer die Fassungen einer Szene (--probe-fassungen):
+' festhalten, vergleichen, durch die Stellen gehen, eine Stelle und alles
+' zurueckholen, benennen, umbenennen der Szene, entfernen, Szene wechseln.
+' Wie probe.dh ohne Dialoge, mit Protokoll.
+
+' Uhrzeiten von heute laufen weiter: im Protokoll stehen sie als h:mm
+FUNCTION ohneUhr$(t AS STRING) AS STRING
+    RETURN REGEX_REPLACE(REGEX_REPLACE(t, "eute, \d+:\d\d", "eute, h:mm"), "\d\d:\d\d$", "hh:mm")
+END FUNCTION
+
+SUB fsLesen(was AS STRING)
+    PRINT was; ": "; GTK_GET_TEXT$(fsTitel); " | "; GTK_GET_TEXT$(fsFest); " "; GTK_GET_PROPERTY_BOOL(fsFest, "sensitive"); " | Hinweis "; GTK_GET_PROPERTY_BOOL(fsLeer, "visible"); " | "; GTK_GET_TEXT$(szenenFassungen)
+    DIM t AS STRING
+    DIM i AS INTEGER = 0
+    FOR EACH t IN SPLIT$(fsListenKennung, LF)
+        PRINT IIF(GTK_GET_SELECTED(fsLeiste) = i, "  > ", "  - "); REPLACE$(ohneUhr$(t), CHR$(9), " | ")
+        i = i + 1
+    NEXT
+END SUB
+
+' Die Mitte: "[-weg|neu+]", um die gewaehlte Stelle "{...}"
+SUB fsMitte(was AS STRING)
+    PRINT was; ": "; GTK_GET_PROPERTY_BOOL(fsRoll, "visible"); " "; GTK_GET_PROPERTY_BOOL(roll, "visible"); " | "; ohneUhr$(GTK_GET_TEXT$(fsSumme)); " | "; GTK_GET_CHECKED(kFsVergleich); " "; GTK_GET_CHECKED(kFsGanz); " | "; GTK_GET_PROPERTY_BOOL(fsStellenWahl, "sensitive"); " "; GTK_GET_PROPERTY_BOOL(kFsAlles, "sensitive")
+    DIM t AS STRING = GTK_GET_TEXT$(fsBlatt)
+    DIM aus AS STRING = ""
+    DIM vorher AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(t)
+        DIM art AS STRING = ""
+        IF i < LEN(t) THEN
+            IF GTK_TEXT_HAS_TAG(fsBlatt, "weg", i) THEN art = "-"
+            IF GTK_TEXT_HAS_TAG(fsBlatt, "neu", i) THEN art = "+"
+            IF GTK_TEXT_HAS_TAG(fsBlatt, "weghier", i) OR GTK_TEXT_HAS_TAG(fsBlatt, "neuhier", i) THEN art = art + "!"
+        END IF
+        IF art <> vorher THEN
+            IF vorher <> "" THEN aus = aus + "]"
+            IF art <> "" THEN aus = aus + "[" + art
+            vorher = art
+        END IF
+        aus = aus + MID$(t, i, 1)
+    NEXT
+    PRINT "    "; REPLACE$(aus, LF, "/")
+END SUB
+
+SUB fsPlatte()
+    DIM f AS Szenenfassung
+    DIM o AS STRING = buch.ordner + "/" + FASSUNGS_ORDNER
+    DIM aus AS STRING = ""
+    DIM n AS STRING
+    IF DIR_EXISTS(o) THEN
+        FOR EACH n IN DIR_LIST(o)
+            aus = aus + n + " " + STR$(LEN(DIR_LIST(o + "/" + n))) + "; "
+        NEXT
+    ELSE
+        aus = "kein Ordner"
+    END IF
+    PRINT "  Platte: "; aus; " Szene: "; REPLACE$(READALL(szenenPfad$(buch, offenEintrag)), LF, "/")
+END SUB
+
+SUB fsWaehlen(zeile AS INTEGER)
+    GTK_SET_SELECTED(fsLeiste, zeile)
+    beiSignal("fs_wahl", "row-activated")
+END SUB
+
+SUB fsMeldung(was AS STRING)
+    PRINT was; ": "; ohneUhr$(GTK_GET_TEXT$(statusLinks))
+END SUB
+
+SUB probeFassungSchritt()
+    schritt = schritt + 1
+    SELECT CASE schritt
+        CASE 1
+            beiSignal("fs_gleich", "activate")
+            GTK_SET_CHECKED(pFassungen, TRUE)
+            beiSignal("fs_menue", "toggled")
+            PRINT "Ohne Projekt: "; GTK_GET_PROPERTY_BOOL(fsFeld, "visible"); " ["; rechts; "] "; GTK_GET_PROPERTY_BOOL(pFassungen, "sensitive")
+            GTK_SET_TEXT(blatt, !"# Tal\n## Nebel\nRauk geht leise durch das Tal.\n\nDann ruft er.\n\n* * *\n\nAnna sieht Rauk.\n")
+            PRINT projektNeu(datenOrdner + "/Buch", TRUE)
+            beiSignal("fs_auf", "clicked")
+        CASE 2
+            PRINT "Auf: "; GTK_GET_PROPERTY_BOOL(fsFeld, "visible"); " "; GTK_GET_PROPERTY_BOOL(szenenFeld, "visible"); " "; GTK_GET_CHECKED(pFassungen)
+            fsLesen("Leer")
+            GTK_SET_TEXT(fsName, "Erster Entwurf")
+            beiSignal("fs_fest", "clicked")
+            fsMeldung("Meldung")
+            PRINT "Name leer: ["; GTK_GET_TEXT$(fsName); "]"
+            beiSignal("fs_gleich", "activate")
+            fsMeldung("Noch einmal")
+            fsLesen("Festgehalten")
+            GTK_SET_TEXT(blatt, !"Rauk schleicht leise durch das tiefe Tal.\n\nDann ruft er laut.")
+        CASE 3
+            fsLesen("Umgeschrieben")
+            PRINT "Heute: "; schreibtag.woerter
+            fsWaehlen(1)
+        CASE 4
+            PRINT "Baender: "; GTK_GET_PROPERTY_BOOL(fsBand, "visible"); " "; GTK_GET_PROPERTY_BOOL(ueberFilter, "visible"); " "; GTK_GET_PROPERTY_BOOL(formatleiste, "visible"); " Knoepfe "; GTK_GET_PROPERTY_BOOL(kFsNennen, "sensitive"); " "; GTK_GET_PROPERTY_BOOL(kFsWeg, "sensitive"); ", Raender gleich "; GTK_GET_PROPERTY_INT(fsBlatt, "left-margin") = GTK_GET_PROPERTY_INT(blatt, "left-margin"); ", aenderbar "; GTK_GET_PROPERTY_BOOL(fsBlatt, "editable")
+            fsLesen("Verglichen")
+            fsMitte("Mitte")
+            beiSignal("weiter", "activate")
+            fsMitte("Weiter")
+            beiSignal("zurueck", "activate")
+            beiSignal("zurueck", "activate")
+            fsMitte("Zurueck, herum")
+            ' ein Klick in eine Stelle waehlt sie, daneben nicht
+            GTK_TEXT_SET_CURSOR(fsBlatt, 7)
+            beiSignal("fs_marke", "notify::cursor-position")
+            PRINT "Klick: "; fsStelle
+            GTK_TEXT_SET_CURSOR(fsBlatt, 25)
+            beiSignal("fs_marke", "notify::cursor-position")
+            PRINT "Daneben: "; fsStelle
+            ' nur die Fassung
+            GTK_SET_CHECKED(kFsGanz, TRUE)
+        CASE 5
+            fsMitte("Nur sie")
+            beiSignal("fs_stelle", "clicked")
+            GTK_SET_CHECKED(kFsVergleich, TRUE)
+        CASE 6
+            fsMitte("Wieder Vergleich")
+            beiSignal("weiter", "activate")
+            beiSignal("fs_stelle", "clicked")
+            fsMeldung("Eine Stelle")
+            probeText("Blatt")
+        CASE 7
+            fsMitte("Danach")
+            PRINT "Heute: "; schreibtag.woerter
+            fsPlatte()
+            beiSignal("rueckgaengig", "activate")
+        CASE 8
+            probeText("Rueckgaengig")
+            PRINT "Heute: "; schreibtag.woerter
+            fsMitte("Vergleich folgt")
+            beiSignal("fs_alles", "clicked")
+            fsMeldung("Alles")
+            probeText("Blatt")
+            PRINT "Zu: "; ueberAn; " "; GTK_GET_PROPERTY_BOOL(roll, "visible"); ", heute "; schreibtag.woerter
+        CASE 9
+            fsLesen("Zurueckgeholt")
+            fsPlatte()
+            ' noch einmal hin und zurueck: beides liegt schon da
+            fsWaehlen(1)
+            beiSignal("fs_alles", "clicked")
+            fsMeldung("Wieder hin")
+            fsLesen("Nichts dazu")
+            beiSignal("rueckgaengig", "activate")
+            probeText("In einem Schritt")
+            ' benennen: Esc laesst es, Eingabe uebernimmt
+            fsWaehlen(1)
+            beiSignal("fs_nennen", "clicked")
+            PRINT "Benennen: "; GTK_GET_PROPERTY_BOOL(fsNennHuelle, "reveal-child"); " ["; GTK_GET_TEXT$(fsNennFeld); "]"
+            GTK_SET_TEXT(fsNennFeld, "Doch nicht")
+            beiSignal("esc", "activate")
+            PRINT "Esc: "; GTK_GET_PROPERTY_BOOL(fsNennHuelle, "reveal-child"); " "; fsOffen.name; " "; ueberAn
+            beiSignal("fs_nennen", "clicked")
+            GTK_SET_TEXT(fsNennFeld, "Schleichend")
+            beiSignal("fs_genannt", "activate")
+        CASE 10
+            fsLesen("Benannt")
+            ' die Szene heisst anders: Ordner und Vergleich ziehen mit
+            titelFeldAuf(offenEintrag)
+            GTK_SET_TEXT(titelFeld, "Im Nebel")
+            titelUebernehmen()
+        CASE 11
+            fsLesen("Szene umbenannt")
+            PRINT "Noch im Vergleich: "; ueberAn; " "; fsOffen.datei = fsListe[0].datei
+            fsPlatte()
+            beiSignal("esc", "activate")
+            PRINT "Esc: "; ueberAn; " "; GTK_GET_SELECTED(fsLeiste)
+            fsWaehlen(2)
+            beiSignal("fs_weg", "clicked")
+            fsMeldung("Entfernt")
+            fsLesen("Danach")
+            PRINT "Papierkorb: "; LEN(DIR_LIST(buch.ordner + "/papierkorb")); ", "; LEFT$(DIR_LIST(buch.ordner + "/papierkorb")[0], 10)
+            fsWaehlen(1)
+            ' eine andere Szene: der Vergleich endet, ihre Fassungen stehen da
+            szeneZeigen(buch.liste[2])
+        CASE 12
+            PRINT "Gewechselt: "; ueberAn
+            fsLesen("Andere Szene")
+            ' ueber eine andere Ansicht
+            beiSignal("fs_gleich", "activate")
+            fsWaehlen(1)
+            fsMitte("Gleich")
+            GTK_SET_CHECKED(kUeber, TRUE)
+        CASE 13
+            PRINT "Uebersicht: "; ueberAls; " "; GTK_GET_PROPERTY_BOOL(fsRoll, "visible"); " "; GTK_GET_PROPERTY_BOOL(fsBand, "visible"); " "; GTK_GET_SELECTED(fsLeiste)
+            beiSignal("fs_zu", "clicked")
+            PRINT "Feld zu: ["; rechts; "] "; GTK_GET_CHECKED(pFassungen)
+            projektSchliessen()
+            PRINT "Projekt zu: "; LEN(fsListe); " "; ueberAn
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(ruheMs + 2 * TAKT_MS, "probe")
+END SUB
