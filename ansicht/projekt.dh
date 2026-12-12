@@ -27,6 +27,7 @@ FUNCTION projektSichern() AS BOOLEAN
     infoHolen()                          ' was rechts zur Szene steht, gehoert dazu
     TRY
         projektSpeichern(buch)
+        rechercheMitziehen()             ' eine Szene kann anders heissen oder weg sein
         RETURN TRUE
     CATCH e
         GTK_MESSAGE$(fenster, "Die Gliederung ließ sich nicht speichern:" + CHR$(10) + e, "error")
@@ -165,6 +166,7 @@ END FUNCTION
 SUB projektUebernehmen(p AS Projekt, szene AS INTEGER)
     zielleisteSetzen(FALSE)
     karteZu()                            ' die Karte eines vorigen Projekts
+    rechercheSchliessen()
     infoSichern()
     infoEintrag = NIL
     ausgabeSichern()                     ' Titel und Autor des vorigen
@@ -175,6 +177,7 @@ SUB projektUebernehmen(p AS Projekt, szene AS INTEGER)
     buch = p
     projektOffen = TRUE
     kartenFuerProjekt()
+    rechercheFuerProjekt()
     einstSetzen("datei.zuletzt", projektDatei$(p))
     ansichtAnwenden()
     szeneZeigen(p.liste[szene])
@@ -209,6 +212,9 @@ SUB projektSchliessen()
     GTK_SET_SELECTED(ueberStandWahl, 0)
     titelFeldZu()
     karteZu()
+    rechercheSchliessen()
+    recherchen = []
+    rechercheZeilen = []
     infoSichern()
     infoEintrag = NIL
     ausgabeSichern()

@@ -1,0 +1,27 @@
+' Gemeinsames der Faelle in recherche.dhtest
+IMPORT "regex"
+IMPORT "../../../kern/text.dh"
+IMPORT "../../../kern/datei.dh"
+IMPORT "../../../kern/markdown.dh"
+IMPORT "../../../kern/projekt.dh"
+IMPORT "../../../kern/karten.dh"
+IMPORT "../../../kern/recherche.dh"
+FUNCTION buchMitSzenen(name AS STRING) AS Projekt
+    DIM p AS Projekt = projektAnlegen(name, "Ein Buch")
+    umbenennen(p, p.liste[1], "Der Nebel")
+    szeneEinfuegenBei(p, "Heimkehr", "Text.", 1)
+    RETURN p
+END FUNCTION
+SUB zeigOrdner(o AS STRING)
+    DIM n AS ARRAY OF STRING = DIR_LIST(o)
+    DIM aus AS ARRAY OF STRING
+    DIM s AS STRING
+    FOR EACH s IN n
+        ARRAY_PUSH(aus, BASENAME(s))
+    NEXT
+    SORT(aus)
+    PRINT JOIN$(aus, ", ")
+END SUB
+FUNCTION hat(p AS Projekt, d AS STRING) AS BOOLEAN
+    RETURN FILE_EXISTS(p.ordner + "/" + d)
+END FUNCTION

@@ -1,0 +1,211 @@
+' Rauchzeichen -- die Probe fuer die Recherche (--probe-recherche): sammeln
+' aus der Zwischenablage, schreiben, verknuepfen, umbenennen, auswaehlen, ins
+' Blatt setzen, entfernen, wieder oeffnen. Wie probe.dh ohne Dialoge, mit
+' einem Protokoll. Geoeffnet wird nichts: gezeigt wird nur, was es waere.
+
+DIM sammelOrdner AS STRING = datenOrdner + "/Nebel"
+
+FUNCTION kurzPfad$(p AS STRING) AS STRING
+    RETURN REPLACE$(REPLACE$(p, "\", "/"), REPLACE$(datenOrdner, "\", "/"), "…")
+END FUNCTION
+
+' Die Liste (> = gewaehlt), darunter der offene Eintrag
+SUB sammlungZeigen(was AS STRING)
+    DIM aus AS STRING = was + ":"
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(rechercheZeilen) - 1
+        aus = aus + IIF(i = 0, " ", " | ") + IIF(i = GTK_GET_SELECTED(rechercheLeiste), ">", "") + recherchen[rechercheZeilen[i]].titel
+    NEXT
+    PRINT aus
+    IF rechercheOffen = NIL THEN
+        PRINT "  keiner offen; leer "; GTK_GET_PROPERTY_BOOL(rechercheLeer, "visible"); ", Huelle "; GTK_GET_PROPERTY_BOOL(rechercheHuelle, "visible"); ", Korb "; GTK_GET_PROPERTY_BOOL(rechercheWeg, "sensitive")
+        RETURN
+    END IF
+    PRINT "  "; GTK_GET_TEXT$(rechercheArt); " ["; GTK_GET_TEXT$(rechercheTitel); "] ["; GTK_GET_TEXT$(rechercheQuelle); "] ["; GTK_GET_TEXT$(rechercheAdresse); "] ["; REPLACE$(GTK_GET_TEXT$(rechercheBlatt), LF, "/"); "]"
+    PRINT "  Adresse "; GTK_GET_PROPERTY_BOOL(rechercheAdresse, "visible"); ", Bild "; GTK_GET_PROPERTY_BOOL(rechercheBild, "visible"); ", Ins Blatt "; GTK_GET_PROPERTY_BOOL(rechercheInsBlatt, "visible"); ", Oeffnen "; GTK_GET_PROPERTY_BOOL(rechercheAuf, "visible"); " "; GTK_GET_PROPERTY_BOOL(rechercheAuf, "sensitive"); " ["; kurzPfad$(rechercheZiel$()); "]"
+END SUB
+
+SUB sammlungDatei(name AS STRING)
+    PRINT "  Datei: "; REPLACE$(READALL(sammelOrdner + "/recherche/" + name + ".md"), LF, "/")
+END SUB
+
+' Ein Bild ohne Vorlage: 40 x 20 Punkte als BMP
+SUB bildSchreiben(datei AS STRING)
+    DIM b AS BUFFER = BUFFER_NEW(54 + 120 * 20)
+    DIM i AS INTEGER
+    FOR i = 54 TO BUFFER_LEN(b) - 1
+        BUFFER_SET(b, i, 180)
+    NEXT
+    BUFFER_SET_U16(b, 0, &H4D42)
+    BUFFER_SET_U32(b, 2, BUFFER_LEN(b))
+    BUFFER_SET_U32(b, 10, 54)
+    BUFFER_SET_U32(b, 14, 40)
+    BUFFER_SET_U32(b, 18, 40)
+    BUFFER_SET_U32(b, 22, 20)
+    BUFFER_SET_U16(b, 26, 1)
+    BUFFER_SET_U16(b, 28, 24)
+    FILE_WRITE_BYTES(datei, b)
+END SUB
+
+SUB rechercheKlick(tag AS STRING, signal AS STRING = "clicked")
+    beiSignal("recherche_" + tag, signal)
+END SUB
+
+SUB probeRechercheSchritt()
+    schritt = schritt + 1
+    DIM warten AS INTEGER = ruheMs + 4 * TAKT_MS
+    SELECT CASE schritt
+        CASE 1
+            ' ohne Projekt gibt es keine Recherche
+            CLIPBOARD_SET("https://example.org/feuer/nasse-decken.html")
+            rechercheKlick("ablage", "activate")
+            rechercheKlick("notiz", "activate")
+            PRINT "Ohne Projekt: "; GTK_GET_PROPERTY_BOOL(rechercheFeld, "visible"); " "; LEN(recherchen)
+            GTK_SET_TEXT(blatt, !"# Ankunft\nElanda sah den Turm.\n\n* * *\n\nBerta sah niemanden.\n")
+        CASE 2
+            PRINT projektNeu(sammelOrdner, TRUE)
+            GTK_TEXT_SELECT(blatt, 0, 6)
+            beiSignal("karte_marke", "activate")         ' die Karte Elanda
+            GTK_SET_CHECKED(kRecherche, TRUE)
+            PRINT "Feld "; GTK_GET_PROPERTY_BOOL(rechercheFeld, "visible"); " Karten "; GTK_GET_PROPERTY_BOOL(kartenFeld, "visible")
+        CASE 3
+            PRINT "Feld "; GTK_GET_PROPERTY_BOOL(rechercheFeld, "visible"); " Karten "; GTK_GET_PROPERTY_BOOL(kartenFeld, "visible"); ", Menue "; GTK_GET_CHECKED(pRecherche)
+            sammlungZeigen("Leer")
+            ' eine Adresse wird ein Link, Text ein Zitat, eine Datei ein Dokument
+            rechercheKlick("ablage", "activate")
+            sammlungZeigen("Adresse")
+            CLIPBOARD_SET(!"Nasse Decken geben den dicksten Rauch.\n")
+            rechercheKlick("ablage", "activate")
+            GTK_SET_TEXT(rechercheQuelle, "  Grete  Holm ")
+            rechercheKlick("fertig", "activate")
+            sammlungZeigen("Text")
+            WRITEALL(datenOrdner + "/chronik_1742.pdf", "x")
+            rechercheDateien([datenOrdner + "/chronik_1742.pdf"])
+            sammlungZeigen("Datei")
+            ' ein Link, dem niemand einen Namen gab, heisst nach seiner Adresse
+            rechercheKlick("link", "activate")
+            sammlungZeigen("Neuer Link")
+            GTK_SET_TEXT(rechercheAdresse, "example.org/turm")
+            rechercheKlick("fertig", "activate")
+            sammlungZeigen("Mit Adresse")
+            GTK_SET_TEXT(rechercheAdresse, "file:///C:/Windows/notepad.exe")
+            rechercheKlick("fertig", "activate")
+            PRINT "  Fremde Adresse: "; GTK_GET_PROPERTY_BOOL(rechercheAuf, "sensitive"); " ["; rechercheZiel$(); "]"
+            rechercheWegwerfen()
+            sammlungZeigen("Entfernt")
+            ' ein Bild erscheint; eine Datei, die keines ist, nur als Eintrag
+            bildSchreiben(datenOrdner + "/berg.bmp")
+            rechercheDateien([datenOrdner + "/berg.bmp"])
+            sammlungZeigen("Bild")
+            PRINT "  hoch "; rechercheBildHoehe; " bei "; rechercheBreite(); ", Vorschau "; FILE_EXISTS(vorschauOrdner$() + "/recherche-1.png")
+            rechercheWegwerfen()
+            ' ein Bild aus der Zwischenablage, aber nicht neben Text
+            CLIPBOARD_SET_IMAGE(LOADIMAGE(datenOrdner + "/berg.bmp"))
+            CLIPBOARD_SET("Text und Bild zugleich")
+            rechercheKlick("ablage", "activate")
+            PRINT "Text und Bild: "; GTK_GET_TEXT$(rechercheArt)
+            rechercheWegwerfen()
+            CLIPBOARD_SET("")
+            rechercheKlick("ablage", "activate")
+            PRINT "Nur Bild: "; GTK_GET_TEXT$(rechercheArt); " "; LEFT$(rechercheOffen.titel, 9); " "; GTK_GET_PROPERTY_BOOL(rechercheBild, "visible"); " "; LEN(DIR_LIST(vorschauOrdner$()))
+            rechercheWegwerfen()
+            WRITEALL(datenOrdner + "/kaputt.jpg", "kein Bild")
+            rechercheDateien([datenOrdner + "/kaputt.jpg"])
+            PRINT "Kaputt: "; GTK_GET_PROPERTY_BOOL(rechercheBild, "visible"); " "; rechercheOffen.titel
+            rechercheWegwerfen()
+        CASE 4
+            ' getippt: nach der Schreibpause gesichert; das Zitat haengt an der Szene
+            GTK_SET_SELECTED(rechercheLeiste, 0)
+            rechercheKlick("wahl", "row-activated")
+            GTK_SET_TEXT(rechercheBlatt, "Holm beschreibt zwei Decken.")
+            PRINT "Getippt: "; rechercheOffen.titel
+        CASE 5
+            sammlungDatei(rechercheOffen.titel)
+            GTK_SET_SELECTED(rechercheMit, 1)
+            PRINT "Anbei: "; JOIN$(rechercheZiele, ", ")
+        CASE 6
+            ' die Wahl steht wieder auf der Aufforderung
+            PRINT "Wahl "; GTK_GET_SELECTED(rechercheMit)
+            sammlungDatei(rechercheOffen.titel)
+            GTK_SET_SELECTED(rechercheLeiste, 2)
+            rechercheKlick("wahl", "row-activated")
+            GTK_SET_SELECTED(rechercheMit, LEN(rechercheZiele) - 1)
+            PRINT "Bild: "; bildHoehe(1200, 800, 300); " "; bildHoehe(100, 900, 300); " "; bildHoehe(2000, 10, 300); " "; bildHoehe(0, 0, 300)
+        CASE 7
+            sammlungDatei(rechercheOffen.titel)
+            GTK_SET_SELECTED(rechercheFilter, 1)
+            rechercheKlick("suche", "changed")
+            sammlungZeigen("Zur Szene")
+            ' die andere Szene hat weder eine Verknuepfung noch Elanda
+            beiSignal("szene_vor", "activate")
+            sammlungZeigen("Andere Szene")
+            PRINT "  "; GTK_GET_TEXT$(rechercheLeer)
+            beiSignal("szene_zurueck", "activate")
+            GTK_SET_SELECTED(rechercheFilter, 0)
+            GTK_SET_TEXT(rechercheSuche, "grete rauch")
+            rechercheKlick("suche", "changed")
+            sammlungZeigen("Gesucht")
+            GTK_SET_TEXT(rechercheSuche, "")
+            rechercheKlick("suche", "changed")
+            ' Szene und Karte heissen anders: die Dateien ziehen nach
+            umbenennen(buch, offenEintrag, "Am Turm")
+            projektSichern()
+            sammlungDatei("chronik 1742")
+            karteZeigen(karten[0])
+            GTK_SET_TEXT(karteName, "Elanda Thorne")
+            beiSignal("karte_fertig", "activate")
+            DIM r AS Recherche
+            FOR EACH r IN recherchen
+                sammlungDatei(r.titel)
+            NEXT
+        CASE 8
+            ' im Feld der Szene steht, wie viel es gibt; der Knopf fuehrt hin
+            rechtsSetzen("szene", TRUE)
+            PRINT "Szene: "; GTK_GET_PROPERTY_BOOL(szenenRechercheHuelle, "visible"); " "; GTK_GET_TEXT$(szenenRecherche)
+            rechercheKlick("szene")
+            PRINT "Hin: "; rechts; " "; rechercheWas$()
+            GTK_SET_SELECTED(rechercheFilter, 0)
+        CASE 9
+            ' die Verknuepfung mit der Karte fuehrt zu ihr, das Kreuz loest sie
+            GTK_SET_SELECTED(rechercheLeiste, 2)
+            rechercheKlick("wahl", "row-activated")
+            rechercheKlick("hin:0")
+            PRINT "Karte: "; rechts; " "; karteOffen.name
+            rechtsSetzen("recherche", TRUE)
+            rechercheKlick("los:0")
+            PRINT "Geloest: "; LEN(rechercheOffen.karten); " "; GTK_GET_PROPERTY_BOOL(rechercheBande, "visible")
+            ' ins Blatt: hinter den Absatz der Schreibmarke
+            GTK_SET_SELECTED(rechercheLeiste, 1)
+            rechercheKlick("wahl", "row-activated")
+            sammlungZeigen("Das Zitat")
+            GTK_TEXT_SET_CURSOR(blatt, 3)
+            rechercheKlick("blatt")
+            PRINT "Blatt: "; REPLACE$(letzterText, LF, "/")
+            rechercheWegwerfen()
+            sammlungZeigen("Zitat weg")
+            ' Getipptes geht beim Schliessen nicht verloren
+            GTK_SET_TEXT(rechercheQuelle, "Archiv")
+            beiSignal("neu", "activate")
+            PRINT "Zu: "; LEN(recherchen); " "; GTK_GET_PROPERTY_BOOL(rechercheFeld, "visible")
+            PRINT ladenAus(sammelOrdner + "/projekt.rauch")
+            sammlungZeigen("Wieder offen")
+            PRINT "Manuskript sauber: "; INSTR(manuskript$(buch), "Archiv") < 0
+            DIM korb AS ARRAY OF STRING
+            DIM n AS STRING
+            FOR EACH n IN DIR_LIST(sammelOrdner + "/papierkorb")
+                IF LEFT$(BASENAME(n), 8) <> "Bild vom" THEN ARRAY_PUSH(korb, BASENAME(n))     ' dort steht das Datum
+            NEXT
+            SORT(korb)
+            PRINT "Papierkorb: "; JOIN$(korb, ", ")
+            ' ein Bild mit Verknuepfungen braucht viel Platz
+            rechercheDateien([datenOrdner + "/berg.bmp"])
+            rechercheVerknuepfen(rechercheZiele[2])
+            rechercheVerknuepfen(rechercheZiele[3])
+        CASE 10
+            ' das niedrige Fenster bleibt, wie es war, und die Liste kuerzer
+            PRINT "Fenster "; GTK_GET_HEIGHT(aussen); ", Liste "; GTK_GET_PROPERTY_INT(rechercheRoll, "height-request"); " ("; rechercheListenHoehe(900); ")"
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(warten, "probe")
+END SUB

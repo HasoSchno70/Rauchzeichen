@@ -26,6 +26,8 @@ SUB kartenMarkieren()
         NEXT
     END IF
     infoGenannteZeigen()
+    szenenRechercheZeigen()
+    IF rechercheSichtbar() THEN rechercheListeZeigen()
     DIM i AS INTEGER
     FOR i = 0 TO LEN(kartenZeilen) - 1
         IF kartenZeilen[i] >= 0 THEN GTK_SET_TEXT(kartenZahlen[i], kartenZahl$(kartenZeilen[i]))
@@ -147,6 +149,7 @@ SUB karteSichern()
         GTK_MESSAGE$(fenster, "Die Karte „" + name + "“ ließ sich nicht speichern:" + CHR$(10) + e, "error")
         RETURN
     END TRY
+    rechercheMitziehen()                 ' was an ihr haengt, kennt ihre Datei
     melden("Karte gesichert: " + name)
     IF andersGenannt THEN
         ARRAY_REMOVE_AT(karten, stelleDerKarte(karteOffen))
@@ -254,6 +257,7 @@ SUB karteWegwerfen()
         RETURN
     END TRY
     karteOffen = NIL
+    rechercheMitziehen()
     kartenMarkieren()
     kartenListeBauen()
     kartenAnsicht()

@@ -161,6 +161,29 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " progressbar.erreicht progress { background-color: " + farbe$("nacht", "s_fertig") + "; }" + nl
     c = c + k + " entry selection { background-color: " + farbe$(t, "auswahl") + "; color: " + farbe$(t, "tinte") + "; }" + nl
     c = c + k + " paned > separator { background-color: " + farbe$(t, "linie") + "; background-image: none; min-width: 1px; }" + nl
+    ' Recherche: je Art ein Sinnbild in ihrer Farbe
+    FOR EACH art IN ["notiz k_ding", "zitat b_stil", "link b_ueber", "bild b_buch", "dokument b_schreiben"]
+        DIM rf AS ARRAY OF STRING = SPLIT$(art, " ")
+        c = c + k + " .recherchefeld .rart.r_" + rf[0] + " { color: " + farbe$(t, rf[1]) + "; background-color: " + misch$(feldGrund$(t, "recherche"), farbe$(t, rf[1]), 0.18) + "; }" + nl
+    NEXT
+    c = c + k + " .recherchefeld .suchzeile entry { background-image: none; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; border: 1px solid " + farbe$(t, "linie") + "; box-shadow: none; }" + nl
+    c = c + k + " .recherchefeld .suchzeile entry:focus { border-color: " + farbe$(t, "b_recherche") + "; }" + nl
+    c = c + k + " .recherchefeld combobox button { background-image: none; box-shadow: none; text-shadow: none; border-color: " + farbe$(t, "linie") + "; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + k + " .recherchefeld row { border-bottom: 1px solid " + misch$(feldGrund$(t, "recherche"), farbe$(t, "linie"), 0.6) + "; }" + nl
+    c = c + k + " .recherchefeld row:selected { background-color: " + chipGrund$(t, "b_recherche") + "; border-left-color: " + farbe$(t, "b_recherche") + "; }" + nl
+    c = c + k + " .recherchefeld row .rtitel { color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + k + " .recherchefeld row .rauszug, " + k + " .recherchefeld row:selected .rauszug { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + k + " .recherchefeld .karte .art { color: " + farbe$(t, "b_recherche") + "; }" + nl
+    c = c + k + " .recherchefeld .karte list { background-color: " + farbe$(t, "seite") + "; }" + nl
+    c = c + k + " .recherchefeld .karte row, " + k + " .recherchefeld .karte row:hover { background-color: transparent; border: none; }" + nl
+    FOR EACH art IN ["b_szene", "k_figur", "k_ort", "k_ding"]
+        c = c + k + " .band." + art + " { background-color: " + chipGrund$(t, art) + "; border-left-color: " + farbe$(t, art) + "; }" + nl
+        c = c + k + " .band." + art + " button, " + k + " .band." + art + " button label { color: " + farbe$(t, art) + "; }" + nl
+    NEXT
+    c = c + k + " .band.fehlt button, " + k + " .band.fehlt button label { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + k + " .band button { background-image: none; background-color: transparent; border-color: transparent; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; }" + nl
+    c = c + k + " .band button:hover { background-color: " + farbe$(t, "schweben") + "; }" + nl
+    c = c + k + " .recherchebild { background-color: " + farbe$(t, "nav") + "; border: 1px solid " + farbe$(t, "linie") + "; box-shadow: none; }" + nl
     ' Uebersicht
     c = c + k + " .uebersicht, " + k + " .uebersicht scrolledwindow, " + k + " .uebersicht list { background-color: " + farbe$(t, "seite") + "; }" + nl
     c = c + k + " .filterleiste .summe { color: " + farbe$(t, "leise") + "; }" + nl
@@ -257,6 +280,25 @@ FUNCTION stilCss$() AS STRING
     c = c + ".projektsuche row .fundszene { font-family: " + SERIF + "; font-weight: bold; font-size: 10.5pt; }" + nl
     c = c + ".projektsuche row .fundzeile { font-family: " + SERIF + "; font-size: 10pt; padding: 2px 0 2px 8px; }" + nl
     c = c + ".ausknoepfe { padding: 0 14px 14px 14px; }" + nl
+    c = c + ".wortknopf label { font-size: 9pt; padding-left: 5px; }" + nl
+    c = c + ".suchzeile { padding: 12px 12px 10px 12px; }" + nl
+    c = c + ".suchzeile entry { min-height: 28px; }" + nl
+    c = c + ".suchzeile combobox button { padding: 2px 8px; min-height: 26px; }" + nl
+    c = c + ".recherchefeld row { padding: 7px 12px 7px 9px; }" + nl
+    c = c + ".recherchefeld .rart { min-width: 30px; min-height: 30px; border-radius: 15px; background-size: 16px 16px; background-repeat: no-repeat; background-position: center; }" + nl
+    c = c + ".navigator row .rart.r_zitat { font-size: 19pt; font-weight: bold; padding: 4px 0 0 0; min-height: 26px; }" + nl
+    c = c + ".rart.r_notiz { background-image: -gtk-icontheme(" + q$("text-x-generic-symbolic") + "); }" + nl
+    c = c + ".rart.r_link { background-image: -gtk-icontheme(" + q$("insert-link-symbolic") + "); }" + nl
+    c = c + ".rart.r_bild { background-image: -gtk-icontheme(" + q$("image-x-generic-symbolic") + "); }" + nl
+    c = c + ".rart.r_dokument { background-image: -gtk-icontheme(" + q$("x-office-document-symbolic") + "); }" + nl
+    c = c + ".recherchefeld row .rtitel { font-weight: bold; font-size: 10.5pt; }" + nl
+    c = c + ".recherchefeld row .rauszug { font-size: 9pt; }" + nl
+    c = c + ".recherchefeld .karte .kopf { padding: 10px 6px 5px 6px; }" + nl
+    c = c + ".recherchefeld .karte row { padding: 0 0 4px 0; }" + nl
+    c = c + ".recherchefeld .karte combobox { margin: 0 0 10px 0; }" + nl
+    c = c + ".recherchebild { background-size: contain; background-repeat: no-repeat; background-position: center; border-radius: 4px; margin: 6px 0 4px 0; padding: 0; }" + nl
+    c = c + ".band { border-left: 4px solid transparent; border-radius: 3px; }" + nl
+    c = c + ".band button { padding: 3px 8px; min-height: 20px; min-width: 18px; }" + nl
     c = c + ".ausknoepfe button { min-height: 28px; font-weight: bold; }" + nl
     c = c + ".filterleiste .summe { font-size: 9pt; padding-right: 8px; }" + nl
     c = c + ".filterleiste .summe, .filterleiste combobox, .szenenfeld combobox, .uebersicht row .spalte3 { font-family: " + q$("Segoe UI Symbol") + ", " + q$("DejaVu Sans") + ", sans-serif; }" + nl

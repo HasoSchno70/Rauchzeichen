@@ -6,6 +6,7 @@
 '   dhrt run main.dh -- --probe       bedient sich selbst, schreibt ein Protokoll und endet
 '   dhrt run main.dh -- --probe-projekt   dasselbe fuer die Projekte
 '   dhrt run main.dh -- --probe-karten    dasselbe fuer die Karten
+'   dhrt run main.dh -- --probe-recherche dasselbe fuer die Recherche
 '   dhrt run main.dh -- --probe-szene     dasselbe fuer Szeneninfo und Schreibziel
 '   dhrt run main.dh -- --probe-stil      dasselbe fuer die Stilpruefung
 '   dhrt run main.dh -- --probe-uebersicht  dasselbe fuer die Uebersicht
@@ -27,6 +28,7 @@
 ' Stufe 7: Rechtschreibung -- beim Schreiben, mit eigenen Woertern je Buch.
 ' Stufe 8: als Buch ausgeben -- PDF, Normseiten, EPUB, HTML.
 ' Stufe 9: suchen und ersetzen im ganzen Projekt.
+' Stufe 10: Recherche -- Notizen, Zitate, Links, Bilder, Dokumente, verknuepft.
 '
 ' RAUCHZEICHEN_DATEN    anderer Ordner fuer Einstellungen und Entwurf (Pruefungen)
 ' RAUCHZEICHEN_HINTEN   1 = das Fenster nimmt dem, der gerade tippt, nicht die Tastatur (wie die Proben)
@@ -43,6 +45,7 @@ IMPORT "kern/suche.dh"
 IMPORT "kern/projekt.dh"
 IMPORT "kern/projektsuche.dh"
 IMPORT "kern/karten.dh"
+IMPORT "kern/recherche.dh"
 IMPORT "kern/uebersicht.dh"
 IMPORT "kern/ziel.dh"
 IMPORT "kern/stilpruefung.dh"
@@ -69,6 +72,7 @@ DIM probeNeustart AS BOOLEAN = FALSE
 DIM probeProjekt AS BOOLEAN = FALSE
 DIM probeKarten AS BOOLEAN = FALSE
 DIM probeSzene AS BOOLEAN = FALSE
+DIM probeRecherche AS BOOLEAN = FALSE
 DIM probeStil AS BOOLEAN = FALSE
 DIM probeUeber AS BOOLEAN = FALSE
 DIM probeBereiche AS BOOLEAN = FALSE
@@ -90,6 +94,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-karten" THEN
         probe = TRUE
         probeKarten = TRUE
+    ELSEIF ARG$(ai) = "--probe-recherche" THEN
+        probe = TRUE
+        probeRecherche = TRUE
     ELSEIF ARG$(ai) = "--probe-szene" THEN
         probe = TRUE
         probeSzene = TRUE
@@ -136,7 +143,7 @@ DIM umbruch AS BOOLEAN = einstJa("ansicht.umbruch", TRUE)
 DIM spalte AS BOOLEAN = einstJa("ansicht.spalte", TRUE)
 DIM navigator AS BOOLEAN = einstJa("ansicht.navigator", TRUE)
 DIM autoSichern AS BOOLEAN = einstJa("datei.automatisch", TRUE)
-DIM rechts AS STRING = einstText$("ansicht.rechts", "szene")   ' was rechts steht: "", "karten", "szene", "stil", "ausgabe" oder "suche"
+DIM rechts AS STRING = einstText$("ansicht.rechts", "szene")   ' was rechts steht: "", "karten", "szene", "recherche", "stil", "ausgabe" oder "suche"
 IF rechts = "ausgabe" OR rechts = "suche" THEN rechts = ""     ' beides geht erst auf Zuruf auf
 DIM fokus AS BOOLEAN = FALSE
 DIM suchOffen AS BOOLEAN = FALSE
@@ -187,6 +194,18 @@ DIM infoZeit AS INTEGER = 0
 DIM schreibtag AS Tagewerk = NEW Tagewerk(einstText$("schreiben.tag", ""), einstZahl("schreiben.woerter", 0), einstZahl("schreiben.ziel", 0))
 DIM woerterJetzt AS INTEGER = 0     ' Woerter auf dem Blatt, soweit mitgezaehlt
 DIM zielOffen AS BOOLEAN = FALSE
+
+' --- Zustand der Recherche (ansicht/recherche.dh) -------------------------------
+DIM recherchen AS ARRAY OF Recherche
+DIM rechercheOffen AS Recherche     ' der Eintrag im Feld rechts, NIL = keiner
+DIM rechercheGetippt AS BOOLEAN = FALSE
+DIM rechercheZeit AS INTEGER = 0
+DIM rechercheZeilen AS ARRAY OF INTEGER ' je Zeile der Liste der Eintrag
+DIM rechercheKennung AS STRING = "-" ' was die Liste gerade zeigt
+DIM rechercheZiele AS ARRAY OF STRING ' was "Verknuepfen mit" anbietet
+DIM rechercheZielNamen AS STRING = ""
+DIM rechercheBildHoehe AS INTEGER = 0 ' 0 = kein Bild zu zeigen
+DIM rechercheBildNr AS INTEGER = 0
 
 ' --- Zustand der Stilpruefung (ansicht/stilpruefung.dh) -----------------------
 DIM stilWahl AS ARRAY OF STRING = SPLIT$(einstText$("ansicht.stil", JOIN$(STIL_ARTEN, " ")), " ")
@@ -391,6 +410,7 @@ SUB ansichtAnwenden()
     naviZeigen()
     kartenAnsicht()
     infoAnsicht()
+    rechercheAnsicht()
     stilAnsicht()
     rechtAnsicht()
     uebersichtAnsicht()
@@ -408,13 +428,14 @@ SUB ansichtAnwenden()
     fokusAuszeichnen()
 END SUB
 
-' Rechts ist Platz fuer eines: die Karten, die Szene, der Stil, das Ausgeben
-' oder die Suche im Projekt. Nur Stil und Ausgeben gibt es auch ohne Projekt.
+' Rechts ist Platz fuer eines: die Karten, die Szene, die Recherche, der Stil,
+' das Ausgeben oder die Suche im Projekt. Nur Stil und Ausgeben gibt es auch ohne Projekt.
 SUB rechtsSetzen(was AS STRING, an AS BOOLEAN)
     IF an = (rechts = was) THEN RETURN
     IF was <> "stil" AND was <> "ausgabe" AND NOT projektOffen THEN RETURN
     karteSichern()
     infoSichern()
+    rechercheSichern()
     ausgabeSichern()
     rechts = IIF(an, was, "")
     ansichtAnwenden()
@@ -860,6 +881,7 @@ END SUB
 
 SUB beenden()
     karteSichern()
+    rechercheSichern()
     infoSichern()
     einstSetzen("ansicht.thema", thema)
     einstSetzen("ansicht.schrift", schrift)
@@ -879,8 +901,10 @@ SUB beenden()
     einstSetzen("ansicht.navibreite", STR$(GTK_GET_PROPERTY_INT(teiler, "position")))
     einstSetzenJa("datei.automatisch", autoSichern)
     IF NOT fokus THEN
-        einstSetzen("fenster.breite", STR$(GTK_GET_WIDTH(fenster)))
-        einstSetzen("fenster.hoehe", STR$(GTK_GET_HEIGHT(fenster)))
+        ' gemessen wird der Inhalt: am Fenster zaehlten Schatten und Kopfleiste
+        ' mit, und es ginge jedes Mal groesser auf
+        einstSetzen("fenster.breite", STR$(GTK_GET_WIDTH(aussen)))
+        einstSetzen("fenster.hoehe", STR$(GTK_GET_HEIGHT(aussen)))
     END IF
     einstSetzen("datei.zuletzt", zuletzt$())
     TRY
@@ -892,10 +916,10 @@ SUB beenden()
     GTK_FREE(fenster)                ' das letzte Fenster beendet GTK_MAIN
 END SUB
 
-' Das Feld mit der Schreibmarke: die Karte, die Angaben zur Szene, sonst das Blatt
+' Das Feld mit der Schreibmarke: Karte, Szene, Recherche, sonst das Blatt
 FUNCTION schreibFeldJetzt() AS GTKWIDGET
     DIM w AS GTKWIDGET
-    FOR EACH w IN [karteBlatt, infoKurz, infoNotiz]
+    FOR EACH w IN [karteBlatt, infoKurz, infoNotiz, rechercheBlatt]
         IF GTK_GET_PROPERTY_BOOL(w, "is-focus") THEN RETURN w
     NEXT
     RETURN blatt
@@ -925,15 +949,17 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
         absatzSetzen(MID$(tag, 7))
         RETURN FALSE
     END IF
-    IF projektBefehl(tag) OR kartenBefehl(tag) OR szenenBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR rechtBefehl(tag) OR ausgabeBefehl(tag) OR psBefehl(tag) THEN RETURN FALSE
+    IF projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR rechtBefehl(tag) OR ausgabeBefehl(tag) OR psBefehl(tag) THEN RETURN FALSE
     SELECT CASE tag
         CASE "takt"
             IF textNeu THEN textHolen()
             IF offen AND MILLIS() - zuletztGetippt >= ruheMs THEN automatischSichern()
             IF karteGetippt AND MILLIS() - karteZeit >= ruheMs THEN karteSichern()
             IF infoGetippt AND MILLIS() - infoZeit >= ruheMs THEN infoSichern()
+            IF rechercheGetippt AND MILLIS() - rechercheZeit >= ruheMs THEN rechercheSichern()
             IF ausGetippt AND MILLIS() - ausZeit >= ruheMs THEN ausgabeSichern()
             ausgabeSumme()
+            rechercheBreiteAnpassen()
             spalteAnpassen()
             ueberSpalten()
             leisteAnpassen()
@@ -1099,6 +1125,8 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
                 probeUeberSchritt()
             ELSEIF probeStil THEN
                 probeStilSchritt()
+            ELSEIF probeRecherche THEN
+                probeRechercheSchritt()
             ELSEIF probeSzene THEN
                 probeSzeneSchritt()
             ELSEIF probeKarten THEN
@@ -1115,6 +1143,7 @@ END FUNCTION
 IMPORT "ansicht/projekt.dh"
 IMPORT "ansicht/karten.dh"
 IMPORT "ansicht/szene.dh"
+IMPORT "ansicht/recherche.dh"
 IMPORT "ansicht/stilpruefung.dh"
 IMPORT "ansicht/rechtschreibung.dh"
 IMPORT "ansicht/uebersicht.dh"
@@ -1129,7 +1158,7 @@ END IF
 ' GTK_SHOW zeigt alles auf einmal -- diese draengten dabei ein schmales Fenster
 ' auseinander und die Gliederung auf null
 DIM ruhend AS GTKWIDGET
-FOR EACH ruhend IN [kartenFeld, szenenFeld, stilFeld, ausgabeFeld, ausMassZeile, psSuchteil, ueberFeld, ueberFilter]
+FOR EACH ruhend IN [kartenFeld, szenenFeld, rechercheFeld, rechercheBild, szenenRechercheHuelle, stilFeld, ausgabeFeld, ausMassZeile, psSuchteil, ueberFeld, ueberFilter]
     GTK_SHOW(ruhend)
     GTK_SET_PROPERTY(ruhend, "visible", FALSE)
     GTK_SET_PROPERTY(ruhend, "no-show-all", TRUE)
@@ -1169,6 +1198,7 @@ IMPORT "probe.dh"
 IMPORT "probe_projekt.dh"
 IMPORT "probe_karten.dh"
 IMPORT "probe_szene.dh"
+IMPORT "probe_recherche.dh"
 IMPORT "probe_stil.dh"
 IMPORT "probe_uebersicht.dh"
 IMPORT "probe_bereiche.dh"

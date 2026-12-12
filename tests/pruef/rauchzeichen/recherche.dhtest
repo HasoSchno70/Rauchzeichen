@@ -1,0 +1,281 @@
+' Die Recherche von Rauchzeichen ohne Oberflaeche: Eintraege lesen und
+' schreiben, verknuepfen, aufnehmen, finden -- und was sie nie oeffnet.
+
+=== einen eintrag lesen und schreiben
+IMPORT "rz.dh"
+DIM p AS Projekt = buchMitSzenen("a")
+DIM k AS ARRAY OF Karte = [karteAnlegen(p, [], "figur", "Rauk")]
+DIM t AS STRING = !"#  Wie man   ruft\r\nArt: zitat\r\nQuelle: Grete Holm,  Seite 12\r\nAdresse: https://example.org/x\r\nDatei: recherche/dateien/holm.pdf\r\nZu: szenen/Der Nebel.md\r\nZu: karten/Rauk.md\r\nZu: szenen/der nebel.md\r\nZu: karten/Niemand.md\r\n\r\n\r\nZu: im Text\r\n"
+DIM r AS Recherche = rechercheAusText("recherche/x.md", t, p, k)
+PRINT r.titel; " | "; r.art; " | "; r.quelle; " | "; r.adresse; " | "; r.anhang
+PRINT r.szenen[0].titel; " "; LEN(r.szenen); " "; r.karten[0].name; " "; LEN(r.karten); " "; JOIN$(r.fehlt, ",")
+PRINT "["; REPLACE$(r.text, LF, "/"); "]"
+PRINT REPLACE$(rechercheText$(r), LF, "/")
+PRINT rechercheText$(rechercheAusText("x.md", rechercheText$(r), p, k)) = rechercheText$(r)
+' eine fremde Datei ohne Kopf, eine unbekannte Art
+r = rechercheAusText("recherche/Feuer.md", !"Brennt.\nArt: Link", p, k)
+PRINT r.titel; " | "; r.art; " | "; REPLACE$(r.text, LF, "/")
+PRINT rechercheAusText("recherche/y.md", !"# Y\nArt: Raumschiff", p, k).art
+--- datei rz.dh
+IMPORT "{sammlung}/_recherche.dh"
+--- erwartet
+Wie man ruft | zitat | Grete Holm, Seite 12 | https://example.org/x | recherche/dateien/holm.pdf
+Der Nebel 1 Rauk 1 karten/Niemand.md
+[/Zu: im Text/]
+# Wie man ruft/Art: Zitat/Quelle: Grete Holm, Seite 12/Adresse: https://example.org/x/Datei: recherche/dateien/holm.pdf/Zu: szenen/Der Nebel.md/Zu: karten/Rauk.md/Zu: karten/Niemand.md///Zu: im Text/
+TRUE
+Feuer | notiz | Brennt./Art: Link
+notiz
+
+=== ansehen schreibt eine datei von hand nicht um
+IMPORT "rz.dh"
+DIM p AS Projekt = buchMitSzenen("b")
+DIM k AS ARRAY OF Karte
+karteAnlegen(p, k, "figur", "Rauk")
+DIR_CREATE(p.ordner + "/recherche")
+DIM d AS STRING = p.ordner + "/recherche/Decken.md"
+WRITEALL(d, !"# Decken\nZu: karten/Rauk.md\nZu: szenen/Der Nebel.md\nArt: Zitat\n\nNass.\n")
+DIM l AS ARRAY OF Recherche = rechercheLaden(p, k)
+PRINT rechercheNachziehen(p, l, k); " "; REPLACE$(READALL(d), LF, "/")
+umbenennen(p, p.liste[1], "Das Feuer")
+PRINT rechercheNachziehen(p, l, k); " "; REPLACE$(READALL(d), LF, "/")
+--- datei rz.dh
+IMPORT "{sammlung}/_recherche.dh"
+--- erwartet
+0 # Decken/Zu: karten/Rauk.md/Zu: szenen/Der Nebel.md/Art: Zitat//Nass./
+1 # Decken/Art: Zitat/Zu: szenen/Das Feuer.md/Zu: karten/Rauk.md//Nass./
+
+=== verknuepfungen ziehen mit um
+IMPORT "rz.dh"
+DIM p AS Projekt = buchMitSzenen("b")
+DIM k AS ARRAY OF Karte
+DIM rauk AS Karte = karteAnlegen(p, k, "figur", "Rauk")
+DIM l AS ARRAY OF Recherche
+DIM r AS Recherche = rechercheAnlegen(p, l, "notiz", "Decken")
+DIM frei AS Recherche = rechercheAnlegen(p, l, "notiz", "Anderes")
+rechercheZu(r, "szenen/Der Nebel.md", p, k)
+rechercheZu(r, "karten/Rauk.md", p, k)
+PRINT rechercheNachziehen(p, l, k); " "; rechercheNachziehen(p, l, k)
+umbenennen(p, p.liste[1], "Das Feuer")
+rauk.name = "Rauk der Alte"
+karteSpeichern(p, rauk)
+PRINT rechercheNachziehen(p, l, k)
+PRINT REPLACE$(READALL(p.ordner + "/recherche/Decken.md"), LF, "/")
+' die Szene kommt weg: der Eintrag merkt sich, woran er hing
+PRINT entfernen(p, 1); " "; rechercheNachziehen(p, l, k); " "; LEN(r.szenen); " "; JOIN$(r.fehlt, ",")
+karteEntfernen(p, k, 0)
+PRINT rechercheNachziehen(p, l, k); " "; LEN(r.karten); " "; JOIN$(r.fehlt, ",")
+' und findet sie wieder, wenn sie zurueck ist
+FILE_RENAME(p.ordner + "/papierkorb/Das Feuer.md", p.ordner + "/szenen/Das Feuer.md")
+projektSpeichern(p)
+p = projektLaden(projektDatei$(p))
+l = rechercheLaden(p, kartenLaden(p))
+PRINT l[1].titel; ": "; l[1].szenen[0].titel; " "; JOIN$(l[1].fehlt, ",")
+--- datei rz.dh
+IMPORT "{sammlung}/_recherche.dh"
+--- erwartet
+1 0
+1
+# Decken/Art: Notiz/Zu: szenen/Das Feuer.md/Zu: karten/Rauk der Alte.md//
+TRUE 1 0 szenen/Das Feuer.md
+1 0 szenen/Das Feuer.md,karten/Rauk der Alte.md
+Decken: Das Feuer karten/Rauk der Alte.md
+
+=== ein neuer titel nimmt die datei mit
+IMPORT "rz.dh"
+DIM p AS Projekt = buchMitSzenen("c")
+DIM l AS ARRAY OF Recherche
+DIM r AS Recherche = rechercheAnlegen(p, l, "notiz", "Rauch: woher?")
+DIM z AS Recherche = rechercheAnlegen(p, l, "notiz", "Rauch woher")
+PRINT r.datei; " | "; z.datei
+r.titel = "Asche"
+rechercheSpeichern(p, r)
+PRINT r.datei; " "; hat(p, "recherche/Asche.md"); " "; hat(p, "recherche/Rauch woher.md")
+' gleich geschrieben bis auf die Grossschreibung: bleibt dieselbe Datei
+r.titel = "asche"
+rechercheSpeichern(p, r)
+PRINT r.datei; " "; LEN(rechercheLaden(p, []))
+--- datei rz.dh
+IMPORT "{sammlung}/_recherche.dh"
+--- erwartet
+recherche/Rauch woher.md | recherche/Rauch woher 2.md
+recherche/Asche.md TRUE FALSE
+recherche/Asche.md 2
+
+=== dateien aufnehmen und wegwerfen
+IMPORT "rz.dh"
+DIM p AS Projekt = buchMitSzenen("d")
+DIM l AS ARRAY OF Recherche
+WRITEALL("Holm_1910.PDF", "eins")
+WRITEALL("berg.jpg", "bild")
+DIM r AS Recherche = rechercheAufnehmen(p, l, "Holm_1910.PDF")
+PRINT r.art; " | "; r.titel; " | "; r.anhang; " | "; FILE_EXISTS("Holm_1910.PDF")
+DIM z AS Recherche = rechercheAufnehmen(p, l, "Holm_1910.PDF")
+PRINT z.datei; " | "; z.anhang
+PRINT rechercheAufnehmen(p, l, "berg.jpg").art
+zeigOrdner(p.ordner + "/recherche/dateien")
+' Programme kommen nicht hinein, auch nicht getarnt
+DIM n AS STRING
+FOR EACH n IN ["boese.exe", "bild.jpg.lnk", "ohne"]
+    WRITEALL(n, "x")
+    TRY
+        rechercheAufnehmen(p, l, n)
+        PRINT "drin"
+    CATCH e
+        PRINT LEFT$(e, 40)
+    END TRY
+NEXT
+PRINT LEN(l)
+' der zweite Eintrag teilt sich den Anhang des ersten: der bleibt, bis beide weg sind
+z.anhang = r.anhang
+rechercheEntfernen(p, l, ARRAY_INDEXOF(l, r))
+PRINT hat(p, z.anhang); " "; hat(p, r.datei)
+rechercheEntfernen(p, l, ARRAY_INDEXOF(l, z))
+PRINT hat(p, z.anhang); " "; LEN(l)
+zeigOrdner(p.ordner + "/papierkorb")
+--- datei rz.dh
+IMPORT "{sammlung}/_recherche.dh"
+--- erwartet
+dokument | Holm 1910 | recherche/dateien/Holm_1910.pdf | TRUE
+recherche/Holm 1910 2.md | recherche/dateien/Holm_1910 2.pdf
+bild
+Holm_1910 2.pdf, Holm_1910.pdf, berg.jpg
+Dateien dieser Art (.exe) nimmt die Rech
+Dateien dieser Art (.lnk) nimmt die Rech
+Dateien dieser Art (ohne Endung) nimmt d
+3
+TRUE FALSE
+FALSE 1
+Holm 1910 2.md, Holm 1910.md, Holm_1910.pdf
+
+=== was sich oeffnen laesst und was nicht
+IMPORT "rz.dh"
+DIM a AS STRING
+FOR EACH a IN ["https://example.org", "HTTP://example.org/a?b=c#d", "file:///C:/Windows/notepad.exe", "javascript:alert(1)", "example.org", "https://", "https:///x", "https://a b", "C:/x.exe", " https://example.org"]
+    PRINT adresseErlaubt(a); ",";
+NEXT
+PRINT "."
+FOR EACH a IN ["recherche/dateien/a.pdf", "recherche/dateien/a.JPG", "recherche\dateien\a.png", "recherche/dateien/a.exe", "recherche/dateien/../../a.pdf", "recherche/a.pdf", "C:/a.pdf", "/a.pdf", "szenen/a.md", "recherche/dateien/a.pdf.bat", "recherche/dateien/a.html", ""]
+    PRINT anhangErlaubt(a); ",";
+NEXT
+PRINT "."
+--- datei rz.dh
+IMPORT "{sammlung}/_recherche.dh"
+--- erwartet
+TRUE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,.
+TRUE,TRUE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,.
+
+=== getippte adressen und dateien als adresse
+IMPORT "rz.dh"
+DIM a AS STRING
+FOR EACH a IN ["example.org/x", " www.Example.org ", "https://example.org/wie's", "Holm, Seite 3", "berg.", "file:///C:/x.exe", ""]
+    PRINT "["; adresseSauber$(a); "]"
+NEXT
+PRINT dateiAdresse$("C:\Users\Hans Müller/Bild 100% #1+2.png")
+PRINT dateiAdresse$("/home/x/a b.png")
+--- datei rz.dh
+IMPORT "{sammlung}/_recherche.dh"
+--- erwartet
+[https://example.org/x]
+[https://www.Example.org]
+[https://example.org/wie%27s]
+[Holm, Seite 3]
+[berg.]
+[file:///C:/x.exe]
+[]
+file:///C:/Users/Hans%20M%C3%BCller/Bild%20100%25%20%231%2B2.png
+file:///home/x/a%20b.png
+
+=== aus der zwischenablage
+IMPORT "rz.dh"
+DIM p AS Projekt = buchMitSzenen("e")
+DIM l AS ARRAY OF Recherche
+DIM r AS Recherche = rechercheAusAblage(p, l, !"  https://de.wikipedia.org/wiki/R%C3%B6mische_Post?x=1 \n")
+PRINT r.art; " | "; r.titel; " | "; r.adresse; " | ["; r.text; "]"
+r = rechercheAusAblage(p, l, !"\n\nWer im Nebel ruft, hört sich selbst.\nMehr nicht.\n\n")
+PRINT r.art; " | "; r.titel; " | ["; REPLACE$(r.text, LF, "/"); "] | "; r.adresse = ""
+PRINT rechercheAusAblage(p, l, !" \n ") = NIL; " "; LEN(l)
+DIM a AS STRING
+FOR EACH a IN ["https://www.example.org/", "https://example.org/feuer/wie-man_ruft.html", "https://example.org?q=1", "https://example.org/%ZZ"]
+    PRINT adresseTitel$(a)
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/_recherche.dh"
+--- erwartet
+link | Römische Post – de.wikipedia.org | https://de.wikipedia.org/wiki/R%C3%B6mische_Post?x=1 | []
+zitat | Wer im Nebel ruft, hört sich selbst | [Wer im Nebel ruft, hört sich selbst./Mehr nicht.] | TRUE
+TRUE 2
+example.org
+Wie man ruft – example.org
+example.org
+%ZZ – example.org
+
+=== suchen und auswaehlen
+IMPORT "rz.dh"
+DIM p AS Projekt = buchMitSzenen("f")
+DIM k AS ARRAY OF Karte
+DIM rauk AS Karte = karteAnlegen(p, k, "figur", "Rauk")
+DIM turm AS Karte = karteAnlegen(p, k, "ort", "Turm")
+DIM l AS ARRAY OF Recherche
+DIM r AS Recherche = rechercheAnlegen(p, l, "zitat", "Decken")
+r.quelle = "Grete Holm"
+r.text = !"> Nasse  Decken\n> auf die Glut"
+rechercheZu(r, "szenen/Der Nebel.md", p, k)
+r = rechercheAnlegen(p, l, "link", "Berg")
+r.adresse = "https://example.org/berg"
+rechercheZu(r, "karten/Turm.md", p, k)
+r = rechercheAnlegen(p, l, "notiz", "Asche")
+SUB zeig(such AS STRING, was AS STRING, genannte AS ARRAY OF Karte)
+    DIM aus AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR EACH i IN rechercheAuswahl(l, such, was, p.liste[1], genannte)
+        ARRAY_PUSH(aus, l[i].titel)
+    NEXT
+    PRINT "["; such; "] ["; was; "] "; LEN(aus); ":"; JOIN$(aus, " ")
+END SUB
+zeig("", "", [])
+zeig("", "link", [])
+zeig("", "szene", [rauk])
+zeig("", "szene", [rauk, turm])
+zeig("glut HOLM", "", [])
+zeig("glut berg", "", [])
+zeig("example", "", [])
+PRINT rechercheAuszug$(l[0]); "|"; rechercheAuszug$(l[1]); "|"; rechercheAuszug$(l[2])
+--- datei rz.dh
+IMPORT "{sammlung}/_recherche.dh"
+--- erwartet
+[] [] 3:Asche Berg Decken
+[] [link] 1:Berg
+[] [szene] 1:Decken
+[] [szene] 2:Berg Decken
+[glut HOLM] [] 1:Decken
+[glut berg] [] 0:
+[example] [] 1:Berg
+|example.org|Nasse Decken auf die Glut
+
+=== ein zitat fuers blatt
+IMPORT "rz.dh"
+DIM r AS Recherche = NEW Recherche("zitat", "x")
+r.text = !"Erste Zeile\n\nZweite\n\n"
+PRINT REPLACE$(rechercheFuersBlatt$(r), LF, "/")
+r.quelle = "Holm --> Seite 3"
+r.adresse = "https://example.org"
+PRINT REPLACE$(rechercheFuersBlatt$(r), LF, "/")
+--- datei rz.dh
+IMPORT "{sammlung}/_recherche.dh"
+--- erwartet
+> Erste Zeile/>/> Zweite
+> Erste Zeile/>/> Zweite//<!-- Quelle: Holm -- > Seite 3, https://example.org -->
+
+=== ins manuskript kommt nichts davon
+IMPORT "rz.dh"
+DIM p AS Projekt = buchMitSzenen("g")
+DIM l AS ARRAY OF Recherche
+DIM r AS Recherche = rechercheAusAblage(p, l, "Geheimes Zitat")
+projektSpeichern(p)
+p = projektLaden(projektDatei$(p))
+PRINT szenenAnzahl(p); " "; INSTR(manuskript$(p), "Geheim"); " "; INSTR(projektText$(p), "recherche")
+--- datei rz.dh
+IMPORT "{sammlung}/_recherche.dh"
+--- erwartet
+2 -1 -1

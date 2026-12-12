@@ -7,7 +7,7 @@
 '
 ' Ohne Oberflaeche pruefbar (tests/pruef/rauchzeichen/farben.dhtest).
 
-CONST BEREICHE = "schreiben ueber szene karten stil suche buch"
+CONST BEREICHE = "schreiben ueber szene karten recherche stil suche buch"
 CONST KAPITEL_FARBEN = 8        ' kf0 bis kf7
 
 ' Die Farben fuer Tag und Nacht: "tag nacht"
@@ -82,6 +82,8 @@ FUNCTION farbPaar$(name AS STRING) AS STRING
             RETURN "#17756e #4fcabd"
         CASE "b_karten"
             RETURN "#a5325c #f58bb0"
+        CASE "b_recherche"
+            RETURN "#ad3b34 #ff8d80"
         CASE "b_stil"
             RETURN "#6c469d #bb9cf2"
         CASE "b_suche"

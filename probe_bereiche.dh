@@ -6,11 +6,11 @@
 SUB bereichLesen(was AS STRING)
     DIM knoepfe AS STRING = ""
     DIM k AS GTKWIDGET
-    FOR EACH k IN [kSchreiben, kUeber, kSzene, kKarten, kStil, kPs, kBuch, kFokus, kNacht]
+    FOR EACH k IN [kSchreiben, kUeber, kSzene, kKarten, kRecherche, kStil, kPs, kBuch, kFokus, kNacht]
         knoepfe = knoepfe + IIF(GTK_GET_CHECKED(k), "X", "-")
     NEXT
     DIM felder AS STRING = ""
-    FOR EACH k IN [szenenFeld, kartenFeld, stilFeld, psSuchteil, ausgabeFeld]
+    FOR EACH k IN [szenenFeld, kartenFeld, rechercheFeld, stilFeld, psSuchteil, ausgabeFeld]
         felder = felder + IIF(GTK_GET_PROPERTY_BOOL(k, "visible"), "X", "-")
     NEXT
     PRINT was; ": "; knoepfe; " Tabelle "; GTK_GET_PROPERTY_BOOL(ueberFeld, "visible"); ", rechts "; felder; ", Leiste "; GTK_GET_PROPERTY_BOOL(schiene, "visible")
@@ -37,34 +37,37 @@ SUB probeBereicheSchritt()
             GTK_SET_CHECKED(kKarten, TRUE)
         CASE 6
             bereichLesen("Karten")
-            GTK_SET_CHECKED(kStil, TRUE)
+            GTK_SET_CHECKED(kRecherche, TRUE)
         CASE 7
+            bereichLesen("Recherche")
+            GTK_SET_CHECKED(kStil, TRUE)
+        CASE 8
             bereichLesen("Stil")
             GTK_SET_CHECKED(kPs, TRUE)
-        CASE 8
+        CASE 9
             bereichLesen("Finden")
             beiSignal("ausgabe_auf", "activate")     ' Strg+E
-        CASE 9
+        CASE 10
             bereichLesen("Buch")
             GTK_SET_CHECKED(kBuch, FALSE)
-        CASE 10
+        CASE 11
             bereichLesen("Zu")
             GTK_SET_CHECKED(kSzene, TRUE)
-        CASE 11
+        CASE 12
             bereichLesen("Szene")
             beiSignal("szene_zu", "clicked")         ' das Kreuz im Kopf des Feldes
-        CASE 12
+        CASE 13
             bereichLesen("Kreuz")
             GTK_SET_CHECKED(kPs, TRUE)
-        CASE 13
-            GTK_SET_CHECKED(kPs, FALSE)
         CASE 14
+            GTK_SET_CHECKED(kPs, FALSE)
+        CASE 15
             bereichLesen("Finden aus")
             GTK_SET_CHECKED(kFokus, TRUE)
-        CASE 15
+        CASE 16
             bereichLesen("Fokus")
             GTK_SET_CHECKED(kFokus, FALSE)
-        CASE 16
+        CASE 17
             bereichLesen("Fokus aus")
             ' wird es eng, weichen Knoepfe der Formatleiste
             DIM b AS INTEGER

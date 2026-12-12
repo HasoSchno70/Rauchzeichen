@@ -53,7 +53,7 @@ FUNCTION mitteFrei() AS INTEGER
     DIM frei AS INTEGER = GTK_GET_WIDTH(kopf)
     IF NOT fokus THEN frei = frei - GTK_GET_WIDTH(schiene)
     IF navigator AND NOT fokus THEN frei = frei - GTK_GET_PROPERTY_INT(teiler, "position")
-    IF rechts <> "" AND NOT fokus AND (projektOffen OR rechts = "stil" OR rechts = "ausgabe") THEN frei = frei - FELD_BREITE - 10
+    IF rechts <> "" AND NOT fokus AND (projektOffen OR rechts = "stil" OR rechts = "ausgabe") THEN frei = frei - IIF(rechts = "recherche", rechercheBreite(), FELD_BREITE) - 10
     RETURN frei
 END FUNCTION
 

@@ -1,0 +1,589 @@
+' Rauchzeichen -- die Recherche in der Oberflaeche (rechts, F12): oben suchen
+' und auswaehlen, darunter die Liste, unter ihr der gewaehlte Eintrag zum
+' Lesen und Schreiben -- mit Bild, Quelle und dem, wozu er gehoert.
+'
+' Eintraege sichern sich selbst wie die Karten. Bilder erscheinen hier,
+' Dokumente und Webseiten oeffnet das Programm, das der Rechner dafuer hat.
+
+IMPORT "imgfx"
+
+CONST BILD_BREIT = 900              ' so gross wird ein Bild fuer die Vorschau hoechstens
+
+' --- Die Liste ------------------------------------------------------------------------
+
+FUNCTION rechercheSichtbar() AS BOOLEAN
+    RETURN projektOffen AND rechts = "recherche" AND NOT fokus
+END FUNCTION
+
+' Die Karten, die in der offenen Szene vorkommen
+FUNCTION genannteKarten() AS ARRAY OF Karte
+    DIM aus AS ARRAY OF Karte
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(karten) - 1
+        IF nennungenZaehlen(genannt, i) > 0 THEN ARRAY_PUSH(aus, karten[i])
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION rechercheWas$() AS STRING
+    RETURN RECHERCHE_FILTER[MAX(0, GTK_GET_SELECTED(rechercheFilter))]
+END FUNCTION
+
+' Baut die Liste nur neu, wenn sie etwas anderes zeigt
+SUB rechercheListeZeigen()
+    IF NOT projektOffen THEN RETURN
+    DIM wahl AS ARRAY OF INTEGER = rechercheAuswahl(recherchen, GTK_GET_TEXT$(rechercheSuche), rechercheWas$(), offenEintrag, genannteKarten())
+    DIM kennung AS STRING = STR$(LEN(recherchen)) + rechercheWas$()
+    DIM i AS INTEGER
+    FOR EACH i IN wahl
+        kennung = kennung + LF + STR$(i) + recherchen[i].art + recherchen[i].titel + LF + rechercheAuszug$(recherchen[i])
+    NEXT
+    IF kennung <> rechercheKennung THEN
+        rechercheKennung = kennung
+        rechercheZeilen = wahl
+        GTK_LISTBOX_CLEAR(rechercheLeiste)
+        FOR EACH i IN wahl
+            rechercheZeile(recherchen[i])
+        NEXT
+        DIM leer AS STRING = "Nichts gefunden."
+        IF LEN(recherchen) = 0 THEN
+            leer = "Noch nichts gesammelt. Unten auf + klicken – oder etwas kopieren und Strg+Umschalt+V drücken: eine Adresse wird ein Link, Text ein Zitat, ein Bild ein Bild."
+        ELSEIF rechercheWas$() = "szene" THEN
+            leer = "Zu dieser Szene ist nichts verknüpft, auch nicht über eine Karte, die in ihr vorkommt."
+        END IF
+        GTK_SET_TEXT(rechercheLeer, leer)
+        GTK_SET_PROPERTY(rechercheLeer, "visible", LEN(wahl) = 0)
+    END IF
+    rechercheWahlZeigen()
+END SUB
+
+SUB rechercheZeile(r AS Recherche)
+    DIM zeile AS GTKWIDGET = GTK_BOX(FALSE, 10)
+    DIM bild AS GTKWIDGET = GTK_LABEL(IIF(r.art = "zitat", "“", ""))     ' die anderen haben ein Sinnbild (stil.dh)
+    GTK_ADD_CLASS(bild, "rart")
+    GTK_ADD_CLASS(bild, "r_" + r.art)
+    GTK_SET_PROPERTY(bild, "tooltip-text", rechercheArtName$(r.art))
+    GTK_SET_PROPERTY(bild, "valign", "center")
+    DIM worte AS GTKWIDGET = GTK_BOX(TRUE, 0)
+    DIM titel AS GTKWIDGET = GTK_LABEL(r.titel)
+    GTK_ADD_CLASS(titel, "rtitel")
+    DIM zwei AS GTKWIDGET = GTK_LABEL(rechercheAuszug$(r))
+    GTK_ADD_CLASS(zwei, "rauszug")
+    DIM l AS GTKWIDGET
+    FOR EACH l IN [titel, zwei]
+        GTK_SET_PROPERTY(l, "xalign", 0.0)
+        GTK_SET_PROPERTY(l, "ellipsize", "end")
+        GTK_ADD(worte, l)
+    NEXT
+    GTK_ADD(zeile, bild)
+    GTK_ADD(zeile, worte, expand: TRUE)
+    GTK_ADD(rechercheLeiste, zeile)
+    GTK_SHOW(zeile)
+END SUB
+
+SUB rechercheWahlZeigen()
+    DIM wahl AS INTEGER = -1
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(rechercheZeilen) - 1
+        IF recherchen[rechercheZeilen[i]] = rechercheOffen THEN wahl = i
+    NEXT
+    IF GTK_GET_SELECTED(rechercheLeiste) <> wahl THEN GTK_SET_SELECTED(rechercheLeiste, wahl)
+END SUB
+
+' Feld, Knopf und Menue nach dem Stand
+SUB rechercheAnsicht()
+    GTK_SET_PROPERTY(rechercheFeld, "visible", rechercheSichtbar())
+    GTK_SET_CHECKED(kRecherche, rechts = "recherche" AND projektOffen)
+    GTK_SET_CHECKED(pRecherche, rechts = "recherche" AND projektOffen)
+    DIM da AS BOOLEAN = rechercheOffen <> NIL
+    GTK_SET_PROPERTY(rechercheHuelle, "visible", da)
+    GTK_SET_PROPERTY(rechercheLauf, "visible", da)
+    GTK_SET_PROPERTY(rechercheRoll, "vexpand", NOT da)
+    GTK_SET_PROPERTY(rechercheWeg, "sensitive", da)
+    IF da THEN
+        DIM zitat AS BOOLEAN = rechercheOffen.art = "zitat"
+        GTK_SET_PROPERTY(rechercheAdresse, "visible", rechercheOffen.art = "link" OR zitat OR rechercheOffen.adresse <> "")
+        GTK_SET_PROPERTY(rechercheInsBlatt, "visible", zitat)
+        GTK_SET_PROPERTY(rechercheAuf, "visible", rechercheZiel$() <> "" OR (rechercheOffen.art <> "notiz" AND NOT zitat))
+        GTK_SET_PROPERTY(rechercheAuf, "sensitive", rechercheZiel$() <> "")
+        GTK_SET_PROPERTY(rechercheBild, "visible", rechercheBildHoehe > 0)
+    ELSE
+        GTK_SET_PROPERTY(rechercheInsBlatt, "visible", FALSE)
+        GTK_SET_PROPERTY(rechercheAuf, "visible", FALSE)
+    END IF
+    rechercheBreiteAnpassen()
+    rechercheZielliste()
+    rechercheListeZeigen()
+    ' ist noch keiner offen, dann der erste: das Feld zeigt nie nur die Liste
+    IF NOT da AND rechercheSichtbar() AND LEN(rechercheZeilen) > 0 THEN rechercheZeigen(recherchen[rechercheZeilen[0]])
+END SUB
+
+' In einem breiten Fenster ist zum Lesen mehr Platz
+FUNCTION rechercheBreite() AS INTEGER
+    RETURN IIF(GTK_GET_WIDTH(kopf) >= 1500, FELD_BREITE + 100, FELD_BREITE)
+END FUNCTION
+
+' Fuenf Zeilen der Liste, in einem niedrigen Fenster drei
+FUNCTION rechercheListenHoehe(platz AS INTEGER) AS INTEGER
+    IF rechercheOffen = NIL THEN RETURN -1
+    RETURN IIF(platz < 760, 142, 236)
+END FUNCTION
+
+SUB rechercheBreiteAnpassen()
+    DIM hoch AS INTEGER = rechercheListenHoehe(GTK_GET_HEIGHT(aussen))
+    IF GTK_GET_PROPERTY_INT(rechercheRoll, "height-request") <> hoch THEN GTK_SET_PROPERTY(rechercheRoll, "height-request", hoch)
+    IF GTK_GET_PROPERTY_INT(rechercheFeld, "width-request") <> rechercheBreite() THEN GTK_SET_PROPERTY(rechercheFeld, "width-request", rechercheBreite())
+END SUB
+
+' --- Der offene Eintrag -------------------------------------------------------------------
+
+SUB rechercheFehler(was AS STRING, e AS STRING)
+    GTK_MESSAGE$(fenster, was + CHR$(10) + e, "error")
+END SUB
+
+' Uebernimmt, was in den Feldern steht, und schreibt die Datei, wenn es neu ist
+SUB rechercheSichern()
+    IF rechercheOffen = NIL THEN RETURN
+    rechercheGetippt = FALSE
+    DIM r AS Recherche = rechercheOffen
+    DIM titel AS STRING = titelSauber$(GTK_GET_TEXT$(rechercheTitel), r.titel)
+    DIM adresse AS STRING = adresseSauber$(GTK_GET_TEXT$(rechercheAdresse))
+    ' ein Link ohne eigenen Namen heisst nach seiner Adresse
+    IF titel = NEUER_LINK AND adresseErlaubt(adresse) THEN
+        titel = adresseTitel$(adresse)
+        GTK_SET_TEXT(rechercheTitel, titel)
+        rechercheGetippt = FALSE
+    END IF
+    DIM andererTitel AS BOOLEAN = titel <> r.titel
+    r.titel = titel
+    r.quelle = titelSauber$(GTK_GET_TEXT$(rechercheQuelle), "")
+    r.adresse = adresse
+    r.text = GTK_GET_TEXT$(rechercheBlatt)
+    IF rechercheText$(r) = r.geschrieben THEN RETURN
+    TRY
+        rechercheSpeichern(buch, r)
+    CATCH e
+        rechercheFehler("„" + r.titel + "“ ließ sich nicht speichern:", e)
+        RETURN
+    END TRY
+    melden("Recherche gesichert: " + r.titel)
+    IF andererTitel THEN
+        ARRAY_REMOVE_AT(recherchen, ARRAY_INDEXOF(recherchen, r))
+        rechercheEinordnen(recherchen, r)
+    END IF
+    rechercheAnsicht()
+END SUB
+
+SUB rechercheZeigen(r AS Recherche)
+    IF r <> rechercheOffen THEN
+        rechercheSichern()
+        rechercheOffen = r
+        GTK_SET_TEXT(rechercheArt, UPPER$(rechercheArtName$(r.art)))
+        GTK_SET_TEXT(rechercheTitel, r.titel)
+        GTK_SET_TEXT(rechercheQuelle, r.quelle)
+        GTK_SET_TEXT(rechercheAdresse, r.adresse)
+        GTK_SET_TEXT(rechercheBlatt, r.text)
+        GTK_TEXT_SET_CURSOR(rechercheBlatt, 0)
+        rechercheBildZeigen()
+        rechercheGetippt = FALSE
+    END IF
+    rechercheBandeZeigen()
+    rechercheAnsicht()
+END SUB
+
+SUB rechercheSchliessen()
+    rechercheSichern()
+    rechercheOffen = NIL
+END SUB
+
+SUB rechercheFuerProjekt()
+    rechercheOffen = NIL
+    recherchen = []
+    rechercheKennung = "-"
+    GTK_SET_TEXT(rechercheSuche, "")
+    GTK_SET_SELECTED(rechercheFilter, 0)
+    TRY
+        recherchen = rechercheLaden(buch, karten)
+    CATCH e
+        rechercheFehler("Die Recherche ließ sich nicht lesen:", e)
+    END TRY
+END SUB
+
+' Szenen oder Karten heissen anders oder sind weg: die Dateien ziehen nach
+SUB rechercheMitziehen()
+    IF NOT projektOffen THEN RETURN
+    TRY
+        rechercheNachziehen(buch, recherchen, karten)
+    CATCH e
+        rechercheFehler("Die Verknüpfungen der Recherche ließen sich nicht nachtragen:", e)
+    END TRY
+    rechercheZielliste()
+    IF rechercheOffen <> NIL THEN rechercheBandeZeigen()
+END SUB
+
+' --- Das Bild --------------------------------------------------------------------------------
+
+' Wie hoch ein Bild in dieser Breite steht: nie mehr als hoechstens, nie so
+' flach, dass man es nicht trifft
+FUNCTION bildHoehe(breite AS INTEGER, hoehe AS INTEGER, platz AS INTEGER) AS INTEGER
+    IF breite <= 0 OR hoehe <= 0 THEN RETURN 0
+    RETURN CLAMP(platz * hoehe \ breite, 60, 260)
+END FUNCTION
+
+' GTK liest nicht jedes Format; gezeigt wird eine kleine PNG-Fassung
+SUB rechercheBildZeigen()
+    rechercheBildHoehe = 0
+    IF rechercheOffen = NIL THEN RETURN
+    IF rechercheOffen.art <> "bild" OR NOT anhangErlaubt(rechercheOffen.anhang) THEN RETURN
+    DIM datei AS STRING = buch.ordner + "/" + rechercheOffen.anhang
+    IF NOT FILE_EXISTS(datei) THEN RETURN
+    TRY
+        DIM b AS IMAGE = LOADIMAGE(datei)
+        DIM w AS INTEGER = IMAGE_WIDTH(b)
+        DIM h AS INTEGER = IMAGE_HEIGHT(b)
+        IF NOT DIR_EXISTS(vorschauOrdner$()) THEN DIR_CREATE(vorschauOrdner$())
+        ' GTK liest die Datei erst beim Zeichnen: weg kann nur die vorige
+        DIM vorige AS STRING = vorschauOrdner$() + "/recherche-" + STR$(rechercheBildNr) + ".png"
+        IF FILE_EXISTS(vorige) THEN FILE_DELETE(vorige)
+        rechercheBildNr = rechercheBildNr + 1
+        DIM klein AS STRING = vorschauOrdner$() + "/recherche-" + STR$(rechercheBildNr) + ".png"
+        IF w > BILD_BREIT THEN
+            DIM k AS IMAGE = IMAGE_SCALE(b, BILD_BREIT, MAX(1, h * BILD_BREIT \ w))
+            IMAGE_SAVE(k, klein, TRUE)
+            IMAGE_FREE(k)
+        ELSE
+            IMAGE_SAVE(b, klein, TRUE)
+        END IF
+        IMAGE_FREE(b)
+        rechercheBildHoehe = bildHoehe(w, h, rechercheBreite() - 28)
+        GTK_CSS(".recherchebild { min-height: " + STR$(rechercheBildHoehe) + "px; background-image: url(" + q$(dateiAdresse$(klein)) + "); }", "recherchebild")
+    CATCH e
+        rechercheBildHoehe = 0
+        melden("Das Bild lässt sich hier nicht zeigen: " + BASENAME(datei))
+    END TRY
+END SUB
+
+' --- Wozu er gehoert ------------------------------------------------------------------------------
+
+' Die Klappliste: die offene Szene, alle Szenen, alle Karten
+SUB rechercheZielliste()
+    DIM namen AS ARRAY OF STRING = ["Verknüpfen mit …"]
+    rechercheZiele = [""]
+    IF projektOffen AND offenEintrag <> NIL THEN
+        ARRAY_PUSH(namen, "Der offenen Szene")
+        ARRAY_PUSH(rechercheZiele, "offen")
+        DIM e AS Eintrag
+        FOR EACH e IN buch.liste
+            IF e.art = "szene" THEN
+                ARRAY_PUSH(namen, "Szene: " + e.titel)
+                ARRAY_PUSH(rechercheZiele, e.datei)
+            END IF
+        NEXT
+        DIM k AS Karte
+        FOR EACH k IN karten
+            ARRAY_PUSH(namen, artName$(k.art) + ": " + k.name)
+            ARRAY_PUSH(rechercheZiele, k.datei)
+        NEXT
+    END IF
+    IF JOIN$(namen, LF) = rechercheZielNamen THEN RETURN
+    rechercheZielNamen = JOIN$(namen, LF)
+    GTK_DROPDOWN_CLEAR(rechercheMit)
+    DIM n AS STRING
+    FOR EACH n IN namen
+        GTK_DROPDOWN_ADD(rechercheMit, n)
+    NEXT
+    GTK_SET_SELECTED(rechercheMit, 0)
+END SUB
+
+SUB rechercheVerknuepfen(ziel AS STRING)
+    IF rechercheOffen = NIL OR ziel = "" THEN RETURN
+    rechercheSichern()
+    rechercheZu(rechercheOffen, IIF(ziel = "offen", offenEintrag.datei, ziel), buch, karten)
+    rechercheMitziehen()
+    rechercheListeZeigen()
+END SUB
+
+' Je Verknuepfung eine Zeile: ein Klick fuehrt hin, das Kreuz loest sie
+SUB rechercheBandeZeigen()
+    DIM r AS Recherche = rechercheOffen
+    GTK_LISTBOX_CLEAR(rechercheBande)
+    DIM e AS Eintrag
+    DIM k AS Karte
+    DIM f AS STRING
+    DIM nr AS INTEGER = 0
+    FOR EACH e IN r.szenen
+        bandZeile("Szene: " + e.titel, "b_szene", nr, TRUE)
+        nr = nr + 1
+    NEXT
+    FOR EACH k IN r.karten
+        bandZeile(artName$(k.art) + ": " + k.name, "k_" + k.art, nr, TRUE)
+        nr = nr + 1
+    NEXT
+    FOR EACH f IN r.fehlt
+        bandZeile(LEFT$(BASENAME(f), LEN(BASENAME(f)) - 3) + " (nicht mehr da)", "fehlt", nr, FALSE)
+        nr = nr + 1
+    NEXT
+    GTK_SET_PROPERTY(rechercheBande, "visible", nr > 0)
+END SUB
+
+SUB bandZeile(t AS STRING, klasse AS STRING, nr AS INTEGER, fuehrtHin AS BOOLEAN)
+    DIM zeile AS GTKWIDGET = GTK_BOX(FALSE, 0)
+    GTK_ADD_CLASS(zeile, "band")
+    GTK_ADD_CLASS(zeile, klasse)
+    ' "_" waere im Knopf ein Kuerzel; was zu lang ist, schoebe das Feld auf
+    DIM hin AS GTKWIDGET = GTK_BUTTON(REPLACE$(IIF(LEN(t) > 36, LEFT$(t, 35) + "…", t), "_", "__"))
+    GTK_SET_PROPERTY(hin, "xalign", 0.0)
+    GTK_SET_PROPERTY(hin, "relief", "none")
+    GTK_SET_PROPERTY(hin, "focus-on-click", FALSE)
+    GTK_SET_PROPERTY(hin, "sensitive", fuehrtHin)
+    IF fuehrtHin THEN GTK_SET_PROPERTY(hin, "tooltip-text", "Dorthin: " + t)
+    GTK_CONNECT(hin, "clicked", "recherche_hin:" + STR$(nr))
+    GTK_ADD(zeile, hin, expand: TRUE)
+    GTK_ADD(zeile, knopf("window-close-symbolic", "Verknüpfung lösen", "recherche_los:" + STR$(nr)))
+    GTK_ADD(rechercheBande, zeile)
+    GTK_SHOW(zeile)
+END SUB
+
+SUB rechercheHin(nr AS INTEGER)
+    IF rechercheOffen = NIL THEN RETURN
+    DIM s AS INTEGER = LEN(rechercheOffen.szenen)
+    IF nr < s THEN
+        IF szeneOeffnen(rechercheOffen.szenen[nr]) THEN uebersichtSetzen(FALSE)
+    ELSEIF nr - s < LEN(rechercheOffen.karten) THEN
+        DIM k AS Karte = rechercheOffen.karten[nr - s]
+        rechtsSetzen("karten", TRUE)
+        karteZeigen(k)
+    END IF
+END SUB
+
+SUB rechercheLoesen(nr AS INTEGER)
+    IF rechercheOffen = NIL THEN RETURN
+    rechercheSichern()
+    DIM r AS Recherche = rechercheOffen
+    DIM s AS INTEGER = LEN(r.szenen)
+    DIM k AS INTEGER = LEN(r.karten)
+    IF nr < s THEN
+        ARRAY_REMOVE_AT(r.szenen, nr)
+    ELSEIF nr - s < k THEN
+        ARRAY_REMOVE_AT(r.karten, nr - s)
+    ELSEIF nr - s - k < LEN(r.fehlt) THEN
+        ARRAY_REMOVE_AT(r.fehlt, nr - s - k)
+    END IF
+    rechercheMitziehen()
+    rechercheListeZeigen()
+END SUB
+
+' --- Anlegen ------------------------------------------------------------------------------------------
+
+' Zeigt einen neuen Eintrag; was im Weg steht (Suche, Auswahl), weicht
+SUB rechercheNeuZeigen(r AS Recherche)
+    IF r = NIL THEN RETURN
+    GTK_SET_TEXT(rechercheSuche, "")
+    GTK_SET_SELECTED(rechercheFilter, 0)
+    rechercheZeigen(r)
+    melden("In der Recherche: " + r.titel)
+END SUB
+
+SUB rechercheNeu(art AS STRING)
+    IF NOT projektOffen THEN RETURN
+    rechtsSetzen("recherche", TRUE)
+    rechercheSichern()
+    DIM titel AS STRING = NEUER_LINK
+    IF art = "notiz" THEN titel = "Neue Notiz"
+    IF art = "zitat" THEN titel = "Neues Zitat"
+    TRY
+        rechercheNeuZeigen(rechercheAnlegen(buch, recherchen, art, titel))
+    CATCH e
+        rechercheFehler("Der Eintrag ließ sich nicht anlegen:", e)
+        RETURN
+    END TRY
+    GTK_SET_PROPERTY(IIF(art = "link", rechercheAdresse, rechercheTitel), "has-focus", TRUE)
+END SUB
+
+SUB rechercheDateien(dateien AS ARRAY OF STRING)
+    IF NOT projektOffen THEN RETURN
+    rechtsSetzen("recherche", TRUE)
+    rechercheSichern()
+    DIM d AS STRING
+    FOR EACH d IN dateien
+        TRY
+            rechercheNeuZeigen(rechercheAufnehmen(buch, recherchen, d))
+        CATCH e
+            rechercheFehler("„" + BASENAME(d) + "“ kam nicht in die Recherche:", e)
+        END TRY
+    NEXT
+END SUB
+
+' Dateien, eine Adresse oder Text, ein Bild (etwa ein Bildschirmfoto). Text
+' geht vor: Textprogramme legen oft zusaetzlich ein Bild davon ab.
+SUB rechercheEinfuegen()
+    IF NOT projektOffen THEN RETURN
+    rechtsSetzen("recherche", TRUE)
+    rechercheSichern()
+    TRY
+        DIM dateien AS ARRAY OF STRING = CLIPBOARD_GET_FILES()
+        IF LEN(dateien) > 0 THEN
+            rechercheDateien(dateien)
+            RETURN
+        END IF
+        DIM worte AS STRING = CLIPBOARD_GET()
+        IF TRIM$(worte) = "" AND CLIPBOARD_HAS_IMAGE() THEN
+            DIM b AS IMAGE = CLIPBOARD_GET_IMAGE()
+            IF NOT DIR_EXISTS(vorschauOrdner$()) THEN DIR_CREATE(vorschauOrdner$())
+            DIM zwischen AS STRING = vorschauOrdner$() + "/Bild vom " + heute$() + ".png"
+            IMAGE_SAVE(b, zwischen, TRUE)
+            IMAGE_FREE(b)
+            rechercheDateien([zwischen])
+            FILE_DELETE(zwischen)
+            RETURN
+        END IF
+        DIM r AS Recherche = rechercheAusAblage(buch, recherchen, worte)
+        IF r = NIL THEN
+            melden("In der Zwischenablage ist nichts, was sich aufnehmen lässt")
+        ELSE
+            rechercheNeuZeigen(r)
+        END IF
+    CATCH e
+        rechercheFehler("Aus der Zwischenablage ließ sich nichts aufnehmen:", e)
+    END TRY
+END SUB
+
+SUB rechercheWegwerfen()
+    IF rechercheOffen = NIL THEN RETURN
+    rechercheSichern()
+    DIM titel AS STRING = rechercheOffen.titel
+    TRY
+        rechercheEntfernen(buch, recherchen, ARRAY_INDEXOF(recherchen, rechercheOffen))
+    CATCH e
+        rechercheFehler("„" + titel + "“ ließ sich nicht entfernen:", e)
+        RETURN
+    END TRY
+    rechercheOffen = NIL
+    rechercheAnsicht()
+    melden("„" + titel + "“ liegt im Papierkorb des Projekts")
+END SUB
+
+' --- Oeffnen und ins Blatt -------------------------------------------------------------------------------
+
+' Was "Oeffnen" aufmacht: die eigene Kopie, sonst die Webseite; "" = nichts
+FUNCTION rechercheZiel$() AS STRING
+    IF rechercheOffen = NIL THEN RETURN ""
+    IF rechercheOffen.anhang <> "" THEN
+        IF anhangErlaubt(rechercheOffen.anhang) AND FILE_EXISTS(buch.ordner + "/" + rechercheOffen.anhang) THEN RETURN buch.ordner + "/" + rechercheOffen.anhang
+        RETURN ""
+    END IF
+    IF adresseErlaubt(rechercheOffen.adresse) THEN RETURN rechercheOffen.adresse
+    RETURN ""
+END FUNCTION
+
+SUB rechercheOeffnen()
+    rechercheSichern()
+    DIM ziel AS STRING = rechercheZiel$()
+    IF ziel = "" THEN RETURN
+    TRY
+        IF adresseErlaubt(ziel) THEN
+            URL_OPEN(ziel)
+        ELSE
+            DOC_OPEN(ziel)
+        END IF
+    CATCH e
+        rechercheFehler("Das ließ sich nicht öffnen:", e)
+    END TRY
+END SUB
+
+' Das Zitat hinter den Absatz der Schreibmarke, die Quelle als Notiz darunter
+SUB rechercheInsBlattSetzen()
+    IF rechercheOffen = NIL THEN RETURN
+    rechercheSichern()
+    IF TRIM$(rechercheOffen.text) = "" THEN RETURN
+    uebersichtSetzen(FALSE)
+    textHolen()
+    DIM t AS STRING = rechercheFuersBlatt$(rechercheOffen)
+    DIM pos AS INTEGER = MIN(GTK_TEXT_GET_CURSOR(blatt), LEN(letzterText))
+    DIM a AS INTEGER = zeilenAnfang(letzterText, pos)
+    DIM e AS INTEGER = zeilenEnde(letzterText, pos)
+    IF e > a THEN t = LF + LF + t
+    IF e < LEN(letzterText) THEN t = t + LF
+    ersetzenDurch(NEW Ersatz(e, e, t, e + LEN(t), e + LEN(t)))
+    GTK_TEXT_SCROLL_TO(blatt, e + LEN(t), 0.5)
+    melden("Zitat eingefügt; die Quelle steht als Notiz darunter und kommt nicht ins Buch")
+END SUB
+
+' --- Befehle -------------------------------------------------------------------------------------------------
+
+FUNCTION rechercheBefehl(tag AS STRING) AS BOOLEAN
+    IF LEFT$(tag, 14) = "recherche_hin:" THEN
+        rechercheHin(INT(VAL(MID$(tag, 14))))
+        RETURN TRUE
+    ELSEIF LEFT$(tag, 14) = "recherche_los:" THEN
+        rechercheLoesen(INT(VAL(MID$(tag, 14))))
+        RETURN TRUE
+    END IF
+    SELECT CASE tag
+        CASE "recherche_knopf", "recherche_menue"
+            rechtsSetzen("recherche", GTK_GET_CHECKED(IIF(tag = "recherche_menue", pRecherche, kRecherche)))
+        CASE "recherche_zu"
+            rechtsSetzen("recherche", FALSE)
+        CASE "recherche_suche"
+            rechercheListeZeigen()
+        CASE "recherche_wahl"
+            DIM z AS INTEGER = GTK_GET_SELECTED(rechercheLeiste)
+            IF projektOffen AND z >= 0 AND z < LEN(rechercheZeilen) THEN rechercheZeigen(recherchen[rechercheZeilen[z]])
+        CASE "recherche_notiz"
+            rechercheNeu("notiz")
+        CASE "recherche_zitat"
+            rechercheNeu("zitat")
+        CASE "recherche_link"
+            rechercheNeu("link")
+        CASE "recherche_datei"
+            IF projektOffen THEN
+                DIM d AS STRING = GTK_FILE_OPEN$(fenster, "In die Recherche aufnehmen", "Bilder und Dokumente|*." + JOIN$(BILD_ENDUNGEN + DOKUMENT_ENDUNGEN, ";*."))
+                IF d <> "" THEN rechercheDateien([d])
+            END IF
+        CASE "recherche_ablage"
+            rechercheEinfuegen()
+        CASE "recherche_getippt"
+            rechercheGetippt = TRUE
+            rechercheZeit = MILLIS()
+        CASE "recherche_fertig"
+            rechercheSichern()
+            IF rechercheOffen <> NIL THEN
+                ' so, wie es gesichert ist
+                GTK_SET_TEXT(rechercheTitel, rechercheOffen.titel)
+                GTK_SET_TEXT(rechercheQuelle, rechercheOffen.quelle)
+                GTK_SET_TEXT(rechercheAdresse, rechercheOffen.adresse)
+                GTK_SET_PROPERTY(rechercheBlatt, "has-focus", TRUE)
+            END IF
+        CASE "recherche_mit"
+            DIM i AS INTEGER = GTK_GET_SELECTED(rechercheMit)
+            IF i > 0 AND i < LEN(rechercheZiele) THEN
+                rechercheVerknuepfen(rechercheZiele[i])
+                GTK_SET_SELECTED(rechercheMit, 0)
+            END IF
+        CASE "recherche_oeffnen"
+            rechercheOeffnen()
+        CASE "recherche_blatt"
+            rechercheInsBlattSetzen()
+        CASE "recherche_weg"
+            IF rechercheOffen <> NIL THEN
+                IF GTK_MESSAGE$(fenster, "„" + rechercheOffen.titel + "“ in den Papierkorb des Projekts legen?", "question") = "yes" THEN rechercheWegwerfen()
+            END IF
+        CASE "recherche_szene"
+            ' aus dem Feld der Szene: was zu ihr gesammelt ist
+            rechtsSetzen("recherche", TRUE)
+            GTK_SET_TEXT(rechercheSuche, "")
+            GTK_SET_SELECTED(rechercheFilter, 1)
+            rechercheListeZeigen()
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    RETURN TRUE
+END FUNCTION
+
+' Im Feld der Szene: wie viel zu ihr gesammelt ist
+SUB szenenRechercheZeigen()
+    DIM n AS INTEGER = 0
+    IF projektOffen THEN n = LEN(rechercheAuswahl(recherchen, "", "szene", offenEintrag, genannteKarten()))
+    GTK_SET_TEXT(szenenRecherche, IIF(n = 1, "Ein Eintrag in der Recherche", STR$(n) + " Einträge in der Recherche"))
+    GTK_SET_PROPERTY(szenenRechercheHuelle, "visible", n > 0)
+END SUB

@@ -1,0 +1,374 @@
+' Rauchzeichen -- Recherche: Notizen, Zitate, Links, Bilder und Dokumente
+'
+' Eine Datei je Eintrag in recherche/, schlichtes Markdown; Bilder und
+' Dokumente liegen als Kopie in recherche/dateien/:
+'
+'   # Wie man Rauchzeichen gibt
+'   Art: Zitat
+'   Quelle: Grete Holm, Feuer und Decke, Seite 12
+'   Adresse: https://example.org/feuer
+'   Datei: recherche/dateien/holm.pdf
+'   Zu: szenen/Der Nebel.md
+'   Zu: karten/Rauk.md
+'
+'   Text ...
+'
+' Im Speicher haengt ein Eintrag an der Szene oder Karte selbst, nicht an
+' ihrem Dateinamen: heisst sie um, schreibt rechercheNachziehen die Datei neu.
+' Ins Buch kommt davon nie etwas -- ausgegeben wird nur die Gliederung.
+'
+' Ohne Oberflaeche; braucht projekt und karten.
+
+IMPORT "html"
+
+CONST RECHERCHE_ORDNER = "recherche"
+CONST ANHANG_ORDNER = "recherche/dateien"
+CONST NEUER_LINK = "Neuer Link"      ' heisst nach seiner Adresse, sobald er eine hat
+DIM RECHERCHE_ARTEN AS ARRAY OF STRING = ["notiz", "zitat", "link", "bild", "dokument"]
+' Was sich in der Liste auswaehlen laesst: alles, zur offenen Szene, je Art
+DIM RECHERCHE_FILTER AS ARRAY OF STRING = ["", "szene"] + RECHERCHE_ARTEN
+
+' Was aufgenommen wird und sich oeffnen laesst: nichts, was ein Programm ist
+DIM BILD_ENDUNGEN AS ARRAY OF STRING = ["jpg", "jpeg", "png", "gif", "bmp", "webp", "tif", "tiff"]
+DIM DOKUMENT_ENDUNGEN AS ARRAY OF STRING = ["pdf", "epub", "txt", "md", "rtf", "doc", "docx", "odt", "csv", "xls", "xlsx", "ods", "ppt", "pptx", "odp", "mp3", "m4a", "ogg", "flac", "wav", "mp4", "mkv", "webm", "mov"]
+
+CLASS Recherche
+    DIM datei AS STRING             ' "recherche/Wie man Rauchzeichen gibt.md"
+    DIM art AS STRING               ' eines aus RECHERCHE_ARTEN
+    DIM titel AS STRING
+    DIM quelle AS STRING            ' woher, in eigenen Worten
+    DIM adresse AS STRING           ' https://...
+    DIM anhang AS STRING            ' "recherche/dateien/holm.pdf"
+    DIM text AS STRING
+    DIM szenen AS ARRAY OF Eintrag
+    DIM karten AS ARRAY OF Karte
+    DIM fehlt AS ARRAY OF STRING    ' verknuepft, aber gerade nicht zu finden
+    DIM geschrieben AS STRING       ' so steht er auf der Platte
+    SUB Init(a AS STRING, t AS STRING)
+        art = a
+        titel = t
+    END SUB
+END CLASS
+
+FUNCTION rechercheArtName$(art AS STRING) AS STRING
+    SELECT CASE art
+        CASE "zitat"
+            RETURN "Zitat"
+        CASE "link"
+            RETURN "Link"
+        CASE "bild"
+            RETURN "Bild"
+        CASE "dokument"
+            RETURN "Dokument"
+    END SELECT
+    RETURN "Notiz"
+END FUNCTION
+
+' --- Was sich oeffnen laesst -----------------------------------------------------
+
+' "Holm.PDF" -> "pdf"
+FUNCTION endungVon$(name AS STRING) AS STRING
+    DIM n AS STRING = BASENAME(name)
+    DIM p AS INTEGER = INSTRREV(n, ".")
+    RETURN IIF(p < 0, "", LOWER$(MID$(n, p + 1)))
+END FUNCTION
+
+FUNCTION istBild(name AS STRING) AS BOOLEAN
+    RETURN ARRAY_INDEXOF(BILD_ENDUNGEN, endungVon$(name)) >= 0
+END FUNCTION
+
+' Nur eine Webseite: kein file:, kein javascript:, kein Programmaufruf
+FUNCTION adresseErlaubt(a AS STRING) AS BOOLEAN
+    RETURN REGEX_TEST(a, "(?i)^https?://[^\s/][^\s<>" + CHR$(34) + "]*$")
+END FUNCTION
+
+' Nur eine Kopie, die in der Recherche liegt, und nie ein Programm -- ein
+' fremdes Projekt darf keinen Doppelklick auf etwas anderes lenken
+FUNCTION anhangErlaubt(d AS STRING) AS BOOLEAN
+    IF NOT dateiErlaubt(d) OR LEFT$(REPLACE$(d, "\", "/"), LEN(ANHANG_ORDNER) + 1) <> ANHANG_ORDNER + "/" THEN RETURN FALSE
+    RETURN istBild(d) OR ARRAY_INDEXOF(DOKUMENT_ENDUNGEN, endungVon$(d)) >= 0
+END FUNCTION
+
+' Getippt wird oft nur "example.org/feuer"; ein ' kaeme beim Oeffnen nicht durch
+FUNCTION adresseSauber$(a AS STRING) AS STRING
+    DIM s AS STRING = REPLACE$(titelSauber$(a, ""), "'", "%27")
+    IF REGEX_TEST(s, "(?i)^[a-z0-9.-]+\.[a-z]{2,}([/?#]|$)") THEN RETURN "https://" + s
+    RETURN s
+END FUNCTION
+
+' "example.org" aus "https://www.example.org/feuer"
+FUNCTION adresseOrt$(a AS STRING) AS STRING
+    DIM s AS STRING = REGEX_REPLACE(a, "(?i)^https?://(www\.)?", "")
+    RETURN REGEX_REPLACE(s, "[/?#].*$", "")
+END FUNCTION
+
+' Wie ein Link heisst, bevor ihm jemand einen Namen gibt: das Ende der
+' Adresse in Worten und der Ort -- nachgefragt wird im Netz nicht.
+FUNCTION adresseTitel$(a AS STRING) AS STRING
+    DIM ort AS STRING = adresseOrt$(a)
+    DIM weg AS STRING = REGEX_REPLACE(REGEX_REPLACE(a, "(?i)^https?://[^/?#]*", ""), "[?#].*$", "")
+    DIM wort AS STRING = ""
+    DIM s AS STRING
+    FOR EACH s IN SPLIT$(weg, "/")
+        IF s <> "" THEN wort = s
+    NEXT
+    TRY
+        wort = URL_DECODE(REPLACE$(wort, "+", " "))
+    CATCH e
+        ' eine verstuemmelte Adresse: so, wie sie dasteht
+    END TRY
+    wort = titelSauber$(REGEX_REPLACE(REGEX_REPLACE(wort, "(?i)\.(html?|php|aspx?)$", ""), "[_\-]+", " "), "")
+    IF wort = "" THEN RETURN ort
+    RETURN UPPER$(LEFT$(wort, 1)) + MID$(wort, 1) + " – " + ort
+END FUNCTION
+
+' --- Lesen und Schreiben -----------------------------------------------------------
+
+FUNCTION rechercheText$(r AS Recherche) AS STRING
+    DIM aus AS STRING = "# " + r.titel + LF + "Art: " + rechercheArtName$(r.art) + LF
+    IF r.quelle <> "" THEN aus = aus + "Quelle: " + r.quelle + LF
+    IF r.adresse <> "" THEN aus = aus + "Adresse: " + r.adresse + LF
+    IF r.anhang <> "" THEN aus = aus + "Datei: " + r.anhang + LF
+    DIM e AS Eintrag
+    FOR EACH e IN r.szenen
+        aus = aus + "Zu: " + e.datei + LF
+    NEXT
+    DIM k AS Karte
+    FOR EACH k IN r.karten
+        aus = aus + "Zu: " + k.datei + LF
+    NEXT
+    DIM f AS STRING
+    FOR EACH f IN r.fehlt
+        aus = aus + "Zu: " + f + LF
+    NEXT
+    RETURN aus + LF + r.text
+END FUNCTION
+
+FUNCTION karteMitDatei(karten AS ARRAY OF Karte, datei AS STRING) AS INTEGER
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(karten) - 1
+        IF LOWER$(karten[i].datei) = LOWER$(datei) THEN RETURN i
+    NEXT
+    RETURN -1
+END FUNCTION
+
+' Haengt den Eintrag an das, was unter diesem Dateinamen steht
+SUB rechercheZu(r AS Recherche, datei AS STRING, p AS Projekt, karten AS ARRAY OF Karte)
+    DIM i AS INTEGER = szeneMitDatei(p, datei)
+    IF i >= 0 THEN
+        IF ARRAY_INDEXOF(r.szenen, p.liste[i]) < 0 THEN ARRAY_PUSH(r.szenen, p.liste[i])
+        RETURN
+    END IF
+    i = karteMitDatei(karten, datei)
+    IF i >= 0 THEN
+        IF ARRAY_INDEXOF(r.karten, karten[i]) < 0 THEN ARRAY_PUSH(r.karten, karten[i])
+    ELSEIF datei <> "" AND ARRAY_INDEXOF(r.fehlt, datei) < 0 THEN
+        ARRAY_PUSH(r.fehlt, datei)
+    END IF
+END SUB
+
+FUNCTION rechercheAusText(datei AS STRING, inhalt AS STRING, p AS Projekt, karten AS ARRAY OF Karte) AS Recherche
+    DIM r AS Recherche = NEW Recherche("notiz", LEFT$(BASENAME(datei), LEN(BASENAME(datei)) - 3))
+    r.datei = datei
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(REPLACE$(inhalt, CR + LF, LF), LF)
+    DIM i AS INTEGER = 0
+    WHILE i < LEN(zeilen)
+        DIM z AS STRING = TRIM$(zeilen[i])
+        IF i = 0 AND LEFT$(z, 2) = "# " THEN
+            r.titel = titelSauber$(MID$(z, 2), r.titel)
+        ELSEIF LEFT$(z, 4) = "Art:" THEN
+            DIM a AS STRING = LOWER$(TRIM$(MID$(z, 4)))
+            IF ARRAY_INDEXOF(RECHERCHE_ARTEN, a) >= 0 THEN r.art = a
+        ELSEIF LEFT$(z, 7) = "Quelle:" THEN
+            r.quelle = titelSauber$(MID$(z, 7), "")
+        ELSEIF LEFT$(z, 8) = "Adresse:" THEN
+            r.adresse = titelSauber$(MID$(z, 8), "")
+        ELSEIF LEFT$(z, 6) = "Datei:" THEN
+            r.anhang = TRIM$(MID$(z, 6))
+        ELSEIF LEFT$(z, 3) = "Zu:" THEN
+            rechercheZu(r, TRIM$(MID$(z, 3)), p, karten)
+        ELSE
+            EXIT WHILE
+        END IF
+        i = i + 1
+    WEND
+    ' genau eine Leerzeile trennt Kopf und Text
+    IF i > 0 AND i < LEN(zeilen) AND TRIM$(zeilen[i]) = "" THEN i = i + 1
+    DIM rest AS ARRAY OF STRING
+    WHILE i < LEN(zeilen)
+        ARRAY_PUSH(rest, zeilen[i])
+        i = i + 1
+    WEND
+    r.text = JOIN$(rest, LF)
+    ' nicht der Inhalt: wer die Datei von Hand anders ordnet, dem schriebe sie
+    ' sonst das blosse Ansehen um
+    r.geschrieben = rechercheText$(r)
+    RETURN r
+END FUNCTION
+
+SUB rechercheEinordnen(liste AS ARRAY OF Recherche, r AS Recherche)
+    DIM i AS INTEGER = 0
+    WHILE i < LEN(liste)
+        IF LOWER$(r.titel) < LOWER$(liste[i].titel) THEN EXIT WHILE
+        i = i + 1
+    WEND
+    ARRAY_INSERT(liste, i, r)
+END SUB
+
+FUNCTION rechercheLaden(p AS Projekt, karten AS ARRAY OF Karte) AS ARRAY OF Recherche
+    DIM liste AS ARRAY OF Recherche
+    DIM ordner AS STRING = p.ordner + "/" + RECHERCHE_ORDNER
+    IF DIR_EXISTS(ordner) THEN
+        DIM n AS STRING
+        FOR EACH n IN DIR_LIST(ordner, "*.md")
+            rechercheEinordnen(liste, rechercheAusText(RECHERCHE_ORDNER + "/" + BASENAME(n), READALL(ordner + "/" + BASENAME(n)), p, karten))
+        NEXT
+    END IF
+    RETURN liste
+END FUNCTION
+
+' Schreibt einen Eintrag; seine Datei heisst wie er und zieht mit
+SUB rechercheSpeichern(p AS Projekt, r AS Recherche)
+    DIM ordner AS STRING = p.ordner + "/" + RECHERCHE_ORDNER
+    IF NOT DIR_EXISTS(ordner) THEN DIR_CREATE(ordner)
+    DIM d AS STRING = RECHERCHE_ORDNER + "/" + freierName$(ordner, dateiStamm$(r.titel), BASENAME(r.datei))
+    IF r.datei <> "" AND d <> r.datei AND FILE_EXISTS(p.ordner + "/" + r.datei) THEN FILE_RENAME(p.ordner + "/" + r.datei, p.ordner + "/" + d)
+    r.datei = d
+    DIM t AS STRING = rechercheText$(r)
+    sicherSchreiben(p.ordner + "/" + d, t)
+    r.geschrieben = t
+END SUB
+
+' Szenen und Karten koennen umbenannt oder entfernt sein: schreibt jeden
+' Eintrag neu, bei dem das etwas aendert. Liefert, wie viele es waren.
+FUNCTION rechercheNachziehen(p AS Projekt, liste AS ARRAY OF Recherche, karten AS ARRAY OF Karte) AS INTEGER
+    DIM anzahl AS INTEGER = 0
+    DIM r AS Recherche
+    FOR EACH r IN liste
+        DIM i AS INTEGER
+        FOR i = LEN(r.szenen) - 1 TO 0 STEP -1
+            IF ARRAY_INDEXOF(p.liste, r.szenen[i]) < 0 THEN ARRAY_PUSH(r.fehlt, ARRAY_REMOVE_AT(r.szenen, i).datei)
+        NEXT
+        FOR i = LEN(r.karten) - 1 TO 0 STEP -1
+            IF ARRAY_INDEXOF(karten, r.karten[i]) < 0 THEN ARRAY_PUSH(r.fehlt, ARRAY_REMOVE_AT(r.karten, i).datei)
+        NEXT
+        IF rechercheText$(r) <> r.geschrieben THEN
+            rechercheSpeichern(p, r)
+            anzahl = anzahl + 1
+        END IF
+    NEXT
+    RETURN anzahl
+END FUNCTION
+
+' --- Anlegen und Entfernen ---------------------------------------------------------
+
+FUNCTION rechercheAnlegen(p AS Projekt, liste AS ARRAY OF Recherche, art AS STRING, titel AS STRING) AS Recherche
+    DIM r AS Recherche = NEW Recherche(art, titelSauber$(titel, rechercheArtName$(art)))
+    rechercheSpeichern(p, r)
+    rechercheEinordnen(liste, r)
+    RETURN r
+END FUNCTION
+
+' Nimmt eine Datei auf: eine Kopie kommt zu den Anhaengen, das Original bleibt
+FUNCTION rechercheAufnehmen(p AS Projekt, liste AS ARRAY OF Recherche, quelle AS STRING) AS Recherche
+    DIM name AS STRING = BASENAME(quelle)
+    DIM e AS STRING = endungVon$(name)
+    DIM stamm AS STRING = LEFT$(name, LEN(name) - LEN(e) - IIF(e = "", 0, 1))
+    IF NOT anhangErlaubt(ANHANG_ORDNER + "/x." + e) THEN THROW "Dateien dieser Art (" + IIF(e = "", "ohne Endung", "." + e) + ") nimmt die Recherche nicht auf: nur Bilder, Texte, Tabellen, PDF, Ton und Film."
+    DIM ordner AS STRING = p.ordner + "/" + ANHANG_ORDNER
+    IF NOT DIR_EXISTS(ordner) THEN DIR_CREATE(ordner)
+    DIM ziel AS STRING = freierName$(ordner, dateiStamm$(stamm), "", "." + e)
+    FILE_COPY(quelle, ordner + "/" + ziel)
+    DIM r AS Recherche = NEW Recherche(IIF(istBild(name), "bild", "dokument"), titelSauber$(REPLACE$(stamm, "_", " "), name))
+    r.anhang = ANHANG_ORDNER + "/" + ziel
+    rechercheSpeichern(p, r)
+    rechercheEinordnen(liste, r)
+    RETURN r
+END FUNCTION
+
+' Was in der Zwischenablage lag: eine Adresse wird ein Link, anderes ein Zitat
+FUNCTION rechercheAusAblage(p AS Projekt, liste AS ARRAY OF Recherche, inhalt AS STRING) AS Recherche
+    DIM t AS STRING = ohneRand$(inhalt)
+    IF TRIM$(t) = "" THEN RETURN NIL
+    DIM r AS Recherche
+    IF adresseErlaubt(TRIM$(t)) THEN
+        r = NEW Recherche("link", adresseTitel$(TRIM$(t)))
+        r.adresse = adresseSauber$(t)
+    ELSE
+        r = NEW Recherche("zitat", dateiStamm$(t))
+        r.text = t
+    END IF
+    rechercheSpeichern(p, r)
+    rechercheEinordnen(liste, r)
+    RETURN r
+END FUNCTION
+
+' In den Papierkorb des Projekts, samt Anhang -- ausser ein anderer braucht ihn
+SUB rechercheEntfernen(p AS Projekt, liste AS ARRAY OF Recherche, i AS INTEGER)
+    DIM weg AS Recherche = liste[i]
+    inDenPapierkorb(p, weg.datei)
+    ARRAY_REMOVE_AT(liste, i)
+    IF NOT anhangErlaubt(weg.anhang) THEN RETURN
+    DIM r AS Recherche
+    FOR EACH r IN liste
+        IF LOWER$(r.anhang) = LOWER$(weg.anhang) THEN RETURN
+    NEXT
+    inDenPapierkorb(p, weg.anhang)
+END SUB
+
+' --- Suchen und Auswaehlen -----------------------------------------------------------
+
+' Gehoert er zur Szene: an ihr selbst oder an einer Karte, die in ihr vorkommt?
+FUNCTION rechercheZurSzene(r AS Recherche, szene AS Eintrag, genannte AS ARRAY OF Karte) AS BOOLEAN
+    IF szene <> NIL AND ARRAY_INDEXOF(r.szenen, szene) >= 0 THEN RETURN TRUE
+    DIM k AS Karte
+    FOR EACH k IN r.karten
+        IF ARRAY_INDEXOF(genannte, k) >= 0 THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+' Steht jedes Wort der Suche irgendwo im Eintrag?
+FUNCTION rechercheTrifft(r AS Recherche, such AS STRING) AS BOOLEAN
+    DIM alles AS STRING = LOWER$(r.titel + " " + r.quelle + " " + r.adresse + " " + BASENAME(r.anhang) + " " + r.text)
+    DIM w AS STRING
+    FOR EACH w IN SPLIT$(LOWER$(titelSauber$(such, "")), " ")
+        IF w <> "" AND INSTR(alles, w) < 0 THEN RETURN FALSE
+    NEXT
+    RETURN TRUE
+END FUNCTION
+
+' Die Stellen in der Liste, die zu zeigen sind. was: "" = alles, "szene" =
+' zur offenen Szene, sonst eine Art
+FUNCTION rechercheAuswahl(liste AS ARRAY OF Recherche, such AS STRING, was AS STRING, szene AS Eintrag, genannte AS ARRAY OF Karte) AS ARRAY OF INTEGER
+    DIM aus AS ARRAY OF INTEGER
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(liste) - 1
+        DIM passt AS BOOLEAN = was = "" OR liste[i].art = was
+        IF was = "szene" THEN passt = rechercheZurSzene(liste[i], szene, genannte)
+        IF passt AND rechercheTrifft(liste[i], such) THEN ARRAY_PUSH(aus, i)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Die zweite Zeile in der Liste: worum es geht, in einer Zeile
+FUNCTION rechercheAuszug$(r AS Recherche) AS STRING
+    DIM t AS STRING = titelSauber$(REGEX_REPLACE(LEFT$(r.text, 400), "(?m)^\s*(#+|>|-|\*)\s+", ""), "")
+    IF t <> "" THEN RETURN LEFT$(t, 120)
+    IF r.quelle <> "" THEN RETURN r.quelle
+    IF r.adresse <> "" THEN RETURN adresseOrt$(r.adresse)
+    IF r.anhang <> "" THEN RETURN UPPER$(endungVon$(r.anhang))
+    RETURN ""
+END FUNCTION
+
+' --- Ins Blatt -------------------------------------------------------------------------
+
+' Ein Zitat fuer den Text: jede Zeile mit >, die Quelle als Notiz darunter
+' (Notizen kommen nicht ins Buch)
+FUNCTION rechercheFuersBlatt$(r AS Recherche) AS STRING
+    DIM aus AS STRING = ohneRand$(mitVorsatz$(ohneRand$(r.text), "> "))
+    DIM woher AS STRING = r.quelle
+    IF r.adresse <> "" THEN woher = woher + IIF(woher = "", "", ", ") + r.adresse
+    IF woher <> "" THEN aus = aus + LF + LF + "<!-- Quelle: " + REPLACE$(woher, "-->", "-- >") + " -->"
+    RETURN aus
+END FUNCTION

@@ -67,6 +67,34 @@ Neustart: • Unbenannt | 4 Wörter · 22 Zeichen · ca. 1 Min. Lesezeit | Entwu
 Text: Ein Gedanke für später
 Ende.
 
+=== das fenster waechst nicht von start zu start
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei daten/einstellungen.ini
+[fenster]
+breite=1180
+hoehe=700
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-neustart
+--- nochmal
+--probe-neustart
+--- nachher
+DIM z AS STRING
+DIM da AS BOOLEAN = FALSE
+FOR EACH z IN READLINES("daten/einstellungen.ini")
+    IF LEFT$(z, 1) = "[" THEN da = z = "[fenster]"
+    IF da AND TRIM$(z) <> "" THEN PRINT z
+NEXT
+--- zeitgrenze 40
+--- erwartet
+[fenster]
+breite=1180
+hoehe=700
+
 === datei und einstellungen nach dem lauf
 IMPORT "rz.dh"
 --- datei rz.dh
@@ -409,6 +437,94 @@ Zu: Titel: Nebel/Ziel: 2000//## Ankunft/- [Anna bleibt](szenen/Anna bleibt.md)/ 
 TRUE
 Wieder offen: Anna bleibt | ●  Fertig |  | Zum Schluss | Anna (1)
 Kein Ziel: FALSE FALSE [8 von 10 heute] 80 %, Leiste TRUE TRUE
+Ende.
+
+=== recherche: sammeln, verknuepfen, umbenennen, ins blatt, entfernen
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei daten/einstellungen.ini
+[fenster]
+breite=1280
+hoehe=700
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-recherche
+--- erwartet
+Ohne Projekt: FALSE 0
+TRUE
+Feld FALSE Karten TRUE
+Feld TRUE Karten FALSE, Menue TRUE
+Leer:
+  keiner offen; leer TRUE, Huelle FALSE, Korb FALSE
+Adresse: >Nasse decken – example.org
+  LINK [Nasse decken – example.org] [] [https://example.org/feuer/nasse-decken.html] []
+  Adresse TRUE, Bild FALSE, Ins Blatt FALSE, Oeffnen TRUE TRUE [https://example.org/feuer/nasse-decken.html]
+Text: >Nasse Decken geben den dicksten Rauch | Nasse decken – example.org
+  ZITAT [Nasse Decken geben den dicksten Rauch] [Grete Holm] [] [Nasse Decken geben den dicksten Rauch.]
+  Adresse TRUE, Bild FALSE, Ins Blatt TRUE, Oeffnen FALSE FALSE []
+Datei: >chronik 1742 | Nasse Decken geben den dicksten Rauch | Nasse decken – example.org
+  DOKUMENT [chronik 1742] [] [] []
+  Adresse FALSE, Bild FALSE, Ins Blatt FALSE, Oeffnen TRUE TRUE […/Nebel/recherche/dateien/chronik_1742.pdf]
+Neuer Link: chronik 1742 | Nasse Decken geben den dicksten Rauch | Nasse decken – example.org | >Neuer Link
+  LINK [Neuer Link] [] [] []
+  Adresse TRUE, Bild FALSE, Ins Blatt FALSE, Oeffnen TRUE FALSE []
+Mit Adresse: chronik 1742 | Nasse Decken geben den dicksten Rauch | Nasse decken – example.org | >Turm – example.org
+  LINK [Turm – example.org] [] [https://example.org/turm] []
+  Adresse TRUE, Bild FALSE, Ins Blatt FALSE, Oeffnen TRUE TRUE [https://example.org/turm]
+  Fremde Adresse: FALSE []
+Entfernt: >chronik 1742 | Nasse Decken geben den dicksten Rauch | Nasse decken – example.org
+  DOKUMENT [chronik 1742] [] [] []
+  Adresse FALSE, Bild FALSE, Ins Blatt FALSE, Oeffnen TRUE TRUE […/Nebel/recherche/dateien/chronik_1742.pdf]
+Bild: >berg | chronik 1742 | Nasse Decken geben den dicksten Rauch | Nasse decken – example.org
+  BILD [berg] [] [] []
+  Adresse FALSE, Bild TRUE, Ins Blatt FALSE, Oeffnen TRUE TRUE […/Nebel/recherche/dateien/berg.bmp]
+  hoch 156 bei 340, Vorschau TRUE
+Text und Bild: ZITAT
+Nur Bild: BILD Bild vom  TRUE 1
+Kaputt: FALSE kaputt
+Getippt: chronik 1742
+  Datei: # chronik 1742/Art: Dokument/Datei: recherche/dateien/chronik_1742.pdf//Holm beschreibt zwei Decken.
+Anbei: , offen, szenen/Elanda sah den Turm.md, szenen/Berta sah niemanden.md, karten/Elanda.md
+Wahl 0
+  Datei: # chronik 1742/Art: Dokument/Datei: recherche/dateien/chronik_1742.pdf/Zu: szenen/Elanda sah den Turm.md//Holm beschreibt zwei Decken.
+Bild: 200 260 60 0
+  Datei: # Nasse decken – example.org/Art: Link/Adresse: https://example.org/feuer/nasse-decken.html/Zu: karten/Elanda.md//
+Zur Szene: chronik 1742 | >Nasse decken – example.org
+  LINK [Nasse decken – example.org] [] [https://example.org/feuer/nasse-decken.html] []
+  Adresse TRUE, Bild FALSE, Ins Blatt FALSE, Oeffnen TRUE TRUE [https://example.org/feuer/nasse-decken.html]
+Andere Szene:
+  LINK [Nasse decken – example.org] [] [https://example.org/feuer/nasse-decken.html] []
+  Adresse TRUE, Bild FALSE, Ins Blatt FALSE, Oeffnen TRUE TRUE [https://example.org/feuer/nasse-decken.html]
+  Zu dieser Szene ist nichts verknüpft, auch nicht über eine Karte, die in ihr vorkommt.
+Gesucht: Nasse Decken geben den dicksten Rauch
+  LINK [Nasse decken – example.org] [] [https://example.org/feuer/nasse-decken.html] []
+  Adresse TRUE, Bild FALSE, Ins Blatt FALSE, Oeffnen TRUE TRUE [https://example.org/feuer/nasse-decken.html]
+  Datei: # chronik 1742/Art: Dokument/Datei: recherche/dateien/chronik_1742.pdf/Zu: szenen/Am Turm.md//Holm beschreibt zwei Decken.
+  Datei: # chronik 1742/Art: Dokument/Datei: recherche/dateien/chronik_1742.pdf/Zu: szenen/Am Turm.md//Holm beschreibt zwei Decken.
+  Datei: # Nasse Decken geben den dicksten Rauch/Art: Zitat/Quelle: Grete Holm//Nasse Decken geben den dicksten Rauch.
+  Datei: # Nasse decken – example.org/Art: Link/Adresse: https://example.org/feuer/nasse-decken.html/Zu: karten/Elanda Thorne.md//
+Szene: TRUE Ein Eintrag in der Recherche
+Hin: recherche szene
+Karte: karten Elanda Thorne
+Geloest: 0 FALSE
+Das Zitat: chronik 1742 | >Nasse Decken geben den dicksten Rauch | Nasse decken – example.org
+  ZITAT [Nasse Decken geben den dicksten Rauch] [Grete Holm] [] [Nasse Decken geben den dicksten Rauch.]
+  Adresse TRUE, Bild FALSE, Ins Blatt TRUE, Oeffnen FALSE FALSE []
+Blatt: Elanda sah den Turm.//> Nasse Decken geben den dicksten Rauch.//<!-- Quelle: Grete Holm -->//
+Zitat weg: >chronik 1742 | Nasse decken – example.org
+  DOKUMENT [chronik 1742] [] [] [Holm beschreibt zwei Decken.]
+  Adresse FALSE, Bild FALSE, Ins Blatt FALSE, Oeffnen TRUE TRUE […/Nebel/recherche/dateien/chronik_1742.pdf]
+Zu: 0 FALSE
+TRUE
+Wieder offen: >chronik 1742 | Nasse decken – example.org
+  DOKUMENT [chronik 1742] [Archiv] [] [Holm beschreibt zwei Decken.]
+  Adresse FALSE, Bild FALSE, Ins Blatt FALSE, Oeffnen TRUE TRUE […/Nebel/recherche/dateien/chronik_1742.pdf]
+Manuskript sauber: TRUE
+Papierkorb: Nasse Decken geben den dicksten Rauch.md, Text und Bild zugleich.md, Turm – example.org.md, berg.bmp, berg.md, kaputt.jpg, kaputt.md
+Fenster 700, Liste 142 (236)
 Ende.
 
 === stilpruefung
@@ -754,22 +870,23 @@ RAUCHZEICHEN_DATEN={fall}/daten
 --- argumente
 --probe-bereiche
 --- erwartet
-Ohne Projekt: X-------- Tabelle FALSE, rechts -----, Leiste TRUE
+Ohne Projekt: X--------- Tabelle FALSE, rechts ------, Leiste TRUE
 TRUE
-Mit Projekt: X-X------ Tabelle FALSE, rechts X----, Leiste TRUE
-Uebersicht: -XX------ Tabelle TRUE, rechts X----, Leiste TRUE
-Schreiben: X-X------ Tabelle FALSE, rechts X----, Leiste TRUE
-Noch einmal: X-X------ Tabelle FALSE, rechts X----, Leiste TRUE
-Karten: X--X----- Tabelle FALSE, rechts -X---, Leiste TRUE
-Stil: X---X---- Tabelle FALSE, rechts --X--, Leiste TRUE
-Finden: X----X--- Tabelle FALSE, rechts ---X-, Leiste TRUE
-Buch: X-----X-- Tabelle FALSE, rechts ----X, Leiste TRUE
-Zu: X-------- Tabelle FALSE, rechts -----, Leiste TRUE
-Szene: X-X------ Tabelle FALSE, rechts X----, Leiste TRUE
-Kreuz: X-------- Tabelle FALSE, rechts -----, Leiste TRUE
-Finden aus: X-------- Tabelle FALSE, rechts -----, Leiste TRUE
-Fokus: X------X- Tabelle FALSE, rechts -----, Leiste FALSE
-Fokus aus: X-------- Tabelle FALSE, rechts -----, Leiste TRUE
+Mit Projekt: X-X------- Tabelle FALSE, rechts X-----, Leiste TRUE
+Uebersicht: -XX------- Tabelle TRUE, rechts X-----, Leiste TRUE
+Schreiben: X-X------- Tabelle FALSE, rechts X-----, Leiste TRUE
+Noch einmal: X-X------- Tabelle FALSE, rechts X-----, Leiste TRUE
+Karten: X--X------ Tabelle FALSE, rechts -X----, Leiste TRUE
+Recherche: X---X----- Tabelle FALSE, rechts --X---, Leiste TRUE
+Stil: X----X---- Tabelle FALSE, rechts ---X--, Leiste TRUE
+Finden: X-----X--- Tabelle FALSE, rechts ----X-, Leiste TRUE
+Buch: X------X-- Tabelle FALSE, rechts -----X, Leiste TRUE
+Zu: X--------- Tabelle FALSE, rechts ------, Leiste TRUE
+Szene: X-X------- Tabelle FALSE, rechts X-----, Leiste TRUE
+Kreuz: X--------- Tabelle FALSE, rechts ------, Leiste TRUE
+Finden aus: X--------- Tabelle FALSE, rechts ------, Leiste TRUE
+Fokus: X-------X- Tabelle FALSE, rechts ------, Leiste FALSE
+Fokus aus: X--------- Tabelle FALSE, rechts ------, Leiste TRUE
 Links 300: Absatz TRUE, Groesse TRUE
 Links 600: Absatz TRUE, Groesse FALSE
 Links 760: Absatz FALSE, Groesse FALSE
