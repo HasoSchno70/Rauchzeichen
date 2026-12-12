@@ -198,8 +198,9 @@ Sehr sehr müde, nein nein, der der Frau.
 Zeile eins  /zeile zwei
 Er sagte: „Ja.“ Und ging.
 Darum geht es: das Haus.
+Er sah Rauk. Rauk sprach, und Rauk, Rauk schwieg.
 --- erwartet
-29 Zeilen
+30 Zeilen
 Siehe https://www.beispiel.de/a,b.Html und hans@beispiel.de. Das steht in main.dh und kern.dh, gut.
 
 === stellen ueber absaetze, englisch, notizen
@@ -264,6 +265,7 @@ glatt(a + "Come" + a + ", he said. " + a + "It's 'fine'" + a, "englisch")
 glatt("Das geht's ... und - nein -- doch. 3 - 2")
 ' Trenner, Aufzaehlung, Zitat, Notiz und Zoll bleiben
 glatt("---" + LF + "- Punkt" + LF + "> " + a + "Ja" + a + LF + "<!-- " + a + "x" + a + " ... -->" + LF + "27" + a + " breit" + LF + "* * *")
+glatt("| a ... | b - c |" + LF + "- - -")
 glatt("Schon „gut“ – so …")
 --- datei rz.dh
 IMPORT "regex"
@@ -276,6 +278,7 @@ IMPORT "{sammlung}/../../../kern/regeln.dh"
 1 “Come”, he said. “It’s 'fine'”
 1 Das geht’s … und – nein – doch. 3 – 2
 1 ---/- Punkt/> „Ja“/<!-- "x" ... -->/27" breit/* * *
+0 | a ... | b - c |/- - -
 0 Schon „gut“ – so …
 
 === beim tippen
@@ -300,9 +303,11 @@ tipp(a + "Komm" + a + ", sagte er. (" + a + "Ja" + a + ") 27" + a + " breit")
 tipp(a + "Er rief 'Halt' und geht's" + a + " Rauk's Haus")
 tipp(a + "Er rief 'Halt'" + a, "spitz")
 tipp(a + "It's 'fine'" + a, "englisch")
+tipp(a + "'Wie geht's dir', fragte er" + a)
 ' drei Punkte, vier nicht; der Strich zwischen Woertern, nicht der Trenner
 tipp("Er kam ... und .... ja - nein -- doch")
 tipp("---" + LF + "- Punkt" + LF + "-- x")
+PRINT tippHilfe("Er kam ....", 11, "deutsch", TRUE).von; " "; tippHilfe("Er kam ...", 10, "deutsch", TRUE).von
 ' Vertipper, auch gross; was dazu zu fragen ist, steht dahinter
 tipp("Nciht udn auhc, DAs HAus GmbH PKWs USA")
 tipp("nciht udn DAs ", "deutsch", FALSE)
@@ -318,8 +323,10 @@ IMPORT "{sammlung}/../../../kern/regeln.dh"
 „Er rief ‚Halt‘ und geht’s“ Rauk’s Haus
 »Er rief ›Halt‹«
 “It’s ‘fine’”
+„‚Wie geht’s dir‘, fragte er“
 Er kam … und …. ja – nein – doch
 ---/- Punkt/-- x
+-1 7
 Nicht und auch, Das Haus GmbH PKWs USA  | Nciht udn auhc DAs HAus
 nciht udn Das   | DAs
 <!-- "x" ... nciht 

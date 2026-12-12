@@ -230,7 +230,6 @@ SUB tippen()
             t = LEFT$(t, h.von) + h.neu + MID$(t, h.bis)
             pos = pos + um
             i = i + um
-            GTK_TEXT_SET_CURSOR(blatt, pos)
         END IF
     WEND
     tippStand = t

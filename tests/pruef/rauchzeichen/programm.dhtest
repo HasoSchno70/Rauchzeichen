@@ -1712,6 +1712,10 @@ F4 aus, Feld offen: Feld TRUE TRUE TRUE | 1 Stelle in 1 Szene | 0,0,1 | ganz TRU
   rot <> blau <sagte dass|>
 Feld zu: Feld FALSE FALSE FALSE | 1 Stelle in 1 Szene | 0,0,1 | ganz TRUE
   rot <> blau <>
+Halb: Feld TRUE TRUE TRUE | 1 Stelle in 1 Szene | 0,0,1 | ganz TRUE
+  rot <> blau <sagte dass|>
+Gewechselt: Feld TRUE TRUE TRUE | 2 Stellen in 1 Szene | 1,0,1 | ganz TRUE
+  rot <> blau <>
 Getippt:
   "Komm", sagte er. ("Ja") 27" -> „Komm“, sagte er. („Ja“) 27" TRUE
   "Er rief 'Halt' und geht's" Rauk's Haus -> „Er rief ‚Halt‘ und geht’s“ Rauk’s Haus TRUE
@@ -1722,13 +1726,14 @@ Spitz: FALSE TRUE FALSE
   "Er rief 'Halt'". -> »Er rief ›Halt‹«. TRUE
 Zurueckgenommen: Er ...
 Eingefuegt: "so" ... nciht 
+Anderswo: Er ... kam!
 Geglaettet: »so« … nciht 
   1 Absatz geglättet
 Wieder rau: "so" ... nciht 
   "so" ... -> "so" ... TRUE
-In der Rede: Feld FALSE FALSE FALSE | 1 Stelle in 1 Szene | 0,0,1 | ganz FALSE
+In der Rede: Feld FALSE FALSE FALSE | 2 Stellen in 1 Szene | 1,0,1 | ganz FALSE
   rot <> blau <>
-Verlassen: Feld FALSE FALSE FALSE | 1 Stelle in 1 Szene | 0,0,1 | ganz FALSE
+Verlassen: Feld FALSE FALSE FALSE | 2 Stellen in 1 Szene | 1,0,1 | ganz FALSE
   rot <> blau <„Komm|>
 Gesichert: [recht] an=ja woerterbuch= gruppen=wort regel zeichen ganz=ja tippen=ja anfuehrung=deutsch  
 Ende.

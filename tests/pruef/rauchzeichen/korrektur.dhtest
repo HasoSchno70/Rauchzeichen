@@ -3,7 +3,7 @@
 
 === woerterbuch und regeln zusammen
 IMPORT "rz.dh"
-DIM t AS STRING = "Er sagte dass das Huas das das Haus." + LF + LF + "hasu er."
+DIM t AS STRING = "Er sagte dass das Huas das das Haus." + LF + LF + "hasu er sagte. Garnicht das Haus."
 ' ohne Woerterbuch die Regeln allein
 zeig("Ohne", textFehler(t, nichts, nichts, RECHT_GRUPPEN, 60000))
 rechtOeffnen$("system:de-DE")
@@ -63,13 +63,13 @@ TRY nsumae
 --- umgebung
 DHRT_DICTIONARIES={fall}/buecher
 --- erwartet
-Ohne: komma@3[sagte dass>sagte, dass]
-Alle: komma@3[sagte dass>sagte, dass] wort@18[Huas>Haus] wort@38[hasu>Haus]
-wort: wort@18[Huas>Haus] wort@38[hasu>Haus]
-regel:
+Ohne: komma@3[sagte dass>sagte, dass] gross@38[hasu>Hasu] verwechselt@53[Garnicht>Gar nicht]
+Alle: komma@3[sagte dass>sagte, dass] wort@18[Huas>Haus] wort@38[hasu>Haus] verwechselt@53[Garnicht>Gar nicht]
+wort: wort@18[Huas>Haus] wort@38[hasu>Haus] wort@53[Garnicht>]
+regel: gross@38[hasu>Hasu] verwechselt@53[Garnicht>Gar nicht]
 zeichen: komma@3[sagte dass>sagte, dass]
 Keine:
-Erlaubt: komma@3[sagte dass>sagte, dass] wort@38[hasu>Haus]
+Erlaubt: komma@3[sagte dass>sagte, dass] wort@38[hasu>Haus] verwechselt@53[Garnicht>Gar nicht]
 Vor dem Nebensatz steht ein Komma. | Das Wörterbuch kennt es nicht.
 TRUE
 
@@ -145,11 +145,12 @@ ARRAY_PUSH(p.liste, NEW Eintrag("kapitel", "er er", ""))
 szene("Eins", "Er sagte dass er kam. Das das Haus.")
 szene("Zwei", "Er sagte, das Haus.")
 szene("Drei", "")
+WRITEALL("buch/szenen/Drei.md", "für für", "cp1252")     ' laesst sich nicht lesen
 szene("Vier", "Das Haus , er er.")
 DIM alle AS ARRAY OF Korrekturszene = korrekturSzenen(p)
 PRINT LEN(alle); " | "; korrekturZeile$(alle, FALSE)
 ' ohne Zeit geschieht nichts, mit Zeit geht es weiter
-PRINT korrekturPruefen(p, alle, nichts, nichts, RECHT_GRUPPEN, 0); " "; alle[0].fertig
+PRINT korrekturPruefen(p, alle, nichts, nichts, RECHT_GRUPPEN, 0); " "; alle[0].gelesen
 PRINT korrekturPruefen(p, alle, nichts, nichts, RECHT_GRUPPEN, 60000)
 DIM s AS Korrekturszene
 FOR EACH s IN alle

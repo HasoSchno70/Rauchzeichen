@@ -584,7 +584,6 @@ END SUB
 SUB textHolen()
     textNeu = FALSE
     DIM t AS STRING = GTK_GET_TEXT$(blatt)
-    tippStand = t
     IF t = letzterText THEN RETURN
     letzterText = t
     offen = TRUE

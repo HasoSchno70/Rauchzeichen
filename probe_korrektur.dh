@@ -169,6 +169,21 @@ SUB probeKorrSchritt()
             beiSignal("recht_menue", "activate")
             beiSignal("speichern", "activate")
         CASE 7
+            ' ein halbes Wort zaehlt erst, wenn seine Szene verlassen ist
+            GTK_SET_CHECKED(kKorr, TRUE)
+            beiSignal("kk_knopf", "toggled")
+            GTK_TEXT_INSERT(blatt, " Flumm")
+            beiSignal("getippt", "changed")
+            textHolen()
+            auszeichnen()
+            korrSicht("Halb")
+            DIM andere AS Eintrag
+            FOR EACH andere IN buch.liste
+                IF andere.art = "szene" AND andere <> offenEintrag THEN EXIT FOR
+            NEXT
+            szeneOeffnen(andere)
+            korrSicht("Gewechselt")
+            beiSignal("kk_zu", "clicked")
             projektSchliessen()
             pfad = ""
             PRINT "Getippt:"
@@ -193,6 +208,16 @@ SUB probeKorrSchritt()
             beiSignal("getippt", "changed")
             textHolen()
             korrText("Eingefuegt")
+            ' etwas aendert sich anderswo, nicht an der Marke
+            textSetzen("Er ... kam")
+            GTK_TEXT_SET_CURSOR(blatt, 6)
+            GTK_TEXT_REPLACE(blatt, 10, 10, "!")
+            beiSignal("getippt", "changed")
+            textHolen()
+            korrText("Anderswo")
+            textSetzen("")
+            GTK_TEXT_INSERT(blatt, q$("so") + " ... nciht ")
+            textHolen()
             beiSignal("recht_glatt", "activate")
             korrText("Geglaettet")
             PRINT "  "; GTK_GET_TEXT$(statusLinks)

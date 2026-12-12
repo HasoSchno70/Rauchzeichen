@@ -13,7 +13,7 @@ einem modernen BASIC; die Oberfläche kommt aus dem Modul `gtk`.
 
 **Ein Arbeitsplatz mit eigenen Farben.** Ganz links steht die Leiste mit den
 Bereichen, jeder in seiner Farbe: *Schreiben*, *Übersicht*, *Pinnwand*,
-*Zeitstrahl*, *Szene*, *Karten*, *Recherche*, *Stil*, *Finden* und *Buch*; dieselbe Farbe trägt rechts der Kopf
+*Zeitstrahl*, *Szene*, *Karten*, *Recherche*, *Korrektur*, *Stil*, *Finden* und *Buch*; dieselbe Farbe trägt rechts der Kopf
 des Feldes, das der Knopf öffnet. Ein zweiter Klick oder das Kreuz im Kopf
 schließt es. Was ein Projekt braucht, ist blass, solange keines offen ist.
 
@@ -25,7 +25,39 @@ ihren Farben, ebenso der Stand jeder Szene.
 hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text.
 
-## Stand: Stufe 14 – Startseite
+## Stand: Stufe 15 – Korrektur
+
+![Die Korrektur](screenshot-korrektur.png)
+
+**Korrektur** (`Strg+F4` oder der Knopf links, in jedem Text). Ein Wörterbuch
+sieht nur Wörter, die es nicht gibt. Dazu kommen jetzt Regeln für das, was
+trotzdem falsch ist, auf dem Blatt blau unterschlängelt:
+
+- **Verwechselt und doppelt:** „seid gestern“, „im laufe“, „wieder Willen“,
+  „Er nahm dass Buch“, „größer wie“, „garnicht“, „in in“, ein kleiner Satzanfang.
+- **Kommas und Zeichen:** das Komma vor „dass“ und „weil“, das nach der
+  wörtlichen Rede, offene Anführungen, fehlende und doppelte Leerzeichen.
+
+Rechts stehen alle Stellen des ganzen Buchs, Szene für Szene, oder nur die der
+offenen. Unten steht die eine, um die es geht, mit Grund und Vorschlägen: ein
+Klick setzt ein und geht zur nächsten, auch in die nächste Szene.
+*Übergehen* heißt, die Stelle ist richtig so und wird nicht wieder gemeldet
+(`uebergangen.txt` im Ordner des Buchs; zurück über das Menü). Geändert wird
+auf dem Blatt, `Strg+Z` nimmt es zurück. Grund und Vorschlag zeigt auch ein
+Rechtsklick.
+
+**Beim Tippen** wird aus `"so"` gleich „so“, aus ` - ` ein Gedankenstrich, aus
+drei Punkten „…“, aus „nciht“ „nicht“ und aus „DAs“ „Das“. `Strg+Z` nimmt die
+Berichtigung zurück, und dabei bleibt es. Im Menü lässt sie sich abschalten und
+die Form der Anführungen wählen: „so“, »so« oder “so”. *Zeichen im Text
+glätten* macht dasselbe mit einem Text, der schon da ist.
+
+Die Regeln sagen lieber nichts als etwas Falsches. Grammatik, die man nur
+versteht, wenn man den Satz versteht („Der Hund bellen laut“), prüfen sie
+nicht; die meisten davon gibt es nur für Deutsch. Der Text verlässt den
+Rechner auch hier nicht.
+
+Aus Stufe 14 – Startseite:
 
 ![Die Startseite](screenshot-start.png)
 
@@ -217,8 +249,8 @@ Ruhe.
   steht die Auswahl, auch Englisch, und jede andere `.dic`-Datei.
 
 Geprüft wird Wort für Wort auf diesem Rechner; der Text verlässt ihn nicht.
-Grammatik und Zeichensetzung prüft Rauchzeichen nicht, und ein falsches Wort,
-das es auch gibt, fällt ihm nicht auf.
+Ein falsches Wort, das es auch gibt, kennt jedes Wörterbuch: dafür sind die
+Regeln der Korrektur da.
 
 Aus Stufe 6 – Übersicht:
 
@@ -447,19 +479,21 @@ ordnen, `zeitstrahl.dhtest` Handlungsstränge, Reihen, Linien und das Ziehen,
 `fassungen.dhtest` das Festhalten, Benennen und Entfernen von Fassungen,
 `vergleich.dhtest` was zwischen zwei Texten weg und was neu ist,
 `zuletzt.dhtest` die Liste hinter der Startseite und die Einbände,
-`rechtschreibung.dhtest` Wörterbücher und eigene Wörter, `ausgabe.dhtest`
+`rechtschreibung.dhtest` Wörterbücher und eigene Wörter, `regeln.dhtest` was
+die Regeln anstreichen und was nicht, das Glätten und das Tippen,
+`korrektur.dhtest` den Weg durch alle Szenen und das Übergehen, `ausgabe.dhtest`
 HTML, EPUB, Silbentrennung und den Satz der Seiten, `projektsuche.dhtest`
 Suchen, Ersetzen und Zurücknehmen über alle Szenen, `buchformate.dhtest`
 Maße und Ränder der Seiten, `installer.dhtest` was der Installer von GTK
 mitnimmt, `farben.dhtest` ob jede Schrift auf ihrem Grund zu lesen ist (bei
 Tag und bei Nacht), die Farben der Kapitel und die Größe des Fensters,
 `recherche.dhtest` die Einträge der Recherche, ihre Verknüpfungen und was
-sich öffnen lässt – alle zwanzig ohne Oberfläche. `programm.dhtest` prüft das ganze Programm mit GTK:
+sich öffnen lässt – alle zweiundzwanzig ohne Oberfläche. `programm.dhtest` prüft das ganze Programm mit GTK:
 `--probe` bedient es selbst (tippen, sichern, formatieren, rückgängig,
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
 dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
-`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-ausgabe` mit dem Ausgeben, `--probe-suche` mit der Suche im
+`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-ausgabe` mit dem Ausgeben, `--probe-suche` mit der Suche im
 ganzen Projekt, `--probe-bereiche` mit der Leiste links, `--probe-recherche` mit der
 Recherche (geöffnet wird dabei nichts); `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
@@ -505,8 +539,9 @@ das Ziehen und Ablegen (`GTK_DRAG_SOURCE`, `GTK_DROP_TARGET`) und
 13. ~~Pinnwand: die Szenen als Karten zum Schieben~~
 14. ~~Handlungsstränge und Zeitstrahl~~
 15. ~~Fassungen einer Szene~~
-16. ~~Startseite~~ (dieser Stand)
-17. Englische Oberfläche
+16. ~~Startseite~~
+17. ~~Korrektur über das ganze Buch, Berichtigen beim Tippen~~ (dieser Stand)
+18. Englische Oberfläche
 
 ## Lizenz
 
