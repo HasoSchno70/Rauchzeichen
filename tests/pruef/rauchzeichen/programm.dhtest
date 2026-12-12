@@ -98,8 +98,8 @@ groesse=14
 umbruch=nein
 spalte=ja
 navigator=ja
-karten=nein
-szene=nein
+rechts=
+stil=wieder fuell satz absatz
 navibreite=n
 
 [schreiben]
@@ -393,4 +393,67 @@ Zu: Titel: Nebel/Ziel: 2000//## Ankunft/- [Anna bleibt](szenen/Anna bleibt.md)/ 
 TRUE
 Wieder offen: Anna bleibt | ●  Fertig |  | Zum Schluss | Anna (1)
 Kein Ziel: FALSE FALSE [8 von 10 heute] 80 %, Leiste TRUE TRUE
+Ende.
+
+=== stilpruefung
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei daten/einstellungen.ini
+[ansicht]
+rechts=stil
+stil=fuell satz
+[fenster]
+breite=1280
+hoehe=860
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-stil
+--- erwartet
+Gemerkt: Stil TRUE TRUE TRUE, Karten FALSE FALSE
+Leer: -0 0 0 -0 | Noch kein Text. | 
+  
+  wieder<> fuell<> satz<> absatz<>
+Zu: Stil FALSE FALSE FALSE, Karten FALSE FALSE
+Auf: Stil TRUE TRUE TRUE, Karten FALSE FALSE
+Getippt: -2 1 0 -0 | Lesbarkeit 15 – leicht · 5 Wörter je Satz | 
+  fuell,Vielleicht,Füllwort
+  wieder<> fuell<Vielleicht> satz<> absatz<>
+Wiederholungen dazu: 2 1 0 -0 | Lesbarkeit 15 – leicht · 5 Wörter je Satz | 
+  fuell,Vielleicht,Füllwort / wieder,Nebel,wieder nach 4 Wörtern / wieder,Elanda,wieder nach 9 Wörtern
+  wieder<ElandaNebelNebelElanda> fuell<Vielleicht> satz<> absatz<>
+Ohne Fuellwoerter: 2 -1 0 -0 | Lesbarkeit 15 – leicht · 5 Wörter je Satz | 
+  wieder,Nebel,wieder nach 4 Wörtern / wieder,Elanda,wieder nach 9 Wörtern
+  wieder<ElandaNebelNebelElanda> fuell<> satz<> absatz<>
+Klick 1: [Elanda] TRUE
+Klick 0: [Nebel] TRUE
+TRUE
+Projekt: 2 -1 0 -0 | Lesbarkeit 13 – leicht · 4 Wörter je Satz | 
+  wieder,Nebel,wieder nach 4 Wörtern / wieder,Elanda,wieder nach 9 Wörtern
+  wieder<ElandaNebelNebelElanda> fuell<> satz<> absatz<>
+Karten: Stil FALSE FALSE FALSE, Karten TRUE TRUE
+Nicht gefaerbt: 2 -1 0 -0 | Lesbarkeit 13 – leicht · 4 Wörter je Satz | 
+  wieder,Nebel,wieder nach 4 Wörtern / wieder,Elanda,wieder nach 9 Wörtern
+  wieder<> fuell<> satz<> absatz<>
+Stil: Stil TRUE TRUE TRUE, Karten FALSE FALSE
+Mit Karte: 1 -1 0 -0 | Lesbarkeit 13 – leicht · 4 Wörter je Satz | 
+  wieder,Nebel,wieder nach 4 Wörtern
+  wieder<NebelNebel> fuell<> satz<> absatz<>
+Fokus: Stil FALSE TRUE TRUE, Karten FALSE FALSE
+Im Fokus: 1 -1 0 -0 | Lesbarkeit 13 – leicht · 4 Wörter je Satz | 
+  wieder,Nebel,wieder nach 4 Wörtern
+  wieder<> fuell<> satz<> absatz<>
+Danach: 1 -1 0 -0 | Lesbarkeit 13 – leicht · 4 Wörter je Satz | 
+  wieder,Nebel,wieder nach 4 Wörtern
+  wieder<NebelNebel> fuell<> satz<> absatz<>
+Nichts: 0 -0 0 -0 | Lesbarkeit 2 – leicht · 2 Wörter je Satz | Nichts gefunden.
+  
+  wieder<> fuell<> satz<> absatz<>
+Viele: 300 1.400 … und 1.101 weitere
+Aus: Stil FALSE FALSE FALSE, Karten FALSE FALSE
+Farbe: FALSE
+Farbe: TRUE
+Schmaler: TRUE, in der Mitte: TRUE
 Ende.

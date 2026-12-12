@@ -1,0 +1,116 @@
+' Rauchzeichen -- die Probe fuer die Stilpruefung (--probe-stil): das Feld
+' rechts, die Farben im Text, Anklicken, Tippen, Karten und der Fokus.
+' Wie probe.dh ohne Dialoge, mit Protokoll.
+
+DIM stilBreite AS INTEGER = 0
+
+SUB stilSicht(was AS STRING)
+    PRINT was; ": Stil "; GTK_GET_PROPERTY_BOOL(stilFeld, "visible"); " "; GTK_GET_CHECKED(kStil); " "; GTK_GET_CHECKED(pStil); ", Karten "; GTK_GET_PROPERTY_BOOL(kartenFeld, "visible"); " "; GTK_GET_CHECKED(kKarten)
+END SUB
+
+' Die Zaehler, die Lesbarkeit, die Liste -- und was auf dem Blatt gefaerbt ist
+SUB stilLesen(was AS STRING)
+    DIM aus AS STRING = was + ":"
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(STIL_ARTEN) - 1
+        aus = aus + " " + IIF(GTK_GET_CHECKED(stilKaesten[i]), "", "-") + GTK_GET_TEXT$(stilZahlen[i])
+    NEXT
+    aus = aus + " | " + GTK_GET_TEXT$(stilLesbarkeit) + " | " + GTK_GET_TEXT$(stilRest)
+    PRINT aus
+    PRINT "  "; LEFT$(REPLACE$(REPLACE$(stilKennung, CHR$(9), ","), LF, " / "), 160)
+    aus = " "
+    DIM art AS STRING
+    FOR EACH art IN STIL_ARTEN
+        DIM wort AS STRING = ""
+        FOR i = 0 TO MIN(200, LEN(letzterText)) - 1
+            IF GTK_TEXT_HAS_TAG(blatt, "st_" + art, i) THEN wort = wort + MID$(letzterText, i, 1)
+        NEXT
+        IF LEN(wort) > 30 THEN wort = LEFT$(wort, 30) + ".."
+        aus = aus + " " + art + "<" + REPLACE$(wort, LF, "/") + ">"
+    NEXT
+    PRINT aus
+END SUB
+
+SUB stilKasten(nr AS INTEGER, an AS BOOLEAN)
+    GTK_SET_CHECKED(stilKaesten[nr], an)
+    beiSignal("stil_art", "toggled")
+END SUB
+
+SUB stilKlick(nr AS INTEGER)
+    GTK_SET_SELECTED(stilLeiste, nr)
+    beiSignal("stil_wahl", "row-activated")
+    PRINT "Klick "; nr; ": ["; MID$(GTK_GET_TEXT$(blatt), GTK_TEXT_GET_SELECTION_START(blatt), GTK_TEXT_GET_SELECTION_END(blatt) - GTK_TEXT_GET_SELECTION_START(blatt)); "] "; GTK_GET_PROPERTY_BOOL(blatt, "has-focus")
+END SUB
+
+SUB probeStilSchritt()
+    schritt = schritt + 1
+    DIM warten AS INTEGER = ruheMs + 4 * TAKT_MS
+    SELECT CASE schritt
+        CASE 1
+            ' aus den Einstellungen: offen, nur Fuellwoerter und Saetze
+            stilSicht("Gemerkt")
+            stilLesen("Leer")
+            ' auch ohne Projekt laesst es sich schalten
+            GTK_SET_CHECKED(kStil, FALSE)
+            beiSignal("stil_knopf", "toggled")
+            stilSicht("Zu")
+            GTK_SET_CHECKED(kStil, TRUE)
+            beiSignal("stil_knopf", "toggled")
+            stilSicht("Auf")
+            GTK_SET_TEXT(blatt, "Elanda sah den Nebel. _Vielleicht_ kam der Nebel näher, Elanda.")
+        CASE 2
+            stilLesen("Getippt")
+            stilKasten(0, TRUE)
+            stilLesen("Wiederholungen dazu")
+            stilKasten(1, FALSE)
+            stilLesen("Ohne Fuellwoerter")
+            stilKlick(1)
+            ' gleich nach dem Tippen geklickt: die Stelle stimmt trotzdem
+            GTK_TEXT_SET_CURSOR(blatt, 0)
+            GTK_TEXT_INSERT(blatt, "Ach. ")
+            beiSignal("getippt", "changed")
+            stilKlick(0)
+            ' mit einer Karte ist Elanda ein Name
+            PRINT projektNeu(datenOrdner + "/Buch", TRUE)
+            stilLesen("Projekt")
+            DIM k AS Karte = karteAnlegen(buch, karten, "figur", "Elanda")
+            GTK_SET_CHECKED(kKarten, TRUE)
+            beiSignal("karten_knopf", "toggled")
+            stilSicht("Karten")
+            stilLesen("Nicht gefaerbt")
+            GTK_SET_CHECKED(pStil, TRUE)
+            beiSignal("stil_menue", "activate")
+            stilSicht("Stil")
+            stilLesen("Mit Karte")
+            fokusSetzen(TRUE)
+            stilSicht("Fokus")
+            stilLesen("Im Fokus")
+            fokusSetzen(FALSE)
+            stilLesen("Danach")
+            GTK_SET_TEXT(blatt, "Alles gut.")
+            textHolen()
+            auszeichnen()
+            stilLesen("Nichts")
+            stilKasten(1, TRUE)
+            GTK_SET_TEXT(blatt, REPEAT$("wohl ", 1400) + ".")
+            textHolen()
+            auszeichnen()
+            PRINT "Viele: "; LEN(stilZeilen); " "; GTK_GET_TEXT$(stilZahlen[1]); " "; GTK_GET_TEXT$(stilRest)
+            GTK_SET_CHECKED(kStil, FALSE)
+            beiSignal("stil_knopf", "toggled")
+            stilSicht("Aus")
+            PRINT "Farbe: "; GTK_TEXT_HAS_TAG(blatt, "st_fuell", 1)
+        CASE 3
+            stilBreite = GTK_GET_WIDTH(roll)
+            GTK_SET_CHECKED(kStil, TRUE)
+            beiSignal("stil_knopf", "toggled")
+            PRINT "Farbe: "; GTK_TEXT_HAS_TAG(blatt, "st_fuell", 1)
+        CASE 4
+            ' das Feld nimmt dem Blatt Platz, abgeschnitten wird nichts
+            DIM frei AS INTEGER = GTK_GET_WIDTH(teiler) - GTK_GET_WIDTH(navi)
+            PRINT "Schmaler: "; frei < stilBreite; ", in der Mitte: "; ABS(randJetzt - spaltenRand(frei, groesse, spalte)) <= 8
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(warten, "probe")
+END SUB

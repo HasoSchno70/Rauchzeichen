@@ -1,0 +1,205 @@
+' Rauchzeichen -- die Stilpruefung, ohne Oberflaeche: Wiederholungen,
+' Fuellwoerter, lange Saetze und schwer lesbare Absaetze eines deutschen
+' Textes. Sie rechnet nur, sie weiss nichts besser: jeder Befund ist ein
+' Hinweis auf eine Stelle, an der sich ein zweiter Blick lohnt.
+'
+' Gelesen wird ohne Notizen, Ueberschriften und Markdown-Zeichen; alle
+' Stellen gelten im urspruenglichen Text. Braucht text, markdown, karten.
+
+CONST WIEDER_ABSTAND = 30       ' so viele Woerter weiter faellt dasselbe Wort noch auf
+CONST SATZ_LANG = 30            ' ab so vielen Woertern gilt ein Satz als lang
+CONST LIX_MITTEL = 40
+CONST LIX_SCHWER = 50
+CONST ABSATZ_WOERTER = 15       ' kuerzere Absaetze sagen nichts ueber die Lesbarkeit
+
+DIM STIL_ARTEN AS ARRAY OF STRING = ["wieder", "fuell", "satz", "absatz"]
+
+DIM FUELLWOERTER AS STRING = "allerdings allzu also ansonsten anscheinend auffallend augenscheinlich ausnahmslos bekanntlich beinahe bestimmt bloß buchstäblich durchaus durchweg echt eben ebenfalls eigentlich einfach einigermaßen endlich entsprechend ergo erheblich etwa etwas fast folglich förmlich freilich ganz gänzlich gar geradezu gewiss gewissermaßen gleichsam glücklicherweise grundsätzlich halt hingegen höchst höchstens immerhin insbesondere insofern irgend irgendwann irgendwas irgendwie irgendwo ja jedenfalls jedoch keinesfalls keineswegs leider letztlich lediglich mal manchmal mehrfach meist meistens mitunter möglicherweise natürlich neulich nun nämlich offenbar offenkundig offensichtlich ohnehin plötzlich praktisch quasi recht regelrecht reichlich relativ richtiggehend schlicht schlichtweg schließlich schlussendlich schon sehr selbstredend selbstverständlich seltsamerweise sicherlich sogar sonst sowieso sozusagen tatsächlich total trotzdem überaus überdies üblicherweise übrigens umständehalber unbedingt ungefähr ungemein unglaublich unsagbar vergleichsweise vermutlich vielfach vielleicht völlig vollkommen vollständig wahrscheinlich weitgehend wirklich wohl womöglich ziemlich zudem zugegeben zumeist zweifellos zweifelsohne"
+
+' Was sich wiederholen darf: Artikel, Pronomen, Binde- und Hilfswoerter
+DIM ALLERWELTSWOERTER AS STRING = "aber alle allem allen aller alles auch beide beiden beim bevor bist dabei dadurch dafür dagegen daher dahin damit danach daneben dann daran darauf daraus darf darin darüber darum darunter dass davon davor dazu dein deine deinem deinen deiner deines denen denn dennoch deren derselbe dessen dies diese diesem diesen dieser dieses doch dort drei durch dürfen durfte durften einander eine einem einen einer eines einige einigen erst erste ersten euch euer eure eurem euren eurer fragte fragten gegen gehabt genau gewesen hatte hatten hätte hätten habe haben habt hast hier hinter hinein hinaus hinauf hinab hinunter herein heraus herauf herab herunter ihnen ihre ihrem ihren ihrer ihres immer indem jede jedem jeden jeder jedes jemand jene jenem jenen jener jenes jetzt kann kannst kein keine keinem keinen keiner keines konnte konnten können könnte könnten machen machte mein meine meinem meinen meiner meines mehr mich müssen musste mussten müsste nach nachdem neben nicht nichts niemand nirgends noch nur oben oder ohne sagen sagt sagte sagten sehen sein seine seinem seinen seiner seines seit selbst sich sind sobald solange soll sollen sollte sollten sondern soviel soweit sowie steht stand über unser unsere unserem unseren unter viel viele vielen vier vorbei wann waren warst warum weder wegen weil weiter welche welchem welchen welcher welches wenig wenige weniger wenn wenngleich werde werden werdet wieder will willst wirst wohin wollen wollte wollten worden wurde wurden würde würden während zwar zwei zwischen"
+
+DIM ABKUERZUNGEN AS STRING = "abb abs bzw ca dr evtl etc fr ggf hl hr inkl jh mio mrd nr prof sog st str usw vgl"
+
+CLASS Befund
+    DIM art AS STRING               ' eines aus STIL_ARTEN
+    DIM von AS INTEGER
+    DIM bis AS INTEGER
+    DIM hinweis AS STRING           ' "" = nur gefaerbt (das erste Wort einer Wiederholung)
+    SUB Init(a AS STRING, v AS INTEGER, b AS INTEGER, h AS STRING)
+        art = a
+        von = v
+        bis = b
+        hinweis = h
+    END SUB
+END CLASS
+
+CLASS Stilbericht
+    DIM befunde AS ARRAY OF Befund
+    DIM woerter AS INTEGER
+    DIM saetze AS INTEGER
+    DIM lix AS INTEGER              ' Lesbarkeit des ganzen Textes
+END CLASS
+
+' --- Woerter und Saetze -------------------------------------------------------------
+
+FUNCTION wortMenge(liste AS STRING) AS MAP OF INTEGER
+    DIM m AS MAP OF INTEGER
+    DIM w AS STRING
+    FOR EACH w IN SPLIT$(liste, " ")
+        MAPPUT(m, w, 1)
+    NEXT
+    RETURN m
+END FUNCTION
+
+DIM fuellMenge AS MAP OF INTEGER = wortMenge(FUELLWOERTER)
+DIM allerweltMenge AS MAP OF INTEGER = wortMenge(ALLERWELTSWOERTER)
+DIM abkMenge AS MAP OF INTEGER = wortMenge(ABKUERZUNGEN)
+
+' Gleich lang wie der Text, aber Notizen, Ueberschriften, Szenentrenner und
+' Auszeichnungen sind Leerzeichen
+FUNCTION stilText$(text AS STRING) AS STRING
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(ohneNotizen$(text), LF)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(zeilen) - 1
+        IF LEFT$(zeilen[i], 1) = "#" THEN zeilen[i] = SPACE$(LEN(zeilen[i]))
+    NEXT
+    RETURN REPLACE$(REPLACE$(JOIN$(zeilen, LF), "*", " "), ">", " ")
+END FUNCTION
+
+' "Drachen", "Drache" und "Draches" sind dasselbe Wort
+FUNCTION stamm$(wort AS STRING) AS STRING
+    RETURN REGEX_REPLACE(LOWER$(wort), "^(.{4,}?)(?:ern|en|er|es|em|e|n|s)$", "\1")
+END FUNCTION
+
+FUNCTION grossOderZahl(wort AS STRING) AS BOOLEAN
+    DIM z AS STRING = LEFT$(wort, 1)
+    RETURN LOWER$(z) <> z OR (z >= "0" AND z <= "9")
+END FUNCTION
+
+' Endet hinter `vor` ein Satz? `luecke` steht zwischen den beiden Woertern.
+FUNCTION satzEnde(vor AS STRING, luecke AS STRING, nach AS STRING) AS BOOLEAN
+    IF luecke = " " OR luecke = ", " OR NOT grossOderZahl(nach) THEN RETURN FALSE
+    ' Schlusszeichen, Anfuehrung zu, Abstand, Anfuehrung auf
+    IF NOT REGEX_TEST(luecke, "[.!?…][\x22“”»«‘’›‹)\]]*\s+[^.!?…]*$") THEN RETURN FALSE
+    IF LEFT$(luecke, 2) <> ". " THEN RETURN TRUE
+    ' ein Punkt, der keiner ist: "z. B.", "Dr. No", "3. Mai"
+    IF LEN(vor) = 1 OR MAPHAS(abkMenge, LOWER$(vor)) THEN RETURN FALSE
+    RETURN NOT REGEX_TEST(vor, "^\d{1,2}$")
+END FUNCTION
+
+FUNCTION absatzEnde(luecke AS STRING) AS BOOLEAN
+    IF INSTR(luecke, LF) < 0 THEN RETURN FALSE
+    RETURN REGEX_TEST(luecke, "\n[ \t\r]*\n")
+END FUNCTION
+
+' Lesbarkeitsindex: Woerter je Satz und der Anteil langer Woerter (ab sieben
+' Buchstaben). Unter 40 leicht (Kinderbuch, Roman), ab 50 schwer (Sachbuch).
+FUNCTION lixWert(woerter AS INTEGER, saetze AS INTEGER, lange AS INTEGER) AS INTEGER
+    IF woerter = 0 THEN RETURN 0
+    RETURN ROUND(woerter / MAX(1, saetze) + 100 * lange / woerter)
+END FUNCTION
+
+FUNCTION lixName$(lix AS INTEGER) AS STRING
+    IF lix >= LIX_SCHWER THEN RETURN "schwer"
+    IF lix >= LIX_MITTEL THEN RETURN "mittel"
+    RETURN "leicht"
+END FUNCTION
+
+' --- Pruefen ---------------------------------------------------------------------------
+
+' `namen`: wer und was im Buch so heisst (die Karten), darf sich wiederholen
+FUNCTION stilPruefen(text AS STRING, namen AS ARRAY OF STRING) AS Stilbericht
+    DIM r AS Stilbericht = NEW Stilbericht()
+    DIM t AS STRING = stilText$(text)
+    DIM w AS ARRAY OF STRING = REGEX_FIND_ALL(t, WORT_MUSTER)
+    DIM n AS INTEGER = LEN(w)
+    IF n = 0 THEN RETURN r
+    ' zwischen den Woertern: luecke[i] steht vor Wort i, luecke[n] dahinter
+    DIM luecke AS ARRAY OF STRING = REGEX_SPLIT(t, WORT_MUSTER)
+    DIM heissen AS MAP OF INTEGER
+    DIM name AS STRING
+    DIM teil AS STRING
+    FOR EACH name IN namen
+        FOR EACH teil IN REGEX_FIND_ALL(name, WORT_MUSTER)
+            MAPPUT(heissen, stamm$(teil), 1)
+        NEXT
+    NEXT
+
+    DIM ab AS ARRAY OF INTEGER          ' wo jedes Wort beginnt
+    DIM zuletzt AS MAP OF INTEGER       ' Stamm -> das letzte Wort mit ihm
+    DIM erstes AS MAP OF INTEGER        ' Woerter, die schon gefaerbt sind
+    DIM pos AS INTEGER = 0
+    DIM satzVon AS INTEGER = 0
+    DIM absatzVon AS INTEGER = 0
+    DIM absatzSaetze AS INTEGER = 0
+    DIM absatzLange AS INTEGER = 0
+    DIM lange AS INTEGER = 0
+    DIM i AS INTEGER
+    FOR i = 0 TO n - 1
+        pos = pos + LEN(luecke[i])
+        ARRAY_PUSH(ab, pos)
+        pos = pos + LEN(w[i])
+        DIM klein AS STRING = LOWER$(w[i])
+        IF LEN(w[i]) > 6 THEN absatzLange = absatzLange + 1
+        ' gross mitten im Satz ist es ein Hauptwort: "im Recht", "das Ganze"
+        IF MAPHAS(fuellMenge, klein) AND (i = satzVon OR w[i] = klein) THEN
+            ARRAY_PUSH(r.befunde, NEW Befund("fuell", ab[i], pos, "Füllwort"))
+        ELSEIF i > 0 AND luecke[i] = " " AND klein = LOWER$(w[MAX(0, i - 1)]) THEN
+            ARRAY_PUSH(r.befunde, NEW Befund("wieder", ab[i], pos, "doppelt geschrieben"))
+        ELSEIF LEN(klein) >= 4 AND NOT MAPHAS(allerweltMenge, klein) THEN
+            DIM s AS STRING = stamm$(klein)
+            IF NOT MAPHAS(heissen, s) THEN
+                IF MAPHAS(zuletzt, s) THEN
+                    DIM v AS INTEGER = MAPGET(zuletzt, s)
+                    IF i - v <= WIEDER_ABSTAND THEN
+                        IF NOT MAPHAS(erstes, STR$(v)) THEN ARRAY_PUSH(r.befunde, NEW Befund("wieder", ab[v], ab[v] + LEN(w[v]), ""))
+                        MAPPUT(erstes, STR$(i), 1)
+                        ARRAY_PUSH(r.befunde, NEW Befund("wieder", ab[i], pos, "wieder nach " + STR$(i - v) + IIF(i - v = 1, " Wort", " Wörtern")))
+                    END IF
+                END IF
+                MAPPUT(zuletzt, s, i)
+            END IF
+        END IF
+
+        DIM zuEnde AS BOOLEAN = i = n - 1
+        IF NOT zuEnde THEN zuEnde = absatzEnde(luecke[i + 1])
+        DIM satzAus AS BOOLEAN = zuEnde
+        IF NOT satzAus THEN satzAus = satzEnde(w[i], luecke[i + 1], w[i + 1])
+        IF satzAus THEN
+            r.saetze = r.saetze + 1
+            absatzSaetze = absatzSaetze + 1
+            IF i - satzVon + 1 >= SATZ_LANG THEN ARRAY_PUSH(r.befunde, NEW Befund("satz", ab[satzVon], pos, "Satz mit " + STR$(i - satzVon + 1) + " Wörtern"))
+            satzVon = i + 1
+        END IF
+        IF zuEnde THEN
+            DIM lix AS INTEGER = lixWert(i - absatzVon + 1, absatzSaetze, absatzLange)
+            IF i - absatzVon + 1 >= ABSATZ_WOERTER AND lix >= LIX_SCHWER THEN ARRAY_PUSH(r.befunde, NEW Befund("absatz", ab[absatzVon], pos, "schwer lesbar (" + STR$(lix) + ")"))
+            lange = lange + absatzLange
+            absatzVon = i + 1
+            absatzSaetze = 0
+            absatzLange = 0
+        END IF
+    NEXT
+    ' in der Reihenfolge des Textes, der Satz vor den Woertern darin
+    SORT(r.befunde, FUNCTION(a, b) IIF(a.von <> b.von, a.von - b.von, b.bis - a.bis))
+    r.woerter = n
+    r.lix = lixWert(n, r.saetze, lange)
+    RETURN r
+END FUNCTION
+
+FUNCTION befundeZaehlen(r AS Stilbericht, art AS STRING) AS INTEGER
+    DIM z AS INTEGER = 0
+    DIM b AS Befund
+    FOR EACH b IN r.befunde
+        IF b.art = art AND b.hinweis <> "" THEN z = z + 1
+    NEXT
+    RETURN z
+END FUNCTION
+
+' "Lesbarkeit 34 · leicht · 12 Wörter je Satz"
+FUNCTION stilZeile$(r AS Stilbericht) AS STRING
+    IF r.woerter = 0 THEN RETURN "Noch kein Text."
+    DIM jeSatz AS INTEGER = ROUND(r.woerter / r.saetze)
+    RETURN "Lesbarkeit " + STR$(r.lix) + " – " + lixName$(r.lix) + " · " + STR$(jeSatz) + IIF(jeSatz = 1, " Wort", " Wörter") + " je Satz"
+END FUNCTION

@@ -1,0 +1,137 @@
+' Rauchzeichen -- die Stilpruefung in der Oberflaeche (F6): rechts, was
+' geprueft wird, die Lesbarkeit und jeder Befund zum Anklicken; auf dem
+' Blatt sind die Stellen hinterlegt. Geprueft wird nur, solange das Feld
+' offen ist -- beim Schreiben soll niemand mitlesen.
+
+CONST STIL_ZEILEN = 300         ' mehr zeigt die Liste nicht
+
+FUNCTION stilSichtbar() AS BOOLEAN
+    RETURN rechts = "stil" AND NOT fokus
+END FUNCTION
+
+' Nach jeder Aenderung des Textes: pruefen, faerben, zeigen
+SUB stilAktualisieren()
+    DIM art AS STRING
+    FOR EACH art IN STIL_ARTEN
+        GTK_TEXT_TAG_REMOVE(blatt, "st_" + art)
+    NEXT
+    IF NOT stilSichtbar() THEN RETURN
+    DIM namen AS ARRAY OF STRING
+    DIM k AS Karte
+    DIM n AS STRING
+    FOR EACH k IN karten
+        FOR EACH n IN kartenNamen(k)
+            ARRAY_PUSH(namen, n)
+        NEXT
+    NEXT
+    stilJetzt = stilPruefen(letzterText, namen)
+    stilFaerben()
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(STIL_ARTEN) - 1
+        GTK_SET_TEXT(stilZahlen[i], tausender$(befundeZaehlen(stilJetzt, STIL_ARTEN[i])))
+    NEXT
+    GTK_SET_TEXT(stilLesbarkeit, stilZeile$(stilJetzt))
+    stilListeZeigen()
+END SUB
+
+SUB stilFaerben()
+    DIM b AS Befund
+    FOR EACH b IN stilJetzt.befunde
+        IF stilAn(b.art) THEN GTK_TEXT_TAG_APPLY(blatt, "st_" + b.art, b.von, b.bis)
+    NEXT
+END SUB
+
+FUNCTION stilAn(art AS STRING) AS BOOLEAN
+    RETURN ARRAY_INDEXOF(stilWahl, art) >= 0
+END FUNCTION
+
+' Was eine Zeile der Liste vom Text zeigt
+FUNCTION stilAuszug$(b AS Befund) AS STRING
+    DIM s AS STRING = MID$(letzterText, b.von, MIN(60, b.bis - b.von))
+    RETURN TRIM$(REGEX_REPLACE(s, "[\s*_]+", " "))
+END FUNCTION
+
+SUB stilListeZeigen()
+    stilZeilen = []
+    DIM texte AS ARRAY OF STRING
+    DIM i AS INTEGER
+    DIM mehr AS INTEGER = 0
+    FOR i = 0 TO LEN(stilJetzt.befunde) - 1
+        DIM b AS Befund = stilJetzt.befunde[i]
+        IF b.hinweis <> "" AND stilAn(b.art) THEN
+            IF LEN(stilZeilen) < STIL_ZEILEN THEN
+                ARRAY_PUSH(stilZeilen, i)
+                ARRAY_PUSH(texte, b.art + CHR$(9) + stilAuszug$(b) + CHR$(9) + b.hinweis)
+            ELSE
+                mehr = mehr + 1
+            END IF
+        END IF
+    NEXT
+    GTK_SET_TEXT(stilRest, IIF(mehr > 0, "… und " + tausender$(mehr) + " weitere", IIF(LEN(texte) = 0 AND stilJetzt.woerter > 0, "Nichts gefunden.", "")))
+    ' beim Tippen aendern sich meist nur die Stellen, nicht die Zeilen
+    DIM kennung AS STRING = JOIN$(texte, LF)
+    IF kennung = stilKennung THEN RETURN
+    stilKennung = kennung
+    GTK_LISTBOX_CLEAR(stilLeiste)
+    DIM t AS STRING
+    FOR EACH t IN texte
+        DIM teile AS ARRAY OF STRING = SPLIT$(t, CHR$(9))
+        DIM zeile AS GTKWIDGET = GTK_BOX(FALSE, 8)
+        DIM farbe AS GTKWIDGET = GTK_LABEL(" ")
+        GTK_ADD_CLASS(farbe, "chip")
+        GTK_ADD_CLASS(farbe, "st_" + teile[0])
+        DIM wort AS GTKWIDGET = GTK_LABEL(teile[1])
+        GTK_SET_PROPERTY(wort, "xalign", 0.0)
+        GTK_SET_PROPERTY(wort, "ellipsize", "end")
+        DIM was AS GTKWIDGET = GTK_LABEL(teile[2])
+        GTK_ADD_CLASS(was, "zahl")
+        GTK_ADD(zeile, farbe)
+        GTK_ADD(zeile, wort, expand: TRUE)
+        GTK_ADD(zeile, was)
+        GTK_ADD(stilLeiste, zeile)
+        GTK_SHOW(zeile)
+    NEXT
+END SUB
+
+SUB stilAnsicht()
+    GTK_SET_PROPERTY(stilFeld, "visible", stilSichtbar())
+    GTK_SET_CHECKED(kStil, rechts = "stil")
+    GTK_SET_CHECKED(pStil, rechts = "stil")
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(STIL_ARTEN) - 1
+        GTK_SET_CHECKED(stilKaesten[i], stilAn(STIL_ARTEN[i]))
+    NEXT
+END SUB
+
+SUB befundAnspringen(zeile AS INTEGER)
+    IF zeile < 0 OR zeile >= LEN(stilZeilen) THEN RETURN
+    ' eben Getipptes verschiebt die Stellen
+    IF textNeu THEN auszeichnen()
+    IF zeile >= LEN(stilZeilen) THEN RETURN
+    DIM b AS Befund = stilJetzt.befunde[stilZeilen[zeile]]
+    GTK_TEXT_SELECT(blatt, b.von, b.bis)
+    GTK_TEXT_SCROLL_TO(blatt, b.von, 0.3)
+    GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+END SUB
+
+FUNCTION stilBefehl(tag AS STRING) AS BOOLEAN
+    SELECT CASE tag
+        CASE "stil_knopf", "stil_menue"
+            rechtsSetzen("stil", GTK_GET_CHECKED(IIF(tag = "stil_menue", pStil, kStil)))
+        CASE "stil_art"
+            DIM neu AS ARRAY OF STRING
+            DIM i AS INTEGER
+            FOR i = 0 TO LEN(STIL_ARTEN) - 1
+                IF GTK_GET_CHECKED(stilKaesten[i]) THEN ARRAY_PUSH(neu, STIL_ARTEN[i])
+            NEXT
+            IF JOIN$(neu, " ") <> JOIN$(stilWahl, " ") THEN
+                stilWahl = neu
+                stilAktualisieren()
+            END IF
+        CASE "stil_wahl"
+            befundAnspringen(GTK_GET_SELECTED(stilLeiste))
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    RETURN TRUE
+END FUNCTION

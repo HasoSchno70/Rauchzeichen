@@ -55,23 +55,10 @@ SUB infoGenannteZeigen()
 END SUB
 
 SUB infoAnsicht()
-    GTK_SET_PROPERTY(szenenFeld, "visible", projektOffen AND szeneAn AND NOT fokus)
-    GTK_SET_CHECKED(kSzene, szeneAn AND projektOffen)
-    GTK_SET_CHECKED(pSzene, szeneAn AND projektOffen)
+    GTK_SET_PROPERTY(szenenFeld, "visible", projektOffen AND rechts = "szene" AND NOT fokus)
+    GTK_SET_CHECKED(kSzene, rechts = "szene" AND projektOffen)
+    GTK_SET_CHECKED(pSzene, rechts = "szene" AND projektOffen)
     GTK_SET_PROPERTY(zielBuchHuelle, "visible", projektOffen)
-END SUB
-
-' Rechts ist Platz fuer eines: die Szene oder die Karten
-SUB infoFeldSetzen(an AS BOOLEAN)
-    IF an = szeneAn OR NOT projektOffen THEN RETURN
-    infoSichern()
-    szeneAn = an
-    IF an AND kartenAn THEN
-        karteSichern()
-        kartenAn = FALSE
-    END IF
-    ansichtAnwenden()
-    IF NOT an THEN GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
 END SUB
 
 SUB standSetzen(stand AS STRING)
@@ -140,7 +127,7 @@ END SUB
 FUNCTION szenenBefehl(tag AS STRING) AS BOOLEAN
     SELECT CASE tag
         CASE "szene_knopf", "szene_menue"
-            infoFeldSetzen(GTK_GET_CHECKED(IIF(tag = "szene_menue", pSzene, kSzene)))
+            rechtsSetzen("szene", GTK_GET_CHECKED(IIF(tag = "szene_menue", pSzene, kSzene)))
         CASE "info_getippt"
             infoGetippt = TRUE
             infoZeit = MILLIS()

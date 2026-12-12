@@ -91,24 +91,12 @@ END SUB
 
 ' Feld, Knopf und Menue nach dem Stand
 SUB kartenAnsicht()
-    GTK_SET_PROPERTY(kartenFeld, "visible", projektOffen AND kartenAn AND NOT fokus)
-    GTK_SET_CHECKED(kKarten, kartenAn AND projektOffen)
-    GTK_SET_CHECKED(pKarten, kartenAn AND projektOffen)
+    GTK_SET_PROPERTY(kartenFeld, "visible", projektOffen AND rechts = "karten" AND NOT fokus)
+    GTK_SET_CHECKED(kKarten, rechts = "karten" AND projektOffen)
+    GTK_SET_CHECKED(pKarten, rechts = "karten" AND projektOffen)
     GTK_SET_PROPERTY(kartenLeer, "visible", LEN(karten) = 0)
     GTK_SET_PROPERTY(karteHuelle, "visible", karteOffen <> NIL)
     GTK_SET_PROPERTY(karteWeg, "sensitive", karteOffen <> NIL)
-END SUB
-
-SUB kartenFeldSetzen(an AS BOOLEAN)
-    IF an = kartenAn OR NOT projektOffen THEN RETURN
-    karteSichern()
-    kartenAn = an
-    IF an AND szeneAn THEN
-        infoSichern()
-        szeneAn = FALSE
-    END IF
-    ansichtAnwenden()
-    IF NOT an THEN GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
 END SUB
 
 ' Auf der Karte ist wenig Platz: Ueberschriften klein und farbig
@@ -205,7 +193,7 @@ END SUB
 
 SUB karteNeu(art AS STRING, name AS STRING)
     IF NOT projektOffen THEN RETURN
-    kartenFeldSetzen(TRUE)
+    rechtsSetzen("karten", TRUE)
     karteSichern()
     DIM k AS Karte
     TRY
@@ -230,12 +218,12 @@ SUB karteZurMarke()
     DIM i AS INTEGER = karteBei(genannt, a)
     DIM markiert AS STRING = titelSauber$(MID$(letzterText, a, b - a), "")
     IF i >= 0 THEN
-        kartenFeldSetzen(TRUE)
+        rechtsSetzen("karten", TRUE)
         karteZeigen(karten[i])
     ELSEIF markiert <> "" AND LEN(markiert) <= 60 THEN
         karteNeu("figur", markiert)
     ELSE
-        kartenFeldSetzen(TRUE)
+        rechtsSetzen("karten", TRUE)
     END IF
 END SUB
 
@@ -258,7 +246,7 @@ END SUB
 
 ' Nach jeder Bewegung der Schreibmarke: steht sie in einem Namen?
 SUB kartenMarkeFolgen()
-    IF NOT projektOffen OR NOT kartenAn OR fokus THEN RETURN
+    IF NOT projektOffen OR rechts <> "karten" OR fokus THEN RETURN
     ' wer gerade in der Karte schreibt, behaelt sie
     IF NOT GTK_GET_PROPERTY_BOOL(blatt, "is-focus") THEN RETURN
     DIM i AS INTEGER = karteBei(genannt, GTK_TEXT_GET_CURSOR(blatt))
@@ -269,7 +257,7 @@ END SUB
 FUNCTION kartenBefehl(tag AS STRING) AS BOOLEAN
     SELECT CASE tag
         CASE "karten_knopf", "karten_menue"
-            kartenFeldSetzen(GTK_GET_CHECKED(IIF(tag = "karten_menue", pKarten, kKarten)))
+            rechtsSetzen("karten", GTK_GET_CHECKED(IIF(tag = "karten_menue", pKarten, kKarten)))
         CASE "karten_wahl"
             DIM z AS INTEGER = GTK_GET_SELECTED(kartenLeiste)
             IF projektOffen AND z >= 0 THEN

@@ -54,6 +54,14 @@ FUNCTION farbe$(thema AS STRING, name AS STRING) AS STRING
                 RETURN "#6b5520"
             CASE "karte"
                 RETURN "#86c5bf"
+            CASE "st_wieder"
+                RETURN "#264a63"
+            CASE "st_fuell"
+                RETURN "#64401c"
+            CASE "st_satz"
+                RETURN "#443a63"
+            CASE "st_absatz"
+                RETURN "#304a2c"
             CASE "fern"
                 RETURN "#47443f"
         END SELECT
@@ -95,6 +103,14 @@ FUNCTION farbe$(thema AS STRING, name AS STRING) AS STRING
             RETURN "#f7d978"
         CASE "karte"
             RETURN "#1f6f70"
+        CASE "st_wieder"
+            RETURN "#c9e0f0"
+        CASE "st_fuell"
+            RETURN "#f8d5b0"
+        CASE "st_satz"
+            RETURN "#ddd0f2"
+        CASE "st_absatz"
+            RETURN "#d3e6bd"
         CASE "fern"
             RETURN "#c6bdb0"
     END SELECT
@@ -172,6 +188,13 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .szenenfeld textview text selection { background-color: " + farbe$(t, "auswahl") + "; color: " + farbe$(t, "tinte") + "; }" + nl
     c = c + k + " .navigator row .stand, " + k + " .navigator row:selected .stand { color: " + farbe$(t, "leise") + "; }" + nl
     c = c + k + " .navigator row .fertig, " + k + " .navigator row:selected .fertig { color: " + farbe$(t, "karte") + "; }" + nl
+    DIM art AS STRING
+    FOR EACH art IN ["wieder", "fuell", "satz", "absatz"]
+        c = c + k + " .chip.st_" + art + " { background-color: " + farbe$(t, "st_" + art) + "; border: 1px solid " + farbe$(t, "leise") + "; }" + nl
+    NEXT
+    c = c + k + " .stilfeld .lesbarkeit, " + k + " .stilfeld checkbutton { color: " + farbe$(t, "navtext") + "; }" + nl
+    c = c + k + " .stilfeld .zahl { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + k + " .stilfeld check { background-image: none; background-color: " + farbe$(t, "seite") + "; border-color: " + farbe$(t, "leise") + "; color: " + farbe$(t, "akzent") + "; box-shadow: none; }" + nl
     c = c + k + " .zielleiste { border-bottom: none; border-top: 1px solid " + farbe$(t, "linie") + "; }" + nl
     c = c + k + " .zielleiste spinbutton { background-image: none; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; border: 1px solid " + farbe$(t, "linie") + "; box-shadow: none; }" + nl
     c = c + k + " .zielleiste spinbutton:focus { border-color: " + farbe$(t, "akzent") + "; }" + nl
@@ -231,6 +254,10 @@ FUNCTION stilCss$() AS STRING
     c = c + ".szenenfeld textview { font-family: " + SERIF + "; font-size: 10.5pt; }" + nl
     c = c + ".szenenfeld .genannt { font-family: " + SERIF + "; font-size: 10pt; padding: 0 18px 18px 18px; }" + nl
     c = c + ".navigator .stand { font-family: " + q$("Segoe UI Symbol") + ", " + q$("DejaVu Sans") + ", sans-serif; font-size: 10pt; }" + nl
+    c = c + ".chip { min-width: 10px; min-height: 10px; font-size: 5pt; border-radius: 3px; margin: 5px 0; padding: 0; }" + nl
+    c = c + ".stilfeld .lesbarkeit { font-family: " + SERIF + "; font-size: 10pt; padding: 2px 18px 12px 18px; }" + nl
+    c = c + ".stilfeld .stilart { padding: 3px 18px; }" + nl
+    c = c + ".stilfeld .leer { padding: 8px 18px 14px 18px; }" + nl
     c = c + ".zielleiste spinbutton { min-height: 26px; }" + nl
     c = c + "progressbar, progressbar trough, progressbar progress { min-height: 4px; border-radius: 2px; }" + nl
     c = c + "progressbar trough { min-width: 60px; }" + nl

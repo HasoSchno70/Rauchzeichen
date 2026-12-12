@@ -9,7 +9,28 @@ einem modernen BASIC; die Oberfläche kommt aus dem Modul `gtk`.
 
 ![Rauchzeichen bei Tag](screenshot.png)
 
-## Stand: Stufe 4 – Figuren, Szenen und Ziele
+## Stand: Stufe 5 – Stilprüfung
+
+![Die Stilprüfung](screenshot-stil.png)
+
+**Stilprüfung** (`F6`, in jedem Text). Solange das Feld rechts offen ist,
+sind die Stellen auf dem Blatt hinterlegt; ein Klick in die Liste springt hin.
+Jede Art lässt sich abwählen, und ist das Feld zu, liest niemand mit.
+
+- **Wiederholungen:** dasselbe Wort noch einmal innerhalb von 30 Wörtern.
+  Gebeugt zählt es auch („Drache“, „Drachen“), kleine Wörter wie „aber“ und
+  „haben“ nur, wenn sie doppelt hintereinander stehen. Namen mit einer Karte
+  dürfen sich wiederholen.
+- **Füllwörter:** gut hundert von „allerdings“ bis „ziemlich“.
+- **Lange Sätze** ab 30 Wörtern.
+- **Schwere Absätze** und die **Lesbarkeit** des ganzen Textes, nach dem
+  Lesbarkeitsindex LIX: Wörter je Satz und der Anteil langer Wörter. Unter 40
+  liest sich ein Text leicht, ab 50 schwer.
+
+Geprüft wird die offene Szene, nach festen Regeln und nur auf Deutsch. Es ist
+keine Rechtschreibprüfung, und nicht jeder Treffer ist ein Fehler.
+
+Aus Stufe 4 – Figuren, Szenen und Ziele:
 
 **Zur Szene** (`F7`, nur in einem Projekt). Rechts stehen Stand,
 Zusammenfassung und Notiz der offenen Szene und wer darin vorkommt. Der Stand
@@ -159,11 +180,12 @@ dhrt test tests/pruef
 `markdown.dhtest` Auszeichnung, Gliederung, Formatieren und Suche,
 `projekt.dhtest` Anlegen, Umbauen und Zusammensetzen der Projekte,
 `karten.dhtest` die Karten und ihre Namen im Text, `szene.dhtest` die Angaben
-je Szene und das Schreibziel – alle fünf ohne Oberfläche. `programm.dhtest` prüft das ganze Programm mit GTK:
+je Szene und das Schreibziel, `stil.dhtest` die Stilprüfung – alle sechs ohne
+Oberfläche. `programm.dhtest` prüft das ganze Programm mit GTK:
 `--probe` bedient es selbst (tippen, sichern, formatieren, rückgängig,
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
-dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-neustart`
+dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung, `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
 Entwurf in einen anderen Ordner, `RAUCHZEICHEN_RUHE_MS` verkürzt die
 Wartezeit vor dem automatischen Sichern.
@@ -185,8 +207,8 @@ Umschaltknöpfe mit Sinnbild, Liste, Vollbild, das dunkle Thema zur Laufzeit
 2. ~~Modul `gtk` erweitern; Seite, Gliederung, Markdown, Suchen, Fokus~~
 3. ~~Projektmodus: Gliederung (Teile → Kapitel → Szenen), eine Datei je Szene~~
 4. ~~Karten für Figuren, Orte und Dinge; Stand, Zusammenfassung und Notiz je
-   Szene; Schreibziel~~ (dieser Stand)
-5. Stilprüfung: Wiederholungen, Füllwörter, lange Sätze, Lesbarkeit
+   Szene; Schreibziel~~
+5. ~~Stilprüfung: Wiederholungen, Füllwörter, lange Sätze, Lesbarkeit~~ (dieser Stand)
 6. Das ganze Buch als Tabelle
 7. Export: PDF, EPUB, HTML
 8. Englische Oberfläche

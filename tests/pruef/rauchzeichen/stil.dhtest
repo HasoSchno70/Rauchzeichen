@@ -1,0 +1,198 @@
+' Die Stilpruefung von Rauchzeichen ohne Oberflaeche: Saetze, Wiederholungen,
+' Fuellwoerter, lange Saetze und die Lesbarkeit.
+
+=== saetze erkennen
+IMPORT "rz.dh"
+DIM t AS STRING
+FOR EACH t IN ["Er kam. Sie ging.", "Er kam. sie ging", "Komm! Nein? Ja… Gut", !"\"Komm!\" \"Nein.\" Er ging", "„Komm!“, rief Anna. „Nein.“ – „Doch.“", "Am 3. Mai kam Dr. No, z. B. mit Nr. 700. Danach Ruhe.", "Um 1990. Danach 12 Leute.", "Am 23. Mai", "Er … Anna", !"Ohne Punkt\n\nneuer Absatz\nselbe Zeile", !"Eins\r\n\r\nZwei", "", " ... "]
+    DIM r AS Stilbericht = stilPruefen(t, keine)
+    PRINT r.woerter; "/"; r.saetze; " ";
+NEXT
+PRINT
+' Ueberschriften, Notizen, Trenner und Zeichen gehoeren nicht dazu; die Stellen stimmen
+zeig(!"# Vielleicht\n\nEr kam <!-- vielleicht.\nSehr --> **vielleicht** nicht.\n\n* * *\n\n> _Wohl_ kaum.", keine)
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/stilpruefung.dh"
+' Jeder Befund mit dem Stueck Text, das er meint
+SUB zeig(text AS STRING, namen AS ARRAY OF STRING)
+    DIM r AS Stilbericht = stilPruefen(text, namen)
+    DIM aus AS STRING = STR$(r.woerter) + " W " + STR$(r.saetze) + " S:"
+    DIM b AS Befund
+    FOR EACH b IN r.befunde
+        DIM s AS STRING = MID$(text, b.von, b.bis - b.von)
+        IF LEN(s) > 24 THEN s = LEFT$(s, 10) + ".." + RIGHT$(s, 10)
+        aus = aus + " [" + b.art + " " + REPLACE$(s, LF, "/") + IIF(b.hinweis = "", "", "|" + b.hinweis) + "]"
+    NEXT
+    PRINT aus
+END SUB
+' n Woerter, jedes anders und keins verdaechtig
+FUNCTION viele$(n AS INTEGER) AS STRING
+    DIM aus AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR i = 1 TO n
+        ARRAY_PUSH(aus, "x" + STR$(i))
+    NEXT
+    RETURN JOIN$(aus, " ")
+END FUNCTION
+DIM keine AS ARRAY OF STRING
+--- erwartet
+4/2 4/1 4/4 4/3 5/3 13/2 5/2 3/1 2/2 6/2 2/2 0/0 0/0 
+6 W 2 S: [fuell vielleicht|Füllwort] [fuell Wohl|Füllwort]
+
+=== wiederholungen
+IMPORT "rz.dh"
+' Beugung zaehlt als dasselbe Wort, Allerweltswoerter und kurze nicht
+zeig("Der Drache sah Drachen, aber aber, der der Tür, Tür.", keine)
+zeig("Die, die kamen. Und und so. Immer Immer.", keine)
+' drei Mal: das erste ist nur gefaerbt, jedes weitere ein Befund
+zeig("Nebel hier, Nebel da, Nebels Ende.", keine)
+' Namen aus den Karten duerfen
+zeig("Frau Thorne kam. Thornes Hut. Hut Frauen.", ["Elanda Thorne"])
+' der Abstand
+zeig("Nebel " + viele$(29) + " Nebel", keine)
+zeig("Nebel " + viele$(30) + " Nebel", keine)
+PRINT stamm$("Drachen"); " "; stamm$("Drache"); " "; stamm$("Hasen"); " "; stamm$("Kindern"); " "; stamm$("Haus")
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/stilpruefung.dh"
+' Jeder Befund mit dem Stueck Text, das er meint
+SUB zeig(text AS STRING, namen AS ARRAY OF STRING)
+    DIM r AS Stilbericht = stilPruefen(text, namen)
+    DIM aus AS STRING = STR$(r.woerter) + " W " + STR$(r.saetze) + " S:"
+    DIM b AS Befund
+    FOR EACH b IN r.befunde
+        DIM s AS STRING = MID$(text, b.von, b.bis - b.von)
+        IF LEN(s) > 24 THEN s = LEFT$(s, 10) + ".." + RIGHT$(s, 10)
+        aus = aus + " [" + b.art + " " + REPLACE$(s, LF, "/") + IIF(b.hinweis = "", "", "|" + b.hinweis) + "]"
+    NEXT
+    PRINT aus
+END SUB
+' n Woerter, jedes anders und keins verdaechtig
+FUNCTION viele$(n AS INTEGER) AS STRING
+    DIM aus AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR i = 1 TO n
+        ARRAY_PUSH(aus, "x" + STR$(i))
+    NEXT
+    RETURN JOIN$(aus, " ")
+END FUNCTION
+DIM keine AS ARRAY OF STRING
+--- erwartet
+10 W 1 S: [wieder Drache] [wieder Drachen|wieder nach 2 Wörtern] [wieder aber|doppelt geschrieben] [wieder der|doppelt geschrieben]
+8 W 3 S: [wieder und|doppelt geschrieben] [wieder Immer|doppelt geschrieben]
+6 W 1 S: [wieder Nebel] [wieder Nebel|wieder nach 2 Wörtern] [wieder Nebels|wieder nach 2 Wörtern]
+7 W 3 S: [wieder Frau] [wieder Frauen|wieder nach 6 Wörtern]
+31 W 1 S: [satz Nebel x1 x.. x29 Nebel|Satz mit 31 Wörtern] [wieder Nebel] [wieder Nebel|wieder nach 30 Wörtern]
+32 W 1 S: [satz Nebel x1 x.. x30 Nebel|Satz mit 32 Wörtern]
+drach drach hase kind haus
+
+=== fuellwoerter
+IMPORT "rz.dh"
+zeig("Eigentlich war es SEHR kalt, irgendwie. Recht hat, wer im Recht ist. Das Ganze ganz.", keine)
+PRINT befundeZaehlen(stilPruefen("Er ist wohl wohl ja Nebel Nebel", keine), "fuell"); befundeZaehlen(stilPruefen("Er ist wohl Nebel im Nebel", keine), "wieder")
+' die Listen: klein, ohne Doppelte, keine ueberschneidet sich
+DIM w AS STRING
+DIM gesehen AS MAP OF INTEGER
+FOR EACH w IN SPLIT$(FUELLWOERTER + " " + ALLERWELTSWOERTER, " ")
+    IF w = "" OR w <> LOWER$(w) OR MAPHAS(gesehen, w) THEN PRINT "Liste: "; w
+    MAPPUT(gesehen, w, 1)
+NEXT
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/stilpruefung.dh"
+' Jeder Befund mit dem Stueck Text, das er meint
+SUB zeig(text AS STRING, namen AS ARRAY OF STRING)
+    DIM r AS Stilbericht = stilPruefen(text, namen)
+    DIM aus AS STRING = STR$(r.woerter) + " W " + STR$(r.saetze) + " S:"
+    DIM b AS Befund
+    FOR EACH b IN r.befunde
+        DIM s AS STRING = MID$(text, b.von, b.bis - b.von)
+        IF LEN(s) > 24 THEN s = LEFT$(s, 10) + ".." + RIGHT$(s, 10)
+        aus = aus + " [" + b.art + " " + REPLACE$(s, LF, "/") + IIF(b.hinweis = "", "", "|" + b.hinweis) + "]"
+    NEXT
+    PRINT aus
+END SUB
+' n Woerter, jedes anders und keins verdaechtig
+FUNCTION viele$(n AS INTEGER) AS STRING
+    DIM aus AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR i = 1 TO n
+        ARRAY_PUSH(aus, "x" + STR$(i))
+    NEXT
+    RETURN JOIN$(aus, " ")
+END FUNCTION
+DIM keine AS ARRAY OF STRING
+--- erwartet
+15 W 3 S: [fuell Eigentlich|Füllwort] [fuell irgendwie|Füllwort] [fuell Recht|Füllwort] [fuell ganz|Füllwort]
+31
+
+=== lange saetze und schwere absaetze
+IMPORT "rz.dh"
+zeig(viele$(29) + ". Neu.", keine)
+zeig(viele$(30) + ". Neu.", keine)
+' ein Satz ueber zwei Zeilen desselben Absatzes
+zeig(viele$(15) + LF + viele$(15), keine)
+' fuenfzehn Woerter, davon sechs lange: 15 + 40 = 55
+DIM schwer AS STRING = "Aaaaaaa Bbbbbbb Ccccccc Ddddddd Eeeeeee Fffffff a b c d e f g h i"
+zeig(schwer + "." + LF + LF + "Kurz.", keine)
+' der zweite Absatz faengt von vorn an
+zeig("Kurz." + LF + LF + schwer, keine)
+zeig(LEFT$(schwer, LEN(schwer) - 2), keine)
+PRINT lixWert(100, 10, 30); " "; lixName$(39); " "; lixName$(40); " "; lixName$(49); " "; lixName$(50); " "; lixWert(0, 0, 0)
+PRINT stilZeile$(stilPruefen("", keine)); " | "; stilZeile$(stilPruefen("Komm! Geh!", keine)); " | "; stilZeile$(stilPruefen(schwer + " ende. Kurz gesagt.", keine))
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/stilpruefung.dh"
+' Jeder Befund mit dem Stueck Text, das er meint
+SUB zeig(text AS STRING, namen AS ARRAY OF STRING)
+    DIM r AS Stilbericht = stilPruefen(text, namen)
+    DIM aus AS STRING = STR$(r.woerter) + " W " + STR$(r.saetze) + " S:"
+    DIM b AS Befund
+    FOR EACH b IN r.befunde
+        DIM s AS STRING = MID$(text, b.von, b.bis - b.von)
+        IF LEN(s) > 24 THEN s = LEFT$(s, 10) + ".." + RIGHT$(s, 10)
+        aus = aus + " [" + b.art + " " + REPLACE$(s, LF, "/") + IIF(b.hinweis = "", "", "|" + b.hinweis) + "]"
+    NEXT
+    PRINT aus
+END SUB
+' n Woerter, jedes anders und keins verdaechtig
+FUNCTION viele$(n AS INTEGER) AS STRING
+    DIM aus AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR i = 1 TO n
+        ARRAY_PUSH(aus, "x" + STR$(i))
+    NEXT
+    RETURN JOIN$(aus, " ")
+END FUNCTION
+DIM keine AS ARRAY OF STRING
+--- erwartet
+30 W 2 S:
+31 W 2 S: [satz x1 x2 x3 x..28 x29 x30|Satz mit 30 Wörtern]
+30 W 1 S: [satz x1 x2 x3 x..13 x14 x15|Satz mit 30 Wörtern]
+16 W 2 S: [absatz Aaaaaaa Bb.. e f g h i|schwer lesbar (55)]
+16 W 2 S: [absatz Aaaaaaa Bb.. e f g h i|schwer lesbar (55)]
+14 W 1 S:
+40 leicht mittel mittel schwer 0
+Noch kein Text. | Lesbarkeit 1 – leicht · 1 Wort je Satz | Lesbarkeit 42 – mittel · 9 Wörter je Satz
+

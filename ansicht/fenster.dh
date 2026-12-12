@@ -7,7 +7,7 @@
 '   Suchleiste    (eingeblendet) Suchen · Treffer · Ersetzen
 '   Gliederung | Schreibtisch mit der Seite
 '     im Projekt: Teile, Kapitel, Szenen, darunter Werkzeuge; rechts die Szene
-'     oder die Karten
+'     oder die Karten; ueberall: die Stilpruefung
 '   Zielleiste    (eingeblendet) Woerter am Tag · im Buch
 '   Statusleiste  Meldung ............ Schreibziel · Zaehler
 '
@@ -70,6 +70,8 @@ DIM kKarten AS GTKWIDGET = schalter("system-users-symbolic", "Figuren, Orte und 
 GTK_HEADERBAR_ADD(kopf, kKarten, TRUE)
 DIM kSzene AS GTKWIDGET = schalter("document-properties-symbolic", "Zur Szene: Stand, Zusammenfassung, Notiz (F7)", "szene_knopf", FALSE)
 GTK_HEADERBAR_ADD(kopf, kSzene, TRUE)
+DIM kStil AS GTKWIDGET = schalter("tools-check-spelling-symbolic", "Stilprüfung (F6)", "stil_knopf", FALSE)
+GTK_HEADERBAR_ADD(kopf, kStil, TRUE)
 
 ' --- Menue hinter dem Knopf -------------------------------------------------
 DIM menue AS GTKWIDGET = GTK_MENU(kMenue, "")
@@ -134,6 +136,7 @@ GTK_MENU_ITEM(mAbsatz, "_Liste", "absatz:liste", "<Control>5")
 
 DIM mAnsicht AS GTKWIDGET = GTK_MENU(menue, "A_nsicht")
 DIM pNavi AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "_Gliederung", "navi_menue", "F9", navigator)
+DIM pStil AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "S_tilprüfung", "stil_menue", "F6", FALSE)
 DIM pSzene AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "S_zene", "szene_menue", "F7", FALSE)
 ARRAY_PUSH(nurImProjekt, pSzene)
 DIM pKarten AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "_Karten", "karten_menue", "F8", FALSE)
@@ -293,7 +296,8 @@ GTK_ADD(teiler, navi)
 
 DIM roll AS GTKWIDGET = GTK_SCROLLED()
 GTK_ADD_CLASS(roll, "schreibtisch")
-GTK_SET_PROPERTY(roll, "hscrollbar-policy", "never")
+' "never" hielte ihn so breit wie das Blatt samt seinen Raendern
+GTK_SET_PROPERTY(roll, "hscrollbar-policy", "external")
 DIM blatt AS GTKWIDGET = GTK_TEXTAREA()
 GTK_SET_PROPERTY(blatt, "top-margin", 56)
 GTK_SET_PROPERTY(blatt, "bottom-margin", 240)
@@ -388,11 +392,11 @@ GTK_ADD_CLASS(szenenFeld, "navigator")
 GTK_ADD_CLASS(szenenFeld, "kartenfeld")
 GTK_ADD_CLASS(szenenFeld, "szenenfeld")
 GTK_SET_PROPERTY(szenenFeld, "width-request", 290)
-SUB ueberschrift(t AS STRING)
+SUB ueberschrift(t AS STRING, wohin AS GTKWIDGET = NIL)
     DIM l AS GTKWIDGET = GTK_LABEL(t)
     GTK_ADD_CLASS(l, "kopf")
     GTK_SET_PROPERTY(l, "xalign", 0.0)
-    GTK_ADD(szenenFeld, l)
+    GTK_ADD(IIF(wohin = NIL, szenenFeld, wohin), l)
 END SUB
 FUNCTION schreibfeld() AS GTKWIDGET
     DIM f AS GTKWIDGET = GTK_TEXTAREA()
@@ -439,6 +443,59 @@ GTK_SET_PROPERTY(infoGenannt, "wrap", TRUE)
 GTK_SET_PROPERTY(infoGenannt, "max-width-chars", 30)
 GTK_ADD(szenenFeld, infoGenannt)
 GTK_ADD(mitte, szenenFeld)
+
+' Stilpruefung: was geprueft wird, die Lesbarkeit, die Befunde
+DIM stilFeld AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD_CLASS(stilFeld, "navigator")
+GTK_ADD_CLASS(stilFeld, "kartenfeld")
+GTK_ADD_CLASS(stilFeld, "stilfeld")
+GTK_SET_PROPERTY(stilFeld, "width-request", 310)
+ueberschrift("STIL", stilFeld)
+DIM stilLesbarkeit AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(stilLesbarkeit, "lesbarkeit")
+GTK_SET_PROPERTY(stilLesbarkeit, "xalign", 0.0)
+GTK_SET_PROPERTY(stilLesbarkeit, "wrap", TRUE)
+GTK_SET_PROPERTY(stilLesbarkeit, "max-width-chars", 34)
+GTK_SET_PROPERTY(stilLesbarkeit, "tooltip-text", "Lesbarkeitsindex LIX: Wörter je Satz und der Anteil langer Wörter. Unter 40 leicht, ab 50 schwer.")
+GTK_ADD(stilFeld, stilLesbarkeit)
+DIM stilKaesten AS ARRAY OF GTKWIDGET
+DIM stilZahlen AS ARRAY OF GTKWIDGET
+SUB stilZeileBauen(art AS STRING, was AS STRING, hinweis AS STRING)
+    DIM zeile AS GTKWIDGET = GTK_BOX(FALSE, 8)
+    GTK_ADD_CLASS(zeile, "stilart")
+    DIM farbe AS GTKWIDGET = GTK_LABEL(" ")
+    GTK_ADD_CLASS(farbe, "chip")
+    GTK_ADD_CLASS(farbe, "st_" + art)
+    DIM kasten AS GTKWIDGET = GTK_CHECKBOX(was, TRUE)
+    GTK_SET_PROPERTY(kasten, "tooltip-text", hinweis)
+    GTK_SET_PROPERTY(kasten, "focus-on-click", FALSE)
+    GTK_CONNECT(kasten, "toggled", "stil_art")
+    DIM zahl AS GTKWIDGET = GTK_LABEL("")
+    GTK_ADD_CLASS(zahl, "zahl")
+    GTK_ADD(zeile, farbe)
+    GTK_ADD(zeile, kasten, expand: TRUE)
+    GTK_ADD(zeile, zahl)
+    GTK_ADD(stilFeld, zeile)
+    ARRAY_PUSH(stilKaesten, kasten)
+    ARRAY_PUSH(stilZahlen, zahl)
+END SUB
+' in der Reihenfolge von STIL_ARTEN
+stilZeileBauen("wieder", "Wiederholungen", "Dasselbe Wort noch einmal innerhalb von " + STR$(WIEDER_ABSTAND) + " Wörtern")
+stilZeileBauen("fuell", "Füllwörter", "Wörter, die man oft streichen kann")
+stilZeileBauen("satz", "Lange Sätze", "Ab " + STR$(SATZ_LANG) + " Wörtern")
+stilZeileBauen("absatz", "Schwere Absätze", "Lesbarkeitsindex ab " + STR$(LIX_SCHWER))
+ueberschrift("STELLEN", stilFeld)
+DIM stilRoll AS GTKWIDGET = GTK_SCROLLED()
+GTK_SET_PROPERTY(stilRoll, "hscrollbar-policy", "never")
+DIM stilLeiste AS GTKWIDGET = GTK_LISTBOX()
+GTK_CONNECT(stilLeiste, "row-activated", "stil_wahl")
+GTK_ADD(stilRoll, stilLeiste)
+GTK_ADD(stilFeld, stilRoll, expand: TRUE)
+DIM stilRest AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(stilRest, "leer")
+GTK_SET_PROPERTY(stilRest, "xalign", 0.0)
+GTK_ADD(stilFeld, stilRest)
+GTK_ADD(mitte, stilFeld)
 
 ' Zielleiste: schiebt sich ueber die Statusleiste
 DIM zielHuelle AS GTKWIDGET = GTK_REVEALER()

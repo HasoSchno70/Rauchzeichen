@@ -162,16 +162,15 @@ END FUNCTION
 ' Gleich lang, aber ohne Notizen und ohne "_" (fuer \b ein Wortzeichen:
 ' _Elanda_ faende sonst niemand)
 FUNCTION ohneNotizen$(text AS STRING) AS STRING
-    DIM aus AS STRING = text
-    DIM ab AS INTEGER = 0
-    DO
-        DIM a, n AS INTEGER
-        (a, n) = REGEX_FIND_POS(aus, "(?s)<!--.*?(?:-->|$)", ab)
-        IF a < 0 THEN EXIT DO
-        aus = LEFT$(aus, a) + SPACE$(n) + MID$(aus, a + n)
-        ab = a + n
-    LOOP
-    RETURN REPLACE$(aus, "_", " ")
+    CONST MUSTER = "(?s)<!--.*?(?:-->|$)"
+    DIM notizen AS ARRAY OF STRING = REGEX_FIND_ALL(text, MUSTER)
+    IF LEN(notizen) = 0 THEN RETURN REPLACE$(text, "_", " ")
+    DIM stuecke AS ARRAY OF STRING = REGEX_SPLIT(text, MUSTER)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(notizen) - 1
+        stuecke[i] = stuecke[i] + SPACE$(LEN(notizen[i]))
+    NEXT
+    RETURN REPLACE$(JOIN$(stuecke, ""), "_", " ")
 END FUNCTION
 
 FUNCTION nennungen(text AS STRING, karten AS ARRAY OF Karte) AS ARRAY OF Nennung
