@@ -1,3 +1,4 @@
 pakete/
 *.rauchzeichen-tmp
 paket.lock.json
+installer/output/

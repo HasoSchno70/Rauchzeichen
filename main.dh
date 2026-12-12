@@ -268,8 +268,9 @@ FUNCTION gtkStarten() AS BOOLEAN
             END TRY
         END IF
     NEXT
-    PRINT fehler
-    RETURN FALSE
+    ' Als Fehler, nicht mit PRINT: das fertige Programm hat keine Konsole, ein
+    ' Fehler steht dort in einem Meldungsfenster.
+    THROW "Rauchzeichen braucht GTK 3. " + fehler
 END FUNCTION
 
 IF NOT gtkStarten() THEN END

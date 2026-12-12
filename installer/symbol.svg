@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="grund" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#cf6f31"/>
+      <stop offset="1" stop-color="#963f16"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="url(#grund)"/>
+  <!-- der Rauch, der aus der Spitze steigt -->
+  <path d="M128 124 C94 106 92 82 122 66 C146 53 148 42 132 26 C176 38 186 70 150 90 C128 102 124 110 128 124 Z" fill="#fffdf6"/>
+  <!-- die Feder -->
+  <path d="M128 130 C150 156 163 176 163 196 L152 226 L104 226 L93 196 C93 176 106 156 128 130 Z" fill="#f4ecd9"/>
+  <path d="M128 138 L128 184" stroke="#963f16" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="128" cy="190" r="10" fill="#963f16"/>
+</svg>

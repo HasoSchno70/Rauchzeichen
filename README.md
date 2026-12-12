@@ -266,6 +266,31 @@ Einstellungen (`einstellungen.ini`) und Entwurf (`entwurf.md`) liegen im
 Datenordner des Benutzers (Windows `%APPDATA%\Rauchzeichen`); *Menü → Über
 Rauchzeichen* nennt ihn.
 
+## Der Installer für Windows
+
+```
+dhrt run installer/bauen.dh
+```
+
+baut ein Windows-Programm, für das niemand Drachenhauch oder GTK braucht, und
+daraus `installer/output/Rauchzeichen-Setup-<Fassung>.exe`. Er installiert für
+den angemeldeten Benutzer oder für alle, legt einen Eintrag im Startmenü an
+und öffnet auf Wunsch Projekte (`.rauch`) per Doppelklick; bei `.md` und
+`.txt` steht Rauchzeichen unter „Öffnen mit“. Beim Entfernen bleiben Texte
+und Einstellungen liegen.
+
+Gebraucht werden Inno Setup 6, das Modul `gtk` ab `modul-gtk-4` (ein früheres
+zeigt mit mitgeliefertem GTK falsche Sinnbilder) und GTK 3 von MSYS2
+(`mingw-w64-ucrt-x86_64-gtk3` und `mingw-w64-ucrt-x86_64-librsvg`; ein anderer
+Ort mit `--gtk`). Mit `--zum-probieren` geht auch das GTK von Inkscape. So ein
+Installer ist nur für den eigenen Rechner: Inkscape liefert die Lizenztexte
+nicht mit, die zum Weitergeben dazugehören.
+
+Auf GitHub macht das der Workflow *Installer*, von Hand oder für ein Tag
+`v<Fassung>` samt Release-Entwurf. `installer/probe.ps1` installiert das
+Ergebnis, startet es ohne fremdes GTK im Suchweg und entfernt es wieder. Das
+Symbol zeichnet `installer/symbol.dh` aus `installer/symbol.svg`.
+
 ## Prüfen
 
 ```
@@ -281,8 +306,8 @@ je Szene und das Schreibziel, `stil.dhtest` die Stilprüfung,
 `rechtschreibung.dhtest` Wörterbücher und eigene Wörter, `ausgabe.dhtest`
 HTML, EPUB, Silbentrennung und den Satz der Seiten, `projektsuche.dhtest`
 Suchen, Ersetzen und Zurücknehmen über alle Szenen, `buchformate.dhtest`
-Maße und Ränder der Seiten – alle elf ohne
-Oberfläche. `programm.dhtest` prüft das ganze Programm mit GTK:
+Maße und Ränder der Seiten, `installer.dhtest` was der Installer von GTK
+mitnimmt – alle zwölf ohne Oberfläche. `programm.dhtest` prüft das ganze Programm mit GTK:
 `--probe` bedient es selbst (tippen, sichern, formatieren, rückgängig,
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
@@ -323,8 +348,9 @@ Zeichen unter der Maus (`GTK_TEXT_POS_AT`), das Menü der rechten Maustaste
 6. ~~Das ganze Buch als Tabelle~~
 7. ~~Rechtschreibung mit eigenen Wörtern~~
 8. ~~Als Buch ausgeben: PDF, Normseite, EPUB, HTML~~
-9. ~~Suchen und Ersetzen im ganzen Projekt~~ (dieser Stand)
-10. Englische Oberfläche
+9. ~~Suchen und Ersetzen im ganzen Projekt~~
+10. ~~Installer für Windows~~ (dieser Stand)
+11. Englische Oberfläche
 
 ## Lizenz
 
