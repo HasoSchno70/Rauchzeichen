@@ -9,7 +9,27 @@ einem modernen BASIC; die Oberfläche kommt aus dem Modul `gtk`.
 
 ![Rauchzeichen bei Tag](screenshot.png)
 
-## Stand: Stufe 5 – Stilprüfung
+## Stand: Stufe 6 – Übersicht
+
+![Die Übersicht](screenshot-uebersicht.png)
+
+**Übersicht** (`F5` oder der Knopf mit der Liste, nur in einem Projekt). Das
+ganze Buch als Tabelle, dort, wo sonst das Blatt liegt: jede Szene mit
+Zusammenfassung, wer und was darin vorkommt, Stand und Wortzahl; Teile und
+Kapitel mit ihren Summen. Was nicht in eine Spalte passt, zeigt ein Hinweis
+unter der Maus, und wird es eng, weichen Zusammenfassung und Karten.
+
+- **Wählen:** ein Klick oder die Pfeiltasten. Die Szene ist dann schon offen;
+  mit `F7` stehen Stand, Zusammenfassung und Notiz daneben und lassen sich
+  gleich für eine Szene nach der anderen ausfüllen.
+- **Zum Text:** Doppelklick, `Eingabe` oder ein Klick links in der Gliederung;
+  `Esc` und `F5` gehen ebenfalls zurück.
+- **Filtern** nach Stand („was ist noch Entwurf?“) und nach einer Karte („wo
+  kommt Mira vor?“). Oben rechts steht, wie viele Szenen und Wörter das sind.
+- **Umbauen** geht auch hier: `F2`, `Alt+Auf`/`Alt+Ab` und die Knöpfe unter
+  der Gliederung gelten der gewählten Zeile.
+
+Aus Stufe 5 – Stil:
 
 ![Die Stilprüfung](screenshot-stil.png)
 
@@ -180,15 +200,19 @@ dhrt test tests/pruef
 `markdown.dhtest` Auszeichnung, Gliederung, Formatieren und Suche,
 `projekt.dhtest` Anlegen, Umbauen und Zusammensetzen der Projekte,
 `karten.dhtest` die Karten und ihre Namen im Text, `szene.dhtest` die Angaben
-je Szene und das Schreibziel, `stil.dhtest` die Stilprüfung – alle sechs ohne
+je Szene und das Schreibziel, `stil.dhtest` die Stilprüfung,
+`uebersicht.dhtest` Zeilen, Summen und Filter der Tabelle – alle sieben ohne
 Oberfläche. `programm.dhtest` prüft das ganze Programm mit GTK:
 `--probe` bedient es selbst (tippen, sichern, formatieren, rückgängig,
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
-dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung, `--probe-neustart`
+dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
+`--probe-uebersicht` mit der Tabelle; `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
 Entwurf in einen anderen Ordner, `RAUCHZEICHEN_RUHE_MS` verkürzt die
-Wartezeit vor dem automatischen Sichern.
+Wartezeit vor dem automatischen Sichern. Die Proben nehmen dem, der gerade
+etwas anderes tippt, nicht die Tastatur weg; `RAUCHZEICHEN_HINTEN=1` tut das
+auch für einen gewöhnlichen Start.
 
 ## Was das Modul gtk dafür gelernt hat
 
@@ -208,8 +232,8 @@ Umschaltknöpfe mit Sinnbild, Liste, Vollbild, das dunkle Thema zur Laufzeit
 3. ~~Projektmodus: Gliederung (Teile → Kapitel → Szenen), eine Datei je Szene~~
 4. ~~Karten für Figuren, Orte und Dinge; Stand, Zusammenfassung und Notiz je
    Szene; Schreibziel~~
-5. ~~Stilprüfung: Wiederholungen, Füllwörter, lange Sätze, Lesbarkeit~~ (dieser Stand)
-6. Das ganze Buch als Tabelle
+5. ~~Stilprüfung: Wiederholungen, Füllwörter, lange Sätze, Lesbarkeit~~
+6. ~~Das ganze Buch als Tabelle~~ (dieser Stand)
 7. Export: PDF, EPUB, HTML
 8. Englische Oberfläche
 

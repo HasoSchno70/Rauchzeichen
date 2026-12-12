@@ -86,6 +86,7 @@ SUB projektListeBauen(wahl AS INTEGER)
         standFeldZeigen(LEN(standFelder) - 1)
     NEXT
     GTK_SET_SELECTED(projektLeiste, wahl)
+    uebersichtZeigen()
 END SUB
 
 ' Der Kreis neben der Wortzahl
@@ -133,13 +134,13 @@ FUNCTION szeneZeigen(e AS Eintrag) AS BOOLEAN
     textSetzen(inhalt)
     projektListeBauen(stelleVon(e))
     kapitelZeigen()
-    GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+    arbeitsfeldFokus()
     RETURN TRUE
 END FUNCTION
 
 FUNCTION szeneOeffnen(e AS Eintrag) AS BOOLEAN
     IF e = offenEintrag THEN
-        GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+        arbeitsfeldFokus()
         RETURN TRUE
     END IF
     IF NOT dokumentVerlassen() THEN
@@ -187,6 +188,10 @@ END FUNCTION
 
 SUB projektSchliessen()
     IF NOT projektOffen THEN RETURN
+    uebersichtSetzen(FALSE)
+    ueberStand = JEDER_STAND
+    ueberKarte = NIL
+    GTK_SET_SELECTED(ueberStandWahl, 0)
     titelFeldZu()
     karteZu()
     infoSichern()
@@ -353,7 +358,7 @@ SUB titelFeldZu()
     titelOffen = FALSE
     titelEintrag = NIL
     GTK_SET_PROPERTY(titelHuelle, "reveal-child", FALSE)
-    GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+    arbeitsfeldFokus()
 END SUB
 
 SUB titelUebernehmen()
@@ -408,7 +413,12 @@ FUNCTION projektBefehl(tag AS STRING) AS BOOLEAN
             DIM i AS INTEGER = GTK_GET_SELECTED(projektLeiste)
             titelFeldZu()                ' es galt dem vorigen Eintrag
             IF projektOffen AND i >= 0 THEN
-                IF buch.liste[i].art = "szene" THEN szeneOeffnen(buch.liste[i])
+                IF buch.liste[i].art = "szene" THEN
+                    ' wer links klickt, will den Text sehen
+                    IF szeneOeffnen(buch.liste[i]) THEN uebersichtSetzen(FALSE)
+                ELSE
+                    ueberWahlZeigen()
+                END IF
             END IF
         CASE "szene_neu"
             eintragNeu("szene")

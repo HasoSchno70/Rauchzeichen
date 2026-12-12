@@ -1,0 +1,147 @@
+' Rauchzeichen -- das ganze Buch als Tabelle, ohne Oberflaeche: je Teil,
+' Kapitel und Szene eine Zeile mit Zusammenfassung, Stand, Woertern und den
+' Karten, die vorkommen. Braucht text, projekt, karten.
+
+CONST JEDER_STAND = "*"
+
+CLASS Tabellenzeile
+    DIM eintrag AS Eintrag
+    DIM anzahl AS INTEGER           ' Woerter; bei Teil und Kapitel die der Szenen darin
+    DIM szenen AS INTEGER           ' nur Teil und Kapitel: gezeigte Szenen darin
+    DIM wer AS STRING               ' nur Szene: "Rauk, Asche"
+    DIM werGenau AS STRING          ' dasselbe mit Zahlen: "Rauk (3), Asche (1)"
+    SUB Init(e AS Eintrag)
+        eintrag = e
+    END SUB
+END CLASS
+
+' Wie oft kommt jede Karte im Text vor?
+FUNCTION nennungenJe(text AS STRING, karten AS ARRAY OF Karte) AS ARRAY OF INTEGER
+    DIM zahl AS ARRAY OF INTEGER
+    DIM k AS Karte
+    FOR EACH k IN karten
+        ARRAY_PUSH(zahl, 0)
+    NEXT
+    DIM n AS Nennung
+    FOR EACH n IN nennungen(text, karten)
+        zahl[n.karte] = zahl[n.karte] + 1
+    NEXT
+    RETURN zahl
+END FUNCTION
+
+' Traegt ein, wer vorkommt: Figuren vor Orten vor Dingen (wie die Karten
+' liegen), darin der Haeufigste zuerst
+SUB werEintragen(z AS Tabellenzeile, zahl AS ARRAY OF INTEGER, karten AS ARRAY OF Karte)
+    DIM art AS STRING
+    DIM namen AS ARRAY OF STRING
+    DIM genau AS ARRAY OF STRING
+    FOR EACH art IN KARTEN_ARTEN
+        DIM folge AS ARRAY OF INTEGER = []
+        DIM i AS INTEGER
+        FOR i = 0 TO LEN(karten) - 1
+            IF karten[i].art = art AND zahl[i] > 0 THEN ARRAY_PUSH(folge, i)
+        NEXT
+        SORT(folge, FUNCTION(a, b) zahl[b] - zahl[a])
+        FOR EACH i IN folge
+            ARRAY_PUSH(namen, karten[i].name)
+            ARRAY_PUSH(genau, karten[i].name + " (" + STR$(zahl[i]) + ")")
+        NEXT
+    NEXT
+    z.wer = JOIN$(namen, ", ")
+    z.werGenau = JOIN$(genau, ", ")
+END SUB
+
+' Die Zeilen der Tabelle. `offenText` gilt fuer die Szene auf dem Blatt.
+' Gefiltert wird nach Stand (JEDER_STAND = alle, "" = ohne Stand) und nach
+' einer Karte (NIL = alle); dann fallen leere Teile und Kapitel weg.
+' Wer wo vorkommt, wird je Szene nur einmal gezaehlt, bis sie auf dem Blatt
+' war oder sich die Karten aendern.
+FUNCTION uebersicht(p AS Projekt, karten AS ARRAY OF Karte, offen AS Eintrag, offenText AS STRING, stand AS STRING, nurMit AS Karte) AS ARRAY OF Tabellenzeile
+    DIM alle AS ARRAY OF Tabellenzeile
+    DIM teil AS Tabellenzeile = NIL
+    DIM kapitel AS Tabellenzeile = NIL
+    DIM kennung AS STRING = "Karten:"
+    DIM k AS Karte
+    FOR EACH k IN karten
+        kennung = kennung + LF + k.name + "," + k.auch
+    NEXT
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        DIM z AS Tabellenzeile = NEW Tabellenzeile(e)
+        IF e.art = "teil" THEN
+            teil = z
+            kapitel = NIL
+            ARRAY_PUSH(alle, z)
+        ELSEIF e.art = "kapitel" THEN
+            kapitel = z
+            ARRAY_PUSH(alle, z)
+        ELSEIF stand = JEDER_STAND OR stand = e.stand THEN
+            IF e = offen THEN
+                ' dieser Text aendert sich noch
+                e.genannt = nennungenJe(offenText, karten)
+                e.genanntMit = ""
+            ELSEIF e.genanntMit <> kennung THEN
+                e.genannt = nennungenJe(szenenText$(p, e), karten)
+                e.genanntMit = kennung
+            END IF
+            DIM zahl AS ARRAY OF INTEGER = e.genannt
+            DIM dabei AS BOOLEAN = TRUE
+            IF nurMit <> NIL THEN
+                dabei = FALSE
+                DIM i AS INTEGER
+                FOR i = 0 TO LEN(karten) - 1
+                    IF karten[i] = nurMit THEN dabei = zahl[i] > 0
+                NEXT
+            END IF
+            IF dabei THEN
+                werEintragen(z, zahl, karten)
+                z.anzahl = e.anzahl
+                ARRAY_PUSH(alle, z)
+                dazuzaehlen(teil, e.anzahl)
+                dazuzaehlen(kapitel, e.anzahl)
+            END IF
+        END IF
+    NEXT
+    IF stand = JEDER_STAND AND nurMit = NIL THEN RETURN alle
+    DIM aus AS ARRAY OF Tabellenzeile
+    FOR EACH z IN alle
+        IF z.eintrag.art = "szene" OR z.szenen > 0 THEN ARRAY_PUSH(aus, z)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+SUB dazuzaehlen(z AS Tabellenzeile, woerter AS INTEGER)
+    IF z = NIL THEN RETURN
+    z.anzahl = z.anzahl + woerter
+    z.szenen = z.szenen + 1
+END SUB
+
+' "6 Szenen · 872 Wörter · ◔ 2 Entwurf · ● 1 Fertig · 3 ohne Stand"
+FUNCTION uebersichtSumme$(zeilen AS ARRAY OF Tabellenzeile) AS STRING
+    DIM szenen AS INTEGER = 0
+    DIM woerter AS INTEGER = 0
+    DIM je AS ARRAY OF INTEGER
+    DIM s AS STRING
+    FOR EACH s IN STAENDE
+        ARRAY_PUSH(je, 0)
+    NEXT
+    DIM z AS Tabellenzeile
+    DIM i AS INTEGER
+    FOR EACH z IN zeilen
+        IF z.eintrag.art = "szene" THEN
+            szenen = szenen + 1
+            woerter = woerter + z.anzahl
+            i = ARRAY_INDEXOF(STAENDE, z.eintrag.stand)
+            je[i] = je[i] + 1
+        END IF
+    NEXT
+    IF szenen = 0 THEN RETURN "Keine Szene passt."
+    DIM aus AS STRING = tausender$(szenen) + IIF(szenen = 1, " Szene · ", " Szenen · ") + tausender$(woerter) + IIF(woerter = 1, " Wort", " Wörter")
+    ' hat noch keine einen Stand, gibt es dazu nichts zu sagen
+    IF je[0] = szenen THEN RETURN aus
+    FOR i = 1 TO LEN(STAENDE) - 1
+        IF je[i] > 0 THEN aus = aus + " · " + standZeichen$(STAENDE[i]) + " " + tausender$(je[i]) + " " + standName$(STAENDE[i])
+    NEXT
+    IF je[0] > 0 THEN aus = aus + " · " + tausender$(je[0]) + " ohne Stand"
+    RETURN aus
+END FUNCTION

@@ -65,6 +65,7 @@ SUB kartenListeBauen()
     NEXT
     GTK_SET_PROPERTY(kartenLeer, "visible", LEN(karten) = 0)
     kartenWahlZeigen()
+    uebersichtZeigen()
 END SUB
 
 SUB kartenZeile(t AS STRING, zahl AS STRING, klasse AS STRING, karte AS INTEGER)
@@ -212,6 +213,7 @@ END SUB
 ' Markierte eine neue Figur
 SUB karteZurMarke()
     IF NOT projektOffen THEN RETURN
+    IF ueberAn THEN RETURN               ' gemeint ist der Name im Text
     IF textNeu THEN auszeichnen()
     DIM a AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
     DIM b AS INTEGER = GTK_TEXT_GET_SELECTION_END(blatt)

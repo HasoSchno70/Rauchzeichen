@@ -5,7 +5,7 @@
 '                 Suchen · Fokus · Nacht · Menue
 '   Formatleiste  Absatzformat · Fett Kursiv · Zitat Liste Szene Notiz · Groesse
 '   Suchleiste    (eingeblendet) Suchen · Treffer · Ersetzen
-'   Gliederung | Schreibtisch mit der Seite
+'   Gliederung | Schreibtisch mit der Seite -- oder die Uebersicht des Buchs
 '     im Projekt: Teile, Kapitel, Szenen, darunter Werkzeuge; rechts die Szene
 '     oder die Karten; ueberall: die Stilpruefung
 '   Zielleiste    (eingeblendet) Woerter am Tag · im Buch
@@ -66,12 +66,14 @@ GTK_HEADERBAR_ADD(kopf, kMenue, TRUE)
 GTK_HEADERBAR_ADD(kopf, kNacht, TRUE)
 GTK_HEADERBAR_ADD(kopf, kFokus, TRUE)
 GTK_HEADERBAR_ADD(kopf, kSuche, TRUE)
+DIM kUeber AS GTKWIDGET = schalter("view-list-symbolic", "Übersicht: das ganze Buch als Tabelle (F5)", "ueber_knopf", FALSE)
 DIM kKarten AS GTKWIDGET = schalter("system-users-symbolic", "Figuren, Orte und Dinge (F8)", "karten_knopf", FALSE)
 GTK_HEADERBAR_ADD(kopf, kKarten, TRUE)
 DIM kSzene AS GTKWIDGET = schalter("document-properties-symbolic", "Zur Szene: Stand, Zusammenfassung, Notiz (F7)", "szene_knopf", FALSE)
 GTK_HEADERBAR_ADD(kopf, kSzene, TRUE)
 DIM kStil AS GTKWIDGET = schalter("tools-check-spelling-symbolic", "Stilprüfung (F6)", "stil_knopf", FALSE)
 GTK_HEADERBAR_ADD(kopf, kStil, TRUE)
+GTK_HEADERBAR_ADD(kopf, kUeber, TRUE)
 
 ' --- Menue hinter dem Knopf -------------------------------------------------
 DIM menue AS GTKWIDGET = GTK_MENU(kMenue, "")
@@ -84,6 +86,7 @@ GTK_MENU_ITEM(menue, "-")
 
 ' Projekt: die zweite Haelfte gilt nur, wenn eins offen ist (nurImProjekt)
 DIM nurImProjekt AS ARRAY OF GTKWIDGET = []
+DIM nurAmBlatt AS ARRAY OF GTKWIDGET = []    ' was am Text arbeitet
 DIM mProjekt AS GTKWIDGET = GTK_MENU(menue, "_Projekt")
 GTK_MENU_ITEM(mProjekt, "Neues _Projekt …", "projekt_neu", "<Control><Shift>p")
 GTK_MENU_ITEM(mProjekt, "Aus diesem _Text …", "projekt_aus_text")
@@ -102,6 +105,7 @@ ARRAY_PUSH(nurImProjekt, GTK_MENU_ITEM(mProjekt, "Ent_fernen", "eintrag_weg"))
 GTK_MENU_ITEM(mProjekt, "-")
 ARRAY_PUSH(nurImProjekt, kKarten)
 ARRAY_PUSH(nurImProjekt, kSzene)
+ARRAY_PUSH(nurImProjekt, kUeber)
 ARRAY_PUSH(nurImProjekt, GTK_MENU_ITEM(mProjekt, "Karte zum _Namen", "karte_marke", "<Control>k"))
 DIM mKarte AS GTKWIDGET = GTK_MENU(mProjekt, "Neue Ka_rte")
 ARRAY_PUSH(nurImProjekt, GTK_MENU_ITEM(mKarte, "_Figur", "figur_neu"))
@@ -115,27 +119,29 @@ DIM mBearbeiten AS GTKWIDGET = GTK_MENU(menue, "_Bearbeiten")
 DIM pZurueck AS GTKWIDGET = GTK_MENU_ITEM(mBearbeiten, "_Rückgängig", "rueckgaengig", "<Control>z")
 DIM pVor AS GTKWIDGET = GTK_MENU_ITEM(mBearbeiten, "_Wiederholen", "wiederholen", "<Control>y")
 GTK_MENU_ITEM(mBearbeiten, "-")
-GTK_MENU_ITEM(mBearbeiten, "_Fett", "fett", "<Control>b")
-GTK_MENU_ITEM(mBearbeiten, "_Kursiv", "kursiv", "<Control>i")
-GTK_MENU_ITEM(mBearbeiten, "_Notiz", "notiz", "<Control><Shift>m")
-GTK_MENU_ITEM(mBearbeiten, "Sz_enenwechsel", "szene", "<Control>Return")
+ARRAY_PUSH(nurAmBlatt, GTK_MENU_ITEM(mBearbeiten, "_Fett", "fett", "<Control>b"))
+ARRAY_PUSH(nurAmBlatt, GTK_MENU_ITEM(mBearbeiten, "_Kursiv", "kursiv", "<Control>i"))
+ARRAY_PUSH(nurAmBlatt, GTK_MENU_ITEM(mBearbeiten, "_Notiz", "notiz", "<Control><Shift>m"))
+ARRAY_PUSH(nurAmBlatt, GTK_MENU_ITEM(mBearbeiten, "Sz_enenwechsel", "szene", "<Control>Return"))
 GTK_MENU_ITEM(mBearbeiten, "-")
 GTK_MENU_ITEM(mBearbeiten, "_Suchen …", "suchen", "<Control>f")
 GTK_MENU_ITEM(mBearbeiten, "_Ersetzen …", "ersetzen_zeigen", "<Control>h")
 GTK_MENU_ITEM(mBearbeiten, "_Weitersuchen", "weiter", "F3")
 GTK_MENU_ITEM(mBearbeiten, "_Rückwärts suchen", "zurueck", "<Shift>F3")
-GTK_MENU_ITEM(mBearbeiten, "Suche oder Fokus _beenden", "esc", "Escape")
+GTK_MENU_ITEM(mBearbeiten, "Suche, Fokus, Übersicht _beenden", "esc", "Escape")
 
 DIM mAbsatz AS GTKWIDGET = GTK_MENU(menue, "_Absatz")
-GTK_MENU_ITEM(mAbsatz, "_Fließtext", "absatz:", "<Control>0")
-GTK_MENU_ITEM(mAbsatz, "Überschrift _1", "absatz:h1", "<Control>1")
-GTK_MENU_ITEM(mAbsatz, "Überschrift _2", "absatz:h2", "<Control>2")
-GTK_MENU_ITEM(mAbsatz, "Überschrift _3", "absatz:h3", "<Control>3")
-GTK_MENU_ITEM(mAbsatz, "_Zitat", "absatz:zitat", "<Control>4")
-GTK_MENU_ITEM(mAbsatz, "_Liste", "absatz:liste", "<Control>5")
+ARRAY_PUSH(nurAmBlatt, GTK_MENU_ITEM(mAbsatz, "_Fließtext", "absatz:", "<Control>0"))
+ARRAY_PUSH(nurAmBlatt, GTK_MENU_ITEM(mAbsatz, "Überschrift _1", "absatz:h1", "<Control>1"))
+ARRAY_PUSH(nurAmBlatt, GTK_MENU_ITEM(mAbsatz, "Überschrift _2", "absatz:h2", "<Control>2"))
+ARRAY_PUSH(nurAmBlatt, GTK_MENU_ITEM(mAbsatz, "Überschrift _3", "absatz:h3", "<Control>3"))
+ARRAY_PUSH(nurAmBlatt, GTK_MENU_ITEM(mAbsatz, "_Zitat", "absatz:zitat", "<Control>4"))
+ARRAY_PUSH(nurAmBlatt, GTK_MENU_ITEM(mAbsatz, "_Liste", "absatz:liste", "<Control>5"))
 
 DIM mAnsicht AS GTKWIDGET = GTK_MENU(menue, "A_nsicht")
 DIM pNavi AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "_Gliederung", "navi_menue", "F9", navigator)
+DIM pUeber AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "Ü_bersicht", "ueber_menue", "F5", FALSE)
+ARRAY_PUSH(nurImProjekt, pUeber)
 DIM pStil AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "S_tilprüfung", "stil_menue", "F6", FALSE)
 DIM pSzene AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "S_zene", "szene_menue", "F7", FALSE)
 ARRAY_PUSH(nurImProjekt, pSzene)
@@ -197,6 +203,32 @@ GTK_SET_PROPERTY(groesseAnzeige, "width-chars", 5)
 GTK_ADD(formatleiste, groesseAnzeige)
 GTK_ADD(formatleiste, knopf("zoom-in-symbolic", "Schrift größer (Strg++)", "groesser"))
 GTK_ADD(saeule, formatleiste)
+
+' Die Uebersicht hat an ihrer Stelle die Filter
+DIM ueberFilter AS GTKWIDGET = GTK_BOX(FALSE, 8)
+GTK_ADD_CLASS(ueberFilter, "formatleiste")
+GTK_ADD_CLASS(ueberFilter, "filterleiste")
+DIM ueberStaende AS ARRAY OF STRING = ["Jeder Stand"]
+DIM standEintrag AS STRING
+FOR EACH standEintrag IN STAENDE
+    ARRAY_PUSH(ueberStaende, TRIM$(standZeichen$(standEintrag) + "  " + standName$(standEintrag)))
+NEXT
+DIM ueberStandWahl AS GTKWIDGET = GTK_DROPDOWN(ueberStaende)
+GTK_SET_PROPERTY(ueberStandWahl, "tooltip-text", "Nur Szenen mit diesem Stand")
+GTK_SET_SELECTED(ueberStandWahl, 0)
+DIM ueberKarteWahl AS GTKWIDGET = GTK_DROPDOWN(["Alle Karten"])
+GTK_SET_PROPERTY(ueberKarteWahl, "tooltip-text", "Nur Szenen, in denen diese Karte vorkommt")
+GTK_SET_SELECTED(ueberKarteWahl, 0)
+GTK_CONNECT(ueberStandWahl, "changed", "ueber_filter")
+GTK_CONNECT(ueberKarteWahl, "changed", "ueber_filter")
+GTK_ADD(ueberFilter, ueberStandWahl)
+GTK_ADD(ueberFilter, ueberKarteWahl)
+DIM ueberSumme AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(ueberSumme, "summe")
+GTK_SET_PROPERTY(ueberSumme, "xalign", 1.0)
+GTK_SET_PROPERTY(ueberSumme, "ellipsize", "end")
+GTK_ADD(ueberFilter, ueberSumme, expand: TRUE)
+GTK_ADD(saeule, ueberFilter)
 
 ' Suchleiste
 DIM suchHuelle AS GTKWIDGET = GTK_REVEALER()
@@ -304,7 +336,46 @@ GTK_SET_PROPERTY(blatt, "bottom-margin", 240)
 GTK_SET_PROPERTY(blatt, "pixels-below-lines", 4)
 GTK_SET_PROPERTY(blatt, "pixels-inside-wrap", 3)
 GTK_ADD(roll, blatt)
-GTK_ADD(teiler, roll)
+DIM flaeche AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD(flaeche, roll, expand: TRUE)
+GTK_ADD(teiler, flaeche)
+
+' Die Uebersicht: die Spaltenkoepfe, darunter die Zeilen
+DIM UEBER_SPALTEN AS ARRAY OF STRING = ["TITEL", "ZUSAMMENFASSUNG", "WER UND WAS", "STAND", "WÖRTER"]
+DIM UEBER_BREITEN AS ARRAY OF INTEGER = [170, 150, 120, 104, 54]    ' wenigstens
+DIM ueberFeld AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD_CLASS(ueberFeld, "uebersicht")
+' eine Zelle der Spalte i, in Kopf und Zeilen gleich breit
+FUNCTION ueberZelle(i AS INTEGER) AS GTKWIDGET
+    DIM l AS GTKWIDGET = GTK_LABEL("")
+    GTK_SET_PROPERTY(l, "width-request", UEBER_BREITEN[i])
+    GTK_SET_PROPERTY(l, "max-width-chars", 1)    ' ein langer Text macht sie nicht breiter
+    GTK_SET_PROPERTY(l, "ellipsize", "end")
+    GTK_SET_PROPERTY(l, "xalign", IIF(i = 4, 1.0, 0.0))
+    GTK_ADD_CLASS(l, "spalte" + STR$(i))
+    RETURN l
+END FUNCTION
+DIM ueberKopf AS GTKWIDGET = GTK_BOX(FALSE, 14)
+GTK_ADD_CLASS(ueberKopf, "spaltenkopf")
+DIM ueberKoepfe AS ARRAY OF GTKWIDGET = []
+DIM spaltenNr AS INTEGER
+FOR spaltenNr = 0 TO LEN(UEBER_SPALTEN) - 1
+    DIM spaltenKopf AS GTKWIDGET = ueberZelle(spaltenNr)
+    GTK_SET_TEXT(spaltenKopf, UEBER_SPALTEN[spaltenNr])
+    GTK_ADD(ueberKopf, spaltenKopf, expand: spaltenNr = 1 OR spaltenNr = 2)
+    ARRAY_PUSH(ueberKoepfe, spaltenKopf)
+NEXT
+GTK_ADD(ueberFeld, ueberKopf)
+DIM ueberRoll AS GTKWIDGET = GTK_SCROLLED()
+GTK_SET_PROPERTY(ueberRoll, "hscrollbar-policy", "never")
+DIM ueberListe AS GTKWIDGET = GTK_LISTBOX()
+GTK_SET_PROPERTY(ueberListe, "activate-on-single-click", FALSE)
+GTK_SET_PROPERTY(ueberListe, "selection-mode", "browse")    ' die Leertaste waehlt sonst ab
+GTK_CONNECT(ueberListe, "row-selected", "ueber_wahl")
+GTK_CONNECT(ueberListe, "row-activated", "ueber_auf")
+GTK_ADD(ueberRoll, ueberListe)
+GTK_ADD(ueberFeld, ueberRoll, expand: TRUE)
+GTK_ADD(flaeche, ueberFeld, expand: TRUE)
 GTK_SET_PROPERTY(teiler, "position", CLAMP(einstZahl("ansicht.navibreite", 240), 160, 480))
 DIM mitte AS GTKWIDGET = GTK_BOX(FALSE, 0)
 GTK_ADD(mitte, teiler, expand: TRUE)

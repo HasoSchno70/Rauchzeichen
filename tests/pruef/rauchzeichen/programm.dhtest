@@ -457,3 +457,94 @@ Farbe: FALSE
 Farbe: TRUE
 Schmaler: TRUE, in der Mitte: TRUE
 Ende.
+
+=== uebersicht
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-uebersicht
+--- erwartet
+Gliederung: 240
+Ohne Projekt: Tabelle FALSE FALSE FALSE FALSE, Blatt TRUE TRUE, Fett TRUE, Suche FALSE, Fokus FALSE
+TRUE
+Auf: Tabelle TRUE TRUE TRUE TRUE, Blatt FALSE FALSE, Fett FALSE, Suche FALSE, Fokus FALSE
+Buch tksstks: 3 Szenen · 9 Wörter
+  - TAL |  |  |  | 7
+  - Nebel |  |  |  | 7
+  > Rauk geht |  | Anna, Rauk |  | 4
+  - Anna sieht Rauk |  | Anna, Rauk |  | 3
+  - BERG |  |  |  | 2
+  - Glocke |  |  |  | 2
+  - Anna bleibt |  | Anna |  | 2
+Eng: 1 FALSE TRUE FALSE TRUE
+Enger gefiltert: 4 FALSE
+Enger: 2 TRUE FALSE FALSE
+Weit: 0 TRUE TRUE
+Blatt unberuehrt: TRUE
+Gewaehlt 3: Anna sieht Rauk [Anna sieht R] links Anna sieht Rauk, rechts Anna sieht Rauk
+Gewaehlt 4: Anna sieht Rauk [Anna sieht R] links Berg, rechts Anna sieht Rauk
+Noch da: Tabelle TRUE TRUE TRUE TRUE, Blatt FALSE FALSE, Fett FALSE, Suche FALSE, Fokus FALSE
+Stand: ●  Fertig
+Angaben tksstks: 3 Szenen · 9 Wörter · ● 1 Fertig · 2 ohne Stand
+  - TAL |  |  |  | 7
+  - Nebel |  |  |  | 7
+  - Rauk geht |  | Anna, Rauk |  | 4
+  - Anna sieht Rauk | Zwei am Hang. Mehr nicht. | Anna, Rauk | ●  Fertig | 3
+  > GIPFEL |  |  |  | 2
+  - Glocke |  |  |  | 2
+  - Anna bleibt |  | Anna |  | 2
+Gewaehlt 2: Rauk geht [Rauk geht./ ] links Rauk geht, rechts Rauk geht
+Verschoben tksstks: 3 Szenen · 9 Wörter · ● 1 Fertig · 2 ohne Stand
+  - TAL |  |  |  | 7
+  - Nebel |  |  |  | 7
+  - Anna sieht Rauk | Zwei am Hang. Mehr nicht. | Anna, Rauk | ●  Fertig | 3
+  > Rauk geht |  | Anna, Rauk |  | 4
+  - GIPFEL |  |  |  | 2
+  - Glocke |  |  |  | 2
+  - Anna bleibt |  | Anna |  | 2
+Uebergesiedelt tkstsks: 3 Szenen · 9 Wörter · ● 1 Fertig · 2 ohne Stand
+  - TAL |  |  |  | 3
+  - Nebel |  |  |  | 3
+  - Anna sieht Rauk | Zwei am Hang. Mehr nicht. | Anna, Rauk | ●  Fertig | 3
+  - GIPFEL |  |  |  | 6
+  > Rauk geht |  | Anna, Rauk |  | 4
+  - Glocke |  |  |  | 2
+  - Anna bleibt |  | Anna |  | 2
+Nur fertige tks: 1 Szene · 3 Wörter · ● 1 Fertig
+  - TAL |  |  |  | 3
+  - Nebel |  |  |  | 3
+  - Anna sieht Rauk | Zwei am Hang. Mehr nicht. | Anna, Rauk | ●  Fertig | 3
+Nur mit Rauk tkss: 2 Szenen · 7 Wörter · ● 1 Fertig · 1 ohne Stand
+  - TAL |  |  |  | 7
+  - Nebel |  |  |  | 7
+  - Anna sieht Rauk | Zwei am Hang. Mehr nicht. | Anna, Rauk | ●  Fertig | 3
+  > Rauk geht |  | Anna, Rauk |  | 4
+Nichts : Keine Szene passt.
+Ohne Karte tksstks: 3 Szenen · 9 Wörter · ● 1 Fertig · 2 ohne Stand
+  - TAL |  |  |  | 7
+  - Nebel |  |  |  | 7
+  - Anna sieht Rauk | Zwei am Hang. Mehr nicht. | Anna | ●  Fertig | 3
+  > Rauk geht |  | Anna |  | 4
+  - GIPFEL |  |  |  | 2
+  - Glocke |  |  |  | 2
+  - Anna bleibt |  | Anna |  | 2
+Klappliste: Alle Karten TRUE
+Gewaehlt 6: Anna bleibt [Anna bleibt.] links Anna bleibt, rechts Anna bleibt
+Doppelklick: Tabelle FALSE FALSE FALSE FALSE, Blatt TRUE TRUE, Fett TRUE, Suche FALSE, Fokus FALSE
+Esc: Tabelle FALSE FALSE FALSE FALSE, Blatt TRUE TRUE, Fett TRUE, Suche FALSE, Fokus FALSE
+Suchen: Tabelle FALSE FALSE FALSE FALSE, Blatt TRUE TRUE, Fett TRUE, Suche TRUE, Fokus FALSE
+Suche zu: Tabelle TRUE TRUE TRUE TRUE, Blatt FALSE FALSE, Fett FALSE, Suche FALSE, Fokus FALSE
+Fokus: Tabelle FALSE FALSE FALSE FALSE, Blatt TRUE FALSE, Fett TRUE, Suche FALSE, Fokus TRUE
+Menue: Tabelle TRUE TRUE TRUE TRUE, Blatt FALSE FALSE, Fett FALSE, Suche FALSE, Fokus FALSE
+Links ein Kapitel: Tabelle TRUE TRUE TRUE TRUE, Blatt FALSE FALSE, Fett FALSE, Suche FALSE, Fokus FALSE
+Zeile: 1
+Links eine Szene: Tabelle FALSE FALSE FALSE FALSE, Blatt TRUE TRUE, Fett TRUE, Suche FALSE, Fokus FALSE
+Befund: Tabelle FALSE FALSE FALSE FALSE, Blatt TRUE TRUE, Fett TRUE, Suche FALSE, Fokus FALSE
+Markiert: wohl
+Projekt zu: Tabelle FALSE FALSE FALSE FALSE, Blatt TRUE TRUE, Fett TRUE, Suche FALSE, Fokus FALSE
+Filter: 0 *
+Ende.

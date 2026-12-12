@@ -1,0 +1,159 @@
+' Rauchzeichen -- die Probe fuer die Uebersicht (--probe-uebersicht): das Buch
+' als Tabelle, waehlen, oeffnen, filtern, umbauen und alle Wege zurueck zum
+' Blatt. Wie probe.dh ohne Dialoge, mit Protokoll.
+
+SUB ueberStehtAuf(was AS STRING)
+    PRINT was; ": Tabelle "; GTK_GET_PROPERTY_BOOL(ueberFeld, "visible"); " "; GTK_GET_PROPERTY_BOOL(ueberFilter, "visible"); " "; GTK_GET_CHECKED(kUeber); " "; GTK_GET_CHECKED(pUeber); ", Blatt "; GTK_GET_PROPERTY_BOOL(roll, "visible"); " "; GTK_GET_PROPERTY_BOOL(formatleiste, "visible"); ", Fett "; GTK_GET_PROPERTY_BOOL(nurAmBlatt[0], "sensitive"); ", Suche "; suchOffen; ", Fokus "; fokus
+END SUB
+
+' Was in den Zellen steht, ">" vor der gewaehlten Zeile
+SUB ueberLesen(was AS STRING)
+    PRINT was; " "; ueberArten; ": "; GTK_GET_TEXT$(ueberSumme)
+    DIM i AS INTEGER
+    DIM s AS INTEGER
+    DIM n AS INTEGER = LEN(UEBER_SPALTEN)
+    FOR i = 0 TO LEN(ueberFelder) \ n - 1
+        DIM aus AS STRING = IIF(i = GTK_GET_SELECTED(ueberListe), "  > ", "  - ")
+        FOR s = 0 TO n - 1
+            aus = aus + IIF(s = 0, "", " | ") + GTK_GET_TEXT$(ueberFelder[i * n + s])
+        NEXT
+        PRINT aus
+    NEXT
+END SUB
+
+SUB ueberWaehlen(i AS INTEGER, signal AS STRING)
+    GTK_SET_SELECTED(ueberListe, i)
+    beiSignal("ueber_wahl", "row-selected")
+    IF signal <> "" THEN beiSignal(signal, "row-activated")
+    PRINT "Gewaehlt "; i; ": "; offenEintrag.titel; " ["; REPLACE$(LEFT$(GTK_GET_TEXT$(blatt), 12), LF, "/"); "] links "; buch.liste[gewaehlt()].titel; ", rechts "; GTK_GET_TEXT$(infoTitel)
+END SUB
+
+SUB ueberKnopf(an AS BOOLEAN)
+    GTK_SET_CHECKED(kUeber, an)
+    beiSignal("ueber_knopf", "toggled")
+END SUB
+
+SUB ueberFiltern(stand AS INTEGER, karte AS INTEGER)
+    GTK_SET_SELECTED(ueberStandWahl, stand)
+    GTK_SET_SELECTED(ueberKarteWahl, karte)
+    beiSignal("ueber_filter", "changed")
+END SUB
+
+SUB probeUeberSchritt()
+    schritt = schritt + 1
+    DIM warten AS INTEGER = ruheMs + 4 * TAKT_MS
+    SELECT CASE schritt
+        CASE 1
+            PRINT "Gliederung: "; GTK_GET_PROPERTY_INT(teiler, "position")
+            ueberKnopf(TRUE)
+            ueberStehtAuf("Ohne Projekt")
+            GTK_SET_TEXT(blatt, !"# Tal\n## Nebel\nRauk geht.\n\n* * *\n\nAnna sieht Rauk.\n\n# Berg\n## Glocke\nAnna bleibt.\n")
+            PRINT projektNeu(datenOrdner + "/Buch", TRUE)
+            DIM k AS Karte = karteAnlegen(buch, karten, "figur", "Rauk")
+            k = karteAnlegen(buch, karten, "figur", "Anna")
+            kartenMarkieren()
+            kartenListeBauen()
+            ' eben getippt: steht schon in der Tabelle
+            GTK_TEXT_SET_CURSOR(blatt, -1)
+            GTK_TEXT_INSERT(blatt, " Mit Anna.")
+            ueberKnopf(TRUE)
+            ueberStehtAuf("Auf")
+            ueberLesen("Buch")
+            ' ist es eng, weichen Spalten
+            GTK_SET_PROPERTY(teiler, "position", 520)
+            ueberSpalten()
+            PRINT "Eng: "; ueberWeg; " "; GTK_GET_PROPERTY_BOOL(ueberFelder[1], "visible"); " "; GTK_GET_PROPERTY_BOOL(ueberFelder[2], "visible"); " "; GTK_GET_PROPERTY_BOOL(ueberKoepfe[1], "visible"); " "; GTK_GET_PROPERTY_BOOL(ueberKoepfe[2], "visible")
+            GTK_SET_PROPERTY(teiler, "position", 700)
+            ueberSpalten()
+            ' neu gebaute Zeilen ebenso
+            ueberFiltern(0, 2)
+            PRINT "Enger gefiltert: "; LEN(ueberZeilen); " "; GTK_GET_PROPERTY_BOOL(ueberFelder[2], "visible")
+            ueberFiltern(0, 0)
+            PRINT "Enger: "; ueberWeg; " "; GTK_GET_PROPERTY_BOOL(ueberFelder[0], "visible"); " "; GTK_GET_PROPERTY_BOOL(ueberFelder[2], "visible"); " "; GTK_GET_PROPERTY_BOOL(ueberKoepfe[2], "visible")
+            GTK_SET_PROPERTY(teiler, "position", 240)
+            ueberSpalten()
+            PRINT "Weit: "; ueberWeg; " "; GTK_GET_PROPERTY_BOOL(ueberFelder[1], "visible"); " "; GTK_GET_PROPERTY_BOOL(ueberKoepfe[2], "visible")
+            ' was man nicht sieht, aendert sich nicht
+            DIM vorher AS STRING = GTK_GET_TEXT$(blatt)
+            beiSignal("rueckgaengig", "activate")
+            PRINT "Blatt unberuehrt: "; GTK_GET_TEXT$(blatt) = vorher
+            ueberWaehlen(3, "")
+            ' eine Ueberschrift waehlt man nur, der Text bleibt
+            ueberWaehlen(4, "ueber_auf")
+            ueberStehtAuf("Noch da")
+            beiSignal("eintrag_titel", "activate")
+            GTK_SET_TEXT(titelFeld, "Gipfel")
+            beiSignal("titel_fertig", "activate")
+            GTK_SET_SELECTED(infoStand, 4)
+            beiSignal("info_stand", "changed")
+            PRINT "Stand: "; GTK_GET_TEXT$(ueberFelder[3 * LEN(UEBER_SPALTEN) + 3])
+            GTK_SET_TEXT(infoKurz, !"Zwei am Hang.\nMehr nicht.")
+            beiSignal("info_getippt", "changed")
+        CASE 2
+            ueberLesen("Angaben")
+            ' umbauen: die Zeilen folgen
+            ueberWaehlen(2, "")
+            beiSignal("eintrag_runter", "activate")
+            ueberLesen("Verschoben")
+            ' ins naechste Kapitel: gleich viele Zeilen, andere Folge
+            beiSignal("eintrag_runter", "activate")
+            ueberLesen("Uebergesiedelt")
+            beiSignal("eintrag_hoch", "activate")
+            ' Filter
+            ueberFiltern(5, 0)
+            ueberLesen("Nur fertige")
+            ueberFiltern(0, 2)
+            ueberLesen("Nur mit Rauk")
+            ueberFiltern(2, 1)
+            ueberLesen("Nichts")
+            ' die Karte faellt weg, ihr Filter auch
+            ueberFiltern(0, 2)
+            karteEntfernen(buch, karten, 1)
+            kartenMarkieren()
+            kartenListeBauen()
+            ueberLesen("Ohne Karte")
+            PRINT "Klappliste: "; GTK_GET_TEXT$(ueberKarteWahl); " "; ueberKarte = NIL
+            ' alle Wege zurueck zum Blatt
+            ueberWaehlen(6, "ueber_auf")
+            ueberStehtAuf("Doppelklick")
+            ueberKnopf(TRUE)
+            beiSignal("esc", "activate")
+            ueberStehtAuf("Esc")
+            ueberKnopf(TRUE)
+            beiSignal("suchen", "activate")
+            ueberStehtAuf("Suchen")
+            ueberKnopf(TRUE)
+            ueberStehtAuf("Suche zu")
+            fokusSetzen(TRUE)
+            ueberStehtAuf("Fokus")
+            GTK_SET_CHECKED(pUeber, TRUE)
+            beiSignal("ueber_menue", "activate")
+            ueberStehtAuf("Menue")
+            GTK_SET_SELECTED(projektLeiste, 1)
+            beiSignal("projekt_wahl", "row-activated")
+            ueberStehtAuf("Links ein Kapitel")
+            PRINT "Zeile: "; GTK_GET_SELECTED(ueberListe)
+            GTK_SET_SELECTED(projektLeiste, 2)
+            beiSignal("projekt_wahl", "row-activated")
+            ueberStehtAuf("Links eine Szene")
+            GTK_SET_CHECKED(kStil, TRUE)
+            beiSignal("stil_knopf", "toggled")
+            GTK_SET_TEXT(blatt, "Das ist wohl so.")
+            textHolen()
+            auszeichnen()
+            ueberKnopf(TRUE)
+            befundAnspringen(0)
+            ueberStehtAuf("Befund")
+            PRINT "Markiert: "; MID$(letzterText, GTK_TEXT_GET_SELECTION_START(blatt), 4)
+            ueberKnopf(TRUE)
+            ueberFiltern(1, 0)
+        CASE 3
+            ' ein anderes Blatt: keine Tabelle, kein alter Filter
+            beiSignal("neu", "activate")
+            ueberStehtAuf("Projekt zu")
+            PRINT "Filter: "; GTK_GET_SELECTED(ueberStandWahl); " "; ueberStand
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(warten, "probe")
+END SUB

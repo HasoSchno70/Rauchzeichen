@@ -36,6 +36,8 @@ CLASS Eintrag
     DIM stand AS STRING             ' nur Szene: eines aus STAENDE
     DIM kurz AS STRING              ' nur Szene: die Zusammenfassung
     DIM notiz AS STRING             ' nur Szene
+    DIM genannt AS ARRAY OF INTEGER ' gemerkt fuer die Uebersicht: wie oft je Karte
+    DIM genanntMit AS STRING        ' und fuer welche Karten das galt, "" = nicht gezaehlt
     SUB Init(a AS STRING, t AS STRING, d AS STRING)
         art = a
         titel = t

@@ -105,6 +105,7 @@ END SUB
 
 SUB befundAnspringen(zeile AS INTEGER)
     IF zeile < 0 OR zeile >= LEN(stilZeilen) THEN RETURN
+    uebersichtSetzen(FALSE)
     ' eben Getipptes verschiebt die Stellen
     IF textNeu THEN auszeichnen()
     IF zeile >= LEN(stilZeilen) THEN RETURN

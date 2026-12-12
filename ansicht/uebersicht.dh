@@ -1,0 +1,205 @@
+' Rauchzeichen -- die Uebersicht (F5): das ganze Buch als Tabelle, dort, wo
+' sonst das Blatt liegt. Die gewaehlte Zeile ist die offene Szene: ein Klick
+' waehlt sie (rechts stehen dann ihre Angaben), ein Doppelklick oder Enter
+' geht zu ihrem Text, Esc ebenso.
+
+' Wer den Text braucht (suchen, Fokus, anspringen), schliesst sie zuerst
+SUB uebersichtSetzen(an AS BOOLEAN)
+    IF an = ueberAn THEN RETURN
+    IF an AND NOT projektOffen THEN
+        uebersichtAnsicht()              ' der Knopf steht schon gedrueckt da
+        RETURN
+    END IF
+    IF an THEN
+        textHolen()
+        IF fokus THEN fokusSetzen(FALSE)
+        IF suchOffen THEN sucheSchliessen()
+    END IF
+    ueberAn = an
+    ansichtAnwenden()
+    uebersichtZeigen()
+    arbeitsfeldFokus()
+END SUB
+
+' Die Schreibmarke aufs Blatt -- oder die Tastatur in die Tabelle
+SUB arbeitsfeldFokus()
+    IF NOT ueberAn THEN
+        GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+    ELSEIF GTK_GET_SELECTED(ueberListe) >= 0 THEN
+        GTK_SET_PROPERTY(ueberListe, "has-focus", TRUE)
+    END IF
+END SUB
+
+SUB uebersichtAnsicht()
+    GTK_SET_PROPERTY(roll, "visible", NOT ueberAn)
+    GTK_SET_PROPERTY(ueberFeld, "visible", ueberAn)
+    GTK_SET_PROPERTY(formatleiste, "visible", NOT fokus AND NOT ueberAn)
+    GTK_SET_PROPERTY(ueberFilter, "visible", ueberAn)
+    GTK_SET_CHECKED(kUeber, ueberAn)
+    GTK_SET_CHECKED(pUeber, ueberAn)
+    ueberSpalten()
+    ' was am Text arbeitet, ruht samt seinem Kuerzel
+    DIM w AS GTKWIDGET
+    FOR EACH w IN nurAmBlatt
+        GTK_SET_PROPERTY(w, "sensitive", NOT ueberAn)
+    NEXT
+END SUB
+
+' Ist es eng, weicht erst die Zusammenfassung (rechts steht sie mit F7 auch),
+' dann wer vorkommt. Gerechnet vom Fenster aus: die Tabelle selbst wird nie
+' schmaler als ihre Spalten.
+SUB ueberSpalten()
+    IF NOT ueberAn THEN RETURN
+    DIM frei AS INTEGER = GTK_GET_WIDTH(kopf)
+    IF navigator THEN frei = frei - GTK_GET_PROPERTY_INT(teiler, "position")
+    IF rechts <> "" THEN frei = frei - 300
+    DIM weg AS INTEGER = IIF(frei >= 700, 0, IIF(frei >= 540, 1, 2))
+    IF weg = ueberWeg THEN RETURN
+    ueberWeg = weg
+    DIM zellen AS ARRAY OF GTKWIDGET = ueberKoepfe + ueberFelder
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(zellen) - 1 STEP LEN(UEBER_SPALTEN)
+        GTK_SET_PROPERTY(zellen[i], "hexpand", weg = 2)
+        GTK_SET_PROPERTY(zellen[i], "width-request", IIF(weg = 2, 100, UEBER_BREITEN[0]))
+        GTK_SET_PROPERTY(zellen[i + 1], "visible", weg = 0)
+        GTK_SET_PROPERTY(zellen[i + 2], "visible", weg < 2)
+    NEXT
+END SUB
+
+' Die Klappliste der Karten; die gewaehlte bleibt gewaehlt
+SUB ueberKartenZeigen()
+    DIM namen AS STRING = ""
+    DIM wahl AS INTEGER = 0
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(karten) - 1
+        namen = namen + LF + karten[i].name
+        IF karten[i] = ueberKarte THEN wahl = i + 1
+    NEXT
+    IF wahl = 0 THEN ueberKarte = NIL
+    IF namen <> ueberNamen THEN
+        ueberNamen = namen
+        GTK_DROPDOWN_CLEAR(ueberKarteWahl)
+        GTK_DROPDOWN_ADD(ueberKarteWahl, "Alle Karten")
+        DIM k AS Karte
+        FOR EACH k IN karten
+            GTK_DROPDOWN_ADD(ueberKarteWahl, k.name)
+        NEXT
+    END IF
+    IF GTK_GET_SELECTED(ueberKarteWahl) <> wahl THEN GTK_SET_SELECTED(ueberKarteWahl, wahl)
+END SUB
+
+' Nach jeder Aenderung am Buch; baut nur neu, wenn sich die Zeilen aendern
+SUB uebersichtZeigen()
+    IF NOT ueberAn OR offenEintrag = NIL THEN RETURN
+    ueberKartenZeigen()
+    DIM zeilen AS ARRAY OF Tabellenzeile = uebersicht(buch, karten, offenEintrag, letzterText, ueberStand, ueberKarte)
+    DIM i AS INTEGER
+    DIM arten AS STRING = ""
+    FOR i = 0 TO LEN(zeilen) - 1
+        arten = arten + LEFT$(zeilen[i].eintrag.art, 1)
+    NEXT
+    ueberZeilen = zeilen
+    IF arten <> ueberArten THEN
+        ueberArten = arten
+        GTK_LISTBOX_CLEAR(ueberListe)
+        ueberFelder = []
+        FOR i = 0 TO LEN(zeilen) - 1
+            ueberZeileBauen(zeilen[i].eintrag.art)
+        NEXT
+        ueberWeg = -1
+        ueberSpalten()
+    END IF
+    FOR i = 0 TO LEN(zeilen) - 1
+        ueberZeileFuellen(zeilen[i], i * LEN(UEBER_SPALTEN))
+    NEXT
+    GTK_SET_TEXT(ueberSumme, uebersichtSumme$(zeilen))
+    ueberWahlZeigen()
+END SUB
+
+SUB ueberZeileBauen(art AS STRING)
+    DIM zeile AS GTKWIDGET = GTK_BOX(FALSE, 14)
+    GTK_ADD_CLASS(zeile, "z" + art)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(UEBER_SPALTEN) - 1
+        DIM l AS GTKWIDGET = ueberZelle(i)
+        GTK_ADD(zeile, l, expand: i = 1 OR i = 2)
+        ARRAY_PUSH(ueberFelder, l)
+    NEXT
+    GTK_ADD(ueberListe, zeile)
+    GTK_SHOW(zeile)
+END SUB
+
+SUB ueberZeileFuellen(z AS Tabellenzeile, ab AS INTEGER)
+    DIM e AS Eintrag = z.eintrag
+    DIM szene AS BOOLEAN = e.art = "szene"
+    DIM titel AS STRING = IIF(e.art = "teil", UPPER$(e.titel), e.titel)
+    DIM texte AS ARRAY OF STRING = [titel, "", "", "", zahlText$(z.anzahl)]
+    DIM hinweise AS ARRAY OF STRING = [e.titel, "", "", "", ""]
+    IF szene THEN
+        ' die erste Zeile genuegt, der Rest steht im Hinweis
+        texte = [titel, TRIM$(REPLACE$(e.kurz, LF, " ")), z.wer, TRIM$(standZeichen$(e.stand) + "  " + IIF(e.stand = "", "", standName$(e.stand))), zahlText$(z.anzahl)]
+        hinweise = [e.titel, e.kurz, z.werGenau, "", ""]
+    END IF
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(texte) - 1
+        GTK_SET_TEXT(ueberFelder[ab + i], texte[i])
+        GTK_SET_PROPERTY(ueberFelder[ab + i], "tooltip-text", hinweise[i])
+    NEXT
+    IF e.stand = "fertig" THEN
+        GTK_ADD_CLASS(ueberFelder[ab + 3], "fertig")
+    ELSE
+        GTK_REMOVE_CLASS(ueberFelder[ab + 3], "fertig")
+    END IF
+END SUB
+
+' Gewaehlt ist, was links gewaehlt ist
+SUB ueberWahlZeigen()
+    DIM wahl AS INTEGER = -1
+    DIM links AS INTEGER = gewaehlt()
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(ueberZeilen) - 1
+        IF ueberZeilen[i].eintrag = buch.liste[links] THEN wahl = i
+    NEXT
+    IF GTK_GET_SELECTED(ueberListe) <> wahl THEN GTK_SET_SELECTED(ueberListe, wahl)
+END SUB
+
+FUNCTION uebersichtBefehl(tag AS STRING) AS BOOLEAN
+    DIM i AS INTEGER
+    SELECT CASE tag
+        CASE "ueber_knopf", "ueber_menue"
+            uebersichtSetzen(GTK_GET_CHECKED(IIF(tag = "ueber_menue", pUeber, kUeber)))
+        CASE "ueber_wahl"
+            ' auch die Pfeiltasten waehlen; nachgefuehrt ist es dieselbe Szene
+            i = GTK_GET_SELECTED(ueberListe)
+            IF NOT ueberAn OR i < 0 OR i >= LEN(ueberZeilen) THEN RETURN TRUE
+            DIM e AS Eintrag = ueberZeilen[i].eintrag
+            IF e = buch.liste[gewaehlt()] THEN RETURN TRUE
+            titelFeldZu()
+            IF e.art = "szene" AND e <> offenEintrag THEN
+                szeneOeffnen(e)
+                ueberWahlZeigen()        ' ging es nicht, bleibt die alte gewaehlt
+            ELSE
+                GTK_SET_SELECTED(projektLeiste, stelleVon(e))
+            END IF
+        CASE "ueber_auf"
+            i = GTK_GET_SELECTED(ueberListe)
+            IF i < 0 OR i >= LEN(ueberZeilen) THEN RETURN TRUE
+            IF ueberZeilen[i].eintrag.art <> "szene" THEN RETURN TRUE
+            IF szeneOeffnen(ueberZeilen[i].eintrag) THEN uebersichtSetzen(FALSE)
+        CASE "ueber_filter"
+            DIM s AS INTEGER = GTK_GET_SELECTED(ueberStandWahl)
+            DIM k AS INTEGER = GTK_GET_SELECTED(ueberKarteWahl)
+            DIM stand AS STRING = JEDER_STAND
+            DIM nur AS Karte = NIL
+            IF s > 0 THEN stand = STAENDE[s - 1]
+            IF k > 0 AND k <= LEN(karten) THEN nur = karten[k - 1]
+            IF stand <> ueberStand OR nur <> ueberKarte THEN
+                ueberStand = stand
+                ueberKarte = nur
+                uebersichtZeigen()
+            END IF
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    RETURN TRUE
+END FUNCTION

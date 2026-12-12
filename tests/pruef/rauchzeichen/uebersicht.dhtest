@@ -1,0 +1,215 @@
+' Das ganze Buch als Tabelle ohne Oberflaeche: Zeilen, Summen, wer vorkommt,
+' Filtern und das Merken der Nennungen.
+
+=== zeilen und summen
+IMPORT "rz.dh"
+zeig(uebersicht(p, karten, eins, "Rauk und Rauks Anna. Das Tal, im Tal, ins Tal.", JEDER_STAND, NIL))
+' ein Teil ohne Kapitel zaehlt seine Szenen, ein neuer Teil beendet das Kapitel
+p.liste[0].titel = "Vorneweg"
+PRINT uebersichtSumme$(uebersicht(p, [], NIL, "", JEDER_STAND, NIL))
+DIM leer AS ARRAY OF Tabellenzeile
+PRINT uebersichtSumme$(leer)
+DIM e AS Eintrag
+FOR EACH e IN p.liste
+    e.stand = ""
+NEXT
+PRINT uebersichtSumme$(uebersicht(p, [], NIL, "", JEDER_STAND, NIL))
+PRINT uebersichtSumme$([zeile("szene", 1)])
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/uebersicht.dh"
+DIM p AS Projekt = NEW Projekt("buch", "Buch")
+DIR_CREATE("buch/szenen")
+SUB szene(titel AS STRING, inhalt AS STRING, stand AS STRING)
+    DIM e AS Eintrag = NEW Eintrag("szene", titel, "szenen/" + titel + ".md")
+    WRITEALL("buch/" + e.datei, inhalt)
+    e.anzahl = woerter(inhalt)
+    e.stand = stand
+    ARRAY_PUSH(p.liste, e)
+END SUB
+SUB zeig(zeilen AS ARRAY OF Tabellenzeile)
+    DIM z AS Tabellenzeile
+    FOR EACH z IN zeilen
+        PRINT LEFT$(z.eintrag.art, 1); " "; z.eintrag.titel; " "; z.anzahl; "/"; z.szenen; " ["; z.wer; "] ["; z.werGenau; "]"
+    NEXT
+END SUB
+FUNCTION zeile(art AS STRING, n AS INTEGER) AS Tabellenzeile
+    DIM z AS Tabellenzeile = NEW Tabellenzeile(NEW Eintrag(art, "x", ""))
+    z.anzahl = n
+    RETURN z
+END FUNCTION
+szene("Null", "Anna allein.", "fertig")
+ARRAY_PUSH(p.liste, NEW Eintrag("teil", "A", ""))
+szene("Eins", "Niemand.", "idee")
+ARRAY_PUSH(p.liste, NEW Eintrag("kapitel", "A1", ""))
+szene("Zwei", "Das Tal, Anna, Anna und Rauk. <!-- Rauk Rauk Rauk -->", "entwurf")
+szene("Drei", "Nur Wetter.", "")
+ARRAY_PUSH(p.liste, NEW Eintrag("teil", "B", ""))
+szene("Vier", "Rauk geht.", "fertig")
+ARRAY_PUSH(p.liste, NEW Eintrag("kapitel", "B1", ""))
+DIM eins AS Eintrag = p.liste[2]
+DIM karten AS ARRAY OF Karte = [NEW Karte("figur", "Anna"), NEW Karte("figur", "Rauk"), NEW Karte("ort", "Tal"), NEW Karte("ding", "Wetter")]
+--- erwartet
+s Null 2/0 [Anna] [Anna (1)]
+t A 12/3 [] []
+s Eins 1/0 [Rauk, Anna, Tal] [Rauk (2), Anna (1), Tal (3)]
+k A1 11/2 [] []
+s Zwei 9/0 [Anna, Rauk, Tal] [Anna (2), Rauk (1), Tal (1)]
+s Drei 2/0 [Wetter] [Wetter (1)]
+t B 2/1 [] []
+s Vier 2/0 [Rauk] [Rauk (1)]
+k B1 0/0 [] []
+5 Szenen · 16 Wörter · ○ 1 Idee · ◔ 1 Entwurf · ● 2 Fertig · 1 ohne Stand
+Keine Szene passt.
+5 Szenen · 16 Wörter
+1 Szene · 1 Wort
+
+=== filtern
+IMPORT "rz.dh"
+zeig(uebersicht(p, karten, NIL, "", "fertig", NIL))
+PRINT "-- ohne Stand"
+zeig(uebersicht(p, karten, NIL, "", "", NIL))
+PRINT "-- Rauk"
+zeig(uebersicht(p, karten, NIL, "", JEDER_STAND, karten[1]))
+PRINT "-- Rauk, fertig"
+zeig(uebersicht(p, karten, NIL, "", "fertig", karten[1]))
+PRINT "-- eine Karte, die es nicht mehr gibt"
+zeig(uebersicht(p, karten, NIL, "", JEDER_STAND, NEW Karte("figur", "Anna")))
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/uebersicht.dh"
+DIM p AS Projekt = NEW Projekt("buch", "Buch")
+DIR_CREATE("buch/szenen")
+SUB szene(titel AS STRING, inhalt AS STRING, stand AS STRING)
+    DIM e AS Eintrag = NEW Eintrag("szene", titel, "szenen/" + titel + ".md")
+    WRITEALL("buch/" + e.datei, inhalt)
+    e.anzahl = woerter(inhalt)
+    e.stand = stand
+    ARRAY_PUSH(p.liste, e)
+END SUB
+SUB zeig(zeilen AS ARRAY OF Tabellenzeile)
+    DIM z AS Tabellenzeile
+    FOR EACH z IN zeilen
+        PRINT LEFT$(z.eintrag.art, 1); " "; z.eintrag.titel; " "; z.anzahl; "/"; z.szenen; " ["; z.wer; "] ["; z.werGenau; "]"
+    NEXT
+END SUB
+FUNCTION zeile(art AS STRING, n AS INTEGER) AS Tabellenzeile
+    DIM z AS Tabellenzeile = NEW Tabellenzeile(NEW Eintrag(art, "x", ""))
+    z.anzahl = n
+    RETURN z
+END FUNCTION
+szene("Null", "Anna allein.", "fertig")
+ARRAY_PUSH(p.liste, NEW Eintrag("teil", "A", ""))
+szene("Eins", "Niemand.", "idee")
+ARRAY_PUSH(p.liste, NEW Eintrag("kapitel", "A1", ""))
+szene("Zwei", "Das Tal, Anna, Anna und Rauk. <!-- Rauk Rauk Rauk -->", "entwurf")
+szene("Drei", "Nur Wetter.", "")
+ARRAY_PUSH(p.liste, NEW Eintrag("teil", "B", ""))
+szene("Vier", "Rauk geht.", "fertig")
+ARRAY_PUSH(p.liste, NEW Eintrag("kapitel", "B1", ""))
+DIM eins AS Eintrag = p.liste[2]
+DIM karten AS ARRAY OF Karte = [NEW Karte("figur", "Anna"), NEW Karte("figur", "Rauk"), NEW Karte("ort", "Tal"), NEW Karte("ding", "Wetter")]
+--- erwartet
+s Null 2/0 [Anna] [Anna (1)]
+t B 2/1 [] []
+s Vier 2/0 [Rauk] [Rauk (1)]
+-- ohne Stand
+t A 2/1 [] []
+k A1 2/1 [] []
+s Drei 2/0 [Wetter] [Wetter (1)]
+-- Rauk
+t A 9/1 [] []
+k A1 9/1 [] []
+s Zwei 9/0 [Anna, Rauk, Tal] [Anna (2), Rauk (1), Tal (1)]
+t B 2/1 [] []
+s Vier 2/0 [Rauk] [Rauk (1)]
+-- Rauk, fertig
+t B 2/1 [] []
+s Vier 2/0 [Rauk] [Rauk (1)]
+-- eine Karte, die es nicht mehr gibt
+
+=== nennungen gemerkt
+IMPORT "rz.dh"
+SUB wer(was AS STRING, offen AS Eintrag, text AS STRING)
+    DIM z AS Tabellenzeile
+    DIM aus AS STRING = was + ":"
+    FOR EACH z IN uebersicht(p, karten, offen, text, JEDER_STAND, NIL)
+        IF z.eintrag.art = "szene" THEN aus = aus + " [" + z.wer + "]"
+    NEXT
+    PRINT aus
+END SUB
+wer("Erst", eins, "Anna")
+wer("Getippt", eins, "Rauk")
+' gesichert und verlassen: jetzt gilt die Datei
+WRITEALL("buch/" + eins.datei, "Tal und Wetter")
+wer("Verlassen", NIL, "")
+' gelesen wird nur einmal ...
+WRITEALL("buch/" + eins.datei, "Rauk")
+wer("Gemerkt", NIL, "")
+' ... bis sich die Karten aendern
+karten[0].auch = "Niemand"
+wer("Zweitname", NIL, "")
+ARRAY_REMOVE_AT(karten, 1)
+wer("Ohne Rauk", NIL, "")
+karten = []
+wer("Ohne Karten", NIL, "")
+' die Gliederung weiss davon nichts
+PRINT INSTR(projektText$(p), "Karten")
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/uebersicht.dh"
+DIM p AS Projekt = NEW Projekt("buch", "Buch")
+DIR_CREATE("buch/szenen")
+SUB szene(titel AS STRING, inhalt AS STRING, stand AS STRING)
+    DIM e AS Eintrag = NEW Eintrag("szene", titel, "szenen/" + titel + ".md")
+    WRITEALL("buch/" + e.datei, inhalt)
+    e.anzahl = woerter(inhalt)
+    e.stand = stand
+    ARRAY_PUSH(p.liste, e)
+END SUB
+SUB zeig(zeilen AS ARRAY OF Tabellenzeile)
+    DIM z AS Tabellenzeile
+    FOR EACH z IN zeilen
+        PRINT LEFT$(z.eintrag.art, 1); " "; z.eintrag.titel; " "; z.anzahl; "/"; z.szenen; " ["; z.wer; "] ["; z.werGenau; "]"
+    NEXT
+END SUB
+FUNCTION zeile(art AS STRING, n AS INTEGER) AS Tabellenzeile
+    DIM z AS Tabellenzeile = NEW Tabellenzeile(NEW Eintrag(art, "x", ""))
+    z.anzahl = n
+    RETURN z
+END FUNCTION
+szene("Null", "Anna allein.", "fertig")
+ARRAY_PUSH(p.liste, NEW Eintrag("teil", "A", ""))
+szene("Eins", "Niemand.", "idee")
+ARRAY_PUSH(p.liste, NEW Eintrag("kapitel", "A1", ""))
+szene("Zwei", "Das Tal, Anna, Anna und Rauk. <!-- Rauk Rauk Rauk -->", "entwurf")
+szene("Drei", "Nur Wetter.", "")
+ARRAY_PUSH(p.liste, NEW Eintrag("teil", "B", ""))
+szene("Vier", "Rauk geht.", "fertig")
+ARRAY_PUSH(p.liste, NEW Eintrag("kapitel", "B1", ""))
+DIM eins AS Eintrag = p.liste[2]
+DIM karten AS ARRAY OF Karte = [NEW Karte("figur", "Anna"), NEW Karte("figur", "Rauk"), NEW Karte("ort", "Tal"), NEW Karte("ding", "Wetter")]
+--- erwartet
+Erst: [Anna] [Anna] [Anna, Rauk, Tal] [Wetter] [Rauk]
+Getippt: [Anna] [Rauk] [Anna, Rauk, Tal] [Wetter] [Rauk]
+Verlassen: [Anna] [Tal, Wetter] [Anna, Rauk, Tal] [Wetter] [Rauk]
+Gemerkt: [Anna] [Tal, Wetter] [Anna, Rauk, Tal] [Wetter] [Rauk]
+Zweitname: [Anna] [Rauk] [Anna, Rauk, Tal] [Wetter] [Rauk]
+Ohne Rauk: [Anna] [] [Anna, Tal] [Wetter] []
+Ohne Karten: [] [] [] [] []
+-1

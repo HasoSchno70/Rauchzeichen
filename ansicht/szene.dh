@@ -21,6 +21,7 @@ END FUNCTION
 SUB infoSichern()
     IF infoHolen() THEN
         IF projektSichern() THEN melden("Angaben gesichert: " + infoEintrag.titel)
+        uebersichtZeigen()
     END IF
 END SUB
 
@@ -67,6 +68,7 @@ SUB standSetzen(stand AS STRING)
     infoEintrag.stand = stand
     IF projektSichern() THEN melden("„" + infoEintrag.titel + "“: " + standName$(stand))
     standFeldZeigen(stelleVon(infoEintrag))
+    uebersichtZeigen()
 END SUB
 
 ' --- Das Schreibziel ----------------------------------------------------------------
@@ -118,7 +120,11 @@ SUB zielleisteSetzen(auf AS BOOLEAN)
         IF projektOffen THEN GTK_SET_VALUE(zielFeldBuch, buch.ziel)
     END IF
     GTK_SET_PROPERTY(zielHuelle, "reveal-child", auf)
-    GTK_SET_PROPERTY(IIF(auf, zielFeldTag, blatt), "has-focus", TRUE)
+    IF auf THEN
+        GTK_SET_PROPERTY(zielFeldTag, "has-focus", TRUE)
+    ELSE
+        arbeitsfeldFokus()
+    END IF
     ' Getipptes gilt erst, wenn die Schreibmarke das Feld verlassen hat
     IF NOT auf THEN zieleUebernehmen()
     zielOffen = auf

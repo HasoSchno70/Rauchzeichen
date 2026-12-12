@@ -204,6 +204,18 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " progressbar.erreicht progress { background-color: " + farbe$(t, "karte") + "; }" + nl
     c = c + k + " entry selection { background-color: " + farbe$(t, "auswahl") + "; color: " + farbe$(t, "tinte") + "; }" + nl
     c = c + k + " paned > separator { background-color: " + farbe$(t, "linie") + "; background-image: none; min-width: 1px; }" + nl
+    ' Uebersicht
+    c = c + k + " .uebersicht, " + k + " .uebersicht scrolledwindow, " + k + " .uebersicht list { background-color: " + farbe$(t, "seite") + "; }" + nl
+    c = c + k + " .filterleiste .summe { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + k + " .spaltenkopf { border-bottom: 1px solid " + farbe$(t, "linie") + "; }" + nl
+    c = c + k + " .spaltenkopf label { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + k + " .uebersicht row { color: " + farbe$(t, "tinte") + "; border-left: 3px solid transparent; border-bottom: 1px solid " + farbe$(t, "leiste") + "; }" + nl
+    c = c + k + " .uebersicht row:hover { background-color: " + farbe$(t, "leiste") + "; }" + nl
+    c = c + k + " .uebersicht row:selected { background-color: " + farbe$(t, "nav") + "; border-left-color: " + farbe$(t, "akzent") + "; }" + nl
+    c = c + k + " .uebersicht row:selected label { color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + k + " .uebersicht row .zteil label { color: " + farbe$(t, "akzent") + "; }" + nl
+    c = c + k + " .uebersicht row .zszene .spalte1, " + k + " .uebersicht row .zszene .spalte3, " + k + " .uebersicht row .spalte4 { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + k + " .uebersicht row .zszene .spalte2, " + k + " .uebersicht row .zszene .spalte3.fertig { color: " + farbe$(t, "karte") + "; }" + nl
     ' Statusleiste
     c = c + k + " .statusleiste { background-color: " + farbe$(t, "leiste") + "; border-top: 1px solid " + farbe$(t, "linie") + "; }" + nl
     c = c + k + " .statusleiste label { color: " + farbe$(t, "leise") + "; }" + nl
@@ -259,6 +271,21 @@ FUNCTION stilCss$() AS STRING
     c = c + ".stilfeld .stilart { padding: 3px 18px; }" + nl
     c = c + ".stilfeld .leer { padding: 8px 18px 14px 18px; }" + nl
     c = c + ".zielleiste spinbutton { min-height: 26px; }" + nl
+    c = c + ".filterleiste .summe { font-size: 9pt; padding-right: 8px; }" + nl
+    c = c + ".filterleiste .summe, .filterleiste combobox, .szenenfeld combobox, .uebersicht row .spalte3 { font-family: " + q$("Segoe UI Symbol") + ", " + q$("DejaVu Sans") + ", sans-serif; }" + nl
+    c = c + ".filterleiste button { padding: 2px 8px; }" + nl
+    c = c + ".uebersicht row { outline-style: none; }" + nl
+    c = c + ".spaltenkopf { padding: 12px 22px 8px 23px; }" + nl
+    c = c + ".spaltenkopf label { font-size: 8pt; font-weight: bold; letter-spacing: 1px; }" + nl
+    c = c + ".uebersicht row { padding: 7px 22px 7px 20px; }" + nl
+    c = c + ".uebersicht row label { font-family: " + SERIF + "; font-size: 10.5pt; }" + nl
+    c = c + ".uebersicht row .spalte4 { font-family: " + SANS + "; font-size: 9pt; }" + nl
+    c = c + ".uebersicht row .spalte3 { font-size: 9pt; }" + nl
+    c = c + ".uebersicht row .zteil .spalte0 { font-size: 8.5pt; font-weight: bold; letter-spacing: 2px; }" + nl
+    c = c + ".uebersicht row .zkapitel .spalte0 { font-weight: bold; }" + nl
+    c = c + ".uebersicht row .zteil { margin-top: 10px; }" + nl
+    c = c + ".uebersicht row .zkapitel { margin-top: 4px; }" + nl
+    c = c + ".uebersicht row .zszene .spalte0 { margin-left: 14px; }" + nl
     c = c + "progressbar, progressbar trough, progressbar progress { min-height: 4px; border-radius: 2px; }" + nl
     c = c + "progressbar trough { min-width: 60px; }" + nl
     c = c + ".statusleiste button { padding: 0; min-height: 0; border: none; }" + nl

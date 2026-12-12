@@ -39,7 +39,7 @@ END SUB
 SUB stilKlick(nr AS INTEGER)
     GTK_SET_SELECTED(stilLeiste, nr)
     beiSignal("stil_wahl", "row-activated")
-    PRINT "Klick "; nr; ": ["; MID$(GTK_GET_TEXT$(blatt), GTK_TEXT_GET_SELECTION_START(blatt), GTK_TEXT_GET_SELECTION_END(blatt) - GTK_TEXT_GET_SELECTION_START(blatt)); "] "; GTK_GET_PROPERTY_BOOL(blatt, "has-focus")
+    PRINT "Klick "; nr; ": ["; MID$(GTK_GET_TEXT$(blatt), GTK_TEXT_GET_SELECTION_START(blatt), GTK_TEXT_GET_SELECTION_END(blatt) - GTK_TEXT_GET_SELECTION_START(blatt)); "] "; GTK_GET_PROPERTY_BOOL(blatt, "is-focus")
 END SUB
 
 SUB probeStilSchritt()
