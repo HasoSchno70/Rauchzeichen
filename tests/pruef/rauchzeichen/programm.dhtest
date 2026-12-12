@@ -97,6 +97,7 @@ groesse=14
 umbruch=nein
 spalte=ja
 navigator=ja
+karten=nein
 navibreite=n
 
 [fenster]
@@ -277,4 +278,59 @@ RAUCHZEICHEN_RUHE_MS=300
 --- erwartet
 Neustart: Verschollen | 0 Wörter · 0 Zeichen · Projekt 4 Wörter | Projekt geöffnet hh:mm
 Text: 
+Ende.
+
+=== karten: figur aus dem text, namen farbig, umbenennen, entfernen
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-karten
+--- erwartet
+Ohne Projekt: Feld FALSE, Karte FALSE, leer TRUE, Knopf FALSE FALSE, Korb FALSE
+TRUE
+Projekt: Feld FALSE, Karte FALSE, leer TRUE, Knopf FALSE FALSE, Korb FALSE
+Leer: Feld TRUE, Karte FALSE, leer TRUE, Knopf TRUE TRUE, Korb FALSE
+Neue Figur: Feld TRUE, Karte TRUE, leer FALSE, Knopf TRUE TRUE, Korb TRUE
+Neue Figur: -- >Elanda Thorne=1
+  FIGUR [Elanda Thorne] [] Kommt vor in: Elanda Thorne sah den Turm. Elandas Hut (1) | ## Ziel//## Aussehen
+Farbig: Elanda Thorne TRUETRUE, Elandas FALSEFALSE, Turm FALSEFALSE
+Karte ausgezeichnet: TRUE TRUE FALSE
+Zweitname: -- >Elanda Thorne=2
+  FIGUR [Elanda Thorne] [Elanda, die Kluge] Kommt vor in: Elanda Thorne sah den Turm. Elandas Hut (2) · Berta sah Elanda (1) | ## Ziel//## Aussehen
+Farbig: Elandas TRUETRUE
+Karte ausgezeichnet: TRUE
+Datei: # Elanda Thorne/Art: Figur/Auch: Elanda, die Kluge//## Ziel//## Aussehen//## Eigenschaften//## Hintergrund/
+Datei: # Elanda Thorne/Art: Figur/Auch: Elanda, die Kluge//Sucht **ihren** Hut.
+Drei Karten: -- >Berta= Elanda Thorne=2 -- Turm=1
+  FIGUR [Berta] [] Kommt vor in: Berta sah Elanda (1) | ## Ziel//## Aussehen
+Berta.md, Elanda Thorne.md, Turm.md
+Ueberschrift: -- >Berta= Elanda Thorne=2 -- Turm=1
+  FIGUR [Berta] [] Kommt vor in: Berta sah Elanda (1) | ## Ziel//## Aussehen
+Angeklickt: -- Berta= Elanda Thorne=2 -- >Turm=1
+  ORT [Turm] [] Kommt vor in: Elanda Thorne sah den Turm. Elandas Hut (1) | ## Eindruck//## Was 
+Marke im Namen: -- Berta= >Elanda Thorne=2 -- Turm=1
+  FIGUR [Elanda Thorne] [Elanda, die Kluge] Kommt vor in: Elanda Thorne sah den Turm. Elandas Hut (2) · Berta sah Elanda (1) | Sucht **ihren** Hut.
+Marke daneben: Elanda Thorne
+Getippt: -- Berta= >Elanda Thorne=3 -- Turm=2
+  FIGUR [Elanda Thorne] [Elanda, die Kluge] Kommt vor in: Elanda Thorne sah den Turm. Elandas Hut (3) · Berta sah Elanda (1) | Sucht **ihren** Hut.
+Andere Szene: -- Berta=1 >Elanda Thorne=1 -- Turm=
+  FIGUR [Elanda Thorne] [Elanda, die Kluge] Kommt vor in: Elanda Thorne sah den Turm. Elandas Hut (3) · Berta sah Elanda (1) | Sucht **ihren** Hut.
+Umbenannt: -- Berta=1 >Zora= -- Turm=
+  FIGUR [Zora] [] Noch in keiner Szene genannt. | Sucht **ihren** Hut.
+Berta.md, Turm.md, Zora.md
+Farbig: Berta TRUETRUE, Elanda FALSEFALSE
+Fokus: FALSE Berta FALSEFALSE
+Fokus aus: TRUE Berta TRUETRUE
+Entfernt: -- Berta=1 -- Turm=
+Entfernt: Feld TRUE, Karte FALSE, leer FALSE, Knopf TRUE TRUE, Korb FALSE
+Papierkorb: Zora.md; „Zora“ liegt im Papierkorb des Projekts
+Projekt zu: Feld FALSE, Karte FALSE, leer TRUE, Knopf FALSE FALSE, Korb FALSE
+Karten: 0, Datei: # Berta/Art: Figur//Mürrisch.
+TRUE
+Wieder offen: Feld TRUE, Karte FALSE, leer FALSE, Knopf TRUE TRUE, Korb FALSE
+Wieder offen: -- Berta=1 -- Turm=
 Ende.

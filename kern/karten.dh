@@ -1,0 +1,252 @@
+' Rauchzeichen -- Karten: Figuren, Orte und Dinge eines Projekts
+'
+' Eine Datei je Karte in karten/, schlichtes Markdown:
+'
+'   # Elanda Thorne
+'   Art: Figur
+'   Auch: Elanda, Frau Thorne
+'
+'   ## Ziel
+'   ...
+'
+' Der Name und jeder Zweitname machen die Karte im Text auffindbar, auch mit
+' Genitiv-s ("Elandas", "Elanda's"). Ohne Oberflaeche; braucht projekt.
+
+CONST KARTEN_ORDNER = "karten"
+DIM KARTEN_ARTEN AS ARRAY OF STRING = ["figur", "ort", "ding"]
+
+CLASS Karte
+    DIM datei AS STRING             ' "karten/Elanda Thorne.md"
+    DIM art AS STRING               ' "figur", "ort" oder "ding"
+    DIM name AS STRING
+    DIM auch AS STRING              ' Zweitnamen, mit Komma getrennt
+    DIM text AS STRING
+    SUB Init(a AS STRING, n AS STRING)
+        art = a
+        name = n
+    END SUB
+END CLASS
+
+' Eine Nennung im Text: [von, bis) nennt die Karte mit dieser Stelle
+CLASS Nennung
+    DIM von AS INTEGER
+    DIM bis AS INTEGER
+    DIM karte AS INTEGER
+    SUB Init(a AS INTEGER, b AS INTEGER, k AS INTEGER)
+        von = a
+        bis = b
+        karte = k
+    END SUB
+END CLASS
+
+FUNCTION artName$(art AS STRING) AS STRING
+    SELECT CASE art
+        CASE "figur"
+            RETURN "Figur"
+        CASE "ort"
+            RETURN "Ort"
+    END SELECT
+    RETURN "Ding"
+END FUNCTION
+
+' Was eine neue Karte fragt; alles laesst sich loeschen
+FUNCTION kartenVorlage$(art AS STRING) AS STRING
+    DIM t AS ARRAY OF STRING = ["Bedeutung", "Herkunft", "Wo es gerade ist"]
+    IF art = "figur" THEN t = ["Ziel", "Aussehen", "Eigenschaften", "Hintergrund"]
+    IF art = "ort" THEN t = ["Eindruck", "Was man hört und riecht", "Was hier geschieht"]
+    RETURN "## " + JOIN$(t, LF + LF + "## ") + LF
+END FUNCTION
+
+' --- Lesen und Schreiben ----------------------------------------------------
+
+FUNCTION kartenText$(k AS Karte) AS STRING
+    DIM aus AS STRING = "# " + k.name + LF + "Art: " + artName$(k.art) + LF
+    IF k.auch <> "" THEN aus = aus + "Auch: " + k.auch + LF
+    RETURN aus + LF + k.text
+END FUNCTION
+
+FUNCTION karteAusText(datei AS STRING, inhalt AS STRING) AS Karte
+    DIM k AS Karte = NEW Karte("ding", LEFT$(BASENAME(datei), LEN(BASENAME(datei)) - 3))
+    k.datei = datei
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(REPLACE$(inhalt, CR + LF, LF), LF)
+    DIM i AS INTEGER = 0
+    WHILE i < LEN(zeilen)
+        DIM z AS STRING = TRIM$(zeilen[i])
+        IF i = 0 AND LEFT$(z, 2) = "# " THEN
+            k.name = titelSauber$(MID$(z, 2), k.name)
+        ELSEIF LEFT$(z, 4) = "Art:" THEN
+            DIM a AS STRING = LOWER$(TRIM$(MID$(z, 4)))
+            IF ARRAY_INDEXOF(KARTEN_ARTEN, a) >= 0 THEN k.art = a
+        ELSEIF LEFT$(z, 5) = "Auch:" THEN
+            k.auch = titelSauber$(MID$(z, 5), "")
+        ELSE
+            EXIT WHILE
+        END IF
+        i = i + 1
+    WEND
+    ' genau eine Leerzeile trennt Kopf und Text
+    IF i > 0 AND i < LEN(zeilen) AND TRIM$(zeilen[i]) = "" THEN i = i + 1
+    DIM rest AS ARRAY OF STRING
+    WHILE i < LEN(zeilen)
+        ARRAY_PUSH(rest, zeilen[i])
+        i = i + 1
+    WEND
+    k.text = JOIN$(rest, LF)
+    RETURN k
+END FUNCTION
+
+' Nach Art, darin nach Namen
+FUNCTION karteVor(a AS Karte, b AS Karte) AS BOOLEAN
+    DIM x AS INTEGER = ARRAY_INDEXOF(KARTEN_ARTEN, a.art)
+    DIM y AS INTEGER = ARRAY_INDEXOF(KARTEN_ARTEN, b.art)
+    IF x <> y THEN RETURN x < y
+    RETURN LOWER$(a.name) < LOWER$(b.name)
+END FUNCTION
+
+SUB karteEinordnen(karten AS ARRAY OF Karte, k AS Karte)
+    DIM i AS INTEGER = 0
+    WHILE i < LEN(karten)
+        IF karteVor(k, karten[i]) THEN EXIT WHILE
+        i = i + 1
+    WEND
+    ARRAY_INSERT(karten, i, k)
+END SUB
+
+FUNCTION kartenLaden(p AS Projekt) AS ARRAY OF Karte
+    DIM karten AS ARRAY OF Karte
+    DIM ordner AS STRING = p.ordner + "/" + KARTEN_ORDNER
+    IF DIR_EXISTS(ordner) THEN
+        DIM n AS STRING
+        FOR EACH n IN DIR_LIST(ordner, "*.md")
+            karteEinordnen(karten, karteAusText(KARTEN_ORDNER + "/" + BASENAME(n), READALL(ordner + "/" + BASENAME(n))))
+        NEXT
+    END IF
+    RETURN karten
+END FUNCTION
+
+' Schreibt eine Karte; ihre Datei heisst wie sie und zieht mit
+SUB karteSpeichern(p AS Projekt, k AS Karte)
+    DIM ordner AS STRING = p.ordner + "/" + KARTEN_ORDNER
+    IF NOT DIR_EXISTS(ordner) THEN DIR_CREATE(ordner)
+    DIM d AS STRING = KARTEN_ORDNER + "/" + freierName$(ordner, dateiStamm$(k.name), BASENAME(k.datei))
+    IF k.datei <> "" AND d <> k.datei AND FILE_EXISTS(p.ordner + "/" + k.datei) THEN FILE_RENAME(p.ordner + "/" + k.datei, p.ordner + "/" + d)
+    k.datei = d
+    sicherSchreiben(p.ordner + "/" + d, kartenText$(k))
+END SUB
+
+FUNCTION karteAnlegen(p AS Projekt, karten AS ARRAY OF Karte, art AS STRING, name AS STRING) AS Karte
+    DIM k AS Karte = NEW Karte(art, titelSauber$(name, "Neue Karte"))
+    k.text = kartenVorlage$(art)
+    karteSpeichern(p, k)
+    karteEinordnen(karten, k)
+    RETURN k
+END FUNCTION
+
+SUB karteEntfernen(p AS Projekt, karten AS ARRAY OF Karte, i AS INTEGER)
+    inDenPapierkorb(p, karten[i].datei)
+    ARRAY_REMOVE_AT(karten, i)
+END SUB
+
+' --- Namen im Text ------------------------------------------------------------
+
+' Alle Namen einer Karte: der volle und die Zweitnamen
+FUNCTION kartenNamen(k AS Karte) AS ARRAY OF STRING
+    DIM namen AS ARRAY OF STRING = [k.name]
+    DIM t AS STRING
+    FOR EACH t IN SPLIT$(k.auch, ",")
+        IF TRIM$(t) <> "" THEN ARRAY_PUSH(namen, TRIM$(t))
+    NEXT
+    RETURN namen
+END FUNCTION
+
+' Gleich lang, aber ohne Notizen und ohne "_" (fuer \b ein Wortzeichen:
+' _Elanda_ faende sonst niemand)
+FUNCTION ohneNotizen$(text AS STRING) AS STRING
+    DIM aus AS STRING = text
+    DIM ab AS INTEGER = 0
+    DO
+        DIM a, n AS INTEGER
+        (a, n) = REGEX_FIND_POS(aus, "(?s)<!--.*?(?:-->|$)", ab)
+        IF a < 0 THEN EXIT DO
+        aus = LEFT$(aus, a) + SPACE$(n) + MID$(aus, a + n)
+        ab = a + n
+    LOOP
+    RETURN REPLACE$(aus, "_", " ")
+END FUNCTION
+
+FUNCTION nennungen(text AS STRING, karten AS ARRAY OF Karte) AS ARRAY OF Nennung
+    DIM aus AS ARRAY OF Nennung
+    ' der laengste Name zuerst: "Elanda Thorne" vor "Elanda"
+    DIM namen AS ARRAY OF STRING
+    DIM zu AS ARRAY OF INTEGER
+    DIM i AS INTEGER
+    DIM k AS INTEGER
+    FOR i = 0 TO LEN(karten) - 1
+        DIM n AS STRING
+        FOR EACH n IN kartenNamen(karten[i])
+            k = 0
+            WHILE k < LEN(namen)
+                IF LEN(n) > LEN(namen[k]) THEN EXIT WHILE
+                k = k + 1
+            WEND
+            ARRAY_INSERT(namen, k, n)
+            ARRAY_INSERT(zu, k, i)
+        NEXT
+    NEXT
+    IF LEN(namen) = 0 OR text = "" THEN RETURN aus
+    DIM muster AS STRING = ""
+    FOR EACH n IN namen
+        muster = muster + IIF(muster = "", "", "|") + IIF(wortzeichenBei(n, 0), "\b", "") + REGEX_ESCAPE$(n)
+        IF wortzeichenBei(n, LEN(n) - 1) THEN muster = muster + "(?:['’]?s)?\b"
+    NEXT
+    DIM t AS STRING = ohneNotizen$(text)
+    DIM ab AS INTEGER = 0
+    WHILE ab < LEN(t)
+        DIM a, l AS INTEGER
+        (a, l) = REGEX_FIND_POS(t, muster, ab)
+        IF a < 0 THEN EXIT WHILE
+        DIM w AS STRING = MID$(t, a, l)
+        FOR k = 0 TO LEN(namen) - 1
+            IF LEFT$(w, LEN(namen[k])) = namen[k] THEN
+                ARRAY_PUSH(aus, NEW Nennung(a, a + l, zu[k]))
+                EXIT FOR
+            END IF
+        NEXT
+        ab = a + MAX(1, l)
+    WEND
+    RETURN aus
+END FUNCTION
+
+' Die Karte, deren Name an dieser Stelle steht; -1 = keine
+FUNCTION karteBei(liste AS ARRAY OF Nennung, pos AS INTEGER) AS INTEGER
+    DIM n AS Nennung
+    FOR EACH n IN liste
+        IF pos >= n.von AND pos <= n.bis THEN RETURN n.karte
+    NEXT
+    RETURN -1
+END FUNCTION
+
+FUNCTION nennungenZaehlen(liste AS ARRAY OF Nennung, karte AS INTEGER) AS INTEGER
+    DIM z AS INTEGER = 0
+    DIM n AS Nennung
+    FOR EACH n IN liste
+        IF n.karte = karte THEN z = z + 1
+    NEXT
+    RETURN z
+END FUNCTION
+
+' In welchen Szenen kommt die Karte vor? "Der Nebel (3) · Heimkehr (1)".
+' Fuer die offene Szene gilt der Text auf dem Blatt.
+FUNCTION vorkommen$(p AS Projekt, k AS Karte, offen AS Eintrag, offenText AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        IF e.art = "szene" THEN
+            DIM t AS STRING = offenText
+            IF e <> offen THEN t = szenenText$(p, e)
+            DIM n AS INTEGER = LEN(nennungen(t, [k]))
+            IF n > 0 THEN aus = aus + IIF(aus = "", "", " · ") + e.titel + " (" + STR$(n) + ")"
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION

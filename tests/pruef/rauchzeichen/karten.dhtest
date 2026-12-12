@@ -1,0 +1,206 @@
+' Die Karten von Rauchzeichen ohne Oberflaeche: Dateien lesen und schreiben,
+' Namen im Text finden, umbenennen und entfernen.
+
+=== eine karte lesen und schreiben
+IMPORT "rz.dh"
+DIM t AS STRING = !"# Elanda  Thorne\r\nArt: Figur\r\nAuch:  Elanda, Frau Thorne \r\n\r\n\r\n## Ziel\r\n# kein Name\r\nAuch: kein Zweitname\r\n"
+DIM k AS Karte = karteAusText("karten/x.md", t)
+PRINT k.datei; " | "; k.art; " | "; k.name; " | "; k.auch
+PRINT "["; REPLACE$(k.text, LF, "/"); "]"
+PRINT karteAusText("karten/x.md", kartenText$(k)).text = k.text; " "; kartenText$(karteAusText("x.md", kartenText$(k))) = kartenText$(k)
+' eine fremde Datei ohne Kopf: der Dateiname ist der Name, alles ist Text
+k = karteAusText("karten/Der Turm.md", !"Steht schief.\nArt: Ort")
+PRINT k.name; " | "; k.art; " | "; k.text
+' eine unbekannte Art und eine leere Datei
+k = karteAusText("karten/y.md", !"# Y\nArt: Raumschiff")
+PRINT k.name; " | "; k.art; " | ["; k.text; "]"
+PRINT karteAusText("karten/z.md", "").name
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+FUNCTION karte(name AS STRING, auch AS STRING) AS Karte
+    DIM k AS Karte = NEW Karte("figur", name)
+    k.auch = auch
+    RETURN k
+END FUNCTION
+' Jede Nennung als [Text=Karte]
+SUB zeig(text AS STRING, karten AS ARRAY OF Karte)
+    DIM aus AS STRING = ""
+    DIM n AS Nennung
+    FOR EACH n IN nennungen(text, karten)
+        aus = aus + "[" + MID$(text, n.von, n.bis - n.von) + "=" + STR$(n.karte) + "]"
+    NEXT
+    PRINT IIF(aus = "", "-", aus)
+END SUB
+--- erwartet
+karten/x.md | figur | Elanda Thorne | Elanda, Frau Thorne
+[/## Ziel/# kein Name/Auch: kein Zweitname/]
+TRUE TRUE
+Der Turm | ding | Steht schief.
+Art: Ort
+Y | ding | []
+z
+
+=== namen im text
+IMPORT "rz.dh"
+DIM k AS ARRAY OF Karte = [karte("Elanda Thorne", "Elanda, Frau Thorne"), karte("Markus", ""), karte("Dr. No", "Ó."), karte("Anna", "")]
+' der laengste Name gewinnt, Genitiv, Apostroph
+zeig("Elanda Thorne sah Elandas Hut und Elanda's Schal, Markus' Buch, Frau Thornes Katze.", k)
+' nicht mitten im Wort, Gross und klein zaehlt, Umlaut als Nachbar
+zeig("Elandal, Annabell, Johanna, SchwesterAnna, anna, Ännäanna, Annaß, Dr: No", k)
+' Satzzeichen, Zeilen, Auszeichnung
+zeig(!"„Anna!“, rief **Elanda**.\n_Markus_ schwieg; Anna-Lena nicht. Dr. No. Ó.", k)
+' Notizen gehoeren nicht zum Text, auch eine offene nicht; die Stellen stimmen danach
+zeig(!"Anna <!-- Elanda\nMarkus --> Markus <!-- Anna", k)
+' Klammern im Namen sind Zeichen, kein Muster
+zeig("Kai (alt) kam.", [karte("Kai (alt)", "")])
+zeig("", k)
+DIM leer AS ARRAY OF Karte
+zeig("Anna", leer)
+DIM n AS ARRAY OF Nennung = nennungen("Anna und Elanda und Anna", k)
+PRINT karteBei(n, 0); karteBei(n, 4); karteBei(n, 5); karteBei(n, 12); " "; nennungenZaehlen(n, 3); nennungenZaehlen(n, 0); nennungenZaehlen(n, 1)
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+FUNCTION karte(name AS STRING, auch AS STRING) AS Karte
+    DIM k AS Karte = NEW Karte("figur", name)
+    k.auch = auch
+    RETURN k
+END FUNCTION
+' Jede Nennung als [Text=Karte]
+SUB zeig(text AS STRING, karten AS ARRAY OF Karte)
+    DIM aus AS STRING = ""
+    DIM n AS Nennung
+    FOR EACH n IN nennungen(text, karten)
+        aus = aus + "[" + MID$(text, n.von, n.bis - n.von) + "=" + STR$(n.karte) + "]"
+    NEXT
+    PRINT IIF(aus = "", "-", aus)
+END SUB
+--- erwartet
+[Elanda Thorne=0][Elandas=0][Elanda's=0][Markus=1][Frau Thornes=0]
+-
+[Anna=3][Elanda=0][Markus=1][Anna=3][Dr. No=2][Ó.=2]
+[Anna=3][Markus=1]
+[Kai (alt)=0]
+-
+-
+33-10 210
+
+=== anlegen ordnen umbenennen entfernen
+IMPORT "rz.dh"
+DIM p AS Projekt = projektAnlegen("buch", "Buch")
+DIM k AS ARRAY OF Karte = kartenLaden(p)
+PRINT LEN(k); " "; DIR_EXISTS("buch/karten")
+SUB liste(karten AS ARRAY OF Karte)
+    DIM aus AS STRING = ""
+    DIM x AS Karte
+    FOR EACH x IN karten
+        aus = aus + x.art + ":" + x.name + "(" + x.datei + ") "
+    NEXT
+    PRINT RTRIM$(aus)
+END SUB
+DIM b AS Karte = karteAnlegen(p, k, "ding", "Die Glocke")
+b = karteAnlegen(p, k, "figur", "berta")
+DIM a AS Karte = karteAnlegen(p, k, "figur", " Anna  Beer ")
+b = karteAnlegen(p, k, "ort", "Das Tal")
+b = karteAnlegen(p, k, "figur", "Anna Beer")
+liste(k)
+PRINT READALL("buch/karten/Das Tal.md");
+' ein neuer Name nimmt die Datei mit, derselbe laesst sie
+a.name = "Cora: die Kluge"
+a.text = "Neu."
+karteSpeichern(p, a)
+karteSpeichern(p, a)
+PRINT a.datei; " "; FILE_EXISTS("buch/karten/Anna Beer.md"); " "; READALL("buch/" + b.datei) = kartenText$(b)
+karteSpeichern(p, b)
+PRINT b.datei
+' wieder geladen: neu geordnet
+k = kartenLaden(p)
+liste(k)
+karteEntfernen(p, k, 1)
+PRINT LEN(k); " "; JOIN$(DIR_LIST("buch/papierkorb"), ", "); " "; LEN(kartenLaden(p))
+' Karten sind keine Szenen
+PRINT LEN(projektLaden("buch/projekt.rauch").liste)
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+FUNCTION karte(name AS STRING, auch AS STRING) AS Karte
+    DIM k AS Karte = NEW Karte("figur", name)
+    k.auch = auch
+    RETURN k
+END FUNCTION
+' Jede Nennung als [Text=Karte]
+SUB zeig(text AS STRING, karten AS ARRAY OF Karte)
+    DIM aus AS STRING = ""
+    DIM n AS Nennung
+    FOR EACH n IN nennungen(text, karten)
+        aus = aus + "[" + MID$(text, n.von, n.bis - n.von) + "=" + STR$(n.karte) + "]"
+    NEXT
+    PRINT IIF(aus = "", "-", aus)
+END SUB
+--- erwartet
+0 FALSE
+figur:Anna Beer(karten/Anna Beer.md) figur:Anna Beer(karten/Anna Beer 2.md) figur:berta(karten/berta.md) ort:Das Tal(karten/Das Tal.md) ding:Die Glocke(karten/Die Glocke.md)
+# Das Tal
+Art: Ort
+
+## Eindruck
+
+## Was man hört und riecht
+
+## Was hier geschieht
+karten/Cora die Kluge.md FALSE TRUE
+karten/Anna Beer.md
+figur:Anna Beer(karten/Anna Beer.md) figur:berta(karten/berta.md) figur:Cora: die Kluge(karten/Cora die Kluge.md) ort:Das Tal(karten/Das Tal.md) ding:Die Glocke(karten/Die Glocke.md)
+4 berta.md 4
+2
+
+=== in welchen szenen
+IMPORT "rz.dh"
+DIM p AS Projekt = projektAnlegen("buch", "Buch")
+DIM i AS INTEGER = szeneEinfuegenBei(p, "Nebel", "Anna und Anna.", 1)
+i = szeneEinfuegenBei(p, "Markt", "Niemand.", i)
+i = szeneEinfuegenBei(p, "Heimkehr", "Anna.", i)
+DIM k AS Karte = karte("Anna", "")
+PRINT vorkommen$(p, k, NIL, "")
+' die offene Szene zaehlt, wie sie auf dem Blatt steht
+PRINT vorkommen$(p, k, p.liste[3], "Anna, Anna, Anna!")
+PRINT "["; vorkommen$(p, karte("Bert", ""), NIL, ""); "]"
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+FUNCTION karte(name AS STRING, auch AS STRING) AS Karte
+    DIM k AS Karte = NEW Karte("figur", name)
+    k.auch = auch
+    RETURN k
+END FUNCTION
+' Jede Nennung als [Text=Karte]
+SUB zeig(text AS STRING, karten AS ARRAY OF Karte)
+    DIM aus AS STRING = ""
+    DIM n AS Nennung
+    FOR EACH n IN nennungen(text, karten)
+        aus = aus + "[" + MID$(text, n.von, n.bis - n.von) + "=" + STR$(n.karte) + "]"
+    NEXT
+    PRINT IIF(aus = "", "-", aus)
+END SUB
+--- erwartet
+Nebel (2) · Heimkehr (1)
+Nebel (2) · Markt (3) · Heimkehr (1)
+[]
+

@@ -1,0 +1,132 @@
+' Rauchzeichen -- die Probe fuer die Karten (--probe-karten): aus markiertem
+' Text eine Figur, Namen auf dem Blatt, umbenennen, der Schreibmarke folgen,
+' entfernen, wieder oeffnen. Wie probe.dh ohne Dialoge, mit einem Protokoll.
+
+DIM kartenOrdner AS STRING = datenOrdner + "/Nebel"
+
+' Die Liste: > = gewaehlt, GROSS = Ueberschrift; dahinter die offene Karte
+SUB kartenZeigen(was AS STRING)
+    DIM aus AS STRING = was + ":"
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(kartenZeilen) - 1
+        aus = aus + " " + IIF(i = GTK_GET_SELECTED(kartenLeiste), ">", "")
+        IF kartenZeilen[i] < 0 THEN
+            aus = aus + "--"
+        ELSE
+            aus = aus + karten[kartenZeilen[i]].name + "=" + GTK_GET_TEXT$(kartenZahlen[i])
+        END IF
+    NEXT
+    PRINT aus
+    IF karteOffen <> NIL THEN
+        PRINT "  "; GTK_GET_TEXT$(karteArt); " ["; GTK_GET_TEXT$(karteName); "] ["; GTK_GET_TEXT$(karteAuch); "] "; GTK_GET_TEXT$(karteWo); " | "; LEFT$(REPLACE$(GTK_GET_TEXT$(karteBlatt), LF, "/"), 20)
+    END IF
+END SUB
+
+SUB kartenSicht(was AS STRING)
+    PRINT was; ": Feld "; GTK_GET_PROPERTY_BOOL(kartenFeld, "visible"); ", Karte "; GTK_GET_PROPERTY_BOOL(karteHuelle, "visible"); ", leer "; GTK_GET_PROPERTY_BOOL(kartenLeer, "visible"); ", Knopf "; GTK_GET_CHECKED(kKarten); " "; GTK_GET_CHECKED(pKarten); ", Korb "; GTK_GET_PROPERTY_BOOL(karteWeg, "sensitive")
+END SUB
+
+FUNCTION farbig$(wort AS STRING) AS STRING
+    DIM p AS INTEGER = INSTR(letzterText, wort)
+    RETURN wort + " " + STR$(GTK_TEXT_HAS_TAG(blatt, "karte", p)) + STR$(GTK_TEXT_HAS_TAG(blatt, "karte", p + LEN(wort) - 1))
+END FUNCTION
+
+SUB probeKartenSchritt()
+    schritt = schritt + 1
+    DIM warten AS INTEGER = ruheMs + 4 * TAKT_MS
+    SELECT CASE schritt
+        CASE 1
+            ' ohne Projekt gibt es keine Karten
+            beiSignal("karte_marke", "activate")
+            beiSignal("figur_neu", "activate")
+            kartenSicht("Ohne Projekt")
+            GTK_SET_TEXT(blatt, !"# Ankunft\nElanda Thorne sah den Turm. Elandas Hut flog davon.\n\n* * *\n\nBerta sah Elanda.\n")
+        CASE 2
+            PRINT projektNeu(kartenOrdner, TRUE)
+            beiSignal("karten_menue", "activate")        ' unveraendert: es bleibt zu
+            kartenSicht("Projekt")
+            GTK_SET_CHECKED(kKarten, TRUE)
+            beiSignal("karten_knopf", "toggled")
+            kartenSicht("Leer")
+            ' markieren und Strg+K: eine neue Figur
+            GTK_TEXT_SELECT(blatt, 0, 13)
+            beiSignal("karte_marke", "activate")
+            kartenSicht("Neue Figur")
+            kartenZeigen("Neue Figur")
+            PRINT "Farbig: "; farbig$("Elanda Thorne"); ", "; farbig$("Elandas"); ", "; farbig$("Turm")
+            PRINT "Karte ausgezeichnet: "; GTK_TEXT_HAS_TAG(karteBlatt, "zeichen", 0); " "; GTK_TEXT_HAS_TAG(karteBlatt, "h2", 4); " "; GTK_TEXT_HAS_TAG(karteBlatt, "h2", 8)
+            ' ein Zweitname, gesichert mit der Eingabetaste
+            GTK_SET_TEXT(karteAuch, " Elanda,  die Kluge")
+            beiSignal("karte_fertig", "activate")
+            kartenZeigen("Zweitname")
+            PRINT "Farbig: "; farbig$("Elandas")
+            GTK_SET_TEXT(karteBlatt, "Sucht **ihren** Hut.")
+            beiSignal("karte_getippt", "changed")
+            PRINT "Karte ausgezeichnet: "; GTK_TEXT_HAS_TAG(karteBlatt, "fett", 9)
+            PRINT "Datei: "; REPLACE$(READALL(kartenOrdner + "/karten/Elanda Thorne.md"), LF, "/")
+        CASE 3
+            ' nach der Schreibpause von selbst gesichert
+            PRINT "Datei: "; REPLACE$(READALL(kartenOrdner + "/karten/Elanda Thorne.md"), LF, "/")
+            beiSignal("ort_neu", "activate")
+            GTK_SET_TEXT(karteName, "Turm")
+            beiSignal("karte_fertig", "activate")
+            beiSignal("figur_neu", "activate")
+            GTK_SET_TEXT(karteName, "Berta")
+            beiSignal("karte_fertig", "activate")
+            kartenZeigen("Drei Karten")
+            PRINT JOIN$(DIR_LIST(kartenOrdner + "/karten", "*.md"), ", ")
+            ' eine Ueberschrift ist keine Wahl, eine Karte schon
+            GTK_SET_SELECTED(kartenLeiste, 3)
+            beiSignal("karten_wahl", "row-activated")
+            kartenZeigen("Ueberschrift")
+            GTK_SET_SELECTED(kartenLeiste, 4)
+            beiSignal("karten_wahl", "row-activated")
+            kartenZeigen("Angeklickt")
+            ' die Schreibmarke in einem Namen zeigt seine Karte
+            GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+            GTK_TEXT_SET_CURSOR(blatt, INSTR(letzterText, "Elandas") + 3)
+            kartenMarkeFolgen()
+            kartenZeigen("Marke im Namen")
+            GTK_TEXT_SET_CURSOR(blatt, INSTR(letzterText, "davon") + 1)
+            kartenMarkeFolgen()
+            PRINT "Marke daneben: "; karteOffen.name
+            ' Getipptes zaehlt sofort mit
+            GTK_TEXT_SET_CURSOR(blatt, -1)
+            GTK_TEXT_INSERT(blatt, " Elanda lief zum Turm.")
+        CASE 4
+            kartenZeigen("Getippt")
+            ' die andere Szene
+            beiSignal("szene_vor", "activate")
+            kartenZeigen("Andere Szene")
+            ' umbenannt zieht die Datei mit, der Text nicht
+            GTK_SET_TEXT(karteName, "Zora")
+            GTK_SET_TEXT(karteAuch, "")
+            beiSignal("karte_fertig", "activate")
+            kartenZeigen("Umbenannt")
+            PRINT JOIN$(DIR_LIST(kartenOrdner + "/karten", "*.md"), ", ")
+            PRINT "Farbig: "; farbig$("Berta"); ", "; farbig$("Elanda")
+            ' im Fokus gilt nur der Text
+            fokusSetzen(TRUE)
+            PRINT "Fokus: "; GTK_GET_PROPERTY_BOOL(kartenFeld, "visible"); " "; farbig$("Berta")
+            fokusSetzen(FALSE)
+            PRINT "Fokus aus: "; GTK_GET_PROPERTY_BOOL(kartenFeld, "visible"); " "; farbig$("Berta")
+            karteWegwerfen()
+            kartenZeigen("Entfernt")
+            kartenSicht("Entfernt")
+            PRINT "Papierkorb: "; JOIN$(DIR_LIST(kartenOrdner + "/papierkorb"), ", "); "; "; GTK_GET_TEXT$(statusLinks)
+            ' Ungesichertes in der Karte geht beim Schliessen nicht verloren
+            GTK_SET_SELECTED(kartenLeiste, 1)
+            beiSignal("karten_wahl", "row-activated")
+            GTK_SET_TEXT(karteBlatt, "Mürrisch.")
+            beiSignal("neu", "activate")
+            kartenSicht("Projekt zu")
+            PRINT "Karten: "; LEN(karten); ", Datei: "; REPLACE$(READALL(kartenOrdner + "/karten/Berta.md"), LF, "/")
+            PRINT ladenAus(kartenOrdner + "/projekt.rauch")
+            kartenSicht("Wieder offen")
+            kartenZeigen("Wieder offen")
+        CASE 5
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(warten, "probe")
+END SUB

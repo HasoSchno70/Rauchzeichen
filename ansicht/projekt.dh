@@ -129,8 +129,10 @@ FUNCTION szeneOeffnen(e AS Eintrag) AS BOOLEAN
 END FUNCTION
 
 SUB projektUebernehmen(p AS Projekt, szene AS INTEGER)
+    karteZu()                            ' die Karte eines vorigen Projekts
     buch = p
     projektOffen = TRUE
+    kartenFuerProjekt()
     einstSetzen("datei.zuletzt", projektDatei$(p))
     ansichtAnwenden()
     szeneZeigen(p.liste[szene])
@@ -160,6 +162,9 @@ END FUNCTION
 SUB projektSchliessen()
     IF NOT projektOffen THEN RETURN
     titelFeldZu()
+    karteZu()
+    karten = []
+    genannt = []
     projektOffen = FALSE
     offenEintrag = NIL
     GTK_LISTBOX_CLEAR(projektLeiste)

@@ -154,8 +154,7 @@ END FUNCTION
 ' Ein freier Dateiname fuer eine Szene: "Die Brücke.md", "Die Brücke 2.md".
 ' `eigene` ist die Datei, die sie schon hat: die darf sie behalten.
 FUNCTION freieDatei$(p AS Projekt, titel AS STRING, eigene AS STRING) AS STRING
-    DIM name AS STRING = namensvorschlag$(titel)
-    name = LEFT$(name, LEN(name) - 3)
+    DIM name AS STRING = dateiStamm$(titel)
     DIM d AS STRING = SZENEN_ORDNER + "/" + name + ".md"
     DIM n AS INTEGER = 2
     WHILE szeneMitDatei(p, d) >= 0 OR FILE_EXISTS(p.ordner + "/" + d)
@@ -293,6 +292,33 @@ FUNCTION nachbarSzene(p AS Projekt, i AS INTEGER, vorwaerts AS BOOLEAN) AS INTEG
     RETURN -1
 END FUNCTION
 
+' Ein freier Dateiname im Ordner: "Elanda.md", "Elanda 2.md"; die eigene darf bleiben
+FUNCTION freierName$(ordner AS STRING, stamm AS STRING, eigene AS STRING) AS STRING
+    DIM name AS STRING = stamm + ".md"
+    DIM n AS INTEGER = 2
+    WHILE FILE_EXISTS(ordner + "/" + name)
+        IF LOWER$(name) = LOWER$(eigene) THEN RETURN eigene
+        name = stamm + " " + STR$(n) + ".md"
+        n = n + 1
+    WEND
+    RETURN name
+END FUNCTION
+
+' Ein Titel als Dateiname ohne Endung
+FUNCTION dateiStamm$(titel AS STRING) AS STRING
+    DIM name AS STRING = namensvorschlag$(titel)
+    RETURN LEFT$(name, LEN(name) - 3)
+END FUNCTION
+
+' Eine Datei des Projekts in seinen Papierkorb legen, ohne eine andere zu ersetzen
+SUB inDenPapierkorb(p AS Projekt, datei AS STRING)
+    IF NOT FILE_EXISTS(p.ordner + "/" + datei) THEN RETURN
+    DIM korb AS STRING = p.ordner + "/" + PAPIERKORB
+    IF NOT DIR_EXISTS(korb) THEN DIR_CREATE(korb)
+    DIM name AS STRING = BASENAME(datei)
+    FILE_RENAME(p.ordner + "/" + datei, korb + "/" + freierName$(korb, LEFT$(name, LEN(name) - 3), ""))
+END SUB
+
 ' Nimmt einen Eintrag heraus. Die Datei einer Szene kommt in den Papierkorb
 ' des Projekts; bei Kapitel und Teil faellt nur die Ueberschrift weg, die
 ' Szenen bleiben stehen. Die letzte Szene bleibt (FALSE).
@@ -300,18 +326,7 @@ FUNCTION entfernen(p AS Projekt, i AS INTEGER) AS BOOLEAN
     DIM e AS Eintrag = p.liste[i]
     IF e.art = "szene" THEN
         IF szenenAnzahl(p) = 1 THEN RETURN FALSE
-        IF FILE_EXISTS(szenenPfad$(p, e)) THEN
-            DIM korb AS STRING = p.ordner + "/" + PAPIERKORB
-            IF NOT DIR_EXISTS(korb) THEN DIR_CREATE(korb)
-            DIM name AS STRING = LEFT$(BASENAME(e.datei), LEN(BASENAME(e.datei)) - 3)
-            DIM ziel AS STRING = korb + "/" + name + ".md"
-            DIM n AS INTEGER = 2
-            WHILE FILE_EXISTS(ziel)
-                ziel = korb + "/" + name + " " + STR$(n) + ".md"
-                n = n + 1
-            WEND
-            FILE_RENAME(szenenPfad$(p, e), ziel)
-        END IF
+        inDenPapierkorb(p, e.datei)
     END IF
     ARRAY_REMOVE_AT(p.liste, i)
     RETURN TRUE

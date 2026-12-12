@@ -1,0 +1,305 @@
+' Rauchzeichen -- die Karten in der Oberflaeche: rechts neben der Seite die
+' Liste der Figuren, Orte und Dinge mit ihren Nennungen in der offenen
+' Szene, darunter die gewaehlte Karte zum Lesen und Schreiben. Auf dem Blatt
+' sind ihre Namen farbig; steht die Schreibmarke in einem, zeigt sich rechts
+' seine Karte.
+'
+' Karten sichern sich selbst (beim Wechsel und nach einer Schreibpause) --
+' sie sind Notizen, gefragt wird nicht.
+
+' --- Namen auf dem Blatt --------------------------------------------------------
+
+' Zaehlt die Nennungen und faerbt sie (im Fokus nicht: da gilt nur der Text)
+SUB kartenMarkieren()
+    GTK_TEXT_TAG_REMOVE(blatt, "karte")
+    IF NOT projektOffen THEN RETURN
+    genannt = nennungen(letzterText, karten)
+    IF NOT fokus THEN
+        DIM n AS Nennung
+        FOR EACH n IN genannt
+            GTK_TEXT_TAG_APPLY(blatt, "karte", n.von, n.bis)
+        NEXT
+    END IF
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(kartenZeilen) - 1
+        IF kartenZeilen[i] >= 0 THEN GTK_SET_TEXT(kartenZahlen[i], kartenZahl$(kartenZeilen[i]))
+    NEXT
+    IF karteOffen <> NIL THEN
+        IF karteWoStand <> woStand$() THEN karteVorkommenZeigen()
+    END IF
+END SUB
+
+FUNCTION kartenZahl$(i AS INTEGER) AS STRING
+    DIM n AS INTEGER = nennungenZaehlen(genannt, i)
+    RETURN IIF(n = 0, "", STR$(n))
+END FUNCTION
+
+' --- Die Liste rechts ---------------------------------------------------------------
+
+FUNCTION stelleDerKarte(k AS Karte) AS INTEGER
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(karten) - 1
+        IF karten[i] = k THEN RETURN i
+    NEXT
+    RETURN -1
+END FUNCTION
+
+' Zeilen mit Ueberschriften je Art; kartenZeilen sagt, welche Karte in
+' welcher Zeile steht (-1 = Ueberschrift)
+SUB kartenListeBauen()
+    GTK_LISTBOX_CLEAR(kartenLeiste)
+    kartenZeilen = []
+    kartenZahlen = []
+    DIM art AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(karten) - 1
+        IF karten[i].art <> art THEN
+            art = karten[i].art
+            DIM titel AS STRING = "DINGE"
+            IF art = "figur" THEN titel = "FIGUREN"
+            IF art = "ort" THEN titel = "ORTE"
+            kartenZeile(titel, "", "pteil", -1)
+        END IF
+        kartenZeile(karten[i].name, kartenZahl$(i), "pszene", i)
+    NEXT
+    GTK_SET_PROPERTY(kartenLeer, "visible", LEN(karten) = 0)
+    kartenWahlZeigen()
+END SUB
+
+SUB kartenZeile(t AS STRING, zahl AS STRING, klasse AS STRING, karte AS INTEGER)
+    DIM zeile AS GTKWIDGET = GTK_BOX(FALSE, 6)
+    DIM name AS GTKWIDGET = GTK_LABEL(t)
+    GTK_SET_PROPERTY(name, "xalign", 0.0)
+    GTK_SET_PROPERTY(name, "ellipsize", "end")
+    GTK_ADD_CLASS(name, klasse)
+    DIM z AS GTKWIDGET = GTK_LABEL(zahl)
+    GTK_ADD_CLASS(z, "zahl")
+    GTK_ADD(zeile, name, expand: TRUE)
+    GTK_ADD(zeile, z)
+    GTK_ADD(kartenLeiste, zeile)
+    GTK_SHOW(zeile)
+    ARRAY_PUSH(kartenZeilen, karte)
+    ARRAY_PUSH(kartenZahlen, z)
+END SUB
+
+SUB kartenWahlZeigen()
+    DIM wahl AS INTEGER = -1
+    IF karteOffen <> NIL THEN wahl = ARRAY_INDEXOF(kartenZeilen, stelleDerKarte(karteOffen))
+    IF GTK_GET_SELECTED(kartenLeiste) <> wahl THEN GTK_SET_SELECTED(kartenLeiste, wahl)
+END SUB
+
+' Feld, Knopf und Menue nach dem Stand
+SUB kartenAnsicht()
+    GTK_SET_PROPERTY(kartenFeld, "visible", projektOffen AND kartenAn AND NOT fokus)
+    GTK_SET_CHECKED(kKarten, kartenAn AND projektOffen)
+    GTK_SET_CHECKED(pKarten, kartenAn AND projektOffen)
+    GTK_SET_PROPERTY(kartenLeer, "visible", LEN(karten) = 0)
+    GTK_SET_PROPERTY(karteHuelle, "visible", karteOffen <> NIL)
+    GTK_SET_PROPERTY(karteWeg, "sensitive", karteOffen <> NIL)
+END SUB
+
+SUB kartenFeldSetzen(an AS BOOLEAN)
+    IF an = kartenAn OR NOT projektOffen THEN RETURN
+    karteSichern()
+    kartenAn = an
+    ansichtAnwenden()
+    IF NOT an THEN GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+END SUB
+
+' Auf der Karte ist wenig Platz: Ueberschriften klein und farbig
+SUB karteFaerben()
+    tagsFaerben(karteBlatt)
+    DIM h AS STRING
+    FOR EACH h IN ["h1", "h2", "h3"]
+        GTK_TEXT_TAG_SET(karteBlatt, h, "scale", 1.0)
+        GTK_TEXT_TAG_SET(karteBlatt, h, "pixels-above-lines", 2)
+        GTK_TEXT_TAG_SET(karteBlatt, h, "pixels-below-lines", 2)
+        GTK_TEXT_TAG_SET(karteBlatt, h, "foreground", farbe$(thema, "akzent"))
+    NEXT
+END SUB
+
+SUB karteAuszeichnen()
+    GTK_TEXT_TAG_REMOVE(karteBlatt)
+    DIM b AS Bereich
+    FOR EACH b IN auszeichnungen(GTK_GET_TEXT$(karteBlatt))
+        GTK_TEXT_TAG_APPLY(karteBlatt, b.tag, b.von, b.bis)
+    NEXT
+END SUB
+
+' --- Die offene Karte -------------------------------------------------------------------
+
+' Uebernimmt, was in den Feldern steht, und schreibt die Datei, wenn es neu ist
+SUB karteSichern()
+    IF karteOffen = NIL THEN RETURN
+    karteGetippt = FALSE
+    DIM name AS STRING = titelSauber$(GTK_GET_TEXT$(karteName), karteOffen.name)
+    DIM auch AS STRING = titelSauber$(GTK_GET_TEXT$(karteAuch), "")
+    DIM t AS STRING = GTK_GET_TEXT$(karteBlatt)
+    IF name = karteOffen.name AND auch = karteOffen.auch AND t = karteOffen.text THEN RETURN
+    DIM andersGenannt AS BOOLEAN = name <> karteOffen.name OR auch <> karteOffen.auch
+    karteOffen.name = name
+    karteOffen.auch = auch
+    karteOffen.text = t
+    TRY
+        karteSpeichern(buch, karteOffen)
+    CATCH e
+        GTK_MESSAGE$(fenster, "Die Karte „" + name + "“ ließ sich nicht speichern:" + CHR$(10) + e, "error")
+        RETURN
+    END TRY
+    melden("Karte gesichert: " + name)
+    IF andersGenannt THEN
+        ARRAY_REMOVE_AT(karten, stelleDerKarte(karteOffen))
+        karteEinordnen(karten, karteOffen)
+        kartenMarkieren()
+        kartenListeBauen()
+        karteVorkommenZeigen()
+    END IF
+END SUB
+
+' Wovon "Kommt vor in" abhaengt, soweit es sich beim Schreiben aendert --
+' alle Szenen durchzusehen lohnt nur, wenn es ein anderer Stand ist
+FUNCTION woStand$() AS STRING
+    RETURN offenEintrag.titel + CHR$(10) + kartenZahl$(stelleDerKarte(karteOffen))
+END FUNCTION
+
+SUB karteVorkommenZeigen()
+    karteWoStand = woStand$()
+    DIM v AS STRING = vorkommen$(buch, karteOffen, offenEintrag, letzterText)
+    GTK_SET_TEXT(karteWo, IIF(v = "", "Noch in keiner Szene genannt.", "Kommt vor in: " + v))
+END SUB
+
+SUB karteZeigen(k AS Karte)
+    IF k <> karteOffen THEN
+        karteSichern()
+        karteOffen = k
+        GTK_SET_TEXT(karteArt, UPPER$(artName$(k.art)))
+        GTK_SET_TEXT(karteName, k.name)
+        GTK_SET_TEXT(karteAuch, k.auch)
+        GTK_SET_TEXT(karteBlatt, k.text)
+        GTK_TEXT_SET_CURSOR(karteBlatt, 0)
+        karteAuszeichnen()
+    END IF
+    karteVorkommenZeigen()
+    kartenWahlZeigen()
+    kartenAnsicht()
+END SUB
+
+SUB karteZu()
+    karteSichern()
+    karteOffen = NIL
+    kartenWahlZeigen()
+    kartenAnsicht()
+END SUB
+
+SUB kartenFuerProjekt()
+    karten = kartenLaden(buch)
+    karteOffen = NIL
+    genannt = []
+    kartenListeBauen()
+END SUB
+
+SUB karteNeu(art AS STRING, name AS STRING)
+    IF NOT projektOffen THEN RETURN
+    kartenFeldSetzen(TRUE)
+    karteSichern()
+    DIM k AS Karte
+    TRY
+        k = karteAnlegen(buch, karten, art, name)
+    CATCH e
+        GTK_MESSAGE$(fenster, "Die Karte ließ sich nicht anlegen:" + CHR$(10) + e, "error")
+        RETURN
+    END TRY
+    kartenMarkieren()
+    karteZeigen(k)
+    kartenListeBauen()
+    GTK_SET_PROPERTY(karteName, "has-focus", TRUE)
+END SUB
+
+' Strg+K: die Karte zum Namen an der Schreibmarke; ist es keiner, wird das
+' Markierte eine neue Figur
+SUB karteZurMarke()
+    IF NOT projektOffen THEN RETURN
+    IF textNeu THEN auszeichnen()
+    DIM a AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
+    DIM b AS INTEGER = GTK_TEXT_GET_SELECTION_END(blatt)
+    DIM i AS INTEGER = karteBei(genannt, a)
+    DIM markiert AS STRING = titelSauber$(MID$(letzterText, a, b - a), "")
+    IF i >= 0 THEN
+        kartenFeldSetzen(TRUE)
+        karteZeigen(karten[i])
+    ELSEIF markiert <> "" AND LEN(markiert) <= 60 THEN
+        karteNeu("figur", markiert)
+    ELSE
+        kartenFeldSetzen(TRUE)
+    END IF
+END SUB
+
+SUB karteWegwerfen()
+    IF karteOffen = NIL THEN RETURN
+    karteSichern()
+    DIM name AS STRING = karteOffen.name
+    TRY
+        karteEntfernen(buch, karten, stelleDerKarte(karteOffen))
+    CATCH e
+        GTK_MESSAGE$(fenster, "„" + name + "“ ließ sich nicht entfernen:" + CHR$(10) + e, "error")
+        RETURN
+    END TRY
+    karteOffen = NIL
+    kartenMarkieren()
+    kartenListeBauen()
+    kartenAnsicht()
+    melden("„" + name + "“ liegt im Papierkorb des Projekts")
+END SUB
+
+' Nach jeder Bewegung der Schreibmarke: steht sie in einem Namen?
+SUB kartenMarkeFolgen()
+    IF NOT projektOffen OR NOT kartenAn OR fokus THEN RETURN
+    ' wer gerade in der Karte schreibt, behaelt sie
+    IF NOT GTK_GET_PROPERTY_BOOL(blatt, "is-focus") THEN RETURN
+    DIM i AS INTEGER = karteBei(genannt, GTK_TEXT_GET_CURSOR(blatt))
+    IF i < 0 THEN RETURN
+    IF karten[i] <> karteOffen THEN karteZeigen(karten[i])
+END SUB
+
+FUNCTION kartenBefehl(tag AS STRING) AS BOOLEAN
+    SELECT CASE tag
+        CASE "karten_knopf", "karten_menue"
+            kartenFeldSetzen(GTK_GET_CHECKED(IIF(tag = "karten_menue", pKarten, kKarten)))
+        CASE "karten_wahl"
+            DIM z AS INTEGER = GTK_GET_SELECTED(kartenLeiste)
+            IF projektOffen AND z >= 0 THEN
+                IF kartenZeilen[z] >= 0 THEN
+                    karteZeigen(karten[kartenZeilen[z]])
+                ELSE
+                    kartenWahlZeigen()       ' eine Ueberschrift ist keine Wahl
+                END IF
+            END IF
+        CASE "karte_marke"
+            karteZurMarke()
+        CASE "figur_neu"
+            karteNeu("figur", "Neue Figur")
+        CASE "ort_neu"
+            karteNeu("ort", "Neuer Ort")
+        CASE "ding_neu"
+            karteNeu("ding", "Neues Ding")
+        CASE "karte_getippt"
+            karteGetippt = TRUE
+            karteAuszeichnen()
+            karteZeit = MILLIS()
+        CASE "karte_fertig"
+            karteSichern()
+            IF karteOffen <> NIL THEN
+                ' so, wie es gesichert ist: ohne leeren Namen, ohne doppelte Leerzeichen
+                GTK_SET_TEXT(karteName, karteOffen.name)
+                GTK_SET_TEXT(karteAuch, karteOffen.auch)
+                GTK_SET_PROPERTY(karteBlatt, "has-focus", TRUE)
+            END IF
+        CASE "karte_weg"
+            IF karteOffen <> NIL THEN
+                IF GTK_MESSAGE$(fenster, "Die Karte „" + karteOffen.name + "“ in den Papierkorb des Projekts legen?", "question") = "yes" THEN karteWegwerfen()
+            END IF
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    RETURN TRUE
+END FUNCTION

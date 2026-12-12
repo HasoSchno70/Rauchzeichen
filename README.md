@@ -9,7 +9,25 @@ einem modernen BASIC; die Oberfläche kommt aus dem Modul `gtk`.
 
 ![Rauchzeichen bei Tag](screenshot.png)
 
-## Stand: Stufe 3 – ganze Bücher
+## Stand: Stufe 4 – Figuren, Orte und Dinge
+
+**Karten** (`F8` oder der Knopf mit den Figuren, nur in einem Projekt).
+Rechts stehen Figuren, Orte und Dinge; die Zahl sagt, wie oft die offene
+Szene sie nennt. Darunter die gewählte Karte: Name, Zweitnamen, in welchen
+Szenen sie vorkommt und ein freier Text.
+
+- **Anlegen:** einen Namen im Text markieren und `Strg+K` – oder das **+**
+  unter der Liste. Eine neue Karte bringt ein paar Fragen mit (Ziel,
+  Aussehen …), die sich alle löschen lassen.
+- **Im Text** sind die Namen farbig, auch mit Genitiv („Rauks“). Wer in einen
+  Namen klickt, sieht rechts seine Karte. Weitere Formen („Hohen Felsen“,
+  „Asche“) kommen mit Komma getrennt ins Feld unter dem Namen. Groß und klein
+  zählt, und Notizen zählen nicht mit.
+- **Gesichert** wird von selbst. Ein neuer Name benennt die Karte um, nicht
+  den Text – dafür gibt es Ersetzen (`Strg+H`).
+- Im Fokus sind Karten und Farben weg.
+
+Aus Stufe 3 – ganze Bücher:
 
 **Projekte** (*Menü → Projekt*). Ein Buch ist ein Ordner, jede Szene eine
 eigene Datei. Links stehen Teile, Kapitel und Szenen mit ihren Wortzahlen;
@@ -33,6 +51,7 @@ Projekt geht beim nächsten Start mit derselben Szene wieder auf.
 Das Rauchzeichen/
   projekt.rauch       die Gliederung, als lesbares Markdown
   szenen/*.md         je Szene eine Datei
+  karten/*.md         je Figur, Ort und Ding eine Datei
   papierkorb/*.md     was entfernt wurde
 ```
 
@@ -124,12 +143,12 @@ dhrt test tests/pruef
 
 `kern.dhtest` prüft Zählen, Namen, sicheres Schreiben und Einstellungen,
 `markdown.dhtest` Auszeichnung, Gliederung, Formatieren und Suche,
-`projekt.dhtest` Anlegen, Umbauen und Zusammensetzen der Projekte – alle drei
-ohne Oberfläche. `programm.dhtest` prüft das ganze Programm mit GTK:
+`projekt.dhtest` Anlegen, Umbauen und Zusammensetzen der Projekte,
+`karten.dhtest` die Karten und ihre Namen im Text – alle vier ohne Oberfläche. `programm.dhtest` prüft das ganze Programm mit GTK:
 `--probe` bedient es selbst (tippen, sichern, formatieren, rückgängig,
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
-dasselbe mit einem Projekt, `--probe-neustart`
+dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
 Entwurf in einen anderen Ordner, `RAUCHZEICHEN_RUHE_MS` verkürzt die
 Wartezeit vor dem automatischen Sichern.
@@ -149,10 +168,13 @@ Umschaltknöpfe mit Sinnbild, Liste, Vollbild, das dunkle Thema zur Laufzeit
 
 1. ~~Schlichter Editor~~
 2. ~~Modul `gtk` erweitern; Seite, Gliederung, Markdown, Suchen, Fokus~~
-3. ~~Projektmodus: Gliederung (Teile → Kapitel → Szenen), eine Datei je Szene~~ (dieser Stand)
-4. Pinnwand, Notizbuch für Figuren und Orte, Schreibziele
-5. Export: PDF, EPUB, HTML
-6. Englische Oberfläche
+3. ~~Projektmodus: Gliederung (Teile → Kapitel → Szenen), eine Datei je Szene~~
+4. ~~Karten für Figuren, Orte und Dinge~~ (dieser Stand); dazu je Szene Stand,
+   Zusammenfassung und Notiz, und ein Schreibziel
+5. Stilprüfung: Wiederholungen, Füllwörter, lange Sätze, Lesbarkeit
+6. Das ganze Buch als Tabelle
+7. Export: PDF, EPUB, HTML
+8. Englische Oberfläche
 
 ## Lizenz
 

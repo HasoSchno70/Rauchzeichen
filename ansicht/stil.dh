@@ -52,6 +52,8 @@ FUNCTION farbe$(thema AS STRING, name AS STRING) AS STRING
                 RETURN "#c9b98d"
             CASE "fund"
                 RETURN "#6b5520"
+            CASE "karte"
+                RETURN "#86c5bf"
             CASE "fern"
                 RETURN "#47443f"
         END SELECT
@@ -91,6 +93,8 @@ FUNCTION farbe$(thema AS STRING, name AS STRING) AS STRING
             RETURN "#7a6a3c"
         CASE "fund"
             RETURN "#f7d978"
+        CASE "karte"
+            RETURN "#1f6f70"
         CASE "fern"
             RETURN "#c6bdb0"
     END SELECT
@@ -150,6 +154,15 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .navigator row .offen { color: " + farbe$(t, "akzent") + "; }" + nl
     c = c + k + " .naviwerkzeug { border-top: 1px solid " + farbe$(t, "linie") + "; }" + nl
     c = c + k + " .navigator .titelfeld { background-image: none; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; border-color: " + farbe$(t, "akzent") + "; box-shadow: none; }" + nl
+    ' Karten rechts
+    c = c + k + " .kartenfeld { border-right: none; border-left: 1px solid " + farbe$(t, "linie") + "; }" + nl
+    c = c + k + " .karte { background-color: " + farbe$(t, "seite") + "; border-top: 1px solid " + farbe$(t, "linie") + "; }" + nl
+    c = c + k + " .karte .art { color: " + farbe$(t, "karte") + "; }" + nl
+    c = c + k + " .karte .vorkommen { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + k + " .karte entry { background-image: none; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; border-color: transparent; box-shadow: none; }" + nl
+    c = c + k + " .karte entry:focus { border-color: " + farbe$(t, "akzent") + "; }" + nl
+    c = c + k + " .karte scrolledwindow, " + k + " .karte textview, " + k + " .karte textview text { background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; caret-color: " + farbe$(t, "akzent") + "; border: none; }" + nl
+    c = c + k + " .karte textview text selection { background-color: " + farbe$(t, "auswahl") + "; color: " + farbe$(t, "tinte") + "; }" + nl
     c = c + k + " entry selection { background-color: " + farbe$(t, "auswahl") + "; color: " + farbe$(t, "tinte") + "; }" + nl
     c = c + k + " paned > separator { background-color: " + farbe$(t, "linie") + "; background-image: none; min-width: 1px; }" + nl
     ' Statusleiste
@@ -189,6 +202,12 @@ FUNCTION stilCss$() AS STRING
     c = c + ".naviwerkzeug { padding: 3px 8px; }" + nl
     c = c + ".naviwerkzeug button { padding: 4px 7px; min-height: 22px; min-width: 22px; }" + nl
     c = c + ".navigator .titelfeld { margin: 8px 10px; min-height: 28px; font-family: " + SERIF + "; }" + nl
+    c = c + ".karte { padding: 10px 12px 0 12px; }" + nl
+    c = c + ".karte .art { font-size: 8pt; font-weight: bold; letter-spacing: 2px; padding-left: 6px; }" + nl
+    c = c + ".karte entry { padding: 2px 5px; min-height: 24px; font-size: 9.5pt; }" + nl
+    c = c + ".karte .name { font-family: " + SERIF + "; font-size: 14pt; font-weight: bold; min-height: 32px; }" + nl
+    c = c + ".karte .vorkommen { font-size: 8.5pt; font-style: italic; padding: 4px 6px 8px 6px; }" + nl
+    c = c + ".karte textview { font-family: " + SERIF + "; font-size: 10.5pt; }" + nl
     c = c + ".statusleiste label { font-size: 9pt; padding: 4px 14px; }" + nl
     c = c + ".schrift-serif .schreibtisch textview { font-family: " + SERIF + "; }" + nl
     c = c + ".schrift-sans .schreibtisch textview { font-family: " + SANS + "; }" + nl

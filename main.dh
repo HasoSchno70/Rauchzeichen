@@ -5,6 +5,7 @@
 '   dhrt run main.dh -- buch/projekt.rauch   ein Projekt (auch: der Ordner buch)
 '   dhrt run main.dh -- --probe       bedient sich selbst, schreibt ein Protokoll und endet
 '   dhrt run main.dh -- --probe-projekt   dasselbe fuer die Projekte
+'   dhrt run main.dh -- --probe-karten    dasselbe fuer die Karten
 '   dhrt run main.dh -- --probe-neustart [datei]   zeigt nur, womit es startet
 '
 ' Stufe 1: oeffnen und speichern, Woerter zaehlen, automatisch sichern,
@@ -12,6 +13,7 @@
 ' Stufe 2: Seite auf dem Schreibtisch, Kopfleiste, Formatleiste, Gliederung,
 ' Markdown ausgezeichnet, Suchen und Ersetzen, Rueckgaengig, Fokus.
 ' Stufe 3: Projekte -- Teile, Kapitel und Szenen, eine Datei je Szene.
+' Stufe 4: Karten fuer Figuren, Orte und Dinge; ihre Namen im Text farbig.
 '
 ' RAUCHZEICHEN_DATEN    anderer Ordner fuer Einstellungen und Entwurf (Pruefungen)
 ' RAUCHZEICHEN_RUHE_MS  so lange nach dem letzten Tippen wird gesichert (Vorgabe 2000)
@@ -25,10 +27,11 @@ IMPORT "kern/markdown.dh"
 IMPORT "kern/format.dh"
 IMPORT "kern/suche.dh"
 IMPORT "kern/projekt.dh"
+IMPORT "kern/karten.dh"
 IMPORT "ansicht/stil.dh"
 
 CONST PROGRAMM = "Rauchzeichen"
-CONST FASSUNG = "0.3"
+CONST FASSUNG = "0.4"
 CONST FILTER = "Texte und Projekte|*.md;*.txt;*.markdown;*.text;*.rauch"
 CONST FILTER_TEXT = "Text und Markdown|*.md;*.txt;*.markdown;*.text"
 CONST TAKT_MS = 250
@@ -39,6 +42,7 @@ CONST MARKE_MS = 60
 DIM probe AS BOOLEAN = FALSE
 DIM probeNeustart AS BOOLEAN = FALSE
 DIM probeProjekt AS BOOLEAN = FALSE
+DIM probeKarten AS BOOLEAN = FALSE
 DIM startDatei AS STRING = ""
 DIM ai AS INTEGER
 FOR ai = 0 TO ARGC() - 1
@@ -50,6 +54,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-projekt" THEN
         probe = TRUE
         probeProjekt = TRUE
+    ELSEIF ARG$(ai) = "--probe-karten" THEN
+        probe = TRUE
+        probeKarten = TRUE
     ELSEIF LEFT$(ARG$(ai), 2) <> "--" THEN
         startDatei = ARGPATH$(ai)
     END IF
@@ -102,6 +109,17 @@ DIM offenEintrag AS Eintrag         ' die Szene auf dem Blatt
 DIM zahlFelder AS ARRAY OF GTKWIDGET ' die Wortzahlen in der Liste, je Eintrag
 DIM titelOffen AS BOOLEAN = FALSE   ' das Feld zum Umbenennen ist offen
 DIM titelEintrag AS Eintrag         ' wen es umbenennt, NIL = das Projekt
+
+' --- Zustand der Karten (ansicht/karten.dh) ----------------------------------
+DIM kartenAn AS BOOLEAN = einstJa("ansicht.karten", FALSE)
+DIM karten AS ARRAY OF Karte
+DIM genannt AS ARRAY OF Nennung     ' ihre Namen im Text auf dem Blatt
+DIM karteOffen AS Karte             ' die Karte im Feld rechts, NIL = keine
+DIM karteGetippt AS BOOLEAN = FALSE
+DIM karteWoStand AS STRING = ""
+DIM karteZeit AS INTEGER = 0
+DIM kartenZeilen AS ARRAY OF INTEGER ' je Zeile der Liste die Karte, -1 = Ueberschrift
+DIM kartenZahlen AS ARRAY OF GTKWIDGET
 
 ' --- GTK finden ----------------------------------------------------------
 ' Zuerst, was GTK_INIT selbst findet (neben dem Modul, DHRT_GTK_PATH, Suchweg),
@@ -162,35 +180,36 @@ END SUB
 ' Die Tags des Blatts in den Farben des Themas. Die Reihenfolge des ersten
 ' Anlegens ist ihr Vorrang: spaetere gewinnen (die blassen Zeichen ueber der
 ' Ueberschrift, das Abblenden im Fokus ueber allem).
-SUB tagsFaerben()
+SUB tagsFaerben(ziel AS GTKWIDGET)
     DIM t AS STRING = thema
-    GTK_TEXT_TAG_SET(blatt, "h1", "scale", 1.75)
-    GTK_TEXT_TAG_SET(blatt, "h1", "weight", 700)
-    GTK_TEXT_TAG_SET(blatt, "h1", "pixels-above-lines", 28)
-    GTK_TEXT_TAG_SET(blatt, "h1", "pixels-below-lines", 14)
-    GTK_TEXT_TAG_SET(blatt, "h2", "scale", 1.4)
-    GTK_TEXT_TAG_SET(blatt, "h2", "weight", 700)
-    GTK_TEXT_TAG_SET(blatt, "h2", "pixels-above-lines", 20)
-    GTK_TEXT_TAG_SET(blatt, "h3", "scale", 1.15)
-    GTK_TEXT_TAG_SET(blatt, "h3", "weight", 700)
-    GTK_TEXT_TAG_SET(blatt, "h3", "pixels-above-lines", 12)
-    GTK_TEXT_TAG_SET(blatt, "zitat", "style", "italic")
-    GTK_TEXT_TAG_SET(blatt, "zitat", "foreground", farbe$(t, "zitat"))
-    GTK_TEXT_TAG_SET(blatt, "szene", "justification", "center")
-    GTK_TEXT_TAG_SET(blatt, "szene", "foreground", farbe$(t, "leise"))
-    GTK_TEXT_TAG_SET(blatt, "szene", "pixels-above-lines", 14)
-    GTK_TEXT_TAG_SET(blatt, "szene", "pixels-below-lines", 22)
-    GTK_TEXT_TAG_SET(blatt, "notiz", "style", "italic")
-    GTK_TEXT_TAG_SET(blatt, "notiz", "foreground", farbe$(t, "notiztext"))
-    GTK_TEXT_TAG_SET(blatt, "notiz", "background", farbe$(t, "notiz"))
-    GTK_TEXT_TAG_SET(blatt, "fett", "weight", 700)
-    GTK_TEXT_TAG_SET(blatt, "kursiv", "style", "italic")
-    GTK_TEXT_TAG_SET(blatt, "aufzaehlung", "foreground", farbe$(t, "akzent"))
-    GTK_TEXT_TAG_SET(blatt, "aufzaehlung", "weight", 700)
-    GTK_TEXT_TAG_SET(blatt, "zeichen", "foreground", farbe$(t, "zeichen"))
-    GTK_TEXT_TAG_SET(blatt, "zeichen", "weight", 400)
-    GTK_TEXT_TAG_SET(blatt, "fund", "background", farbe$(t, "fund"))
-    GTK_TEXT_TAG_SET(blatt, "fern", "foreground", farbe$(t, "fern"))
+    GTK_TEXT_TAG_SET(ziel, "h1", "scale", 1.75)
+    GTK_TEXT_TAG_SET(ziel, "h1", "weight", 700)
+    GTK_TEXT_TAG_SET(ziel, "h1", "pixels-above-lines", 28)
+    GTK_TEXT_TAG_SET(ziel, "h1", "pixels-below-lines", 14)
+    GTK_TEXT_TAG_SET(ziel, "h2", "scale", 1.4)
+    GTK_TEXT_TAG_SET(ziel, "h2", "weight", 700)
+    GTK_TEXT_TAG_SET(ziel, "h2", "pixels-above-lines", 20)
+    GTK_TEXT_TAG_SET(ziel, "h3", "scale", 1.15)
+    GTK_TEXT_TAG_SET(ziel, "h3", "weight", 700)
+    GTK_TEXT_TAG_SET(ziel, "h3", "pixels-above-lines", 12)
+    GTK_TEXT_TAG_SET(ziel, "zitat", "style", "italic")
+    GTK_TEXT_TAG_SET(ziel, "zitat", "foreground", farbe$(t, "zitat"))
+    GTK_TEXT_TAG_SET(ziel, "szene", "justification", "center")
+    GTK_TEXT_TAG_SET(ziel, "szene", "foreground", farbe$(t, "leise"))
+    GTK_TEXT_TAG_SET(ziel, "szene", "pixels-above-lines", 14)
+    GTK_TEXT_TAG_SET(ziel, "szene", "pixels-below-lines", 22)
+    GTK_TEXT_TAG_SET(ziel, "notiz", "style", "italic")
+    GTK_TEXT_TAG_SET(ziel, "notiz", "foreground", farbe$(t, "notiztext"))
+    GTK_TEXT_TAG_SET(ziel, "notiz", "background", farbe$(t, "notiz"))
+    GTK_TEXT_TAG_SET(ziel, "fett", "weight", 700)
+    GTK_TEXT_TAG_SET(ziel, "kursiv", "style", "italic")
+    GTK_TEXT_TAG_SET(ziel, "karte", "foreground", farbe$(t, "karte"))
+    GTK_TEXT_TAG_SET(ziel, "aufzaehlung", "foreground", farbe$(t, "akzent"))
+    GTK_TEXT_TAG_SET(ziel, "aufzaehlung", "weight", 700)
+    GTK_TEXT_TAG_SET(ziel, "zeichen", "foreground", farbe$(t, "zeichen"))
+    GTK_TEXT_TAG_SET(ziel, "zeichen", "weight", 400)
+    GTK_TEXT_TAG_SET(ziel, "fund", "background", farbe$(t, "fund"))
+    GTK_TEXT_TAG_SET(ziel, "fern", "foreground", farbe$(t, "fern"))
 END SUB
 
 SUB ansichtAnwenden()
@@ -224,7 +243,10 @@ SUB ansichtAnwenden()
     GTK_SET_PROPERTY(formatleiste, "visible", NOT fokus)
     GTK_SET_PROPERTY(fuss, "visible", NOT fokus)
     naviZeigen()
-    tagsFaerben()
+    kartenAnsicht()
+    tagsFaerben(blatt)
+    karteFaerben()
+    kartenMarkieren()
     randJetzt = -1
     spalteAnpassen()
     fokusAuszeichnen()
@@ -285,6 +307,7 @@ SUB auszeichnen()
         GTK_TEXT_TAG_APPLY(blatt, b.tag, b.von, b.bis)
     NEXT
     gliederungAktualisieren()
+    kartenMarkieren()
     IF suchOffen THEN fundeMarkieren()
     fokusAuszeichnen()
     verlaufKnoepfe()
@@ -653,12 +676,14 @@ SUB automatischSichern()
 END SUB
 
 SUB beenden()
+    karteSichern()
     einstSetzen("ansicht.thema", thema)
     einstSetzen("ansicht.schrift", schrift)
     einstSetzen("ansicht.groesse", STR$(groesse))
     einstSetzenJa("ansicht.umbruch", umbruch)
     einstSetzenJa("ansicht.spalte", spalte)
     einstSetzenJa("ansicht.navigator", navigator)
+    einstSetzenJa("ansicht.karten", kartenAn)
     einstSetzen("ansicht.navibreite", STR$(GTK_GET_PROPERTY_INT(teiler, "position")))
     einstSetzenJa("datei.automatisch", autoSichern)
     IF NOT fokus THEN
@@ -682,11 +707,12 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
         absatzSetzen(MID$(tag, 7))
         RETURN FALSE
     END IF
-    IF projektBefehl(tag) THEN RETURN FALSE
+    IF projektBefehl(tag) OR kartenBefehl(tag) THEN RETURN FALSE
     SELECT CASE tag
         CASE "takt"
             IF textNeu THEN textHolen()
             IF offen AND MILLIS() - zuletztGetippt >= ruheMs THEN automatischSichern()
+            IF karteGetippt AND MILLIS() - karteZeit >= ruheMs THEN karteSichern()
             spalteAnpassen()
             GTK_TIMEOUT(TAKT_MS, "takt")
         CASE "getippt"
@@ -712,6 +738,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
             kapitelZeigen()
             fokusAuszeichnen()
             verlaufKnoepfe()
+            kartenMarkeFolgen()
             ' Schreibmaschine: im Fokus bleibt die Zeile, in der getippt wird, in der Mitte
             IF fokus AND getipptSeitMarke THEN GTK_TEXT_SCROLL_TO(blatt, GTK_TEXT_GET_CURSOR(blatt), 0.45)
             getipptSeitMarke = FALSE
@@ -734,12 +761,16 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
         CASE "automatisch"
             autoSichern = GTK_GET_CHECKED(pAuto)
         CASE "rueckgaengig"
-            IF GTK_TEXT_UNDO(blatt) THEN
+            IF GTK_GET_PROPERTY_BOOL(karteBlatt, "is-focus") THEN
+                GTK_TEXT_UNDO(karteBlatt)        ' dort, wo geschrieben wird
+            ELSEIF GTK_TEXT_UNDO(blatt) THEN
                 textHolen()
                 auszeichnen()
             END IF
         CASE "wiederholen"
-            IF GTK_TEXT_REDO(blatt) THEN
+            IF GTK_GET_PROPERTY_BOOL(karteBlatt, "is-focus") THEN
+                GTK_TEXT_REDO(karteBlatt)
+            ELSEIF GTK_TEXT_REDO(blatt) THEN
                 textHolen()
                 auszeichnen()
             END IF
@@ -835,7 +866,9 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
                 RETURN TRUE              ' Fenster bleibt offen
             END IF
         CASE "probe"
-            IF probeProjekt THEN
+            IF probeKarten THEN
+                probeKartenSchritt()
+            ELSEIF probeProjekt THEN
                 probeProjektSchritt()
             ELSE
                 probeSchritt()
@@ -845,6 +878,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
 END FUNCTION
 
 IMPORT "ansicht/projekt.dh"
+IMPORT "ansicht/karten.dh"
 
 ' --- Start -----------------------------------------------------------------
 ansichtAnwenden()
@@ -878,6 +912,7 @@ GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
 
 IMPORT "probe.dh"
 IMPORT "probe_projekt.dh"
+IMPORT "probe_karten.dh"
 
 GTK_TIMEOUT(TAKT_MS, "takt")
 IF probe THEN GTK_TIMEOUT(TAKT_MS * 2, "probe")
