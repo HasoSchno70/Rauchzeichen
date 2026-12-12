@@ -731,3 +731,137 @@ Ohne Projekt: TRUE HTML – eine Webseite [] [Rauk] Deutsch | Umfang FALSE Das g
   3 Wörter | TRUE
 Vorschau weg: 0
 Ende.
+
+=== suche im ganzen projekt
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei daten/einstellungen.ini
+[ansicht]
+navigator=ja
+rechts=suche
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-suche
+--- erwartet
+Ohne Projekt: [] FALSE Leiste TRUE
+TRUE
+Leiste FALSE, Felder [rauk] [Lina]
+Offen: TRUE | 3 Treffer in 2 Szenen | TRUE TRUE FALSE
+    s Rauk sah Asche. Rauks Rauch & Nebel 2
+    t <b>Rauk</b> sah Asche. Rauks Rauch &amp; &lt;Nebel&gt;.
+    t Rauk sah Asche. <b>Rauk</b>s Rauch &amp; &lt;Nebel&gt;.
+    s Am Ende rief Rauk laut, und Asche kam 1
+    t Am Ende rief <b>Rauk</b> laut, und Asche kam.
+Blatt: Rauk sah Asche. Rauks Rauch & Nebel 0 [] gelb 8
+Ganze Woerter: TRUE | 2 Treffer in 2 Szenen | TRUE TRUE FALSE
+    s Rauk sah Asche. Rauks Rauch & Nebel 1
+    t <b>Rauk</b> sah Asche. Rauks Rauch &amp; &lt;Nebel&gt;.
+    s Am Ende rief Rauk laut, und Asche kam 1
+    t Am Ende rief <b>Rauk</b> laut, und Asche kam.
+asche: TRUE | 4 Treffer in 3 Szenen | TRUE TRUE FALSE
+    s Rauk sah Asche. Rauks Rauch & Nebel 1
+    t Rauk sah <b>Asche</b>. Rauks Rauch &amp; &lt;Nebel&gt;.
+    s Asche ging. Es blieb nur asche 2
+    t <b>Asche</b> ging. Es blieb nur asche.
+    t …ging. Es blieb nur <b>asche</b>.
+    s Am Ende rief Rauk laut, und Asche kam 1
+    t …rief Rauk laut, und <b>Asche</b> kam.
+Genau: TRUE | 1 Treffer in 1 Szene | TRUE TRUE FALSE
+    s Asche ging. Es blieb nur asche 1
+    t …ging. Es blieb nur <b>asche</b>.
+F3: Rauk sah Asche. Rauks Rauch & Nebel 9 [Asche] gelb 5
+  im Feld TRUE
+F3: Asche ging. Es blieb nur asche 0 [Asche] gelb 10
+  im Feld TRUE
+F3: Asche ging. Es blieb nur asche 25 [asche] gelb 10
+  im Feld TRUE
+F3: Am Ende rief Rauk laut, und Asche kam 28 [Asche] gelb 5
+  im Feld TRUE
+F3: Rauk sah Asche. Rauks Rauch & Nebel 9 [Asche] gelb 5
+  im Feld TRUE
+Zurueck: Am Ende rief Rauk laut, und Asche kam 28 [Asche] gelb 5
+Gewaehlt: TRUE | 4 von 4 in 3 Szenen | TRUE TRUE FALSE
+    s Rauk sah Asche. Rauks Rauch & Nebel 1
+    t Rauk sah <b>Asche</b>. Rauks Rauch &amp; &lt;Nebel&gt;.
+    s Asche ging. Es blieb nur asche 2
+    t <b>Asche</b> ging. Es blieb nur asche.
+    t …ging. Es blieb nur <b>asche</b>.
+    s Am Ende rief Rauk laut, und Asche kam 1
+  > t …rief Rauk laut, und <b>Asche</b> kam.
+Klick: Asche ging. Es blieb nur asche 0 [Asche] gelb 10
+Getippt: TRUE | 5 Treffer in 3 Szenen | TRUE TRUE FALSE
+    s Rauk sah Asche. Rauks Rauch & Nebel 1
+    t Rauk sah <b>Asche</b>. Rauks Rauch &amp; &lt;Nebel&gt;.
+    s Asche ging. Es blieb nur asche 3
+    t Noch mehr <b>Asche</b>. Asche ging. Es blieb nur asche.
+    t Noch mehr Asche. <b>Asche</b> ging. Es blieb nur asche.
+    t …ging. Es blieb nur <b>asche</b>.
+    s Am Ende rief Rauk laut, und Asche kam 1
+    t …rief Rauk laut, und <b>Asche</b> kam.
+Nichts: TRUE | Keine Treffer. | FALSE FALSE FALSE
+Nichts: Asche ging. Es blieb nur asche 17 [] gelb 0
+Leer: TRUE | Durchsucht die Texte aller Szenen. | FALSE FALSE FALSE
+Hin: Asche ging. Es blieb nur asche 10 [Asche] gelb 10
+Ersetzt: Asche ging. Es blieb nur asche 22 [Asche] gelb 10
+Noch mehr Frau Asche. Asche ging. Es blieb nur asche.
+
+Danach: TRUE | 3 von 4 in 3 Szenen | TRUE TRUE FALSE
+    s Rauk sah Asche. Rauks Rauch & Nebel 1
+    t Rauk sah <b>Asche</b>. Rauks Rauch &amp; &lt;Nebel&gt;.
+    s Asche ging. Es blieb nur asche 2
+    t Noch mehr Frau <b>Asche</b>. Asche ging. Es blieb nur asche.
+  > t Noch mehr Frau Asche. <b>Asche</b> ging. Es blieb nur asche.
+    s Am Ende rief Rauk laut, und Asche kam 1
+    t …rief Rauk laut, und <b>Asche</b> kam.
+TRUE 1 Stelle in 1 Szene ersetzt
+Vorher: Rauk sah Asche. Rauks Rauch & Nebel(6)=Rauk sah Asche. Rauks Rauch & <Nebel>. Asche ging. Es blieb nur asche(9)=Noch mehr Asche. Asche ging. Es blieb nur asche. Nichts(1)=Nichts. Am Ende rief Rauk laut, und Asche kam(8)=Am Ende rief Rauk laut, und Asche kam.
+TRUE 4 Stellen in 3 Szenen ersetzt
+Nachher: Rauk sah Asche. Rauks Rauch & Nebel(6)=Rauk sah Oma. Rauks Rauch & <Nebel>. Asche ging. Es blieb nur asche(9)=Noch mehr Oma. Oma ging. Es blieb nur asche. Nichts(1)=Nichts. Am Ende rief Rauk laut, und Asche kam(8)=Am Ende rief Rauk laut, und Oma kam.
+Nachher: TRUE | Keine Treffer. | FALSE FALSE TRUE
+Blatt: Noch mehr Oma. Oma ging. Es blieb nur asche.
+ FALSE
+Gliederung:  6 9 1  8
+Strg+Z: Noch mehr Asche. Asche ging. Es blieb nur asche.
+
+Zurückgenommen, außer in einer Szene, die seither geändert ist
+Zurueck: Rauk sah Asche. Rauks Rauch & Nebel(6)=Rauk sah Asche. Rauks Rauch & <Nebel>. Asche ging. Es blieb nur asche(9)=Noch mehr Asche. Asche ging. Es blieb nur asche. Nichts(1)=Nichts. Am Ende rief Rauk laut, und Asche kam(9)=Am Ende rief Rauk laut, und Oma kam.
+Zurueck: TRUE | 3 Treffer in 2 Szenen | TRUE TRUE FALSE
+    s Rauk sah Asche. Rauks Rauch & Nebel 1
+    t Rauk sah <b>Asche</b>. Rauks Rauch &amp; &lt;Nebel&gt;.
+    s Asche ging. Es blieb nur asche 2
+    t Noch mehr <b>Asche</b>. Asche ging. Es blieb nur asche.
+    t Noch mehr Asche. <b>Asche</b> ging. Es blieb nur asche.
+TRUE TRUE Neu. Am Ende rief  laut, und Oma kam.
+
+Platte: Rauk sah Asche. Rauks Rauch & Nebel(5)=sah Asche. s Rauch & <Nebel>. Asche ging. Es blieb nur asche(9)=Noch mehr Asche. Asche ging. Es blieb nur asche. Nichts(1)=Nichts. Am Ende rief Rauk laut, und Asche kam(8)=Neu. Am Ende rief Rauk laut, und Oma kam.
+Gliederung:  5 9 1  8
+TRUE Neu. Am Ende rief Rauk laut, und Oma kam.
+ | Ersetzen zurückgenommen
+Getippt: 5, verworfen: 3 Nichts
+Davor: TRUE | 3 Treffer in 2 Szenen | TRUE TRUE FALSE
+    s Rauk sah Asche. Rauks Rauch & Nebel 2
+    t <b>Rauk</b> sah Asche. Rauks Rauch &amp; &lt;Nebel&gt;.
+    t Rauk sah Asche. <b>Rauk</b>s Rauch &amp; &lt;Nebel&gt;.
+    s Am Ende rief Rauk laut, und Asche kam 1
+    t Neu. Am Ende rief <b>Rauk</b> laut, und Oma kam.
+Verschoben: TRUE | 3 Treffer in 2 Szenen | TRUE TRUE FALSE
+    s Asche ging. Es blieb nur asche 2
+    t Noch mehr <b>Asche</b>. Asche ging. Es blieb nur asche.
+    t Noch mehr Asche. <b>Asche</b> ging. Es blieb nur asche.
+    s Rauk sah Asche. Rauks Rauch & Nebel 1
+    t Rauk sah <b>Asche</b>. Rauks Rauch &amp; &lt;Nebel&gt;.
+Uebersicht TRUE TRUE FALSE
+F3: Am Ende rief Rauk laut, und Asche kam 18 [Rauk] gelb 4
+Markiert: [Am ] 5
+Im Fokus: FALSE
+Im Fokus: Am Ende rief Rauk laut, und Asche kam 5 [] gelb 0
+Danach: Am Ende rief Rauk laut, und Asche kam 5 [] gelb 4
+Leiste: TRUE [] [Rauk] []
+Esc: [] FALSE
+Esc: Am Ende rief Rauk laut, und Asche kam 5 [] gelb 0
+TRUE 2
+Zu: FALSE 0 0
+Ende.

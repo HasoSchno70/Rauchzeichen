@@ -1,24 +1,50 @@
 ' Rauchzeichen -- suchen und ersetzen
 '
-' Gross und klein gelten gleich. Fundstellen zaehlen Zeichen ab 0.
+' Gross und klein gelten gleich, ausser `genau`; `wort` nimmt nur ganze
+' Woerter. Fundstellen zaehlen Zeichen ab 0.
 
 ' Alle Fundstellen, ohne Ueberlappung
-FUNCTION fundstellen(text AS STRING, suche AS STRING) AS ARRAY OF INTEGER
+FUNCTION fundstellen(text AS STRING, suche AS STRING, genau AS BOOLEAN = FALSE, wort AS BOOLEAN = FALSE) AS ARRAY OF INTEGER
     DIM f AS ARRAY OF INTEGER
     IF suche = "" THEN RETURN f
     DIM t AS STRING = LOWER$(text)
     DIM s AS STRING = LOWER$(suche)
     ' Was beim Kleinschreiben seine Laenge aendert, sucht woertlich
-    IF LEN(t) <> LEN(text) OR LEN(s) <> LEN(suche) THEN
+    IF genau OR LEN(t) <> LEN(text) OR LEN(s) <> LEN(suche) THEN
         t = text
         s = suche
     END IF
     DIM p AS INTEGER = INSTR(t, s)
     WHILE p >= 0
-        ARRAY_PUSH(f, p)
-        p = INSTR(t, s, p + LEN(s))
+        IF wort AND NOT stehtAllein(t, p, p + LEN(s)) THEN
+            p = INSTR(t, s, p + 1)
+        ELSE
+            ARRAY_PUSH(f, p)
+            p = INSTR(t, s, p + LEN(s))
+        END IF
     WEND
     RETURN f
+END FUNCTION
+
+' Weder davor noch dahinter geht das Wort weiter
+FUNCTION stehtAllein(text AS STRING, von AS INTEGER, bis AS INTEGER) AS BOOLEAN
+    IF von > 0 THEN
+        IF REGEX_TEST(MID$(text, von - 1, 2), "^[\p{L}\p{N}]{2}$") THEN RETURN FALSE
+    END IF
+    RETURN NOT REGEX_TEST(MID$(text, bis - 1, 2), "^[\p{L}\p{N}]{2}$")
+END FUNCTION
+
+' Der Text, in dem an jeder Fundstelle `durch` steht statt der `laenge` Zeichen
+FUNCTION ersetzt$(text AS STRING, f AS ARRAY OF INTEGER, laenge AS INTEGER, durch AS STRING) AS STRING
+    DIM teile AS ARRAY OF STRING
+    DIM ab AS INTEGER = 0
+    DIM p AS INTEGER
+    FOR EACH p IN f
+        ARRAY_PUSH(teile, MID$(text, ab, p - ab))
+        ab = p + laenge
+    NEXT
+    ARRAY_PUSH(teile, MID$(text, ab))
+    RETURN JOIN$(teile, durch)
 END FUNCTION
 
 ' Der Fund nach (oder vor) der Stelle, rundherum; -1 ohne Fund

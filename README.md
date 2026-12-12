@@ -9,7 +9,28 @@ einem modernen BASIC; die Oberfläche kommt aus dem Modul `gtk`.
 
 ![Rauchzeichen bei Tag](screenshot.png)
 
-## Stand: Stufe 8 – als Buch ausgeben
+## Stand: Stufe 9 – im ganzen Projekt suchen
+
+![Die Suche im ganzen Projekt](screenshot-suche.png)
+
+**Im ganzen Projekt suchen** (`Strg+Umschalt+F`, *Menü → Bearbeiten* oder der
+Knopf in der Suchleiste). Rechts stehen die Treffer aller Szenen mit etwas
+Text davor und danach; ein Klick springt hin, `F3` und `Umschalt+F3` gehen
+von Treffer zu Treffer, auch in die nächste Szene. Auf Wunsch zählen Groß-
+und Kleinschreibung oder nur ganze Wörter. Beim Schreiben bleibt die Liste
+auf dem Stand des Textes.
+
+**Ersetzen** geht einzeln oder in allen Szenen auf einmal, etwa wenn eine
+Figur einen neuen Namen bekommt. „Alle ersetzen“ fragt vorher, an wie vielen
+Stellen, und lässt sich **zurücknehmen**, bis das Projekt zugeht; eine Szene,
+die seither jemand geändert hat, bleibt dabei, wie sie ist. Lässt sich eine
+Szene nicht schreiben, bleibt das ganze Buch beim Alten.
+
+Durchsucht werden die Texte der Szenen, nicht ihre Titel, Zusammenfassungen
+und Notizen rechts und nicht die Karten: dort ändert man einen Namen von Hand.
+Die Liste zeigt höchstens 300 Treffer, ersetzt werden alle.
+
+Aus Stufe 8 – als Buch ausgeben:
 
 ![Das Ausgeben als Buch](screenshot-ausgabe.png)
 
@@ -168,8 +189,6 @@ Alles ist schlichter Text: es lässt sich mit jedem Editor lesen, sichern und
 in Git verfolgen. Eine Datei, die in `szenen/` liegt und in der Gliederung
 fehlt, erscheint beim Öffnen am Ende der Liste.
 
-Suchen und Ersetzen gelten der offenen Szene, nicht dem ganzen Projekt.
-
 Aus Stufe 2 – die Seite auf dem Schreibtisch:
 
 **Aussehen.** Der Text steht auf einer hellen Seite mit leichtem Schatten,
@@ -257,13 +276,15 @@ dhrt test tests/pruef
 je Szene und das Schreibziel, `stil.dhtest` die Stilprüfung,
 `uebersicht.dhtest` Zeilen, Summen und Filter der Tabelle,
 `rechtschreibung.dhtest` Wörterbücher und eigene Wörter, `ausgabe.dhtest`
-HTML, EPUB, Silbentrennung und den Satz der Seiten – alle neun ohne
+HTML, EPUB, Silbentrennung und den Satz der Seiten, `projektsuche.dhtest`
+Suchen, Ersetzen und Zurücknehmen über alle Szenen – alle zehn ohne
 Oberfläche. `programm.dhtest` prüft das ganze Programm mit GTK:
 `--probe` bedient es selbst (tippen, sichern, formatieren, rückgängig,
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
 dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
-`--probe-uebersicht` mit der Tabelle, `--probe-recht` mit der Rechtschreibung, `--probe-ausgabe` mit dem Ausgeben; `--probe-neustart`
+`--probe-uebersicht` mit der Tabelle, `--probe-recht` mit der Rechtschreibung, `--probe-ausgabe` mit dem Ausgeben, `--probe-suche` mit der Suche im
+ganzen Projekt; `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
 Entwurf in einen anderen Ordner, `RAUCHZEICHEN_RUHE_MS` verkürzt die
 Wartezeit vor dem automatischen Sichern. Die Proben nehmen dem, der gerade
@@ -293,8 +314,9 @@ Zeichen unter der Maus (`GTK_TEXT_POS_AT`), das Menü der rechten Maustaste
 5. ~~Stilprüfung: Wiederholungen, Füllwörter, lange Sätze, Lesbarkeit~~
 6. ~~Das ganze Buch als Tabelle~~
 7. ~~Rechtschreibung mit eigenen Wörtern~~
-8. ~~Als Buch ausgeben: PDF, Normseite, EPUB, HTML~~ (dieser Stand)
-9. Englische Oberfläche
+8. ~~Als Buch ausgeben: PDF, Normseite, EPUB, HTML~~
+9. ~~Suchen und Ersetzen im ganzen Projekt~~ (dieser Stand)
+10. Englische Oberfläche
 
 ## Lizenz
 

@@ -88,6 +88,7 @@ SUB projektListeBauen(wahl AS INTEGER)
     GTK_SET_SELECTED(projektLeiste, wahl)
     uebersichtZeigen()
     ausgabeZeigen()
+    psAktualisieren()
 END SUB
 
 ' Der Kreis neben der Wortzahl
@@ -162,6 +163,7 @@ SUB projektUebernehmen(p AS Projekt, szene AS INTEGER)
     ausAb = NIL
     ausNur = FALSE
     ausErgebnis = ""
+    psVergessen()
     buch = p
     projektOffen = TRUE
     kartenFuerProjekt()
@@ -204,6 +206,7 @@ SUB projektSchliessen()
     ausgabeSichern()
     ausAb = NIL
     ausNur = FALSE
+    psVergessen()
     zielleisteSetzen(FALSE)
     karten = []
     genannt = []

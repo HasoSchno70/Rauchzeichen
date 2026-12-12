@@ -293,6 +293,10 @@ FUNCTION stilCss$() AS STRING
     c = c + ".ausgabefeld .lesbarkeit { padding: 6px 18px 2px 18px; }" + nl
     c = c + ".ausgabefeld .ergebnis { font-style: italic; padding: 10px 18px; margin-top: 6px; }" + nl
     c = c + ".ausgabefeld .bildzeile { padding: 0 10px 0 18px; }" + nl
+    c = c + ".projektsuche > entry { margin: 0 14px 6px 14px; }" + nl
+    c = c + ".projektsuche > .lesbarkeit { padding-bottom: 8px; }" + nl
+    c = c + ".projektsuche row .fundszene { font-family: " + SERIF + "; font-weight: bold; font-size: 10.5pt; }" + nl
+    c = c + ".projektsuche row .fundzeile { font-family: " + SERIF + "; font-size: 10pt; padding: 2px 0 2px 8px; }" + nl
     c = c + ".ausknoepfe { padding: 0 14px 14px 14px; }" + nl
     c = c + ".ausknoepfe button { min-height: 28px; font-weight: bold; }" + nl
     c = c + ".filterleiste .summe { font-size: 9pt; padding-right: 8px; }" + nl

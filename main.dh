@@ -11,6 +11,7 @@
 '   dhrt run main.dh -- --probe-uebersicht  dasselbe fuer die Uebersicht
 '   dhrt run main.dh -- --probe-recht     dasselbe fuer die Rechtschreibung
 '   dhrt run main.dh -- --probe-ausgabe   dasselbe fuer das Ausgeben als Buch
+'   dhrt run main.dh -- --probe-suche     dasselbe fuer die Suche im ganzen Projekt
 '   dhrt run main.dh -- --probe-neustart [datei]   zeigt nur, womit es startet
 '
 ' Stufe 1: oeffnen und speichern, Woerter zaehlen, automatisch sichern,
@@ -24,6 +25,7 @@
 ' Stufe 6: Uebersicht -- das ganze Buch als Tabelle.
 ' Stufe 7: Rechtschreibung -- beim Schreiben, mit eigenen Woertern je Buch.
 ' Stufe 8: als Buch ausgeben -- PDF, Normseiten, EPUB, HTML.
+' Stufe 9: suchen und ersetzen im ganzen Projekt.
 '
 ' RAUCHZEICHEN_DATEN    anderer Ordner fuer Einstellungen und Entwurf (Pruefungen)
 ' RAUCHZEICHEN_HINTEN   1 = das Fenster nimmt dem, der gerade tippt, nicht die Tastatur (wie die Proben)
@@ -38,6 +40,7 @@ IMPORT "kern/markdown.dh"
 IMPORT "kern/format.dh"
 IMPORT "kern/suche.dh"
 IMPORT "kern/projekt.dh"
+IMPORT "kern/projektsuche.dh"
 IMPORT "kern/karten.dh"
 IMPORT "kern/uebersicht.dh"
 IMPORT "kern/ziel.dh"
@@ -52,7 +55,7 @@ IMPORT "kern/ausgeben.dh"
 IMPORT "ansicht/stil.dh"
 
 CONST PROGRAMM = "Rauchzeichen"
-CONST FASSUNG = "0.8"
+CONST FASSUNG = "0.9"
 CONST FILTER = "Texte und Projekte|*.md;*.txt;*.markdown;*.text;*.rauch"
 CONST FILTER_TEXT = "Text und Markdown|*.md;*.txt;*.markdown;*.text"
 CONST TAKT_MS = 250
@@ -69,6 +72,7 @@ DIM probeStil AS BOOLEAN = FALSE
 DIM probeUeber AS BOOLEAN = FALSE
 DIM probeRecht AS BOOLEAN = FALSE
 DIM probeAusgabe AS BOOLEAN = FALSE
+DIM probeSuche AS BOOLEAN = FALSE
 DIM startDatei AS STRING = ""
 DIM ai AS INTEGER
 FOR ai = 0 TO ARGC() - 1
@@ -98,6 +102,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-ausgabe" THEN
         probe = TRUE
         probeAusgabe = TRUE
+    ELSEIF ARG$(ai) = "--probe-suche" THEN
+        probe = TRUE
+        probeSuche = TRUE
     ELSEIF LEFT$(ARG$(ai), 2) <> "--" THEN
         startDatei = ARGPATH$(ai)
     END IF
@@ -120,7 +127,8 @@ DIM umbruch AS BOOLEAN = einstJa("ansicht.umbruch", TRUE)
 DIM spalte AS BOOLEAN = einstJa("ansicht.spalte", TRUE)
 DIM navigator AS BOOLEAN = einstJa("ansicht.navigator", TRUE)
 DIM autoSichern AS BOOLEAN = einstJa("datei.automatisch", TRUE)
-DIM rechts AS STRING = einstText$("ansicht.rechts", "")   ' was rechts steht: "", "karten", "szene", "stil" oder "ausgabe"
+DIM rechts AS STRING = einstText$("ansicht.rechts", "")   ' was rechts steht: "", "karten", "szene", "stil", "ausgabe" oder "suche"
+IF rechts = "ausgabe" OR rechts = "suche" THEN rechts = ""     ' beides geht erst auf Zuruf auf
 DIM fokus AS BOOLEAN = FALSE
 DIM suchOffen AS BOOLEAN = FALSE
 
@@ -225,6 +233,16 @@ DIM ausErgebnis AS STRING = ""      ' was nach dem letzten Ausgeben zu sagen war
 DIM ausMuster AS MAP OF Trennmuster ' je Sprache, sobald gebraucht
 DIM ausTitelVon AS STRING = "-"     ' aus welchem Text der Titel gelesen ist
 DIM ausTitelSelbst AS STRING = ""
+
+' --- Zustand der Suche im Projekt (ansicht/projektsuche.dh) ---------------------
+CONST PS_WARTEN = 180               ' ms nach dem Tippen im Suchfeld
+DIM psFund AS Projektfund = NEW Projektfund()
+DIM psGesucht AS STRING = "-"       ' wonach und worin er gesucht ist
+DIM psOffen AS Eintrag              ' die offene Szene beim letzten Suchen
+DIM psZeilen AS ARRAY OF INTEGER    ' je Zeile der Liste der Treffer
+DIM psKennung AS STRING = ""        ' was die Liste gerade zeigt
+DIM psGeplant AS BOOLEAN = FALSE
+DIM psUmschriften AS ARRAY OF Umschrift ' das letzte Ersetzen, zum Zuruecknehmen
 
 ' --- GTK finden ----------------------------------------------------------
 ' Zuerst, was GTK_INIT selbst findet (neben dem Modul, DHRT_GTK_PATH, Suchweg),
@@ -366,13 +384,14 @@ SUB ansichtAnwenden()
     kartenMarkieren()
     stilAktualisieren()
     rechtAktualisieren()
+    psAnsicht()
     randJetzt = -1
     spalteAnpassen()
     fokusAuszeichnen()
 END SUB
 
-' Rechts ist Platz fuer eines: die Karten, die Szene, der Stil oder das
-' Ausgeben. Karten und Szene gibt es nur in einem Projekt.
+' Rechts ist Platz fuer eines: die Karten, die Szene, der Stil, das Ausgeben
+' oder die Suche im Projekt. Nur Stil und Ausgeben gibt es auch ohne Projekt.
 SUB rechtsSetzen(was AS STRING, an AS BOOLEAN)
     IF an = (rechts = was) THEN RETURN
     IF was <> "stil" AND was <> "ausgabe" AND NOT projektOffen THEN RETURN
@@ -448,6 +467,7 @@ SUB auszeichnen()
     stilAktualisieren()
     rechtAktualisieren()
     IF suchOffen THEN fundeMarkieren()
+    psAktualisieren()
     fokusAuszeichnen()
     verlaufKnoepfe()
 END SUB
@@ -586,6 +606,13 @@ GTK_CONNECT(absatzWahl, "changed", absatzGewaehlt)
 ' --- Suchen und Ersetzen -------------------------------------------------------
 SUB sucheOeffnen(mitErsetzen AS BOOLEAN)
     uebersichtSetzen(FALSE)
+    ' beide Suchen zugleich faerbten dasselbe Blatt
+    IF rechts = "suche" THEN
+        ' die Worte wandern mit, so wie auf dem Weg ins Feld
+        GTK_SET_TEXT(suchFeld, GTK_GET_TEXT$(psFeld))
+        GTK_SET_TEXT(ersetzFeld, GTK_GET_TEXT$(psErsetz))
+        rechtsSetzen("suche", FALSE)
+    END IF
     suchOffen = TRUE
     GTK_SET_PROPERTY(suchHuelle, "reveal-child", TRUE)
     GTK_SET_CHECKED(kSuche, TRUE)
@@ -635,6 +662,10 @@ SUB fundZeigen(i AS INTEGER)
 END SUB
 
 SUB weitersuchen(vorwaerts AS BOOLEAN)
+    IF psSichtbar() THEN
+        psWeiter(vorwaerts)
+        RETURN
+    END IF
     IF NOT suchOffen THEN
         sucheOeffnen(FALSE)
         RETURN
@@ -671,14 +702,7 @@ SUB ersetzenAlle()
     funde = fundstellen(letzterText, such)
     IF LEN(funde) = 0 THEN RETURN
     DIM durch AS STRING = GTK_GET_TEXT$(ersetzFeld)
-    DIM neu AS STRING = ""
-    DIM ab AS INTEGER = 0
-    DIM p AS INTEGER
-    FOR EACH p IN funde
-        neu = neu + MID$(letzterText, ab, p - ab) + durch
-        ab = p + LEN(such)
-    NEXT
-    neu = neu + MID$(letzterText, ab)
+    DIM neu AS STRING = ersetzt$(letzterText, funde, LEN(such), durch)
     DIM pos AS INTEGER = GTK_TEXT_GET_CURSOR(blatt)
     DIM anzahl AS INTEGER = LEN(funde)
     GTK_TEXT_REPLACE(blatt, 0, LEN(letzterText), neu)
@@ -827,7 +851,7 @@ SUB beenden()
     einstSetzenJa("ansicht.navigator", navigator)
     ausgabeSichern()
     ausgabeMerken()
-    einstSetzen("ansicht.rechts", IIF(rechts = "ausgabe", "", rechts))
+    einstSetzen("ansicht.rechts", IIF(rechts = "ausgabe" OR rechts = "suche", "", rechts))
     einstSetzen("ansicht.stil", JOIN$(stilWahl, " "))
     einstSetzenJa("recht.an", rechtAn)
     einstSetzen("recht.woerterbuch", rechtWahl)
@@ -883,7 +907,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
         absatzSetzen(MID$(tag, 7))
         RETURN FALSE
     END IF
-    IF projektBefehl(tag) OR kartenBefehl(tag) OR szenenBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR rechtBefehl(tag) OR ausgabeBefehl(tag) THEN RETURN FALSE
+    IF projektBefehl(tag) OR kartenBefehl(tag) OR szenenBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR rechtBefehl(tag) OR ausgabeBefehl(tag) OR psBefehl(tag) THEN RETURN FALSE
     SELECT CASE tag
         CASE "takt"
             IF textNeu THEN textHolen()
@@ -920,6 +944,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
             verlaufKnoepfe()
             kartenMarkeFolgen()
             rechtMarkeFolgen()
+            psStandZeigen()
             ' Schreibmaschine: im Fokus bleibt die Zeile, in der getippt wird, in der Mitte
             IF fokus AND getipptSeitMarke THEN GTK_TEXT_SCROLL_TO(blatt, GTK_TEXT_GET_CURSOR(blatt), 0.45)
             getipptSeitMarke = FALSE
@@ -987,6 +1012,8 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
                 sucheSchliessen()
             ELSEIF fokus THEN
                 fokusSetzen(FALSE)
+            ELSEIF psSichtbar() THEN
+                rechtsSetzen("suche", FALSE)
             ELSEIF ueberAn THEN
                 uebersichtSetzen(FALSE)
             END IF
@@ -1039,7 +1066,9 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
                 RETURN TRUE              ' Fenster bleibt offen
             END IF
         CASE "probe"
-            IF probeAusgabe THEN
+            IF probeSuche THEN
+                probeSucheSchritt()
+            ELSEIF probeAusgabe THEN
                 probeAusgabeSchritt()
             ELSEIF probeRecht THEN
                 probeRechtSchritt()
@@ -1067,6 +1096,7 @@ IMPORT "ansicht/stilpruefung.dh"
 IMPORT "ansicht/rechtschreibung.dh"
 IMPORT "ansicht/uebersicht.dh"
 IMPORT "ansicht/ausgabe.dh"
+IMPORT "ansicht/projektsuche.dh"
 
 ' --- Start -----------------------------------------------------------------
 IF hinten THEN
@@ -1076,7 +1106,7 @@ END IF
 ' GTK_SHOW zeigt alles auf einmal -- diese draengten dabei ein schmales Fenster
 ' auseinander und die Gliederung auf null
 DIM ruhend AS GTKWIDGET
-FOR EACH ruhend IN [kartenFeld, szenenFeld, stilFeld, ausgabeFeld, ueberFeld, ueberFilter]
+FOR EACH ruhend IN [kartenFeld, szenenFeld, stilFeld, ausgabeFeld, psSuchteil, ueberFeld, ueberFilter]
     GTK_SHOW(ruhend)
     GTK_SET_PROPERTY(ruhend, "visible", FALSE)
     GTK_SET_PROPERTY(ruhend, "no-show-all", TRUE)
@@ -1120,6 +1150,7 @@ IMPORT "probe_stil.dh"
 IMPORT "probe_uebersicht.dh"
 IMPORT "probe_recht.dh"
 IMPORT "probe_ausgabe.dh"
+IMPORT "probe_suche.dh"
 
 GTK_TIMEOUT(TAKT_MS, "takt")
 IF probe THEN GTK_TIMEOUT(TAKT_MS * 2, "probe")

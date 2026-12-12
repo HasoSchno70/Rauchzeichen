@@ -1,0 +1,344 @@
+' Rauchzeichen -- suchen und ersetzen im ganzen Projekt, in der Oberflaeche
+' (Strg+Umschalt+F): rechts die Treffer aller Szenen zum Anklicken, F3 und
+' Umschalt+F3 gehen von einem zum naechsten, auch in die naechste Szene.
+'
+' Solange das Feld offen ist, bleibt die Liste auf dem Stand des Textes: beim
+' Schreiben sucht nur die offene Szene neu, das ganze Buch erst, wenn sich
+' der Suchtext oder die Gliederung aendert.
+
+CONST PS_ZEILEN = 300           ' mehr Treffer zeigt die Liste nicht, ersetzt aber werden alle
+
+FUNCTION psSichtbar() AS BOOLEAN
+    RETURN projektOffen AND rechts = "suche" AND NOT fokus
+END FUNCTION
+
+' --- Suchen und zeigen ---------------------------------------------------------------
+
+' Nach jeder Aenderung am Text, am Suchtext oder an der Gliederung
+SUB psAktualisieren()
+    IF NOT psSichtbar() THEN RETURN
+    DIM such AS STRING = GTK_GET_TEXT$(psFeld)
+    DIM genau AS BOOLEAN = GTK_GET_CHECKED(psGenau)
+    DIM wort AS BOOLEAN = GTK_GET_CHECKED(psWort)
+    DIM kennung AS STRING = JOIN$([such, STR$(genau), STR$(wort), buch.ordner, JOIN$([e.datei FOR e IN buch.liste], LF)], LF)
+    IF kennung <> psGesucht THEN
+        psGesucht = kennung
+        psFund = projektSuchen(buch, offenEintrag, letzterText, such, genau, wort)
+    ELSEIF such <> "" THEN
+        ' die vorige Szene kann verworfen worden sein: dann gilt ihre Datei
+        IF psOffen <> offenEintrag AND stelleVon(psOffen) >= 0 THEN
+            TRY
+                fundErneuern(psFund, psOffen, stelleVon(psOffen), szenenText$(buch, psOffen), such, genau, wort)
+            CATCH e
+                psGesucht = "-"              ' nicht mehr lesbar: beim naechsten Mal ganz neu
+            END TRY
+        END IF
+        fundErneuern(psFund, offenEintrag, stelleVon(offenEintrag), letzterText, such, genau, wort)
+    END IF
+    psOffen = offenEintrag
+    psMarkieren()
+    psListeZeigen()
+    psStandZeigen()
+END SUB
+
+' Die Treffer der offenen Szene auf dem Blatt
+SUB psMarkieren()
+    GTK_TEXT_TAG_REMOVE(blatt, "fund")
+    DIM n AS INTEGER = LEN(GTK_GET_TEXT$(psFeld))
+    DIM s AS Fundszene
+    DIM p AS INTEGER
+    FOR EACH s IN psFund.szenen
+        IF s.eintrag = offenEintrag THEN
+            FOR EACH p IN s.stellen
+                GTK_TEXT_TAG_APPLY(blatt, "fund", p, p + n)
+            NEXT
+        END IF
+    NEXT
+END SUB
+
+' Der Treffer, der auf dem Blatt ausgewaehlt ist; -1 = keiner
+FUNCTION psGewaehlt() AS INTEGER
+    DIM a AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
+    IF GTK_TEXT_GET_SELECTION_END(blatt) - a <> LEN(GTK_GET_TEXT$(psFeld)) THEN RETURN -1
+    DIM i AS INTEGER = trefferNach(psFund, stelleVon(offenEintrag), a, TRUE)
+    IF i < 0 THEN RETURN -1
+    DIM s, n AS INTEGER
+    (s, n) = trefferBei(psFund, i)
+    IF psFund.szenen[s].eintrag <> offenEintrag OR psFund.szenen[s].stellen[n] <> a THEN RETURN -1
+    RETURN i
+END FUNCTION
+
+' Je Szene eine Ueberschrift, darunter ihre Treffer mit etwas Text davor und danach
+SUB psListeZeigen()
+    DIM laenge AS INTEGER = LEN(GTK_GET_TEXT$(psFeld))
+    DIM zeilen AS ARRAY OF INTEGER
+    DIM texte AS ARRAY OF STRING
+    DIM s AS Fundszene
+    DIM p AS INTEGER
+    DIM zahl AS INTEGER = 0
+    FOR EACH s IN psFund.szenen
+        IF zahl >= PS_ZEILEN THEN EXIT FOR
+        ARRAY_PUSH(zeilen, zahl)
+        ARRAY_PUSH(texte, "s" + CHR$(9) + s.eintrag.titel + CHR$(9) + tausender$(LEN(s.stellen)))
+        FOR EACH p IN s.stellen
+            IF zahl >= PS_ZEILEN THEN EXIT FOR
+            DIM vorn, mittig, hinten AS STRING
+            (vorn, mittig, hinten) = fundAuszug(s.text, p, laenge)
+            ARRAY_PUSH(zeilen, zahl)
+            ARRAY_PUSH(texte, "t" + CHR$(9) + xmlText$(vorn) + "<b>" + xmlText$(mittig) + "</b>" + xmlText$(hinten))
+            zahl = zahl + 1
+        NEXT
+    NEXT
+    psZeilen = zeilen
+    DIM mehr AS INTEGER = psFund.anzahl - zahl
+    DIM rest AS STRING = IIF(mehr > 0, "… und " + tausender$(mehr) + " weitere", "")
+    IF LEN(psFund.unlesbar) > 0 THEN rest = TRIM$(rest + LF + "Nicht lesbar: " + JOIN$(psFund.unlesbar, ", "))
+    GTK_SET_TEXT(psRest, rest)
+    GTK_SET_PROPERTY(psRest, "visible", rest <> "")
+    DIM kennung AS STRING = JOIN$(texte, LF)
+    IF kennung = psKennung THEN RETURN
+    psKennung = kennung
+    GTK_LISTBOX_CLEAR(psLeiste)
+    DIM t AS STRING
+    FOR EACH t IN texte
+        DIM teile AS ARRAY OF STRING = SPLIT$(t, CHR$(9))
+        DIM zeile AS GTKWIDGET = GTK_BOX(FALSE, 8)
+        DIM l AS GTKWIDGET = GTK_LABEL(MID$(t, 2))
+        GTK_SET_PROPERTY(l, "xalign", 0.0)
+        IF teile[0] = "s" THEN
+            GTK_SET_TEXT(l, teile[1])
+            GTK_SET_PROPERTY(l, "ellipsize", "end")
+            GTK_ADD_CLASS(l, "fundszene")
+        ELSE
+            GTK_SET_PROPERTY(l, "use-markup", TRUE)
+            GTK_SET_PROPERTY(l, "wrap", TRUE)
+            GTK_SET_PROPERTY(l, "lines", 2)
+            GTK_SET_PROPERTY(l, "ellipsize", "end")
+            GTK_ADD_CLASS(l, "fundzeile")
+        END IF
+        GTK_ADD(zeile, l, expand: TRUE)
+        IF teile[0] = "s" THEN
+            DIM z AS GTKWIDGET = GTK_LABEL(teile[2])
+            GTK_ADD_CLASS(z, "zahl")
+            GTK_ADD(zeile, z)
+        END IF
+        GTK_ADD(psLeiste, zeile)
+        GTK_SHOW(zeile)
+    NEXT
+END SUB
+
+' Zahl der Treffer, gewaehlte Zeile und was die Knoepfe gerade koennen
+SUB psStandZeigen()
+    IF NOT psSichtbar() THEN RETURN
+    DIM i AS INTEGER = psGewaehlt()
+    GTK_SET_TEXT(psSumme, IIF(GTK_GET_TEXT$(psFeld) = "", "Durchsucht die Texte aller Szenen.", projektfundZeile$(psFund, i)))
+    DIM zeile AS INTEGER = -1
+    DIM k AS INTEGER
+    ' die Ueberschrift nennt denselben Treffer wie die Zeile darunter: die letzte gilt
+    IF i >= 0 THEN
+        FOR k = 0 TO LEN(psZeilen) - 1
+            IF psZeilen[k] = i THEN zeile = k
+        NEXT
+    END IF
+    IF GTK_GET_SELECTED(psLeiste) <> zeile THEN GTK_SET_SELECTED(psLeiste, zeile)
+    GTK_SET_PROPERTY(psEines, "sensitive", psFund.anzahl > 0)
+    GTK_SET_PROPERTY(psAlle, "sensitive", psFund.anzahl > 0)
+    GTK_SET_PROPERTY(psZurueck, "visible", LEN(psUmschriften) > 0)
+END SUB
+
+SUB psAnsicht()
+    GTK_SET_PROPERTY(psSuchteil, "visible", psSichtbar())
+    IF psSichtbar() THEN
+        psAktualisieren()
+    ELSE
+        psGesucht = "-"                  ' beim naechsten Mal ganz neu
+        IF NOT suchOffen THEN GTK_TEXT_TAG_REMOVE(blatt, "fund")
+    END IF
+END SUB
+
+' Ein anderes Projekt oder keines: was war, laesst sich nicht mehr zuruecknehmen
+SUB psVergessen()
+    psUmschriften = []
+    psFund = NEW Projektfund()
+    psGesucht = "-"
+    psOffen = NIL
+END SUB
+
+' --- Oeffnen und springen ---------------------------------------------------------------
+
+SUB psOeffnen()
+    IF NOT projektOffen THEN RETURN
+    IF fokus THEN fokusSetzen(FALSE)
+    ' was schon gesucht wird oder ausgewaehlt ist, gilt gleich weiter
+    IF NOT ueberAn THEN textHolen()
+    DIM a AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
+    DIM b AS INTEGER = GTK_TEXT_GET_SELECTION_END(blatt)
+    IF suchOffen THEN
+        GTK_SET_TEXT(psFeld, GTK_GET_TEXT$(suchFeld))
+        GTK_SET_TEXT(psErsetz, GTK_GET_TEXT$(ersetzFeld))
+        sucheSchliessen()
+    ELSEIF NOT ueberAn AND b > a AND b - a < 80 AND INSTR(MID$(letzterText, a, b - a), LF) < 0 THEN
+        GTK_SET_TEXT(psFeld, MID$(letzterText, a, b - a))
+        GTK_TEXT_SET_CURSOR(blatt, a)    ' die erste Eingabetaste meint dieses Wort
+    END IF
+    rechtsSetzen("suche", TRUE)
+    psAktualisieren()
+    GTK_SET_PROPERTY(psFeld, "has-focus", TRUE)
+END SUB
+
+' In welchem der beiden Felder steht die Schreibmarke? NIL = in keinem
+FUNCTION psFeldJetzt() AS GTKWIDGET
+    DIM w AS GTKWIDGET
+    FOR EACH w IN [psFeld, psErsetz]
+        IF GTK_GET_PROPERTY_BOOL(w, "is-focus") THEN RETURN w
+    NEXT
+    RETURN NIL
+END FUNCTION
+
+' Zeigt den Treffer auf dem Blatt; FALSE = seine Szene ging nicht auf
+FUNCTION psSpringen(i AS INTEGER) AS BOOLEAN
+    IF i < 0 OR i >= psFund.anzahl THEN RETURN FALSE
+    DIM s, n AS INTEGER
+    (s, n) = trefferBei(psFund, i)
+    DIM ziel AS Eintrag = psFund.szenen[s].eintrag
+    DIM stelle AS INTEGER = psFund.szenen[s].stellen[n]
+    uebersichtSetzen(FALSE)
+    IF ziel <> offenEintrag THEN
+        DIM feld AS GTKWIDGET = psFeldJetzt()
+        IF NOT szeneOeffnen(ziel) THEN RETURN FALSE
+        ' eine andere Szene holt die Schreibmarke aufs Blatt: wer im Feld war,
+        ' bleibt dort. Erst danach auswaehlen: das Feld nimmt dem Blatt die Auswahl.
+        IF feld <> NIL THEN GTK_SET_PROPERTY(feld, "has-focus", TRUE)
+    END IF
+    GTK_TEXT_SELECT(blatt, stelle, stelle + LEN(GTK_GET_TEXT$(psFeld)))
+    GTK_TEXT_SCROLL_TO(blatt, stelle, 0.35)
+    psStandZeigen()
+    RETURN TRUE
+END FUNCTION
+
+SUB psWeiter(vorwaerts AS BOOLEAN)
+    IF textNeu THEN auszeichnen()
+    psAktualisieren()
+    DIM ab AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
+    IF vorwaerts AND psGewaehlt() >= 0 THEN ab = GTK_TEXT_GET_SELECTION_END(blatt)
+    psSpringen(trefferNach(psFund, stelleVon(offenEintrag), ab, vorwaerts))
+END SUB
+
+' --- Ersetzen ------------------------------------------------------------------------
+
+' Ersetzt den gewaehlten Treffer und geht zum naechsten; ist keiner gewaehlt,
+' erst einmal dorthin
+SUB psErsetzen()
+    IF textNeu THEN auszeichnen()
+    psAktualisieren()
+    IF psGewaehlt() < 0 THEN
+        psWeiter(TRUE)
+        RETURN
+    END IF
+    DIM p AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
+    DIM durch AS STRING = GTK_GET_TEXT$(psErsetz)
+    GTK_TEXT_REPLACE(blatt, p, p + LEN(GTK_GET_TEXT$(psFeld)), durch)
+    GTK_TEXT_SET_CURSOR(blatt, p + LEN(durch))
+    textHolen()
+    auszeichnen()
+    psSpringen(trefferNach(psFund, stelleVon(offenEintrag), p + LEN(durch), TRUE))
+END SUB
+
+' Schreibt die Szenen um; die offene auf dem Blatt, dort ein Schritt fuer Rueckgaengig
+FUNCTION psUmschreiben(liste AS ARRAY OF Umschrift) AS BOOLEAN
+    TRY
+        umschreiben(buch, liste, offenEintrag)
+    CATCH e
+        GTK_MESSAGE$(fenster, "Es ist nichts ersetzt, denn eine Szene ließ sich nicht schreiben:" + LF + e, "error")
+        RETURN FALSE
+    END TRY
+    DIM u AS Umschrift
+    FOR EACH u IN liste
+        IF u.eintrag = offenEintrag THEN
+            DIM pos AS INTEGER = GTK_TEXT_GET_CURSOR(blatt)
+            GTK_TEXT_REPLACE(blatt, 0, LEN(letzterText), u.nachher)
+            GTK_TEXT_SET_CURSOR(blatt, MIN(pos, LEN(u.nachher)))
+            textHolen()
+            IF autoSichern THEN speichernNach(pfad, TRUE)
+        END IF
+    NEXT
+    psGesucht = "-"
+    auszeichnen()
+    projektListeBauen(stelleVon(offenEintrag))
+    zaehlerAktualisieren()
+    RETURN TRUE
+END FUNCTION
+
+FUNCTION psStellen$(stellen AS INTEGER, szenen AS INTEGER) AS STRING
+    RETURN tausender$(stellen) + IIF(stellen = 1, " Stelle", " Stellen") + " in " + tausender$(szenen) + IIF(szenen = 1, " Szene", " Szenen")
+END FUNCTION
+
+FUNCTION psAllesErsetzen() AS BOOLEAN
+    textHolen()
+    psGesucht = "-"                      ' was jetzt auf der Platte steht
+    psAktualisieren()
+    IF psFund.anzahl = 0 THEN RETURN FALSE
+    DIM was AS STRING = psStellen$(psFund.anzahl, LEN(psFund.szenen))
+    DIM liste AS ARRAY OF Umschrift = umschriften(psFund, LEN(GTK_GET_TEXT$(psFeld)), GTK_GET_TEXT$(psErsetz))
+    IF NOT psUmschreiben(liste) THEN RETURN FALSE
+    psUmschriften = liste
+    psStandZeigen()
+    melden(was + " ersetzt")
+    RETURN TRUE
+END FUNCTION
+
+SUB psZuruecknehmen()
+    textHolen()
+    DIM liste AS ARRAY OF Umschrift = umkehrungen(buch, psUmschriften, offenEintrag, letzterText)
+    DIM bleibt AS INTEGER = LEN(psUmschriften) - LEN(liste)
+    IF NOT psUmschreiben(liste) THEN RETURN
+    psUmschriften = []
+    psStandZeigen()
+    melden(IIF(bleibt = 0, "Ersetzen zurückgenommen", IIF(bleibt = 1, "Zurückgenommen, außer in einer Szene, die seither geändert ist", "Zurückgenommen, außer in " + tausender$(bleibt) + " Szenen, die seither geändert sind")))
+END SUB
+
+FUNCTION psBefehl(tag AS STRING) AS BOOLEAN
+    SELECT CASE tag
+        CASE "ps_auf"
+            psOeffnen()
+        CASE "ps_zu"
+            rechtsSetzen("suche", FALSE)
+        CASE "ps_getippt"
+            ' beim Tippen nicht nach jedem Buchstaben das ganze Buch
+            IF NOT psGeplant THEN
+                psGeplant = TRUE
+                GTK_TIMEOUT(PS_WARTEN, "ps_suchen")
+            END IF
+        CASE "ps_suchen"
+            psGeplant = FALSE
+            IF textNeu THEN auszeichnen()
+            psAktualisieren()
+        CASE "ps_weiter"
+            psWeiter(TRUE)
+        CASE "ps_wahl"
+            DIM z AS INTEGER = GTK_GET_SELECTED(psLeiste)
+            IF z >= 0 AND z < LEN(psZeilen) THEN
+                ' eben Getipptes verschiebt die Stellen
+                IF textNeu THEN auszeichnen()
+                IF z < LEN(psZeilen) THEN
+                    IF psSpringen(psZeilen[z]) THEN GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+                END IF
+            END IF
+        CASE "ps_ersetzen"
+            psErsetzen()
+        CASE "ps_alle"
+            IF textNeu THEN auszeichnen()
+            psAktualisieren()
+            IF psFund.anzahl > 0 THEN
+                DIM durch AS STRING = GTK_GET_TEXT$(psErsetz)
+                DIM frage AS STRING = "„" + GTK_GET_TEXT$(psFeld) + "“ an " + psStellen$(psFund.anzahl, LEN(psFund.szenen)) + IIF(durch = "", " löschen?", " durch „" + durch + "“ ersetzen?")
+                IF LEN(psFund.unlesbar) > 0 THEN frage = frage + LF + "Nicht lesbar und darum nicht dabei: " + JOIN$(psFund.unlesbar, ", ")
+                IF GTK_MESSAGE$(fenster, frage, "question") = "yes" THEN psAllesErsetzen()
+            END IF
+        CASE "ps_zurueck"
+            psZuruecknehmen()
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    RETURN TRUE
+END FUNCTION

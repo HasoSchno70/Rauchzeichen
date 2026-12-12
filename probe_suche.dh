@@ -1,0 +1,203 @@
+' Rauchzeichen -- die Probe fuer die Suche im ganzen Projekt (--probe-suche):
+' Feld oeffnen, Treffer aller Szenen, springen, ersetzen und zuruecknehmen.
+' Wie probe.dh ohne Dialoge, mit Protokoll.
+
+SUB psLesen(was AS STRING)
+    DIM i AS INTEGER
+    PRINT was; ": "; GTK_GET_PROPERTY_BOOL(psSuchteil, "visible"); " | "; GTK_GET_TEXT$(psSumme); " | "; GTK_GET_PROPERTY_BOOL(psEines, "sensitive"); " "; GTK_GET_PROPERTY_BOOL(psAlle, "sensitive"); " "; GTK_GET_PROPERTY_BOOL(psZurueck, "visible")
+    FOR i = 0 TO LEN(psZeilen) - 1
+        DIM t AS STRING = REPLACE$(SPLIT$(psKennung, LF)[i], CHR$(9), " ")
+        PRINT IIF(GTK_GET_SELECTED(psLeiste) = i, "  > ", "    "); t
+    NEXT
+    IF GTK_GET_TEXT$(psRest) <> "" THEN PRINT "  "; GTK_GET_TEXT$(psRest)
+END SUB
+
+' Welche Szene offen ist, was darauf ausgewaehlt und wie viel gelb ist
+SUB psBlatt(was AS STRING)
+    DIM gelb AS INTEGER = 0
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(letzterText) - 1
+        IF GTK_TEXT_HAS_TAG(blatt, "fund", i) THEN gelb = gelb + 1
+    NEXT
+    DIM a AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
+    PRINT was; ": "; offenEintrag.titel; " "; a; " ["; MID$(letzterText, a, GTK_TEXT_GET_SELECTION_END(blatt) - a); "] gelb "; gelb
+END SUB
+
+SUB psSuchwort(t AS STRING)
+    GTK_SET_TEXT(psFeld, t)
+    beiSignal("ps_suchen", "timeout")
+END SUB
+
+SUB psHaken(feld AS GTKWIDGET, an AS BOOLEAN)
+    GTK_SET_CHECKED(feld, an)
+    beiSignal("ps_suchen", "timeout")
+END SUB
+
+' Die Dateien der Szenen, wie sie auf der Platte stehen
+SUB psPlatte(was AS STRING)
+    DIM e AS Eintrag
+    PRINT was; ":";
+    FOR EACH e IN buch.liste
+        IF e.art = "szene" THEN PRINT " "; e.titel; "("; e.anzahl; ")="; REPLACE$(TRIM$(szenenText$(buch, e)), LF, "/");
+    NEXT
+    PRINT
+END SUB
+
+' Die Woerter je Eintrag in der Gliederung links
+SUB psZahlen()
+    PRINT "Gliederung: "; JOIN$([GTK_GET_TEXT$(z) FOR z IN zahlFelder], " ")
+END SUB
+
+SUB probeSucheSchritt()
+    schritt = schritt + 1
+    DIM warten AS INTEGER = ruheMs + 4 * TAKT_MS
+    SELECT CASE schritt
+        CASE 1
+            ' ohne Projekt gibt es nichts zu durchsuchen
+            beiSignal("suchen", "activate")
+            beiSignal("ps_auf", "activate")
+            PRINT "Ohne Projekt: ["; rechts; "] "; GTK_GET_PROPERTY_BOOL(kImProjekt, "sensitive"); " Leiste "; suchOffen
+            beiSignal("esc", "activate")
+            GTK_SET_TEXT(blatt, "# Der Rauch" + LF + "## Auf" + LF + "Rauk sah Asche. Rauks Rauch & <Nebel>." + LF + "* * *" + LF + "Asche ging. Es blieb nur asche." + LF + "* * *" + LF + "Nichts." + LF + "## Ab" + LF + "Am Ende rief Rauk laut, und Asche kam." + LF)
+        CASE 2
+            PRINT projektNeu(datenOrdner + "/Buch", TRUE)
+            ' aus der Suchleiste heraus: die Worte kommen mit, die Leiste geht zu
+            beiSignal("suchen", "activate")
+            GTK_SET_TEXT(suchFeld, "rauk")
+            GTK_SET_TEXT(ersetzFeld, "Lina")
+            beiSignal("ps_auf", "activate")
+            PRINT "Leiste "; suchOffen; ", Felder ["; GTK_GET_TEXT$(psFeld); "] ["; GTK_GET_TEXT$(psErsetz); "]"
+            psLesen("Offen")
+            psBlatt("Blatt")
+            psHaken(psWort, TRUE)
+            psLesen("Ganze Woerter")
+            psSuchwort("asche")
+            psHaken(psWort, FALSE)
+            psLesen("asche")
+            psHaken(psGenau, TRUE)
+            psLesen("Genau")
+            psHaken(psGenau, FALSE)
+            ' F3 geht in die naechste Szene und am Ende wieder nach vorn
+            DIM i AS INTEGER
+            FOR i = 1 TO 5
+                beiSignal("weiter", "activate")
+                psBlatt("F3")
+                PRINT "  im Feld "; GTK_GET_PROPERTY_BOOL(psFeld, "is-focus")
+            NEXT
+            beiSignal("zurueck", "activate")
+            psBlatt("Zurueck")
+            psLesen("Gewaehlt")
+            ' ein Klick auf die Zeile
+            GTK_SET_SELECTED(psLeiste, 3)
+            beiSignal("ps_wahl", "row-activated")
+            psBlatt("Klick")
+            ' beim Schreiben bleibt die Liste auf dem Stand des Textes
+            GTK_TEXT_SET_CURSOR(blatt, 0)
+            GTK_TEXT_INSERT(blatt, "Noch mehr Asche. ")
+            textHolen()          ' das Signal "changed" kommt erst nach diesem Schritt
+            auszeichnen()
+            psLesen("Getippt")
+            psSuchwort("gibt es nicht")
+            psLesen("Nichts")
+            psBlatt("Nichts")
+            psSuchwort("")
+            psLesen("Leer")
+        CASE 3
+            psSuchwort("Asche")
+            psHaken(psGenau, TRUE)
+            GTK_SET_TEXT(psErsetz, "Frau Asche")
+            GTK_TEXT_SET_CURSOR(blatt, 0)
+            ' einzeln: erst hin, dann ersetzen und weiter
+            beiSignal("ps_ersetzen", "clicked")
+            psBlatt("Hin")
+            beiSignal("ps_ersetzen", "clicked")
+            psBlatt("Ersetzt")
+            PRINT letzterText
+            psLesen("Danach")
+            ' alle auf einmal, und wieder zurueck
+            psSuchwort("Frau Asche")
+            GTK_SET_TEXT(psErsetz, "Asche")
+            PRINT psAllesErsetzen(); " "; GTK_GET_TEXT$(statusLinks)
+            psSuchwort("Asche")
+            GTK_SET_TEXT(psErsetz, "Oma")
+            psPlatte("Vorher")
+            PRINT psAllesErsetzen(); " "; GTK_GET_TEXT$(statusLinks)
+            psPlatte("Nachher")
+            psLesen("Nachher")
+            PRINT "Blatt: "; letzterText; " "; geaendert
+            psZahlen()
+            beiSignal("rueckgaengig", "activate")
+            PRINT "Strg+Z: "; letzterText
+            beiSignal("wiederholen", "activate")
+            ' eine Szene ist seither anders: sie bleibt
+            szeneOeffnen(buch.liste[nachbarSzene(buch, LEN(buch.liste), FALSE)])
+            GTK_TEXT_INSERT(blatt, "Neu. ")
+            textHolen()
+            beiSignal("ps_zurueck", "clicked")
+            PRINT GTK_GET_TEXT$(statusLinks)
+            psPlatte("Zurueck")
+            psLesen("Zurueck")
+        CASE 4
+            ' ohne automatisches Sichern bleibt die offene Szene ungesichert, die Frage kommt beim Verlassen
+            autoSichern = FALSE
+            psSuchwort("Rauk")
+            GTK_SET_TEXT(psErsetz, "")
+            PRINT psAllesErsetzen(); " "; geaendert; " "; letzterText
+            psPlatte("Platte")
+            psZahlen()
+            beiSignal("ps_zurueck", "clicked")
+            PRINT geaendert; " "; letzterText; " | "; GTK_GET_TEXT$(statusLinks)
+            speichern()
+            ' eine Szene verlassen und das Getippte verwerfen: es gilt wieder ihre Datei
+            GTK_TEXT_INSERT(blatt, "Rauk und Rauk. ")
+            textHolen()
+            auszeichnen()
+            PRINT "Getippt: "; psFund.anzahl;
+            geaendert = FALSE
+            szeneOeffnen(buch.liste[nachbarSzene(buch, stelleVon(offenEintrag), FALSE)])
+            PRINT ", verworfen: "; psFund.anzahl; " "; offenEintrag.titel
+            szeneOeffnen(buch.liste[nachbarSzene(buch, stelleVon(offenEintrag), TRUE)])
+            autoSichern = TRUE
+            ' die Gliederung aendert sich: die Treffer folgen
+            psLesen("Davor")
+            GTK_SET_SELECTED(projektLeiste, nachbarSzene(buch, -1, TRUE))
+            psSuchwort("Asche")
+            eintragVerschieben(FALSE)
+            psLesen("Verschoben")
+            psSuchwort("Rauk")
+            ' aus der Uebersicht heraus kommt der Text wieder nach vorn
+            uebersichtSetzen(TRUE)
+            PRINT "Uebersicht "; ueberAn; " "; GTK_GET_PROPERTY_BOOL(psSuchteil, "visible");
+            beiSignal("weiter", "activate")
+            PRINT " "; ueberAn
+            psBlatt("F3")
+            ' ein markiertes Wort ist gleich das Suchwort
+            GTK_TEXT_SELECT(blatt, 5, 8)
+            beiSignal("ps_auf", "activate")
+            PRINT "Markiert: ["; GTK_GET_TEXT$(psFeld); "] "; GTK_TEXT_GET_CURSOR(blatt)
+            psSuchwort("Rauk")
+            fokusSetzen(TRUE)
+            PRINT "Im Fokus: "; GTK_GET_PROPERTY_BOOL(psSuchteil, "visible")
+            psBlatt("Im Fokus")
+            fokusSetzen(FALSE)
+            psBlatt("Danach")
+            ' die Suchleiste loest das Feld ab
+            beiSignal("suchen", "activate")
+            PRINT "Leiste: "; suchOffen; " ["; rechts; "] ["; GTK_GET_TEXT$(suchFeld); "] ["; GTK_GET_TEXT$(ersetzFeld); "]"
+            beiSignal("ps_auf", "activate")
+            beiSignal("esc", "activate")
+            PRINT "Esc: ["; rechts; "] "; suchOffen
+            psBlatt("Esc")
+            beiSignal("ps_auf", "activate")
+            psSuchwort("Rauk")
+            GTK_SET_TEXT(psErsetz, "Lina")
+            PRINT psAllesErsetzen(); " "; LEN(psUmschriften)
+            projektSchliessen()
+            PRINT "Zu: "; GTK_GET_PROPERTY_BOOL(psSuchteil, "visible"); " "; LEN(psUmschriften); " "; psFund.anzahl
+            pfad = ""
+            textSetzen("Rauk")
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(warten, "probe")
+END SUB

@@ -1,0 +1,195 @@
+' Rauchzeichen -- suchen und ersetzen im ganzen Projekt
+'
+' Durchsucht die Texte der Szenen in der Reihenfolge des Buchs; fuer die
+' offene gilt, was auf dem Blatt steht. Treffer haben eine laufende Nummer
+' ab 0 ueber alle Szenen hinweg.
+'
+' Ersetzen merkt sich je Szene den Text davor und danach: so laesst es sich
+' zuruecknehmen, solange die Szene seither niemand geaendert hat.
+' Ohne Oberflaeche.
+
+CONST AUSZUG_VORN = 24           ' so viele Zeichen zeigt ein Auszug vor dem Treffer
+CONST AUSZUG_HINTEN = 60
+
+' Eine Szene mit Treffern
+CLASS Fundszene
+    DIM eintrag AS Eintrag
+    DIM nr AS INTEGER            ' ihr Platz in der Gliederung
+    DIM text AS STRING
+    DIM stellen AS ARRAY OF INTEGER
+END CLASS
+
+CLASS Projektfund
+    DIM szenen AS ARRAY OF Fundszene
+    DIM anzahl AS INTEGER
+    DIM unlesbar AS ARRAY OF STRING   ' Titel der Szenen, deren Datei sich nicht lesen liess
+END CLASS
+
+' Eine Szene vor und nach dem Ersetzen
+CLASS Umschrift
+    DIM eintrag AS Eintrag
+    DIM vorher AS STRING
+    DIM nachher AS STRING
+    SUB Init(e AS Eintrag, davor AS STRING, danach AS STRING)
+        eintrag = e
+        vorher = davor
+        nachher = danach
+    END SUB
+END CLASS
+
+FUNCTION projektSuchen(p AS Projekt, offen AS Eintrag, offenText AS STRING, such AS STRING, genau AS BOOLEAN, wort AS BOOLEAN) AS Projektfund
+    DIM aus AS Projektfund = NEW Projektfund()
+    IF such = "" THEN RETURN aus
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(p.liste) - 1
+        DIM e AS Eintrag = p.liste[i]
+        IF e.art <> "szene" THEN CONTINUE
+        DIM t AS STRING = offenText
+        IF e <> offen THEN
+            TRY
+                t = szenenText$(p, e)
+            CATCH f
+                ARRAY_PUSH(aus.unlesbar, e.titel)
+                CONTINUE
+            END TRY
+        END IF
+        fundErneuern(aus, e, i, t, such, genau, wort)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Nur eine Szene (Platz `nr` der Gliederung) hat sich geaendert: ihre Treffer neu
+SUB fundErneuern(f AS Projektfund, e AS Eintrag, nr AS INTEGER, text AS STRING, such AS STRING, genau AS BOOLEAN, wort AS BOOLEAN)
+    DIM i AS INTEGER = LEN(f.szenen)
+    WHILE i > 0
+        IF f.szenen[i - 1].nr < nr THEN EXIT WHILE
+        i = i - 1
+    WEND
+    IF i < LEN(f.szenen) THEN
+        IF f.szenen[i].nr = nr THEN
+            f.anzahl = f.anzahl - LEN(f.szenen[i].stellen)
+            ARRAY_REMOVE_AT(f.szenen, i)
+        END IF
+    END IF
+    DIM stellen AS ARRAY OF INTEGER = fundstellen(text, such, genau, wort)
+    IF LEN(stellen) = 0 THEN RETURN
+    DIM s AS Fundszene = NEW Fundszene()
+    s.eintrag = e
+    s.nr = nr
+    s.text = text
+    s.stellen = stellen
+    ARRAY_INSERT(f.szenen, i, s)
+    f.anzahl = f.anzahl + LEN(stellen)
+END SUB
+
+' Die Szene des Treffers und seine Stelle darin: (Nummer in .szenen, Nummer in .stellen)
+FUNCTION trefferBei(f AS Projektfund, treffer AS INTEGER) AS TUPLE
+    DIM rest AS INTEGER = treffer
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(f.szenen) - 1
+        IF rest < LEN(f.szenen[i].stellen) THEN RETURN (i, rest)
+        rest = rest - LEN(f.szenen[i].stellen)
+    NEXT
+    RETURN (-1, -1)
+END FUNCTION
+
+' Der naechste Treffer ab `pos` in der Szene `nr` der Gliederung (oder der
+' vorige davor), am Ende des Buchs wieder von vorn; -1 = es gibt keinen
+FUNCTION trefferNach(f AS Projektfund, nr AS INTEGER, pos AS INTEGER, vorwaerts AS BOOLEAN) AS INTEGER
+    IF f.anzahl = 0 THEN RETURN -1
+    DIM zahl AS INTEGER = 0
+    DIM davor AS INTEGER = -1            ' der letzte Treffer vor der Stelle
+    DIM s AS Fundszene
+    DIM p AS INTEGER
+    FOR EACH s IN f.szenen
+        FOR EACH p IN s.stellen
+            IF s.nr > nr OR (s.nr = nr AND p >= pos) THEN
+                IF vorwaerts THEN RETURN zahl
+                RETURN IIF(davor >= 0, davor, f.anzahl - 1)
+            END IF
+            davor = zahl
+            zahl = zahl + 1
+        NEXT
+    NEXT
+    RETURN IIF(vorwaerts, 0, davor)
+END FUNCTION
+
+' Die Zeile um einen Treffer: (davor, er selbst, danach), auf einer Zeile
+FUNCTION fundAuszug(text AS STRING, stelle AS INTEGER, laenge AS INTEGER) AS TUPLE
+    DIM a AS INTEGER = zeilenAnfang(text, stelle)
+    DIM e AS INTEGER = zeilenEnde(text, stelle + laenge)
+    DIM vorn AS STRING = MID$(text, a, stelle - a)
+    IF LEN(vorn) > AUSZUG_VORN THEN
+        ' am Anfang eines Worts beginnen
+        vorn = RIGHT$(vorn, AUSZUG_VORN)
+        DIM luecke AS INTEGER = INSTR(vorn, " ")
+        IF luecke >= 0 AND luecke < LEN(vorn) - 1 THEN vorn = MID$(vorn, luecke + 1)
+        vorn = "…" + vorn
+    ELSE
+        vorn = REGEX_REPLACE(vorn, "^(#{1,3}|>|-) ", "")
+    END IF
+    DIM hinten AS STRING = MID$(text, stelle + laenge, MIN(AUSZUG_HINTEN, e - stelle - laenge))
+    IF stelle + laenge + LEN(hinten) < e THEN hinten = hinten + "…"
+    RETURN (vorn, MID$(text, stelle, laenge), RTRIM$(hinten))
+END FUNCTION
+
+' "34 Treffer in 5 Szenen", auf einem Treffer "7 von 34 in 5 Szenen"
+FUNCTION projektfundZeile$(f AS Projektfund, aktuell AS INTEGER) AS STRING
+    IF f.anzahl = 0 THEN RETURN "Keine Treffer."
+    DIM wo AS STRING = " in " + tausender$(LEN(f.szenen)) + IIF(LEN(f.szenen) = 1, " Szene", " Szenen")
+    IF aktuell < 0 THEN RETURN tausender$(f.anzahl) + " Treffer" + wo
+    RETURN tausender$(aktuell + 1) + " von " + tausender$(f.anzahl) + wo
+END FUNCTION
+
+' --- Ersetzen --------------------------------------------------------------------
+
+FUNCTION umschriften(f AS Projektfund, laenge AS INTEGER, durch AS STRING) AS ARRAY OF Umschrift
+    DIM aus AS ARRAY OF Umschrift
+    DIM s AS Fundszene
+    FOR EACH s IN f.szenen
+        ARRAY_PUSH(aus, NEW Umschrift(s.eintrag, s.text, ersetzt$(s.text, s.stellen, laenge, durch)))
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Schreibt die Szenen, ausser der offenen: die aendert das Blatt. Geht eine
+' nicht, bekommen die schon geschriebenen ihren alten Text zurueck.
+SUB umschreiben(p AS Projekt, liste AS ARRAY OF Umschrift, offen AS Eintrag)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(liste) - 1
+        IF liste[i].eintrag <> offen THEN
+            TRY
+                sicherSchreiben(szenenPfad$(p, liste[i].eintrag), liste[i].nachher)
+            CATCH e
+                DIM k AS INTEGER
+                FOR k = 0 TO i - 1
+                    IF liste[k].eintrag <> offen THEN sicherSchreiben(szenenPfad$(p, liste[k].eintrag), liste[k].vorher)
+                NEXT
+                THROW "„" + liste[i].eintrag.titel + "“: " + e
+            END TRY
+        END IF
+    NEXT
+    DIM u AS Umschrift
+    FOR EACH u IN liste
+        IF u.eintrag <> offen THEN u.eintrag.anzahl = woerter(u.nachher)
+    NEXT
+END SUB
+
+' Was sich zuruecknehmen laesst: die Szenen, die noch so sind, wie das
+' Ersetzen sie hinterliess -- mit vertauschtem Davor und Danach
+FUNCTION umkehrungen(p AS Projekt, liste AS ARRAY OF Umschrift, offen AS Eintrag, offenText AS STRING) AS ARRAY OF Umschrift
+    DIM aus AS ARRAY OF Umschrift
+    DIM u AS Umschrift
+    FOR EACH u IN liste
+        DIM jetzt AS STRING = offenText
+        IF u.eintrag <> offen THEN
+            TRY
+                jetzt = szenenText$(p, u.eintrag)
+            CATCH e
+                CONTINUE
+            END TRY
+        END IF
+        IF jetzt = u.nachher AND szeneMitDatei(p, u.eintrag.datei) >= 0 THEN ARRAY_PUSH(aus, NEW Umschrift(u.eintrag, u.nachher, u.vorher))
+    NEXT
+    RETURN aus
+END FUNCTION
