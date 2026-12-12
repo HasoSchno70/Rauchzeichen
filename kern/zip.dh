@@ -1,0 +1,100 @@
+' Rauchzeichen -- ein ZIP schreiben, das ein EPUB sein darf
+'
+' Ein EPUB ist ein ZIP, dessen erster Eintrag "mimetype" heisst und NICHT
+' gepackt ist. ZIP_WRITE packt jeden Eintrag, darum baut Rauchzeichen das
+' Archiv hier selbst; gepackt wird mit BUFFER_DEFLATE.
+' Ohne Oberflaeche, braucht nichts.
+
+DIM crcTafel AS ARRAY OF INTEGER
+
+SUB crcTafelBauen()
+    DIM i AS INTEGER
+    DIM k AS INTEGER
+    FOR i = 0 TO 255
+        DIM c AS INTEGER = i
+        FOR k = 1 TO 8
+            IF c MOD 2 = 1 THEN
+                c = (c \ 2) BXOR 3988292384      ' EDB88320
+            ELSE
+                c = c \ 2
+            END IF
+        NEXT
+        ARRAY_PUSH(crcTafel, c)
+    NEXT
+END SUB
+
+' Pruefsumme von Bytes (CRC32 nimmt nur Text, ein Bild ist keiner)
+FUNCTION crcVon(b AS BUFFER) AS INTEGER
+    IF LEN(crcTafel) = 0 THEN crcTafelBauen()
+    DIM c AS INTEGER = 4294967295
+    DIM i AS INTEGER
+    FOR i = 0 TO BUFFER_LEN(b) - 1
+        c = crcTafel[(c BXOR BUFFER_GET(b, i)) BAND 255] BXOR (c \ 256)
+    NEXT
+    RETURN c BXOR 4294967295
+END FUNCTION
+
+CLASS Archiv
+    DIM namen AS ARRAY OF STRING
+    DIM inhalte AS ARRAY OF BUFFER
+    DIM packen AS ARRAY OF BOOLEAN
+    SUB Text(name AS STRING, inhalt AS STRING)
+        Self.Datei(name, BUFFER_FROM_STRING(inhalt), TRUE)
+    END SUB
+    SUB Datei(name AS STRING, inhalt AS BUFFER, gepackt AS BOOLEAN)
+        ARRAY_PUSH(Self.namen, name)
+        ARRAY_PUSH(Self.inhalte, inhalt)
+        ARRAY_PUSH(Self.packen, gepackt)
+    END SUB
+END CLASS
+
+CONST ZIP_DATUM = 33             ' 1.1.1980: ein Archiv sagt nicht, wann es entstand
+CONST ZIP_UTF8 = 2048            ' Namen sind UTF-8
+
+' Der gemeinsame Teil beider Koepfe: ab "version needed"
+SUB zipKopf(b AS BUFFER, ab AS INTEGER, name AS STRING, art AS INTEGER, crc AS INTEGER, klein AS INTEGER, gross AS INTEGER)
+    BUFFER_SET_U16(b, ab, 20)
+    BUFFER_SET_U16(b, ab + 2, IIF(LEN(name) = BUFFER_LEN(BUFFER_FROM_STRING(name)), 0, ZIP_UTF8))
+    BUFFER_SET_U16(b, ab + 4, art)
+    BUFFER_SET_U16(b, ab + 6, 0)
+    BUFFER_SET_U16(b, ab + 8, ZIP_DATUM)
+    BUFFER_SET_U32(b, ab + 10, crc)
+    BUFFER_SET_U32(b, ab + 14, klein)
+    BUFFER_SET_U32(b, ab + 18, gross)
+    BUFFER_SET_U16(b, ab + 22, BUFFER_LEN(BUFFER_FROM_STRING(name)))
+    BUFFER_SET_U16(b, ab + 24, 0)
+END SUB
+
+FUNCTION zipBauen(a AS Archiv) AS BUFFER
+    DIM aus AS BUFFER = BUFFER_NEW(0)
+    DIM verzeichnis AS BUFFER = BUFFER_NEW(0)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(a.namen) - 1
+        DIM inhalt AS BUFFER = a.inhalte[i]
+        DIM name AS BUFFER = BUFFER_FROM_STRING(a.namen[i])
+        DIM crc AS INTEGER = crcVon(inhalt)
+        DIM daten AS BUFFER = inhalt
+        DIM art AS INTEGER = 0
+        IF a.packen[i] THEN
+            daten = BUFFER_DEFLATE(inhalt, "roh")
+            art = 8
+        END IF
+        DIM kopf AS BUFFER = BUFFER_NEW(30)
+        BUFFER_SET_U32(kopf, 0, 67324752)        ' "PK" 3 4
+        zipKopf(kopf, 4, a.namen[i], art, crc, BUFFER_LEN(daten), BUFFER_LEN(inhalt))
+        DIM eintrag AS BUFFER = BUFFER_NEW(46)
+        BUFFER_SET_U32(eintrag, 0, 33639248)     ' "PK" 1 2
+        BUFFER_SET_U16(eintrag, 4, 20)
+        zipKopf(eintrag, 6, a.namen[i], art, crc, BUFFER_LEN(daten), BUFFER_LEN(inhalt))
+        BUFFER_SET_U32(eintrag, 42, BUFFER_LEN(aus))
+        verzeichnis = BUFFER_CONCAT(BUFFER_CONCAT(verzeichnis, eintrag), name)
+        aus = BUFFER_CONCAT(BUFFER_CONCAT(BUFFER_CONCAT(aus, kopf), name), daten)
+    NEXT
+    DIM ende AS BUFFER = BUFFER_NEW(22)
+    BUFFER_SET_U32(ende, 0, 101010256)           ' "PK" 5 6
+    BUFFER_SET_U16(ende, 8, LEN(a.namen))
+    BUFFER_SET_U16(ende, 10, LEN(a.namen))
+    BUFFER_SET_U32(ende, 12, BUFFER_LEN(verzeichnis))
+    BUFFER_SET_U32(ende, 16, BUFFER_LEN(aus))
+    RETURN BUFFER_CONCAT(BUFFER_CONCAT(aus, verzeichnis), ende)
+END FUNCTION

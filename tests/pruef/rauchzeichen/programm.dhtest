@@ -82,6 +82,7 @@ PRINT READALL("daten/geschichte.md")
 PRINT "---"
 DIM e AS STRING = READALL("daten/einstellungen.ini")
 e = REGEX_REPLACE(e, "tag=\d\d\d\d-\d\d-\d\d", "tag=t")
+e = REGEX_REPLACE(e, "papier=a5\s+schrift=\w+", "papier=a5" + CHR$(10) + "schrift=s")
 PRINT REGEX_REPLACE(REGEX_REPLACE(REGEX_REPLACE(e, "navibreite=\d+", "navibreite=n"), "(?m)^breite=\d+", "breite=n"), "hoehe=\d+", "hoehe=n")
 --- erwartet
 # Rauchzeichen
@@ -101,6 +102,15 @@ navigator=ja
 rechts=
 stil=wieder fuell satz absatz
 navibreite=n
+
+[ausgabe]
+art=pdf
+papier=a5
+schrift=s
+punkt=10.5
+blocksatz=ja
+trennen=ja
+titelei=ja
 
 [recht]
 an=ja
@@ -643,4 +653,81 @@ Aus: <> Rauk am Haus. Flumm, Rauks Haus. Hasu Haus am Baum Hasu/ | Wörterbuch g
 An: <Baum,> Rauk am Haus. Flumm, Rauks Haus. Hasu Haus am Baum Hasu/ | Wörterbuch gewechselt
 Ohne Projekt: <Flumm,Rauk,Hasu> Flumm Rauk Hasu | Wörterbuch gewechselt
 Gesichert: [recht] woerterbuch=system:de-DE an=nein  
+Ende.
+
+=== als buch ausgeben
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei daten/einstellungen.ini
+[ansicht]
+navigator=ja
+[ausgabe]
+schrift=serif
+art=docx
+punkt=viel
+--- datei daten/bild.png
+kein echtes Bild
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-ausgabe
+--- erwartet
+Zu: FALSE PDF – gesetztes Buch [] [] Deutsch | Umfang TRUE , Seite TRUE, Bild TRUE, Titelei TRUE
+   | TRUE
+Leer: TRUE PDF – gesetztes Buch [] [] Deutsch | Umfang FALSE , Seite TRUE, Bild FALSE, Titelei TRUE
+  Da ist noch nichts auszugeben. | FALSE
+Text: TRUE PDF – gesetztes Buch [] [] Deutsch | Umfang FALSE , Seite TRUE, Bild FALSE, Titelei TRUE
+  7 Wörter | TRUE
+Vorgabe: Salz
+HTML: TRUE HTML – eine Webseite [] [] Deutsch | Umfang FALSE , Seite FALSE, Bild FALSE, Titelei TRUE
+  7 Wörter | TRUE
+eins TRUE: Salz Salz Elanda Asche Inhalt Eins Zwei Vorn. Eins a Zwei b
+zwei TRUE: Pfeffer Vorn. Eins a Zwei b
+Name: Pfeffer
+TRUE TRUE Gespeichert: drei.html
+TRUE
+PDF: TRUE PDF – gesetztes Buch [Pfeffer] [ Elanda  Asche ] Deutsch | Umfang FALSE , Seite TRUE, Bild FALSE, Titelei TRUE
+  7 Seiten | TRUE
+Danach: TRUE PDF – gesetztes Buch [Pfeffer] [ Elanda  Asche ] Deutsch | Umfang FALSE , Seite TRUE, Bild FALSE, Titelei TRUE
+  7 Wörter | TRUE
+TRUE pdf|a6|serif|9.0|FALSE|TRUE|TRUE|de|-1|FALSE
+Bild: bild.png TRUE
+Vorschau: Pfeffer.epub TRUE mimetype META-INF/container.xml buch/stil.css buch/umschlag.png buch/umschlag.xhtml buch/titel.xhtml buch/text001.xhtml buch/text002.xhtml buch/text003.xhtml buch/verzeichnis.xhtml buch/verzeichnis.ncx buch/inhalt.opf
+Neues Blatt: TRUE EPUB – für Lesegeräte [] [ Elanda  Asche ] Deutsch | Umfang FALSE , Seite FALSE, Bild TRUE, Titelei FALSE
+  2 Wörter | TRUE
+Bild: Keines, Vorgabe: Nur so
+TRUE
+Projekt: TRUE EPUB – für Lesegeräte [Das Buch] [ Elanda  Asche ] Deutsch | Umfang TRUE Das ganze Buch, Seite FALSE, Bild TRUE, Titelei FALSE
+  3 Szenen · 4 Wörter | TRUE
+Im Projekt: [] -1
+alles TRUE: Das Buch Das Buch Elanda Asche Inhalt Auf Ab Auf Eins zwei. * * * Drei. Ab Vier.
+Auf: TRUE HTML – eine Webseite [Das Buch] [ Elanda  Asche ] Deutsch | Umfang TRUE Auf, Seite FALSE, Bild FALSE, Titelei TRUE
+  2 Szenen · 3 Wörter | TRUE
+Name: Das Buch – Auf
+auf TRUE: Das Buch Auf Eins zwei. * * * Drei.
+Fertig: TRUE HTML – eine Webseite [Das Buch] [ Elanda  Asche ] Deutsch | Umfang TRUE Auf, Seite FALSE, Bild FALSE, Titelei TRUE
+  1 Szene · 2 Wörter | TRUE
+fertig TRUE: Das Buch Auf Eins zwei.
+Bereit: TRUE
+eben TRUE: Das Buch Auf Eben getippt. * * * Drei.
+Ohne Kapitel: TRUE HTML – eine Webseite [Das Buch] [ Elanda  Asche ] Deutsch | Umfang TRUE Das ganze Buch, Seite FALSE, Bild FALSE, Titelei TRUE
+  3 Szenen · 4 Wörter | TRUE
+Name: Das Buch
+Autor: []
+Im Buch: Das Buch II / Rauk / en
+Bild: titelbild.png
+Bild: Keines FALSE
+Nichts da: TRUE
+Titel: Das Buch II / Autor: Rauk / Sprache: en / - [ | DAS BUCH II
+Im Fokus: FALSE
+Strg+E: FALSE TRUE
+Notiz: TRUE Außer Überschriften und Notizen steht nichts darin.
+Strg+E: []
+Stil: FALSE TRUE
+Nur fertige: TRUE FALSE FALSE
+Ohne Projekt: TRUE HTML – eine Webseite [] [Rauk] Deutsch | Umfang FALSE Das ganze Buch, Seite FALSE, Bild FALSE, Titelei TRUE
+  3 Wörter | TRUE
+Vorschau weg: 0
 Ende.

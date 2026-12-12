@@ -1,0 +1,340 @@
+' Rauchzeichen -- ein Buch als HTML-Datei und als EPUB
+'
+' Beide setzen dieselben Bloecke (kern/buch.dh) als XHTML. Die HTML-Datei ist
+' eine einzige, das Aussehen steht darin; das EPUB hat je Teil und Kapitel
+' eine Seite und ein Verzeichnis zum Antippen.
+' Ohne Oberflaeche; braucht buch und zip.
+
+IMPORT "xml"
+
+' Worte, die das Programm dazusetzt
+FUNCTION buchWort$(sprache AS STRING, wort AS STRING) AS STRING
+    IF sprache <> "en" THEN RETURN wort
+    SELECT CASE wort
+        CASE "Inhalt"
+            RETURN "Contents"
+        CASE "Umschlag"
+            RETURN "Cover"
+        CASE "Titel"
+            RETURN "Title"
+        CASE "Anfang"
+            RETURN "Beginning"
+        CASE "Seite"
+            RETURN "Page"
+        CASE "Wörter"
+            RETURN "words"
+    END SELECT
+    RETURN wort
+END FUNCTION
+
+' Zeichen, die in XML etwas bedeuten -- und die, die darin verboten sind
+FUNCTION xmlText$(t AS STRING) AS STRING
+    RETURN XML_ESCAPE$(REGEX_REPLACE(t, "[\x00-\x08\x0b\x0c\x0e-\x1f]", ""))
+END FUNCTION
+
+FUNCTION laeufeHtml$(b AS Block) AS STRING
+    DIM aus AS STRING = ""
+    DIM l AS Lauf
+    FOR EACH l IN b.laeufe
+        SELECT CASE l.stil
+            CASE "fett"
+                aus = aus + "<strong>" + xmlText$(l.text) + "</strong>"
+            CASE "kursiv"
+                aus = aus + "<em>" + xmlText$(l.text) + "</em>"
+            CASE "fett-kursiv"
+                aus = aus + "<strong><em>" + xmlText$(l.text) + "</em></strong>"
+            CASE ELSE
+                aus = aus + xmlText$(l.text)
+        END SELECT
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Die Bloecke [von, bis) als XHTML. `stufe` ist die Ebene der Kapitel (h1..h3),
+' Teile stehen eine darueber, Zwischentitel eine darunter. `anker` = die
+' Ueberschriften bekommen Namen (teil1, kapitel1 ...), zaehlend ab dem Anfang.
+FUNCTION bloeckeHtml$(b AS Buchtext, von AS INTEGER, bis AS INTEGER, stufe AS INTEGER, anker AS BOOLEAN) AS STRING
+    DIM zeilen AS ARRAY OF STRING
+    DIM offen AS STRING = ""            ' "blockquote", "ul" oder "ol"
+    DIM frisch AS BOOLEAN = TRUE        ' der erste Absatz nach einer Ueberschrift oder Luecke
+    DIM nr AS INTEGER = 0
+    DIM i AS INTEGER
+    FOR i = 0 TO bis - 1
+        DIM k AS Block = b.bloecke[i]
+        IF k.art = "teil" OR k.art = "kapitel" THEN nr = nr + 1
+        IF i < von THEN CONTINUE
+        DIM huelle AS STRING = ""
+        IF k.art = "zitat" THEN huelle = "blockquote"
+        IF k.art = "punkt" THEN huelle = "ul"
+        IF k.art = "nummer" THEN huelle = "ol"
+        IF huelle <> offen THEN
+            IF offen <> "" THEN ARRAY_PUSH(zeilen, "</" + offen + ">")
+            IF huelle = "ol" AND VAL(k.marke) <> 1 THEN
+                ARRAY_PUSH(zeilen, "<ol start=" + q$(STR$(INT(VAL(k.marke)))) + ">")
+            ELSEIF huelle <> "" THEN
+                ARRAY_PUSH(zeilen, "<" + huelle + ">")
+            END IF
+            offen = huelle
+        END IF
+        DIM innen AS STRING = laeufeHtml$(k)
+        SELECT CASE k.art
+            CASE "teil", "kapitel"
+                DIM h AS STRING = "h" + STR$(IIF(k.art = "teil", stufe - 1, stufe))
+                ARRAY_PUSH(zeilen, "<" + h + " class=" + q$(k.art) + IIF(anker, " id=" + q$("a" + STR$(nr)), "") + ">" + innen + "</" + h + ">")
+                frisch = TRUE
+            CASE "zwischen"
+                ARRAY_PUSH(zeilen, "<h" + STR$(stufe + 1) + " class=" + q$("zwischen") + ">" + innen + "</h" + STR$(stufe + 1) + ">")
+                frisch = TRUE
+            CASE "wechsel"
+                ARRAY_PUSH(zeilen, "<p class=" + q$("wechsel") + ">* * *</p>")
+                frisch = TRUE
+            CASE "punkt", "nummer"
+                ARRAY_PUSH(zeilen, "<li>" + innen + "</li>")
+                frisch = TRUE
+            CASE "zitat"
+                ARRAY_PUSH(zeilen, "<p>" + innen + "</p>")
+                frisch = TRUE
+            CASE ELSE
+                ARRAY_PUSH(zeilen, "<p" + IIF(frisch, " class=" + q$("erster"), "") + ">" + innen + "</p>")
+                frisch = FALSE
+        END SELECT
+    NEXT
+    IF offen <> "" THEN ARRAY_PUSH(zeilen, "</" + offen + ">")
+    RETURN JOIN$(zeilen, LF) + LF
+END FUNCTION
+
+' --- HTML ------------------------------------------------------------------------
+
+FUNCTION htmlStil$() AS STRING
+    DIM c AS ARRAY OF STRING
+    ARRAY_PUSH(c, ":root { color-scheme: light dark; --papier: #fffdf8; --tinte: #2b2824; --leise: #857b6e; --linie: #dcd3c3; --akzent: #b3541e; }")
+    ARRAY_PUSH(c, "@media (prefers-color-scheme: dark) { :root { --papier: #1e1f22; --tinte: #ddd7cd; --leise: #8a847a; --linie: #2a2b2f; --akzent: #f0a050; } }")
+    ARRAY_PUSH(c, "html { background: var(--papier); color: var(--tinte); }")
+    ARRAY_PUSH(c, "body { font-family: Georgia, 'Noto Serif', 'DejaVu Serif', serif; font-size: 1.125rem; line-height: 1.6; max-width: 34em; margin: 0 auto; padding: 4rem 1.5rem 6rem; hyphens: auto; overflow-wrap: break-word; }")
+    ARRAY_PUSH(c, "h1, h2, h3, h4 { line-height: 1.25; hyphens: manual; }")
+    ARRAY_PUSH(c, "header { text-align: center; margin-bottom: 4rem; }")
+    ARRAY_PUSH(c, "header h1 { font-size: 2.2rem; margin: 0 0 .5rem; }")
+    ARRAY_PUSH(c, "header p { color: var(--leise); margin: 0; }")
+    ARRAY_PUSH(c, "nav { border-top: 1px solid var(--linie); border-bottom: 1px solid var(--linie); padding: 1.5rem 0; margin-bottom: 4rem; }")
+    ARRAY_PUSH(c, "nav h2 { font-size: 1rem; color: var(--leise); margin: 0 0 .5rem; }")
+    ARRAY_PUSH(c, "nav ol { list-style: none; margin: 0; padding: 0; }")
+    ARRAY_PUSH(c, "nav ol ol { padding-left: 1.5em; }")
+    ARRAY_PUSH(c, "nav a { color: inherit; text-decoration: none; }")
+    ARRAY_PUSH(c, "nav a:hover { color: var(--akzent); }")
+    ARRAY_PUSH(c, ".teil { text-align: center; color: var(--akzent); font-size: 1.6rem; margin: 6rem 0 3rem; }")
+    ARRAY_PUSH(c, ".kapitel { text-align: center; font-size: 1.4rem; margin: 5rem 0 2rem; }")
+    ARRAY_PUSH(c, ".zwischen { font-size: 1.1rem; margin: 2rem 0 .5rem; }")
+    ARRAY_PUSH(c, "p { margin: 0; text-indent: 1.5em; }")
+    ARRAY_PUSH(c, "p.erster, blockquote p, header p { text-indent: 0; }")
+    ARRAY_PUSH(c, ".wechsel { text-align: center; text-indent: 0; color: var(--leise); margin: 1.5rem 0; }")
+    ARRAY_PUSH(c, "blockquote { font-style: italic; margin: 1.2rem 2em; }")
+    ARRAY_PUSH(c, "ul, ol { margin: 1.2rem 0; }")
+    ARRAY_PUSH(c, "@media print { html { background: none; color: #000; } .kapitel, .teil { break-before: page; } }")
+    RETURN JOIN$(c, LF) + LF
+END FUNCTION
+
+' Die Ueberschriften als verschachtelte Liste. ziel$ je Eintrag: `ziele`.
+FUNCTION verzeichnisHtml$(b AS Buchtext, ziele AS ARRAY OF STRING) AS STRING
+    DIM aus AS STRING = "<ol>" + LF
+    DIM imTeil AS BOOLEAN = FALSE       ' ein Teil ist offen, seine Kapitel kommen hinein
+    DIM innen AS BOOLEAN = FALSE
+    DIM nr AS INTEGER = 0
+    DIM k AS Block
+    FOR EACH k IN b.bloecke
+        IF k.art <> "teil" AND k.art <> "kapitel" THEN CONTINUE
+        DIM zeile AS STRING = "<li><a href=" + q$(ziele[nr]) + ">" + xmlText$(blockText$(k)) + "</a>"
+        nr = nr + 1
+        IF k.art = "teil" THEN
+            IF innen THEN aus = aus + "</ol>"
+            IF imTeil THEN aus = aus + "</li>" + LF
+            aus = aus + zeile
+            imTeil = TRUE
+            innen = FALSE
+        ELSE
+            IF imTeil AND NOT innen THEN
+                aus = aus + LF + "<ol>" + LF
+                innen = TRUE
+            END IF
+            aus = aus + zeile + "</li>" + LF
+        END IF
+    NEXT
+    IF innen THEN aus = aus + "</ol>"
+    IF imTeil THEN aus = aus + "</li>" + LF
+    RETURN aus + "</ol>" + LF
+END FUNCTION
+
+FUNCTION ueberschriftenAnzahl(b AS Buchtext) AS INTEGER
+    DIM n AS INTEGER = 0
+    DIM k AS Block
+    FOR EACH k IN b.bloecke
+        IF k.art = "teil" OR k.art = "kapitel" THEN n = n + 1
+    NEXT
+    RETURN n
+END FUNCTION
+
+FUNCTION buchHtml$(b AS Buchtext, mitTitel AS BOOLEAN) AS STRING
+    DIM s AS STRING = "<!DOCTYPE html>" + LF + "<html lang=" + q$(b.sprache) + ">" + LF + "<head>" + LF
+    s = s + "<meta charset=" + q$("utf-8") + ">" + LF
+    s = s + "<meta name=" + q$("viewport") + " content=" + q$("width=device-width, initial-scale=1") + ">" + LF
+    IF b.autor <> "" THEN s = s + "<meta name=" + q$("author") + " content=" + q$(xmlText$(b.autor)) + ">" + LF
+    s = s + "<title>" + xmlText$(b.titel) + "</title>" + LF + "<style>" + LF + htmlStil$() + "</style>" + LF + "</head>" + LF + "<body>" + LF
+    IF mitTitel THEN
+        s = s + "<header>" + LF + "<h1>" + xmlText$(b.titel) + "</h1>" + LF
+        IF b.autor <> "" THEN s = s + "<p>" + xmlText$(b.autor) + "</p>" + LF
+        s = s + "</header>" + LF
+        DIM n AS INTEGER = ueberschriftenAnzahl(b)
+        IF n > 1 THEN
+            DIM ziele AS ARRAY OF STRING
+            DIM i AS INTEGER
+            FOR i = 1 TO n
+                ARRAY_PUSH(ziele, "#a" + STR$(i))
+            NEXT
+            s = s + "<nav>" + LF + "<h2>" + buchWort$(b.sprache, "Inhalt") + "</h2>" + LF + verzeichnisHtml$(b, ziele) + "</nav>" + LF
+        END IF
+    END IF
+    RETURN s + bloeckeHtml$(b, 0, LEN(b.bloecke), IIF(hatTeile(b), 3, 2), TRUE) + "</body>" + LF + "</html>" + LF
+END FUNCTION
+
+' --- EPUB ------------------------------------------------------------------------
+
+FUNCTION epubStil$() AS STRING
+    ' keine Farben und keine Schrift: die waehlt, wer liest
+    DIM c AS ARRAY OF STRING
+    ARRAY_PUSH(c, "body { margin: 0 5%; }")
+    ARRAY_PUSH(c, "h1, h2, h3 { text-align: center; hyphens: manual; -epub-hyphens: manual; page-break-after: avoid; }")
+    ARRAY_PUSH(c, "h1.teil { margin-top: 30%; }")
+    ARRAY_PUSH(c, "h1.kapitel, h2.kapitel { margin: 3em 0 2em; font-size: 1.4em; }")
+    ARRAY_PUSH(c, "h2.zwischen, h3.zwischen { text-align: left; font-size: 1.1em; margin: 1.5em 0 .5em; }")
+    ARRAY_PUSH(c, "p { margin: 0; text-indent: 1.5em; text-align: justify; }")
+    ARRAY_PUSH(c, "p.erster, blockquote p { text-indent: 0; }")
+    ARRAY_PUSH(c, "p.wechsel { text-align: center; text-indent: 0; margin: 1.2em 0; }")
+    ARRAY_PUSH(c, "blockquote { font-style: italic; margin: 1em 2em; }")
+    ARRAY_PUSH(c, ".titelei { text-align: center; margin-top: 30%; }")
+    ARRAY_PUSH(c, ".titelei p { text-align: center; text-indent: 0; }")
+    ARRAY_PUSH(c, ".umschlag { text-align: center; margin: 0; padding: 0; }")
+    ARRAY_PUSH(c, ".umschlag img { max-width: 100%; max-height: 100%; }")
+    ARRAY_PUSH(c, "nav ol { list-style: none; padding-left: 1em; }")
+    ARRAY_PUSH(c, "nav a { text-decoration: none; color: inherit; }")
+    RETURN JOIN$(c, LF) + LF
+END FUNCTION
+
+FUNCTION seiteXhtml$(sprache AS STRING, titel AS STRING, inhalt AS STRING, art AS STRING) AS STRING
+    DIM s AS STRING = "<?xml version=" + q$("1.0") + " encoding=" + q$("utf-8") + "?>" + LF + "<!DOCTYPE html>" + LF
+    s = s + "<html xmlns=" + q$("http://www.w3.org/1999/xhtml") + " xmlns:epub=" + q$("http://www.idpf.org/2007/ops") + " lang=" + q$(sprache) + " xml:lang=" + q$(sprache) + ">" + LF
+    s = s + "<head><title>" + xmlText$(titel) + "</title><link rel=" + q$("stylesheet") + " type=" + q$("text/css") + " href=" + q$("stil.css") + "/></head>" + LF
+    RETURN s + "<body" + art + ">" + LF + inhalt + "</body>" + LF + "</html>" + LF
+END FUNCTION
+
+' Dasselbe Buch behaelt seine Nummer: ein Lesegeraet erkennt die neue Fassung
+FUNCTION buchNummer$(b AS Buchtext) AS STRING
+    DIM h AS STRING = SHA256$("rauchzeichen" + LF + b.titel + LF + b.autor)
+    RETURN "urn:uuid:" + LEFT$(h, 8) + "-" + MID$(h, 8, 4) + "-5" + MID$(h, 13, 3) + "-a" + MID$(h, 17, 3) + "-" + MID$(h, 20, 12)
+END FUNCTION
+
+FUNCTION bildArt$(pfad AS STRING) AS STRING
+    DIM e AS STRING = LOWER$(pfad)
+    IF RIGHT$(e, 4) = ".png" THEN RETURN "image/png"
+    IF RIGHT$(e, 4) = ".jpg" OR RIGHT$(e, 5) = ".jpeg" THEN RETURN "image/jpeg"
+    RETURN ""
+END FUNCTION
+
+' umschlag = eine .jpg- oder .png-Datei, "" = keiner. zeit = wann die Fassung
+' entstand, "2026-12-12T10:00:00Z" (das Format verlangt es).
+FUNCTION buchEpub(b AS Buchtext, umschlag AS STRING, zeit AS STRING) AS BUFFER
+    DIM a AS Archiv = NEW Archiv()
+    DIM dateien AS STRING = ""          ' fuer die Liste in inhalt.opf
+    DIM folge AS STRING = ""
+    DIM sp AS STRING = b.sprache
+    a.Datei("mimetype", BUFFER_FROM_STRING("application/epub+zip"), FALSE)
+    a.Text("META-INF/container.xml", "<?xml version=" + q$("1.0") + " encoding=" + q$("utf-8") + "?>" + LF + "<container version=" + q$("1.0") + " xmlns=" + q$("urn:oasis:names:tc:opendocument:xmlns:container") + "><rootfiles><rootfile full-path=" + q$("buch/inhalt.opf") + " media-type=" + q$("application/oebps-package+xml") + "/></rootfiles></container>" + LF)
+    a.Text("buch/stil.css", epubStil$())
+
+    IF umschlag <> "" THEN
+        DIM bild AS STRING = "umschlag" + IIF(bildArt$(umschlag) = "image/png", ".png", ".jpg")
+        a.Datei("buch/" + bild, FILE_READ_BYTES(umschlag), FALSE)
+        dateien = dateien + eintragOpf$("umschlagbild", bild, bildArt$(umschlag), "cover-image")
+        a.Text("buch/umschlag.xhtml", seiteXhtml$(sp, buchWort$(sp, "Umschlag"), "<div class=" + q$("umschlag") + "><img src=" + q$(bild) + " alt=" + q$(xmlText$(b.titel)) + "/></div>" + LF, " epub:type=" + q$("cover")))
+        dateien = dateien + eintragOpf$("umschlag", "umschlag.xhtml", "application/xhtml+xml", "")
+        folge = folge + "<itemref idref=" + q$("umschlag") + "/>" + LF
+    END IF
+
+    DIM titelei AS STRING = "<div class=" + q$("titelei") + ">" + LF + "<h1>" + xmlText$(b.titel) + "</h1>" + LF
+    IF b.autor <> "" THEN titelei = titelei + "<p>" + xmlText$(b.autor) + "</p>" + LF
+    a.Text("buch/titel.xhtml", seiteXhtml$(sp, b.titel, titelei + "</div>" + LF, " epub:type=" + q$("titlepage")))
+    dateien = dateien + eintragOpf$("titel", "titel.xhtml", "application/xhtml+xml", "")
+    folge = folge + "<itemref idref=" + q$("titel") + "/>" + LF + "<itemref idref=" + q$("verzeichnis") + "/>" + LF
+
+    ' je Ueberschrift eine Seite; was davor steht, bekommt eine eigene
+    DIM ziele AS ARRAY OF STRING
+    DIM von AS INTEGER = 0
+    DIM nr AS INTEGER = 0
+    DIM stufe AS INTEGER = IIF(hatTeile(b), 2, 1)
+    WHILE von < LEN(b.bloecke)
+        DIM bis AS INTEGER = von + 1
+        WHILE bis < LEN(b.bloecke)
+            IF b.bloecke[bis].art = "teil" OR b.bloecke[bis].art = "kapitel" THEN EXIT WHILE
+            bis = bis + 1
+        WEND
+        nr = nr + 1
+        DIM name AS STRING = "text" + RIGHT$("00" + STR$(nr), MAX(3, LEN(STR$(nr))))
+        DIM kopfArt AS STRING = b.bloecke[von].art
+        DIM titel AS STRING = b.titel
+        IF kopfArt = "teil" OR kopfArt = "kapitel" THEN
+            titel = blockText$(b.bloecke[von])
+            ARRAY_PUSH(ziele, name + ".xhtml")
+        END IF
+        a.Text("buch/" + name + ".xhtml", seiteXhtml$(sp, titel, bloeckeHtml$(b, von, bis, stufe, FALSE), ""))
+        dateien = dateien + eintragOpf$(name, name + ".xhtml", "application/xhtml+xml", "")
+        folge = folge + "<itemref idref=" + q$(name) + "/>" + LF
+        von = bis
+    WEND
+
+    ' ein Verzeichnis muss wenigstens einen Eintrag haben
+    DIM liste AS STRING = "<ol>" + LF + "<li><a href=" + q$("text001.xhtml") + ">" + xmlText$(b.titel) + "</a></li>" + LF + "</ol>" + LF
+    IF LEN(ziele) > 0 THEN liste = verzeichnisHtml$(b, ziele)
+    DIM inhalt AS STRING = buchWort$(sp, "Inhalt")
+    a.Text("buch/verzeichnis.xhtml", seiteXhtml$(sp, inhalt, "<nav epub:type=" + q$("toc") + ">" + LF + "<h1>" + inhalt + "</h1>" + LF + liste + "</nav>" + LF, ""))
+    dateien = dateien + eintragOpf$("verzeichnis", "verzeichnis.xhtml", "application/xhtml+xml", "nav")
+    dateien = dateien + eintragOpf$("ncx", "verzeichnis.ncx", "application/x-dtbncx+xml", "")
+    dateien = dateien + eintragOpf$("stil", "stil.css", "text/css", "")
+    a.Text("buch/verzeichnis.ncx", buchNcx$(b, ziele))
+
+    DIM o AS STRING = "<?xml version=" + q$("1.0") + " encoding=" + q$("utf-8") + "?>" + LF
+    o = o + "<package xmlns=" + q$("http://www.idpf.org/2007/opf") + " version=" + q$("3.0") + " unique-identifier=" + q$("nummer") + " xml:lang=" + q$(sp) + ">" + LF
+    o = o + "<metadata xmlns:dc=" + q$("http://purl.org/dc/elements/1.1/") + ">" + LF
+    o = o + "<dc:identifier id=" + q$("nummer") + ">" + buchNummer$(b) + "</dc:identifier>" + LF
+    o = o + "<dc:title>" + xmlText$(b.titel) + "</dc:title>" + LF + "<dc:language>" + sp + "</dc:language>" + LF
+    IF b.autor <> "" THEN o = o + "<dc:creator>" + xmlText$(b.autor) + "</dc:creator>" + LF
+    o = o + "<meta property=" + q$("dcterms:modified") + ">" + zeit + "</meta>" + LF
+    IF umschlag <> "" THEN o = o + "<meta name=" + q$("cover") + " content=" + q$("umschlagbild") + "/>" + LF
+    o = o + "</metadata>" + LF + "<manifest>" + LF + dateien + "</manifest>" + LF
+    o = o + "<spine toc=" + q$("ncx") + ">" + LF + folge + "</spine>" + LF + "</package>" + LF
+    a.Text("buch/inhalt.opf", o)
+    RETURN zipBauen(a)
+END FUNCTION
+
+FUNCTION eintragOpf$(id AS STRING, datei AS STRING, art AS STRING, eigenschaft AS STRING) AS STRING
+    RETURN "<item id=" + q$(id) + " href=" + q$(datei) + " media-type=" + q$(art) + IIF(eigenschaft = "", "", " properties=" + q$(eigenschaft)) + "/>" + LF
+END FUNCTION
+
+' Das Verzeichnis in der Form fuer aeltere Lesegeraete (EPUB 2), flach
+FUNCTION buchNcx$(b AS Buchtext, ziele AS ARRAY OF STRING) AS STRING
+    DIM s AS STRING = "<?xml version=" + q$("1.0") + " encoding=" + q$("utf-8") + "?>" + LF
+    s = s + "<ncx xmlns=" + q$("http://www.daisy.org/z3986/2005/ncx/") + " version=" + q$("2005-1") + ">" + LF
+    s = s + "<head><meta name=" + q$("dtb:uid") + " content=" + q$(buchNummer$(b)) + "/></head>" + LF
+    s = s + "<docTitle><text>" + xmlText$(b.titel) + "</text></docTitle>" + LF + "<navMap>" + LF
+    DIM nr AS INTEGER = 0
+    DIM k AS Block
+    FOR EACH k IN b.bloecke
+        IF k.art = "teil" OR k.art = "kapitel" THEN
+            s = s + navPunkt$(nr + 1, blockText$(k), ziele[nr])
+            nr = nr + 1
+        END IF
+    NEXT
+    IF nr = 0 THEN s = s + navPunkt$(1, b.titel, "text001.xhtml")
+    RETURN s + "</navMap>" + LF + "</ncx>" + LF
+END FUNCTION
+
+FUNCTION navPunkt$(nr AS INTEGER, titel AS STRING, ziel AS STRING) AS STRING
+    RETURN "<navPoint id=" + q$("n" + STR$(nr)) + " playOrder=" + q$(STR$(nr)) + "><navLabel><text>" + xmlText$(titel) + "</text></navLabel><content src=" + q$(ziel) + "/></navPoint>" + LF
+END FUNCTION

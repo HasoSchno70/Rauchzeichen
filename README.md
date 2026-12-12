@@ -9,7 +9,32 @@ einem modernen BASIC; die Oberfläche kommt aus dem Modul `gtk`.
 
 ![Rauchzeichen bei Tag](screenshot.png)
 
-## Stand: Stufe 7 – Rechtschreibung
+## Stand: Stufe 8 – als Buch ausgeben
+
+![Das Ausgeben als Buch](screenshot-ausgabe.png)
+
+**Als Buch ausgeben** (`Strg+E` oder *Menü → Als Buch ausgeben*, in jedem
+Text). Rechts stehen Format, Titel, Autor und Umfang; **Vorschau** öffnet das
+Ergebnis im Programm, das der Rechner dafür vorsieht, **Speichern** legt es ab.
+
+- **PDF, gesetzt wie ein Buch:** Titelseite, Inhalt mit Seitenzahlen, jedes
+  Kapitel auf einer neuen Seite, Blocksatz mit Silbentrennung, und kein Absatz
+  lässt eine einzelne Zeile zurück. A4, A5 oder A6, dazu Schrift und Größe.
+- **PDF als Normseite** für Verlage: 30 Zeilen zu höchstens 60 Zeichen in
+  Schreibmaschinenschrift.
+- **EPUB** für Lesegeräte, mit Titelbild (JPG oder PNG), Autor und einem
+  Inhalt zum Antippen.
+- **HTML** als eine einzige Datei.
+- **Umfang:** in einem Projekt das ganze Buch, ein Teil, ein Kapitel oder nur
+  die Szenen mit dem Stand „Fertig“.
+
+Notizen, Karten und Zusammenfassungen kommen nie hinein. Die Trennmuster
+bringt Rauchzeichen nicht mit, es nimmt die von LibreOffice oder vom System
+(unter Debian und Ubuntu das Paket `hyphen-de`); ohne sie bleiben die Wörter
+ganz. Auch die Buchschriften sind die des Rechners, eine ist immer dabei.
+Andere Buchformate als A4, A5 und A6 gibt es noch nicht.
+
+Aus Stufe 7 – Rechtschreibung:
 
 ![Die Rechtschreibung](screenshot-recht.png)
 
@@ -130,10 +155,12 @@ Projekt geht beim nächsten Start mit derselben Szene wieder auf.
 
 ```
 Das Rauchzeichen/
-  projekt.rauch       die Gliederung samt Stand, Zusammenfassung und Notiz
+  projekt.rauch       Titel, Autor und Sprache, dann die Gliederung samt
+                      Stand, Zusammenfassung und Notiz
   szenen/*.md         je Szene eine Datei
   karten/*.md         je Figur, Ort und Ding eine Datei
-  papierkorb/*.md     was entfernt wurde
+  titelbild.jpg       das Titelbild für das EPUB (oder .png)
+  papierkorb/*        was entfernt wurde
   woerterbuch.txt     eigene Wörter dieses Buchs
 ```
 
@@ -229,13 +256,14 @@ dhrt test tests/pruef
 `karten.dhtest` die Karten und ihre Namen im Text, `szene.dhtest` die Angaben
 je Szene und das Schreibziel, `stil.dhtest` die Stilprüfung,
 `uebersicht.dhtest` Zeilen, Summen und Filter der Tabelle,
-`rechtschreibung.dhtest` Wörterbücher und eigene Wörter – alle acht ohne
+`rechtschreibung.dhtest` Wörterbücher und eigene Wörter, `ausgabe.dhtest`
+HTML, EPUB, Silbentrennung und den Satz der Seiten – alle neun ohne
 Oberfläche. `programm.dhtest` prüft das ganze Programm mit GTK:
 `--probe` bedient es selbst (tippen, sichern, formatieren, rückgängig,
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
 dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
-`--probe-uebersicht` mit der Tabelle, `--probe-recht` mit der Rechtschreibung; `--probe-neustart`
+`--probe-uebersicht` mit der Tabelle, `--probe-recht` mit der Rechtschreibung, `--probe-ausgabe` mit dem Ausgeben; `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
 Entwurf in einen anderen Ordner, `RAUCHZEICHEN_RUHE_MS` verkürzt die
 Wartezeit vor dem automatischen Sichern. Die Proben nehmen dem, der gerade
@@ -264,8 +292,8 @@ Zeichen unter der Maus (`GTK_TEXT_POS_AT`), das Menü der rechten Maustaste
    Szene; Schreibziel~~
 5. ~~Stilprüfung: Wiederholungen, Füllwörter, lange Sätze, Lesbarkeit~~
 6. ~~Das ganze Buch als Tabelle~~
-7. ~~Rechtschreibung mit eigenen Wörtern~~ (dieser Stand)
-8. Export: PDF, EPUB, HTML
+7. ~~Rechtschreibung mit eigenen Wörtern~~
+8. ~~Als Buch ausgeben: PDF, Normseite, EPUB, HTML~~ (dieser Stand)
 9. Englische Oberfläche
 
 ## Lizenz

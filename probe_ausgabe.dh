@@ -1,0 +1,152 @@
+' Rauchzeichen -- die Probe fuer das Ausgeben als Buch (--probe-ausgabe): das
+' Feld rechts, ein einzelner Text, ein Projekt, Umfang, Titelbild, Vorschau.
+' Wie probe.dh ohne Dialoge, mit Protokoll. Eine Vorschau oeffnet die
+' Pruefung nicht (DHRT_NO_INPUT): sie sieht nur, ob die Datei da ist.
+
+' Was im Feld steht und was davon zu sehen ist
+SUB ausLesen(was AS STRING)
+    PRINT was; ": "; GTK_GET_PROPERTY_BOOL(ausgabeFeld, "visible"); " "; GTK_GET_TEXT$(ausArt); " ["; GTK_GET_TEXT$(ausTitelFeld); "] ["; GTK_GET_TEXT$(ausAutorFeld); "] "; GTK_GET_TEXT$(ausSprache);
+    PRINT " | Umfang "; GTK_GET_PROPERTY_BOOL(ausUmfangTeil, "visible"); " "; TRIM$(GTK_GET_TEXT$(ausUmfang)); ", Seite "; GTK_GET_PROPERTY_BOOL(ausSeitenTeil, "visible"); ", Bild "; GTK_GET_PROPERTY_BOOL(ausBildTeil, "visible"); ", Titelei "; GTK_GET_PROPERTY_BOOL(ausTitelei, "visible")
+    PRINT "  "; GTK_GET_TEXT$(ausSumme); " | "; GTK_GET_PROPERTY_BOOL(ausSpeichern, "sensitive")
+END SUB
+
+SUB ausWaehlen(feld AS GTKWIDGET, nr AS INTEGER)
+    GTK_SET_SELECTED(feld, nr)
+    beiSignal("ausgabe_wahl", "changed")
+END SUB
+
+SUB ausTippen(feld AS GTKWIDGET, t AS STRING)
+    GTK_SET_TEXT(feld, t)
+    beiSignal("ausgabe_getippt", "changed")
+END SUB
+
+SUB ausHaken(feld AS GTKWIDGET, an AS BOOLEAN)
+    GTK_SET_CHECKED(feld, an)
+    beiSignal("ausgabe_wahl", "toggled")
+END SUB
+
+' Gibt als HTML aus und zeigt, was darin steht, ohne die Auszeichnung
+SUB ausHtml(name AS STRING)
+    PRINT name; " "; ausgabeSpeichernNach(datenOrdner + "/" + name); ": ";
+    DIM t AS STRING = READALL(datenOrdner + "/" + name + ".html")
+    t = REGEX_REPLACE(t, "(?s)<style>.*?</style>", "")
+    PRINT TRIM$(REGEX_REPLACE(REGEX_REPLACE(t, "<[^>]*>", " "), "\s+", " "))
+END SUB
+
+SUB probeAusgabeSchritt()
+    schritt = schritt + 1
+    DIM warten AS INTEGER = ruheMs + 4 * TAKT_MS
+    SELECT CASE schritt
+        CASE 1
+            ausLesen("Zu")
+            beiSignal("ausgabe_auf", "activate")
+            ausLesen("Leer")
+            GTK_SET_TEXT(blatt, "# Salz" + LF + "Vorn. <!-- weg -->" + LF + "## Eins" + LF + "a" + LF + "## Zwei" + LF + "b")
+        CASE 2
+            ausLesen("Text")
+            PRINT "Vorgabe: "; GTK_GET_PROPERTY$(ausTitelFeld, "placeholder-text")
+            ausWaehlen(ausArt, 3)
+            ausLesen("HTML")
+            ausTippen(ausAutorFeld, " Elanda  Asche ")
+            ausHtml("eins")
+            ausTippen(ausTitelFeld, "Pfeffer")
+            ausHaken(ausTitelei, FALSE)
+            ausHtml("zwei")
+            ausHaken(ausTitelei, TRUE)
+            PRINT "Name: "; ausgabeTitel$()
+            ' der Name mit Endung wird nicht verdoppelt
+            PRINT ausgabeSpeichernNach(datenOrdner + "/drei.html"); " "; FILE_EXISTS(datenOrdner + "/drei.html"); " "; GTK_GET_TEXT$(statusLinks)
+            ausWaehlen(ausArt, 0)
+            ausWaehlen(ausPapier, 2)
+            GTK_SET_VALUE(ausPunkt, 9.0)
+            beiSignal("ausgabe_wahl", "value-changed")
+            PRINT ausgabeSpeichernNach(datenOrdner + "/vier")
+            ausLesen("PDF")
+            ' eine Aenderung macht das Ergebnis ungueltig
+            ausHaken(ausBlocksatz, FALSE)
+            ausLesen("Danach")
+            PRINT wahlKennung$() = JOIN$(["pdf", "a6", ausJetzt.schrift, "9.0", "FALSE", "TRUE", "TRUE", "de", "-1", "FALSE"], "|"); " "; wahlKennung$()
+            bildWaehlen(datenOrdner + "/bild.png")
+            ausWaehlen(ausArt, 2)
+            PRINT "Bild: "; GTK_GET_TEXT$(ausBildName); " "; GTK_GET_PROPERTY_BOOL(ausBildWeg, "sensitive")
+            DIM v AS STRING = vorschauSchreiben$()
+            PRINT "Vorschau: "; BASENAME(v); " "; FILE_EXISTS(v); " "; JOIN$(ZIP_LIST(v), " ")
+            ' ein neues Blatt weiss vom Titel und Bild des vorigen nichts
+            pfad = ""
+            textSetzen("Nur so.")
+            ausLesen("Neues Blatt")
+            PRINT "Bild: "; GTK_GET_TEXT$(ausBildName); ", Vorgabe: "; GTK_GET_PROPERTY$(ausTitelFeld, "placeholder-text")
+            GTK_SET_TEXT(blatt, "# Das Buch" + LF + "## Auf" + LF + "Eins zwei." + LF + "* * *" + LF + "Drei." + LF + "## Ab" + LF + "Vier.")
+            textHolen()
+        CASE 3
+            PRINT projektNeu(datenOrdner + "/Buch", TRUE)
+            ausLesen("Projekt")
+            ' der Autor ist nur angeboten, im Projekt steht er noch nicht
+            PRINT "Im Projekt: ["; buch.autor; "] "; INSTR(READALL(projektDatei$(buch)), "Autor:")
+            ausWaehlen(ausArt, 3)
+            ausHtml("alles")
+            ausWaehlen(ausUmfang, 1)
+            ausLesen("Auf")
+            PRINT "Name: "; ausgabeTitel$()
+            ausHaken(ausTitelei, FALSE)
+            ausHtml("auf")
+            standSetzen("fertig")
+            ausHaken(ausFertig, TRUE)
+            ausLesen("Fertig")
+            ausHtml("fertig")
+            ' die Szene ist getippt, aber noch nicht gesichert: sie kommt mit
+            ausHaken(ausFertig, FALSE)
+            GTK_SET_TEXT(blatt, "Eben getippt.")
+            PRINT "Bereit: "; ausgabeBereit()
+            ausHtml("eben")
+            ' das gewaehlte Kapitel verschwindet: dann gilt wieder alles
+            eintragEntfernen(0)
+            ausLesen("Ohne Kapitel")
+            PRINT "Name: "; ausgabeTitel$()
+            ausTippen(ausTitelFeld, "Das  Buch II")
+            PRINT "Autor: ["; buch.autor; "]"
+            ausTippen(ausTitelFeld, "")
+            ausTippen(ausAutorFeld, "Rauk")
+            ausWaehlen(ausSprache, 1)
+            PRINT "Im Buch: "; buch.titel; " / "; buch.autor; " / "; buch.sprache
+            titelbildSetzen(buch, datenOrdner + "/bild.png")
+            ausWaehlen(ausArt, 2)
+            PRINT "Bild: "; GTK_GET_TEXT$(ausBildName)
+            bildWaehlen("")
+            PRINT "Bild: "; GTK_GET_TEXT$(ausBildName); " "; GTK_GET_PROPERTY_BOOL(ausBildWeg, "sensitive")
+            ausWaehlen(ausArt, 3)
+            ausHaken(ausFertig, TRUE)
+            PRINT "Nichts da: "; ausgabeNach$(datenOrdner + "/gibts/nicht/x.epub") <> ""
+        CASE 4
+            ' Titel und Autor sind von selbst gesichert
+            PRINT REPLACE$(LEFT$(READALL(projektDatei$(buch)), 46), LF, " / "); " | "; GTK_GET_TEXT$(naviKopf)
+            GTK_SET_TEXT(blatt, "<!-- nur eine Notiz -->")
+            textHolen()
+            auszeichnen()
+            fokusSetzen(TRUE)
+            PRINT "Im Fokus: "; GTK_GET_PROPERTY_BOOL(ausgabeFeld, "visible")
+            ' aus dem Fokus heraus kommt es zurueck, das naechste Mal geht es zu
+            beiSignal("ausgabe_auf", "activate")
+            PRINT "Strg+E: "; fokus; " "; GTK_GET_PROPERTY_BOOL(ausgabeFeld, "visible")
+            PRINT "Notiz: "; ausgabeBereit(); " "; ausgabeNach$(datenOrdner + "/notiz.html")
+            beiSignal("ausgabe_auf", "activate")
+            PRINT "Strg+E: ["; rechts; "]"
+            GTK_SET_CHECKED(kStil, TRUE)
+            beiSignal("stil_knopf", "toggled")
+            PRINT "Stil: "; GTK_GET_PROPERTY_BOOL(ausgabeFeld, "visible"); " "; GTK_GET_PROPERTY_BOOL(stilFeld, "visible")
+            beiSignal("ausgabe_auf", "activate")
+            PRINT "Nur fertige: "; ausNur;
+            projektOeffnen(projektDatei$(buch))
+            PRINT " "; ausNur;
+            ausHaken(ausFertig, TRUE)
+            projektSchliessen()
+            PRINT " "; ausNur
+            pfad = ""
+            textSetzen("Wieder ein Blatt.")
+            ausLesen("Ohne Projekt")
+            beiSignal("beenden", "activate")
+            PRINT "Vorschau weg: "; LEN(DIR_LIST(vorschauOrdner$()))
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(warten, "probe")
+END SUB

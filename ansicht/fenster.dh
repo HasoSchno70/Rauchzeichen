@@ -7,7 +7,7 @@
 '   Suchleiste    (eingeblendet) Suchen · Treffer · Ersetzen
 '   Gliederung | Schreibtisch mit der Seite -- oder die Uebersicht des Buchs
 '     im Projekt: Teile, Kapitel, Szenen, darunter Werkzeuge; rechts die Szene
-'     oder die Karten; ueberall: die Stilpruefung
+'     oder die Karten; ueberall: die Stilpruefung und das Ausgeben als Buch
 '   Zielleiste    (eingeblendet) Woerter am Tag · im Buch
 '   Statusleiste  Meldung ............ Schreibziel · Zaehler
 '
@@ -81,6 +81,7 @@ GTK_MENU_ITEM(menue, "_Neu", "neu", "<Control>n")
 GTK_MENU_ITEM(menue, "Ö_ffnen …", "oeffnen", "<Control>o")
 GTK_MENU_ITEM(menue, "_Speichern", "speichern", "<Control>s")
 GTK_MENU_ITEM(menue, "Speichern _unter …", "speichern_unter", "<Control><Shift>s")
+GTK_MENU_ITEM(menue, "Als _Buch ausgeben …", "ausgabe_auf", "<Control>e")
 DIM pAuto AS GTKWIDGET = GTK_MENU_CHECK(menue, "_Automatisch sichern", "automatisch", "", autoSichern)
 GTK_MENU_ITEM(menue, "-")
 
@@ -577,6 +578,133 @@ GTK_ADD_CLASS(stilRest, "leer")
 GTK_SET_PROPERTY(stilRest, "xalign", 0.0)
 GTK_ADD(stilFeld, stilRest)
 GTK_ADD(mitte, stilFeld)
+
+' Als Buch ausgeben: Format, Titel, Umfang, Seite, Titelbild
+DIM ausgabeFeld AS GTKWIDGET = GTK_BOX(TRUE, 0)
+DIM ausKlasse AS STRING
+FOR EACH ausKlasse IN ["navigator", "kartenfeld", "szenenfeld", "stilfeld", "ausgabefeld"]
+    GTK_ADD_CLASS(ausgabeFeld, ausKlasse)
+NEXT
+GTK_SET_PROPERTY(ausgabeFeld, "width-request", 310)
+DIM ausKopf AS GTKWIDGET = GTK_BOX(FALSE, 0)
+GTK_ADD_CLASS(ausKopf, "naviwerkzeug")
+GTK_ADD_CLASS(ausKopf, "oben")
+DIM ausKopfText AS GTKWIDGET = GTK_LABEL("ALS BUCH AUSGEBEN")
+GTK_ADD_CLASS(ausKopfText, "kopf")
+GTK_SET_PROPERTY(ausKopfText, "xalign", 0.0)
+GTK_ADD(ausKopf, ausKopfText, expand: TRUE)
+GTK_ADD(ausKopf, knopf("window-close-symbolic", "Schließen (Strg+E)", "ausgabe_zu"))
+GTK_ADD(ausgabeFeld, ausKopf)
+DIM ausRoll AS GTKWIDGET = GTK_SCROLLED()
+GTK_SET_PROPERTY(ausRoll, "hscrollbar-policy", "never")
+DIM ausSaeule AS GTKWIDGET = GTK_BOX(TRUE, 4)
+GTK_ADD(ausRoll, ausSaeule)
+GTK_ADD(ausgabeFeld, ausRoll, expand: TRUE)
+
+FUNCTION ausWahl(eintraege AS ARRAY OF STRING, hinweis AS STRING, wohin AS GTKWIDGET) AS GTKWIDGET
+    DIM d AS GTKWIDGET = GTK_DROPDOWN(eintraege)
+    GTK_SET_PROPERTY(d, "tooltip-text", hinweis)
+    IF LEN(eintraege) > 0 THEN GTK_SET_SELECTED(d, 0)
+    GTK_CONNECT(d, "changed", "ausgabe_wahl")
+    GTK_ADD(wohin, d)
+    RETURN d
+END FUNCTION
+FUNCTION ausKasten(text AS STRING, hinweis AS STRING, wohin AS GTKWIDGET) AS GTKWIDGET
+    DIM c AS GTKWIDGET = GTK_CHECKBOX(text, TRUE)
+    GTK_SET_PROPERTY(c, "tooltip-text", hinweis)
+    GTK_SET_PROPERTY(c, "focus-on-click", FALSE)
+    GTK_CONNECT(c, "toggled", "ausgabe_wahl")
+    GTK_ADD(wohin, c)
+    RETURN c
+END FUNCTION
+' ein Abschnitt, der fuer manche Formate nicht gilt und dann fehlt
+FUNCTION ausAbschnitt(titel AS STRING) AS GTKWIDGET
+    DIM b AS GTKWIDGET = GTK_BOX(TRUE, 4)
+    ueberschrift(titel, b)
+    GTK_ADD(ausSaeule, b)
+    RETURN b
+END FUNCTION
+FUNCTION ausZeile(titel AS STRING, hinweis AS STRING) AS GTKWIDGET
+    DIM l AS GTKWIDGET = GTK_LABEL(titel)
+    GTK_SET_PROPERTY(l, "xalign", 0.0)
+    GTK_SET_PROPERTY(l, "wrap", TRUE)
+    GTK_SET_PROPERTY(l, "max-width-chars", 34)
+    GTK_ADD_CLASS(l, hinweis)
+    RETURN l
+END FUNCTION
+
+DIM ausArt AS GTKWIDGET = ausWahl(["PDF – gesetztes Buch", "PDF – Normseiten", "EPUB – für Lesegeräte", "HTML – eine Webseite"], "Was entstehen soll", ausSaeule)
+DIM ausHinweis AS GTKWIDGET = ausZeile("", "lesbarkeit")
+GTK_ADD(ausSaeule, ausHinweis)
+DIM ausTitelTeil AS GTKWIDGET = ausAbschnitt("TITEL UND AUTOR")
+DIM ausTitelFeld AS GTKWIDGET = GTK_ENTRY("")
+GTK_SET_PROPERTY(ausTitelFeld, "tooltip-text", "Titel des Buchs")
+GTK_CONNECT(ausTitelFeld, "changed", "ausgabe_getippt")
+GTK_ADD(ausTitelTeil, ausTitelFeld)
+DIM ausAutorFeld AS GTKWIDGET = GTK_ENTRY("")
+GTK_SET_PROPERTY(ausAutorFeld, "placeholder-text", "Autor")
+GTK_SET_PROPERTY(ausAutorFeld, "tooltip-text", "Wer das Buch geschrieben hat")
+GTK_CONNECT(ausAutorFeld, "changed", "ausgabe_getippt")
+GTK_ADD(ausTitelTeil, ausAutorFeld)
+DIM ausSprache AS GTKWIDGET = ausWahl(["Deutsch", "Englisch"], "Sprache des Buchs: danach wird getrennt, und danach heißt das Verzeichnis", ausTitelTeil)
+
+DIM ausUmfangTeil AS GTKWIDGET = ausAbschnitt("UMFANG")
+DIM ausUmfang AS GTKWIDGET = ausWahl([], "Das ganze Buch oder nur ein Teil oder Kapitel", ausUmfangTeil)
+DIM ausFertig AS GTKWIDGET = ausKasten("Nur fertige Szenen", "Nur Szenen mit dem Stand „Fertig“", ausUmfangTeil)
+GTK_SET_CHECKED(ausFertig, FALSE)
+
+DIM ausSeitenTeil AS GTKWIDGET = ausAbschnitt("SEITE")
+DIM ausPapier AS GTKWIDGET = ausWahl(["A5 – Taschenbuch", "A4 – Ausdruck", "A6 – klein"], "Größe der Seite", ausSeitenTeil)
+DIM ausSchriftZeile AS GTKWIDGET = GTK_BOX(FALSE, 0)
+DIM ausSchriftNamen AS ARRAY OF STRING
+DIM ausSchriftEine AS Buchschrift
+FOR EACH ausSchriftEine IN ausSchriften
+    ARRAY_PUSH(ausSchriftNamen, ausSchriftEine.name)
+NEXT
+DIM ausSchrift AS GTKWIDGET = GTK_DROPDOWN(ausSchriftNamen)
+GTK_SET_PROPERTY(ausSchrift, "tooltip-text", "Schrift des Buchs")
+GTK_CONNECT(ausSchrift, "changed", "ausgabe_wahl")
+GTK_ADD(ausSchriftZeile, ausSchrift, expand: TRUE)
+DIM ausPunkt AS GTKWIDGET = GTK_SPINBUTTON(BUCH_PUNKT_MIN, BUCH_PUNKT_MAX, 0.5)
+GTK_SET_PROPERTY(ausPunkt, "digits", 1)
+GTK_SET_PROPERTY(ausPunkt, "width-chars", 4)
+GTK_SET_PROPERTY(ausPunkt, "tooltip-text", "Schriftgröße in Punkt")
+GTK_CONNECT(ausPunkt, "value-changed", "ausgabe_wahl")
+GTK_ADD(ausSchriftZeile, ausPunkt)
+GTK_ADD(ausSeitenTeil, ausSchriftZeile)
+DIM ausBlocksatz AS GTKWIDGET = ausKasten("Blocksatz", "Zeilen links und rechts bündig", ausSeitenTeil)
+DIM ausTrennen AS GTKWIDGET = ausKasten("Silben trennen", "Mit den Trennmustern von LibreOffice oder vom System", ausSeitenTeil)
+
+DIM ausBildTeil AS GTKWIDGET = ausAbschnitt("TITELBILD")
+DIM ausBildZeile AS GTKWIDGET = GTK_BOX(FALSE, 4)
+GTK_ADD_CLASS(ausBildZeile, "naviwerkzeug")
+GTK_ADD_CLASS(ausBildZeile, "bildzeile")
+DIM ausBildName AS GTKWIDGET = GTK_LABEL("")
+GTK_SET_PROPERTY(ausBildName, "xalign", 0.0)
+GTK_SET_PROPERTY(ausBildName, "ellipsize", "middle")
+GTK_ADD(ausBildZeile, ausBildName, expand: TRUE)
+DIM ausBildWeg AS GTKWIDGET = knopf("user-trash-symbolic", "Ohne Titelbild", "ausgabe_bild_weg")
+GTK_ADD(ausBildZeile, ausBildWeg)
+GTK_ADD(ausBildZeile, knopf("document-open-symbolic", "Titelbild wählen: JPG oder PNG, hochkant", "ausgabe_bild"))
+GTK_ADD(ausBildTeil, ausBildZeile)
+
+DIM ausTitelei AS GTKWIDGET = ausKasten("Titelseite und Inhalt", "Vorn der Titel und ein Inhaltsverzeichnis", ausSaeule)
+
+DIM ausSumme AS GTKWIDGET = ausZeile("", "lesbarkeit")
+GTK_ADD_CLASS(ausSumme, "ergebnis")
+GTK_ADD(ausgabeFeld, ausSumme)
+DIM ausKnoepfe AS GTKWIDGET = GTK_BOX(FALSE, 8)
+GTK_ADD_CLASS(ausKnoepfe, "ausknoepfe")
+DIM ausVorschau AS GTKWIDGET = GTK_BUTTON("_Vorschau")
+GTK_SET_PROPERTY(ausVorschau, "tooltip-text", "Ansehen, ohne zu speichern: öffnet das Buch im gewohnten Programm")
+GTK_CONNECT(ausVorschau, "clicked", "ausgabe_vorschau")
+DIM ausSpeichern AS GTKWIDGET = GTK_BUTTON("_Speichern …")
+GTK_ADD_CLASS(ausSpeichern, "haupt")
+GTK_CONNECT(ausSpeichern, "clicked", "ausgabe_speichern")
+GTK_ADD(ausKnoepfe, ausVorschau, expand: TRUE)
+GTK_ADD(ausKnoepfe, ausSpeichern, expand: TRUE)
+GTK_ADD(ausgabeFeld, ausKnoepfe)
+GTK_ADD(mitte, ausgabeFeld)
 
 ' Zielleiste: schiebt sich ueber die Statusleiste
 DIM zielHuelle AS GTKWIDGET = GTK_REVEALER()

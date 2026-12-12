@@ -68,8 +68,9 @@ FUNCTION wortzeichenBei(zeile AS STRING, i AS INTEGER) AS BOOLEAN
 END FUNCTION
 
 ' Ausdruecke im Fliesstext: Treffer bekommen das Tag, ihre Zeichen (vorn und
-' hinten `rand` lang) das Tag "zeichen". Getroffenes wird danach ueberdeckt,
-' damit ein spaeteres Muster es nicht noch einmal findet.
+' hinten `rand` lang) das Tag "zeichen". Die Zeichen werden danach ueberdeckt,
+' damit ein spaeteres Muster sie nicht noch einmal findet; was dazwischen
+' steht, bleibt lesbar (**fett und _kursiv_**). Ohne Rand verschwindet alles.
 SUB innen(BYREF zeile AS STRING, start AS INTEGER, muster AS STRING, tag AS STRING, rand AS INTEGER, nurAnWortgrenze AS BOOLEAN, BYREF b AS ARRAY OF Bereich)
     DIM ab AS INTEGER = 0
     WHILE ab < LEN(zeile)
@@ -85,7 +86,12 @@ SUB innen(BYREF zeile AS STRING, start AS INTEGER, muster AS STRING, tag AS STRI
                 ARRAY_PUSH(b, NEW Bereich("zeichen", start + p, start + p + rand))
                 ARRAY_PUSH(b, NEW Bereich("zeichen", start + p + n - rand, start + p + n))
             END IF
-            zeile = LEFT$(zeile, p) + REPEAT$(CHR$(1), n) + MID$(zeile, p + n)
+            IF rand = 0 THEN
+                zeile = LEFT$(zeile, p) + REPEAT$(CHR$(1), n) + MID$(zeile, p + n)
+            ELSE
+                DIM deck AS STRING = REPEAT$(CHR$(1), rand)
+                zeile = LEFT$(zeile, p) + deck + MID$(zeile, p + rand, n - 2 * rand) + deck + MID$(zeile, p + n)
+            END IF
             ab = p + n
         END IF
     WEND

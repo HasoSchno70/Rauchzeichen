@@ -1,0 +1,703 @@
+' Rauchzeichen -- ein Buch setzen: aus Bloecken werden Seiten, daraus ein PDF
+'
+' Zwei Schritte. `setzen` bricht Absaetze in Zeilen um und verteilt sie auf
+' Seiten; dabei entsteht nur eine Liste, was wo steht. Dann erst weiss das
+' Inhaltsverzeichnis seine Seitenzahlen, und `satzPdf` zeichnet alles.
+'
+' Alles steht auf einem Raster: jede Zeile ist gleich hoch, Ueberschriften
+' nehmen mehrere. So liegen die Zeilen gegenueberliegender Seiten auf einer
+' Hoehe. Ein Absatz laesst nie eine einzelne Zeile auf einer Seite zurueck.
+' Ohne Oberflaeche; braucht buch, ausgabe, trennung und das Modul pdf.
+
+IMPORT "pdf"
+
+CLASS Satzart
+    DIM papier AS STRING            ' "a4", "a5", "a6"
+    DIM schrift AS STRING           ' eine aus buchSchriften, oder "mono"
+    DIM groesse AS FLOAT            ' in Punkt
+    DIM zeile AS FLOAT              ' Zeilenabstand in mm
+    DIM links AS FLOAT
+    DIM rechts AS FLOAT
+    DIM oben AS FLOAT
+    DIM zeilen AS INTEGER           ' je Seite
+    DIM einzug AS FLOAT             ' erste Zeile eines Absatzes
+    DIM blocksatz AS BOOLEAN
+    DIM titelei AS BOOLEAN          ' Titelseite und Inhaltsverzeichnis
+    DIM normseite AS BOOLEAN        ' 30 Zeilen zu 60 Zeichen, mit Kopfzeile
+    DIM muster AS Trennmuster       ' NIL = nicht trennen
+END CLASS
+
+' Schreibmaschinenschrift in 12 Punkt, 30 Zeilen, hoechstens 60 Zeichen
+FUNCTION normseite() AS Satzart
+    DIM s AS Satzart = NEW Satzart()
+    s.papier = "a4"
+    s.schrift = "mono"
+    s.groesse = 12.0
+    s.zeile = 8.2
+    s.links = 30.0
+    s.rechts = 0.0                  ' ergibt sich aus 60 Zeichen
+    s.oben = 32.0
+    s.zeilen = 30
+    s.normseite = TRUE
+    RETURN s
+END FUNCTION
+
+' Eine Buchseite in A4, A5 oder A6. Raender und Zeilenzahl folgen dem Papier;
+' auf A4 ist der Rand so breit, dass eine Zeile lesbar bleibt (rund 75 Zeichen).
+FUNCTION buchseite(papier AS STRING, schrift AS STRING, groesse AS FLOAT, blocksatz AS BOOLEAN, titelei AS BOOLEAN, muster AS Trennmuster) AS Satzart
+    DIM s AS Satzart = NEW Satzart()
+    DIM b AS FLOAT = 148.0
+    DIM h AS FLOAT = 210.0
+    s.papier = papier
+    IF papier = "a4" THEN
+        b = 210.0
+        h = 297.0
+    ELSEIF papier = "a6" THEN
+        b = 105.0
+        h = 148.0
+    END IF
+    s.schrift = schrift
+    s.groesse = groesse
+    s.zeile = groesse * 25.4 / 72.0 * 1.38
+    s.links = MAX(b * 0.13, (b - groesse * 12.0) / 2.0)
+    s.rechts = s.links
+    s.oben = h * 0.10
+    s.zeilen = INT((h * 0.775) / s.zeile)
+    s.einzug = s.zeile * 0.95
+    s.blocksatz = blocksatz
+    s.titelei = titelei
+    s.muster = muster
+    RETURN s
+END FUNCTION
+
+' --- Schriften -------------------------------------------------------------------
+
+CLASS Buchschrift
+    DIM kennung AS STRING           ' "serif" ist eingebaut, sonst ein Name fuer PDF_FONT_LOAD
+    DIM name AS STRING
+    DIM dateien AS ARRAY OF STRING  ' normal, fett, kursiv, fett-kursiv; leer = eingebaut
+    SUB Init(k AS STRING, n AS STRING, d AS ARRAY OF STRING)
+        kennung = k
+        name = n
+        dateien = d
+    END SUB
+END CLASS
+
+DIM STIL_NAMEN AS ARRAY OF STRING = ["", "fett", "kursiv", "fett-kursiv"]
+
+DIM SCHRIFT_DATEIEN AS ARRAY OF STRING = [
+    "garamond|EB Garamond|EBGaramond-Regular.ttf|EBGaramond-Bold.ttf|EBGaramond-Italic.ttf|EBGaramond-BoldItalic.ttf",
+    "georgia|Georgia|georgia.ttf|georgiab.ttf|georgiai.ttf|georgiaz.ttf",
+    "georgia|Georgia|Georgia.ttf|Georgia Bold.ttf|Georgia Italic.ttf|Georgia Bold Italic.ttf",
+    "palatino|Palatino|pala.ttf|palab.ttf|palai.ttf|palabi.ttf",
+    "book|Book Antiqua|BKANT.TTF|ANTQUAB.TTF|ANTQUAI.TTF|ANTQUABI.TTF",
+    "liberation|Liberation Serif|LiberationSerif-Regular.ttf|LiberationSerif-Bold.ttf|LiberationSerif-Italic.ttf|LiberationSerif-BoldItalic.ttf",
+    "noto|Noto Serif|NotoSerif-Regular.ttf|NotoSerif-Bold.ttf|NotoSerif-Italic.ttf|NotoSerif-BoldItalic.ttf"]
+
+FUNCTION schriftOrdner() AS ARRAY OF STRING
+    RETURN ["C:/Windows/Fonts", "/Library/Fonts", "/System/Library/Fonts/Supplemental", "/usr/share/fonts/truetype/ebgaramond", "/usr/share/fonts/truetype/liberation", "/usr/share/fonts/truetype/liberation2", "/usr/share/fonts/liberation-serif", "/usr/share/fonts/truetype/noto", "/usr/share/fonts/noto"]
+END FUNCTION
+
+' Was an Buchschriften da ist: eine Schrift zaehlt nur mit allen vier Schnitten
+FUNCTION buchSchriften(ordner AS ARRAY OF STRING) AS ARRAY OF Buchschrift
+    DIM aus AS ARRAY OF Buchschrift
+    DIM da AS ARRAY OF STRING
+    DIM eintrag AS STRING
+    DIM o AS STRING
+    FOR EACH eintrag IN SCHRIFT_DATEIEN
+        DIM t AS ARRAY OF STRING = SPLIT$(eintrag, "|")
+        FOR EACH o IN ordner
+            IF ARRAY_INDEXOF(da, t[0]) >= 0 THEN EXIT FOR
+            DIM d AS ARRAY OF STRING = []
+            DIM i AS INTEGER
+            FOR i = 2 TO 5
+                IF FILE_EXISTS(o + "/" + t[i]) THEN ARRAY_PUSH(d, o + "/" + t[i])
+            NEXT
+            IF LEN(d) = 4 THEN
+                ARRAY_PUSH(aus, NEW Buchschrift(t[0], t[1], d))
+                ARRAY_PUSH(da, t[0])
+            END IF
+        NEXT
+    NEXT
+    ARRAY_PUSH(aus, NEW Buchschrift("serif", "DejaVu Serif", []))
+    RETURN aus
+END FUNCTION
+
+' --- Messen ------------------------------------------------------------------------
+
+' Ein Stueck Text auf einer Seite
+CLASS Stueck
+    DIM x AS FLOAT                  ' mm vom linken Rand des Papiers
+    DIM zeile AS FLOAT              ' auf dem Raster, 0 = die oberste
+    DIM text AS STRING
+    DIM schrift AS STRING           ' der Name fuer PDF_SET_FONT
+    DIM groesse AS FLOAT
+    SUB Init(xx AS FLOAT, z AS FLOAT, t AS STRING, s AS STRING, g AS FLOAT)
+        x = xx
+        zeile = z
+        text = t
+        schrift = s
+        groesse = g
+    END SUB
+END CLASS
+
+CLASS Seite
+    DIM stuecke AS ARRAY OF Stueck
+    DIM nummer AS INTEGER
+    DIM ohneZahl AS BOOLEAN         ' zaehlt mit, zeigt es aber nicht
+END CLASS
+
+CLASS Satz
+    DIM p AS PDF
+    DIM art AS Satzart
+    DIM breite AS FLOAT             ' der Zeilen
+    DIM seiten AS ARRAY OF Seite
+    DIM voll AS INTEGER             ' so viele Zeilen der letzten Seite sind belegt
+    DIM breiten AS MAP OF FLOAT     ' gemessen: Schrift + Groesse + Text
+    DIM ersatz AS MAP OF STRING     ' wo eine andere Schrift einspringt
+    DIM kaesten AS MAP OF STRING    ' wo keine einspringen konnte: der Text mit Kaestchen
+    DIM titelZeilen AS ARRAY OF STRING   ' fuer das Verzeichnis
+    DIM titelSeiten AS ARRAY OF INTEGER
+    DIM titelArten AS ARRAY OF STRING
+    DIM fehlend AS STRING           ' Zeichen, die keine Schrift hat
+END CLASS
+
+FUNCTION schnitt$(familie AS STRING, stil AS STRING) AS STRING
+    RETURN familie + IIF(stil = "", "", "-" + stil)
+END FUNCTION
+
+' Breite in dieser Schrift, -1 = sie hat ein Zeichen nicht
+FUNCTION breiteIn(s AS Satz, text AS STRING, schrift AS STRING, groesse AS FLOAT) AS FLOAT
+    TRY
+        PDF_SET_FONT(s.p, schrift, groesse)
+        RETURN PDF_TEXT_WIDTH(s.p, text)
+    CATCH e
+        RETURN -1.0
+    END TRY
+END FUNCTION
+
+' Wie breit, in dieser Schrift? Was sie nicht hat, setzt eine eingebaute; was
+' auch die nicht haben, wird ein Kaestchen und kommt auf die Liste `fehlend`.
+FUNCTION messen(s AS Satz, BYREF text AS STRING, BYREF schrift AS STRING, groesse AS FLOAT) AS FLOAT
+    DIM k AS STRING = schrift + "|" + STR$(groesse) + "|" + text
+    IF MAPHAS(s.breiten, k) THEN
+        IF MAPHAS(s.ersatz, k) THEN schrift = MAPGET(s.ersatz, k)
+        IF MAPHAS(s.kaesten, k) THEN text = MAPGET(s.kaesten, k)
+        RETURN MAPGET(s.breiten, k)
+    END IF
+    DIM stil AS STRING = REGEX_FIND(schrift, "-(fett-kursiv|fett|kursiv)$")
+    DIM f AS STRING
+    DIM b AS FLOAT
+    FOR EACH f IN [schrift, "serif" + stil, "sans" + stil]
+        b = breiteIn(s, text, f, groesse)
+        IF b >= 0.0 THEN
+            MAPPUT(s.breiten, k, b)
+            IF f <> schrift THEN MAPPUT(s.ersatz, k, f)
+            schrift = f
+            RETURN b
+        END IF
+    NEXT
+    ' Zeichen fuer Zeichen: was geht, bleibt
+    schrift = "sans" + stil
+    DIM neu AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(text) - 1
+        DIM z AS STRING = MID$(text, i, 1)
+        IF breiteIn(s, z, schrift, groesse) >= 0.0 THEN
+            neu = neu + z
+        ELSE
+            neu = neu + "□"
+            IF INSTR(s.fehlend, z) < 0 THEN s.fehlend = s.fehlend + z
+        END IF
+    NEXT
+    text = neu
+    b = breiteIn(s, text, schrift, groesse)
+    MAPPUT(s.breiten, k, b)
+    MAPPUT(s.ersatz, k, schrift)
+    MAPPUT(s.kaesten, k, text)
+    RETURN b
+END FUNCTION
+
+' --- Zeilen ------------------------------------------------------------------------
+
+' Ein Wort oder das Stueck eines Worts in einer Schrift
+CLASS Wort
+    DIM text AS STRING
+    DIM schrift AS STRING
+    DIM breite AS FLOAT
+    DIM klebt AS BOOLEAN            ' kein Zwischenraum davor
+    SUB Init(t AS STRING, s AS STRING, b AS FLOAT, k AS BOOLEAN)
+        text = t
+        schrift = s
+        breite = b
+        klebt = k
+    END SUB
+END CLASS
+
+CLASS Zeile
+    DIM worte AS ARRAY OF Wort
+    DIM breite AS FLOAT             ' der Worte und der Zwischenraeume
+    DIM luecken AS INTEGER
+END CLASS
+
+FUNCTION wortVon(s AS Satz, text AS STRING, schrift AS STRING, groesse AS FLOAT, klebt AS BOOLEAN) AS Wort
+    DIM t AS STRING = text
+    DIM f AS STRING = schrift
+    DIM b AS FLOAT = messen(s, t, f, groesse)
+    RETURN NEW Wort(t, f, b, klebt)
+END FUNCTION
+
+FUNCTION worteAus(s AS Satz, b AS Block, familie AS STRING, groesse AS FLOAT) AS ARRAY OF Wort
+    DIM aus AS ARRAY OF Wort
+    DIM luecke AS BOOLEAN = TRUE
+    DIM l AS Lauf
+    FOR EACH l IN b.laeufe
+        DIM teile AS ARRAY OF STRING = SPLIT$(l.text, " ")
+        DIM i AS INTEGER
+        FOR i = 0 TO LEN(teile) - 1
+            IF i > 0 THEN luecke = TRUE
+            IF teile[i] <> "" THEN
+                ARRAY_PUSH(aus, wortVon(s, teile[i], schnitt$(familie, l.stil), groesse, NOT luecke))
+                luecke = FALSE
+            END IF
+        NEXT
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Wo `text` getrennt werden darf, die hinterste Stelle zuerst. Ein Bindestrich
+' trennt von selbst ("Feuer-|Drache"), sonst sagen es die Muster.
+FUNCTION bruchStellen(s AS Satz, text AS STRING) AS ARRAY OF INTEGER
+    DIM aus AS ARRAY OF INTEGER
+    IF s.art.normseite THEN RETURN aus
+    DIM ab AS INTEGER = 0
+    WHILE TRUE
+        DIM a, n AS INTEGER
+        (a, n) = REGEX_FIND_POS(text, "\p{L}+", ab)
+        IF a < 0 THEN EXIT WHILE
+        DIM k AS INTEGER
+        FOR EACH k IN trennStellen(s.art.muster, MID$(text, a, n))
+            ARRAY_INSERT(aus, 0, a + k)
+        NEXT
+        ab = a + n
+        IF MID$(text, ab, 1) = "-" AND a + n > 1 AND ab < LEN(text) - 2 THEN ARRAY_INSERT(aus, 0, ab + 1)
+    WEND
+    RETURN aus
+END FUNCTION
+
+' Das laengste vordere Stueck, das in `platz` passt; "" = keines
+FUNCTION vorderStueck$(s AS Satz, w AS Wort, platz AS FLOAT, groesse AS FLOAT, BYREF rest AS STRING) AS STRING
+    DIM k AS INTEGER
+    FOR EACH k IN bruchStellen(s, w.text)
+        DIM t AS STRING = LEFT$(w.text, k)
+        IF RIGHT$(t, 1) <> "-" THEN t = t + "-"
+        IF wortVon(s, t, w.schrift, groesse, FALSE).breite <= platz THEN
+            rest = MID$(w.text, k)
+            RETURN t
+        END IF
+    NEXT
+    RETURN ""
+END FUNCTION
+
+SUB zeileDazu(z AS Zeile, w AS Wort, raum AS FLOAT)
+    IF LEN(z.worte) > 0 AND NOT w.klebt THEN
+        z.luecken = z.luecken + 1
+        z.breite = z.breite + raum
+    END IF
+    z.breite = z.breite + w.breite
+    ARRAY_PUSH(z.worte, w)
+END SUB
+
+' Ein Absatz in Zeilen: jede nimmt, was hineinpasst, und das naechste Wort
+' wird getrennt, wenn ein Stueck davon noch Platz hat.
+FUNCTION zeilenAus(s AS Satz, worte AS ARRAY OF Wort, breite AS FLOAT, einzug AS FLOAT, groesse AS FLOAT, raum AS FLOAT) AS ARRAY OF Zeile
+    DIM aus AS ARRAY OF Zeile
+    DIM z AS Zeile = NEW Zeile()
+    DIM i AS INTEGER = 0
+    WHILE i < LEN(worte)
+        ' eine Gruppe: ein Wort und was daran klebt ("**fett**,")
+        DIM bis AS INTEGER = i + 1
+        DIM gruppe AS FLOAT = worte[i].breite
+        WHILE bis < LEN(worte)
+            IF NOT worte[bis].klebt THEN EXIT WHILE
+            gruppe = gruppe + worte[bis].breite
+            bis = bis + 1
+        WEND
+        DIM davor AS FLOAT = IIF(LEN(z.worte) = 0, 0.0, raum)
+        DIM platz AS FLOAT = breite - z.breite - davor - IIF(LEN(aus) = 0, einzug, 0.0) + 0.001
+        IF gruppe <= platz THEN
+            WHILE i < bis
+                zeileDazu(z, worte[i], raum)
+                i = i + 1
+            WEND
+            CONTINUE
+        END IF
+        DIM w AS Wort = worte[i]
+        DIM rest AS STRING = ""
+        DIM vorn AS STRING = vorderStueck$(s, w, platz, groesse, rest)
+        IF vorn = "" AND LEN(z.worte) = 0 THEN
+            IF w.breite <= platz THEN
+                ' eine zu breite Gruppe bricht an ihrer Naht
+                zeileDazu(z, w, raum)
+                i = i + 1
+                worte[i].klebt = FALSE
+            ELSE
+                ' allein zu breit (eine Adresse): so viele Zeichen, wie gehen
+                DIM n AS INTEGER = LEN(w.text) - 1
+                WHILE n > 1
+                    IF wortVon(s, LEFT$(w.text, n), w.schrift, groesse, FALSE).breite <= platz THEN EXIT WHILE
+                    n = n - 1
+                WEND
+                vorn = LEFT$(w.text, MAX(1, n))
+                rest = MID$(w.text, MAX(1, n))
+            END IF
+        END IF
+        IF vorn <> "" THEN
+            zeileDazu(z, wortVon(s, vorn, w.schrift, groesse, w.klebt), raum)
+            IF rest = "" THEN
+                i = i + 1
+            ELSE
+                worte[i] = wortVon(s, rest, w.schrift, groesse, FALSE)
+            END IF
+        END IF
+        ARRAY_PUSH(aus, z)
+        z = NEW Zeile()
+    WEND
+    IF LEN(z.worte) > 0 THEN ARRAY_PUSH(aus, z)
+    RETURN aus
+END FUNCTION
+
+' --- Seiten ------------------------------------------------------------------------
+
+SUB neueSeite(s AS Satz)
+    DIM neu AS Seite = NEW Seite()
+    ARRAY_PUSH(s.seiten, neu)
+    neu.nummer = LEN(s.seiten)
+    s.voll = 0
+END SUB
+
+FUNCTION letzteSeite(s AS Satz) AS Seite
+    RETURN s.seiten[LEN(s.seiten) - 1]
+END FUNCTION
+
+' Eine fertige Zeile auf die letzte Seite. `wie`: "block", "links" oder "mitte"
+SUB zeileSetzen(s AS Satz, z AS Zeile, ab AS FLOAT, breite AS FLOAT, wie AS STRING, hoehe AS FLOAT, groesse AS FLOAT, raum AS FLOAT)
+    DIM x AS FLOAT = ab
+    DIM luft AS FLOAT = raum
+    IF wie = "block" AND z.luecken > 0 THEN luft = raum + (breite - z.breite) / z.luecken
+    IF wie = "mitte" THEN x = x + (breite - z.breite) / 2.0
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(z.worte) - 1
+        DIM w AS Wort = z.worte[i]
+        IF i > 0 AND NOT w.klebt THEN x = x + luft
+        ' das Leerzeichen hinter dem Wort sieht man nicht, aber wer aus dem
+        ' PDF kopiert, bekommt es
+        DIM hinten AS STRING = " "
+        IF i < LEN(z.worte) - 1 THEN
+            IF z.worte[i + 1].klebt THEN hinten = ""
+        END IF
+        ARRAY_PUSH(letzteSeite(s).stuecke, NEW Stueck(x, hoehe, w.text + hinten, w.schrift, groesse))
+        x = x + w.breite
+    NEXT
+END SUB
+
+FUNCTION raumVon(s AS Satz, groesse AS FLOAT) AS FLOAT
+    RETURN wortVon(s, " ", s.art.schrift, groesse, FALSE).breite
+END FUNCTION
+
+' Im Zitat steht alles kursiv, und Kursives darin wieder gerade
+FUNCTION umgekehrt(b AS Block) AS Block
+    DIM neu AS ARRAY OF Lauf
+    DIM l AS Lauf
+    FOR EACH l IN b.laeufe
+        DIM stil AS STRING = "kursiv"
+        IF l.stil = "kursiv" THEN stil = ""
+        IF l.stil = "fett" THEN stil = "fett-kursiv"
+        IF l.stil = "fett-kursiv" THEN stil = "fett"
+        ARRAY_PUSH(neu, NEW Lauf(l.text, stil))
+    NEXT
+    RETURN NEW Block(b.art, neu)
+END FUNCTION
+
+' Absatz, Zitat, Listenpunkt. Bliebe unten nur eine Zeile oder kaeme oben nur
+' eine an, rueckt der Umbruch um eine Zeile.
+SUB blockSetzen(s AS Satz, b AS Block, frisch AS BOOLEAN)
+    DIM g AS FLOAT = s.art.groesse
+    DIM raum AS FLOAT = raumVon(s, g)
+    DIM links AS FLOAT = 0.0
+    DIM schmal AS FLOAT = 0.0
+    DIM einzug AS FLOAT = 0.0
+    DIM k AS Block = b
+    DIM punkt AS BOOLEAN = b.art = "punkt" OR b.art = "nummer"
+    IF b.art = "absatz" AND NOT frisch THEN einzug = IIF(s.art.normseite, raum * 3.0, s.art.einzug)
+    IF b.art = "zitat" THEN
+        links = s.art.zeile * 1.6
+        schmal = s.art.zeile * 3.2
+        k = umgekehrt(b)
+    ELSEIF punkt THEN
+        links = s.art.zeile * 1.5
+        schmal = links
+    END IF
+    DIM breite AS FLOAT = s.breite - schmal
+    DIM zeilen AS ARRAY OF Zeile = zeilenAus(s, worteAus(s, k, s.art.schrift, g), breite, einzug, g, raum)
+    DIM n AS INTEGER = LEN(zeilen)
+    DIM hier AS INTEGER = 0             ' Zeilen dieses Absatzes auf dieser Seite
+    DIM i AS INTEGER
+    FOR i = 0 TO n - 1
+        DIM frei AS INTEGER = s.art.zeilen - s.voll
+        DIM wechsel AS BOOLEAN = frei <= 0
+        IF NOT s.art.normseite AND s.voll > 0 THEN
+            IF i = 0 AND n > 1 AND (frei = 1 OR (frei = 2 AND n = 3)) THEN wechsel = TRUE
+            IF hier > 1 AND frei = 1 AND n - i = 2 THEN wechsel = TRUE
+        END IF
+        IF wechsel THEN
+            neueSeite(s)
+            hier = 0
+        END IF
+        DIM ab AS FLOAT = IIF(i = 0, einzug, 0.0)
+        IF i = 0 AND punkt THEN
+            DIM marke AS Wort = wortVon(s, IIF(b.art = "punkt", "•", b.marke), s.art.schrift, g, FALSE)
+            ARRAY_PUSH(letzteSeite(s).stuecke, NEW Stueck(s.art.links + MAX(0.0, links - marke.breite - raum * 2.0), s.voll, marke.text + " ", marke.schrift, g))
+        END IF
+        zeileSetzen(s, zeilen[i], s.art.links + links + ab, breite - ab, IIF(s.art.blocksatz AND i < n - 1, "block", "links"), s.voll, g, raum)
+        s.voll = s.voll + 1
+        hier = hier + 1
+    NEXT
+END SUB
+
+' Eine Ueberschrift, mittig oder links, notfalls ueber mehrere Zeilen
+SUB titelSetzen(s AS Satz, text AS STRING, stil AS STRING, groesse AS FLOAT, wie AS STRING)
+    DIM b AS Block = NEW Block("titel", [NEW Lauf(text, stil)])
+    DIM raum AS FLOAT = raumVon(s, groesse)
+    DIM hoch AS FLOAT = MAX(1.0, groesse / s.art.groesse * 0.95)
+    DIM muster AS Trennmuster = s.art.muster
+    s.art.muster = NIL                  ' Titel trennt man nicht
+    DIM z AS Zeile
+    DIM h AS FLOAT = s.voll
+    FOR EACH z IN zeilenAus(s, worteAus(s, b, s.art.schrift, groesse), s.breite, 0.0, groesse, raum)
+        zeileSetzen(s, z, s.art.links, s.breite, wie, h, groesse, raum)
+        h = h + hoch
+    NEXT
+    s.voll = INT(CEIL(h))
+    s.art.muster = muster
+END SUB
+
+SUB merkeTitel(s AS Satz, art AS STRING, text AS STRING)
+    ARRAY_PUSH(s.titelArten, art)
+    ARRAY_PUSH(s.titelZeilen, text)
+    ARRAY_PUSH(s.titelSeiten, LEN(s.seiten))
+END SUB
+
+' Teil und Kapitel beginnen oben auf einer Seite
+SUB kapitelSetzen(s AS Satz, b AS Block)
+    DIM g AS FLOAT = s.art.groesse
+    DIM norm AS BOOLEAN = s.art.normseite
+    DIM text AS STRING = blockText$(b)
+    IF LEN(letzteSeite(s).stuecke) > 0 THEN neueSeite(s)
+    merkeTitel(s, b.art, text)
+    IF b.art = "teil" THEN
+        s.voll = s.art.zeilen \ 3
+        titelSetzen(s, text, IIF(norm, "fett", ""), IIF(norm, g, g * 1.9), "mitte")
+        s.voll = s.art.zeilen            ' ein Teil hat seine Seite fuer sich
+        letzteSeite(s).ohneZahl = NOT norm
+    ELSEIF norm THEN
+        titelSetzen(s, text, "fett", g, "links")
+        s.voll = s.voll + 1
+    ELSE
+        s.voll = s.art.zeilen \ 7
+        titelSetzen(s, text, "", g * 1.6, "mitte")
+        s.voll = s.voll + 2
+    END IF
+END SUB
+
+' Das Buch auf Seiten verteilen; noch ist nichts gezeichnet
+FUNCTION setzen(b AS Buchtext, art AS Satzart, schriften AS ARRAY OF Buchschrift) AS Satz
+    DIM s AS Satz = NEW Satz()
+    s.art = art
+    s.p = PDF_NEW(art.papier)
+    PDF_TITLE(s.p, b.titel)
+    DIM f AS Buchschrift
+    DIM i AS INTEGER
+    FOR EACH f IN schriften
+        IF f.kennung = art.schrift THEN
+            FOR i = 0 TO LEN(f.dateien) - 1
+                PDF_FONT_LOAD(s.p, f.dateien[i], schnitt$(f.kennung, STIL_NAMEN[i]))
+            NEXT
+        END IF
+    NEXT
+    s.breite = PDF_PAGE_WIDTH(s.p) - art.links - art.rechts
+    IF art.normseite THEN s.breite = wortVon(s, REPEAT$("n", 60), "mono", art.groesse, FALSE).breite + 0.01
+    neueSeite(s)
+    DIM g AS FLOAT = art.groesse
+    DIM frisch AS BOOLEAN = TRUE        ' nach einer Ueberschrift oder Luecke: kein Einzug
+    DIM vorher AS STRING = ""           ' "absatz", "zitat", "punkt", "nummer", sonst ""
+    DIM k AS Block
+    FOR EACH k IN b.bloecke
+        SELECT CASE k.art
+            CASE "teil", "kapitel"
+                kapitelSetzen(s, k)
+                frisch = TRUE
+                vorher = ""
+            CASE "zwischen"
+                ' nie allein unten auf der Seite
+                IF s.voll > 0 THEN
+                    IF s.voll + 4 > art.zeilen THEN
+                        neueSeite(s)
+                    ELSE
+                        s.voll = s.voll + 1
+                    END IF
+                END IF
+                titelSetzen(s, blockText$(k), "fett", IIF(art.normseite, g, g * 1.1), "links")
+                frisch = TRUE
+                vorher = ""
+            CASE "wechsel"
+                IF s.voll + 5 > art.zeilen THEN
+                    neueSeite(s)
+                ELSE
+                    s.voll = s.voll + 1
+                END IF
+                titelSetzen(s, "* * *", "", g, "mitte")
+                s.voll = s.voll + 1
+                frisch = TRUE
+                vorher = ""
+            CASE ELSE
+                DIM sorte AS STRING = k.art
+                ' um Zitate und Listen ist eine Zeile Luft
+                IF vorher <> "" AND sorte <> vorher THEN
+                    IF s.voll > 0 AND s.voll < art.zeilen THEN s.voll = s.voll + 1
+                    frisch = TRUE
+                END IF
+                blockSetzen(s, k, frisch)
+                frisch = FALSE
+                vorher = sorte
+        END SELECT
+    NEXT
+    RETURN s
+END FUNCTION
+
+' --- Titelei ------------------------------------------------------------------------
+
+' Titelseite, Rueckseite und Verzeichnis kommen vor die gesetzten Seiten, und
+' deren Zahlen ruecken nach. Der Text beginnt rechts, auf einer ungeraden Seite.
+SUB titeleiSetzen(s AS Satz, b AS Buchtext)
+    DIM buchSeiten AS ARRAY OF Seite = s.seiten
+    DIM g AS FLOAT = s.art.groesse
+    s.seiten = []
+    neueSeite(s)
+    s.voll = s.art.zeilen \ 4
+    IF b.autor <> "" THEN
+        titelSetzen(s, b.autor, "", g * 1.2, "mitte")
+        s.voll = s.voll + 2
+    END IF
+    titelSetzen(s, b.titel, "", g * 2.4, "mitte")
+    neueSeite(s)
+    IF LEN(s.titelZeilen) > 1 THEN
+        ' einmal zur Probe, dann weiss man, um wie viel die Zahlen ruecken
+        verzeichnisSetzen(s, b, 0)
+        DIM vorn AS INTEGER = LEN(s.seiten) + LEN(s.seiten) MOD 2
+        WHILE LEN(s.seiten) > 2
+            ARRAY_REMOVE_AT(s.seiten, LEN(s.seiten) - 1)
+        WEND
+        verzeichnisSetzen(s, b, vorn)
+        IF LEN(s.seiten) < vorn THEN neueSeite(s)
+    END IF
+    DIM davor AS INTEGER = LEN(s.seiten)
+    DIM seite AS Seite
+    FOR EACH seite IN s.seiten
+        seite.ohneZahl = TRUE
+    NEXT
+    FOR EACH seite IN buchSeiten
+        seite.nummer = seite.nummer + davor
+        ARRAY_PUSH(s.seiten, seite)
+    NEXT
+END SUB
+
+SUB verzeichnisSetzen(s AS Satz, b AS Buchtext, davor AS INTEGER)
+    DIM mitTeilen AS BOOLEAN = ARRAY_INDEXOF(s.titelArten, "teil") >= 0
+    neueSeite(s)
+    s.voll = 2
+    titelSetzen(s, buchWort$(b.sprache, "Inhalt"), "", s.art.groesse * 1.6, "mitte")
+    s.voll = 5
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(s.titelZeilen) - 1
+        DIM teil AS BOOLEAN = s.titelArten[i] = "teil"
+        ' ein Teil bekommt Luft und steht nie allein unten
+        IF s.voll + IIF(teil, 3, 1) > s.art.zeilen THEN neueSeite(s)
+        IF teil AND s.voll > 0 THEN s.voll = s.voll + 1
+        verzeichnisZeile(s, s.titelZeilen[i], s.titelSeiten[i] + davor, teil, IIF(mitTeilen AND NOT teil, s.art.zeile, 0.0))
+    NEXT
+END SUB
+
+' "Ankunft . . . . . . 12"; ein zu langer Titel endet mit …
+SUB verzeichnisZeile(s AS Satz, titel AS STRING, seite AS INTEGER, teil AS BOOLEAN, ein AS FLOAT)
+    DIM g AS FLOAT = s.art.groesse
+    DIM f AS STRING = schnitt$(s.art.schrift, IIF(teil, "fett", ""))
+    DIM zahl AS Wort = wortVon(s, STR$(seite), s.art.schrift, g, FALSE)
+    DIM t AS Wort = wortVon(s, titel, f, g, FALSE)
+    DIM n AS INTEGER = LEN(titel)
+    WHILE t.breite > s.breite - ein - 14.0 AND n > 1
+        ' am Wortende kuerzen, wenn es eines gibt
+        n = IIF(INSTRREV(titel, " ", n - 1) > 0, INSTRREV(titel, " ", n - 1), n - 1)
+        t = wortVon(s, RTRIM$(LEFT$(titel, n)) + "…", f, g, FALSE)
+    WEND
+    DIM hier AS Seite = letzteSeite(s)
+    DIM rechts AS FLOAT = s.art.links + s.breite
+    ARRAY_PUSH(hier.stuecke, NEW Stueck(s.art.links + ein, s.voll, t.text + " ", t.schrift, g))
+    ' die Punkte stehen auf einem Raster vom rechten Rand: untereinander
+    DIM punkt AS Wort = wortVon(s, ".", s.art.schrift, g, FALSE)
+    DIM x AS FLOAT = rechts - 9.0
+    WHILE x > s.art.links + ein + t.breite + 2.0
+        ARRAY_PUSH(hier.stuecke, NEW Stueck(x, s.voll, ".", punkt.schrift, g))
+        x = x - punkt.breite * 2.2
+    WEND
+    ARRAY_PUSH(hier.stuecke, NEW Stueck(rechts - zahl.breite, s.voll, zahl.text + " ", zahl.schrift, g))
+    s.voll = s.voll + 1
+END SUB
+
+' --- PDF ----------------------------------------------------------------------------
+
+' Setzt und zeichnet das ganze Buch; das PDF steht in .p
+FUNCTION satzPdf(b AS Buchtext, art AS Satzart, schriften AS ARRAY OF Buchschrift) AS Satz
+    DIM s AS Satz = setzen(b, art, schriften)
+    IF art.titelei THEN titeleiSetzen(s, b)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(s.seiten) - 1
+        seiteZeichnen(s, b, i)
+    NEXT
+    RETURN s
+END FUNCTION
+
+SUB seiteZeichnen(s AS Satz, b AS Buchtext, i AS INTEGER)
+    DIM seite AS Seite = s.seiten[i]
+    DIM g AS FLOAT = s.art.groesse
+    IF i > 0 THEN PDF_PAGE(s.p)
+    ' solange die erste Seite leer ist, legt PDF_PAGE keine zweite an: auch
+    ' eine leere bekommt darum ein Zeichen, eines, das man nicht sieht
+    PDF_SET_FONT(s.p, s.art.schrift, g)
+    IF LEN(seite.stuecke) = 0 THEN PDF_TEXT(s.p, s.art.links, s.art.oben, " ")
+    DIM jetzt AS STRING = s.art.schrift + STR$(g)
+    DIM t AS Stueck
+    FOR EACH t IN seite.stuecke
+        IF t.schrift + STR$(t.groesse) <> jetzt THEN
+            PDF_SET_FONT(s.p, t.schrift, t.groesse)
+            jetzt = t.schrift + STR$(t.groesse)
+        END IF
+        PDF_TEXT(s.p, t.x, s.art.oben + t.zeile * s.art.zeile, t.text)
+    NEXT
+    IF seite.ohneZahl THEN RETURN
+    IF s.art.normseite THEN
+        DIM kopf AS STRING = IIF(b.autor = "", b.titel, b.autor + " · " + b.titel)
+        IF LEN(kopf) > 50 THEN kopf = LEFT$(kopf, 49) + "…"
+        randText(s, kopf, 10.0, 0.0, 18.0)
+        randText(s, buchWort$(b.sprache, "Seite") + " " + STR$(seite.nummer), 10.0, 1.0, 18.0)
+    ELSE
+        randText(s, STR$(seite.nummer), g * 0.9, 0.5, s.art.oben + (s.art.zeilen + 1.6) * s.art.zeile)
+    END IF
+END SUB
+
+' Kopfzeile und Seitenzahl: 0 = links, 0.5 = in der Mitte, 1 = rechts
+SUB randText(s AS Satz, text AS STRING, groesse AS FLOAT, wo AS FLOAT, y AS FLOAT)
+    DIM w AS Wort = wortVon(s, text, s.art.schrift, groesse, FALSE)
+    PDF_SET_FONT(s.p, w.schrift, groesse)
+    PDF_TEXT(s.p, s.art.links + (s.breite - w.breite) * wo, y, w.text)
+END SUB

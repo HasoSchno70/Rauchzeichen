@@ -167,3 +167,22 @@ IMPORT "{sammlung}/../../../kern/suche.dh"
 2 0 0
 010 02
 -1 2 von 3 | 3 Treffer | keine Treffer
+
+=== fett und kursiv ineinander
+IMPORT "rz.dh"
+DIM t AS STRING
+DIM b AS Bereich
+FOR EACH t IN ["**fett und _kursiv_**", "***beides***", "_a **b** c_"]
+    PRINT t; ":";
+    FOR EACH b IN auszeichnungen(t)
+        IF b.tag <> "zeichen" THEN PRINT " "; b.tag; "["; MID$(t, b.von, b.bis - b.von); "]";
+    NEXT
+    PRINT
+NEXT
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+--- erwartet
+**fett und _kursiv_**: fett[**fett und _kursiv_**] kursiv[_kursiv_]
+***beides***: fett[**beides**] kursiv[***beides***]
+_a **b** c_: fett[**b**] kursiv[_a **b** c_]

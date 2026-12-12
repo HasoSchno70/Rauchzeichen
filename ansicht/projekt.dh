@@ -87,6 +87,7 @@ SUB projektListeBauen(wahl AS INTEGER)
     NEXT
     GTK_SET_SELECTED(projektLeiste, wahl)
     uebersichtZeigen()
+    ausgabeZeigen()
 END SUB
 
 ' Der Kreis neben der Wortzahl
@@ -157,6 +158,10 @@ SUB projektUebernehmen(p AS Projekt, szene AS INTEGER)
     karteZu()                            ' die Karte eines vorigen Projekts
     infoSichern()
     infoEintrag = NIL
+    ausgabeSichern()                     ' Titel und Autor des vorigen
+    ausAb = NIL
+    ausNur = FALSE
+    ausErgebnis = ""
     buch = p
     projektOffen = TRUE
     kartenFuerProjekt()
@@ -196,6 +201,9 @@ SUB projektSchliessen()
     karteZu()
     infoSichern()
     infoEintrag = NIL
+    ausgabeSichern()
+    ausAb = NIL
+    ausNur = FALSE
     zielleisteSetzen(FALSE)
     karten = []
     genannt = []

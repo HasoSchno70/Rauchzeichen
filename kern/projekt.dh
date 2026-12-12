@@ -4,8 +4,11 @@
 '     projekt.rauch     die Gliederung, selbst lesbares Markdown
 '     szenen/*.md       je Szene eine Datei
 '     papierkorb/*.md   entfernte Szenen (nichts geht verloren)
+'     titelbild.jpg     fuer das EPUB, wenn es eins gibt (oder .png)
 '
 '   projekt.rauch:      Titel: Der Drache im Nebel
+'                       Autor: Elanda Asche
+'                       Sprache: en             (ohne die Zeile: Deutsch)
 '                       Ziel: 80000
 '
 '                       # Erster Teil
@@ -48,11 +51,14 @@ END CLASS
 CLASS Projekt
     DIM ordner AS STRING
     DIM titel AS STRING
+    DIM autor AS STRING
+    DIM sprache AS STRING           ' "de" oder "en": wonach getrennt wird und wie "Inhalt" heisst
     DIM ziel AS INTEGER             ' so viele Woerter soll es haben, 0 = kein Ziel
     DIM liste AS ARRAY OF Eintrag
     SUB Init(o AS STRING, t AS STRING)
         ordner = o
         titel = t
+        sprache = "de"
     END SUB
 END CLASS
 
@@ -120,6 +126,8 @@ END FUNCTION
 
 FUNCTION projektText$(p AS Projekt) AS STRING
     DIM aus AS STRING = "Titel: " + p.titel + LF
+    IF p.autor <> "" THEN aus = aus + "Autor: " + p.autor + LF
+    IF p.sprache <> "de" THEN aus = aus + "Sprache: " + p.sprache + LF
     IF p.ziel > 0 THEN aus = aus + "Ziel: " + STR$(p.ziel) + LF
     DIM e AS Eintrag
     FOR EACH e IN p.liste
@@ -170,6 +178,10 @@ FUNCTION projektAusText(ordner AS STRING, text AS STRING) AS Projekt
         notiz = []
         IF LEFT$(z, 6) = "Titel:" THEN
             p.titel = titelSauber$(MID$(z, 6), p.titel)
+        ELSEIF LEFT$(z, 6) = "Autor:" THEN
+            p.autor = titelSauber$(MID$(z, 6), "")
+        ELSEIF LEFT$(z, 8) = "Sprache:" THEN
+            p.sprache = IIF(LOWER$(TRIM$(MID$(z, 8))) = "en", "en", "de")
         ELSEIF LEFT$(z, 5) = "Ziel:" THEN
             p.ziel = MAX(0, INT(VAL(TRIM$(MID$(z, 5)))))
         ELSEIF LEFT$(z, 3) = "## " THEN
@@ -387,12 +399,12 @@ FUNCTION nachbarSzene(p AS Projekt, i AS INTEGER, vorwaerts AS BOOLEAN) AS INTEG
 END FUNCTION
 
 ' Ein freier Dateiname im Ordner: "Elanda.md", "Elanda 2.md"; die eigene darf bleiben
-FUNCTION freierName$(ordner AS STRING, stamm AS STRING, eigene AS STRING) AS STRING
-    DIM name AS STRING = stamm + ".md"
+FUNCTION freierName$(ordner AS STRING, stamm AS STRING, eigene AS STRING, endung AS STRING = ".md") AS STRING
+    DIM name AS STRING = stamm + endung
     DIM n AS INTEGER = 2
     WHILE FILE_EXISTS(ordner + "/" + name)
         IF LOWER$(name) = LOWER$(eigene) THEN RETURN eigene
-        name = stamm + " " + STR$(n) + ".md"
+        name = stamm + " " + STR$(n) + endung
         n = n + 1
     WEND
     RETURN name
@@ -410,7 +422,8 @@ SUB inDenPapierkorb(p AS Projekt, datei AS STRING)
     DIM korb AS STRING = p.ordner + "/" + PAPIERKORB
     IF NOT DIR_EXISTS(korb) THEN DIR_CREATE(korb)
     DIM name AS STRING = BASENAME(datei)
-    FILE_RENAME(p.ordner + "/" + datei, korb + "/" + freierName$(korb, LEFT$(name, LEN(name) - 3), ""))
+    DIM endung AS STRING = MID$(name, INSTRREV(name, "."))
+    FILE_RENAME(p.ordner + "/" + datei, korb + "/" + freierName$(korb, LEFT$(name, LEN(name) - LEN(endung)), "", endung))
 END SUB
 
 ' Nimmt einen Eintrag heraus. Die Datei einer Szene kommt in den Papierkorb
@@ -501,11 +514,15 @@ FUNCTION szenenTitel$(inhalt AS STRING, nummer AS INTEGER) AS STRING
     RETURN LEFT$(t, LEN(t) - 3)
 END FUNCTION
 
-' Aus einem Text ein Projekt. Hat er # und ##, sind das Teile und Kapitel --
-' ausser die einzige # steht ganz vorn: dann ist sie der Titel. Hat er nur
-' eine Ebene, sind das Kapitel. * * * trennt Szenen, ### bleibt im Text.
-FUNCTION projektAusManuskript(ordner AS STRING, text AS STRING) AS Projekt
-    DIM zeilen AS ARRAY OF STRING = SPLIT$(REPLACE$(text, CR + LF, LF), LF)
+' Was die Ueberschriften eines Textes sind. Hat er # und ##, sind das Teile
+' und Kapitel -- ausser die einzige # steht ganz vorn: dann ist sie der
+' Titel. Hat er nur eine Ebene, sind das Kapitel.
+CLASS Aufbau
+    DIM titelZeile AS INTEGER       ' -1 = keine
+    DIM mitTeilen AS BOOLEAN
+END CLASS
+
+FUNCTION manuskriptAufbau(zeilen AS ARRAY OF STRING) AS Aufbau
     DIM eins AS INTEGER = 0
     DIM zwei AS INTEGER = 0
     DIM titelZeile AS INTEGER = -1
@@ -523,7 +540,19 @@ FUNCTION projektAusManuskript(ordner AS STRING, text AS STRING) AS Projekt
     NEXT
     ' eine einzige # ganz vorn ueber ## ist der Titel des Buchs
     IF eins <> 1 OR zwei = 0 THEN titelZeile = -1
-    DIM mitTeilen AS BOOLEAN = eins > 0 AND zwei > 0 AND titelZeile < 0
+    DIM a AS Aufbau = NEW Aufbau()
+    a.titelZeile = titelZeile
+    a.mitTeilen = eins > 0 AND zwei > 0 AND titelZeile < 0
+    RETURN a
+END FUNCTION
+
+' Aus einem Text ein Projekt: * * * trennt Szenen, ### bleibt im Text
+FUNCTION projektAusManuskript(ordner AS STRING, text AS STRING) AS Projekt
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(REPLACE$(text, CR + LF, LF), LF)
+    DIM bau AS Aufbau = manuskriptAufbau(zeilen)
+    DIM titelZeile AS INTEGER = bau.titelZeile
+    DIM mitTeilen AS BOOLEAN = bau.mitTeilen
+    DIM i AS INTEGER
 
     ordnerBereiten(ordner)
     DIM p AS Projekt = NEW Projekt(ordner, BASENAME(ordner))

@@ -1,0 +1,405 @@
+' Rauchzeichen -- das Ausgeben als Buch in der Oberflaeche (Strg+E): rechts
+' Format, Titel, Umfang und Seite, darunter Vorschau und Speichern.
+'
+' Titel, Autor und Sprache eines Projekts stehen in seiner Gliederung; bei
+' einem einzelnen Text gilt sein eigener Titel, der Autor wird gemerkt.
+' Die Vorschau ist eine Datei im Ordner der Einstellungen; sie geht beim
+' Beenden weg.
+
+DIM AUS_HINWEISE AS ARRAY OF STRING = [
+    "Zum Drucken oder Verschicken: Titelseite, Inhalt mit Seitenzahlen, jedes Kapitel auf einer neuen Seite.",
+    "Für Verlage: 30 Zeilen zu höchstens 60 Zeichen, Schreibmaschinenschrift, Titel und Seitenzahl oben.",
+    "Für E-Book-Reader, Tablet und Telefon. Die Schrift stellt ein, wer liest.",
+    "Eine einzige Datei für den Browser."]
+
+FUNCTION ausgabeSichtbar() AS BOOLEAN
+    RETURN rechts = "ausgabe" AND NOT fokus
+END FUNCTION
+
+' --- Zeigen -------------------------------------------------------------------------
+
+SUB feldSetzen(feld AS GTKWIDGET, t AS STRING)
+    ' wer gerade tippt, soll sein Leerzeichen am Ende behalten
+    IF titelSauber$(GTK_GET_TEXT$(feld), "") <> t THEN GTK_SET_TEXT(feld, t)
+END SUB
+
+SUB ausgabeZeigen()
+    GTK_SET_PROPERTY(ausgabeFeld, "visible", ausgabeSichtbar())
+    IF NOT ausgabeSichtbar() THEN RETURN
+    DIM w AS Ausgabewahl = ausJetzt
+    DIM nr AS INTEGER = ARRAY_INDEXOF(AUSGABE_ARTEN, w.art)
+    GTK_SET_SELECTED(ausArt, nr)
+    GTK_SET_TEXT(ausHinweis, AUS_HINWEISE[nr])
+    GTK_SET_PROPERTY(ausUmfangTeil, "visible", projektOffen)
+    GTK_SET_PROPERTY(ausSeitenTeil, "visible", w.art = "pdf")
+    GTK_SET_PROPERTY(ausBildTeil, "visible", w.art = "epub")
+    GTK_SET_PROPERTY(ausTitelei, "visible", w.art = "pdf" OR w.art = "html")
+    GTK_SET_SELECTED(ausPapier, ARRAY_INDEXOF(BUCH_PAPIERE, w.papier))
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(ausSchriften) - 1
+        IF ausSchriften[i].kennung = w.schrift THEN GTK_SET_SELECTED(ausSchrift, i)
+    NEXT
+    GTK_SET_VALUE(ausPunkt, w.punkt)
+    GTK_SET_CHECKED(ausBlocksatz, w.blocksatz)
+    GTK_SET_CHECKED(ausTrennen, w.trennen)
+    GTK_SET_CHECKED(ausTitelei, w.titelei)
+    GTK_SET_CHECKED(ausFertig, ausNur)
+    GTK_SET_PROPERTY(ausTrennen, "sensitive", trennDatei$(ausgabeSprache$(), trennOrdner()) <> "")
+    GTK_SET_SELECTED(ausSprache, ARRAY_INDEXOF(BUCH_SPRACHEN, ausgabeSprache$()))
+    IF projektOffen THEN
+        feldSetzen(ausTitelFeld, buch.titel)
+        feldSetzen(ausAutorFeld, ausgabeAutor$())
+        umfangZeigen()
+    ELSE
+        feldSetzen(ausTitelFeld, ausTitel)
+        feldSetzen(ausAutorFeld, ausgabeAutor$())
+    END IF
+    DIM bild AS STRING = IIF(projektOffen, titelbildJetzt$(), BASENAME(ausBild))
+    GTK_SET_TEXT(ausBildName, IIF(bild = "", "Keines", bild))
+    GTK_SET_PROPERTY(ausBildWeg, "sensitive", bild <> "")
+    ausTitelVon = "-"
+    ausgabeSumme()
+END SUB
+
+FUNCTION titelbildJetzt$() AS STRING
+    IF projektOffen THEN RETURN titelbild$(buch)
+    RETURN ""
+END FUNCTION
+
+FUNCTION ausgabeSprache$() AS STRING
+    IF projektOffen THEN RETURN buch.sprache
+    RETURN IIF(einstText$("ausgabe.sprache", "de") = "en", "en", "de")
+END FUNCTION
+
+' Ein Projekt, das noch keinen hat, bekommt den zuletzt genannten angeboten
+FUNCTION ausgabeAutor$() AS STRING
+    IF projektOffen THEN
+        IF buch.autor <> "" THEN RETURN buch.autor
+    END IF
+    RETURN einstText$("ausgabe.autor", "")
+END FUNCTION
+
+' Die Klappliste: das ganze Buch, dann Teile und Kapitel
+SUB umfangZeigen()
+    DIM namen AS ARRAY OF STRING = ["Das ganze Buch"]
+    ausEintraege = [NIL]
+    DIM e AS Eintrag
+    DIM wahl AS INTEGER = 0
+    FOR EACH e IN buch.liste
+        IF e.art <> "szene" THEN
+            IF e = ausAb THEN wahl = LEN(namen)
+            ARRAY_PUSH(namen, IIF(e.art = "teil", e.titel, "    " + e.titel))
+            ARRAY_PUSH(ausEintraege, e)
+        END IF
+    NEXT
+    IF wahl = 0 THEN ausAb = NIL         ' er ist entfernt
+    DIM kennung AS STRING = JOIN$(namen, LF)
+    IF kennung <> ausKennung THEN
+        ausKennung = kennung
+        GTK_DROPDOWN_CLEAR(ausUmfang)
+        DIM n AS STRING
+        FOR EACH n IN namen
+            GTK_DROPDOWN_ADD(ausUmfang, n)
+        NEXT
+    END IF
+    GTK_SET_SELECTED(ausUmfang, wahl)
+END SUB
+
+' Wie viel es ist -- oder was beim letzten Ausgeben herauskam
+SUB ausgabeSumme()
+    IF NOT ausgabeSichtbar() THEN RETURN
+    DIM t AS STRING
+    DIM n AS INTEGER = 0
+    IF projektOffen THEN
+        DIM szenen AS INTEGER
+        (szenen, n) = buchUmfang(buch, IIF(ausAb = NIL, -1, stelleVon(ausAb)), ausNur)
+        t = tausender$(szenen) + IIF(szenen = 1, " Szene · ", " Szenen · ") + tausender$(n) + " Wörter"
+    ELSE
+        IF letzterText <> ausTitelVon THEN
+            ausTitelVon = letzterText
+            ausTitelSelbst = textTitel$()
+            GTK_SET_PROPERTY(ausTitelFeld, "placeholder-text", ausTitelSelbst)
+        END IF
+        n = woerterJetzt
+        t = tausender$(n) + " Wörter"
+    END IF
+    IF n = 0 THEN t = "Da ist noch nichts auszugeben."
+    IF ausErgebnis <> "" AND n > 0 THEN t = ausErgebnis
+    IF GTK_GET_TEXT$(ausSumme) <> t THEN GTK_SET_TEXT(ausSumme, t)
+    GTK_SET_PROPERTY(ausVorschau, "sensitive", n > 0)
+    GTK_SET_PROPERTY(ausSpeichern, "sensitive", n > 0)
+END SUB
+
+' Der Titel eines einzelnen Textes: seine eine Ueberschrift ganz vorn, sonst
+' der Name der Datei oder sein Anfang
+FUNCTION textTitel$() AS STRING
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(letzterText, LF)
+    DIM bau AS Aufbau = manuskriptAufbau(zeilen)
+    IF bau.titelZeile >= 0 THEN RETURN kapitelTitel$(zeilen[bau.titelZeile])
+    IF pfad <> "" THEN RETURN REGEX_REPLACE(BASENAME(pfad), "\.[^.]*$", "")
+    RETURN dateiStamm$(letzterText)
+END FUNCTION
+
+' Ein anderer Text liegt auf dem Blatt: was fuer den vorigen galt, gilt nicht mehr
+SUB ausgabeAndererText()
+    IF projektOffen THEN RETURN
+    ausTitel = ""
+    ausBild = ""
+    ausErgebnis = ""
+    ausgabeZeigen()
+END SUB
+
+' --- Uebernehmen ----------------------------------------------------------------------
+
+' Liest alle Felder; gilt auch, wenn das Programm sie nur nachgefuehrt hat
+SUB ausgabeLesen()
+    DIM w AS Ausgabewahl = ausJetzt
+    DIM vorher AS STRING = wahlKennung$()
+    IF GTK_GET_SELECTED(ausArt) >= 0 THEN w.art = AUSGABE_ARTEN[GTK_GET_SELECTED(ausArt)]
+    IF GTK_GET_SELECTED(ausPapier) >= 0 THEN w.papier = BUCH_PAPIERE[GTK_GET_SELECTED(ausPapier)]
+    IF GTK_GET_SELECTED(ausSchrift) >= 0 THEN w.schrift = ausSchriften[GTK_GET_SELECTED(ausSchrift)].kennung
+    w.punkt = GTK_GET_VALUE(ausPunkt)
+    w.blocksatz = GTK_GET_CHECKED(ausBlocksatz)
+    w.trennen = GTK_GET_CHECKED(ausTrennen)
+    w.titelei = GTK_GET_CHECKED(ausTitelei)
+    ausNur = GTK_GET_CHECKED(ausFertig)
+    DIM sprache AS STRING = ausgabeSprache$()
+    IF GTK_GET_SELECTED(ausSprache) >= 0 THEN sprache = BUCH_SPRACHEN[GTK_GET_SELECTED(ausSprache)]
+    IF projektOffen THEN
+        IF GTK_GET_SELECTED(ausUmfang) >= 0 AND GTK_GET_SELECTED(ausUmfang) < LEN(ausEintraege) THEN ausAb = ausEintraege[GTK_GET_SELECTED(ausUmfang)]
+        IF sprache <> buch.sprache THEN
+            buch.sprache = sprache
+            projektSichern()
+        END IF
+    ELSE
+        einstSetzen("ausgabe.sprache", sprache)
+    END IF
+    IF wahlKennung$() = vorher THEN RETURN
+    ausErgebnis = ""
+    ausgabeZeigen()
+END SUB
+
+' Woran man merkt, dass sich an der Wahl etwas geaendert hat
+FUNCTION wahlKennung$() AS STRING
+    DIM w AS Ausgabewahl = ausJetzt
+    DIM ab AS INTEGER = -1
+    IF projektOffen AND ausAb <> NIL THEN ab = stelleVon(ausAb)
+    RETURN JOIN$([w.art, w.papier, w.schrift, STR$(w.punkt), STR$(w.blocksatz), STR$(w.trennen), STR$(w.titelei), ausgabeSprache$(), STR$(ab), STR$(ausNur)], "|")
+END FUNCTION
+
+SUB ausgabeGetippt()
+    IF NOT ausgabeSichtbar() THEN RETURN
+    DIM titel AS STRING = titelSauber$(GTK_GET_TEXT$(ausTitelFeld), "")
+    DIM autor AS STRING = titelSauber$(GTK_GET_TEXT$(ausAutorFeld), "")
+    IF projektOffen THEN
+        ' ein leeres Feld nimmt dem Buch nicht den Titel
+        IF titel <> "" AND titel <> buch.titel THEN
+            buch.titel = titel
+            ausGetippt = TRUE
+        END IF
+    ELSE
+        ausTitel = titel
+    END IF
+    ' der angebotene Autor kommt erst ins Projekt, wenn ihn jemand aendert
+    IF autor <> ausgabeAutor$() THEN
+        einstSetzen("ausgabe.autor", autor)
+        IF projektOffen THEN
+            buch.autor = autor
+            ausGetippt = TRUE
+        END IF
+    END IF
+    ausErgebnis = ""
+    ausZeit = MILLIS()
+END SUB
+
+' Titel und Autor des Projekts auf die Platte
+SUB ausgabeSichern()
+    IF NOT ausGetippt THEN RETURN
+    ausGetippt = FALSE
+    IF NOT projektOffen THEN RETURN
+    projektSichern()
+    GTK_SET_TEXT(naviKopf, UPPER$(buch.titel))
+    kapitelZeigen()
+END SUB
+
+SUB ausgabeMerken()
+    einstSetzen("ausgabe.art", ausJetzt.art)
+    einstSetzen("ausgabe.papier", ausJetzt.papier)
+    einstSetzen("ausgabe.schrift", ausJetzt.schrift)
+    einstSetzen("ausgabe.punkt", STR$(ausJetzt.punkt))
+    einstSetzenJa("ausgabe.blocksatz", ausJetzt.blocksatz)
+    einstSetzenJa("ausgabe.trennen", ausJetzt.trennen)
+    einstSetzenJa("ausgabe.titelei", ausJetzt.titelei)
+    vorschauWeg()
+END SUB
+
+' --- Ausgeben ---------------------------------------------------------------------------
+
+FUNCTION ausgabeBuch() AS Buchtext
+    IF projektOffen THEN RETURN buchAusProjekt(buch, ausgabeAutor$(), buch.sprache, IIF(ausAb = NIL, -1, stelleVon(ausAb)), ausNur)
+    DIM b AS Buchtext = buchAusText(letzterText, textTitel$(), ausgabeAutor$(), ausgabeSprache$())
+    IF ausTitel <> "" THEN b.titel = ausTitel
+    RETURN b
+END FUNCTION
+
+FUNCTION ausgabeMuster(sprache AS STRING) AS Trennmuster
+    IF MAPHAS(ausMuster, sprache) THEN RETURN MAPGET(ausMuster, sprache)
+    DIM datei AS STRING = trennDatei$(sprache, trennOrdner())
+    IF datei = "" THEN RETURN NIL
+    MAPPUT(ausMuster, sprache, musterLaden(datei))
+    RETURN MAPGET(ausMuster, sprache)
+END FUNCTION
+
+' Schreibt das Buch nach `ziel`; "" = gelungen, sonst warum nicht
+FUNCTION ausgabeNach$(ziel AS STRING) AS STRING
+    TRY
+        DIM b AS Buchtext = ausgabeBuch()
+        IF buchLeer(b) THEN RETURN "Außer Überschriften und Notizen steht nichts darin."
+        DIM umschlag AS STRING = ausBild
+        IF projektOffen THEN umschlag = IIF(titelbild$(buch) = "", "", buch.ordner + "/" + titelbild$(buch))
+        DIM e AS Ergebnis = buchAusgeben(b, ausJetzt, umschlag, ausgabeMuster(b.sprache), ausSchriften, ziel)
+        ausErgebnis = IIF(e.seiten = 0, "", tausender$(e.seiten) + IIF(e.seiten = 1, " Seite", " Seiten"))
+        IF e.fehlend <> "" THEN ausErgebnis = ausErgebnis + " · Diese Zeichen hat keine Schrift, im Buch steht ein Kästchen: " + LEFT$(e.fehlend, 20)
+    CATCH f
+        RETURN f
+    END TRY
+    ausgabeSumme()
+    RETURN ""
+END FUNCTION
+
+FUNCTION ausgabeBereit() AS BOOLEAN
+    ausgabeSichern()
+    IF projektOffen THEN
+        ' auch das, was eben erst getippt ist (ohne automatisches Sichern: gefragt)
+        RETURN dokumentVerlassen()
+    END IF
+    textHolen()
+    RETURN TRUE
+END FUNCTION
+
+FUNCTION ausgabeTitel$() AS STRING
+    DIM t AS STRING
+    IF projektOffen THEN
+        t = buch.titel
+        IF ausAb <> NIL THEN t = t + " – " + ausAb.titel
+    ELSE
+        t = IIF(ausTitel = "", textTitel$(), ausTitel)
+    END IF
+    RETURN dateiStamm$(t)
+END FUNCTION
+
+FUNCTION ausgabeSpeichernNach(wohin AS STRING) AS BOOLEAN
+    DIM ziel AS STRING = ausgabeName$(wohin, ausJetzt.art)
+    ' der Dialog hat nach dem Namen ohne Endung gefragt, nicht nach diesem
+    IF ziel <> wohin AND FILE_EXISTS(ziel) THEN
+        IF GTK_MESSAGE$(fenster, "„" + BASENAME(ziel) + "“ gibt es schon. Ersetzen?", "question") <> "yes" THEN RETURN FALSE
+    END IF
+    DIM fehler AS STRING = ausgabeNach$(ziel)
+    IF fehler <> "" THEN
+        GTK_MESSAGE$(fenster, "„" + BASENAME(ziel) + "“ ließ sich nicht speichern:" + LF + fehler, "error")
+        RETURN FALSE
+    END IF
+    melden("Gespeichert: " + BASENAME(ziel))
+    RETURN TRUE
+END FUNCTION
+
+' Wohin mit der Vorschau? Ein Betrachter kann die vorige noch festhalten,
+' darum gibt es mehrere Namen.
+FUNCTION vorschauOrdner$() AS STRING
+    RETURN datenOrdner + "/vorschau"
+END FUNCTION
+
+' Schreibt die Vorschau und nennt ihre Datei; "" = ging nicht (schon gesagt)
+FUNCTION vorschauSchreiben$() AS STRING
+    DIM o AS STRING = vorschauOrdner$()
+    DIM fehler AS STRING = ""
+    DIM n AS INTEGER
+    FOR n = 1 TO 9
+        DIM ziel AS STRING = o + "/" + ausgabeTitel$() + IIF(n = 1, "", " " + STR$(n)) + ausgabeEndung$(ausJetzt.art)
+        TRY
+            IF NOT DIR_EXISTS(o) THEN DIR_CREATE(o)
+            IF FILE_EXISTS(ziel) THEN FILE_DELETE(ziel)
+        CATCH e
+            fehler = e
+            CONTINUE
+        END TRY
+        fehler = ausgabeNach$(ziel)
+        IF fehler = "" THEN RETURN ziel
+        EXIT FOR
+    NEXT
+    GTK_MESSAGE$(fenster, "Die Vorschau ging nicht:" + LF + fehler, "error")
+    RETURN ""
+END FUNCTION
+
+SUB vorschauOeffnen()
+    DIM datei AS STRING = vorschauSchreiben$()
+    IF datei = "" THEN RETURN
+    TRY
+        DOC_OPEN(datei)
+        melden("Vorschau geöffnet " + uhrzeit$())
+    CATCH e
+        GTK_MESSAGE$(fenster, IIF(ausJetzt.art = "epub", "Auf diesem Rechner öffnet kein Programm EPUB-Dateien. Speichern geht trotzdem.", "Die Vorschau ließ sich nicht öffnen:" + LF + e), "info")
+    END TRY
+END SUB
+
+' Beim Beenden: was kein Betrachter mehr festhaelt
+SUB vorschauWeg()
+    IF NOT DIR_EXISTS(vorschauOrdner$()) THEN RETURN
+    DIM d AS STRING
+    FOR EACH d IN DIR_LIST(vorschauOrdner$())
+        TRY
+            FILE_DELETE(vorschauOrdner$() + "/" + BASENAME(d))
+        CATCH e
+            ' noch offen: beim naechsten Mal
+        END TRY
+    NEXT
+END SUB
+
+SUB bildWaehlen(bild AS STRING)
+    IF projektOffen THEN
+        TRY
+            titelbildSetzen(buch, bild)
+        CATCH e
+            GTK_MESSAGE$(fenster, "Das Titelbild ging nicht:" + LF + e, "error")
+        END TRY
+    ELSE
+        ausBild = bild
+    END IF
+    ausErgebnis = ""
+    ausgabeZeigen()
+END SUB
+
+FUNCTION ausgabeBefehl(tag AS STRING) AS BOOLEAN
+    SELECT CASE tag
+        CASE "ausgabe_auf"
+            ausErgebnis = ""
+            IF ausgabeSichtbar() THEN
+                rechtsSetzen("ausgabe", FALSE)
+            ELSE
+                IF fokus THEN fokusSetzen(FALSE)
+                rechtsSetzen("ausgabe", TRUE)
+            END IF
+        CASE "ausgabe_zu"
+            rechtsSetzen("ausgabe", FALSE)
+        CASE "ausgabe_wahl"
+            IF ausgabeSichtbar() THEN ausgabeLesen()
+        CASE "ausgabe_getippt"
+            ausgabeGetippt()
+        CASE "ausgabe_bild"
+            DIM bild AS STRING = GTK_FILE_OPEN$(fenster, "Titelbild", "Bilder|*.jpg;*.jpeg;*.png")
+            IF bild <> "" THEN bildWaehlen(bild)
+        CASE "ausgabe_bild_weg"
+            bildWaehlen("")
+        CASE "ausgabe_vorschau"
+            IF ausgabeBereit() THEN vorschauOeffnen()
+        CASE "ausgabe_speichern"
+            IF ausgabeBereit() THEN
+                DIM e AS STRING = ausgabeEndung$(ausJetzt.art)
+                DIM ziel AS STRING = GTK_FILE_SAVE$(fenster, "Als Buch ausgeben", ausgabeTitel$() + e, UPPER$(MID$(e, 1)) + "|*" + e)
+                IF ziel <> "" THEN ausgabeSpeichernNach(ziel)
+            END IF
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    RETURN TRUE
+END FUNCTION

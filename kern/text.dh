@@ -82,3 +82,8 @@ FUNCTION namensvorschlag$(t AS STRING) AS STRING
     NEXT
     RETURN "Unbenannt.md"
 END FUNCTION
+
+' In Anfuehrungszeichen, fuer CSS und XML
+FUNCTION q$(s AS STRING) AS STRING
+    RETURN CHR$(34) + s + CHR$(34)
+END FUNCTION

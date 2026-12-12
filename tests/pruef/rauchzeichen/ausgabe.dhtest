@@ -1,0 +1,848 @@
+' Ein Text oder Projekt als Buch: die Bloecke, HTML, EPUB, Silbentrennung und
+' der Satz der Seiten -- ohne Oberflaeche. Gesetzt wird mit den eingebauten
+' Schriften und mit winzigen Trennmustern: so ist das Ergebnis ueberall gleich.
+
+=== aus einem text werden bloecke
+IMPORT "rz.dh"
+DIM t AS STRING = JOIN$(["# Der Titel", "", "Vorwort <!-- nur fuer mich -->hier.", "## Eins", "* * *", "Ein **fettes _und_** Wort.", "<!-- ganz weg -->", "* * *", "* * *", "> Gesagt.", "### Zwischen", "- Punkt", "12. Zwölf", "***", "## Zwei", "Schluss.", "* * *"], LF)
+zeigen(buchAusText(t, "Vorgabe", "Ich", "de"))
+' ohne eine einzige # vorn gilt die Vorgabe, und # ist ein Kapitel
+zeigen(buchAusText("# A" + CR + LF + "Text" + CR + LF + "# B", "Vorgabe", "", "de"))
+' # und ## nebeneinander: Teile und Kapitel
+zeigen(buchAusText("# Erster" + LF + "## A" + LF + "a" + LF + "# Zweiter" + LF + "## B" + LF + "b", "Vorgabe", "", "de"))
+PRINT buchLeer(buchAusText("# Nur" + LF + "# Titel" + LF + "<!-- x -->", "", "", "de")); " "; buchLeer(buchAusText("a", "", "", "de")); " "; buchLeer(buchAusText("", "", "", "de"))
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+IMPORT "{sammlung}/../../../kern/buch.dh"
+IMPORT "{sammlung}/../../../kern/zip.dh"
+IMPORT "{sammlung}/../../../kern/ausgabe.dh"
+IMPORT "{sammlung}/../../../kern/trennung.dh"
+IMPORT "{sammlung}/../../../kern/satz.dh"
+IMPORT "{sammlung}/../../../kern/ausgeben.dh"
+SUB zeigen(b AS Buchtext)
+    PRINT RTRIM$("[" + b.titel + "] " + b.autor)
+    DIM k AS Block
+    DIM l AS Lauf
+    FOR EACH k IN b.bloecke
+        DIM t AS ARRAY OF STRING = []
+        FOR EACH l IN k.laeufe
+            ARRAY_PUSH(t, IIF(l.stil = "", "", l.stil + ":") + l.text)
+        NEXT
+        PRINT RTRIM$(k.art + " " + IIF(k.marke = "", "", k.marke + " ") + JOIN$(t, "|"))
+    NEXT
+END SUB
+--- erwartet
+[Der Titel] Ich
+absatz Vorwort hier.
+kapitel Eins
+absatz Ein |fett:fettes |fett-kursiv:und| Wort.
+wechsel
+zitat Gesagt.
+zwischen Zwischen
+punkt Punkt
+nummer 12. Zwölf
+kapitel Zwei
+absatz Schluss.
+[Vorgabe]
+kapitel A
+absatz Text
+kapitel B
+[Vorgabe]
+teil Erster
+kapitel A
+absatz a
+teil Zweiter
+kapitel B
+absatz b
+TRUE FALSE TRUE
+
+=== aus einem projekt: alles, ein kapitel, nur fertiges
+IMPORT "rz.dh"
+DIM p AS Projekt = projektLaden("buch/projekt.rauch")
+PRINT p.autor; "|"; p.sprache; "|"; p.titel
+zeigen(buchAusProjekt(p, p.autor, p.sprache))
+PRINT "-- Kapitel Auf"
+zeigen(buchAusProjekt(p, "", "de", 1))
+PRINT "-- fertig"
+zeigen(buchAusProjekt(p, "", "de", -1, TRUE))
+DIM n, w AS INTEGER
+(n, w) = buchUmfang(p, -1, FALSE)
+PRINT n; " "; w;
+(n, w) = buchUmfang(p, 1, FALSE)
+PRINT " | "; n; " "; w;
+(n, w) = buchUmfang(p, -1, TRUE)
+PRINT " | "; n; " "; w
+' Autor und Sprache ueberstehen das Speichern; Deutsch steht nicht eigens da
+PRINT REPLACE$(LEFT$(projektText$(p), 47), LF, " / ")
+p.autor = ""
+p.sprache = "de"
+PRINT REPLACE$(LEFT$(projektText$(p), 20), LF, " / ")
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+IMPORT "{sammlung}/../../../kern/buch.dh"
+IMPORT "{sammlung}/../../../kern/zip.dh"
+IMPORT "{sammlung}/../../../kern/ausgabe.dh"
+IMPORT "{sammlung}/../../../kern/trennung.dh"
+IMPORT "{sammlung}/../../../kern/satz.dh"
+IMPORT "{sammlung}/../../../kern/ausgeben.dh"
+SUB zeigen(b AS Buchtext)
+    PRINT RTRIM$("[" + b.titel + "] " + b.autor)
+    DIM k AS Block
+    DIM l AS Lauf
+    FOR EACH k IN b.bloecke
+        DIM t AS ARRAY OF STRING = []
+        FOR EACH l IN k.laeufe
+            ARRAY_PUSH(t, IIF(l.stil = "", "", l.stil + ":") + l.text)
+        NEXT
+        PRINT RTRIM$(k.art + " " + IIF(k.marke = "", "", k.marke + " ") + JOIN$(t, "|"))
+    NEXT
+END SUB
+--- datei buch/projekt.rauch
+Titel: Das Buch
+Autor:   Elanda  Asche
+Sprache: EN
+# Teil
+## Auf
+- [a](szenen/a.md)
+  Stand: Fertig
+  > Kurzfassung bleibt draussen
+  Notiz: Notiz auch
+- [b](szenen/b.md)
+## Leer
+- [c](szenen/c.md)
+## Ab
+- [d](szenen/d.md)
+  Stand: Fertig
+--- datei buch/szenen/a.md
+Eins zwei.
+* * *
+--- datei buch/szenen/b.md
+Drei.
+--- datei buch/szenen/c.md
+<!-- noch nichts -->
+--- datei buch/szenen/d.md
+Vier fünf sechs.
+--- erwartet
+Elanda Asche|en|Das Buch
+[Das Buch] Elanda Asche
+teil Teil
+kapitel Auf
+absatz Eins zwei.
+wechsel
+absatz Drei.
+kapitel Leer
+kapitel Ab
+absatz Vier fünf sechs.
+-- Kapitel Auf
+[Das Buch]
+kapitel Auf
+absatz Eins zwei.
+wechsel
+absatz Drei.
+-- fertig
+[Das Buch]
+teil Teil
+kapitel Auf
+absatz Eins zwei.
+kapitel Ab
+absatz Vier fünf sechs.
+4 8 | 2 3 | 2 5
+Titel: Das Buch / Autor: Elanda Asche / Sprache: en
+Titel: Das Buch /  / # T
+
+=== html
+IMPORT "rz.dh"
+DIM b AS Buchtext = buchAusText(JOIN$(["# Salz & <Rauch>", "## Eins", "**A & B**", "Zweiter", "- x", "- y", "1. eins", "> Zitat", "> noch", "## Zwei", "b"], LF), "", "Ich & Du", "en")
+DIM h AS STRING = buchHtml$(b, TRUE)
+PRINT MID$(h, INSTR(h, "<title>"), 42)
+PRINT MID$(h, INSTR(h, "</head>"))
+PRINT INSTR(buchHtml$(b, FALSE), "<nav>"); " "; INSTR(h, "<html lang=" + q$("en") + ">") > 0
+' Kapitel stehen im Verzeichnis unter ihrem Teil, und jeder Eintrag hat sein Ziel
+DIM g AS STRING = buchHtml$(buchAusText(JOIN$(["# Teil A", "## Eins", "a", "## Zwei", "b", "# Teil B", "## Drei", "c"], LF), "T", "", "de"), TRUE)
+PRINT REPLACE$(MID$(g, INSTR(g, "<ol>"), INSTR(g, "</nav>") - INSTR(g, "<ol>")), LF, "")
+DIM i AS INTEGER
+FOR i = 1 TO 6
+    PRINT INSTR(g, "id=" + q$("a" + STR$(i))) > 0; " ";
+NEXT
+PRINT
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+IMPORT "{sammlung}/../../../kern/buch.dh"
+IMPORT "{sammlung}/../../../kern/zip.dh"
+IMPORT "{sammlung}/../../../kern/ausgabe.dh"
+IMPORT "{sammlung}/../../../kern/trennung.dh"
+IMPORT "{sammlung}/../../../kern/satz.dh"
+IMPORT "{sammlung}/../../../kern/ausgeben.dh"
+--- enthaelt
+<title>Salz &amp; &lt;Rauch&gt;</title>
+<p>Ich &amp; Du</p>
+<h2>Contents</h2>
+<strong>A &amp; B</strong>
+<ul>
+<ol>
+-1 TRUE
+<ol><li><a href="#a1">Teil A</a><ol><li><a href="#a2">Eins</a></li><li><a href="#a3">Zwei</a></li></ol></li><li><a href="#a4">Teil B</a><ol><li><a href="#a5">Drei</a></li></ol></li></ol>
+TRUE TRUE TRUE TRUE TRUE FALSE
+
+=== epub: aufbau, reihenfolge, gueltiges xml
+IMPORT "rz.dh"
+DIM t AS STRING = JOIN$(["# Salz & Rauch", "vorn", "## Eins", "a", "## Zwei", "b"], LF)
+DIM b AS Buchtext = buchAusText(t, "", "Ich", "de")
+DIM roh AS BUFFER = buchEpub(b, "bild.png", "2026-12-12T10:00:00Z")
+FILE_WRITE_BYTES("buch.epub", roh)
+' mimetype ist der erste Eintrag und liegt ungepackt im Archiv: so verlangt es das Format
+PRINT BUFFER_LEN(roh) > 1000; " "; INSTR(FILE_READ$("buch.epub", "latin1"), "mimetypeapplication/epub+zip")
+DIM n AS STRING
+FOR EACH n IN ZIP_LIST("buch.epub")
+    DIM gut AS STRING = ""
+    IF REGEX_TEST(n, "(xhtml|opf|ncx|xml)$") THEN
+        DIM x AS XML_HANDLE = XML_PARSE(ZIP_READ$("buch.epub", n))
+        gut = " xml"
+    END IF
+    PRINT n; gut
+NEXT
+DIM o AS STRING = ZIP_READ$("buch.epub", "buch/inhalt.opf")
+PRINT REGEX_REPLACE(REGEX_REPLACE(MID$(o, INSTR(o, "<spine")), "\s+", " "), "</package>.*", "")
+PRINT INSTR(o, "Salz &amp; Rauch") > 0; " "; INSTR(o, "cover-image") > 0; " "; INSTR(o, "2026-12-12T10:00:00Z") > 0
+' dieselbe Nummer bei demselben Buch, eine andere bei einem anderen
+PRINT buchNummer$(b) = buchNummer$(buchAusText(t + LF + "mehr", "", "Ich", "de")); " "; buchNummer$(b) = buchNummer$(buchAusText(t, "", "Du", "de")); " "; LEN(buchNummer$(b))
+DIM ohne AS BUFFER = buchEpub(b, "", "2026-12-12T10:00:00Z")
+FILE_WRITE_BYTES("ohne.epub", ohne)
+PRINT ZIP_READ$("buch.epub", "buch/umschlag.png") = ZIP_READ$("buch.epub", "buch/umschlag.png"); " "; INSTR(JOIN$(ZIP_LIST("ohne.epub"), " "), "umschlag")
+PRINT crcVon(BUFFER_FROM_STRING("123456789"))
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+IMPORT "{sammlung}/../../../kern/buch.dh"
+IMPORT "{sammlung}/../../../kern/zip.dh"
+IMPORT "{sammlung}/../../../kern/ausgabe.dh"
+IMPORT "{sammlung}/../../../kern/trennung.dh"
+IMPORT "{sammlung}/../../../kern/satz.dh"
+IMPORT "{sammlung}/../../../kern/ausgeben.dh"
+--- datei bild.png
+kein echtes Bild
+--- enthaelt
+TRUE 30
+mimetype
+META-INF/container.xml xml
+buch/stil.css
+buch/umschlag.png
+<spine toc="ncx"> <itemref idref="umschlag"/> <itemref idref="titel"/> <itemref idref="verzeichnis"/> <itemref idref="text001"/> <itemref idref="text002"/> <itemref idref="text003"/> </spine>
+TRUE TRUE TRUE
+TRUE FALSE 45
+TRUE -1
+3421780262
+
+=== silbentrennung
+IMPORT "rz.dh"
+DIM m AS Trennmuster = musterLaden("hyph_de_DE.dic")
+DIM w AS STRING
+FOR EACH w IN ["Staubecken", "staubecken", "Rauch", "Feuer", "Ofen", "Ofenrohr", "Offenrohr", "Nüstern", "Tafeln", "Hoffen", "Kabine"]
+    PRINT w; ": "; getrennt$(m, w)
+NEXT
+PRINT LEN(trennStellen(NIL, "Staubecken")); " "; m.laengste
+' die eine Datei in einem Unterordner, die andere daneben; Englisch fehlt
+PRINT trennDatei$("de", ["leer", "office"]); " "; trennDatei$("de", ["leer", "."]); " ["; trennDatei$("en", ["office", "."]); "]"
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+IMPORT "{sammlung}/../../../kern/buch.dh"
+IMPORT "{sammlung}/../../../kern/zip.dh"
+IMPORT "{sammlung}/../../../kern/ausgabe.dh"
+IMPORT "{sammlung}/../../../kern/trennung.dh"
+IMPORT "{sammlung}/../../../kern/satz.dh"
+IMPORT "{sammlung}/../../../kern/ausgeben.dh"
+FUNCTION getrennt$(m AS Trennmuster, w AS STRING) AS STRING
+    DIM s AS STRING = w
+    DIM st AS ARRAY OF INTEGER = trennStellen(m, w)
+    DIM i AS INTEGER
+    FOR i = LEN(st) - 1 TO 0 STEP -1
+        s = LEFT$(s, st[i]) + "-" + MID$(s, st[i])
+    NEXT
+    RETURN s
+END FUNCTION
+--- verzeichnis office
+--- verzeichnis office/dict-de
+--- datei office/dict-de/hyph_de_DE.dic
+UTF-8
+--- datei hyph_de_DE.dic
+UTF-8
+% ein Kommentar
+LEFTHYPHENMIN 2
+u1b
+b1e
+n1r
+NEXTLEVEL
+e1c
+u1e
+o1f
+f1f
+2f1fe
+s1te
+üs1t
+ta1f
+a2b
+1bi
+--- erwartet
+Staubecken: Stau-be-cken
+staubecken: stau-be-cken
+Rauch: Rauch
+Feuer: Feuer
+Ofen: Ofen
+Ofenrohr: Ofen-rohr
+Offenrohr: Of-fen-rohr
+Nüstern: Nüs-tern
+Tafeln: Ta-feln
+Hoffen: Hof-fen
+Kabine: Kabine
+0 3
+office/dict-de/hyph_de_DE.dic ./hyph_de_DE.dic []
+
+=== zeilen: umbruch, blocksatz, trennen, kleben
+IMPORT "rz.dh"
+DIM m AS Trennmuster = musterAus("UTF-8" + LF + "e1n" + LF + "r1f" + LF)
+' gleich breite Zeichen, 30 je Zeile: so laesst sich zaehlen
+DIM a AS Satzart = schmal(30, m)
+seiteZeigen("Er ging und blieb stehen, dann lief er weiter.", a)
+PRINT "-- Blocksatz"
+a.blocksatz = TRUE
+seiteZeigen("Er ging und blieb stehen, dann lief er weiter.", a)
+' im Blocksatz endet jede Zeile am Rand, nur die letzte nicht; was klebt, bleibt dicht
+raenderZeigen("Er ging, **wirklich**, und blieb dann dort, _ja_, bis zum Ende.", a)
+a.blocksatz = FALSE
+raenderZeigen("Er ging, **wirklich**, und blieb dann dort, _ja_, bis zum Ende.", a)
+PRINT "-- trennt am Bindestrich, klebt Satzzeichen an Fettes"
+seiteZeigen("Der große kleine alte Feuer-Drache kam **wirklich**, _oder_?", a)
+PRINT "-- eine Adresse, die in keine Zeile passt"
+seiteZeigen("Sieh www.beispiel.org/ein/sehr/langer/pfad/zu/nichts nach.", a)
+PRINT "-- ohne Muster"
+seiteZeigen("Er ging und blieb stehen, dann lief er weiter.", schmal(30, NIL))
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+IMPORT "{sammlung}/../../../kern/buch.dh"
+IMPORT "{sammlung}/../../../kern/zip.dh"
+IMPORT "{sammlung}/../../../kern/ausgabe.dh"
+IMPORT "{sammlung}/../../../kern/trennung.dh"
+IMPORT "{sammlung}/../../../kern/satz.dh"
+IMPORT "{sammlung}/../../../kern/ausgeben.dh"
+' Zeilen zu n Zeichen einer Schrift, in der alle gleich breit sind
+FUNCTION schmal(n AS INTEGER, m AS Trennmuster) AS Satzart
+    DIM a AS Satzart = buchseite("a5", "mono", 10.0, FALSE, FALSE, m)
+    DIM p AS PDF = PDF_NEW("a5")
+    PDF_SET_FONT(p, "mono", 10.0)
+    a.rechts = PDF_PAGE_WIDTH(p) - a.links - PDF_TEXT_WIDTH(p, REPEAT$("n", n)) - 0.01
+    RETURN a
+END FUNCTION
+FUNCTION seitenZeilen(s AS Seite) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM zuletzt AS FLOAT = -1.0
+    DIM st AS Stueck
+    FOR EACH st IN s.stuecke
+        IF st.zeile <> zuletzt THEN ARRAY_PUSH(aus, "")
+        zuletzt = st.zeile
+        aus[LEN(aus) - 1] = aus[LEN(aus) - 1] + st.text
+    NEXT
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(aus) - 1
+        aus[i] = RTRIM$(aus[i])
+    NEXT
+    RETURN aus
+END FUNCTION
+FUNCTION seitenText$(s AS Seite, zwischen AS STRING) AS STRING
+    RETURN JOIN$(seitenZeilen(s), zwischen)
+END FUNCTION
+SUB seiteZeigen(t AS STRING, a AS Satzart)
+    DIM s AS Satz = setzen(buchAusText(t, "", "", "de"), a, buchSchriften([]))
+    DIM i AS INTEGER
+    DIM z AS ARRAY OF STRING = seitenZeilen(s.seiten[0])
+    FOR i = 0 TO LEN(z) - 1
+        PRINT i; ": "; z[i]
+    NEXT
+END SUB
+' Je Zeile der Platz am rechten Rand und die Stellen, an denen es weitergeht
+SUB raenderZeigen(t AS STRING, a AS Satzart)
+    DIM s AS Satz = setzen(buchAusText(t, "", "", "de"), a, buchSchriften([]))
+    DIM zeile AS FLOAT = -1.0
+    DIM ende AS FLOAT = 0.0
+    DIM st AS Stueck
+    FOR EACH st IN s.seiten[0].stuecke
+        IF st.zeile <> zeile THEN
+            IF zeile >= 0.0 THEN PRINT " |"; ROUND(a.links + s.breite - ende, 1)
+        ELSE
+            PRINT " "; ROUND(st.x - ende, 1);
+        END IF
+        zeile = st.zeile
+        PDF_SET_FONT(s.p, st.schrift, st.groesse)
+        ende = st.x + PDF_TEXT_WIDTH(s.p, RTRIM$(st.text))
+    NEXT
+    PRINT " |"; ROUND(a.links + s.breite - ende, 1)
+END SUB
+--- erwartet
+0: Er ging und blieb stehen, dann
+1: lief er weiter.
+-- Blocksatz
+0: Er ging und blieb stehen, dann
+1: lief er weiter.
+ 3.2 3.2 0.0 3.2 3.2 |0.0
+ 2.1 2.1 0.0 2.1 2.1 2.1 |4.3
+ 2.1 2.1 0.0 2.1 2.1 |4.3
+ 2.1 2.1 0.0 2.1 2.1 2.1 |4.3
+-- trennt am Bindestrich, klebt Satzzeichen an Fettes
+0: Der große kleine alte Feuer-
+1: Drache kam wirklich, oder?
+-- eine Adresse, die in keine Zeile passt
+0: Sieh
+1: www.beispiel.org/ein/sehr/lang
+2: er/pfad/zu/nichts nach.
+-- ohne Muster
+0: Er ging und blieb stehen, dann
+1: lief er weiter.
+
+=== seiten: kapitel oben, keine einzelne zeile, inhalt mit zahlen
+IMPORT "rz.dh"
+DIM zeilen AS ARRAY OF STRING = ["# Das Buch", "## Eins"]
+DIM i AS INTEGER
+FOR i = 1 TO 40
+    ARRAY_PUSH(zeilen, "Er ging und blieb dann stehen, und dann lief er doch noch weiter, immer weiter, bis er nicht mehr konnte und sich setzte. Nummer " + STR$(i) + ".")
+NEXT
+ARRAY_PUSH(zeilen, "## Zwei")
+ARRAY_PUSH(zeilen, "Kurz.")
+DIM b AS Buchtext = buchAusText(JOIN$(zeilen, LF), "", "Ich", "de")
+DIM a AS Satzart = buchseite("a6", "serif", 10.0, TRUE, TRUE, NIL)
+DIM s AS Satz = satzPdf(b, a, buchSchriften([]))
+PRINT "Seiten: "; LEN(s.seiten); " "; PDF_PAGE_COUNT(s.p); ", Zeilen je Seite: "; a.zeilen
+PRINT "Titel: "; seitenText$(s.seiten[0], " "); " | "; seitenText$(s.seiten[1], " "); "|"
+PRINT seitenText$(s.seiten[2], " ")
+' die Zahlen im Inhalt stimmen: dort steht die Ueberschrift
+DIM k AS INTEGER
+FOR k = 4 TO LEN(s.seiten) - 1
+    IF INSTR(seitenText$(s.seiten[k], " "), "Eins ") = 0 OR INSTR(seitenText$(s.seiten[k], " "), "Zwei ") = 0 THEN PRINT "Kapitel auf "; s.seiten[k].nummer; ", mit Zahl: "; NOT s.seiten[k].ohneZahl
+NEXT
+PRINT "ohne Zahl: "; s.seiten[0].ohneZahl; " "; s.seiten[3].ohneZahl
+' jede Zeile beginnt am Rand oder eingerueckt, keine geht ueber den rechten hinaus
+DIM zuBreit AS INTEGER = 0
+DIM einzeln AS INTEGER = 0
+DIM st AS Stueck
+FOR k = 4 TO LEN(s.seiten) - 1
+    DIM t AS ARRAY OF STRING = seitenZeilen(s.seiten[k])
+    FOR EACH st IN s.seiten[k].stuecke
+        PDF_SET_FONT(s.p, st.schrift, st.groesse)
+        IF st.x + PDF_TEXT_WIDTH(s.p, RTRIM$(st.text)) > a.links + s.breite + 0.02 THEN zuBreit = zuBreit + 1
+    NEXT
+    ' oben steht nie allein der Rest eines Absatzes, unten nie allein sein Anfang
+    IF LEN(t) > 1 THEN
+        IF t[0] <> "Eins" AND LEFT$(t[0], 7) <> "Er ging" AND LEFT$(t[1], 7) = "Er ging" THEN einzeln = einzeln + 1
+        IF LEFT$(t[LEN(t) - 1], 7) = "Er ging" THEN einzeln = einzeln + 1
+    END IF
+NEXT
+PRINT "zu breit: "; zuBreit; ", einzeln: "; einzeln
+' zweite Zeile eines Absatzes: im Blocksatz endet sie genau am Rand
+DIM letztes AS Stueck
+FOR EACH st IN s.seiten[4].stuecke
+    IF st.zeile = s.seiten[4].stuecke[1].zeile THEN letztes = st
+NEXT
+PDF_SET_FONT(s.p, letztes.schrift, letztes.groesse)
+PRINT "Blocksatz: "; ABS(letztes.x + PDF_TEXT_WIDTH(s.p, RTRIM$(letztes.text)) - a.links - s.breite) < 0.02
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+IMPORT "{sammlung}/../../../kern/buch.dh"
+IMPORT "{sammlung}/../../../kern/zip.dh"
+IMPORT "{sammlung}/../../../kern/ausgabe.dh"
+IMPORT "{sammlung}/../../../kern/trennung.dh"
+IMPORT "{sammlung}/../../../kern/satz.dh"
+IMPORT "{sammlung}/../../../kern/ausgeben.dh"
+' Zeilen zu n Zeichen einer Schrift, in der alle gleich breit sind
+FUNCTION schmal(n AS INTEGER, m AS Trennmuster) AS Satzart
+    DIM a AS Satzart = buchseite("a5", "mono", 10.0, FALSE, FALSE, m)
+    DIM p AS PDF = PDF_NEW("a5")
+    PDF_SET_FONT(p, "mono", 10.0)
+    a.rechts = PDF_PAGE_WIDTH(p) - a.links - PDF_TEXT_WIDTH(p, REPEAT$("n", n)) - 0.01
+    RETURN a
+END FUNCTION
+FUNCTION seitenZeilen(s AS Seite) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM zuletzt AS FLOAT = -1.0
+    DIM st AS Stueck
+    FOR EACH st IN s.stuecke
+        IF st.zeile <> zuletzt THEN ARRAY_PUSH(aus, "")
+        zuletzt = st.zeile
+        aus[LEN(aus) - 1] = aus[LEN(aus) - 1] + st.text
+    NEXT
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(aus) - 1
+        aus[i] = RTRIM$(aus[i])
+    NEXT
+    RETURN aus
+END FUNCTION
+FUNCTION seitenText$(s AS Seite, zwischen AS STRING) AS STRING
+    RETURN JOIN$(seitenZeilen(s), zwischen)
+END FUNCTION
+SUB seiteZeigen(t AS STRING, a AS Satzart)
+    DIM s AS Satz = setzen(buchAusText(t, "", "", "de"), a, buchSchriften([]))
+    DIM i AS INTEGER
+    DIM z AS ARRAY OF STRING = seitenZeilen(s.seiten[0])
+    FOR i = 0 TO LEN(z) - 1
+        PRINT i; ": "; z[i]
+    NEXT
+END SUB
+--- erwartet
+Seiten: 13 13, Zeilen je Seite: 23
+Titel: Ich Das Buch | |
+Inhalt Eins ........................5 Zwei ........................13
+Kapitel auf 5, mit Zahl: TRUE
+Kapitel auf 13, mit Zahl: TRUE
+ohne Zahl: TRUE TRUE
+zu breit: 0, einzeln: 0
+Blocksatz: TRUE
+
+=== teile, zitate, listen, umbruch um szenenwechsel
+IMPORT "rz.dh"
+DIM a AS Satzart = schmal(30, NIL)
+a.normseite = FALSE
+a.zeilen = 21
+DIM b AS Buchtext = buchAusText(JOIN$(["# Teil", "## Kapitel", "Vorn.", "Danach.", "> Gesagt.", "Weiter.", "- Punkt", "2. Zwei", "Ende.", "* * *", "Neu.", "### Zwischen", "Text.", "# Teil zwei", "Gleich.", "## Letztes", "x"], LF), "", "", "de")
+DIM s AS Satz = satzPdf(b, a, buchSchriften([]))
+DIM i AS INTEGER
+FOR i = 0 TO LEN(s.seiten) - 1
+    PRINT "Seite "; s.seiten[i].nummer; IIF(s.seiten[i].ohneZahl, " ohne Zahl", "")
+    DIM st AS Stueck
+    FOR EACH st IN s.seiten[i].stuecke
+        PRINT "  "; INT(st.zeile); " +"; INT(st.x - a.links); " "; RTRIM$(st.text); " "; MID$(st.schrift, 4)
+    NEXT
+NEXT
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+IMPORT "{sammlung}/../../../kern/buch.dh"
+IMPORT "{sammlung}/../../../kern/zip.dh"
+IMPORT "{sammlung}/../../../kern/ausgabe.dh"
+IMPORT "{sammlung}/../../../kern/trennung.dh"
+IMPORT "{sammlung}/../../../kern/satz.dh"
+IMPORT "{sammlung}/../../../kern/ausgeben.dh"
+' Zeilen zu n Zeichen einer Schrift, in der alle gleich breit sind
+FUNCTION schmal(n AS INTEGER, m AS Trennmuster) AS Satzart
+    DIM a AS Satzart = buchseite("a5", "mono", 10.0, FALSE, FALSE, m)
+    DIM p AS PDF = PDF_NEW("a5")
+    PDF_SET_FONT(p, "mono", 10.0)
+    a.rechts = PDF_PAGE_WIDTH(p) - a.links - PDF_TEXT_WIDTH(p, REPEAT$("n", n)) - 0.01
+    RETURN a
+END FUNCTION
+FUNCTION seitenZeilen(s AS Seite) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM zuletzt AS FLOAT = -1.0
+    DIM st AS Stueck
+    FOR EACH st IN s.stuecke
+        IF st.zeile <> zuletzt THEN ARRAY_PUSH(aus, "")
+        zuletzt = st.zeile
+        aus[LEN(aus) - 1] = aus[LEN(aus) - 1] + st.text
+    NEXT
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(aus) - 1
+        aus[i] = RTRIM$(aus[i])
+    NEXT
+    RETURN aus
+END FUNCTION
+FUNCTION seitenText$(s AS Seite, zwischen AS STRING) AS STRING
+    RETURN JOIN$(seitenZeilen(s), zwischen)
+END FUNCTION
+SUB seiteZeigen(t AS STRING, a AS Satzart)
+    DIM s AS Satz = setzen(buchAusText(t, "", "", "de"), a, buchSchriften([]))
+    DIM i AS INTEGER
+    DIM z AS ARRAY OF STRING = seitenZeilen(s.seiten[0])
+    FOR i = 0 TO LEN(z) - 1
+        PRINT i; ": "; z[i]
+    NEXT
+END SUB
+--- erwartet
+Seite 1 ohne Zahl
+  7 +23 Teil 
+Seite 2
+  3 +19 Kapitel 
+  7 +0 Vorn. 
+  8 +4 Danach. 
+  10 +7 Gesagt. -kursiv
+  12 +0 Weiter. 
+  14 +0 • 
+  14 +7 Punkt 
+  16 +0 2. 
+  16 +7 Zwei 
+  18 +0 Ende. 
+Seite 3
+  0 +26 * 
+  0 +30 * 
+  0 +35 * 
+  2 +0 Neu. 
+  4 +0 Zwischen -fett
+  6 +0 Text. 
+Seite 4 ohne Zahl
+  7 +13 Teil 
+  7 +33 zwei 
+Seite 5
+  0 +0 Gleich. 
+Seite 6
+  3 +19 Letztes 
+  7 +0 x 
+
+=== ein buch ohne titel: die leere erste seite bleibt eine seite
+IMPORT "rz.dh"
+DIM s AS Satz = satzPdf(buchAusText("## A" + LF + "a" + LF + "## B", "", "", "de"), buchseite("a5", "serif", 10.0, FALSE, TRUE, NIL), buchSchriften([]))
+PRINT LEN(s.seiten[0].stuecke); " "; LEN(s.seiten); " "; PDF_PAGE_COUNT(s.p)
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+IMPORT "{sammlung}/../../../kern/buch.dh"
+IMPORT "{sammlung}/../../../kern/zip.dh"
+IMPORT "{sammlung}/../../../kern/ausgabe.dh"
+IMPORT "{sammlung}/../../../kern/trennung.dh"
+IMPORT "{sammlung}/../../../kern/satz.dh"
+IMPORT "{sammlung}/../../../kern/ausgeben.dh"
+--- erwartet
+0 6 6
+
+=== normseite: 30 zeilen zu 60 zeichen
+IMPORT "rz.dh"
+DIM z AS STRING = ""
+DIM i AS INTEGER
+FOR i = 1 TO 400
+    z = z + "abcdefgh" + IIF(i MOD 3 = 0, "i", "") + " "
+NEXT
+DIM b AS Buchtext = buchAusText("# Ein sehr langer Titel fuer eine Kopfzeile, die nicht passt" + LF + "## Eins" + LF + REPEAT$("x", 60) + LF + z + LF + "* * *" + LF + REPEAT$("y", 61), "", "Elanda Asche", "en")
+DIM n AS Satzart = normseite()
+DIM s AS Satz = satzPdf(b, n, buchSchriften([]))
+DIM laengste AS INTEGER = 0
+DIM meiste AS INTEGER = 0
+DIM k AS INTEGER
+DIM t AS STRING
+FOR k = 0 TO LEN(s.seiten) - 1
+    meiste = MAX(meiste, LEN(seitenZeilen(s.seiten[k])))
+    FOR EACH t IN seitenZeilen(s.seiten[k])
+        laengste = MAX(laengste, LEN(t))
+    NEXT
+NEXT
+PRINT "Seiten "; LEN(s.seiten); ", Zeilen "; meiste; ", Zeichen "; laengste; ""
+PRINT seitenZeilen(s.seiten[0])[0]; " / "; seitenZeilen(s.seiten[0])[1]
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+IMPORT "{sammlung}/../../../kern/buch.dh"
+IMPORT "{sammlung}/../../../kern/zip.dh"
+IMPORT "{sammlung}/../../../kern/ausgabe.dh"
+IMPORT "{sammlung}/../../../kern/trennung.dh"
+IMPORT "{sammlung}/../../../kern/satz.dh"
+IMPORT "{sammlung}/../../../kern/ausgeben.dh"
+' Zeilen zu n Zeichen einer Schrift, in der alle gleich breit sind
+FUNCTION schmal(n AS INTEGER, m AS Trennmuster) AS Satzart
+    DIM a AS Satzart = buchseite("a5", "mono", 10.0, FALSE, FALSE, m)
+    DIM p AS PDF = PDF_NEW("a5")
+    PDF_SET_FONT(p, "mono", 10.0)
+    a.rechts = PDF_PAGE_WIDTH(p) - a.links - PDF_TEXT_WIDTH(p, REPEAT$("n", n)) - 0.01
+    RETURN a
+END FUNCTION
+FUNCTION seitenZeilen(s AS Seite) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM zuletzt AS FLOAT = -1.0
+    DIM st AS Stueck
+    FOR EACH st IN s.stuecke
+        IF st.zeile <> zuletzt THEN ARRAY_PUSH(aus, "")
+        zuletzt = st.zeile
+        aus[LEN(aus) - 1] = aus[LEN(aus) - 1] + st.text
+    NEXT
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(aus) - 1
+        aus[i] = RTRIM$(aus[i])
+    NEXT
+    RETURN aus
+END FUNCTION
+FUNCTION seitenText$(s AS Seite, zwischen AS STRING) AS STRING
+    RETURN JOIN$(seitenZeilen(s), zwischen)
+END FUNCTION
+SUB seiteZeigen(t AS STRING, a AS Satzart)
+    DIM s AS Satz = setzen(buchAusText(t, "", "", "de"), a, buchSchriften([]))
+    DIM i AS INTEGER
+    DIM z AS ARRAY OF STRING = seitenZeilen(s.seiten[0])
+    FOR i = 0 TO LEN(z) - 1
+        PRINT i; ": "; z[i]
+    NEXT
+END SUB
+--- erwartet
+Seiten 3, Zeilen 30, Zeichen 60
+Eins / xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+
+=== schriften: ersatz fuer fehlende zeichen, nur mit vier schnitten
+IMPORT "rz.dh"
+DIM b AS Buchtext = buchAusText("Ein ☃ und ein " + CHR$(57344) + "x und wieder " + CHR$(57344) + "x.", "T", "", "de")
+b.bloecke[0].laeufe[0].text = REPLACE$(b.bloecke[0].laeufe[0].text, "x.", "x")
+DIM s AS Satz = satzPdf(b, buchseite("a5", "serif", 10.0, FALSE, FALSE, NIL), buchSchriften([]))
+DIM st AS Stueck
+FOR EACH st IN s.seiten[0].stuecke
+    PRINT "["; st.text; "]"; st.schrift; " ";
+NEXT
+PRINT
+PRINT LEN(s.fehlend); " "; s.fehlend = CHR$(57344)
+DIM f AS Buchschrift
+FOR EACH f IN buchSchriften(["drei", "vier", "nochmal"])
+    PRINT f.kennung; " "; f.name; " "; LEN(f.dateien)
+NEXT
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+IMPORT "{sammlung}/../../../kern/buch.dh"
+IMPORT "{sammlung}/../../../kern/zip.dh"
+IMPORT "{sammlung}/../../../kern/ausgabe.dh"
+IMPORT "{sammlung}/../../../kern/trennung.dh"
+IMPORT "{sammlung}/../../../kern/satz.dh"
+IMPORT "{sammlung}/../../../kern/ausgeben.dh"
+--- verzeichnis drei
+--- verzeichnis vier
+--- verzeichnis nochmal
+--- datei drei/pala.ttf
+x
+--- datei drei/palab.ttf
+x
+--- datei drei/palai.ttf
+x
+--- datei vier/georgia.ttf
+x
+--- datei vier/georgiab.ttf
+x
+--- datei vier/georgiai.ttf
+x
+--- datei vier/georgiaz.ttf
+x
+--- datei nochmal/georgia.ttf
+x
+--- datei nochmal/georgiab.ttf
+x
+--- datei nochmal/georgiai.ttf
+x
+--- datei nochmal/georgiaz.ttf
+x
+--- erwartet
+[Ein ]serif [☃ ]sans [und ]serif [ein ]serif [□x ]sans [und ]serif [wieder ]serif [□x ]sans 
+1 TRUE
+georgia Georgia 4
+serif DejaVu Serif 0
+
+=== ausgeben: vier arten, titelbild, unsinn in den einstellungen
+IMPORT "rz.dh"
+DIM sch AS ARRAY OF Buchschrift = buchSchriften([])
+DIM u AS Ausgabewahl = ausgabewahl("docx", "a3", "comic", 99.0, sch)
+PRINT u.art; " "; u.papier; " "; u.schrift; " "; u.punkt; " "; u.titelei
+PRINT ausgabeName$("buch", "epub"); " "; ausgabeName$("Band 2. Teil", "norm"); " "; ausgabeName$("Buch.PDF", "pdf")
+DIM b AS Buchtext = buchAusText("# T" + LF + "## A" + LF + "a" + LF + "## B" + LF + "b", "", "", "de")
+DIM a AS STRING
+FOR EACH a IN AUSGABE_ARTEN
+    DIM ziel AS STRING = ausgabeName$("aus_" + a, a)
+    WRITEALL(ziel, "alt")
+    DIM e AS Ergebnis = buchAusgeben(b, ausgabewahl(a, "a5", "serif", 10.0, sch), "", NIL, sch, ziel)
+    PRINT ziel; " "; e.seiten; " "; LEFT$(FILE_READ$(ziel, "latin1"), 4); " "; FILE_EXISTS(ziel + ".rauchzeichen-tmp")
+NEXT
+PRINT REGEX_TEST(weltzeit$(), "^20\d\d-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+' das Titelbild kommt als Kopie ins Projekt, das vorige in den Papierkorb
+DIM p AS Projekt = NEW Projekt("buch", "T")
+PRINT "["; titelbild$(p); "]"
+titelbildSetzen(p, "eins.PNG")
+PRINT titelbild$(p); " "; FILE_EXISTS("eins.PNG")
+titelbildSetzen(p, "zwei.jpg")
+PRINT titelbild$(p); " "; JOIN$([BASENAME(f) FOR f IN DIR_LIST("buch/papierkorb")], " ")
+TRY
+    titelbildSetzen(p, "text.gif")
+CATCH f
+    PRINT f; " "; titelbild$(p)
+END TRY
+titelbildSetzen(p, "")
+PRINT "["; titelbild$(p); "] "; LEN(DIR_LIST("buch/papierkorb"))
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+IMPORT "{sammlung}/../../../kern/buch.dh"
+IMPORT "{sammlung}/../../../kern/zip.dh"
+IMPORT "{sammlung}/../../../kern/ausgabe.dh"
+IMPORT "{sammlung}/../../../kern/trennung.dh"
+IMPORT "{sammlung}/../../../kern/satz.dh"
+IMPORT "{sammlung}/../../../kern/ausgeben.dh"
+--- verzeichnis buch
+--- datei eins.PNG
+1
+--- datei zwei.jpg
+2
+--- datei text.gif
+3
+--- erwartet
+pdf a5 serif 18.0 TRUE
+buch.epub Band 2. Teil.pdf Buch.PDF
+aus_pdf.pdf 6 %PDF FALSE
+aus_norm.pdf 2 %PDF FALSE
+aus_epub.epub 0 PK FALSE
+aus_html.html 0 <!DO FALSE
+TRUE
+[]
+titelbild.png TRUE
+titelbild.jpg titelbild.png
+Ein Titelbild ist eine JPG- oder PNG-Datei. titelbild.jpg
+[] 2

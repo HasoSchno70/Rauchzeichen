@@ -121,10 +121,6 @@ FUNCTION farbe$(thema AS STRING, name AS STRING) AS STRING
     RETURN "#ff00ff"
 END FUNCTION
 
-FUNCTION q$(s AS STRING) AS STRING
-    RETURN CHR$(34) + s + CHR$(34)
-END FUNCTION
-
 CONST SERIF = "Georgia, " + CHR$(34) + "Noto Serif" + CHR$(34) + ", " + CHR$(34) + "DejaVu Serif" + CHR$(34) + ", serif"
 CONST SANS = CHR$(34) + "Segoe UI" + CHR$(34) + ", " + CHR$(34) + "Noto Sans" + CHR$(34) + ", Cantarell, sans-serif"
 CONST MONO = CHR$(34) + "Cascadia Mono" + CHR$(34) + ", Consolas, " + CHR$(34) + "DejaVu Sans Mono" + CHR$(34) + ", monospace"
@@ -150,6 +146,7 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     FOR EACH l IN leisten
         c = c + l + " button { background-image: none; background-color: transparent; border-color: transparent; box-shadow: none; color: " + farbe$(t, "leise") + "; -gtk-icon-shadow: none; text-shadow: none; }" + nl
         c = c + l + " button:hover { background-color: " + farbe$(t, "schweben") + "; color: " + farbe$(t, "tinte") + "; }" + nl
+        c = c + l + " button:disabled { opacity: 0.4; }" + nl
         c = c + l + " button:checked, " + l + " button:active { background-color: " + farbe$(t, "schweben") + "; color: " + farbe$(t, "akzent") + "; }" + nl
     NEXT
     ' Formatleiste und Suche
@@ -199,6 +196,18 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .stilfeld .lesbarkeit, " + k + " .stilfeld checkbutton { color: " + farbe$(t, "navtext") + "; }" + nl
     c = c + k + " .stilfeld .zahl { color: " + farbe$(t, "leise") + "; }" + nl
     c = c + k + " .stilfeld check { background-image: none; background-color: " + farbe$(t, "seite") + "; border-color: " + farbe$(t, "leise") + "; color: " + farbe$(t, "akzent") + "; box-shadow: none; }" + nl
+    ' Als Buch ausgeben
+    c = c + k + " .naviwerkzeug.oben, " + k + " .naviwerkzeug.bildzeile { border-top: none; }" + nl
+    c = c + k + " .ausgabefeld viewport, " + k + " .ausgabefeld .bildzeile label { background-color: " + farbe$(t, "nav") + "; color: " + farbe$(t, "navtext") + "; }" + nl
+    c = c + k + " .ausgabefeld entry, " + k + " .ausgabefeld spinbutton { background-image: none; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; border: 1px solid " + farbe$(t, "linie") + "; box-shadow: none; }" + nl
+    c = c + k + " .ausgabefeld entry:focus, " + k + " .ausgabefeld spinbutton:focus { border-color: " + farbe$(t, "akzent") + "; }" + nl
+    c = c + k + " .ausgabefeld spinbutton button { background-image: none; background-color: transparent; border-color: " + farbe$(t, "linie") + "; color: " + farbe$(t, "leise") + "; box-shadow: none; }" + nl
+    c = c + k + " .ausgabefeld .ergebnis { border-top: 1px solid " + farbe$(t, "linie") + "; color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + k + " .ausknoepfe button { background-image: none; text-shadow: none; box-shadow: none; background-color: " + farbe$(t, "seite") + "; border-color: " + farbe$(t, "linie") + "; color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + k + " .ausknoepfe button:hover { background-color: " + farbe$(t, "schweben") + "; }" + nl
+    c = c + k + " .ausknoepfe button.haupt { background-color: " + farbe$(t, "akzent") + "; border-color: " + farbe$(t, "akzent") + "; color: " + farbe$(t, "seite") + "; }" + nl
+    c = c + k + " .ausknoepfe button.haupt:hover { background-color: " + farbe$(t, "akzent") + "; opacity: 0.88; }" + nl
+    c = c + k + " .ausknoepfe button:disabled, " + k + " .ausknoepfe button.haupt:disabled { opacity: 0.45; }" + nl
     c = c + k + " .zielleiste { border-bottom: none; border-top: 1px solid " + farbe$(t, "linie") + "; }" + nl
     c = c + k + " .zielleiste spinbutton { background-image: none; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; border: 1px solid " + farbe$(t, "linie") + "; box-shadow: none; }" + nl
     c = c + k + " .zielleiste spinbutton:focus { border-color: " + farbe$(t, "akzent") + "; }" + nl
@@ -275,6 +284,17 @@ FUNCTION stilCss$() AS STRING
     c = c + ".stilfeld .stilart { padding: 3px 18px; }" + nl
     c = c + ".stilfeld .leer { padding: 8px 18px 14px 18px; }" + nl
     c = c + ".zielleiste spinbutton { min-height: 26px; }" + nl
+    c = c + ".naviwerkzeug.oben { padding: 8px 8px 0 0; }" + nl
+    c = c + ".ausgabefeld .oben .kopf { padding-top: 8px; }" + nl
+    c = c + ".ausgabefeld entry { margin: 0 14px; min-height: 28px; font-family: " + SERIF + "; }" + nl
+    c = c + ".ausgabefeld spinbutton { margin: 0 14px 0 0; min-height: 28px; }" + nl
+    c = c + ".ausgabefeld spinbutton entry { margin: 0; }" + nl
+    c = c + ".ausgabefeld checkbutton { margin: 2px 18px; }" + nl
+    c = c + ".ausgabefeld .lesbarkeit { padding: 6px 18px 2px 18px; }" + nl
+    c = c + ".ausgabefeld .ergebnis { font-style: italic; padding: 10px 18px; margin-top: 6px; }" + nl
+    c = c + ".ausgabefeld .bildzeile { padding: 0 10px 0 18px; }" + nl
+    c = c + ".ausknoepfe { padding: 0 14px 14px 14px; }" + nl
+    c = c + ".ausknoepfe button { min-height: 28px; font-weight: bold; }" + nl
     c = c + ".filterleiste .summe { font-size: 9pt; padding-right: 8px; }" + nl
     c = c + ".filterleiste .summe, .filterleiste combobox, .szenenfeld combobox, .uebersicht row .spalte3 { font-family: " + q$("Segoe UI Symbol") + ", " + q$("DejaVu Sans") + ", sans-serif; }" + nl
     c = c + ".filterleiste button { padding: 2px 8px; }" + nl

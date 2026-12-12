@@ -1,0 +1,253 @@
+' Rauchzeichen -- ein Text oder Projekt als Buch, fertig zum Ausgeben
+'
+' Aus Markdown werden Bloecke: Teil, Kapitel, Zwischentitel, Absatz, Zitat,
+' Listenpunkt, Szenenwechsel. Jeder hat seine Laeufe -- Textstuecke gleicher
+' Auszeichnung. HTML, EPUB und PDF setzen alle dieselben Bloecke.
+'
+' Was nur fuer den Schreiber ist, bleibt draussen: Notizen im Text,
+' Zusammenfassungen, Karten, der Stand.
+'
+' Wie auf dem Blatt ist jede Zeile ein Absatz, Leerzeilen trennen nur.
+' Ohne Oberflaeche; braucht text, markdown, projekt.
+
+CLASS Lauf
+    DIM text AS STRING
+    DIM stil AS STRING              ' "", "fett", "kursiv" oder "fett-kursiv"
+    SUB Init(t AS STRING, s AS STRING)
+        text = t
+        stil = s
+    END SUB
+END CLASS
+
+CLASS Block
+    DIM art AS STRING               ' "teil" "kapitel" "zwischen" "absatz" "zitat" "punkt" "nummer" "wechsel"
+    DIM laeufe AS ARRAY OF Lauf
+    DIM marke AS STRING             ' nur "nummer": "3."
+    SUB Init(a AS STRING, l AS ARRAY OF Lauf)
+        art = a
+        laeufe = l
+    END SUB
+END CLASS
+
+CLASS Buchtext
+    DIM titel AS STRING
+    DIM autor AS STRING
+    DIM sprache AS STRING           ' "de", "en"
+    DIM bloecke AS ARRAY OF Block
+    SUB Init(t AS STRING, a AS STRING, s AS STRING)
+        titel = t
+        autor = a
+        sprache = s
+    END SUB
+END CLASS
+
+' Der Text eines Blocks ohne Auszeichnung
+FUNCTION blockText$(b AS Block) AS STRING
+    DIM s AS STRING = ""
+    DIM l AS Lauf
+    FOR EACH l IN b.laeufe
+        s = s + l.text
+    NEXT
+    RETURN s
+END FUNCTION
+
+' Eine Zeile in Laeufe: dieselben Regeln wie die Auszeichnung auf dem Blatt,
+' nur fallen die Zeichen und die Notizen weg. Mehrere Leerzeichen werden eins.
+FUNCTION laeufeAus(zeile AS STRING) AS ARRAY OF Lauf
+    DIM aus AS ARRAY OF Lauf
+    DIM n AS INTEGER = LEN(zeile)
+    IF n = 0 THEN RETURN aus
+    DIM wie[n] AS INTEGER               ' 1 = fett, 2 = kursiv, 4 = faellt weg
+    DIM b AS Bereich
+    DIM i AS INTEGER
+    FOR EACH b IN auszeichnungen(zeile)
+        DIM bit AS INTEGER = 0
+        SELECT CASE b.tag
+            CASE "fett"
+                bit = 1
+            CASE "kursiv"
+                bit = 2
+            CASE "zeichen", "notiz", "aufzaehlung"
+                bit = 4
+        END SELECT
+        IF bit > 0 THEN
+            FOR i = b.von TO b.bis - 1
+                wie[i] = wie[i] BOR bit
+            NEXT
+        END IF
+    NEXT
+    DIM NAMEN AS ARRAY OF STRING = ["", "fett", "kursiv", "fett-kursiv"]
+    DIM leer AS BOOLEAN = TRUE          ' gerade stand ein Leerzeichen (oder noch nichts)
+    DIM jetzt AS STRING = ""
+    DIM stil AS INTEGER = 0
+    FOR i = 0 TO n - 1
+        IF wie[i] < 4 THEN
+            DIM z AS STRING = MID$(zeile, i, 1)
+            IF z = CHR$(9) THEN z = " "
+            IF NOT (z = " " AND leer) THEN
+                IF wie[i] <> stil THEN
+                    IF jetzt <> "" THEN ARRAY_PUSH(aus, NEW Lauf(jetzt, NAMEN[stil]))
+                    jetzt = ""
+                    stil = wie[i]
+                END IF
+                jetzt = jetzt + z
+                leer = z = " "
+            END IF
+        END IF
+    NEXT
+    IF jetzt <> "" THEN ARRAY_PUSH(aus, NEW Lauf(jetzt, NAMEN[stil]))
+    ' hinten kein Leerzeichen
+    IF LEN(aus) > 0 THEN
+        DIM letzter AS Lauf = aus[LEN(aus) - 1]
+        letzter.text = RTRIM$(letzter.text)
+        IF letzter.text = "" THEN ARRAY_REMOVE_AT(aus, LEN(aus) - 1)
+    END IF
+    RETURN aus
+END FUNCTION
+
+FUNCTION ueberschriftBlock(art AS STRING, titel AS STRING) AS Block
+    RETURN NEW Block(art, [NEW Lauf(titel, "")])
+END FUNCTION
+
+' Was aus einer Zeile wird; NIL = nichts (leer oder nur eine Notiz).
+' Ueberschriften sind hier Zwischentitel: Teile und Kapitel macht der Aufrufer.
+FUNCTION zeilenBlock(zeile AS STRING) AS Block
+    DIM art AS STRING = zeilenArt$(zeile)
+    IF art = "szene" THEN RETURN NEW Block("wechsel", [])
+    IF LEFT$(art, 1) = "h" THEN
+        IF LEN(laeufeAus(zeile)) = 0 THEN RETURN NIL
+        RETURN ueberschriftBlock("zwischen", kapitelTitel$(zeile))
+    END IF
+    DIM l AS ARRAY OF Lauf = laeufeAus(zeile)
+    IF LEN(l) = 0 THEN RETURN NIL
+    IF art = "zitat" THEN RETURN NEW Block("zitat", l)
+    IF art = "liste" THEN
+        DIM marke AS STRING = REGEX_FIND(zeile, "^[ \t]*[0-9]+[.)]")
+        DIM b AS Block = NEW Block(IIF(marke = "", "punkt", "nummer"), l)
+        b.marke = TRIM$(marke)
+        RETURN b
+    END IF
+    RETURN NEW Block("absatz", l)
+END FUNCTION
+
+' Ein Szenenwechsel steht nur zwischen zwei Stuecken Text: nie vorn im
+' Kapitel, nie hinten, nie doppelt
+SUB blockAnfuegen(b AS Buchtext, neu AS Block)
+    IF neu = NIL THEN RETURN
+    DIM n AS INTEGER = LEN(b.bloecke)
+    DIM vorher AS STRING = ""
+    IF n > 0 THEN vorher = b.bloecke[n - 1].art
+    IF neu.art = "wechsel" AND (vorher = "" OR vorher = "wechsel" OR vorher = "teil" OR vorher = "kapitel") THEN RETURN
+    IF vorher = "wechsel" AND (neu.art = "teil" OR neu.art = "kapitel") THEN ARRAY_REMOVE_AT(b.bloecke, n - 1)
+    ARRAY_PUSH(b.bloecke, neu)
+END SUB
+
+SUB buchSchliessen(b AS Buchtext)
+    DIM n AS INTEGER = LEN(b.bloecke)
+    IF n > 0 THEN
+        IF b.bloecke[n - 1].art = "wechsel" THEN ARRAY_REMOVE_AT(b.bloecke, n - 1)
+    END IF
+END SUB
+
+' Ein Projekt, ganz oder nur der Abschnitt ab Eintrag `ab` (ein Teil, ein
+' Kapitel, eine Szene; -1 = alles). Mit `nurFertig` bleiben Szenen ohne den
+' Stand "fertig" draussen, und Kapitel, die dann leer sind, auch.
+FUNCTION buchAusProjekt(p AS Projekt, autor AS STRING, sprache AS STRING, ab AS INTEGER = -1, nurFertig AS BOOLEAN = FALSE) AS Buchtext
+    DIM b AS Buchtext = NEW Buchtext(p.titel, autor, sprache)
+    DIM von AS INTEGER = 0
+    DIM bis AS INTEGER = LEN(p.liste)
+    IF ab >= 0 THEN
+        von = ab
+        bis = blockEnde(p, ab)
+    END IF
+    DIM teil AS Block = NIL             ' warten, ob noch etwas kommt
+    DIM kapitel AS Block = NIL
+    DIM i AS INTEGER
+    FOR i = von TO bis - 1
+        DIM e AS Eintrag = p.liste[i]
+        IF e.art = "teil" THEN
+            teil = ueberschriftBlock("teil", e.titel)
+            kapitel = NIL
+        ELSEIF e.art = "kapitel" THEN
+            kapitel = ueberschriftBlock("kapitel", e.titel)
+        END IF
+        DIM dazu AS BOOLEAN = e.art = "szene" AND NOT (nurFertig AND e.stand <> "fertig")
+        IF dazu OR NOT nurFertig THEN
+            blockAnfuegen(b, teil)
+            blockAnfuegen(b, kapitel)
+            teil = NIL
+            kapitel = NIL
+        END IF
+        IF dazu THEN
+            blockAnfuegen(b, NEW Block("wechsel", []))
+            DIM roh AS STRING
+            FOR EACH roh IN SPLIT$(szenenText$(p, e), LF)
+                blockAnfuegen(b, zeilenBlock(ohneCr$(roh)))
+            NEXT
+        END IF
+    NEXT
+    buchSchliessen(b)
+    RETURN b
+END FUNCTION
+
+' Ein einzelner Text. Seine Ueberschriften gelten wie beim Anlegen eines
+' Projekts (manuskriptAufbau): der Titel steht in `titel`, wenn eine einzige
+' # ganz vorn steht -- sonst gilt die Vorgabe.
+FUNCTION buchAusText(text AS STRING, vorgabe AS STRING, autor AS STRING, sprache AS STRING) AS Buchtext
+    DIM b AS Buchtext = NEW Buchtext(vorgabe, autor, sprache)
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(REPLACE$(text, CR + LF, LF), LF)
+    DIM bau AS Aufbau = manuskriptAufbau(zeilen)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(zeilen) - 1
+        DIM art AS STRING = zeilenArt$(zeilen[i])
+        IF i = bau.titelZeile THEN
+            b.titel = kapitelTitel$(zeilen[i])
+        ELSEIF art = "h1" OR art = "h2" THEN
+            blockAnfuegen(b, ueberschriftBlock(IIF(bau.mitTeilen AND art = "h1", "teil", "kapitel"), kapitelTitel$(zeilen[i])))
+        ELSE
+            blockAnfuegen(b, zeilenBlock(zeilen[i]))
+        END IF
+    NEXT
+    buchSchliessen(b)
+    RETURN b
+END FUNCTION
+
+' Wie viel das waere: Szenen und Woerter, ohne eine Datei zu lesen
+FUNCTION buchUmfang(p AS Projekt, ab AS INTEGER, nurFertig AS BOOLEAN) AS TUPLE
+    DIM n AS INTEGER = 0
+    DIM w AS INTEGER = 0
+    DIM i AS INTEGER
+    FOR i = MAX(0, ab) TO IIF(ab >= 0, blockEnde(p, MAX(0, ab)), LEN(p.liste)) - 1
+        IF p.liste[i].art = "szene" AND NOT (nurFertig AND p.liste[i].stand <> "fertig") THEN
+            n = n + 1
+            w = w + p.liste[i].anzahl
+        END IF
+    NEXT
+    RETURN (n, w)
+END FUNCTION
+
+FUNCTION kapitelAnzahl(b AS Buchtext) AS INTEGER
+    DIM n AS INTEGER = 0
+    DIM k AS Block
+    FOR EACH k IN b.bloecke
+        IF k.art = "kapitel" THEN n = n + 1
+    NEXT
+    RETURN n
+END FUNCTION
+
+FUNCTION hatTeile(b AS Buchtext) AS BOOLEAN
+    DIM k AS Block
+    FOR EACH k IN b.bloecke
+        IF k.art = "teil" THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+' Etwas zum Lesen darin, nicht nur Ueberschriften?
+FUNCTION buchLeer(b AS Buchtext) AS BOOLEAN
+    DIM k AS Block
+    FOR EACH k IN b.bloecke
+        IF k.art <> "teil" AND k.art <> "kapitel" THEN RETURN FALSE
+    NEXT
+    RETURN TRUE
+END FUNCTION

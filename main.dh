@@ -10,6 +10,7 @@
 '   dhrt run main.dh -- --probe-stil      dasselbe fuer die Stilpruefung
 '   dhrt run main.dh -- --probe-uebersicht  dasselbe fuer die Uebersicht
 '   dhrt run main.dh -- --probe-recht     dasselbe fuer die Rechtschreibung
+'   dhrt run main.dh -- --probe-ausgabe   dasselbe fuer das Ausgeben als Buch
 '   dhrt run main.dh -- --probe-neustart [datei]   zeigt nur, womit es startet
 '
 ' Stufe 1: oeffnen und speichern, Woerter zaehlen, automatisch sichern,
@@ -22,6 +23,7 @@
 ' Stufe 5: Stilpruefung -- Wiederholungen, Fuellwoerter, lange Saetze, Lesbarkeit.
 ' Stufe 6: Uebersicht -- das ganze Buch als Tabelle.
 ' Stufe 7: Rechtschreibung -- beim Schreiben, mit eigenen Woertern je Buch.
+' Stufe 8: als Buch ausgeben -- PDF, Normseiten, EPUB, HTML.
 '
 ' RAUCHZEICHEN_DATEN    anderer Ordner fuer Einstellungen und Entwurf (Pruefungen)
 ' RAUCHZEICHEN_HINTEN   1 = das Fenster nimmt dem, der gerade tippt, nicht die Tastatur (wie die Proben)
@@ -41,10 +43,16 @@ IMPORT "kern/uebersicht.dh"
 IMPORT "kern/ziel.dh"
 IMPORT "kern/stilpruefung.dh"
 IMPORT "kern/rechtschreibung.dh"
+IMPORT "kern/buch.dh"
+IMPORT "kern/zip.dh"
+IMPORT "kern/ausgabe.dh"
+IMPORT "kern/trennung.dh"
+IMPORT "kern/satz.dh"
+IMPORT "kern/ausgeben.dh"
 IMPORT "ansicht/stil.dh"
 
 CONST PROGRAMM = "Rauchzeichen"
-CONST FASSUNG = "0.7"
+CONST FASSUNG = "0.8"
 CONST FILTER = "Texte und Projekte|*.md;*.txt;*.markdown;*.text;*.rauch"
 CONST FILTER_TEXT = "Text und Markdown|*.md;*.txt;*.markdown;*.text"
 CONST TAKT_MS = 250
@@ -60,6 +68,7 @@ DIM probeSzene AS BOOLEAN = FALSE
 DIM probeStil AS BOOLEAN = FALSE
 DIM probeUeber AS BOOLEAN = FALSE
 DIM probeRecht AS BOOLEAN = FALSE
+DIM probeAusgabe AS BOOLEAN = FALSE
 DIM startDatei AS STRING = ""
 DIM ai AS INTEGER
 FOR ai = 0 TO ARGC() - 1
@@ -86,6 +95,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-recht" THEN
         probe = TRUE
         probeRecht = TRUE
+    ELSEIF ARG$(ai) = "--probe-ausgabe" THEN
+        probe = TRUE
+        probeAusgabe = TRUE
     ELSEIF LEFT$(ARG$(ai), 2) <> "--" THEN
         startDatei = ARGPATH$(ai)
     END IF
@@ -108,7 +120,7 @@ DIM umbruch AS BOOLEAN = einstJa("ansicht.umbruch", TRUE)
 DIM spalte AS BOOLEAN = einstJa("ansicht.spalte", TRUE)
 DIM navigator AS BOOLEAN = einstJa("ansicht.navigator", TRUE)
 DIM autoSichern AS BOOLEAN = einstJa("datei.automatisch", TRUE)
-DIM rechts AS STRING = einstText$("ansicht.rechts", "")   ' was rechts steht: "", "karten", "szene" oder "stil"
+DIM rechts AS STRING = einstText$("ansicht.rechts", "")   ' was rechts steht: "", "karten", "szene", "stil" oder "ausgabe"
 DIM fokus AS BOOLEAN = FALSE
 DIM suchOffen AS BOOLEAN = FALSE
 
@@ -194,6 +206,25 @@ DIM rechtVorschlaege AS ARRAY OF STRING
 DIM rechtEigen AS STRING = ""
 DIM woerterAlle AS ARRAY OF STRING
 DIM woerterBuch AS ARRAY OF STRING
+
+' --- Zustand des Ausgebens (ansicht/ausgabe.dh) --------------------------------
+DIM ausSchriften AS ARRAY OF Buchschrift = buchSchriften(schriftOrdner())
+DIM ausJetzt AS Ausgabewahl = ausgabewahl(einstText$("ausgabe.art", "pdf"), einstText$("ausgabe.papier", "a5"), einstText$("ausgabe.schrift", ""), VAL(einstText$("ausgabe.punkt", "10.5")), ausSchriften)
+ausJetzt.blocksatz = einstJa("ausgabe.blocksatz", TRUE)
+ausJetzt.trennen = einstJa("ausgabe.trennen", TRUE)
+ausJetzt.titelei = einstJa("ausgabe.titelei", TRUE)
+DIM ausTitel AS STRING = ""         ' eines Textes ohne Projekt, "" = von selbst
+DIM ausBild AS STRING = ""          ' und sein Titelbild
+DIM ausAb AS Eintrag                ' nur dieser Teil oder dieses Kapitel, NIL = alles
+DIM ausNur AS BOOLEAN = FALSE       ' nur fertige Szenen
+DIM ausEintraege AS ARRAY OF Eintrag ' was in der Klappliste des Umfangs steht
+DIM ausKennung AS STRING = "-"
+DIM ausGetippt AS BOOLEAN = FALSE   ' Titel oder Autor noch nicht gesichert
+DIM ausZeit AS INTEGER = 0
+DIM ausErgebnis AS STRING = ""      ' was nach dem letzten Ausgeben zu sagen war
+DIM ausMuster AS MAP OF Trennmuster ' je Sprache, sobald gebraucht
+DIM ausTitelVon AS STRING = "-"     ' aus welchem Text der Titel gelesen ist
+DIM ausTitelSelbst AS STRING = ""
 
 ' --- GTK finden ----------------------------------------------------------
 ' Zuerst, was GTK_INIT selbst findet (neben dem Modul, DHRT_GTK_PATH, Suchweg),
@@ -327,6 +358,7 @@ SUB ansichtAnwenden()
     stilAnsicht()
     rechtAnsicht()
     uebersichtAnsicht()
+    ausgabeZeigen()
     zielZeigen()
     GTK_SET_PROPERTY(zielHuelle, "visible", NOT fokus)
     tagsFaerben(blatt)
@@ -339,13 +371,14 @@ SUB ansichtAnwenden()
     fokusAuszeichnen()
 END SUB
 
-' Rechts ist Platz fuer eines: die Karten, die Szene oder der Stil. Karten
-' und Szene gibt es nur in einem Projekt.
+' Rechts ist Platz fuer eines: die Karten, die Szene, der Stil oder das
+' Ausgeben. Karten und Szene gibt es nur in einem Projekt.
 SUB rechtsSetzen(was AS STRING, an AS BOOLEAN)
     IF an = (rechts = was) THEN RETURN
-    IF was <> "stil" AND NOT projektOffen THEN RETURN
+    IF was <> "stil" AND was <> "ausgabe" AND NOT projektOffen THEN RETURN
     karteSichern()
     infoSichern()
+    ausgabeSichern()
     rechts = IIF(an, was, "")
     ansichtAnwenden()
     IF NOT an THEN arbeitsfeldFokus()
@@ -391,6 +424,7 @@ SUB textSetzen(t AS STRING)
     GTK_SET_TEXT(blatt, t)           ' leert auch den Verlauf fuer Rueckgaengig
     letzterText = GTK_GET_TEXT$(blatt)
     woerterJetzt = woerter(letzterText)
+    ausgabeAndererText()
     textNeu = FALSE
     rechtTippt = -1
     geaendert = FALSE
@@ -791,7 +825,9 @@ SUB beenden()
     einstSetzenJa("ansicht.umbruch", umbruch)
     einstSetzenJa("ansicht.spalte", spalte)
     einstSetzenJa("ansicht.navigator", navigator)
-    einstSetzen("ansicht.rechts", rechts)
+    ausgabeSichern()
+    ausgabeMerken()
+    einstSetzen("ansicht.rechts", IIF(rechts = "ausgabe", "", rechts))
     einstSetzen("ansicht.stil", JOIN$(stilWahl, " "))
     einstSetzenJa("recht.an", rechtAn)
     einstSetzen("recht.woerterbuch", rechtWahl)
@@ -847,13 +883,15 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
         absatzSetzen(MID$(tag, 7))
         RETURN FALSE
     END IF
-    IF projektBefehl(tag) OR kartenBefehl(tag) OR szenenBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR rechtBefehl(tag) THEN RETURN FALSE
+    IF projektBefehl(tag) OR kartenBefehl(tag) OR szenenBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR rechtBefehl(tag) OR ausgabeBefehl(tag) THEN RETURN FALSE
     SELECT CASE tag
         CASE "takt"
             IF textNeu THEN textHolen()
             IF offen AND MILLIS() - zuletztGetippt >= ruheMs THEN automatischSichern()
             IF karteGetippt AND MILLIS() - karteZeit >= ruheMs THEN karteSichern()
             IF infoGetippt AND MILLIS() - infoZeit >= ruheMs THEN infoSichern()
+            IF ausGetippt AND MILLIS() - ausZeit >= ruheMs THEN ausgabeSichern()
+            ausgabeSumme()
             spalteAnpassen()
             ueberSpalten()
             GTK_TIMEOUT(TAKT_MS, "takt")
@@ -1001,7 +1039,9 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
                 RETURN TRUE              ' Fenster bleibt offen
             END IF
         CASE "probe"
-            IF probeRecht THEN
+            IF probeAusgabe THEN
+                probeAusgabeSchritt()
+            ELSEIF probeRecht THEN
                 probeRechtSchritt()
             ELSEIF probeUeber THEN
                 probeUeberSchritt()
@@ -1026,6 +1066,7 @@ IMPORT "ansicht/szene.dh"
 IMPORT "ansicht/stilpruefung.dh"
 IMPORT "ansicht/rechtschreibung.dh"
 IMPORT "ansicht/uebersicht.dh"
+IMPORT "ansicht/ausgabe.dh"
 
 ' --- Start -----------------------------------------------------------------
 IF hinten THEN
@@ -1035,7 +1076,7 @@ END IF
 ' GTK_SHOW zeigt alles auf einmal -- diese draengten dabei ein schmales Fenster
 ' auseinander und die Gliederung auf null
 DIM ruhend AS GTKWIDGET
-FOR EACH ruhend IN [kartenFeld, szenenFeld, stilFeld, ueberFeld, ueberFilter]
+FOR EACH ruhend IN [kartenFeld, szenenFeld, stilFeld, ausgabeFeld, ueberFeld, ueberFilter]
     GTK_SHOW(ruhend)
     GTK_SET_PROPERTY(ruhend, "visible", FALSE)
     GTK_SET_PROPERTY(ruhend, "no-show-all", TRUE)
@@ -1078,6 +1119,7 @@ IMPORT "probe_szene.dh"
 IMPORT "probe_stil.dh"
 IMPORT "probe_uebersicht.dh"
 IMPORT "probe_recht.dh"
+IMPORT "probe_ausgabe.dh"
 
 GTK_TIMEOUT(TAKT_MS, "takt")
 IF probe THEN GTK_TIMEOUT(TAKT_MS * 2, "probe")

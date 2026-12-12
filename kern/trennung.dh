@@ -1,0 +1,139 @@
+' Rauchzeichen -- Silbentrennung fuer den Satz
+'
+' Das Verfahren von Liang, mit dem auch TeX trennt: Muster wie "a1b" oder
+' "2ch" sagen, wo getrennt werden darf (ungerade) und wo nicht (gerade); die
+' groesste Zahl gewinnt. Die Muster bringt Rauchzeichen nicht mit, es nimmt
+' die von LibreOffice oder vom System (hyph_de_DE.dic). Ohne sie bleibt jedes
+' Wort ganz.
+'
+' Eine Datei kann zwei Stufen haben (NEXTLEVEL): die erste findet die Fugen
+' zusammengesetzter Woerter, die zweite trennt die Teile.
+' Ohne Oberflaeche; braucht nichts ausser regex.
+
+CLASS Trennmuster
+    DIM stufen AS ARRAY OF MAP OF STRING     ' "ach" -> ".a2ch4"
+    DIM laengste AS INTEGER
+    DIM bekannt AS MAP OF STRING             ' Wort -> seine Stellen, "3 7"
+END CLASS
+
+FUNCTION trennDatei$(sprache AS STRING, ordner AS ARRAY OF STRING) AS STRING
+    DIM namen AS ARRAY OF STRING = IIF(sprache = "en", ["en_US", "en_GB"], ["de_DE", "de_AT", "de_CH"])
+    DIM n AS STRING
+    DIM o AS STRING
+    FOR EACH n IN namen
+        FOR EACH o IN ordner
+            DIM d AS STRING
+            FOR EACH d IN [o + "/dict-" + sprache + "/hyph_" + n + ".dic", o + "/hyph_" + n + ".dic"]
+                IF FILE_EXISTS(d) THEN RETURN d
+            NEXT
+        NEXT
+    NEXT
+    RETURN ""
+END FUNCTION
+
+' Wo Trennmuster liegen koennen: in LibreOffice und in den Ordnern des Systems
+FUNCTION trennOrdner() AS ARRAY OF STRING
+    RETURN officeOrdner() + ["/usr/share/hyphen", "/usr/share/myspell/dicts", "/usr/local/share/hyphen", "/opt/homebrew/share/hyphen"]
+END FUNCTION
+
+FUNCTION musterLaden(datei AS STRING) AS Trennmuster
+    ' die erste Zeile nennt den Zeichensatz
+    DIM t AS STRING = READALL(datei, "latin1")
+    DIM satz AS STRING = UPPER$(TRIM$(LEFT$(t, MAX(0, INSTR(t, LF)))))
+    IF satz = "UTF-8" THEN t = READALL(datei)
+    RETURN musterAus(t)
+END FUNCTION
+
+FUNCTION musterAus(text AS STRING) AS Trennmuster
+    DIM m AS Trennmuster = NEW Trennmuster()
+    DIM t AS STRING = REPLACE$(text, CR, "")
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(t, LF)
+    DIM ohne AS ARRAY OF STRING = SPLIT$(REGEX_REPLACE(t, "[0-9]", ""), LF)
+    DIM stufe AS MAP OF STRING
+    DIM i AS INTEGER
+    FOR i = 1 TO LEN(zeilen) - 1
+        DIM z AS STRING = zeilen[i]
+        IF z = "NEXTLEVEL" THEN
+            ARRAY_PUSH(m.stufen, stufe)
+            DIM frisch AS MAP OF STRING
+            stufe = frisch
+        ELSEIF z <> "" AND LEFT$(z, 1) <> "#" AND LEFT$(z, 1) <> "%" AND INSTR(z, " ") < 0 AND INSTR(z, "/") < 0 THEN
+            MAPPUT(stufe, ohne[i], z)
+            m.laengste = MAX(m.laengste, LEN(ohne[i]))
+        END IF
+    NEXT
+    ARRAY_PUSH(m.stufen, stufe)
+    RETURN m
+END FUNCTION
+
+' Die erlaubten Stellen einer Stufe: vor welchem Buchstaben getrennt werden darf
+FUNCTION stufenStellen(m AS Trennmuster, stufe AS INTEGER, wort AS STRING) AS ARRAY OF INTEGER
+    DIM w AS STRING = "." + wort + "."
+    DIM n AS INTEGER = LEN(w)
+    DIM wert[n + 1] AS INTEGER
+    DIM a AS INTEGER
+    DIM l AS INTEGER
+    FOR a = 0 TO n - 1
+        FOR l = 1 TO MIN(m.laengste, n - a)
+            DIM s AS STRING = MID$(w, a, l)
+            IF MAPHAS(m.stufen[stufe], s) THEN
+                DIM muster AS STRING = MAPGET(m.stufen[stufe], s)
+                DIM stelle AS INTEGER = a
+                DIM k AS INTEGER
+                FOR k = 0 TO LEN(muster) - 1
+                    DIM c AS INTEGER = ASC(MID$(muster, k, 1))
+                    IF c >= 48 AND c <= 57 THEN
+                        wert[stelle] = MAX(wert[stelle], c - 48)
+                    ELSE
+                        stelle = stelle + 1
+                    END IF
+                NEXT
+            END IF
+        NEXT
+    NEXT
+    DIM aus AS ARRAY OF INTEGER
+    FOR a = 2 TO LEN(wort) - 2           ' vorn und hinten bleiben zwei
+        IF wert[a + 1] MOD 2 = 1 THEN ARRAY_PUSH(aus, a)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Wo darf `wort` (nur Buchstaben) getrennt werden? 3 = nach drei Buchstaben
+FUNCTION trennStellen(m AS Trennmuster, wort AS STRING) AS ARRAY OF INTEGER
+    DIM aus AS ARRAY OF INTEGER
+    IF m = NIL OR LEN(wort) < 5 THEN RETURN aus
+    DIM w AS STRING = LOWER$(wort)
+    DIM t AS STRING
+    IF MAPHAS(m.bekannt, w) THEN
+        FOR EACH t IN SPLIT$(MAPGET(m.bekannt, w), " ")
+            IF t <> "" THEN ARRAY_PUSH(aus, INT(VAL(t)))
+        NEXT
+        RETURN aus
+    END IF
+    DIM fugen AS ARRAY OF INTEGER = [0]
+    DIM stelle AS INTEGER
+    DIM i AS INTEGER
+    IF LEN(m.stufen) > 1 THEN
+        ' "Stau-becken" oder "Staub-ecken": die erste Fuge gilt
+        FOR EACH stelle IN stufenStellen(m, 0, w)
+            IF stelle - fugen[LEN(fugen) - 1] > 1 THEN ARRAY_PUSH(fugen, stelle)
+        NEXT
+    END IF
+    ARRAY_PUSH(fugen, LEN(w))
+    FOR i = 0 TO LEN(fugen) - 2
+        IF i > 0 THEN ARRAY_PUSH(aus, fugen[i])
+        FOR EACH stelle IN stufenStellen(m, LEN(m.stufen) - 1, MID$(w, fugen[i], fugen[i + 1] - fugen[i]))
+            ARRAY_PUSH(aus, fugen[i] + stelle)
+        NEXT
+    NEXT
+    ' "Feu-er": zwei Buchstaben allein auf der naechsten Zeile sind zu wenig
+    IF LEN(aus) > 0 THEN
+        IF aus[LEN(aus) - 1] > LEN(w) - 3 THEN ARRAY_REMOVE_AT(aus, LEN(aus) - 1)
+    END IF
+    DIM texte AS ARRAY OF STRING
+    FOR EACH stelle IN aus
+        ARRAY_PUSH(texte, STR$(stelle))
+    NEXT
+    MAPPUT(m.bekannt, w, JOIN$(texte, " "))
+    RETURN aus
+END FUNCTION
