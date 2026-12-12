@@ -36,8 +36,10 @@ SUB uebersichtAnsicht()
     GTK_SET_PROPERTY(formatleiste, "visible", NOT fokus AND NOT ueberAn)
     GTK_SET_PROPERTY(ueberFilter, "visible", ueberAn)
     GTK_SET_CHECKED(kUeber, ueberAn)
+    GTK_SET_CHECKED(kSchreiben, NOT ueberAn)
     GTK_SET_CHECKED(pUeber, ueberAn)
     ueberSpalten()
+    leisteAnpassen()
     ' was am Text arbeitet, ruht samt seinem Kuerzel
     DIM w AS GTKWIDGET
     FOR EACH w IN nurAmBlatt
@@ -45,14 +47,32 @@ SUB uebersichtAnsicht()
     NEXT
 END SUB
 
+' Wie viel Breite der Mitte bleibt, vom Fenster aus gerechnet: was dort steht,
+' hat eine Mindestbreite und meldet nie weniger.
+FUNCTION mitteFrei() AS INTEGER
+    DIM frei AS INTEGER = GTK_GET_WIDTH(kopf)
+    IF NOT fokus THEN frei = frei - GTK_GET_WIDTH(schiene)
+    IF navigator AND NOT fokus THEN frei = frei - GTK_GET_PROPERTY_INT(teiler, "position")
+    IF rechts <> "" AND NOT fokus AND (projektOffen OR rechts = "stil" OR rechts = "ausgabe") THEN frei = frei - FELD_BREITE - 10
+    RETURN frei
+END FUNCTION
+
+' Ist es eng, gibt die Formatleiste erst die Schriftgroesse her, dann die
+' Absatzknoepfe (beides steht auch im Menue) -- sonst schoebe ihre Breite das
+' Blatt unter das Feld rechts.
+SUB leisteAnpassen()
+    IF GTK_GET_WIDTH(kopf) <= 1 THEN RETURN
+    DIM frei AS INTEGER = mitteFrei()
+    GTK_SET_PROPERTY(leisteGroesse, "visible", frei >= 560)
+    GTK_SET_PROPERTY(leisteAbsatz, "visible", frei >= 430)
+END SUB
+
 ' Ist es eng, weicht erst die Zusammenfassung (rechts steht sie mit F7 auch),
 ' dann wer vorkommt. Gerechnet vom Fenster aus: die Tabelle selbst wird nie
 ' schmaler als ihre Spalten.
 SUB ueberSpalten()
     IF NOT ueberAn THEN RETURN
-    DIM frei AS INTEGER = GTK_GET_WIDTH(kopf)
-    IF navigator THEN frei = frei - GTK_GET_PROPERTY_INT(teiler, "position")
-    IF rechts <> "" THEN frei = frei - 300
+    DIM frei AS INTEGER = mitteFrei()
     DIM weg AS INTEGER = IIF(frei >= 700, 0, IIF(frei >= 540, 1, 2))
     IF weg = ueberWeg THEN RETURN
     ueberWeg = weg
@@ -103,14 +123,23 @@ SUB uebersichtZeigen()
         ueberArten = arten
         GTK_LISTBOX_CLEAR(ueberListe)
         ueberFelder = []
+        ueberKisten = []
+        ueberFarben = []
         FOR i = 0 TO LEN(zeilen) - 1
             ueberZeileBauen(zeilen[i].eintrag.art)
         NEXT
         ueberWeg = -1
         ueberSpalten()
     END IF
+    DIM farben AS ARRAY OF INTEGER = kapitelFarben(buch, KAPITEL_FARBEN)
     FOR i = 0 TO LEN(zeilen) - 1
         ueberZeileFuellen(zeilen[i], i * LEN(UEBER_SPALTEN))
+        DIM f AS INTEGER = farben[stelleVon(zeilen[i].eintrag)]
+        IF f <> ueberFarben[i] THEN
+            GTK_REMOVE_CLASS(ueberKisten[i], "kf" + STR$(ueberFarben[i]))
+            GTK_ADD_CLASS(ueberKisten[i], "kf" + STR$(f))
+            ueberFarben[i] = f
+        END IF
     NEXT
     GTK_SET_TEXT(ueberSumme, uebersichtSumme$(zeilen))
     ueberWahlZeigen()
@@ -119,6 +148,10 @@ END SUB
 SUB ueberZeileBauen(art AS STRING)
     DIM zeile AS GTKWIDGET = GTK_BOX(FALSE, 14)
     GTK_ADD_CLASS(zeile, "z" + art)
+    GTK_ADD_CLASS(zeile, "strich")
+    GTK_ADD_CLASS(zeile, art + "zeile")
+    ARRAY_PUSH(ueberKisten, zeile)
+    ARRAY_PUSH(ueberFarben, -1)
     DIM i AS INTEGER
     FOR i = 0 TO LEN(UEBER_SPALTEN) - 1
         DIM l AS GTKWIDGET = ueberZelle(i)
@@ -145,11 +178,7 @@ SUB ueberZeileFuellen(z AS Tabellenzeile, ab AS INTEGER)
         GTK_SET_TEXT(ueberFelder[ab + i], texte[i])
         GTK_SET_PROPERTY(ueberFelder[ab + i], "tooltip-text", hinweise[i])
     NEXT
-    IF e.stand = "fertig" THEN
-        GTK_ADD_CLASS(ueberFelder[ab + 3], "fertig")
-    ELSE
-        GTK_REMOVE_CLASS(ueberFelder[ab + 3], "fertig")
-    END IF
+    standFaerben(ueberFelder[ab + 3], IIF(szene, e.stand, ""))
 END SUB
 
 ' Gewaehlt ist, was links gewaehlt ist
@@ -168,6 +197,12 @@ FUNCTION uebersichtBefehl(tag AS STRING) AS BOOLEAN
     SELECT CASE tag
         CASE "ueber_knopf", "ueber_menue"
             uebersichtSetzen(GTK_GET_CHECKED(IIF(tag = "ueber_menue", pUeber, kUeber)))
+        CASE "schreiben_knopf"
+            ' meldet sich auch, wenn uebersichtAnsicht ihn nachfuehrt: dann stimmt er schon
+            IF GTK_GET_CHECKED(kSchreiben) = ueberAn THEN
+                uebersichtSetzen(FALSE)
+                GTK_SET_CHECKED(kSchreiben, TRUE)        ' ein zweiter Klick schaltet es nicht aus
+            END IF
         CASE "ueber_wahl"
             ' auch die Pfeiltasten waehlen; nachgefuehrt ist es dieselbe Szene
             i = GTK_GET_SELECTED(ueberListe)

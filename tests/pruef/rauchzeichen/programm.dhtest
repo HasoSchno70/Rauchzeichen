@@ -40,7 +40,7 @@ Ersetzt: # Rauchzeichen / Es war einmal ein **kleiner** Lindwurm. Er hauchte Zei
 Meldung: 1 Stelle ersetzt
 Ersetzen zurueck: # Rauchzeichen / Es war einmal ein **kleiner** Drache. Er hauchte Zeichen in den Himmel. Ende.
 Suche zu: FALSE FALSE
-Umbruch: none, Haken: TRUE TRUE / TRUE FALSE, Groesse 14 pt
+Umbruch: none, Haken: TRUE TRUE / TRUE FALSE, Groesse 15 pt
 Rand ohne Spalte: 28
 Rand mit Spalte: TRUE
 Gliederung sichtbar: FALSE FALSE
@@ -95,11 +95,11 @@ automatisch=ja
 [ansicht]
 thema=nacht
 schrift=mono
-groesse=14
+groesse=15
 umbruch=nein
 spalte=ja
 navigator=ja
-rechts=
+rechts=szene
 stil=wieder fuell satz absatz
 navibreite=n
 
@@ -478,13 +478,20 @@ Ende.
 IMPORT "rz.dh"
 --- datei rz.dh
 IMPORT "{sammlung}/../../../main.dh"
+--- datei daten/einstellungen.ini
+[fenster]
+breite=1210
+hoehe=780
+[ansicht]
+navigator=ja
+rechts=
 --- umgebung
 RAUCHZEICHEN_DATEN={fall}/daten
 RAUCHZEICHEN_RUHE_MS=300
 --- argumente
 --probe-uebersicht
 --- erwartet
-Gliederung: 240
+Gliederung: 290
 Ohne Projekt: Tabelle FALSE FALSE FALSE FALSE, Blatt TRUE TRUE, Fett TRUE, Suche FALSE, Fokus FALSE
 TRUE
 Auf: Tabelle TRUE TRUE TRUE TRUE, Blatt FALSE FALSE, Fett FALSE, Suche FALSE, Fokus FALSE
@@ -732,6 +739,41 @@ Nur fertige: TRUE FALSE FALSE
 Ohne Projekt: TRUE HTML – eine Webseite [] [Rauk] Deutsch | Umfang FALSE Das ganze Buch, Seite FALSE, Bild FALSE, Titelei TRUE
   3 Wörter | TRUE
 Vorschau weg: 0
+Ende.
+
+=== bereichsleiste
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei daten/einstellungen.ini
+[fenster]
+breite=1180
+hoehe=780
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+--- argumente
+--probe-bereiche
+--- erwartet
+Ohne Projekt: X-------- Tabelle FALSE, rechts -----, Leiste TRUE
+TRUE
+Mit Projekt: X-X------ Tabelle FALSE, rechts X----, Leiste TRUE
+Uebersicht: -XX------ Tabelle TRUE, rechts X----, Leiste TRUE
+Schreiben: X-X------ Tabelle FALSE, rechts X----, Leiste TRUE
+Noch einmal: X-X------ Tabelle FALSE, rechts X----, Leiste TRUE
+Karten: X--X----- Tabelle FALSE, rechts -X---, Leiste TRUE
+Stil: X---X---- Tabelle FALSE, rechts --X--, Leiste TRUE
+Finden: X----X--- Tabelle FALSE, rechts ---X-, Leiste TRUE
+Buch: X-----X-- Tabelle FALSE, rechts ----X, Leiste TRUE
+Zu: X-------- Tabelle FALSE, rechts -----, Leiste TRUE
+Szene: X-X------ Tabelle FALSE, rechts X----, Leiste TRUE
+Kreuz: X-------- Tabelle FALSE, rechts -----, Leiste TRUE
+Finden aus: X-------- Tabelle FALSE, rechts -----, Leiste TRUE
+Fokus: X------X- Tabelle FALSE, rechts -----, Leiste FALSE
+Fokus aus: X-------- Tabelle FALSE, rechts -----, Leiste TRUE
+Links 300: Absatz TRUE, Groesse TRUE
+Links 600: Absatz TRUE, Groesse FALSE
+Links 760: Absatz FALSE, Groesse FALSE
+Links 300: Absatz TRUE, Groesse TRUE
 Ende.
 
 === suche im ganzen projekt

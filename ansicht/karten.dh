@@ -12,12 +12,17 @@
 ' Zaehlt die Nennungen und faerbt sie (im Fokus nicht: da gilt nur der Text)
 SUB kartenMarkieren()
     GTK_TEXT_TAG_REMOVE(blatt, "karte")
+    DIM art AS STRING
+    FOR EACH art IN ["figur", "ort", "ding"]
+        GTK_TEXT_TAG_REMOVE(blatt, "k_" + art)
+    NEXT
     IF NOT projektOffen THEN RETURN
     genannt = nennungen(letzterText, karten)
     IF NOT fokus THEN
         DIM n AS Nennung
         FOR EACH n IN genannt
             GTK_TEXT_TAG_APPLY(blatt, "karte", n.von, n.bis)
+            GTK_TEXT_TAG_APPLY(blatt, "k_" + karten[n.karte].art, n.von, n.bis)
         NEXT
     END IF
     infoGenannteZeigen()
@@ -59,17 +64,19 @@ SUB kartenListeBauen()
             DIM titel AS STRING = "DINGE"
             IF art = "figur" THEN titel = "FIGUREN"
             IF art = "ort" THEN titel = "ORTE"
-            kartenZeile(titel, "", "pteil", -1)
+            kartenZeile(titel, "", "pteil", -1, art)
         END IF
-        kartenZeile(karten[i].name, kartenZahl$(i), "pszene", i)
+        kartenZeile(karten[i].name, kartenZahl$(i), "pszene", i, art)
     NEXT
     GTK_SET_PROPERTY(kartenLeer, "visible", LEN(karten) = 0)
     kartenWahlZeigen()
     uebersichtZeigen()
 END SUB
 
-SUB kartenZeile(t AS STRING, zahl AS STRING, klasse AS STRING, karte AS INTEGER)
+SUB kartenZeile(t AS STRING, zahl AS STRING, klasse AS STRING, karte AS INTEGER, art AS STRING)
     DIM zeile AS GTKWIDGET = GTK_BOX(FALSE, 6)
+    GTK_ADD_CLASS(zeile, "strich")
+    GTK_ADD_CLASS(zeile, "k_" + art)
     DIM name AS GTKWIDGET = GTK_LABEL(t)
     GTK_SET_PROPERTY(name, "xalign", 0.0)
     GTK_SET_PROPERTY(name, "ellipsize", "end")
@@ -168,6 +175,11 @@ SUB karteZeigen(k AS Karte)
         karteSichern()
         karteOffen = k
         GTK_SET_TEXT(karteArt, UPPER$(artName$(k.art)))
+        DIM sorte AS STRING
+        FOR EACH sorte IN ["figur", "ort", "ding"]
+            GTK_REMOVE_CLASS(karteArt, "k_" + sorte)
+        NEXT
+        GTK_ADD_CLASS(karteArt, "k_" + k.art)
         GTK_SET_TEXT(karteName, k.name)
         GTK_SET_TEXT(karteAuch, k.auch)
         GTK_SET_TEXT(karteBlatt, k.text)
@@ -262,6 +274,8 @@ FUNCTION kartenBefehl(tag AS STRING) AS BOOLEAN
     SELECT CASE tag
         CASE "karten_knopf", "karten_menue"
             rechtsSetzen("karten", GTK_GET_CHECKED(IIF(tag = "karten_menue", pKarten, kKarten)))
+        CASE "karten_zu"
+            rechtsSetzen("karten", FALSE)
         CASE "karten_wahl"
             DIM z AS INTEGER = GTK_GET_SELECTED(kartenLeiste)
             IF projektOffen AND z >= 0 THEN

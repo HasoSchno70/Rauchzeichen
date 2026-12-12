@@ -82,6 +82,23 @@ FUNCTION standName$(stand AS STRING) AS STRING
     RETURN "Ohne Stand"
 END FUNCTION
 
+' Je Eintrag die Farbe seines Kapitels, reihum 0 bis farben - 1; -1 = in keinem
+FUNCTION kapitelFarben(p AS Projekt, farben AS INTEGER) AS ARRAY OF INTEGER
+    DIM aus AS ARRAY OF INTEGER
+    DIM n AS INTEGER = -1
+    DIM jetzt AS INTEGER = -1
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        IF e.art = "teil" THEN jetzt = -1
+        IF e.art = "kapitel" THEN
+            n = n + 1
+            jetzt = n MOD farben
+        END IF
+        ARRAY_PUSH(aus, jetzt)
+    NEXT
+    RETURN aus
+END FUNCTION
+
 ' Ein Kreis, der sich fuellt -- in der Liste neben der Wortzahl
 FUNCTION standZeichen$(stand AS STRING) AS STRING
     SELECT CASE stand

@@ -61,9 +61,13 @@ SUB projektListeBauen(wahl AS INTEGER)
     GTK_LISTBOX_CLEAR(projektLeiste)
     zahlFelder = []
     standFelder = []
+    DIM farben AS ARRAY OF INTEGER = kapitelFarben(buch, KAPITEL_FARBEN)
     DIM e AS Eintrag
     FOR EACH e IN buch.liste
         DIM zeile AS GTKWIDGET = GTK_BOX(FALSE, 6)
+        GTK_ADD_CLASS(zeile, "strich")
+        GTK_ADD_CLASS(zeile, e.art + "zeile")
+        GTK_ADD_CLASS(zeile, "kf" + STR$(farben[LEN(zahlFelder)]))
         DIM name AS GTKWIDGET = GTK_LABEL(IIF(e.art = "teil", UPPER$(e.titel), e.titel))
         GTK_SET_PROPERTY(name, "xalign", 0.0)
         GTK_SET_PROPERTY(name, "ellipsize", "end")
@@ -96,11 +100,15 @@ SUB standFeldZeigen(i AS INTEGER)
     DIM s AS STRING = buch.liste[i].stand
     GTK_SET_TEXT(standFelder[i], standZeichen$(s))
     GTK_SET_PROPERTY(standFelder[i], "tooltip-text", IIF(s = "", "", standName$(s)))
-    IF s = "fertig" THEN
-        GTK_ADD_CLASS(standFelder[i], "fertig")
-    ELSE
-        GTK_REMOVE_CLASS(standFelder[i], "fertig")
-    END IF
+    standFaerben(standFelder[i], s)
+END SUB
+
+SUB standFaerben(feld AS GTKWIDGET, stand AS STRING)
+    DIM s AS STRING
+    FOR EACH s IN STAENDE
+        IF s <> "" THEN GTK_REMOVE_CLASS(feld, "s_" + s)
+    NEXT
+    IF stand <> "" THEN GTK_ADD_CLASS(feld, "s_" + stand)
 END SUB
 
 ' Die Wortzahl der offenen Szene, waehrend getippt wird

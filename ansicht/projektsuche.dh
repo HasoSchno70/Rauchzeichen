@@ -148,6 +148,7 @@ END SUB
 
 SUB psAnsicht()
     GTK_SET_PROPERTY(psSuchteil, "visible", psSichtbar())
+    GTK_SET_CHECKED(kPs, psSichtbar())
     IF psSichtbar() THEN
         psAktualisieren()
     ELSE
@@ -301,6 +302,14 @@ FUNCTION psBefehl(tag AS STRING) AS BOOLEAN
     SELECT CASE tag
         CASE "ps_auf"
             psOeffnen()
+        CASE "ps_knopf"
+            IF GTK_GET_CHECKED(kPs) <> psSichtbar() THEN
+                IF psSichtbar() THEN
+                    rechtsSetzen("suche", FALSE)
+                ELSE
+                    psOeffnen()
+                END IF
+            END IF
         CASE "ps_zu"
             rechtsSetzen("suche", FALSE)
         CASE "ps_getippt"

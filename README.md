@@ -9,6 +9,22 @@ einem modernen BASIC; die Oberfläche kommt aus dem Modul `gtk`.
 
 ![Rauchzeichen bei Tag](screenshot.png)
 
+## Die Oberfläche
+
+**Ein Arbeitsplatz mit eigenen Farben.** Ganz links steht die Leiste mit den
+Bereichen, jeder in seiner Farbe: *Schreiben*, *Übersicht*, *Szene*,
+*Karten*, *Stil*, *Finden* und *Buch*; dieselbe Farbe trägt rechts der Kopf
+des Feldes, das der Knopf öffnet. Ein zweiter Klick oder das Kreuz im Kopf
+schließt es. Was ein Projekt braucht, ist blass, solange keines offen ist.
+
+**Jedes Kapitel hat seine Farbe**, links in der Gliederung und in der
+Übersicht; Figuren, Orte und Dinge leuchten im Text und in den Karten in
+ihren Farben, ebenso der Stand jeder Szene.
+
+**Das Fenster** geht beim ersten Mal so groß auf, wie es der Bildschirm
+hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
+Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text.
+
 ## Stand: Stufe 9 – im ganzen Projekt suchen
 
 ![Die Suche im ganzen Projekt](screenshot-suche.png)
@@ -307,13 +323,15 @@ je Szene und das Schreibziel, `stil.dhtest` die Stilprüfung,
 HTML, EPUB, Silbentrennung und den Satz der Seiten, `projektsuche.dhtest`
 Suchen, Ersetzen und Zurücknehmen über alle Szenen, `buchformate.dhtest`
 Maße und Ränder der Seiten, `installer.dhtest` was der Installer von GTK
-mitnimmt – alle zwölf ohne Oberfläche. `programm.dhtest` prüft das ganze Programm mit GTK:
+mitnimmt, `farben.dhtest` ob jede Schrift auf ihrem Grund zu lesen ist (bei
+Tag und bei Nacht), die Farben der Kapitel und die Größe des Fensters – alle
+dreizehn ohne Oberfläche. `programm.dhtest` prüft das ganze Programm mit GTK:
 `--probe` bedient es selbst (tippen, sichern, formatieren, rückgängig,
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
 dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
 `--probe-uebersicht` mit der Tabelle, `--probe-recht` mit der Rechtschreibung, `--probe-ausgabe` mit dem Ausgeben, `--probe-suche` mit der Suche im
-ganzen Projekt; `--probe-neustart`
+ganzen Projekt, `--probe-bereiche` mit der Leiste links; `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
 Entwurf in einen anderen Ordner, `RAUCHZEICHEN_RUHE_MS` verkürzt die
 Wartezeit vor dem automatischen Sichern. Die Proben nehmen dem, der gerade
@@ -349,8 +367,9 @@ Zeichen unter der Maus (`GTK_TEXT_POS_AT`), das Menü der rechten Maustaste
 7. ~~Rechtschreibung mit eigenen Wörtern~~
 8. ~~Als Buch ausgeben: PDF, Normseite, EPUB, HTML~~
 9. ~~Suchen und Ersetzen im ganzen Projekt~~
-10. ~~Installer für Windows~~ (dieser Stand)
-11. Englische Oberfläche
+10. ~~Installer für Windows~~
+11. ~~Eigene Farbwelt, Bereichsleiste, großes Fenster~~ (dieser Stand)
+12. Englische Oberfläche
 
 ## Lizenz
 

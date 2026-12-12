@@ -71,6 +71,7 @@ DIM probeKarten AS BOOLEAN = FALSE
 DIM probeSzene AS BOOLEAN = FALSE
 DIM probeStil AS BOOLEAN = FALSE
 DIM probeUeber AS BOOLEAN = FALSE
+DIM probeBereiche AS BOOLEAN = FALSE
 DIM probeRecht AS BOOLEAN = FALSE
 DIM probeAusgabe AS BOOLEAN = FALSE
 DIM probeSuche AS BOOLEAN = FALSE
@@ -98,6 +99,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-uebersicht" THEN
         probe = TRUE
         probeUeber = TRUE
+    ELSEIF ARG$(ai) = "--probe-bereiche" THEN
+        probe = TRUE
+        probeBereiche = TRUE
     ELSEIF ARG$(ai) = "--probe-recht" THEN
         probe = TRUE
         probeRecht = TRUE
@@ -132,7 +136,7 @@ DIM umbruch AS BOOLEAN = einstJa("ansicht.umbruch", TRUE)
 DIM spalte AS BOOLEAN = einstJa("ansicht.spalte", TRUE)
 DIM navigator AS BOOLEAN = einstJa("ansicht.navigator", TRUE)
 DIM autoSichern AS BOOLEAN = einstJa("datei.automatisch", TRUE)
-DIM rechts AS STRING = einstText$("ansicht.rechts", "")   ' was rechts steht: "", "karten", "szene", "stil", "ausgabe" oder "suche"
+DIM rechts AS STRING = einstText$("ansicht.rechts", "szene")   ' was rechts steht: "", "karten", "szene", "stil", "ausgabe" oder "suche"
 IF rechts = "ausgabe" OR rechts = "suche" THEN rechts = ""     ' beides geht erst auf Zuruf auf
 DIM fokus AS BOOLEAN = FALSE
 DIM suchOffen AS BOOLEAN = FALSE
@@ -197,6 +201,8 @@ DIM ueberAn AS BOOLEAN = FALSE
 DIM ueberZeilen AS ARRAY OF Tabellenzeile
 DIM ueberFelder AS ARRAY OF GTKWIDGET   ' ihre Zellen, Zeile fuer Zeile
 DIM ueberArten AS STRING = ""       ' ihre Arten, wie sie gebaut sind: "tkss"
+DIM ueberKisten AS ARRAY OF GTKWIDGET  ' die Zeilen selbst und ihre Kapitelfarbe
+DIM ueberFarben AS ARRAY OF INTEGER
 DIM ueberWeg AS INTEGER = -1        ' wie viele Spalten keinen Platz haben
 DIM ueberStand AS STRING = JEDER_STAND
 DIM ueberKarte AS Karte             ' nur Szenen mit dieser, NIL = alle
@@ -333,7 +339,11 @@ SUB tagsFaerben(ziel AS GTKWIDGET)
     GTK_TEXT_TAG_SET(ziel, "notiz", "background", farbe$(t, "notiz"))
     GTK_TEXT_TAG_SET(ziel, "fett", "weight", 700)
     GTK_TEXT_TAG_SET(ziel, "kursiv", "style", "italic")
-    GTK_TEXT_TAG_SET(ziel, "karte", "foreground", farbe$(t, "karte"))
+    GTK_TEXT_TAG_SET(ziel, "karte", "foreground", farbe$(t, "k_figur"))
+    DIM sorte AS STRING
+    FOR EACH sorte IN ["figur", "ort", "ding"]
+        GTK_TEXT_TAG_SET(ziel, "k_" + sorte, "foreground", farbe$(t, "k_" + sorte))
+    NEXT
     GTK_TEXT_TAG_SET(ziel, "aufzaehlung", "foreground", farbe$(t, "akzent"))
     GTK_TEXT_TAG_SET(ziel, "aufzaehlung", "weight", 700)
     GTK_TEXT_TAG_SET(ziel, "zeichen", "foreground", farbe$(t, "zeichen"))
@@ -377,6 +387,7 @@ SUB ansichtAnwenden()
     GTK_SET_CHECKED(kSuche, suchOffen)
     GTK_SET_PROPERTY(navi, "visible", navigator AND NOT fokus)
     GTK_SET_PROPERTY(fuss, "visible", NOT fokus)
+    GTK_SET_PROPERTY(schiene, "visible", NOT fokus)
     naviZeigen()
     kartenAnsicht()
     infoAnsicht()
@@ -925,6 +936,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
             ausgabeSumme()
             spalteAnpassen()
             ueberSpalten()
+            leisteAnpassen()
             GTK_TIMEOUT(TAKT_MS, "takt")
         CASE "getippt"
             textNeu = TRUE
@@ -1081,6 +1093,8 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
                 probeAusgabeSchritt()
             ELSEIF probeRecht THEN
                 probeRechtSchritt()
+            ELSEIF probeBereiche THEN
+                probeBereicheSchritt()
             ELSEIF probeUeber THEN
                 probeUeberSchritt()
             ELSEIF probeStil THEN
@@ -1157,6 +1171,7 @@ IMPORT "probe_karten.dh"
 IMPORT "probe_szene.dh"
 IMPORT "probe_stil.dh"
 IMPORT "probe_uebersicht.dh"
+IMPORT "probe_bereiche.dh"
 IMPORT "probe_recht.dh"
 IMPORT "probe_ausgabe.dh"
 IMPORT "probe_suche.dh"

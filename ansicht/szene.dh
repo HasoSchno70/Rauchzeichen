@@ -29,6 +29,7 @@ SUB infoZeigen(e AS Eintrag)
     infoEintrag = e
     GTK_SET_TEXT(infoTitel, e.titel)
     GTK_SET_SELECTED(infoStand, ARRAY_INDEXOF(STAENDE, e.stand))
+    standFaerben(infoStand, e.stand)
     GTK_SET_TEXT(infoKurz, e.kurz)
     GTK_SET_TEXT(infoNotiz, e.notiz)
     infoGetippt = FALSE
@@ -66,6 +67,7 @@ SUB standSetzen(stand AS STRING)
     IF infoEintrag = NIL THEN RETURN
     IF stand = infoEintrag.stand THEN RETURN
     infoEintrag.stand = stand
+    standFaerben(infoStand, stand)
     IF projektSichern() THEN melden("„" + infoEintrag.titel + "“: " + standName$(stand))
     standFeldZeigen(stelleVon(infoEintrag))
     uebersichtZeigen()
@@ -134,6 +136,8 @@ FUNCTION szenenBefehl(tag AS STRING) AS BOOLEAN
     SELECT CASE tag
         CASE "szene_knopf", "szene_menue"
             rechtsSetzen("szene", GTK_GET_CHECKED(IIF(tag = "szene_menue", pSzene, kSzene)))
+        CASE "szene_zu"
+            rechtsSetzen("szene", FALSE)
         CASE "info_getippt"
             infoGetippt = TRUE
             infoZeit = MILLIS()

@@ -1,0 +1,169 @@
+' Rauchzeichen -- die Farben
+'
+' Drei Schichten: der Rahmen (Kopf, Bereichsleiste, Fuss) in dunklem Petrol,
+' der Schreibtisch im Grau des Rauchs mit dem warmen Blatt darauf, und die
+' Farben, die etwas bedeuten -- je Bereich, je Kapitel, je Stand und je Art
+' einer Karte eine, ueberall dieselbe.
+'
+' Ohne Oberflaeche pruefbar (tests/pruef/rauchzeichen/farben.dhtest).
+
+CONST BEREICHE = "schreiben ueber szene karten stil suche buch"
+CONST KAPITEL_FARBEN = 8        ' kf0 bis kf7
+
+' Die Farben fuer Tag und Nacht: "tag nacht"
+FUNCTION farbPaar$(name AS STRING) AS STRING
+    SELECT CASE name
+        ' der Rahmen
+        CASE "rahmen"
+            RETURN "#1d3a46 #14222a"
+        CASE "leistenrand"
+            RETURN "#152d37 #0e191f"
+        CASE "rahmentext"
+            RETURN "#f4ede0 #e6dfd2"
+        CASE "rahmenleise"
+            RETURN "#a9bec5 #8fa3ab"
+        CASE "rahmenhell"
+            RETURN "#2d5160 #22363f"
+        ' Schreibtisch und Blatt
+        CASE "tisch"
+            RETURN "#cbd9db #0f1a20"
+        CASE "schatten"
+            RETURN "#9fb3b7 #070d10"
+        CASE "seite"
+            RETURN "#fffdf8 #1b272d"
+        CASE "tinte"
+            RETURN "#2b2824 #e2dccf"
+        CASE "leise"
+            RETURN "#70675b #9aa3a3"
+        CASE "zeichen"
+            RETURN "#c2b7a6 #56646a"
+        CASE "zitat"
+            RETURN "#5d554b #bdb9ae"
+        CASE "fern"
+            RETURN "#c6bdb0 #46545a"
+        CASE "auswahl"
+            RETURN "#ffd9ae #6a4420"
+        CASE "notiz"
+            RETURN "#fbeebb #3a3519"
+        CASE "notiztext"
+            RETURN "#6f5c1c #e0cd8a"
+        CASE "fund"
+            RETURN "#ffd75e #6e5410"
+        CASE "fehler"
+            RETURN "#d0301c #ff6e5c"
+        ' Leisten und Listen
+        CASE "leiste"
+            RETURN "#fbf6ec #18242a"
+        CASE "linie"
+            RETURN "#dfd6c5 #2b3a41"
+        CASE "schweben"
+            RETURN "#efe4cf #25353c"
+        CASE "nav"
+            RETURN "#f8f3e8 #142027"
+        CASE "navtext"
+            RETURN "#463f36 #cbc6ba"
+        CASE "akzent"
+            RETURN "#a8410f #ff9a4d"
+        ' Stilpruefung
+        CASE "st_wieder"
+            RETURN "#c3e0f5 #1f4d6d"
+        CASE "st_fuell"
+            RETURN "#fdd3a5 #6d4316"
+        CASE "st_satz"
+            RETURN "#e0d0f7 #4a3d70"
+        CASE "st_absatz"
+            RETURN "#cfe8b8 #2f5228"
+        ' die Bereiche
+        CASE "b_schreiben"
+            RETURN "#a8410f #ff9a4d"
+        CASE "b_ueber"
+            RETURN "#2c6aa3 #74b8f0"
+        CASE "b_szene"
+            RETURN "#17756e #4fcabd"
+        CASE "b_karten"
+            RETURN "#a5325c #f58bb0"
+        CASE "b_stil"
+            RETURN "#6c469d #bb9cf2"
+        CASE "b_suche"
+            RETURN "#876008 #e8bd4d"
+        CASE "b_buch"
+            RETURN "#3f7226 #98d070"
+        ' die Arten der Karten
+        CASE "k_figur"
+            RETURN "#a5325c #f58bb0"
+        CASE "k_ort"
+            RETURN "#3f7226 #98d070"
+        CASE "k_ding"
+            RETURN "#876008 #e8bd4d"
+        ' der Stand einer Szene
+        CASE "s_idee"
+            RETURN "#456579 #95b9cf"
+        CASE "s_entwurf"
+            RETURN "#876008 #e8bd4d"
+        CASE "s_ueberarbeiten"
+            RETURN "#a8410f #ff9a4d"
+        CASE "s_fertig"
+            RETURN "#3f7226 #98d070"
+        ' die Kapitel, reihum
+        CASE "kf0"
+            RETURN "#d9702f #f0914f"
+        CASE "kf1"
+            RETURN "#3d86c6 #62a6e2"
+        CASE "kf2"
+            RETURN "#2a9d8f #45bbab"
+        CASE "kf3"
+            RETURN "#c4517a #e0759b"
+        CASE "kf4"
+            RETURN "#8563bd #a688dc"
+        CASE "kf5"
+            RETURN "#c9a227 #dfbd4c"
+        CASE "kf6"
+            RETURN "#6a9a3f #8cbd5f"
+        CASE "kf7"
+            RETURN "#5c7886 #86a3b1"
+    END SELECT
+    RETURN "#ff00ff #ff00ff"
+END FUNCTION
+
+FUNCTION farbe$(thema AS STRING, name AS STRING) AS STRING
+    RETURN SPLIT$(farbPaar$(name), " ")[IIF(thema = "nacht", 1, 0)]
+END FUNCTION
+
+CONST HEXZIFFERN = "0123456789abcdef"
+
+' Ein Kanal (0 rot, 1 gruen, 2 blau) von "#rrggbb"
+FUNCTION farbKanal(f AS STRING, i AS INTEGER) AS INTEGER
+    RETURN INSTR(HEXZIFFERN, MID$(f, 1 + i * 2, 1)) * 16 + INSTR(HEXZIFFERN, MID$(f, 2 + i * 2, 1))
+END FUNCTION
+
+' "teil" (0 bis 1) von b in a
+FUNCTION misch$(a AS STRING, b AS STRING, teil AS FLOAT) AS STRING
+    DIM aus AS STRING = "#"
+    DIM i AS INTEGER
+    FOR i = 0 TO 2
+        DIM w AS INTEGER = INT(farbKanal(a, i) * (1 - teil) + farbKanal(b, i) * teil + 0.5)
+        aus = aus + MID$(HEXZIFFERN, w \ 16, 1) + MID$(HEXZIFFERN, w MOD 16, 1)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Der Grund eines Feldes rechts: die Leiste mit einem Hauch seiner Farbe
+FUNCTION feldGrund$(thema AS STRING, bereich AS STRING) AS STRING
+    RETURN misch$(farbe$(thema, "nav"), farbe$(thema, "b_" + bereich), 0.07)
+END FUNCTION
+
+' Sein Kopf: am Tag ein volles Band mit heller Schrift, nachts ein gedaempftes
+FUNCTION kopfGrund$(thema AS STRING, bereich AS STRING) AS STRING
+    IF thema = "nacht" THEN RETURN misch$(farbe$(thema, "nav"), farbe$(thema, "b_" + bereich), 0.22)
+    RETURN farbe$(thema, "b_" + bereich)
+END FUNCTION
+
+FUNCTION kopfSchrift$(thema AS STRING, bereich AS STRING) AS STRING
+    IF thema = "nacht" THEN RETURN farbe$(thema, "b_" + bereich)
+    RETURN "#ffffff"
+END FUNCTION
+
+' Ein Chip in einer Farbe: ihr Hauch auf dem Blatt, die Schrift in ihr
+FUNCTION chipGrund$(thema AS STRING, name AS STRING) AS STRING
+    RETURN misch$(farbe$(thema, "seite"), farbe$(thema, name), 0.14)
+END FUNCTION

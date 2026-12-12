@@ -1,0 +1,113 @@
+' Die Farben von Rauchzeichen ohne Oberflaeche: lesbar am Tag und bei Nacht,
+' je Kapitel eine, und wie gross das Fenster beim ersten Mal aufgeht.
+
+=== mischen
+IMPORT "rz.dh"
+PRINT misch$("#000000", "#ffffff", 0); " "; misch$("#000000", "#ffffff", 1); " "; misch$("#000000", "#ffffff", 0.5); " "; misch$("#102030", "#fe0a3c", 0.25)
+PRINT farbe$("papier", "seite"); " "; farbe$("nacht", "seite")
+--- datei rz.dh
+IMPORT "{sammlung}/../../../ansicht/farben.dh"
+--- erwartet
+#000000 #ffffff #808080 #4c1b33
+#fffdf8 #1b272d
+
+=== alles ist lesbar
+IMPORT "rz.dh"
+DIM t AS STRING
+DIM n AS STRING
+DIM schwach AS INTEGER = 0
+FOR EACH t IN ["papier", "nacht"]
+    ' Schrift auf dem Blatt, auch ueber den Markierungen
+    FOR EACH n IN ["tinte", "leise", "zitat", "akzent", "k_figur", "k_ort", "k_ding", "b_ueber", "b_karten"]
+        pruefe(t + " " + n + " auf dem Blatt", farbe$(t, n), farbe$(t, "seite"))
+    NEXT
+    FOR EACH n IN ["auswahl", "fund", "st_wieder", "st_fuell", "st_satz", "st_absatz"]
+        pruefe(t + " tinte auf " + n, farbe$(t, "tinte"), farbe$(t, n))
+    NEXT
+    pruefe(t + " notiz", farbe$(t, "notiztext"), farbe$(t, "notiz"))
+    ' links
+    FOR EACH n IN ["navtext", "leise", "akzent"]
+        pruefe(t + " " + n + " links", farbe$(t, n), farbe$(t, "nav"))
+    NEXT
+    ' die Felder rechts: Kopf, Zwischentitel, Text
+    FOR EACH n IN SPLIT$(BEREICHE, " ")
+        pruefe(t + " kopf " + n, kopfSchrift$(t, n), kopfGrund$(t, n))
+        pruefe(t + " titel " + n, farbe$(t, "b_" + n), feldGrund$(t, n))
+        pruefe(t + " text " + n, farbe$(t, "navtext"), feldGrund$(t, n))
+        pruefe(t + " leise " + n, farbe$(t, "leise"), feldGrund$(t, n))
+    NEXT
+    FOR EACH n IN ["k_figur", "k_ort", "k_ding"]
+        pruefe(t + " " + n + " in der Liste", farbe$(t, n), feldGrund$(t, "karten"))
+    NEXT
+    FOR EACH n IN ["s_idee", "s_entwurf", "s_ueberarbeiten", "s_fertig"]
+        pruefe(t + " chip " + n, farbe$(t, n), chipGrund$(t, n))
+    NEXT
+    ' der Rahmen
+    FOR EACH n IN ["rahmentext", "rahmenleise"]
+        pruefe(t + " " + n, farbe$(t, n), farbe$(t, "rahmen"))
+        pruefe(t + " " + n + " Leiste", farbe$(t, n), farbe$(t, "leistenrand"))
+    NEXT
+NEXT
+PRINT "zu schwach: "; schwach; ", unbekannt: "; farbe$("papier", "gibtsnicht")
+--- datei rz.dh
+IMPORT "{sammlung}/../../../ansicht/farben.dh"
+' Wie hell, wie die WCAG es rechnet
+FUNCTION hell(f AS STRING) AS FLOAT
+    DIM teil AS ARRAY OF FLOAT = [0.2126, 0.7152, 0.0722]
+    DIM summe AS FLOAT = 0
+    DIM i AS INTEGER
+    FOR i = 0 TO 2
+        DIM c AS FLOAT = farbKanal(f, i) / 255
+        c = IIF(c <= 0.03928, c / 12.92, POW((c + 0.055) / 1.055, 2.4))
+        summe = summe + c * teil[i]
+    NEXT
+    RETURN summe
+END FUNCTION
+SUB pruefe(was AS STRING, vorn AS STRING, hinten AS STRING)
+    DIM a AS FLOAT = hell(vorn)
+    DIM b AS FLOAT = hell(hinten)
+    DIM k AS FLOAT = (MAX(a, b) + 0.05) / (MIN(a, b) + 0.05)
+    ' 4,5 ist die Stufe AA fuer gewoehnliche Schrift
+    IF k < 4.5 THEN
+        schwach = schwach + 1
+        PRINT was; " nur "; FORMAT$(k, "%.2f")
+    END IF
+END SUB
+--- erwartet
+zu schwach: 0, unbekannt: #ff00ff
+
+=== je kapitel eine farbe
+IMPORT "rz.dh"
+DIM p AS Projekt = projektAusText("D:/Buch", !"Titel: Buch\n\n- [Vor](szenen/Vor.md)\n\n## A\n- [a1](szenen/a1.md)\n- [a2](szenen/a2.md)\n\n# Zwei\n- [lose](szenen/lose.md)\n\n## B\n- [b1](szenen/b1.md)\n\n## C\n## D\n- [d1](szenen/d1.md)\n")
+DIM i AS INTEGER
+DIM f AS ARRAY OF INTEGER = kapitelFarben(p, 3)
+DIM aus AS ARRAY OF STRING
+FOR i = 0 TO LEN(p.liste) - 1
+    ARRAY_PUSH(aus, p.liste[i].titel + "=" + STR$(f[i]))
+NEXT
+PRINT JOIN$(aus, " ")
+--- datei rz.dh
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+--- erwartet
+Vor=-1 A=0 a1=0 a2=0 Zwei=-1 lose=-1 B=1 b1=1 C=2 D=0 d1=0
+
+=== das fenster beim ersten mal
+IMPORT "rz.dh"
+DIM s AS INTEGER
+FOR EACH s IN [0, 1366, 1920, 2560, 3840]
+    PRINT s; "x"; s * 9 \ 16; ": "; fensterVorgabe(s, FALSE); " x "; fensterVorgabe(s * 9 \ 16, TRUE)
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/../../../ansicht/stil.dh"
+FUNCTION q$(s AS STRING) AS STRING
+    RETURN s
+END FUNCTION
+--- erwartet
+0x0: 1440 x 900
+1366x768: 1202 x 660
+1920x1080: 1689 x 928
+2560x1440: 2100 x 1238
+3840x2160: 2100 x 1300

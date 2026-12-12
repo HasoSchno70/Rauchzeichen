@@ -119,6 +119,8 @@ FUNCTION stilBefehl(tag AS STRING) AS BOOLEAN
     SELECT CASE tag
         CASE "stil_knopf", "stil_menue"
             rechtsSetzen("stil", GTK_GET_CHECKED(IIF(tag = "stil_menue", pStil, kStil)))
+        CASE "stil_zu"
+            rechtsSetzen("stil", FALSE)
         CASE "stil_art"
             DIM neu AS ARRAY OF STRING
             DIM i AS INTEGER

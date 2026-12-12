@@ -25,6 +25,7 @@ END SUB
 
 SUB ausgabeZeigen()
     GTK_SET_PROPERTY(ausgabeFeld, "visible", ausgabeSichtbar())
+    GTK_SET_CHECKED(kBuch, ausgabeSichtbar())
     IF NOT ausgabeSichtbar() THEN RETURN
     DIM w AS Ausgabewahl = ausJetzt
     DIM nr AS INTEGER = ARRAY_INDEXOF(AUSGABE_ARTEN, w.art)
@@ -377,6 +378,8 @@ END SUB
 
 FUNCTION ausgabeBefehl(tag AS STRING) AS BOOLEAN
     SELECT CASE tag
+        CASE "ausgabe_knopf"
+            IF GTK_GET_CHECKED(kBuch) <> ausgabeSichtbar() THEN ausgabeBefehl("ausgabe_auf")
         CASE "ausgabe_auf"
             ausErgebnis = ""
             IF ausgabeSichtbar() THEN

@@ -1,8 +1,8 @@
 ' Rauchzeichen -- das Aussehen
 '
 ' Ein Blatt Papier auf dem Schreibtisch: die Schreibspalte ist eine helle
-' Seite mit leichtem Schatten, um sie herum der Tisch. Ringsum ruhige
-' Leisten in derselben Farbfamilie, ein Akzent in Glut-Orange.
+' Seite mit leichtem Schatten, um sie herum der Tisch. Kopf, Bereichsleiste
+' und Fuss sind ein dunkler Rahmen; jeder Bereich hat seine Farbe (farben.dh).
 '
 ' Die CSS fuer beide Themen wird beim Start einmal geladen; Thema, Schrift
 ' und Groesse sind Klassen am Fenster ("nacht", "schrift-mono", "g14").
@@ -11,115 +11,10 @@
 
 CONST GROESSE_MIN = 9
 CONST GROESSE_MAX = 36
-CONST GROESSE_VORGABE = 13
-CONST SEITEN_POLSTER = 64     ' so weit ragt die Seite ueber die Schreibspalte hinaus
+CONST GROESSE_VORGABE = 14
+CONST SEITEN_POLSTER = 84     ' so weit ragt die Seite ueber die Schreibspalte hinaus
 
-' Die Farben der Themen
-FUNCTION farbe$(thema AS STRING, name AS STRING) AS STRING
-    IF thema = "nacht" THEN
-        SELECT CASE name
-            CASE "tisch"
-                RETURN "#121315"
-            CASE "schatten"
-                RETURN "#0b0c0d"
-            CASE "seite"
-                RETURN "#1e1f22"
-            CASE "tinte"
-                RETURN "#ddd7cd"
-            CASE "leise"
-                RETURN "#8a847a"
-            CASE "zeichen"
-                RETURN "#5a564f"
-            CASE "akzent"
-                RETURN "#f0a050"
-            CASE "auswahl"
-                RETURN "#5b4632"
-            CASE "leiste"
-                RETURN "#18191c"
-            CASE "linie"
-                RETURN "#2a2b2f"
-            CASE "schweben"
-                RETURN "#2a2a2c"
-            CASE "nav"
-                RETURN "#161719"
-            CASE "navtext"
-                RETURN "#b8b1a5"
-            CASE "zitat"
-                RETURN "#b9b0a2"
-            CASE "notiz"
-                RETURN "#2f2a1d"
-            CASE "notiztext"
-                RETURN "#c9b98d"
-            CASE "fund"
-                RETURN "#6b5520"
-            CASE "karte"
-                RETURN "#86c5bf"
-            CASE "st_wieder"
-                RETURN "#264a63"
-            CASE "st_fuell"
-                RETURN "#64401c"
-            CASE "st_satz"
-                RETURN "#443a63"
-            CASE "st_absatz"
-                RETURN "#304a2c"
-            CASE "fehler"
-                RETURN "#ff6e5c"
-            CASE "fern"
-                RETURN "#47443f"
-        END SELECT
-    END IF
-    SELECT CASE name
-        CASE "tisch"
-            RETURN "#d8d1c4"
-        CASE "schatten"
-            RETURN "#c4bcae"
-        CASE "seite"
-            RETURN "#fffdf8"
-        CASE "tinte"
-            RETURN "#2b2824"
-        CASE "leise"
-            RETURN "#857b6e"
-        CASE "zeichen"
-            RETURN "#c2b7a6"
-        CASE "akzent"
-            RETURN "#b3541e"
-        CASE "auswahl"
-            RETURN "#f1d9b5"
-        CASE "leiste"
-            RETURN "#f4efe6"
-        CASE "linie"
-            RETURN "#dcd3c3"
-        CASE "schweben"
-            RETURN "#e7dfd1"
-        CASE "nav"
-            RETURN "#ebe5d9"
-        CASE "navtext"
-            RETURN "#4d463d"
-        CASE "zitat"
-            RETURN "#5d554b"
-        CASE "notiz"
-            RETURN "#f3ead0"
-        CASE "notiztext"
-            RETURN "#7a6a3c"
-        CASE "fund"
-            RETURN "#f7d978"
-        CASE "karte"
-            RETURN "#1f6f70"
-        CASE "st_wieder"
-            RETURN "#c9e0f0"
-        CASE "st_fuell"
-            RETURN "#f8d5b0"
-        CASE "st_satz"
-            RETURN "#ddd0f2"
-        CASE "st_absatz"
-            RETURN "#d3e6bd"
-        CASE "fehler"
-            RETURN "#d0301c"
-        CASE "fern"
-            RETURN "#c6bdb0"
-    END SELECT
-    RETURN "#ff00ff"
-END FUNCTION
+IMPORT "farben.dh"
 
 CONST SERIF = "Georgia, " + CHR$(34) + "Noto Serif" + CHR$(34) + ", " + CHR$(34) + "DejaVu Serif" + CHR$(34) + ", serif"
 CONST SANS = CHR$(34) + "Segoe UI" + CHR$(34) + ", " + CHR$(34) + "Noto Sans" + CHR$(34) + ", Cantarell, sans-serif"
@@ -131,15 +26,16 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     DIM nl AS STRING = CHR$(10)
     ' Fenster und Tisch
     c = c + k + " { background-color: " + farbe$(t, "tisch") + "; }" + nl
+    c = c + k + " .arbeitsflaeche { background-color: " + farbe$(t, "tisch") + "; }" + nl
     c = c + k + " .schreibtisch, " + k + " .schreibtisch textview { background-color: " + farbe$(t, "tisch") + "; border: none; }" + nl
     c = c + k + " .schreibtisch textview text { background-color: " + farbe$(t, "tisch") + "; color: " + farbe$(t, "tinte") + "; caret-color: " + farbe$(t, "akzent") + "; }" + nl
     c = c + k + " .schreibtisch textview text selection { background-color: " + farbe$(t, "auswahl") + "; color: " + farbe$(t, "tinte") + "; }" + nl
     c = c + k + " .schreibtisch scrollbar { background-color: transparent; border: none; }" + nl
     c = c + k + " .schreibtisch scrollbar slider { background-color: " + farbe$(t, "schatten") + "; border: none; min-width: 6px; }" + nl
     ' Kopfleiste
-    c = c + k + " headerbar { background-image: none; background-color: " + farbe$(t, "leiste") + "; border-bottom: 1px solid " + farbe$(t, "linie") + "; box-shadow: none; }" + nl
-    c = c + k + " headerbar .title { color: " + farbe$(t, "tinte") + "; }" + nl
-    c = c + k + " headerbar .subtitle { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + k + " headerbar { background-image: none; background-color: " + farbe$(t, "rahmen") + "; border-bottom: none; box-shadow: none; }" + nl
+    c = c + k + " headerbar .title { color: " + farbe$(t, "rahmentext") + "; }" + nl
+    c = c + k + " headerbar .subtitle { color: " + farbe$(t, "rahmenleise") + "; }" + nl
     ' flache Knoepfe in den Leisten
     DIM leisten AS ARRAY OF STRING = [k + " headerbar", k + " .formatleiste", k + " .suchleiste", k + " .naviwerkzeug", k + " .statusleiste"]
     DIM l AS STRING
@@ -149,8 +45,27 @@ FUNCTION themaCss$(t AS STRING) AS STRING
         c = c + l + " button:disabled { opacity: 0.4; }" + nl
         c = c + l + " button:checked, " + l + " button:active { background-color: " + farbe$(t, "schweben") + "; color: " + farbe$(t, "akzent") + "; }" + nl
     NEXT
+    ' Kopf, Bereichsleiste und Fuss: der dunkle Rahmen
+    FOR EACH l IN [k + " headerbar", k + " .statusleiste", k + " .schiene"]
+        c = c + l + " button { background-image: none; background-color: transparent; border-color: transparent; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; color: " + farbe$(t, "rahmenleise") + "; }" + nl
+        c = c + l + " button:hover { background-color: " + farbe$(t, "rahmenhell") + "; color: " + farbe$(t, "rahmentext") + "; }" + nl
+        c = c + l + " button:checked, " + l + " button:active { background-color: " + farbe$(t, "rahmenhell") + "; color: " + farbe$(t, "rahmentext") + "; }" + nl
+        c = c + l + " button:disabled { opacity: 0.35; }" + nl
+    NEXT
+    c = c + k + " .schiene { background-color: " + farbe$(t, "leistenrand") + "; }" + nl
+    c = c + k + " .schiene button { border-left: 4px solid transparent; }" + nl
+    c = c + k + " .schiene separator { background-color: " + farbe$(t, "rahmenhell") + "; }" + nl
+    DIM bereich AS STRING
+    FOR EACH bereich IN SPLIT$(BEREICHE, " ")
+        ' die Leiste ist auch am Tag dunkel, also die hellen Farben der Nacht
+        c = c + k + " .schiene button.b_" + bereich + " image { color: " + farbe$("nacht", "b_" + bereich) + "; }" + nl
+        c = c + k + " .schiene button.b_" + bereich + ":checked { border-left-color: " + farbe$("nacht", "b_" + bereich) + "; background-color: " + misch$(farbe$(t, "leistenrand"), farbe$("nacht", "b_" + bereich), 0.24) + "; }" + nl
+    NEXT
     ' Formatleiste und Suche
-    c = c + k + " .formatleiste, " + k + " .suchleiste { background-color: " + farbe$(t, "leiste") + "; border-bottom: 1px solid " + farbe$(t, "linie") + "; }" + nl
+    c = c + k + " .suchleiste { background-color: " + farbe$(t, "leiste") + "; border-bottom: 1px solid " + farbe$(t, "linie") + "; }" + nl
+    c = c + k + " .formatleiste { background-color: " + farbe$(t, "seite") + "; border: 1px solid " + misch$(farbe$(t, "tisch"), farbe$(t, "schatten"), 0.6) + "; }" + nl
+    c = c + k + " .filterleiste { background-color: " + kopfGrund$(t, "ueber") + "; border: none; }" + nl
+    c = c + k + " .filterleiste label.bandtitel, " + k + " .filterleiste label.summe { color: " + kopfSchrift$(t, "ueber") + "; }" + nl
     c = c + k + " .formatleiste combobox button { border-color: " + farbe$(t, "linie") + "; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; }" + nl
     c = c + k + " .szenenfeld combobox button { background-image: none; box-shadow: none; text-shadow: none; border-color: " + farbe$(t, "linie") + "; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; }" + nl
     c = c + k + " .formatleiste separator, " + k + " .suchleiste separator { background-color: " + farbe$(t, "linie") + "; }" + nl
@@ -166,6 +81,26 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .navigator row:hover { background-color: " + farbe$(t, "schweben") + "; }" + nl
     c = c + k + " .navigator row:selected { background-color: " + farbe$(t, "schweben") + "; color: " + farbe$(t, "tinte") + "; border-left-color: " + farbe$(t, "akzent") + "; }" + nl
     c = c + k + " .navigator row:selected label { color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + k + " .navigator .gestreift row { border-left: none; }" + nl
+    ' Die Felder rechts: jedes ein Hauch in der Farbe seines Bereichs, der Kopf voll
+    FOR EACH bereich IN SPLIT$(BEREICHE, " ")
+        DIM f AS STRING = k + " .f_" + bereich
+        c = c + f + ".navigator, " + f + " list, " + f + " scrolledwindow, " + f + " viewport { background-color: " + feldGrund$(t, bereich) + "; }" + nl
+        c = c + f + " .feldkopf { background-color: " + kopfGrund$(t, bereich) + "; }" + nl
+        c = c + f + " .feldkopf .kopf, " + f + " .feldkopf button { color: " + kopfSchrift$(t, bereich) + "; }" + nl
+        c = c + f + " .feldkopf button:hover { color: " + kopfSchrift$(t, bereich) + "; background-color: " + misch$(kopfGrund$(t, bereich), "#000000", 0.18) + "; }" + nl
+        c = c + f + " .kopf { color: " + farbe$(t, "b_" + bereich) + "; }" + nl
+    NEXT
+    ' Streifen links an der Zeile: Kapitel oder Art der Karte
+    DIM nr AS INTEGER
+    FOR nr = 0 TO KAPITEL_FARBEN - 1
+        c = c + k + " .strich.kf" + STR$(nr) + " { border-left-color: " + farbe$(t, "kf" + STR$(nr)) + "; }" + nl
+        c = c + k + " .strich.kf" + STR$(nr) + ".kapitelzeile { background-color: " + misch$(farbe$(t, "nav"), farbe$(t, "kf" + STR$(nr)), 0.16) + "; }" + nl
+    NEXT
+    DIM sorte AS STRING
+    FOR EACH sorte IN ["figur", "ort", "ding"]
+        c = c + k + " .strich.k_" + sorte + " { border-left-color: " + farbe$(t, "k_" + sorte) + "; }" + nl
+    NEXT
     ' Projekt: Teile, Kapitel, Szenen, darunter Werkzeuge und Titelfeld
     c = c + k + " .navigator row .pteil { color: " + farbe$(t, "akzent") + "; }" + nl
     c = c + k + " .navigator row .zahl, " + k + " .navigator row:selected .zahl { color: " + farbe$(t, "leise") + "; }" + nl
@@ -175,7 +110,6 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     ' Karten rechts
     c = c + k + " .kartenfeld { border-right: none; border-left: 1px solid " + farbe$(t, "linie") + "; }" + nl
     c = c + k + " .karte { background-color: " + farbe$(t, "seite") + "; border-top: 1px solid " + farbe$(t, "linie") + "; }" + nl
-    c = c + k + " .karte .art { color: " + farbe$(t, "karte") + "; }" + nl
     c = c + k + " .karte .vorkommen { color: " + farbe$(t, "leise") + "; }" + nl
     c = c + k + " .karte entry { background-image: none; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; border-color: transparent; box-shadow: none; }" + nl
     c = c + k + " .karte entry:focus { border-color: " + farbe$(t, "akzent") + "; }" + nl
@@ -183,12 +117,21 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .karte textview text selection { background-color: " + farbe$(t, "auswahl") + "; color: " + farbe$(t, "tinte") + "; }" + nl
     ' Die Szene rechts, der Stand in der Liste links
     c = c + k + " .szenenfeld .szenentitel { color: " + farbe$(t, "tinte") + "; }" + nl
-    c = c + k + " .szenenfeld .genannt { color: " + farbe$(t, "karte") + "; }" + nl
+    c = c + k + " .szenenfeld .genannt { color: " + farbe$(t, "b_karten") + "; }" + nl
     c = c + k + " .szenenfeld .papier { border: 1px solid " + farbe$(t, "linie") + "; }" + nl
     c = c + k + " .szenenfeld .papier, " + k + " .szenenfeld textview, " + k + " .szenenfeld textview text { background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; caret-color: " + farbe$(t, "akzent") + "; }" + nl
     c = c + k + " .szenenfeld textview text selection { background-color: " + farbe$(t, "auswahl") + "; color: " + farbe$(t, "tinte") + "; }" + nl
     c = c + k + " .navigator row .stand, " + k + " .navigator row:selected .stand { color: " + farbe$(t, "leise") + "; }" + nl
-    c = c + k + " .navigator row .fertig, " + k + " .navigator row:selected .fertig { color: " + farbe$(t, "karte") + "; }" + nl
+    ' der Stand als Farbe, in der Tabelle als Chip; die Art einer Karte
+    FOR EACH sorte IN ["idee", "entwurf", "ueberarbeiten", "fertig"]
+        c = c + k + " .navigator row .stand.s_" + sorte + ", " + k + " .navigator row:selected .stand.s_" + sorte + " { color: " + farbe$(t, "s_" + sorte) + "; }" + nl
+        c = c + k + " .szenenfeld combobox.s_" + sorte + " button { background-color: " + chipGrund$(t, "s_" + sorte) + "; border-color: " + farbe$(t, "s_" + sorte) + "; }" + nl
+        c = c + k + " .szenenfeld combobox.s_" + sorte + " button, " + k + " .szenenfeld combobox.s_" + sorte + " cellview { color: " + farbe$(t, "s_" + sorte) + "; font-weight: bold; }" + nl
+        c = c + k + " .uebersicht row .zszene .spalte3.s_" + sorte + " { color: " + farbe$(t, "s_" + sorte) + "; background-color: " + chipGrund$(t, "s_" + sorte) + "; }" + nl
+    NEXT
+    FOR EACH sorte IN ["figur", "ort", "ding"]
+        c = c + k + " .navigator row .k_" + sorte + " .pteil, " + k + " .karte .art.k_" + sorte + " { color: " + farbe$(t, "k_" + sorte) + "; }" + nl
+    NEXT
     DIM art AS STRING
     FOR EACH art IN ["wieder", "fuell", "satz", "absatz"]
         c = c + k + " .chip.st_" + art + " { background-color: " + farbe$(t, "st_" + art) + "; border: 1px solid " + farbe$(t, "leise") + "; }" + nl
@@ -198,7 +141,7 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .stilfeld check { background-image: none; background-color: " + farbe$(t, "seite") + "; border-color: " + farbe$(t, "leise") + "; color: " + farbe$(t, "akzent") + "; box-shadow: none; }" + nl
     ' Als Buch ausgeben
     c = c + k + " .naviwerkzeug.oben, " + k + " .naviwerkzeug.bildzeile { border-top: none; }" + nl
-    c = c + k + " .ausgabefeld viewport, " + k + " .ausgabefeld .bildzeile label { background-color: " + farbe$(t, "nav") + "; color: " + farbe$(t, "navtext") + "; }" + nl
+    c = c + k + " .ausgabefeld viewport, " + k + " .ausgabefeld .bildzeile label { color: " + farbe$(t, "navtext") + "; }" + nl
     c = c + k + " .ausgabefeld entry, " + k + " .ausgabefeld spinbutton { background-image: none; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; border: 1px solid " + farbe$(t, "linie") + "; box-shadow: none; }" + nl
     c = c + k + " .ausgabefeld entry:focus, " + k + " .ausgabefeld spinbutton:focus { border-color: " + farbe$(t, "akzent") + "; }" + nl
     c = c + k + " .ausgabefeld spinbutton button { background-image: none; background-color: transparent; border-color: " + farbe$(t, "linie") + "; color: " + farbe$(t, "leise") + "; box-shadow: none; }" + nl
@@ -213,27 +156,26 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .zielleiste spinbutton { background-image: none; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; border: 1px solid " + farbe$(t, "linie") + "; box-shadow: none; }" + nl
     c = c + k + " .zielleiste spinbutton:focus { border-color: " + farbe$(t, "akzent") + "; }" + nl
     c = c + k + " .zielleiste spinbutton selection { background-color: " + farbe$(t, "auswahl") + "; color: " + farbe$(t, "tinte") + "; }" + nl
-    c = c + k + " progressbar trough { background-image: none; background-color: " + farbe$(t, "linie") + "; border: none; }" + nl
-    c = c + k + " progressbar progress { background-image: none; background-color: " + farbe$(t, "akzent") + "; border: none; }" + nl
-    c = c + k + " progressbar.erreicht progress { background-color: " + farbe$(t, "karte") + "; }" + nl
+    c = c + k + " progressbar trough { background-image: none; background-color: " + farbe$(t, "rahmenhell") + "; border: none; }" + nl
+    c = c + k + " progressbar progress { background-image: none; background-color: " + farbe$("nacht", "akzent") + "; border: none; }" + nl
+    c = c + k + " progressbar.erreicht progress { background-color: " + farbe$("nacht", "s_fertig") + "; }" + nl
     c = c + k + " entry selection { background-color: " + farbe$(t, "auswahl") + "; color: " + farbe$(t, "tinte") + "; }" + nl
     c = c + k + " paned > separator { background-color: " + farbe$(t, "linie") + "; background-image: none; min-width: 1px; }" + nl
     ' Uebersicht
     c = c + k + " .uebersicht, " + k + " .uebersicht scrolledwindow, " + k + " .uebersicht list { background-color: " + farbe$(t, "seite") + "; }" + nl
     c = c + k + " .filterleiste .summe { color: " + farbe$(t, "leise") + "; }" + nl
     c = c + k + " .spaltenkopf { border-bottom: 1px solid " + farbe$(t, "linie") + "; }" + nl
-    c = c + k + " .spaltenkopf label { color: " + farbe$(t, "leise") + "; }" + nl
-    c = c + k + " .uebersicht row { color: " + farbe$(t, "tinte") + "; border-left: 3px solid transparent; border-bottom: 1px solid " + farbe$(t, "leiste") + "; }" + nl
+    c = c + k + " .spaltenkopf label { color: " + farbe$(t, "b_ueber") + "; }" + nl
+    c = c + k + " .uebersicht row { color: " + farbe$(t, "tinte") + "; border-bottom: 1px solid " + farbe$(t, "leiste") + "; }" + nl
     c = c + k + " .uebersicht row:hover { background-color: " + farbe$(t, "leiste") + "; }" + nl
-    c = c + k + " .uebersicht row:selected { background-color: " + farbe$(t, "nav") + "; border-left-color: " + farbe$(t, "akzent") + "; }" + nl
+    c = c + k + " .uebersicht row:selected { background-color: " + chipGrund$(t, "b_ueber") + "; }" + nl
     c = c + k + " .uebersicht row:selected label { color: " + farbe$(t, "tinte") + "; }" + nl
     c = c + k + " .uebersicht row .zteil label { color: " + farbe$(t, "akzent") + "; }" + nl
     c = c + k + " .uebersicht row .zszene .spalte1, " + k + " .uebersicht row .zszene .spalte3, " + k + " .uebersicht row .spalte4 { color: " + farbe$(t, "leise") + "; }" + nl
-    c = c + k + " .uebersicht row .zszene .spalte2, " + k + " .uebersicht row .zszene .spalte3.fertig { color: " + farbe$(t, "karte") + "; }" + nl
+    c = c + k + " .uebersicht row .zszene .spalte2 { color: " + farbe$(t, "b_karten") + "; }" + nl
     ' Statusleiste
-    c = c + k + " .statusleiste { background-color: " + farbe$(t, "leiste") + "; border-top: 1px solid " + farbe$(t, "linie") + "; }" + nl
-    c = c + k + " .statusleiste label { color: " + farbe$(t, "leise") + "; }" + nl
-    c = c + k + " .statusleiste .akzent { color: " + farbe$(t, "akzent") + "; }" + nl
+    c = c + k + " .statusleiste { background-color: " + farbe$(t, "rahmen") + "; }" + nl
+    c = c + k + " .statusleiste label { color: " + farbe$(t, "rahmenleise") + "; }" + nl
     RETURN c
 END FUNCTION
 
@@ -243,7 +185,15 @@ FUNCTION stilCss$() AS STRING
     c = c + "headerbar { min-height: 44px; padding: 0 6px; }" + nl
     c = c + "headerbar .title { font-family: " + SERIF + "; font-size: 12pt; font-weight: bold; }" + nl
     c = c + "headerbar .subtitle { font-size: 8.5pt; }" + nl
-    c = c + ".formatleiste { padding: 4px 10px; }" + nl
+    c = c + ".schiene { padding: 8px 0; }" + nl
+    c = c + ".schiene button { padding: 9px 8px 7px 4px; margin: 0; border-radius: 0; min-width: 72px; }" + nl
+    c = c + ".schiene button label { font-size: 8pt; }" + nl
+    c = c + ".schiene button image { -gtk-icon-transform: scale(1.35); margin-bottom: 5px; }" + nl
+    c = c + ".schiene separator { min-height: 1px; margin: 7px 14px; }" + nl
+    c = c + ".formatleiste { padding: 5px 10px; margin: 14px 12px 12px 12px; border-radius: 12px; box-shadow: 0 2px 8px rgba(10, 30, 40, 0.16); }" + nl
+    c = c + ".filterleiste { padding: 9px 14px 9px 20px; margin: 0; border-radius: 0; box-shadow: none; }" + nl
+    c = c + ".filterleiste .bandtitel { font-size: 9pt; font-weight: bold; letter-spacing: 2px; padding-right: 10px; }" + nl
+    c = c + ".strich { border-left: 5px solid transparent; padding: 6px 14px 6px 11px; }" + nl
     c = c + ".formatleiste button, .suchleiste button { padding: 4px 7px; min-height: 22px; min-width: 22px; }" + nl
     c = c + ".formatleiste .absatz button { padding: 2px 8px; }" + nl
     c = c + ".fettknopf label, .kursivknopf label { font-family: " + SERIF + "; font-size: 12pt; min-width: 14px; }" + nl
@@ -257,12 +207,15 @@ FUNCTION stilCss$() AS STRING
     c = c + ".navigator .leer { font-size: 9pt; font-style: italic; padding: 4px 18px; }" + nl
     c = c + ".navigator row { padding: 5px 14px 5px 12px; }" + nl
     c = c + ".navigator row label { font-family: " + SERIF + "; }" + nl
+    c = c + ".navigator .gestreift row { padding: 0; }" + nl
+    c = c + ".navigator .feldkopf { padding: 5px 6px 5px 0; }" + nl
+    c = c + ".navigator .feldkopf .kopf { font-size: 9pt; padding: 6px 18px; }" + nl
     c = c + ".navigator .ebene1 { font-weight: bold; font-size: 10.5pt; }" + nl
     c = c + ".navigator .ebene2 { font-size: 10pt; }" + nl
     c = c + ".navigator .ebene3 { font-size: 9.5pt; font-style: italic; }" + nl
-    c = c + ".navigator .pteil { font-size: 8.5pt; font-weight: bold; letter-spacing: 2px; margin-top: 10px; }" + nl
-    c = c + ".navigator .pkapitel { font-weight: bold; font-size: 10.5pt; margin-top: 4px; }" + nl
-    c = c + ".navigator .pszene { font-size: 10pt; margin-left: 14px; }" + nl
+    c = c + ".navigator .pteil { font-size: 8.5pt; font-weight: bold; letter-spacing: 2px; margin-top: 8px; }" + nl
+    c = c + ".navigator .pkapitel { font-weight: bold; font-size: 11pt; }" + nl
+    c = c + ".navigator .pszene { font-size: 10.5pt; margin-left: 10px; }" + nl
     c = c + ".navigator .zahl { font-family: " + SANS + "; font-size: 8pt; }" + nl
     c = c + ".naviwerkzeug { padding: 3px 8px; }" + nl
     c = c + ".naviwerkzeug button { padding: 4px 7px; min-height: 22px; min-width: 22px; }" + nl
@@ -273,7 +226,7 @@ FUNCTION stilCss$() AS STRING
     c = c + ".karte .name { font-family: " + SERIF + "; font-size: 14pt; font-weight: bold; min-height: 32px; }" + nl
     c = c + ".karte .vorkommen { font-size: 8.5pt; font-style: italic; padding: 4px 6px 8px 6px; }" + nl
     c = c + ".karte textview { font-family: " + SERIF + "; font-size: 10.5pt; }" + nl
-    c = c + ".szenenfeld .szenentitel { font-family: " + SERIF + "; font-size: 14pt; font-weight: bold; padding: 2px 18px 10px 18px; }" + nl
+    c = c + ".szenenfeld .szenentitel { font-family: " + SERIF + "; font-size: 14pt; font-weight: bold; padding: 14px 18px 10px 18px; }" + nl
     c = c + ".szenenfeld combobox { margin: 0 14px; }" + nl
     c = c + ".szenenfeld combobox button { padding: 2px 8px; min-height: 26px; }" + nl
     c = c + ".szenenfeld .papier { margin: 0 14px; border-radius: 4px; }" + nl
@@ -281,12 +234,13 @@ FUNCTION stilCss$() AS STRING
     c = c + ".szenenfeld .genannt { font-family: " + SERIF + "; font-size: 10pt; padding: 0 18px 18px 18px; }" + nl
     c = c + ".navigator .stand { font-family: " + q$("Segoe UI Symbol") + ", " + q$("DejaVu Sans") + ", sans-serif; font-size: 10pt; }" + nl
     c = c + ".chip { min-width: 10px; min-height: 10px; font-size: 5pt; border-radius: 3px; margin: 5px 0; padding: 0; }" + nl
-    c = c + ".stilfeld .lesbarkeit { font-family: " + SERIF + "; font-size: 10pt; padding: 2px 18px 12px 18px; }" + nl
+    c = c + ".stilfeld .lesbarkeit { font-family: " + SERIF + "; font-size: 10pt; padding: 12px 18px 12px 18px; }" + nl
     c = c + ".stilfeld .stilart { padding: 3px 18px; }" + nl
     c = c + ".stilfeld .leer { padding: 8px 18px 14px 18px; }" + nl
     c = c + ".zielleiste spinbutton { min-height: 26px; }" + nl
     c = c + ".naviwerkzeug.oben { padding: 8px 8px 0 0; }" + nl
     c = c + ".ausgabefeld .oben .kopf { padding-top: 8px; }" + nl
+    c = c + ".ausgabefeld viewport > box { padding-top: 12px; }" + nl
     c = c + ".ausgabefeld entry { margin: 0 14px; min-height: 28px; font-family: " + SERIF + "; }" + nl
     c = c + ".ausgabefeld spinbutton { margin: 0 14px 0 0; min-height: 28px; }" + nl
     c = c + ".ausgabefeld spinbutton entry { margin: 0; }" + nl
@@ -298,6 +252,7 @@ FUNCTION stilCss$() AS STRING
     c = c + ".ausgabefeld .ergebnis { font-style: italic; padding: 10px 18px; margin-top: 6px; }" + nl
     c = c + ".ausgabefeld .bildzeile { padding: 0 10px 0 18px; }" + nl
     c = c + ".projektsuche > entry { margin: 0 14px 6px 14px; }" + nl
+    c = c + ".projektsuche > .feldkopf { margin-bottom: 12px; }" + nl
     c = c + ".projektsuche > .lesbarkeit { padding-bottom: 8px; }" + nl
     c = c + ".projektsuche row .fundszene { font-family: " + SERIF + "; font-weight: bold; font-size: 10.5pt; }" + nl
     c = c + ".projektsuche row .fundzeile { font-family: " + SERIF + "; font-size: 10pt; padding: 2px 0 2px 8px; }" + nl
@@ -307,12 +262,13 @@ FUNCTION stilCss$() AS STRING
     c = c + ".filterleiste .summe, .filterleiste combobox, .szenenfeld combobox, .uebersicht row .spalte3 { font-family: " + q$("Segoe UI Symbol") + ", " + q$("DejaVu Sans") + ", sans-serif; }" + nl
     c = c + ".filterleiste button { padding: 2px 8px; }" + nl
     c = c + ".uebersicht row { outline-style: none; }" + nl
-    c = c + ".spaltenkopf { padding: 12px 22px 8px 23px; }" + nl
+    c = c + ".spaltenkopf { padding: 14px 22px 8px 20px; }" + nl
     c = c + ".spaltenkopf label { font-size: 8pt; font-weight: bold; letter-spacing: 1px; }" + nl
-    c = c + ".uebersicht row { padding: 7px 22px 7px 20px; }" + nl
+    c = c + ".uebersicht row { padding: 0; }" + nl
+    c = c + ".uebersicht row .strich { padding: 8px 22px 8px 15px; }" + nl
     c = c + ".uebersicht row label { font-family: " + SERIF + "; font-size: 10.5pt; }" + nl
     c = c + ".uebersicht row .spalte4 { font-family: " + SANS + "; font-size: 9pt; }" + nl
-    c = c + ".uebersicht row .spalte3 { font-size: 9pt; }" + nl
+    c = c + ".uebersicht row .spalte3 { font-size: 9pt; border-radius: 9px; padding: 1px 6px; }" + nl
     c = c + ".uebersicht row .zteil .spalte0 { font-size: 8.5pt; font-weight: bold; letter-spacing: 2px; }" + nl
     c = c + ".uebersicht row .zkapitel .spalte0 { font-weight: bold; }" + nl
     c = c + ".uebersicht row .zteil { margin-top: 10px; }" + nl
@@ -356,6 +312,13 @@ END FUNCTION
 
 FUNCTION themaGueltig(t AS STRING) AS BOOLEAN
     RETURN t = "papier" OR t = "nacht"
+END FUNCTION
+
+' So gross geht das Fenster beim ersten Mal auf (schirm 0 = unbekannt)
+FUNCTION fensterVorgabe(schirm AS INTEGER, hoch AS BOOLEAN) AS INTEGER
+    IF schirm <= 0 THEN RETURN IIF(hoch, 900, 1440)
+    IF hoch THEN RETURN MIN(1300, schirm * 86 \ 100)
+    RETURN MIN(2100, schirm * 88 \ 100)
 END FUNCTION
 
 ' Breite der Schreibspalte in Bildpunkten: etwa 70 Zeichen bei dieser Groesse

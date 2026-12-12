@@ -2,10 +2,13 @@
 '
 '   Kopfleiste    Gliederung · Oeffnen · Speichern · Rueckgaengig/Wiederholen
 '                 ............ Titel, darunter das Kapitel ............
-'                 Suchen · Fokus · Nacht · Menue
-'   Formatleiste  Absatzformat · Fett Kursiv · Zitat Liste Szene Notiz · Groesse
+'                 Suchen · Menue
+'   Bereichsleiste  ganz links: Schreiben, Uebersicht, dann was rechts steht
+'                 (Szene, Karten, Stil, Finden, Buch), unten Fokus und Nacht
 '   Suchleiste    (eingeblendet) Suchen · Treffer · Ersetzen
 '   Gliederung | Schreibtisch mit der Seite -- oder die Uebersicht des Buchs
+'     ueber der Seite schwebt die Formatleiste: Absatzformat · Fett Kursiv ·
+'     Zitat Liste Szene Notiz · Groesse
 '     im Projekt: Teile, Kapitel, Szenen, darunter Werkzeuge; rechts die Szene
 '     oder die Karten; ueberall: die Stilpruefung und das Ausgeben als Buch
 '   Zielleiste    (eingeblendet) Woerter am Tag · im Buch
@@ -32,11 +35,51 @@ FUNCTION schalter(sinnbild AS STRING, hinweis AS STRING, tag AS STRING, an AS BO
     RETURN k
 END FUNCTION
 
+' Ein Bereich in der Leiste ganz links: Sinnbild, darunter ein Wort
+FUNCTION bereichKnopf(sinnbild AS STRING, wort AS STRING, hinweis AS STRING, tag AS STRING, bereich AS STRING, an AS BOOLEAN = FALSE) AS GTKWIDGET
+    DIM k AS GTKWIDGET = GTK_TOGGLE_BUTTON(wort, sinnbild, an)
+    GTK_SET_PROPERTY(k, "always-show-image", TRUE)
+    GTK_SET_PROPERTY(k, "image-position", "top")
+    GTK_SET_PROPERTY(k, "tooltip-text", hinweis)
+    GTK_SET_PROPERTY(k, "focus-on-click", FALSE)
+    GTK_SET_PROPERTY(k, "relief", "none")
+    IF bereich <> "" THEN GTK_ADD_CLASS(k, "b_" + bereich)
+    GTK_CONNECT(k, "toggled", tag)
+    RETURN k
+END FUNCTION
+
+' Der farbige Kopf eines Feldes rechts, mit einem Kreuz
+SUB feldKopf(titel AS STRING, feld AS GTKWIDGET, bereich AS STRING, zuTag AS STRING)
+    GTK_ADD_CLASS(feld, "f_" + bereich)
+    DIM b AS GTKWIDGET = GTK_BOX(FALSE, 0)
+    GTK_ADD_CLASS(b, "naviwerkzeug")
+    GTK_ADD_CLASS(b, "oben")
+    GTK_ADD_CLASS(b, "feldkopf")
+    DIM l AS GTKWIDGET = GTK_LABEL(titel)
+    GTK_ADD_CLASS(l, "kopf")
+    GTK_SET_PROPERTY(l, "xalign", 0.0)
+    GTK_SET_PROPERTY(l, "ellipsize", "end")
+    GTK_ADD(b, l, expand: TRUE)
+    GTK_ADD(b, knopf("window-close-symbolic", "Schließen", zuTag))
+    GTK_ADD(feld, b)
+END SUB
+
 FUNCTION trenner() AS GTKWIDGET
     RETURN GTK_SEPARATOR(TRUE)
 END FUNCTION
 
-DIM fenster AS GTKWIDGET = GTK_WINDOW(PROGRAMM, einstZahl("fenster.breite", 1120), einstZahl("fenster.hoehe", 780))
+' Beim ersten Mal nimmt das Fenster den groessten Teil des Bildschirms: neben
+' der Seite sollen die Gliederung und ein Feld rechts bequem Platz haben.
+FUNCTION fensterMass(hoch AS BOOLEAN) AS INTEGER
+    DIM schirm AS INTEGER = 0
+    TRY
+        schirm = IIF(hoch, MONITOR_HEIGHT(0), MONITOR_WIDTH(0))
+    CATCH e
+        schirm = 0                       ' kein Bildschirm zu erfragen
+    END TRY
+    RETURN fensterVorgabe(schirm, hoch)
+END FUNCTION
+DIM fenster AS GTKWIDGET = GTK_WINDOW(PROGRAMM, einstZahl("fenster.breite", fensterMass(FALSE)), einstZahl("fenster.hoehe", fensterMass(TRUE)))
 GTK_SET_PROPERTY(fenster, "border-width", 0)
 
 ' --- Kopfleiste ----------------------------------------------------------
@@ -59,21 +102,33 @@ GTK_HEADERBAR_ADD(kopf, verlauf)
 DIM kMenue AS GTKWIDGET = GTK_MENU_BUTTON("open-menu-symbolic")
 GTK_SET_PROPERTY(kMenue, "tooltip-text", "Menü")
 GTK_SET_PROPERTY(kMenue, "relief", "none")
-DIM kNacht AS GTKWIDGET = schalter("weather-clear-night-symbolic", "Nacht (Strg+Umschalt+N)", "nacht_knopf", thema = "nacht")
-DIM kFokus AS GTKWIDGET = schalter("view-fullscreen-symbolic", "Fokus: nur die Seite (F11)", "fokus_knopf", FALSE)
 DIM kSuche AS GTKWIDGET = schalter("edit-find-symbolic", "Suchen (Strg+F)", "suche_knopf", FALSE)
 GTK_HEADERBAR_ADD(kopf, kMenue, TRUE)
-GTK_HEADERBAR_ADD(kopf, kNacht, TRUE)
-GTK_HEADERBAR_ADD(kopf, kFokus, TRUE)
 GTK_HEADERBAR_ADD(kopf, kSuche, TRUE)
-DIM kUeber AS GTKWIDGET = schalter("view-list-symbolic", "Übersicht: das ganze Buch als Tabelle (F5)", "ueber_knopf", FALSE)
-DIM kKarten AS GTKWIDGET = schalter("system-users-symbolic", "Figuren, Orte und Dinge (F8)", "karten_knopf", FALSE)
-GTK_HEADERBAR_ADD(kopf, kKarten, TRUE)
-DIM kSzene AS GTKWIDGET = schalter("document-properties-symbolic", "Zur Szene: Stand, Zusammenfassung, Notiz (F7)", "szene_knopf", FALSE)
-GTK_HEADERBAR_ADD(kopf, kSzene, TRUE)
-DIM kStil AS GTKWIDGET = schalter("tools-check-spelling-symbolic", "Stilprüfung (F6)", "stil_knopf", FALSE)
-GTK_HEADERBAR_ADD(kopf, kStil, TRUE)
-GTK_HEADERBAR_ADD(kopf, kUeber, TRUE)
+
+' --- Bereichsleiste ganz links ------------------------------------------------
+DIM schiene AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD_CLASS(schiene, "schiene")
+DIM kSchreiben AS GTKWIDGET = bereichKnopf("document-edit-symbolic", "Schreiben", "Der Text auf dem Blatt", "schreiben_knopf", "schreiben", TRUE)
+DIM kUeber AS GTKWIDGET = bereichKnopf("view-list-symbolic", "Übersicht", "Das ganze Buch als Tabelle (F5)", "ueber_knopf", "ueber")
+DIM kSzene AS GTKWIDGET = bereichKnopf("document-properties-symbolic", "Szene", "Zur Szene: Stand, Zusammenfassung, Notiz (F7)", "szene_knopf", "szene")
+DIM kKarten AS GTKWIDGET = bereichKnopf("system-users-symbolic", "Karten", "Figuren, Orte und Dinge (F8)", "karten_knopf", "karten")
+DIM kStil AS GTKWIDGET = bereichKnopf("tools-check-spelling-symbolic", "Stil", "Stilprüfung (F6)", "stil_knopf", "stil")
+DIM kPs AS GTKWIDGET = bereichKnopf("edit-find-replace-symbolic", "Finden", "Im ganzen Projekt suchen und ersetzen (Strg+Umschalt+F)", "ps_knopf", "suche")
+DIM kBuch AS GTKWIDGET = bereichKnopf("accessories-dictionary-symbolic", "Buch", "Als Buch ausgeben: PDF, EPUB, HTML (Strg+E)", "ausgabe_knopf", "buch")
+DIM kFokus AS GTKWIDGET = bereichKnopf("view-fullscreen-symbolic", "Fokus", "Nur die Seite (F11)", "fokus_knopf", "")
+DIM kNacht AS GTKWIDGET = bereichKnopf("weather-clear-night-symbolic", "Nacht", "Dunkel (Strg+Umschalt+N)", "nacht_knopf", "", thema = "nacht")
+GTK_ADD(schiene, kSchreiben)
+GTK_ADD(schiene, kUeber)
+GTK_ADD(schiene, GTK_SEPARATOR(FALSE))
+DIM schienenKnopf AS GTKWIDGET
+FOR EACH schienenKnopf IN [kSzene, kKarten, kStil, kPs, kBuch]
+    GTK_ADD(schiene, schienenKnopf)
+NEXT
+DIM fuellerSchiene AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD(schiene, fuellerSchiene, expand: TRUE)
+GTK_ADD(schiene, kFokus)
+GTK_ADD(schiene, kNacht)
 
 ' --- Menue hinter dem Knopf -------------------------------------------------
 DIM menue AS GTKWIDGET = GTK_MENU(kMenue, "")
@@ -107,6 +162,7 @@ GTK_MENU_ITEM(mProjekt, "-")
 ARRAY_PUSH(nurImProjekt, kKarten)
 ARRAY_PUSH(nurImProjekt, kSzene)
 ARRAY_PUSH(nurImProjekt, kUeber)
+ARRAY_PUSH(nurImProjekt, kPs)
 ARRAY_PUSH(nurImProjekt, GTK_MENU_ITEM(mProjekt, "Karte zum _Namen", "karte_marke", "<Control>k"))
 DIM mKarte AS GTKWIDGET = GTK_MENU(mProjekt, "Neue Ka_rte")
 ARRAY_PUSH(nurImProjekt, GTK_MENU_ITEM(mKarte, "_Figur", "figur_neu"))
@@ -180,11 +236,15 @@ GTK_MENU_ITEM(menue, "_Beenden", "beenden", "<Control>q")
 
 ' --- Saeule unter der Kopfleiste -------------------------------------------
 DIM saeule AS GTKWIDGET = GTK_BOX(TRUE, 0)
-GTK_ADD(fenster, saeule)
+DIM aussen AS GTKWIDGET = GTK_BOX(FALSE, 0)
+GTK_ADD(aussen, schiene)
+GTK_ADD(aussen, saeule, expand: TRUE)
+GTK_ADD(fenster, aussen)
 
 ' Formatleiste
 DIM formatleiste AS GTKWIDGET = GTK_BOX(FALSE, 2)
 GTK_ADD_CLASS(formatleiste, "formatleiste")
+GTK_SET_PROPERTY(formatleiste, "halign", "center")
 DIM ABSATZ_ARTEN AS ARRAY OF STRING = ["", "h1", "h2", "h3", "zitat", "liste"]
 DIM absatzWahl AS GTKWIDGET = GTK_DROPDOWN(["Fließtext", "Überschrift 1", "Überschrift 2", "Überschrift 3", "Zitat", "Liste"])
 GTK_ADD_CLASS(absatzWahl, "absatz")
@@ -202,24 +262,30 @@ GTK_SET_TEXT(kKursiv, "K")
 GTK_ADD_CLASS(kKursiv, "kursivknopf")
 GTK_ADD(formatleiste, kFett)
 GTK_ADD(formatleiste, kKursiv)
-GTK_ADD(formatleiste, trenner())
-GTK_ADD(formatleiste, knopf("format-indent-more-symbolic", "Zitat", "absatz:zitat"))
-GTK_ADD(formatleiste, knopf("view-list-bullet-symbolic", "Liste", "absatz:liste"))
-GTK_ADD(formatleiste, knopf("view-more-horizontal-symbolic", "Szenenwechsel (Strg+Eingabe)", "szene"))
-GTK_ADD(formatleiste, knopf("accessories-text-editor-symbolic", "Notiz – erscheint nicht im Text (Strg+Umschalt+M)", "notiz"))
-DIM fuellerFormat AS GTKWIDGET = GTK_LABEL("")
-GTK_ADD(formatleiste, fuellerFormat, expand: TRUE)
-GTK_ADD(formatleiste, knopf("zoom-out-symbolic", "Schrift kleiner (Strg+−)", "kleiner"))
+' zwei Gruppen, die weichen, wenn es eng wird (leisteAnpassen)
+DIM leisteAbsatz AS GTKWIDGET = GTK_BOX(FALSE, 2)
+GTK_ADD(formatleiste, leisteAbsatz)
+DIM leisteGroesse AS GTKWIDGET = GTK_BOX(FALSE, 2)
+GTK_ADD(formatleiste, leisteGroesse)
+GTK_ADD(leisteAbsatz, trenner())
+GTK_ADD(leisteAbsatz, knopf("format-indent-more-symbolic", "Zitat", "absatz:zitat"))
+GTK_ADD(leisteAbsatz, knopf("view-list-bullet-symbolic", "Liste", "absatz:liste"))
+GTK_ADD(leisteAbsatz, knopf("view-more-horizontal-symbolic", "Szenenwechsel (Strg+Eingabe)", "szene"))
+GTK_ADD(leisteAbsatz, knopf("accessories-text-editor-symbolic", "Notiz – erscheint nicht im Text (Strg+Umschalt+M)", "notiz"))
+GTK_ADD(leisteGroesse, trenner())
+GTK_ADD(leisteGroesse, knopf("zoom-out-symbolic", "Schrift kleiner (Strg+−)", "kleiner"))
 DIM groesseAnzeige AS GTKWIDGET = GTK_LABEL("")
 GTK_SET_PROPERTY(groesseAnzeige, "width-chars", 5)
-GTK_ADD(formatleiste, groesseAnzeige)
-GTK_ADD(formatleiste, knopf("zoom-in-symbolic", "Schrift größer (Strg++)", "groesser"))
-GTK_ADD(saeule, formatleiste)
+GTK_ADD(leisteGroesse, groesseAnzeige)
+GTK_ADD(leisteGroesse, knopf("zoom-in-symbolic", "Schrift größer (Strg++)", "groesser"))
 
 ' Die Uebersicht hat an ihrer Stelle die Filter
 DIM ueberFilter AS GTKWIDGET = GTK_BOX(FALSE, 8)
 GTK_ADD_CLASS(ueberFilter, "formatleiste")
 GTK_ADD_CLASS(ueberFilter, "filterleiste")
+DIM ueberTitel AS GTKWIDGET = GTK_LABEL("DAS GANZE BUCH")
+GTK_ADD_CLASS(ueberTitel, "bandtitel")
+GTK_ADD(ueberFilter, ueberTitel)
 DIM ueberStaende AS ARRAY OF STRING = ["Jeder Stand"]
 DIM standEintrag AS STRING
 FOR EACH standEintrag IN STAENDE
@@ -240,7 +306,6 @@ GTK_ADD_CLASS(ueberSumme, "summe")
 GTK_SET_PROPERTY(ueberSumme, "xalign", 1.0)
 GTK_SET_PROPERTY(ueberSumme, "ellipsize", "end")
 GTK_ADD(ueberFilter, ueberSumme, expand: TRUE)
-GTK_ADD(saeule, ueberFilter)
 
 ' Suchleiste
 DIM suchHuelle AS GTKWIDGET = GTK_REVEALER()
@@ -310,6 +375,7 @@ GTK_ADD(navi, naviRoll, expand: TRUE)
 DIM projektRoll AS GTKWIDGET = GTK_SCROLLED()
 GTK_SET_PROPERTY(projektRoll, "hscrollbar-policy", "never")
 DIM projektLeiste AS GTKWIDGET = GTK_LISTBOX()
+GTK_ADD_CLASS(projektLeiste, "gestreift")
 GTK_CONNECT(projektLeiste, "row-activated", "projekt_wahl")
 GTK_ADD(projektRoll, projektLeiste)
 GTK_ADD(navi, projektRoll, expand: TRUE)
@@ -354,6 +420,9 @@ GTK_SET_PROPERTY(blatt, "pixels-below-lines", 4)
 GTK_SET_PROPERTY(blatt, "pixels-inside-wrap", 3)
 GTK_ADD(roll, blatt)
 DIM flaeche AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD_CLASS(flaeche, "arbeitsflaeche")
+GTK_ADD(flaeche, formatleiste)
+GTK_ADD(flaeche, ueberFilter)
 GTK_ADD(flaeche, roll, expand: TRUE)
 GTK_ADD(teiler, flaeche)
 
@@ -368,7 +437,8 @@ FUNCTION ueberZelle(i AS INTEGER) AS GTKWIDGET
     GTK_SET_PROPERTY(l, "width-request", UEBER_BREITEN[i])
     GTK_SET_PROPERTY(l, "max-width-chars", 1)    ' ein langer Text macht sie nicht breiter
     GTK_SET_PROPERTY(l, "ellipsize", "end")
-    GTK_SET_PROPERTY(l, "xalign", IIF(i = 4, 1.0, 0.0))
+    GTK_SET_PROPERTY(l, "xalign", IIF(i = 4, 1.0, IIF(i = 3, 0.5, 0.0)))
+    GTK_SET_PROPERTY(l, "valign", "center")
     GTK_ADD_CLASS(l, "spalte" + STR$(i))
     RETURN l
 END FUNCTION
@@ -393,20 +463,19 @@ GTK_CONNECT(ueberListe, "row-activated", "ueber_auf")
 GTK_ADD(ueberRoll, ueberListe)
 GTK_ADD(ueberFeld, ueberRoll, expand: TRUE)
 GTK_ADD(flaeche, ueberFeld, expand: TRUE)
-GTK_SET_PROPERTY(teiler, "position", CLAMP(einstZahl("ansicht.navibreite", 240), 160, 480))
+GTK_SET_PROPERTY(teiler, "position", CLAMP(einstZahl("ansicht.navibreite", 290), 160, 560))
 DIM mitte AS GTKWIDGET = GTK_BOX(FALSE, 0)
 GTK_ADD(mitte, teiler, expand: TRUE)
 GTK_ADD(saeule, mitte, expand: TRUE)
+
+CONST FELD_BREITE = 340             ' ein Feld rechts
 
 ' Karten: oben die Liste, darunter die gewaehlte
 DIM kartenFeld AS GTKWIDGET = GTK_BOX(TRUE, 0)
 GTK_ADD_CLASS(kartenFeld, "navigator")
 GTK_ADD_CLASS(kartenFeld, "kartenfeld")
-GTK_SET_PROPERTY(kartenFeld, "width-request", 290)
-DIM kartenKopf AS GTKWIDGET = GTK_LABEL("KARTEN")
-GTK_ADD_CLASS(kartenKopf, "kopf")
-GTK_SET_PROPERTY(kartenKopf, "xalign", 0.0)
-GTK_ADD(kartenFeld, kartenKopf)
+GTK_SET_PROPERTY(kartenFeld, "width-request", FELD_BREITE)
+feldKopf("FIGUREN, ORTE, DINGE", kartenFeld, "karten", "karten_zu")
 DIM kartenLeer AS GTKWIDGET = GTK_LABEL("Noch keine Karten. Einen Namen im Text markieren und Strg+K drücken – oder unten auf + klicken.")
 GTK_ADD_CLASS(kartenLeer, "leer")
 GTK_SET_PROPERTY(kartenLeer, "xalign", 0.0)
@@ -416,6 +485,7 @@ GTK_ADD(kartenFeld, kartenLeer)
 DIM kartenRoll AS GTKWIDGET = GTK_SCROLLED()
 GTK_SET_PROPERTY(kartenRoll, "hscrollbar-policy", "never")
 DIM kartenLeiste AS GTKWIDGET = GTK_LISTBOX()
+GTK_ADD_CLASS(kartenLeiste, "gestreift")
 GTK_CONNECT(kartenLeiste, "row-activated", "karten_wahl")
 GTK_ADD(kartenRoll, kartenLeiste)
 GTK_ADD(kartenFeld, kartenRoll, expand: TRUE)
@@ -479,7 +549,7 @@ DIM szenenFeld AS GTKWIDGET = GTK_BOX(TRUE, 0)
 GTK_ADD_CLASS(szenenFeld, "navigator")
 GTK_ADD_CLASS(szenenFeld, "kartenfeld")
 GTK_ADD_CLASS(szenenFeld, "szenenfeld")
-GTK_SET_PROPERTY(szenenFeld, "width-request", 290)
+GTK_SET_PROPERTY(szenenFeld, "width-request", FELD_BREITE)
 SUB ueberschrift(t AS STRING, wohin AS GTKWIDGET = NIL)
     DIM l AS GTKWIDGET = GTK_LABEL(t)
     GTK_ADD_CLASS(l, "kopf")
@@ -503,7 +573,7 @@ FUNCTION schreibfeld() AS GTKWIDGET
     GTK_ADD(szenenFeld, r, expand: TRUE)
     RETURN f
 END FUNCTION
-ueberschrift("SZENE")
+feldKopf("DIE SZENE", szenenFeld, "szene", "szene_zu")
 DIM infoTitel AS GTKWIDGET = GTK_LABEL("")
 GTK_ADD_CLASS(infoTitel, "szenentitel")
 GTK_SET_PROPERTY(infoTitel, "xalign", 0.0)
@@ -537,8 +607,8 @@ DIM stilFeld AS GTKWIDGET = GTK_BOX(TRUE, 0)
 GTK_ADD_CLASS(stilFeld, "navigator")
 GTK_ADD_CLASS(stilFeld, "kartenfeld")
 GTK_ADD_CLASS(stilFeld, "stilfeld")
-GTK_SET_PROPERTY(stilFeld, "width-request", 310)
-ueberschrift("STIL", stilFeld)
+GTK_SET_PROPERTY(stilFeld, "width-request", FELD_BREITE)
+feldKopf("STIL", stilFeld, "stil", "stil_zu")
 DIM stilLesbarkeit AS GTKWIDGET = GTK_LABEL("")
 GTK_ADD_CLASS(stilLesbarkeit, "lesbarkeit")
 GTK_SET_PROPERTY(stilLesbarkeit, "xalign", 0.0)
@@ -591,16 +661,8 @@ DIM psKlasse AS STRING
 FOR EACH psKlasse IN ["navigator", "kartenfeld", "stilfeld", "ausgabefeld", "projektsuche"]
     GTK_ADD_CLASS(psSuchteil, psKlasse)
 NEXT
-GTK_SET_PROPERTY(psSuchteil, "width-request", 330)
-DIM psKopf AS GTKWIDGET = GTK_BOX(FALSE, 0)
-GTK_ADD_CLASS(psKopf, "naviwerkzeug")
-GTK_ADD_CLASS(psKopf, "oben")
-DIM psKopfText AS GTKWIDGET = GTK_LABEL("IM GANZEN PROJEKT SUCHEN")
-GTK_ADD_CLASS(psKopfText, "kopf")
-GTK_SET_PROPERTY(psKopfText, "xalign", 0.0)
-GTK_ADD(psKopf, psKopfText, expand: TRUE)
-GTK_ADD(psKopf, knopf("window-close-symbolic", "Schließen (Esc)", "ps_zu"))
-GTK_ADD(psSuchteil, psKopf)
+GTK_SET_PROPERTY(psSuchteil, "width-request", FELD_BREITE)
+feldKopf("IM GANZEN PROJEKT SUCHEN", psSuchteil, "suche", "ps_zu")
 DIM psFeld AS GTKWIDGET = GTK_ENTRY("")
 GTK_SET_PROPERTY(psFeld, "placeholder-text", "Suchen …")
 GTK_SET_PROPERTY(psFeld, "primary-icon-name", "edit-find-symbolic")
@@ -664,16 +726,8 @@ DIM ausKlasse AS STRING
 FOR EACH ausKlasse IN ["navigator", "kartenfeld", "szenenfeld", "stilfeld", "ausgabefeld"]
     GTK_ADD_CLASS(ausgabeFeld, ausKlasse)
 NEXT
-GTK_SET_PROPERTY(ausgabeFeld, "width-request", 310)
-DIM ausKopf AS GTKWIDGET = GTK_BOX(FALSE, 0)
-GTK_ADD_CLASS(ausKopf, "naviwerkzeug")
-GTK_ADD_CLASS(ausKopf, "oben")
-DIM ausKopfText AS GTKWIDGET = GTK_LABEL("ALS BUCH AUSGEBEN")
-GTK_ADD_CLASS(ausKopfText, "kopf")
-GTK_SET_PROPERTY(ausKopfText, "xalign", 0.0)
-GTK_ADD(ausKopf, ausKopfText, expand: TRUE)
-GTK_ADD(ausKopf, knopf("window-close-symbolic", "Schließen (Strg+E)", "ausgabe_zu"))
-GTK_ADD(ausgabeFeld, ausKopf)
+GTK_SET_PROPERTY(ausgabeFeld, "width-request", FELD_BREITE)
+feldKopf("ALS BUCH AUSGEBEN", ausgabeFeld, "buch", "ausgabe_zu")
 DIM ausRoll AS GTKWIDGET = GTK_SCROLLED()
 GTK_SET_PROPERTY(ausRoll, "hscrollbar-policy", "never")
 DIM ausSaeule AS GTKWIDGET = GTK_BOX(TRUE, 4)
