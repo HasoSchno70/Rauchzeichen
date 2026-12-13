@@ -1,6 +1,6 @@
-' Rauchzeichen -- die Probe fuer die Grammatik (--probe-grammatik): der Dienst
-' startet, seine Antworten stehen auf dem Blatt und in der Liste, einsetzen,
-' uebergehen, tippen, ausschalten. Wo LanguageTool ist, steht in der
+' Rauchzeichen -- die Probe fuer die Grammatik (--probe-grammatik): was das
+' Modul findet, steht gleich da; der Dienst startet, seine Antworten kommen auf
+' dem Blatt und in der Liste dazu, einsetzen, uebergehen, tippen, ausschalten. Wo LanguageTool ist, steht in der
 ' einstellungen.ini ([recht] languagetool); es darf auch eine Adresse sein.
 
 DIM probeWartet AS INTEGER = 0
@@ -24,7 +24,7 @@ SUB probeGramSchritt()
         CASE 1
             rechtWaehlen$("system:de-DE")
             textSetzen("Das kleinen Mädchen weinte und trug ein rotes Kleider. Rauk stieg in das Tal. Er fragte ob sie in in das Haus geht." + LF + LF + "Ich gehe in das Schule. <!-- das Schule --> Mit seinen *Hund* ging er.")
-            gramSicht("Aus")
+            gramSicht("Ohne LanguageTool")
             PRINT "  Dienst <"; gramStand; ">"
             GTK_SET_CHECKED(pGram, TRUE)
             beiSignal("gram_menue", "activate")
@@ -33,7 +33,7 @@ SUB probeGramSchritt()
             PRINT "  Dienst <"; gramStand; ">"
             GTK_SET_CHECKED(kKorr, TRUE)
             beiSignal("kk_knopf", "toggled")
-            gramSicht("An")
+            gramSicht("Mit LanguageTool")
             korrListe()
             beiSignal("kk_weiter", "clicked")
             korrKarte("Erste")
@@ -84,12 +84,12 @@ SUB probeGramSchritt()
             korrKarte("Andere Szene")
             GTK_SET_CHECKED(kkKaesten[3], FALSE)
             beiSignal("kk_gruppe", "toggled")
-            gramSicht("Wieder aus")
-            PRINT "  Dienst <"; gramStand; "> "; gramLaeuft; " "; GTK_GET_TEXT$(statusLinks)
+            gramSicht("Grammatik aus")
+            PRINT "  Dienst <"; gramStand; "> "; gramLaeuft
             GTK_SET_CHECKED(kkKaesten[3], TRUE)
             beiSignal("kk_gruppe", "toggled")
         CASE 8
-            gramSicht("Wieder an")
+            gramSicht("Grammatik wieder an")
             ' LanguageTool ist nicht mehr da
             gramJar = datenOrdner + "/weg/languagetool-server.jar"
             gramSetzen(TRUE)
@@ -100,6 +100,8 @@ SUB probeGramSchritt()
             GTK_SET_CHECKED(pGram, TRUE)
             beiSignal("gram_menue", "activate")
             gramSicht("Nicht eingerichtet")
+            GTK_SET_CHECKED(kkKaesten[3], FALSE)
+            beiSignal("kk_gruppe", "toggled")
             beiSignal("speichern", "activate")
             projektSchliessen()
             pfad = ""

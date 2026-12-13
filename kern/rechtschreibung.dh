@@ -9,8 +9,7 @@
 ' Eigene Woerter stehen in woerterbuch.txt, eines je Zeile: im Datenordner
 ' fuer alle Texte, im Projektordner fuer ein Buch. Die Namen der Karten
 ' gelten von selbst. Was ein Woerterbuch nicht sieht, finden die Regeln
-' (regeln.dh), und wer will, laesst LanguageTool nach der Grammatik sehen
-' (grammatik.dh); textFehler legt alles zusammen.
+' (regeln.dh), dazu kommt die Grammatik (grammatik.dh); textFehler legt alles zusammen.
 ' Braucht text, markdown, datei, karten, regeln, grammatik.
 
 CONST WOERTER_DATEI = "woerterbuch.txt"
@@ -351,7 +350,7 @@ FUNCTION textFehler(text AS STRING, erlaubt AS MAP OF INTEGER, uebergangen AS MA
         DIM dazu AS ARRAY OF Schreibfehler
         DIM n AS INTEGER = LEN(aus)
         i = 0
-        FOR EACH f IN grammatikfunde(text, erlaubt)
+        FOR EACH f IN grammatikfunde(text, erlaubt, bisWann)
             WHILE i < n
                 IF aus[i].bis + 1 >= f.von THEN EXIT WHILE
                 i = i + 1
@@ -365,6 +364,7 @@ FUNCTION textFehler(text AS STRING, erlaubt AS MAP OF INTEGER, uebergangen AS MA
         FOR EACH f IN dazu
             ARRAY_PUSH(aus, f)
         NEXT
+        IF gramHalb THEN rechtFertig = FALSE
         IF LEN(dazu) > 0 THEN SORT(aus, FUNCTION(a, b) a.von - b.von)
     END IF
     IF LEN(uebergangen) = 0 THEN RETURN aus

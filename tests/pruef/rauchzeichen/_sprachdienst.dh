@@ -1,12 +1,13 @@
 ' Ein kleiner Ersatz fuer LanguageTool: spricht /v2/check und kennt ein paar
-' falsche Wendungen. Laeuft als eigenes Programm neben Rauchzeichen, schreibt
+' falsche Wendungen, zwei davon ("geht", "Ich gehe") findet das Modul grammar
+' nicht. Laeuft als eigenes Programm neben Rauchzeichen, schreibt
 ' seinen Anschluss in die Datei, die er genannt bekommt. Die erste Frage
 ' beantwortet er mit Unfug, danach richtig.
 IMPORT "html"
 IMPORT "httpd"
 IMPORT "json"
 
-DIM falsch AS ARRAY OF STRING = ["Das kleinen Mädchen|DE_AGREEMENT|grammar|Das kleine Mädchen|Die kleinen Mädchen", "das Schule|DE_AGREEMENT|grammar|die Schule|der Schule", "Mit seinen|MIT_DATIV|grammar|Mit seinem", "Wir hat|DE_VERBAGREEMENT|grammar|Er hat|Wir haben", "ein rotes Kleider|DE_AGREEMENT2|grammar|ein rotes Kleid", "weinte|WEINEN|style|jammerte"]
+DIM falsch AS ARRAY OF STRING = ["Das kleinen Mädchen|DE_AGREEMENT|grammar|Das kleine Mädchen|Die kleinen Mädchen", "das Schule|DE_AGREEMENT|grammar|die Schule|der Schule", "Mit seinen|MIT_DATIV|grammar|Mit seinem", "Wir hat|DE_VERBAGREEMENT|grammar|Er hat|Wir haben", "ein rotes Kleider|DE_AGREEMENT2|grammar|ein rotes Kleid", "weinte|WEINEN|style|jammerte", "geht|LANG|grammar|lang geht", "Ich gehe|LANG|grammar|Lange gehe ich"]
 CONST G = !"\""
 
 ' Der Text der Frage, Auszeichnung mitgezaehlt, aber unkenntlich

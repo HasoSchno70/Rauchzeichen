@@ -147,7 +147,8 @@ titelei=ja
 [recht]
 an=ja
 woerterbuch=
-gruppen=wort regel zeichen
+aus=-
+mitlanguagetool=nein
 languagetool=
 java=
 ganz=ja
@@ -1325,7 +1326,7 @@ Aus: an FALSE, FALSE FALSE eigen_buch.dic [Wörterbuch-_Datei …  (eigen__buch.
 Aus: <> Rauk am Haus. Flumm, Rauks Haus. Hasu Haus am Baum Hasu/ | Wörterbuch gewechselt
 An: <Baum,> Rauk am Haus. Flumm, Rauks Haus. Hasu Haus am Baum Hasu/ | Wörterbuch gewechselt
 Ohne Projekt: <Flumm,Rauk,Hasu> Flumm Rauk Hasu | Wörterbuch gewechselt
-Gesichert: [recht] woerterbuch=system:de-DE an=nein gruppen=wort regel zeichen languagetool= java= ganz=ja tippen=ja anfuehrung=deutsch  
+Gesichert: [recht] woerterbuch=system:de-DE an=nein aus=- mitlanguagetool=nein languagetool= java= ganz=ja tippen=ja anfuehrung=deutsch  
 Ende.
 
 === als buch ausgeben
@@ -1737,5 +1738,5 @@ In der Rede: Feld FALSE FALSE FALSE | 2 Stellen in 1 Szene | 1,0,1 | ganz FALSE
   rot <> blau <>
 Verlassen: Feld FALSE FALSE FALSE | 2 Stellen in 1 Szene | 1,0,1 | ganz FALSE
   rot <> blau <„Komm|>
-Gesichert: [recht] an=ja woerterbuch= gruppen=wort regel zeichen languagetool= java= ganz=ja tippen=ja anfuehrung=deutsch  
+Gesichert: [recht] an=ja woerterbuch= aus=- mitlanguagetool=nein languagetool= java= ganz=ja tippen=ja anfuehrung=deutsch  
 Ende.

@@ -4,9 +4,15 @@ Rauchzeichen -- was darin nicht von uns ist
 Rauchzeichen selbst: MIT oder Apache-2.0, nach Wahl (LIZENZ-MIT.txt,
 LIZENZ-APACHE.txt). Quelltext: https://github.com/HasoSchno70/Rauchzeichen
 
-Drachenhauch, die Laufzeit in Rauchzeichen.exe, und das Modul gtk.dll: MIT
-oder Apache-2.0. Was darin steckt, nennt FREMDES-DRACHENHAUCH.txt.
+Drachenhauch, die Laufzeit in Rauchzeichen.exe, und die Module gtk.dll
+und grammar.dll: MIT oder Apache-2.0. Was darin steckt, nennt FREMDES-DRACHENHAUCH.txt.
 Quelltext: https://github.com/HasoSchno70/Drachenhauch
+
+Das Woerterbuch in grammar.dll stammt aus dem german-pos-dict: ein Auszug aus
+Morphy von Wolfgang Lezius, erweitert um Formen von korrekturen.de, gepflegt
+von Daniel Naber, umgeformt fuer das Modul. Es steht unter CC BY-SA 4.0; der
+Text der Lizenz und was geaendert wurde, steht in LIZENZ-WOERTERBUCH.txt.
+Quelle: https://github.com/languagetool-org/german-pos-dict
 
 GTK 3 und die Bibliotheken, auf denen es aufbaut (GLib, Pango, Cairo,
 HarfBuzz, gdk-pixbuf, librsvg und weitere), liegen unveraendert als einzelne

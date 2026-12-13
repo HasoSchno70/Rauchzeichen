@@ -302,13 +302,9 @@ FUNCTION kkBefehl(tag AS STRING) AS BOOLEAN
                 IF GTK_GET_CHECKED(kkKaesten[i]) THEN ARRAY_PUSH(neu, RECHT_GRUPPEN[i])
             NEXT
             IF JOIN$(neu, " ") <> JOIN$(rechtGruppen, " ") THEN
-                DIM gramWill AS BOOLEAN = ARRAY_INDEXOF(neu, "grammatik") >= 0
-                IF gramWill <> rechtZaehlt("grammatik") THEN
-                    gramSetzen(gramWill)
-                ELSE
-                    rechtGruppen = neu
-                    rechtAktualisieren()
-                END IF
+                rechtGruppen = neu
+                IF NOT rechtZaehlt("grammatik") THEN gramAnhalten()
+                rechtAktualisieren()
             END IF
         CASE "kk_wahl"
             DIM z AS INTEGER = GTK_GET_SELECTED(kkLeiste)

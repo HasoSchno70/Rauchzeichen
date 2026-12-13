@@ -1,4 +1,4 @@
-' Die Grammatik mit LanguageTool. Das Programm selbst braucht es hier nicht:
+' Die Grammatik: das Modul grammar und, zum Einschalten, LanguageTool. Dieses braucht es hier nicht:
 ' die Faelle fragen den Ersatz in _sprachdienst.dh oder geben eine fertige
 ' Antwort.
 
@@ -77,6 +77,93 @@ abgebrochen
 01
 00
 
+=== das modul: stellen, vorschlaege, eigene woerter, notizen
+IMPORT "rz.dh"
+gramSprache = ""
+zeig("Das *kleinen* Mädchen weint.", nichts)
+gramEigene = TRUE
+DIM t AS STRING = "# Das kleinen Mädchen" + LF + "> Der 🐉 schläft. Sie kam ohne *ihrem* Mantel." + LF + "Wir hat Zeit. <!-- Wir hat Zeit. --> Alles war gut." + LF + "Ich sah ein <!-- sehr --> großer Vogel."
+zeig(t, nichts)
+' Namen aus den Karten und eigene Woerter: dort schweigt sie
+DIM erlaubt AS MAP OF INTEGER
+MAPPUT(erlaubt, "Mantel", 1)
+zeig(t, erlaubt)
+' "in in" streicht schon eine Regel an
+zeig("Er ging in in das Haus.", nichts)
+PRINT LEN(gramFehlt); " "; LEN(gramGelesenes)
+--- datei rz.dh
+IMPORT "{sammlung}/_grammatik.dh"
+--- erwartet
+--
+47 TRUE [ohne *ihrem* Mantel] -> ohne *ihren* Mantel :: Nach „ohne“ steht der Akkusativ (wen?).
+68 TRUE [Wir hat] -> Wir haben :: „Wir“ und „hat“ passen nicht zusammen.
+--
+68 TRUE [Wir hat] -> Wir haben :: „Wir“ und „hat“ passen nicht zusammen.
+--
+--
+0 4
+
+=== modul und languagetool zusammen
+IMPORT "rz.dh"
+gramEigene = TRUE
+DIM t AS STRING = "Wir hat Zeit und er weiß nicht wo. Das Schiff fährt bei Nacht."
+zeig(t, nichts)
+PRINT JOIN$(gramFehlt, "|")
+gemeldet(0, 7, "VERB", "grammar", "x", "Er hat")
+gemeldet(30, 3, "KOMMA", "grammar", "Komma fehlt", ", wo")
+gramAntwort([t], antwort$())
+zeig(t, nichts)
+PRINT LEN(gramFehlt)
+' ohne das Modul gilt LanguageTool allein
+gramEigene = FALSE
+zeig(t, nichts)
+--- datei rz.dh
+IMPORT "{sammlung}/_grammatik.dh"
+--- erwartet
+0 TRUE [Wir hat] -> Wir haben :: „Wir“ und „hat“ passen nicht zusammen.
+--
+Wir hat Zeit und er weiß nicht wo. Das Schiff fährt bei Nacht.
+0 TRUE [Wir hat] -> Wir haben :: „Wir“ und „hat“ passen nicht zusammen.
+25 TRUE [nicht wo] -> nicht, wo :: Komma fehlt.
+--
+0
+0 TRUE [Wir hat] -> Er hat :: x.
+25 TRUE [nicht wo] -> nicht, wo :: Komma fehlt.
+--
+
+=== ein langer text in stuecken
+IMPORT "rz.dh"
+gramSprache = ""
+gramEigene = TRUE
+DIM t AS STRING = JOIN$(["Wir hat " + STR$(i) + " Tage Zeit." FOR i IN RANGE(0, 120)], LF)
+DIM i AS INTEGER
+FOR i = 1 TO 4
+    DIM f AS ARRAY OF Schreibfehler = textFehler(t, nichts, nichts, ["grammatik"], 0)
+    PRINT LEN(f); " "; rechtFertig
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/_grammatik.dh"
+--- erwartet
+50 FALSE
+100 FALSE
+120 TRUE
+120 TRUE
+
+=== welche gruppen zaehlen
+IMPORT "rz.dh"
+DIM alt AS STRING
+FOR EACH alt IN ["", "wort regel zeichen", "wort zeichen"]
+    PRINT JOIN$(rechtGruppenLesen("", alt), " "); " | "; JOIN$(rechtGruppenLesen("grammatik", alt), " "); " | "; JOIN$(rechtGruppenLesen("-", alt), " ")
+NEXT
+PRINT rechtGruppenAus$(RECHT_GRUPPEN); " "; rechtGruppenAus$(["wort", "zeichen"])
+--- datei rz.dh
+IMPORT "{sammlung}/_grammatik.dh"
+--- erwartet
+wort regel zeichen grammatik | wort regel zeichen | wort regel zeichen grammatik
+wort regel zeichen grammatik | wort regel zeichen | wort regel zeichen grammatik
+wort zeichen grammatik | wort regel zeichen | wort regel zeichen grammatik
+- regel grammatik
+
 === gefragt wird in stuecken, jeder absatz einmal
 IMPORT "rz.dh"
 DIM lang AS STRING = REPEAT$("Das Haus steht. ", 160)
@@ -132,7 +219,7 @@ gemeldet(11, 3, "WAHR", "grammar", "x", "wahr")
 gemeldet(24, 10, "A", "grammar", "x", "Die Schule")
 gramAntwort([t], antwort$())
 DIM gruppen AS ARRAY OF STRING
-FOR EACH gruppen IN [RECHT_GRUPPEN, SPLIT$(RECHT_VORGABE, " "), ["grammatik"]]
+FOR EACH gruppen IN [RECHT_GRUPPEN, ["wort", "regel", "zeichen"], ["grammatik"]]
     DIM f AS Schreibfehler
     FOR EACH f IN textFehler(t, nichts, nichts, gruppen, 60000)
         PRINT f.art; "["; f.wort; "] ";
@@ -276,80 +363,83 @@ DHRT_DICTIONARIES={fall}/buecher
 --- argumente
 --probe-grammatik
 --- erwartet
-Aus: Feld FALSE FALSE FALSE |  | ,, | ganz FALSE
+Ohne LanguageTool: Feld FALSE FALSE FALSE |  | ,, | ganz FALSE
   rot <Rauk|> blau <fragte ob|in in|>
-  gruen <> Zahl  Haken FALSE FALSE
+  gruen <Das kleinen Mädchen|ein rotes Kleider|das Schule|Mit seinen *Hund|> Zahl  Haken FALSE TRUE
   Dienst <>
-  Dienst <bereit> Grammatik wird geprüft, auf diesem Rechner
+  Dienst <bereit> LanguageTool prüft mit, auf diesem Rechner
   Dienst <bereit>
-An: Feld TRUE TRUE TRUE | 7 Stellen | 1,1,1 | ganz FALSE
+Mit LanguageTool: Feld TRUE TRUE TRUE | 9 Stellen | 1,1,1 | ganz FALSE
   rot <Rauk|> blau <fragte ob|in in|>
-  gruen <Das kleinen Mädchen|ein rotes Kleider|das Schule|Mit seinen|> Zahl 4 Haken TRUE TRUE
+  gruen <Das kleinen Mädchen|ein rotes Kleider|geht|Ich gehe|das Schule|Mit seinen *Hund|> Zahl 6 Haken TRUE TRUE
     f ; -Das kleinen Mädchen- +Das kleine Mädchen+ weinte und trug ein rotes Kleider. Rauk stieg in das Tal. E… ; grammatik
     f ; …weinte und trug -ein rotes Kleider- +ein rotes Kleid+. Rauk stieg in das Tal. Er fragte ob sie in in das Haus geh… ; grammatik
     f ; …ein rotes Kleider. <b>Rauk</b> stieg in das Tal. Er fragte ob sie in in das Haus geht. ; wort
     f ; …stieg in das Tal. Er -fragte ob- +fragte, ob+ sie in in das Haus geht. ; zeichen
     f ; …Tal. Er fragte ob sie -in in- +in+ das Haus geht. ; regel
+    f ; …ob sie in in das Haus -geht- +lang geht+. ; grammatik
+    f ; -Ich gehe- +Lange gehe ich+ in das Schule. &lt;!-- das Schule --&gt; Mit seinen *Hund* ging e… ; grammatik
     f ; Ich gehe in -das Schule- +die Schule+. &lt;!-- das Schule --&gt; Mit seinen *Hund* ging er. ; grammatik
-    f ; …&lt;!-- das Schule --&gt; -Mit seinen- +Mit seinem+ *Hund* ging er. ; grammatik
-Erste: „Das kleinen Mädchen“ Zeile 0 [Das kleine Mädchen] [Die kleinen Mädchen] Woerterbuch FALSE | Artikel, Eigenschaftswort und Hauptwort passen nicht zusammen.
+    f ; …&lt;!-- das Schule --&gt; -Mit seinen *Hund- +Mit seinem *Hund+* ging er. ; grammatik
+Erste: „Das kleinen Mädchen“ Zeile 0 [Das kleine Mädchen] [Die kleinen Mädchen] [Dem kleinen Mädchen] [Den kleinen Mädchen] Woerterbuch FALSE | „Das kleinen Mädchen“ passt nicht zusammen.
   auf dem Blatt <Das kleinen Mädchen> Unbenannt
 Eingesetzt: Das kleine Mädchen weinte und trug ein rotes Kleider. Rauk stieg in das Tal. Er fragte ob sie in in das Haus geht.//Ich gehe in das Schule. <!-- das Schule --> Mit seinen *Hund* ging er.
-Vorlaeufig: Feld TRUE TRUE TRUE | 6 Stellen | 1,1,1 | ganz FALSE
+Vorlaeufig: Feld TRUE TRUE TRUE | 8 Stellen | 1,1,1 | ganz FALSE
   rot <Rauk|> blau <fragte ob|in in|>
-  gruen <ein rotes Kleider|das Schule|Mit seinen|> Zahl 3 Haken TRUE TRUE
-Zweite: „ein rotes Kleider“ Zeile 0 [ein rotes Kleid] Woerterbuch FALSE | Artikel, Eigenschaftswort und Hauptwort passen nicht zusammen.
+  gruen <ein rotes Kleider|geht|Ich gehe|das Schule|Mit seinen *Hund|> Zahl 5 Haken TRUE TRUE
+Zweite: „ein rotes Kleider“ Zeile 0 [ein rotes Kleid] Woerterbuch FALSE | „ein rotes Kleider“ passt nicht zusammen.
   auf dem Blatt <ein rotes Kleider> Unbenannt
-Beantwortet: Feld TRUE TRUE TRUE | 6 Stellen | 1,1,1 | ganz FALSE
+Beantwortet: Feld TRUE TRUE TRUE | 8 Stellen | 1,1,1 | ganz FALSE
   rot <Rauk|> blau <fragte ob|in in|>
-  gruen <ein rotes Kleider|das Schule|Mit seinen|> Zahl 3 Haken TRUE TRUE
-  Rechtsklick: =Artikel, Eigenschaftswort und Hauptwort passen nicht zusammen.
+  gruen <ein rotes Kleider|geht|Ich gehe|das Schule|Mit seinen *Hund|> Zahl 5 Haken TRUE TRUE
+  Rechtsklick: =„das Schule“ passt nicht zusammen.
   Rechtsklick: recht_nimm:0=die Schule
   Rechtsklick: recht_nimm:1=der Schule
   Rechtsklick: -
   Rechtsklick: recht_uebergehen=Hier übergehen
   Rechtsklick: -
-Uebergangen: Feld TRUE TRUE TRUE | 5 Stellen | 1,1,1 | ganz FALSE
+Uebergangen: Feld TRUE TRUE TRUE | 7 Stellen | 1,1,1 | ganz FALSE
   rot <Rauk|> blau <fragte ob|in in|>
-  gruen <ein rotes Kleider|Mit seinen|> Zahl 2 Haken TRUE TRUE
+  gruen <ein rotes Kleider|geht|Ich gehe|Mit seinen *Hund|> Zahl 4 Haken TRUE TRUE
   Datei: grammatik Ich gehe in [das Schule]. <!-- das Schul
-Am Tippen: Feld TRUE TRUE TRUE | 5 Stellen | 1,1,1 | ganz FALSE
+Am Tippen: Feld TRUE TRUE TRUE | 7 Stellen | 1,1,1 | ganz FALSE
   rot <Rauk|> blau <fragte ob|in in|>
-  gruen <ein rotes Kleider|Mit seinen|> Zahl 2 Haken TRUE TRUE
-Satz zu Ende: Feld TRUE TRUE TRUE | 6 Stellen | 1,1,1 | ganz FALSE
+  gruen <ein rotes Kleider|geht|Ich gehe|Mit seinen *Hund|> Zahl 4 Haken TRUE TRUE
+Satz zu Ende: Feld TRUE TRUE TRUE | 8 Stellen | 1,1,1 | ganz FALSE
   rot <Rauk|> blau <fragte ob|in in|>
-  gruen <ein rotes Kleider|Mit seinen|Wir hat|> Zahl 3 Haken TRUE TRUE
+  gruen <ein rotes Kleider|geht|Ich gehe|Mit seinen *Hund|Wir hat|> Zahl 5 Haken TRUE TRUE
 TRUE
-Buch: Feld TRUE TRUE TRUE | 2 Stellen in 2 Szenen | 0,0,0 | ganz TRUE
+Buch: Feld TRUE TRUE TRUE | 3 Stellen in 2 Szenen | 0,0,0 | ganz TRUE
   rot <> blau <>
-  gruen <ein rotes Kleider|> Zahl 2 Haken TRUE TRUE
-    s ; Szene 1 ; 1
+  gruen <ein rotes Kleider|> Zahl 3 Haken TRUE TRUE
+    s ; Szene 1 ; 2
+    f ; -Ich gehe- +Lange gehe ich+ in das Schule. ; grammatik
     f ; Ich gehe in -das Schule- +die Schule+. ; grammatik
     s ; Neue Szene ; 1
     f ; Sie trug -ein rotes Kleider- +ein rotes Kleid+. ; grammatik
-Andere Szene: „das Schule“ Zeile 1 [die Schule] [der Schule] Woerterbuch FALSE | Artikel, Eigenschaftswort und Hauptwort passen nicht zusammen.
-  auf dem Blatt <das Schule> Szene 1
-Wieder aus: Feld TRUE TRUE TRUE | Nichts zu berichtigen. | 0,0,0 | ganz TRUE
+Andere Szene: „Ich gehe“ Zeile 1 [Lange gehe ich] Woerterbuch FALSE | Falsch ist Ich gehe.
+  auf dem Blatt <Ich gehe> Szene 1
+Grammatik aus: Feld TRUE TRUE TRUE | Nichts zu berichtigen. | 0,0,0 | ganz TRUE
   rot <> blau <>
-  gruen <> Zahl  Haken FALSE FALSE
-  Dienst <> FALSE Grammatik aus
-Wieder an: Feld TRUE TRUE TRUE | 2 Stellen in 2 Szenen | 0,0,0 | ganz TRUE
+  gruen <> Zahl  Haken TRUE FALSE
+  Dienst <> FALSE
+Grammatik wieder an: Feld TRUE TRUE TRUE | 3 Stellen in 2 Szenen | 0,0,0 | ganz TRUE
+  rot <> blau <>
+  gruen <Ich gehe|das Schule|> Zahl 3 Haken TRUE TRUE
+Weg: Feld TRUE TRUE TRUE | 2 Stellen in 2 Szenen
+LanguageTool liegt nicht mehr, wo es war. | 0,0,0 | ganz TRUE
   rot <> blau <>
   gruen <das Schule|> Zahl 2 Haken TRUE TRUE
-Weg: Feld TRUE TRUE TRUE | Nichts zu berichtigen.
-Grammatik: LanguageTool liegt nicht mehr, wo es war. | 0,0,0 | ganz TRUE
+  LanguageTool liegt nicht mehr, wo es war.
+Nicht eingerichtet: Feld TRUE TRUE TRUE | 2 Stellen in 2 Szenen | 0,0,0 | ganz TRUE
   rot <> blau <>
-  gruen <> Zahl 0 Haken TRUE TRUE
-  Grammatik: LanguageTool liegt nicht mehr, wo es war.
-Nicht eingerichtet: Feld TRUE TRUE TRUE | Nichts zu berichtigen. | 0,0,0 | ganz TRUE
-  rot <> blau <>
-  gruen <> Zahl  Haken FALSE FALSE
-Gesichert: [recht] languagetool= an=ja woerterbuch= gruppen=wort regel zeichen java= ganz=ja tippen=ja anfuehrung=deutsch  
+  gruen <das Schule|> Zahl 2 Haken FALSE TRUE
+Gesichert: [recht] languagetool= an=ja woerterbuch= aus=grammatik mitlanguagetool=nein java= ganz=ja tippen=ja anfuehrung=deutsch  
 Ende.
 
 === der dienst startet nicht: nach ein paar malen ist schluss
 DIR_CREATE("daten")
-WRITEALL("daten/einstellungen.ini", "[recht]" + CHR$(10) + "languagetool=languagetool-server.jar" + CHR$(10) + "java=" + REPLACE$(EXEPATH$(), "\", "/") + CHR$(10))
+WRITEALL("daten/einstellungen.ini", "[recht]" + CHR$(10) + "mitlanguagetool=nein" + CHR$(10) + "languagetool=languagetool-server.jar" + CHR$(10) + "java=" + REPLACE$(EXEPATH$(), "\", "/") + CHR$(10))
 IMPORT "rz.dh"
 --- datei rz.dh
 IMPORT "{sammlung}/../../../main.dh"
@@ -446,4 +536,4 @@ DHRT_DICTIONARIES={fall}/buecher
 --- argumente
 --probe-grammatik
 --- enthaelt
-Grammatik: LanguageTool startet nicht.
+LanguageTool startet nicht.

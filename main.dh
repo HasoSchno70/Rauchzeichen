@@ -41,7 +41,7 @@
 ' Stufe 14: Startseite -- weiterschreiben, das Regal, Neues anfangen.
 ' Stufe 15: Korrektur -- Regeln fuer das, was kein Woerterbuch sieht, die Liste
 ' ueber das ganze Buch, Berichtigen beim Tippen.
-' Stufe 16: Grammatik -- LanguageTool als Zusatz zum Einschalten.
+' Stufe 16: Grammatik -- das Modul grammar, LanguageTool als Zusatz zum Einschalten.
 '
 ' RAUCHZEICHEN_DATEN    anderer Ordner fuer Einstellungen und Entwurf (Pruefungen)
 ' RAUCHZEICHEN_HINTEN   1 = das Fenster nimmt dem, der gerade tippt, nicht die Tastatur (wie die Proben)
@@ -329,7 +329,7 @@ DIM rechtVersucht AS BOOLEAN = FALSE    ' das Oeffnen ist schon misslungen oder 
 DIM rechtGeplant AS BOOLEAN = FALSE
 DIM rechtTippt AS INTEGER = -1          ' hier wurde zuletzt getippt, -1 = die Schreibmarke ist weg
 DIM rechtHalb AS ARRAY OF Schreibfehler ' was dort noch entsteht
-DIM rechtGruppen AS ARRAY OF STRING = [g FOR g IN SPLIT$(einstText$("recht.gruppen", RECHT_VORGABE), " ") WHERE ARRAY_INDEXOF(RECHT_GRUPPEN, g) >= 0]
+DIM rechtGruppen AS ARRAY OF STRING = rechtGruppenLesen(einstText$("recht.aus", ""), einstText$("recht.gruppen", ""))
 DIM rechtUebergangen AS MAP OF INTEGER  ' Kennungen, siehe fehlerKennung$
 DIM tippAn AS BOOLEAN = einstJa("recht.tippen", TRUE)
 DIM tippStil AS STRING = einstText$("recht.anfuehrung", "deutsch")
@@ -345,6 +345,7 @@ DIM woerterAlle AS ARRAY OF STRING
 DIM woerterBuch AS ARRAY OF STRING
 
 ' --- Zustand der Grammatik (ansicht/grammatik.dh) -------------------------------
+DIM gramMitLT AS BOOLEAN = einstJa("recht.mitlanguagetool", FALSE)
 DIM gramJar AS STRING = einstText$("recht.languagetool", "")   ' .../languagetool-server.jar oder die Adresse eines laufenden Diensts
 DIM gramJava AS STRING = einstText$("recht.java", "")          ' "" = suchen
 DIM gramStand AS STRING = ""            ' "" = laeuft nicht, "startet", "bereit", "kaputt"
@@ -1055,7 +1056,8 @@ SUB beenden()
     einstSetzen("ansicht.stil", JOIN$(stilWahl, " "))
     einstSetzenJa("recht.an", rechtAn)
     einstSetzen("recht.woerterbuch", rechtWahl)
-    einstSetzen("recht.gruppen", JOIN$(rechtGruppen, " "))
+    einstSetzen("recht.aus", rechtGruppenAus$(rechtGruppen))
+    einstSetzenJa("recht.mitlanguagetool", gramMitLT)
     einstSetzen("recht.languagetool", gramJar)
     einstSetzen("recht.java", gramJava)
     einstSetzenJa("recht.ganz", kkGanzesBuch)
@@ -1283,7 +1285,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
         CASE "fokus_menue", "fokus_knopf"
             fokusSetzen(GTK_GET_CHECKED(IIF(tag = "fokus_menue", pFokus, kFokus)))
         CASE "ueber"
-            GTK_MESSAGE$(fenster, PROGRAMM + " " + FASSUNG + CHR$(10) + "Ein Schreibprogramm in Drachenhauch mit GTK " + GTK_VERSION$() + "." + CHR$(10) + CHR$(10) + "Daten und Einstellungen: " + datenOrdner, "info")
+            GTK_MESSAGE$(fenster, PROGRAMM + " " + FASSUNG + CHR$(10) + "Ein Schreibprogramm in Drachenhauch mit GTK " + GTK_VERSION$() + "." + CHR$(10) + CHR$(10) + "Daten und Einstellungen: " + datenOrdner + CHR$(10) + CHR$(10) + "Die Grammatik kennt ihre Wörter aus dem german-pos-dict: Morphy von Wolfgang Lezius, erweitert um korrekturen.de, gepflegt von Daniel Naber, CC BY-SA 4.0.", "info")
         CASE "schliessen", "beenden"
             IF beendenErlaubt() THEN
                 beenden()

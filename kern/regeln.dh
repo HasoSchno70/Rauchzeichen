@@ -28,10 +28,22 @@ CLASS Schreibfehler
     END SUB
 END CLASS
 
-' Die Gruppen, die sich einzeln abwaehlen lassen; "grammatik" gibt es nur mit
-' einem LanguageTool (grammatik.dh) und ist zu Anfang nicht gewaehlt
+' Die Gruppen, die sich einzeln abwaehlen lassen
 DIM RECHT_GRUPPEN AS ARRAY OF STRING = ["wort", "regel", "zeichen", "grammatik"]
-CONST RECHT_VORGABE = "wort regel zeichen"
+
+' Welche davon zaehlen. Gemerkt wird, was aus ist (`aus`, "-" = keine): eine
+' neue Gruppe ist dann von selbst an. Aus der Zeit vor der Grammatik gibt es
+' stattdessen eine Liste dessen, was an ist (`alt`).
+FUNCTION rechtGruppenLesen(aus AS STRING, alt AS STRING) AS ARRAY OF STRING
+    DIM weg AS ARRAY OF STRING = SPLIT$(aus, " ")
+    IF aus = "" AND alt <> "" THEN weg = [g FOR g IN ["wort", "regel", "zeichen"] WHERE ARRAY_INDEXOF(SPLIT$(alt, " "), g) < 0]
+    RETURN [g FOR g IN RECHT_GRUPPEN WHERE ARRAY_INDEXOF(weg, g) < 0]
+END FUNCTION
+
+FUNCTION rechtGruppenAus$(wahl AS ARRAY OF STRING) AS STRING
+    DIM weg AS ARRAY OF STRING = [g FOR g IN RECHT_GRUPPEN WHERE ARRAY_INDEXOF(wahl, g) < 0]
+    RETURN IIF(LEN(weg) = 0, "-", JOIN$(weg, " "))
+END FUNCTION
 
 FUNCTION rechtGruppe$(art AS STRING) AS STRING
     IF art = "wort" OR art = "grammatik" THEN RETURN art

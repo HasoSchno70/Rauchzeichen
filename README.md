@@ -5,7 +5,8 @@ Artikel und auf Dauer für ganze Bücher. Der Name kommt vom Drachen, der kein
 Feuer spucken konnte und stattdessen Zeichen in den Himmel hauchte.
 
 Geschrieben in [Drachenhauch](https://github.com/HasoSchno70/Drachenhauch),
-einem modernen BASIC; die Oberfläche kommt aus dem Modul `gtk`.
+einem modernen BASIC; die Oberfläche kommt aus dem Modul `gtk`, die
+Grammatik aus dem Modul `grammar`.
 
 ![Rauchzeichen bei Tag](screenshot.png)
 
@@ -29,14 +30,26 @@ Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text.
 
 ![Die Grammatik in der Korrektur](screenshot-grammatik.png)
 
-**Grammatik** ist ein Zusatz zum Einschalten: *Menü → Rechtschreibung →
-Grammatik mit LanguageTool*, oder der vierte Haken im Feld der Korrektur. Er
-findet, wofür man den Satz verstehen muss: „Das kleinen Mädchen“, „mit seinen
-Hund“, „Wir hat“. Auf dem Blatt ist es grün unterschlängelt, in der Liste der
+**Grammatik** prüft Rauchzeichen jetzt selbst: „Das kleinen Mädchen“, „ohne
+ihrem Mantel“, „Wir hat“, „Nachdem er gegessen hatte, geht er“. Auf dem Blatt
+ist es grün unterschlängelt, sobald der Satz zu Ende ist; in der Liste der
 Korrektur steht es mit Grund und Vorschlägen wie alles andere.
 
-Dahinter steckt [LanguageTool](https://languagetool.org), ein freies Programm
-(LGPL). Rauchzeichen bringt es nicht mit. Man braucht:
+- **Es ist nichts einzurichten**, und der Text bleibt auf diesem Rechner.
+  Dahinter steckt das Modul `grammar` von Drachenhauch mit einem Wörterbuch
+  von 550.000 Wortformen. Ein ganzer Roman ist in einer Sekunde geprüft.
+- **Es sagt lieber nichts als etwas Falsches.** Namen mit einer Karte, eigene
+  Wörter und Notizen lässt es in Ruhe.
+- **Alles findet es nicht.** Von 150 falschen Sätzen, die es nicht kannte,
+  fand es beim ersten Mal 39; LanguageTool fand 29, beide zusammen 47.
+  Seither ist es besser geworden, aber ein Lektorat ersetzt es nicht.
+- Es kann nur **Deutsch**. Abschalten lässt es sich mit dem vierten Haken im
+  Feld der Korrektur.
+
+**LanguageTool dazunehmen** (*Menü → Rechtschreibung → Grammatik auch mit
+LanguageTool*): [LanguageTool](https://languagetool.org), ein freies Programm
+(LGPL), findet anderes und kann auch Englisch. Rauchzeichen bringt es nicht
+mit. Man braucht:
 
 1. **LanguageTool**, rund 250 MB, zum Entpacken
    ([LanguageTool-6.6.zip](https://languagetool.org/download/LanguageTool-6.6.zip)).
@@ -46,21 +59,11 @@ Dahinter steckt [LanguageTool](https://languagetool.org), ein freies Programm
 
 Liegt der Ordner `LanguageTool-6.6` im eigenen Benutzerordner, unter Downloads
 oder Programme, findet Rauchzeichen ihn selbst; sonst fragt es einmal nach der
-Datei `languagetool-server.jar` darin.
+Datei `languagetool-server.jar` darin. Es startet LanguageTool auf diesem
+Rechner, spricht nur mit ihm und beendet es beim Schließen; solange es läuft,
+braucht es rund 850 MB Arbeitsspeicher.
 
-- **Der Text bleibt auf diesem Rechner.** Rauchzeichen startet LanguageTool
-  selbst, spricht nur mit ihm und beendet es beim Schließen. Eine Adresse im
-  Netz nimmt es nicht an.
-- **Es braucht Platz:** solange es läuft, rund 850 MB Arbeitsspeicher. Darum
-  ist es aus, bis man es einschaltet.
-- **Es ist zurückhaltend eingestellt.** Stil, Zeichensetzung und
-  Rechtschreibung prüft Rauchzeichen weiter selbst; Namen mit einer Karte,
-  eigene Wörter und Notizen lässt die Grammatik in Ruhe. Ein Satz, an dem man
-  gerade schreibt, darf krumm sein.
-- **Alles findet es nicht.** In einer Probe mit 40 falschen Sätzen waren es 18,
-  dafür kein Fehlalarm in 80 richtigen Romansätzen.
-
-Auch ohne LanguageTool neu: das Komma vor einer Frage im Nebensatz, „Er
+Ebenfalls neu: das Komma vor einer Frage im Nebensatz, „Er
 fragte ob sie mitkommt“.
 
 Aus Stufe 15 – Korrektur:
@@ -453,7 +456,7 @@ Aus Stufe 1:
 ## Starten
 
 ```
-dhrt paket hole                 # einmal: das Modul gtk nach pakete/
+dhrt paket hole                 # einmal: die Module gtk und grammar nach pakete/
 dhrt run main.dh                # die Startseite: Entwurf, letzte Datei oder leeres Blatt
 dhrt run main.dh -- text.md     # eine Datei öffnen (gibt es sie nicht: neu anlegen)
 dhrt run main.dh -- Mein-Buch   # ein Projekt: sein Ordner oder projekt.rauch darin
@@ -466,6 +469,7 @@ Voraussetzungen:
   Debian liest erst die Fassung danach.
 - Das **Modul `gtk`** ab `modul-gtk-5`; `dhrt paket hole` holt es für Windows,
   Linux und macOS. Wer schon ein älteres in `pakete/` hat: `dhrt paket hole --erneuern`.
+- Das **Modul `grammar`**, geholt auf demselben Weg.
 - **GTK 3**: unter Linux fast immer da (`libgtk-3-0`), unter macOS
   `brew install gtk+3`. Unter Windows findet Rauchzeichen GTK neben dem
   Modul, in `DHRT_GTK_PATH` oder in einem Programm, das es mitbringt
@@ -527,8 +531,8 @@ mitnimmt, `farben.dhtest` ob jede Schrift auf ihrem Grund zu lesen ist (bei
 Tag und bei Nacht), die Farben der Kapitel und die Größe des Fensters,
 `recherche.dhtest` die Einträge der Recherche, ihre Verknüpfungen und was
 sich öffnen lässt – alle zweiundzwanzig ohne Oberfläche. `grammatik.dhtest`
-prüft, was LanguageTool gefragt wird und was von seiner Antwort gilt; es
-braucht kein LanguageTool, ein kleiner Ersatz (`_sprachdienst.dh`) antwortet an
+prüft, was vom Modul `grammar` auf das Blatt kommt, was LanguageTool gefragt
+wird und was von seiner Antwort gilt; es braucht kein LanguageTool, ein kleiner Ersatz (`_sprachdienst.dh`) antwortet an
 seiner Stelle. `programm.dhtest` prüft das ganze Programm mit GTK:
 `--probe` bedient es selbst (tippen, sichern, formatieren, rückgängig,
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
@@ -582,8 +586,12 @@ das Ziehen und Ablegen (`GTK_DRAG_SOURCE`, `GTK_DROP_TARGET`) und
 15. ~~Fassungen einer Szene~~
 16. ~~Startseite~~
 17. ~~Korrektur über das ganze Buch, Berichtigen beim Tippen~~
-18. ~~Grammatik mit LanguageTool~~ (dieser Stand)
+18. ~~Grammatik, auf Wunsch auch mit LanguageTool~~ (dieser Stand)
 
 ## Lizenz
 
 Wahlweise [MIT](LICENSE-MIT) oder [Apache 2.0](LICENSE-APACHE), wie Drachenhauch selbst.
+Das Wörterbuch der Grammatik stammt aus dem
+[german-pos-dict](https://github.com/languagetool-org/german-pos-dict) (Morphy
+von Wolfgang Lezius, erweitert um Formen von korrekturen.de, gepflegt von
+Daniel Naber) und steht unter CC BY-SA 4.0.

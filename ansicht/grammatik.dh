@@ -1,6 +1,7 @@
-' Rauchzeichen -- die Grammatik in der Oberflaeche: LanguageTool einrichten,
-' als Dienst neben dem Programm laufen lassen und nach und nach fragen. Was es
-' findet, steht gruen auf dem Blatt und in der Liste der Korrektur.
+' Rauchzeichen -- die Grammatik in der Oberflaeche. Was das Modul grammar
+' findet, steht mit allem anderen gleich da (kern/grammatik.dh). Hier geht es
+' um den Zusatz: LanguageTool einrichten, als Dienst neben dem Programm laufen
+' lassen und nach und nach fragen.
 '
 ' Der Dienst hoert nur auf diesem Rechner zu. Er startet, sobald es etwas zu
 ' pruefen gibt, und endet mit dem Programm oder mit dem Haken im Menue.
@@ -12,10 +13,11 @@ CONST GRAM_PANNEN = 4
 CONST GRAM_ANTEIL = 12              ' Zeigen darf so viel Mal kuerzer sein als die Zeit dazwischen
 CONST GRAM_LADEN = "languagetool.org/download"
 
-' Ob und in welcher Sprache gefragt wird
+' Ob das Modul mitliest und ob und in welcher Sprache LanguageTool gefragt wird
 SUB gramSpracheSetzen()
     DIM s AS STRING = ""
-    IF rechtZaehlt("grammatik") AND gramJar <> "" AND gramStand <> "kaputt" THEN s = gramSpracheZu$(rechtKuerzel$())
+    gramEigene = rechtZaehlt("grammatik") AND rechtSprache$() = "de"
+    IF rechtZaehlt("grammatik") AND gramMitLT AND gramJar <> "" AND gramStand <> "kaputt" THEN s = gramSpracheZu$(rechtKuerzel$())
     IF s = gramSprache THEN RETURN
     gramSprache = s
     gramVergessen()
@@ -36,8 +38,9 @@ END FUNCTION
 ' Was im Feld der Korrektur unter der Summe dazu steht, "" = nichts
 FUNCTION gramZeile$() AS STRING
     IF NOT rechtZaehlt("grammatik") THEN RETURN ""
-    IF gramStand = "kaputt" THEN RETURN LF + "Grammatik: " + gramProblem
-    IF gramJar = "" THEN RETURN LF + "Grammatik: LanguageTool ist nicht eingerichtet."
+    IF NOT gramMitLT THEN RETURN IIF(gramEigene, "", LF + "Grammatik: nur für Deutsch.")
+    IF gramStand = "kaputt" THEN RETURN LF + gramProblem
+    IF gramJar = "" THEN RETURN LF + "LanguageTool ist nicht eingerichtet."
     IF gramSpracheZu$(rechtKuerzel$()) = "" THEN RETURN LF + "Grammatik: nicht für diese Sprache."
     IF gramStand = "startet" THEN RETURN LF + "LanguageTool startet …"
     ' ein, zwei Absaetze sind gleich da -- die Zeile flackerte nur
@@ -46,7 +49,7 @@ FUNCTION gramZeile$() AS STRING
     FOR EACH s IN kkSzenen
         n = n + LEN(s.fehlt)
     NEXT
-    RETURN IIF(n > 3, LF + "Die Grammatik wird noch geprüft …", "")
+    RETURN IIF(n > 3, LF + "LanguageTool prüft noch …", "")
 END FUNCTION
 
 SUB gramStandSetzen(stand AS STRING, problem AS STRING = "")
@@ -55,7 +58,7 @@ SUB gramStandSetzen(stand AS STRING, problem AS STRING = "")
     IF stand = "kaputt" THEN
         gramAnhalten()
         gramStand = "kaputt"
-        melden("Grammatik: " + problem)
+        melden(problem)
         rechtNeu()
     ELSEIF kkSichtbar() THEN
         kkListeZeigen()
@@ -253,10 +256,11 @@ END SUB
 ' --- Ein und aus, einrichten -----------------------------------------------------------------------
 
 SUB gramAnsicht()
-    GTK_SET_CHECKED(pGram, rechtZaehlt("grammatik"))
+    GTK_SET_CHECKED(pGram, gramMitLT)
     GTK_SET_CHECKED(kkKaesten[ARRAY_INDEXOF(RECHT_GRUPPEN, "grammatik")], rechtZaehlt("grammatik"))
 END SUB
 
+' LanguageTool dazunehmen oder nicht
 SUB gramSetzen(an AS BOOLEAN)
     IF an AND gramJar = "" THEN
         IF NOT probe THEN gramJar = gramJarSuchen$(gramOrte(datenOrdner))
@@ -266,9 +270,8 @@ SUB gramSetzen(an AS BOOLEAN)
             RETURN
         END IF
     END IF
-    IF an <> rechtZaehlt("grammatik") THEN
-        rechtGruppen = [g FOR g IN RECHT_GRUPPEN WHERE IIF(g = "grammatik", an, rechtZaehlt(g))]
-    END IF
+    gramMitLT = an
+    IF an THEN rechtGruppen = [g FOR g IN RECHT_GRUPPEN WHERE g = "grammatik" OR rechtZaehlt(g)]
     gramAnhalten()
     gramVergessen()
     gramPannen = 0
@@ -276,12 +279,12 @@ SUB gramSetzen(an AS BOOLEAN)
     gramAnsicht()
     IF an AND NOT rechtSichtbar() THEN rechtSetzen(TRUE)
     rechtNeu()
-    IF gramStand <> "kaputt" THEN melden(IIF(an, "Grammatik wird geprüft, auf diesem Rechner", "Grammatik aus"))
+    IF gramStand <> "kaputt" THEN melden(IIF(an, "LanguageTool prüft mit, auf diesem Rechner", "Grammatik ohne LanguageTool"))
 END SUB
 
 ' Sagt, was es braucht, und fragt nach der Datei
 SUB gramEinrichten()
-    DIM t AS STRING = "Die Grammatik prüft LanguageTool, ein freies Programm. Es läuft neben Rauchzeichen auf diesem Rechner; dein Text geht nicht ins Netz."
+    DIM t AS STRING = "Deutsche Grammatik prüft Rauchzeichen selbst. LanguageTool, ein freies Programm, findet dazu noch anderes und kann auch Englisch. Es läuft neben Rauchzeichen auf diesem Rechner; dein Text geht nicht ins Netz."
     t = t + LF + LF + "Du brauchst:"
     t = t + LF + "•  LanguageTool, entpackt, von " + GRAM_LADEN + " (rund 250 MB)"
     t = t + LF + "•  Java " + STR$(JAVA_MINDEST) + " oder neuer, zum Beispiel von adoptium.net"
@@ -298,7 +301,7 @@ FUNCTION gramBefehl(tag AS STRING) AS BOOLEAN
         CASE "gram_takt"
             gramTakt()
         CASE "gram_menue"
-            IF GTK_GET_CHECKED(pGram) <> rechtZaehlt("grammatik") THEN gramSetzen(GTK_GET_CHECKED(pGram))
+            IF GTK_GET_CHECKED(pGram) <> gramMitLT THEN gramSetzen(GTK_GET_CHECKED(pGram))
         CASE "gram_wo"
             DIM vorher AS STRING = gramJar
             gramEinrichten()

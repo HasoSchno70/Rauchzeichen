@@ -1,6 +1,7 @@
-' Rauchzeichen -- die Grammatik, ohne Oberflaeche: was ein LanguageTool auf
-' diesem Rechner zu einem Absatz sagt.
+' Rauchzeichen -- die Grammatik, ohne Oberflaeche: was das Modul grammar zu
+' einem Absatz sagt und, wer will, dazu ein LanguageTool auf diesem Rechner.
 '
+' Das Modul gehoert zum Programm, kann nur Deutsch und antwortet sofort.
 ' LanguageTool (languagetool.org, LGPL) ist ein eigenes Programm und laeuft als
 ' kleiner Dienst nebenher (ansicht/grammatik.dh). Hier steht, wie man es fragt,
 ' was von seiner Antwort gilt und was schon bekannt ist: gefragt wird
@@ -8,10 +9,12 @@
 ' Braucht text, markdown, regeln.
 
 IMPORT "json"
+IMPORT "grammar"
 
 CONST GRAM_ABSAETZE_MAX = 20000     ' so viele Antworten merkt es sich
 CONST GRAM_STUECK = 4000            ' Zeichen je Frage: rund eine halbe Sekunde
 CONST GRAM_VORSCHLAEGE = 4
+CONST GRAM_MINDESTENS = 50          ' so viele neue Absaetze liest das Modul auch ohne Zeit
 
 ' Was Woerterbuch, Regeln und Stilpruefung schon tun oder keinen angeht, der
 ' eine Geschichte schreibt
@@ -23,7 +26,11 @@ CLASS Grammatikbefund
     DIM funde AS ARRAY OF Schreibfehler
 END CLASS
 
-DIM gramSprache AS STRING = ""      ' "de-DE"; "" = es fragt niemand
+DIM gramEigene AS BOOLEAN = FALSE    ' das Modul prueft mit
+DIM gramPruefer AS GRAMMAR          ' erst geoeffnet, wenn es etwas zu pruefen gibt
+DIM gramGelesenes AS MAP OF Grammatikbefund     ' was das Modul zu einem Absatz sagte
+DIM gramHalb AS BOOLEAN = FALSE      ' der letzte Aufruf von grammatikfunde hatte zu wenig Zeit
+DIM gramSprache AS STRING = ""      ' "de-DE"; "" = LanguageTool fragt niemand
 DIM gramBekannt AS MAP OF Grammatikbefund
 ' Ein Absatz, der eben noch anders hiess: was davon weiter gilt, bis die
 ' Antwort da ist
@@ -226,10 +233,64 @@ SUB gramAufgeben(absaetze AS ARRAY OF STRING)
     NEXT
 END SUB
 
+' --- Das Modul grammar ------------------------------------------------------------------------
+
+' Was es zu diesem Absatz sagt
+FUNCTION gramLesen(z AS STRING) AS Grammatikbefund
+    IF MAPHAS(gramGelesenes, z) THEN RETURN gramGelesenes[z]
+    IF gramPruefer = NIL THEN
+        gramPruefer = GRAMMAR_NEW("de")
+        GRAMMAR_SET_IGNORE(gramPruefer, "*_" + REGEL_LUECKE)
+        GRAMMAR_SET_RULE(gramPruefer, "repeat", FALSE)      ' "in in" findet regeln.dh
+    END IF
+    IF LEN(gramGelesenes) > GRAM_ABSAETZE_MAX THEN
+        DIM leer AS MAP OF Grammatikbefund
+        gramGelesenes = leer
+    END IF
+    DIM b AS Grammatikbefund = NEW Grammatikbefund()
+    DIM vorn AS INTEGER = praefixLaenge(z)
+    DIM i AS INTEGER
+    FOR i = 0 TO GRAMMAR_CHECK(gramPruefer, MID$(z, vorn)) - 1
+        DIM a AS INTEGER = vorn + GRAMMAR_START(gramPruefer, i)
+        DIM e AS INTEGER = a + GRAMMAR_LENGTH(gramPruefer, i)
+        DIM da AS STRING = MID$(z, a, e - a)
+        ' eine Notiz mittendrin kennt der Absatz nur als Luecke
+        IF INSTR(da, REGEL_LUECKE) < 0 THEN
+            DIM f AS Schreibfehler = NEW Schreibfehler(a, e, da, "grammatik", GRAMMAR_MESSAGE$(gramPruefer, i) + ".")
+            f.neu = [n FOR n IN GRAMMAR_SUGGESTIONS(gramPruefer, i) WHERE INSTR(n, REGEL_LUECKE) < 0]
+            WHILE LEN(f.neu) > GRAM_VORSCHLAEGE
+                ARRAY_POP(f.neu)
+            WEND
+            ARRAY_PUSH(b.funde, f)
+        END IF
+    NEXT
+    MAPPUT(gramGelesenes, z, b)
+    RETURN b
+END FUNCTION
+
+' Beide zusammen, in der Reihenfolge des Textes. Wo beide dasselbe meinen,
+' gilt das Modul: es war zuerst da, und die Stelle wechselte sonst Grund und
+' Vorschlaege, sobald die Antwort kommt.
+FUNCTION gramZusammen(a AS ARRAY OF Schreibfehler, b AS ARRAY OF Schreibfehler) AS ARRAY OF Schreibfehler
+    IF LEN(b) = 0 THEN RETURN a
+    DIM aus AS ARRAY OF Schreibfehler = [f FOR f IN a]
+    DIM f AS Schreibfehler
+    DIM g AS Schreibfehler
+    FOR EACH f IN b
+        DIM frei AS BOOLEAN = TRUE
+        FOR EACH g IN a
+            IF f.von < g.bis AND g.von < f.bis THEN frei = FALSE
+        NEXT
+        IF frei THEN ARRAY_PUSH(aus, f)
+    NEXT
+    SORT(aus, FUNCTION(x, y) x.von - y.von)
+    RETURN aus
+END FUNCTION
+
 ' --- Was im Text steht ------------------------------------------------------------------------
 
 ' Enthaelt die Stelle einen Namen aus den Karten oder ein eigenes Wort? Die
-' kennt LanguageTool nicht und beugt sie falsch.
+' kennen beide nicht, und LanguageTool beugt sie falsch.
 FUNCTION gramEigenes(wort AS STRING, erlaubt AS MAP OF INTEGER) AS BOOLEAN
     IF LEN(erlaubt) = 0 THEN RETURN FALSE
     DIM w AS STRING
@@ -240,24 +301,41 @@ FUNCTION gramEigenes(wort AS STRING, erlaubt AS MAP OF INTEGER) AS BOOLEAN
 END FUNCTION
 
 ' Alles Bekannte, in der Reihenfolge des Textes; was noch zu fragen ist, steht
-' danach in gramFehlt
-FUNCTION grammatikfunde(text AS STRING, erlaubt AS MAP OF INTEGER) AS ARRAY OF Schreibfehler
+' danach in gramFehlt. `bisWann` (MILLIS): reicht die Zeit dem Modul nicht, ist
+' gramHalb TRUE; es kommt auch dann voran.
+FUNCTION grammatikfunde(text AS STRING, erlaubt AS MAP OF INTEGER, bisWann AS INTEGER = 0) AS ARRAY OF Schreibfehler
     DIM aus AS ARRAY OF Schreibfehler
     gramFehlt = []
-    IF gramSprache = "" THEN RETURN aus
+    gramHalb = FALSE
+    DIM neue AS INTEGER = 0
+    IF gramSprache = "" AND NOT gramEigene THEN RETURN aus
     DIM ab AS INTEGER = 0
     DIM z AS STRING
     FOR EACH z IN SPLIT$(regelText$(text), LF)
-        DIM b AS Grammatikbefund = NIL
-        IF MAPHAS(gramBekannt, z) THEN
-            b = gramBekannt[z]
-        ELSEIF gramLohnt(z) THEN
-            ARRAY_PUSH(gramFehlt, z)
-            IF MAPHAS(gramVorlaeufig, z) THEN b = gramVorlaeufig[z]
+        DIM funde AS ARRAY OF Schreibfehler = []
+        IF gramSprache <> "" THEN
+            IF MAPHAS(gramBekannt, z) THEN
+                funde = gramBekannt[z].funde
+            ELSEIF gramLohnt(z) THEN
+                ARRAY_PUSH(gramFehlt, z)
+                IF MAPHAS(gramVorlaeufig, z) THEN funde = gramVorlaeufig[z].funde
+            END IF
         END IF
-        IF b <> NIL THEN
+        IF gramEigene THEN
+            IF MAPHAS(gramGelesenes, z) THEN
+                funde = gramZusammen(gramLesen(z).funde, funde)
+            ELSEIF gramLohnt(z) THEN
+                neue = neue + 1
+                IF bisWann > 0 AND neue > GRAM_MINDESTENS AND MILLIS() >= bisWann THEN
+                    gramHalb = TRUE
+                ELSE
+                    funde = gramZusammen(gramLesen(z).funde, funde)
+                END IF
+            END IF
+        END IF
+        IF LEN(funde) > 0 THEN
             DIM f AS Schreibfehler
-            FOR EACH f IN b.funde
+            FOR EACH f IN funde
                 ' ein fehlendes Komma hat mit den Woertern nichts zu tun
                 DIM nurKomma AS BOOLEAN = FALSE
                 IF LEN(f.neu) > 0 THEN nurKomma = REPLACE$(f.neu[0], ",", "") = REPLACE$(f.wort, ",", "")
