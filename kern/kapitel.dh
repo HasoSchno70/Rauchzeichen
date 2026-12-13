@@ -1,0 +1,179 @@
+' Rauchzeichen -- mehrere Szenen auf einem Blatt (ein Kapitel, ein Teil): das
+' Zusammenfuegen zu einem Text und das Zerlegen zurueck in die Szenen.
+' Ohne Oberflaeche; braucht projekt.
+'
+' Vor jeder Szene steht eine Naht, eine eigene Zeile mit ihrem Titel zwischen
+' zwei Zeichen, die sonst niemand schreibt und die man nicht sieht:
+'
+'   <NAHT>Der Nebel<NAHT>
+'   Als Rauk am Morgen aus der Höhle trat ...
+'   <NAHT>Auf dem Felsen<NAHT>
+'
+' Die Oberflaeche schuetzt diese Zeilen vor dem Schreiben. Das Programm rechnet
+' mit dem maskierten Text: gleich lang, aber statt der Titel lauter NAHT. So
+' zaehlt, prueft und sucht niemand darin, und jede Stelle bleibt, wo sie ist.
+
+CONST NAHT = !"\u2063"
+CONST NAHT_TRENNT = "  ·  "
+
+CLASS Blattstueck
+    DIM eintrag AS Eintrag
+    DIM titel AS STRING             ' der in der Naht steht, auch wenn die Szene inzwischen anders heisst
+    DIM oben AS STRING              ' das Kapitel, wenn hier eines anfaengt, sonst ""
+    DIM text AS STRING              ' die Szene, wie sie auf dem Blatt steht
+    DIM ab AS INTEGER               ' dort faengt sie an, hinter ihrer Naht
+    DIM platte AS STRING            ' was das Programm zuletzt in ihrer Datei sah
+    DIM da AS BOOLEAN               ' FALSE = da gab es sie noch nicht
+    DIM wann AS STRING              ' Zeit und Groesse der Datei
+    SUB Init(e AS Eintrag, o AS STRING, t AS STRING)
+        eintrag = e
+        titel = ohneNaht$(e.titel)
+        oben = ohneNaht$(o)
+        text = ohneNaht$(t)
+        platte = t
+        da = TRUE
+    END SUB
+    ' Die Naht ohne ihr Zeilenende
+    FUNCTION Kopf$() AS STRING
+        RETURN NAHT + IIF(oben = "", "", oben + NAHT_TRENNT) + titel + NAHT
+    END FUNCTION
+    ' Dort faengt die Naht an
+    FUNCTION NahtAb() AS INTEGER
+        RETURN ab - LEN(Kopf$()) - 1
+    END FUNCTION
+END CLASS
+
+FUNCTION ohneNaht$(t AS STRING) AS STRING
+    RETURN REPLACE$(t, NAHT, "")
+END FUNCTION
+
+' Welche Szenen gehoeren zum Kapitel oder Teil, in dem Eintrag i steht? Vor der
+' ersten Ueberschrift: alle bis dorthin.
+FUNCTION szenenUmfang(p AS Projekt, i AS INTEGER, art AS STRING) AS ARRAY OF Eintrag
+    DIM a AS INTEGER = i
+    WHILE a >= 0
+        IF p.liste[a].art = "teil" OR (p.liste[a].art = "kapitel" AND art <> "teil") THEN EXIT WHILE
+        a = a - 1
+    WEND
+    DIM bis AS INTEGER = naechsteUeberschrift(p, a, art = "teil")
+    DIM aus AS ARRAY OF Eintrag
+    DIM k AS INTEGER
+    FOR k = MAX(a, 0) TO bis - 1
+        IF p.liste[k].art = "szene" THEN ARRAY_PUSH(aus, p.liste[k])
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Das Kapitel, das mit dieser Szene anfaengt; "" = keines
+FUNCTION kapitelAnfang$(p AS Projekt, e AS Eintrag) AS STRING
+    DIM i AS INTEGER = eintragStelle(p, e) - 1
+    IF i < 0 THEN RETURN ""
+    IF p.liste[i].art <> "kapitel" THEN RETURN ""
+    RETURN p.liste[i].titel
+END FUNCTION
+
+' Der Text des Blatts; setzt nebenbei, wo jede Szene anfaengt
+FUNCTION blattAus$(stuecke AS ARRAY OF Blattstueck) AS STRING
+    DIM teile AS ARRAY OF STRING
+    DIM laenge AS INTEGER = 0
+    DIM s AS Blattstueck
+    FOR EACH s IN stuecke
+        DIM k AS STRING = s.Kopf$()
+        s.ab = laenge + LEN(k) + 1
+        ARRAY_PUSH(teile, k)
+        ARRAY_PUSH(teile, s.text)
+        laenge = s.ab + LEN(s.text) + 1
+    NEXT
+    RETURN JOIN$(teile, LF)
+END FUNCTION
+
+' Wie `t`, nur mit NAHT statt der Titel
+FUNCTION maskiert$(t AS STRING) AS STRING
+    DIM teile AS ARRAY OF STRING = SPLIT$(t, NAHT)
+    DIM i AS INTEGER
+    FOR i = 1 TO LEN(teile) - 2 STEP 2
+        teile[i] = REPEAT$(NAHT, LEN(teile[i]))
+    NEXT
+    RETURN JOIN$(teile, NAHT)
+END FUNCTION
+
+' Und zurueck: die Titel wieder hinein
+FUNCTION entmaskiert$(t AS STRING, stuecke AS ARRAY OF Blattstueck) AS STRING
+    DIM aus AS STRING = ""
+    DIM ab AS INTEGER = 0
+    DIM s AS Blattstueck
+    FOR EACH s IN stuecke
+        DIM p AS INTEGER = INSTR(t, NAHT, ab)
+        IF p < 0 THEN EXIT FOR
+        aus = aus + MID$(t, ab, p - ab) + s.Kopf$()
+        ab = p + LEN(s.Kopf$())
+    NEXT
+    RETURN aus + MID$(t, ab)
+END FUNCTION
+
+' Zerlegt den Text des Blatts in die Texte der Szenen. Was vor der ersten Naht
+' steht, gehoert zur ersten Szene, und ein fehlendes Zeilenende vor einer Naht
+' schadet nicht. Leer = die Naehte stimmen nicht.
+FUNCTION blattZerlegen(t AS STRING, stuecke AS ARRAY OF Blattstueck) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM leer AS ARRAY OF STRING
+    DIM teile AS ARRAY OF STRING = SPLIT$(t, NAHT)
+    IF LEN(teile) <> 2 * LEN(stuecke) + 1 THEN RETURN leer
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(stuecke) - 1
+        IF NAHT + teile[2 * i + 1] + NAHT <> stuecke[i].Kopf$() THEN RETURN leer
+        DIM s AS STRING = teile[2 * i + 2]
+        IF LEFT$(s, 1) = LF THEN s = MID$(s, 1)
+        IF i < LEN(stuecke) - 1 AND RIGHT$(s, 1) = LF THEN s = LEFT$(s, LEN(s) - 1)
+        ARRAY_PUSH(aus, s)
+    NEXT
+    aus[0] = teile[0] + aus[0]
+    RETURN aus
+END FUNCTION
+
+' Steht jede Naht auf ihrer Zeile und nichts davor?
+FUNCTION blattStimmt(t AS STRING, stuecke AS ARRAY OF Blattstueck) AS BOOLEAN
+    DIM texte AS ARRAY OF STRING = blattZerlegen(t, stuecke)
+    IF LEN(texte) = 0 OR LEFT$(t, 1) <> NAHT THEN RETURN FALSE
+    DIM laenge AS INTEGER = 2 * LEN(stuecke) - 1
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(stuecke) - 1
+        laenge = laenge + LEN(stuecke[i].Kopf$()) + LEN(texte[i])
+    NEXT
+    RETURN LEN(t) = laenge
+END FUNCTION
+
+' In welcher Szene steht diese Stelle? Die Naht gehoert zu der, die sie nennt.
+FUNCTION stueckBei(stuecke AS ARRAY OF Blattstueck, pos AS INTEGER) AS INTEGER
+    DIM i AS INTEGER
+    FOR i = LEN(stuecke) - 1 TO 1 STEP -1
+        IF pos >= stuecke[i].NahtAb() THEN RETURN i
+    NEXT
+    RETURN 0
+END FUNCTION
+
+' Wo sich zwei Texte unterscheiden: [von, bis] im alten und das neue Stueck.
+' So bleibt beim Schreiben auf das Blatt stehen, was gleich ist.
+FUNCTION textUnterschied(alt AS STRING, neu AS STRING) AS TUPLE
+    DIM kurz AS INTEGER = MIN(LEN(alt), LEN(neu))
+    DIM a AS INTEGER = 0
+    DIM schritt AS INTEGER = MAX(kurz, 1)
+    ' der gemeinsame Anfang, in immer kleineren Schritten
+    WHILE schritt > 0
+        WHILE a + schritt <= kurz
+            IF MID$(alt, a, schritt) <> MID$(neu, a, schritt) THEN EXIT WHILE
+            a = a + schritt
+        WEND
+        schritt = schritt \ 2
+    WEND
+    DIM e AS INTEGER = 0
+    schritt = MAX(kurz - a, 1)
+    WHILE schritt > 0
+        WHILE e + schritt <= kurz - a
+            IF MID$(alt, LEN(alt) - e - schritt, schritt) <> MID$(neu, LEN(neu) - e - schritt, schritt) THEN EXIT WHILE
+            e = e + schritt
+        WEND
+        schritt = schritt \ 2
+    WEND
+    RETURN (a, LEN(alt) - e, MID$(neu, a, LEN(neu) - e - a))
+END FUNCTION

@@ -1,0 +1,482 @@
+' Rauchzeichen -- ein ganzes Kapitel oder ein ganzer Teil auf dem Blatt (ein
+' Klick links auf die Ueberschrift, Umschalt+F9): alle Szenen hintereinander,
+' zum Lesen und zum Schreiben. Vor jeder steht eine Naht mit ihrem Titel
+' (kern/kapitel.dh); sie laesst sich nicht ueberschreiben.
+'
+' Die offene Szene ist dann die, in der die Schreibmarke steht. Ihr gehoeren
+' `offenEintrag`, `pfad` und was das Programm von ihrer Datei weiss; geht die
+' Schreibmarke in eine andere, wechselt das mit (stueckEinsetzen).
+
+FUNCTION amStueck() AS BOOLEAN
+    RETURN LEN(stuecke) > 0
+END FUNCTION
+
+' Der Text der offenen Szene (oder der Datei ohne Projekt)
+FUNCTION offenText$() AS STRING
+    IF amStueck() THEN RETURN stuecke[stueckNr].text
+    RETURN letzterText
+END FUNCTION
+
+' Und wo sie auf dem Blatt anfaengt
+FUNCTION offenAb() AS INTEGER
+    IF amStueck() THEN RETURN stuecke[stueckNr].ab
+    RETURN 0
+END FUNCTION
+
+' Das Blatt, wie `letzterText` es merkt: ohne die Titel in den Naehten
+FUNCTION blattJetzt$() AS STRING
+    DIM roh AS STRING = GTK_GET_TEXT$(blatt)
+    IF amStueck() THEN RETURN maskiert$(roh)
+    RETURN roh
+END FUNCTION
+
+' Alles auf dem Blatt als ein Text, wie er in eine Datei gehoert
+FUNCTION blattAlsText$() AS STRING
+    IF NOT amStueck() THEN RETURN letzterText
+    RETURN JOIN$([ohneRand$(s.text) FOR s IN stuecke], LF + LF + "* * *" + LF + LF) + LF
+END FUNCTION
+
+FUNCTION stueckVon(e AS Eintrag) AS INTEGER
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(stuecke) - 1
+        IF stuecke[i].eintrag = e THEN RETURN i
+    NEXT
+    RETURN -1
+END FUNCTION
+
+' Die Szenen, die auf dem Blatt stehen
+FUNCTION blattSzenen() AS ARRAY OF Eintrag
+    IF NOT amStueck() THEN RETURN [offenEintrag]
+    RETURN [s.eintrag FOR s IN stuecke]
+END FUNCTION
+
+' Der Text einer Szene auf dem Blatt und wo er anfaengt
+FUNCTION blattSzeneText$(e AS Eintrag) AS STRING
+    IF amStueck() THEN RETURN stuecke[stueckVon(e)].text
+    RETURN letzterText
+END FUNCTION
+
+FUNCTION blattSzeneAb(e AS Eintrag) AS INTEGER
+    IF amStueck() THEN RETURN stuecke[stueckVon(e)].ab
+    RETURN 0
+END FUNCTION
+
+' Die Auswahl, gezaehlt ab dem Anfang der offenen Szene
+FUNCTION auswahlVon() AS INTEGER
+    stueckFolgen()
+    RETURN GTK_TEXT_GET_SELECTION_START(blatt) - offenAb()
+END FUNCTION
+
+FUNCTION auswahlBis() AS INTEGER
+    stueckFolgen()
+    RETURN GTK_TEXT_GET_SELECTION_END(blatt) - offenAb()
+END FUNCTION
+
+' Wie das Blatt heisst, wenn das Programm nach seinen Aenderungen fragt
+FUNCTION blattName$() AS STRING
+    IF NOT amStueck() THEN RETURN dokumentName$()
+    DIM i AS INTEGER = stelleVon(stuecke[0].eintrag)
+    WHILE i >= 0
+        IF buch.liste[i].art = blattArt OR buch.liste[i].art = "teil" THEN RETURN buch.liste[i].titel
+        i = i - 1
+    WEND
+    RETURN buch.titel
+END FUNCTION
+
+' Die Karten, die in der offenen Szene genannt sind
+FUNCTION genanntHier() AS ARRAY OF Nennung
+    IF NOT amStueck() THEN RETURN genannt
+    DIM von AS INTEGER = offenAb()
+    DIM bis AS INTEGER = von + LEN(offenText$())
+    RETURN [n FOR n IN genannt WHERE n.von >= von AND n.bis <= bis]
+END FUNCTION
+
+' --- Lesen, was auf dem Blatt steht --------------------------------------------------
+
+' Was auf dem Blatt steht, auf die Szenen verteilt; liefert es maskiert
+FUNCTION stueckeHolen$() AS STRING
+    DIM roh AS STRING = GTK_GET_TEXT$(blatt)
+    IF roh = blattRoh THEN RETURN letzterText
+    IF NOT blattStimmt(roh, stuecke) THEN roh = stueckeHeilen$(roh)
+    DIM texte AS ARRAY OF STRING = blattZerlegen(roh, stuecke)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(texte) - 1
+        IF texte[i] <> stuecke[i].eintrag.blatt THEN stuecke[i].eintrag.genanntMit = ""   ' die Uebersicht zaehlt sie neu
+        stuecke[i].text = texte[i]
+        stuecke[i].eintrag.blatt = texte[i]
+    NEXT
+    blattRoh = blattAus$(stuecke)                ' setzt auch, wo jede anfaengt
+    RETURN maskiert$(blattRoh)
+END FUNCTION
+
+' Getippt vor der ersten Naht, ein fehlendes Zeilenende, mit eingefuegte Titel:
+' bringt das Blatt wieder in Ordnung und liefert, was jetzt darauf steht
+FUNCTION stueckeHeilen$(roh AS STRING) AS STRING
+    DIM texte AS ARRAY OF STRING = blattZerlegen(roh, stuecke)
+    IF LEN(texte) = 0 THEN texte = blattZerlegen(fremdeNaehteWeg$(roh), stuecke)
+    DIM i AS INTEGER
+    ' laesst es sich gar nicht zuordnen, gilt der Stand davor
+    FOR i = 0 TO LEN(texte) - 1
+        stuecke[i].text = texte[i]
+    NEXT
+    DIM soll AS STRING = blattAus$(stuecke)
+    DIM vorn AS INTEGER = INSTR(roh, NAHT)
+    DIM pos AS INTEGER = GTK_TEXT_GET_CURSOR(blatt)
+    DIM von, bis AS INTEGER
+    DIM neu AS STRING
+    (von, bis, neu) = textUnterschied(roh, soll)
+    GTK_TEXT_REPLACE(blatt, von, bis, neu)
+    IF vorn > 0 AND pos <= vorn THEN
+        pos = stuecke[0].ab + pos
+    ELSEIF pos > bis OR (pos = bis AND bis > von) THEN
+        pos = pos + LEN(soll) - LEN(roh)
+    ELSEIF pos > von THEN
+        pos = MIN(pos, von + LEN(neu))
+    END IF
+    GTK_TEXT_SET_CURSOR(blatt, CLAMP(pos, 0, LEN(soll)))
+    RETURN soll
+END FUNCTION
+
+' Eine kopierte Naht ist nur Text: ohne sie, samt ihrem Titel
+FUNCTION fremdeNaehteWeg$(roh AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM ab AS INTEGER = 0
+    DIM p AS INTEGER = INSTR(roh, NAHT)
+    WHILE p >= 0
+        aus = aus + MID$(roh, ab, p - ab)
+        ab = p + 1
+        IF GTK_TEXT_HAS_TAG(blatt, "fest", p) THEN
+            aus = aus + NAHT
+        ELSE
+            DIM q AS INTEGER = INSTR(roh, NAHT, p + 1)
+            IF q >= 0 THEN
+                IF NOT GTK_TEXT_HAS_TAG(blatt, "fest", q) AND INSTR(MID$(roh, p, q - p), LF) < 0 THEN
+                    ab = q + 1
+                    IF MID$(roh, ab, 1) = LF THEN ab = ab + 1
+                END IF
+            END IF
+        END IF
+        p = INSTR(roh, NAHT, ab)
+    WEND
+    RETURN aus + MID$(roh, ab)
+END FUNCTION
+
+' Die Naehte: so sehen sie aus, und das laesst sich nicht ueberschreiben
+SUB naehteAuszeichnen()
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(stuecke) - 1
+        DIM a AS INTEGER = stuecke[i].NahtAb()
+        GTK_TEXT_TAG_APPLY(blatt, "naht", a, stuecke[i].ab - 1)
+        IF stuecke[i].oben <> "" THEN GTK_TEXT_TAG_APPLY(blatt, "nahtoben", a, a + 1 + LEN(stuecke[i].oben))
+        ' das Zeilenende davor bleibt frei, wenn die Szene leer ist: sonst
+        ' gaebe es in ihr keine Stelle zum Schreiben
+        IF i > 0 THEN
+            IF stuecke[i - 1].text <> "" THEN a = a - 1
+        END IF
+        GTK_TEXT_TAG_APPLY(blatt, "fest", a, stuecke[i].ab)
+    NEXT
+END SUB
+
+' Schreibt einen geaenderten Text (wie `letzterText`) aufs Blatt, ein Schritt
+' fuer Rueckgaengig. Die Schreibmarke bleibt in ihrer Szene.
+SUB blattSchreiben(neu AS STRING)
+    DIM pos AS INTEGER = GTK_TEXT_GET_CURSOR(blatt)
+    IF amStueck() THEN
+        DIM i AS INTEGER = stueckBei(stuecke, pos)
+        DIM darin AS INTEGER = pos - stuecke[i].ab
+        DIM von, bis AS INTEGER
+        DIM stueck AS STRING
+        (von, bis, stueck) = textUnterschied(GTK_GET_TEXT$(blatt), entmaskiert$(neu, stuecke))
+        GTK_TEXT_REPLACE(blatt, von, bis, stueck)
+        textHolen()
+        GTK_TEXT_SET_CURSOR(blatt, stuecke[i].ab + CLAMP(darin, 0, LEN(stuecke[i].text)))
+    ELSE
+        GTK_TEXT_REPLACE(blatt, 0, LEN(letzterText), neu)
+        GTK_TEXT_SET_CURSOR(blatt, MIN(pos, LEN(neu)))
+        textHolen()
+    END IF
+END SUB
+
+' Ein Schritt im Verlauf. Was das Programm gleich nach dem Tippen geradezog, ist
+' ein eigener Schritt: allein zurueckgenommen, zoege es ihn nur wieder gerade.
+FUNCTION blattVerlauf(zurueck AS BOOLEAN) AS BOOLEAN
+    DIM ging AS BOOLEAN = imBlattVerlauf(zurueck)
+    DIM weiter AS BOOLEAN = ging AND amStueck()
+    WHILE weiter
+        weiter = NOT blattStimmt(GTK_GET_TEXT$(blatt), stuecke)
+        IF weiter THEN weiter = imBlattVerlauf(zurueck)
+    WEND
+    RETURN ging
+END FUNCTION
+
+' GTK laesst die Schreibmarke dort, wo sich zuletzt etwas tat; das kann eine Naht sein
+SUB ausDerNaht()
+    IF NOT amStueck() THEN RETURN
+    DIM ab AS INTEGER = stuecke[stueckBei(stuecke, GTK_TEXT_GET_CURSOR(blatt))].ab
+    IF GTK_TEXT_GET_CURSOR(blatt) < ab THEN GTK_TEXT_SET_CURSOR(blatt, ab)
+END SUB
+
+FUNCTION imBlattVerlauf(zurueck AS BOOLEAN) AS BOOLEAN
+    IF zurueck THEN RETURN GTK_TEXT_UNDO(blatt)
+    RETURN GTK_TEXT_REDO(blatt)
+END FUNCTION
+
+' --- Die offene Szene --------------------------------------------------------------------
+
+' Was das Programm zuletzt in der Datei dieser Szene sah
+FUNCTION stueckPlatte$(i AS INTEGER) AS STRING
+    IF i = stueckNr THEN RETURN plattenText
+    RETURN stuecke[i].platte
+END FUNCTION
+
+FUNCTION stueckeGeaendert() AS BOOLEAN
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(stuecke) - 1
+        IF stuecke[i].text <> stueckPlatte$(i) THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+' Steht in der offenen Szene etwas, das nicht in ihrer Datei steht?
+FUNCTION offenGeaendert() AS BOOLEAN
+    IF amStueck() THEN RETURN offenText$() <> plattenText
+    RETURN geaendert
+END FUNCTION
+
+' Diese Szene ist jetzt die offene -- nur der Zustand, nicht die Anzeige
+SUB stueckEinsetzen(i AS INTEGER)
+    IF i = stueckNr THEN RETURN
+    DIM s AS Blattstueck = stuecke[stueckNr]
+    s.platte = plattenText
+    s.da = plattenDa
+    s.wann = plattenWann
+    stueckNr = i
+    s = stuecke[i]
+    plattenText = s.platte
+    plattenDa = s.da
+    plattenWann = s.wann
+    offenEintrag = s.eintrag
+    pfad = szenenPfad$(buch, offenEintrag)
+END SUB
+
+' Steht die Schreibmarke in einer anderen Szene, ist das jetzt die offene
+SUB stueckFolgen()
+    IF NOT amStueck() OR stueckFest THEN RETURN
+    IF textNeu THEN textHolen()
+    DIM i AS INTEGER = stueckBei(stuecke, GTK_TEXT_GET_CURSOR(blatt))
+    IF i = stueckNr THEN RETURN
+    infoSichern()                        ' noch zur vorigen
+    stueckEinsetzen(i)
+    infoZeigen(offenEintrag)
+    infoGenannteZeigen()
+    szenenRechercheZeigen()
+    IF rechercheSichtbar() THEN rechercheListeZeigen()
+    einstSetzen("projekt.szene", offenEintrag.datei)
+    fassungenHolen()
+    FOR i = 0 TO LEN(nameFelder) - 1
+        GTK_REMOVE_CLASS(nameFelder[i], "offen")
+        IF buch.liste[i] = offenEintrag THEN GTK_ADD_CLASS(nameFelder[i], "offen")
+    NEXT
+    GTK_SET_SELECTED(projektLeiste, stelleVon(offenEintrag))
+    titelAktualisieren()
+    kapitelZeigen()
+    siZeigen()
+END SUB
+
+' Die Schreibmarke an den Anfang einer Szene, die schon auf dem Blatt steht
+SUB stueckAnspringen(i AS INTEGER)
+    GTK_TEXT_SET_CURSOR(blatt, stuecke[i].ab)
+    GTK_TEXT_SCROLL_TO(blatt, stuecke[i].NahtAb(), 0.06)
+    stueckFolgen()
+END SUB
+
+' --- Oeffnen und schliessen ----------------------------------------------------------------
+
+' Auf dem Blatt stehen nicht mehr mehrere Szenen
+SUB blattLoesen()
+    DIM s AS Blattstueck
+    FOR EACH s IN stuecke
+        s.eintrag.aufBlatt = FALSE
+        s.eintrag.blatt = ""
+    NEXT
+    stuecke = []
+    stueckNr = 0
+    blattArt = ""
+END SUB
+
+' Das Kapitel oder der Teil um diesen Eintrag (oder er selbst) aufs Blatt, die
+' Schreibmarke in seine Szene. Was vorher dort stand, ist schon versorgt.
+' `wahl`: was links gewaehlt ist, -1 = die offene Szene
+FUNCTION stueckeZeigen(e AS Eintrag, art AS STRING, stelle AS INTEGER = 0, wahl AS INTEGER = -1) AS BOOLEAN
+    DIM neu AS ARRAY OF Blattstueck
+    DIM nr AS INTEGER = 0
+    DIM s AS Eintrag
+    DIM b AS Blattstueck
+    FOR EACH s IN szenenUmfang(buch, stelleVon(e), art)
+        TRY
+            b = NEW Blattstueck(s, IIF(art = "teil", kapitelAnfang$(buch, s), ""), szenenPlatte$(buch, s))
+        CATCH f
+            GTK_MESSAGE$(fenster, "„" + s.titel + "“ ließ sich nicht öffnen:" + LF + f, "error")
+            RETURN FALSE
+        END TRY
+        b.da = FILE_EXISTS(szenenPfad$(buch, s))
+        b.wann = plattenStand$(szenenPfad$(buch, s))
+        IF s = e THEN nr = LEN(neu)
+        ARRAY_PUSH(neu, b)
+    NEXT
+    IF LEN(neu) = 0 THEN
+        melden("In „" + e.titel + "“ steht noch keine Szene")
+        RETURN FALSE
+    END IF
+    infoSichern()                        ' noch zur vorigen Szene
+    blattLoesen()
+    stuecke = neu
+    blattArt = art
+    stueckNr = nr
+    offenEintrag = neu[nr].eintrag
+    pfad = szenenPfad$(buch, offenEintrag)
+    FOR EACH b IN stuecke
+        b.eintrag.aufBlatt = TRUE
+        b.eintrag.blatt = b.text
+    NEXT
+    plattenText = neu[nr].platte
+    plattenDa = neu[nr].da
+    plattenWann = neu[nr].wann
+    konfliktSetzen(FALSE)
+    infoZeigen(offenEintrag)
+    einstSetzen("projekt.szene", offenEintrag.datei)
+    stueckFest = TRUE                    ' bis die Schreibmarke steht, wo sie hinsoll
+    fassungenHolen()
+    textSetzen(blattAus$(stuecke), TRUE)
+    GTK_TEXT_SET_CURSOR(blatt, neu[nr].ab + CLAMP(stelle, 0, LEN(neu[nr].text)))
+    IF stelle > 0 THEN
+        GTK_TEXT_SCROLL_TO(blatt, GTK_TEXT_GET_CURSOR(blatt), 0.45)
+    ELSE
+        GTK_TEXT_SCROLL_TO(blatt, neu[nr].NahtAb(), 0.06)
+    END IF
+    stueckFest = FALSE
+    geaendert = stueckeGeaendert()
+    offen = geaendert
+    projektListeBauen(IIF(wahl < 0, stelleVon(offenEintrag), wahl))
+    titelAktualisieren()
+    kapitelZeigen()
+    RETURN TRUE
+END FUNCTION
+
+' Dasselbe Blatt noch einmal, nachdem sich die Gliederung geaendert hat
+SUB blattNeu(wahl AS INTEGER)
+    IF NOT amStueck() THEN RETURN
+    stueckFolgen()
+    stueckeZeigen(offenEintrag, blattArt, GTK_TEXT_GET_CURSOR(blatt) - offenAb(), wahl)
+END SUB
+
+' Vor einem Umbau der Gliederung: was auf dem Blatt steht, muss in die Dateien.
+' FALSE = es ging nicht, dann bleibt alles, wie es ist
+FUNCTION stueckeVersorgt() AS BOOLEAN
+    IF NOT amStueck() THEN RETURN TRUE
+    textHolen()
+    IF NOT geaendert THEN RETURN TRUE
+    RETURN speichernNach(pfad, TRUE)
+END FUNCTION
+
+' Wer links auf ein Kapitel oder einen Teil klickt, bekommt es ganz
+FUNCTION umfangOeffnen(i AS INTEGER) AS BOOLEAN
+    DIM e AS Eintrag = buch.liste[i]
+    DIM szenen AS ARRAY OF Eintrag = szenenUmfang(buch, i, e.art)
+    IF LEN(szenen) = 0 THEN
+        melden("In „" + e.titel + "“ steht noch keine Szene")
+        RETURN FALSE
+    END IF
+    IF amStueck() AND blattArt = e.art THEN
+        IF stuecke[0].eintrag = szenen[0] THEN
+            stueckAnspringen(0)
+            GTK_SET_SELECTED(projektLeiste, i)
+            RETURN TRUE
+        END IF
+    END IF
+    IF NOT dokumentVerlassen() THEN RETURN FALSE
+    verworfenesZaehlen()
+    RETURN stueckeZeigen(e, e.art, 0, i)
+END FUNCTION
+
+' Und wer auf eine Szene klickt, bekommt nur sie
+FUNCTION szeneAllein(e AS Eintrag) AS BOOLEAN
+    IF NOT amStueck() THEN RETURN szeneOeffnen(e)
+    stueckFolgen()
+    DIM stelle AS INTEGER = IIF(e = offenEintrag, GTK_TEXT_GET_CURSOR(blatt) - offenAb(), 0)
+    IF NOT dokumentVerlassen() THEN
+        GTK_SET_SELECTED(projektLeiste, stelleVon(offenEintrag))
+        RETURN FALSE
+    END IF
+    verworfenesZaehlen()
+    IF NOT szeneZeigen(e) THEN RETURN FALSE
+    IF stelle > 0 THEN
+        GTK_TEXT_SET_CURSOR(blatt, stelle)
+        GTK_TEXT_SCROLL_TO(blatt, stelle, 0.45)
+    END IF
+    RETURN TRUE
+END FUNCTION
+
+' Umschalt+F9: von der Szene zu ihrem Kapitel und zurueck
+SUB stueckUmschalten(an AS BOOLEAN)
+    IF an <> amStueck() AND projektOffen THEN
+        uebersichtSetzen(FALSE)
+        IF an THEN
+            DIM stelle AS INTEGER = GTK_TEXT_GET_CURSOR(blatt)
+            IF dokumentVerlassen() THEN
+                verworfenesZaehlen()
+                stueckeZeigen(offenEintrag, "kapitel", stelle)
+            END IF
+        ELSE
+            szeneAllein(offenEintrag)
+        END IF
+        arbeitsfeldFokus()
+    END IF
+    stueckAnsicht()
+END SUB
+
+SUB stueckAnsicht()
+    GTK_SET_CHECKED(pStueck, amStueck())
+    GTK_SET_CHECKED(kStueck, amStueck())
+END SUB
+
+' --- Sichern -----------------------------------------------------------------------------
+
+' Schreibt jede Szene, die sich geaendert hat. `trotzdem` gilt nur fuer die
+' offene. FALSE = eine ging nicht; die anderen sind geschrieben.
+FUNCTION stueckeSchreiben(trotzdem AS BOOLEAN) AS BOOLEAN
+    DIM hier AS INTEGER = stueckNr
+    DIM vorher AS BOOLEAN = stueckFest
+    DIM gut AS BOOLEAN = TRUE
+    DIM i AS INTEGER
+    stueckFest = TRUE
+    FOR i = 0 TO LEN(stuecke) - 1
+        IF stuecke[i].text <> stueckPlatte$(i) OR (trotzdem AND i = hier) THEN
+            stueckEinsetzen(i)
+            IF NOT dateiSchreiben(pfad, stuecke[i].text, trotzdem AND i = hier) THEN gut = FALSE
+        END IF
+    NEXT
+    stueckEinsetzen(hier)
+    stueckFest = vorher
+    geaendert = stueckeGeaendert()
+    titelAktualisieren()
+    RETURN gut
+END FUNCTION
+
+' Nach "Nicht speichern": die Wortzahlen gelten wieder fuer die Dateien
+SUB verworfenesZaehlen()
+    IF NOT geaendert THEN RETURN
+    DIM e AS Eintrag
+    FOR EACH e IN blattSzenen()
+        e.anzahl = woerter(szenenPlatte$(buch, e))
+        e.genanntMit = ""
+    NEXT
+END SUB
+
+' Zu der Szene, deren Datei sich ausserhalb geaendert hat
+SUB konfliktHin()
+    IF NOT amStueck() OR konfliktVon = NIL THEN RETURN
+    DIM i AS INTEGER = stueckVon(konfliktVon)
+    stueckFolgen()
+    IF i >= 0 AND i <> stueckNr THEN stueckAnspringen(i)
+END SUB

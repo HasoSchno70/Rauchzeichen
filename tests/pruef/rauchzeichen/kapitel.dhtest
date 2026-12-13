@@ -1,0 +1,122 @@
+' Mehrere Szenen auf einem Blatt, ohne Oberflaeche: zusammenfuegen, zerlegen,
+' die Titel in den Naehten ausblenden, und welche Szenen zusammengehoeren.
+' Im Protokoll steht | fuer das Zeichen der Naht und / fuer eine neue Zeile.
+
+=== zusammenfuegen und wieder zerlegen
+IMPORT "rz.dh"
+DIM st AS ARRAY OF Blattstueck = [NEW Blattstueck(szene("Eins"), "", "Rauk geht." + LF), NEW Blattstueck(szene("Zwei"), "Berg", ""), NEW Blattstueck(szene("Drei"), "", "Ende.")]
+DIM t AS STRING = blattAus$(st)
+PRINT zeig$(t)
+PRINT JOIN$([STR$(s.NahtAb()) + "-" + STR$(s.ab) FOR s IN st], " "); " "; MID$(t, st[2].ab)
+PRINT JOIN$([STR$(stueckBei(st, i)) FOR i IN [0, 7, 18, 19, 20, 35, 36, 99]], " ")
+texte("Zerlegt", t, st)
+' gleich lang, ohne Titel, und wieder zurueck
+DIM m AS STRING = maskiert$(t)
+PRINT zeig$(m); " "; LEN(m) = LEN(t); " "; entmaskiert$(m, st) = t
+--- datei rz.dh
+IMPORT "{sammlung}/_kapitel.dh"
+--- erwartet
+|Eins|/Rauk geht.//|Berg  ·  Zwei|//|Drei|/Ende.
+0-7 19-35 36-43 Ende.
+0 0 0 1 1 1 2 2
+Zerlegt: [Rauk geht./] [] [Ende.] stimmt TRUE
+||||||/Rauk geht.//|||||||||||||||//||||||/Ende. TRUE TRUE
+
+=== was beim schreiben verrutscht
+IMPORT "rz.dh"
+DIM st AS ARRAY OF Blattstueck = [NEW Blattstueck(szene("Eins"), "", "aa"), NEW Blattstueck(szene("Zwei"), "", "bb")]
+DIM t AS STRING = blattAus$(st)
+texte("Ganz vorn getippt", "x" + t, st)
+texte("Zeilenende vor der Naht weg", REPLACE$(t, "aa" + LF, "aa"), st)
+texte("Szene geleert", REPLACE$(t, "aa" + LF, ""), st)
+texte("Zeilenende hinter der Naht weg", REPLACE$(t, LF + "bb", "bb"), st)
+texte("Leere Zeilen bleiben", REPLACE$(t, "aa", LF + "aa" + LF + LF), st)
+' dann stimmen die Naehte nicht
+texte("Naht fehlt", "aa" + LF + "bb", st)
+texte("Anderer Titel", REPLACE$(t, "Zwei", "Zwo"), st)
+texte("Eine zu viel", t + LF + NAHT + "Eins" + NAHT, st)
+' das Zeichen selbst kommt in keine Szene
+PRINT zeig$(NEW Blattstueck(szene("A" + NAHT + "B"), NAHT, "c" + NAHT + "d").Kopf$()); " "; NEW Blattstueck(szene("A"), "", "c" + NAHT + "d").text
+--- datei rz.dh
+IMPORT "{sammlung}/_kapitel.dh"
+--- erwartet
+Ganz vorn getippt: [xaa] [bb] stimmt FALSE
+Zeilenende vor der Naht weg: [aa] [bb] stimmt FALSE
+Szene geleert: [] [bb] stimmt FALSE
+Zeilenende hinter der Naht weg: [aa] [bb] stimmt FALSE
+Leere Zeilen bleiben: [/aa//] [bb] stimmt TRUE
+Naht fehlt: - stimmt FALSE
+Anderer Titel: - stimmt FALSE
+Eine zu viel: - stimmt FALSE
+|AB| cd
+
+=== welche szenen zusammengehoeren
+IMPORT "rz.dh"
+DIM p AS Projekt = projektAusText("b", "- [V](szenen/V.md)" + LF + "# T1" + LF + "- [A](szenen/A.md)" + LF + "## K1" + LF + "- [B](szenen/B.md)" + LF + "- [C](szenen/C.md)" + LF + "## K2" + LF + "- [D](szenen/D.md)" + LF + "# T2" + LF + "## K3" + LF + "# T3" + LF + "- [E](szenen/E.md)" + LF)
+DIM i AS INTEGER
+FOR i = 0 TO LEN(p.liste) - 1
+    PRINT p.liste[i].titel; ": "; umfang$(p, i, "kapitel"); " | "; umfang$(p, i, "teil"); " ["; IIF(p.liste[i].art = "szene", kapitelAnfang$(p, p.liste[i]), "-"); "]"
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/_kapitel.dh"
+--- erwartet
+V: V | V []
+T1: A | ABCD [-]
+A: A | ABCD []
+K1: BC | ABCD [-]
+B: BC | ABCD [K1]
+C: BC | ABCD []
+K2: D | ABCD [-]
+D: D | ABCD [K2]
+T2:  |  [-]
+K3:  |  [-]
+T3: E | E [-]
+E: E | E []
+
+=== was sich geaendert hat
+IMPORT "rz.dh"
+unterschied("aaa", "aaa")
+unterschied("abcdef", "abXdef")
+unterschied("aa", "aaa")
+unterschied("aaa", "aa")
+unterschied("", "neu")
+unterschied("alt", "")
+unterschied("eins zwei drei", "eins ZWEI drei vier")
+--- datei rz.dh
+IMPORT "{sammlung}/_kapitel.dh"
+SUB unterschied(a AS STRING, b AS STRING)
+    DIM von, bis AS INTEGER
+    DIM neu AS STRING
+    (von, bis, neu) = textUnterschied(a, b)
+    PRINT von; " "; bis; " ["; neu; "] "; LEFT$(a, von) + neu + MID$(a, bis) = b
+END SUB
+--- erwartet
+3 3 [] TRUE
+2 3 [X] TRUE
+2 2 [a] TRUE
+2 3 [] TRUE
+0 0 [neu] TRUE
+0 3 [] TRUE
+5 14 [ZWEI drei vier] TRUE
+
+=== die naehte zaehlen nicht mit: woerter, saetze, gliederung
+IMPORT "rz.dh"
+DIM a AS STRING = "Er kam. Sie ging"
+DIM b AS STRING = "# Oben" + LF + LF + "Dort war es kalt."
+DIM t AS STRING = maskiert$(blattAus$([NEW Blattstueck(szene("Der lange Titel"), "Kapitel eins", a), NEW Blattstueck(szene("Zwei"), "", b)]))
+zaehle("Erste", a)
+zaehle("Zweite", b)
+zaehle("Blatt", t)
+--- datei rz.dh
+IMPORT "{sammlung}/_kapitel.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/stilpruefung.dh"
+SUB zaehle(was AS STRING, t AS STRING)
+    DIM keine AS ARRAY OF STRING
+    DIM r AS Stilbericht = stilPruefen(t, keine)
+    PRINT was; ": "; woerter(t); " | "; r.woerter; "/"; r.saetze; " | "; LEN(kapitelListe(t))
+END SUB
+--- erwartet
+Erste: 4 | 4/2 | 0
+Zweite: 5 | 4/1 | 1
+Blatt: 9 | 8/3 | 1

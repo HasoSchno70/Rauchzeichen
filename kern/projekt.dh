@@ -57,6 +57,8 @@ CLASS Eintrag
     DIM genannt AS ARRAY OF INTEGER ' gemerkt fuer die Uebersicht: wie oft je Karte
     DIM genanntMit AS STRING        ' und fuer welche Karten das galt, "" = nicht gezaehlt
     DIM anfang AS STRING            ' dazu die ersten Worte, fuer die Pinnwand
+    DIM aufBlatt AS BOOLEAN         ' steht mit anderen auf dem Blatt (kern/kapitel.dh):
+    DIM blatt AS STRING             ' dann gilt dieser Text, nicht die Datei
     SUB Init(a AS STRING, t AS STRING, d AS STRING)
         art = a
         titel = t
@@ -368,8 +370,14 @@ SUB projektSpeichern(p AS Projekt)
     sicherSchreiben(projektDatei$(p), projektText$(p))
 END SUB
 
-' Der Text einer Szene; fehlt ihre Datei, ist sie leer
+' Der Text einer Szene, wie er gerade gilt
 FUNCTION szenenText$(p AS Projekt, e AS Eintrag) AS STRING
+    IF e.aufBlatt THEN RETURN e.blatt
+    RETURN szenenPlatte$(p, e)
+END FUNCTION
+
+' Wie er in der Datei steht; fehlt sie, ist er leer
+FUNCTION szenenPlatte$(p AS Projekt, e AS Eintrag) AS STRING
     IF NOT FILE_EXISTS(szenenPfad$(p, e)) THEN RETURN ""
     RETURN READALL(szenenPfad$(p, e))
 END FUNCTION

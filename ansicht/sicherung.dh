@@ -40,7 +40,7 @@ FUNCTION siSichern(platte AS BOOLEAN = FALSE) AS BOOLEAN
     siPlatzHolen()
     siZeit = MILLIS()
     TRY
-        sicherungAnlegen(siPlatz, IIF(platte, "", siDatei$()), letzterText, jetzt$())
+        sicherungAnlegen(siPlatz, IIF(platte, "", siDatei$()), offenText$(), jetzt$(), [[s.eintrag.datei, s.text] FOR s IN stuecke WHERE NOT platte])
         siFehler = ""
     CATCH e
         siFehler = e
@@ -216,7 +216,8 @@ SUB plattenMerken(text AS STRING, da AS BOOLEAN)
     plattenText = text
     plattenDa = da
     plattenWann = plattenStand$(pfad)
-    konfliktSetzen(FALSE)
+    ' der Streit um eine andere Szene auf dem Blatt ist damit nicht entschieden
+    IF NOT amStueck() OR konfliktVon = offenEintrag THEN konfliktSetzen(FALSE)
 END SUB
 
 ' Steht in der Datei etwas, das dieses Programm nicht kennt? Was sich nicht
@@ -225,7 +226,7 @@ FUNCTION platteAnders() AS BOOLEAN
     IF pfad = "" OR NOT FILE_EXISTS(pfad) THEN RETURN FALSE
     TRY
         DIM da AS STRING = READALL(pfad)
-        IF da = letzterText THEN             ' dasselbe wie auf dem Blatt
+        IF da = offenText$() THEN            ' dasselbe wie auf dem Blatt
             plattenText = da
             plattenDa = TRUE
         END IF
@@ -239,7 +240,26 @@ END FUNCTION
 SUB plattenBlick()
     IF pfad = "" OR MILLIS() - plattenZeit < siBlickMs THEN RETURN
     plattenZeit = MILLIS()
-    IF konflikt THEN
+    IF NOT amStueck() THEN
+        plattenBlickEine()
+        RETURN
+    END IF
+    textHolen()
+    DIM hier AS INTEGER = stueckNr
+    DIM vorher AS STRING = blattRoh
+    DIM i AS INTEGER
+    stueckFest = TRUE
+    FOR i = 0 TO LEN(stuecke) - 1
+        stueckEinsetzen(i)
+        plattenBlickEine()
+    NEXT
+    stueckEinsetzen(hier)
+    stueckFest = FALSE
+    IF blattRoh <> vorher THEN auszeichnen()
+END SUB
+
+SUB plattenBlickEine()
+    IF konflikt AND (NOT amStueck() OR konfliktVon = offenEintrag) THEN
         ' es hat sich von selbst erledigt
         IF platteAnders() THEN RETURN
         konfliktSetzen(FALSE)
@@ -251,7 +271,7 @@ SUB plattenBlick()
     plattenWann = stand
     textHolen()
     IF NOT platteAnders() THEN RETURN
-    IF geaendert THEN
+    IF offenGeaendert() THEN
         konfliktSetzen(TRUE)
     ELSE
         andereLaden()
@@ -259,6 +279,7 @@ SUB plattenBlick()
 END SUB
 
 SUB konfliktSetzen(an AS BOOLEAN)
+    konfliktVon = IIF(an, offenEintrag, NIL)
     IF an THEN
         melden("Nicht gespeichert: die Datei ist außerhalb geändert")
         GTK_SET_TEXT(konfliktText, "„" + dokumentName$() + "“ wurde außerhalb von Rauchzeichen geändert, und auf dem Blatt steht etwas anderes.")
@@ -287,10 +308,14 @@ FUNCTION andereLaden() AS BOOLEAN
     DIM pos AS INTEGER = GTK_TEXT_GET_CURSOR(blatt)
     IF vergleichAn() THEN uebersichtSetzen(FALSE)
     plattenMerken(neu, TRUE)
-    blattUmschreiben(0, LEN(letzterText), neu)
+    IF amStueck() THEN neu = ohneNaht$(neu)
+    DIM ende AS INTEGER = offenAb() + LEN(offenText$())
+    ' wer weiter unten schreibt, bleibt bei seinem Wort
+    IF pos > ende THEN pos = pos + LEN(neu) - LEN(offenText$())
+    blattUmschreiben(offenAb(), ende, neu)
     GTK_TEXT_SET_CURSOR(blatt, MIN(pos, LEN(letzterText)))
-    geaendert = FALSE
-    offen = FALSE
+    geaendert = amStueck() AND stueckeGeaendert()
+    offen = geaendert
     titelAktualisieren()
     melden("Außerhalb geändert und neu geladen – der Stand davor liegt in den Sicherungen")
     RETURN TRUE
@@ -337,10 +362,13 @@ FUNCTION sicherungBefehl(tag AS STRING) AS BOOLEAN
         CASE "si_ordner"
             IF DIR_EXISTS(siPlatz.ordner) THEN OPENDOC(siPlatz.ordner)
         CASE "konflikt_vergleich"
+            konfliktHin()
             andereVergleichen()
         CASE "konflikt_meine"
+            konfliktHin()
             meinenBehalten()
         CASE "konflikt_andere"
+            konfliktHin()
             andereLaden()
         CASE ELSE
             RETURN FALSE

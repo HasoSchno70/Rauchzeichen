@@ -23,34 +23,40 @@ SUB psAktualisieren()
     DIM kennung AS STRING = JOIN$([such, STR$(genau), STR$(wort), buch.ordner, JOIN$([e.datei FOR e IN buch.liste], LF)], LF)
     IF kennung <> psGesucht THEN
         psGesucht = kennung
-        psFund = projektSuchen(buch, offenEintrag, letzterText, such, genau, wort)
+        psFund = projektSuchen(buch, offenEintrag, offenText$(), such, genau, wort)
     ELSEIF such <> "" THEN
-        ' die vorige Szene kann verworfen worden sein: dann gilt ihre Datei
-        IF psOffen <> offenEintrag AND stelleVon(psOffen) >= 0 THEN
-            TRY
-                fundErneuern(psFund, psOffen, stelleVon(psOffen), szenenText$(buch, psOffen), such, genau, wort)
-            CATCH e
-                psGesucht = "-"              ' nicht mehr lesbar: beim naechsten Mal ganz neu
-            END TRY
-        END IF
-        fundErneuern(psFund, offenEintrag, stelleVon(offenEintrag), letzterText, such, genau, wort)
+        ' was vorher auf dem Blatt stand, kann verworfen worden sein: dann gilt die Datei
+        DIM v AS Eintrag
+        FOR EACH v IN psAufBlatt
+            IF v <> offenEintrag AND stueckVon(v) < 0 AND stelleVon(v) >= 0 THEN
+                TRY
+                    fundErneuern(psFund, v, stelleVon(v), szenenText$(buch, v), such, genau, wort)
+                CATCH e
+                    psGesucht = "-"          ' nicht mehr lesbar: beim naechsten Mal ganz neu
+                END TRY
+            END IF
+        NEXT
+        FOR EACH v IN blattSzenen()
+            fundErneuern(psFund, v, stelleVon(v), blattSzeneText$(v), such, genau, wort)
+        NEXT
     END IF
-    psOffen = offenEintrag
+    psAufBlatt = blattSzenen()
     psMarkieren()
     psListeZeigen()
     psStandZeigen()
 END SUB
 
-' Die Treffer der offenen Szene auf dem Blatt
+' Die Treffer auf dem Blatt
 SUB psMarkieren()
     GTK_TEXT_TAG_REMOVE(blatt, "fund")
     DIM n AS INTEGER = LEN(GTK_GET_TEXT$(psFeld))
     DIM s AS Fundszene
     DIM p AS INTEGER
     FOR EACH s IN psFund.szenen
-        IF s.eintrag = offenEintrag THEN
+        IF s.eintrag = offenEintrag OR stueckVon(s.eintrag) >= 0 THEN
+            DIM ab AS INTEGER = blattSzeneAb(s.eintrag)
             FOR EACH p IN s.stellen
-                GTK_TEXT_TAG_APPLY(blatt, "fund", p, p + n)
+                GTK_TEXT_TAG_APPLY(blatt, "fund", ab + p, ab + p + n)
             NEXT
         END IF
     NEXT
@@ -58,8 +64,8 @@ END SUB
 
 ' Der Treffer, der auf dem Blatt ausgewaehlt ist; -1 = keiner
 FUNCTION psGewaehlt() AS INTEGER
-    DIM a AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
-    IF GTK_TEXT_GET_SELECTION_END(blatt) - a <> LEN(GTK_GET_TEXT$(psFeld)) THEN RETURN -1
+    DIM a AS INTEGER = auswahlVon()
+    IF auswahlBis() - a <> LEN(GTK_GET_TEXT$(psFeld)) THEN RETURN -1
     DIM i AS INTEGER = trefferNach(psFund, stelleVon(offenEintrag), a, TRUE)
     IF i < 0 THEN RETURN -1
     DIM s, n AS INTEGER
@@ -173,7 +179,7 @@ SUB psVergessen()
     psUmschriften = []
     psFund = NEW Projektfund()
     psGesucht = "-"
-    psOffen = NIL
+    psAufBlatt = []
 END SUB
 
 ' --- Oeffnen und springen ---------------------------------------------------------------
@@ -190,7 +196,7 @@ SUB psOeffnen()
         GTK_SET_TEXT(psErsetz, GTK_GET_TEXT$(ersetzFeld))
         sucheSchliessen()
     ELSEIF NOT ueberAn AND b > a AND b - a < 80 AND INSTR(MID$(letzterText, a, b - a), LF) < 0 THEN
-        GTK_SET_TEXT(psFeld, MID$(letzterText, a, b - a))
+        GTK_SET_TEXT(psFeld, ohneNaht$(MID$(letzterText, a, b - a)))
         GTK_TEXT_SET_CURSOR(blatt, a)    ' die erste Eingabetaste meint dieses Wort
     END IF
     rechtsSetzen("suche", TRUE)
@@ -222,6 +228,7 @@ FUNCTION psSpringen(i AS INTEGER) AS BOOLEAN
         ' bleibt dort. Erst danach auswaehlen: das Feld nimmt dem Blatt die Auswahl.
         IF feld <> NIL THEN GTK_SET_PROPERTY(feld, "has-focus", TRUE)
     END IF
+    stelle = blattSzeneAb(ziel) + stelle
     GTK_TEXT_SELECT(blatt, stelle, stelle + LEN(GTK_GET_TEXT$(psFeld)))
     GTK_TEXT_SCROLL_TO(blatt, stelle, 0.35)
     psStandZeigen()
@@ -231,8 +238,8 @@ END FUNCTION
 SUB psWeiter(vorwaerts AS BOOLEAN)
     IF textNeu THEN auszeichnen()
     psAktualisieren()
-    DIM ab AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
-    IF vorwaerts AND psGewaehlt() >= 0 THEN ab = GTK_TEXT_GET_SELECTION_END(blatt)
+    DIM ab AS INTEGER = auswahlVon()
+    IF vorwaerts AND psGewaehlt() >= 0 THEN ab = auswahlBis()
     psSpringen(trefferNach(psFund, stelleVon(offenEintrag), ab, vorwaerts))
 END SUB
 
@@ -253,10 +260,11 @@ SUB psErsetzen()
     GTK_TEXT_SET_CURSOR(blatt, p + LEN(durch))
     textHolen()
     auszeichnen()
-    psSpringen(trefferNach(psFund, stelleVon(offenEintrag), p + LEN(durch), TRUE))
+    stueckFolgen()
+    psSpringen(trefferNach(psFund, stelleVon(offenEintrag), p + LEN(durch) - offenAb(), TRUE))
 END SUB
 
-' Schreibt die Szenen um; die offene auf dem Blatt, dort ein Schritt fuer Rueckgaengig
+' Schreibt die Szenen um; was auf dem Blatt steht, dort: ein Schritt fuer Rueckgaengig
 FUNCTION psUmschreiben(liste AS ARRAY OF Umschrift) AS BOOLEAN
     siSichern()
     TRY
@@ -266,15 +274,25 @@ FUNCTION psUmschreiben(liste AS ARRAY OF Umschrift) AS BOOLEAN
         RETURN FALSE
     END TRY
     DIM u AS Umschrift
-    FOR EACH u IN liste
-        IF u.eintrag = offenEintrag THEN
-            DIM pos AS INTEGER = GTK_TEXT_GET_CURSOR(blatt)
-            GTK_TEXT_REPLACE(blatt, 0, LEN(letzterText), u.nachher)
-            GTK_TEXT_SET_CURSOR(blatt, MIN(pos, LEN(u.nachher)))
-            textHolen()
-            IF autoSichern THEN speichernNach(pfad, TRUE)
-        END IF
+    DIM neu AS STRING = ""
+    DIM ab AS INTEGER = 0
+    DIM dabei AS INTEGER = 0
+    DIM szene AS Eintrag
+    FOR EACH szene IN blattSzenen()
+        DIM anfang AS INTEGER = blattSzeneAb(szene)
+        DIM text AS STRING = blattSzeneText$(szene)
+        FOR EACH u IN liste
+            IF u.eintrag = szene THEN
+                neu = neu + MID$(letzterText, ab, anfang - ab) + u.nachher
+                ab = anfang + LEN(text)
+                dabei = dabei + 1
+            END IF
+        NEXT
     NEXT
+    IF dabei > 0 THEN
+        blattSchreiben(neu + MID$(letzterText, ab))
+        IF autoSichern THEN speichernNach(pfad, TRUE)
+    END IF
     psGesucht = "-"
     auszeichnen()
     projektListeBauen(stelleVon(offenEintrag))
@@ -302,7 +320,7 @@ END FUNCTION
 
 SUB psZuruecknehmen()
     textHolen()
-    DIM liste AS ARRAY OF Umschrift = umkehrungen(buch, psUmschriften, offenEintrag, letzterText)
+    DIM liste AS ARRAY OF Umschrift = umkehrungen(buch, psUmschriften, offenEintrag, offenText$())
     DIM bleibt AS INTEGER = LEN(psUmschriften) - LEN(liste)
     IF NOT psUmschreiben(liste) THEN RETURN
     psUmschriften = []

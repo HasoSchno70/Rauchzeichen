@@ -19,8 +19,9 @@ END FUNCTION
 FUNCTION genannteKarten() AS ARRAY OF Karte
     DIM aus AS ARRAY OF Karte
     DIM i AS INTEGER
+    DIM hier AS ARRAY OF Nennung = genanntHier()
     FOR i = 0 TO LEN(karten) - 1
-        IF nennungenZaehlen(genannt, i) > 0 THEN ARRAY_PUSH(aus, karten[i])
+        IF nennungenZaehlen(hier, i) > 0 THEN ARRAY_PUSH(aus, karten[i])
     NEXT
     RETURN aus
 END FUNCTION

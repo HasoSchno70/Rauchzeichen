@@ -151,7 +151,7 @@ SUB uebersichtZeigen()
     END IF
     IF offenEintrag = NIL THEN RETURN
     ueberKartenZeigen()
-    ueberZeilen = uebersicht(buch, karten, offenEintrag, letzterText, ueberStand, ueberKarte)
+    ueberZeilen = uebersicht(buch, karten, offenEintrag, offenText$(), ueberStand, ueberKarte)
     GTK_SET_TEXT(ueberSumme, uebersichtSumme$(ueberZeilen))
     IF ueberAls = "pinn" THEN
         pinnZeigen()

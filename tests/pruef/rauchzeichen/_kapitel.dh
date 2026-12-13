@@ -1,0 +1,24 @@
+' Gemeinsames der Faelle in kapitel.dhtest
+IMPORT "regex"
+IMPORT "../../../kern/text.dh"
+IMPORT "../../../kern/datei.dh"
+IMPORT "../../../kern/markdown.dh"
+IMPORT "../../../kern/projekt.dh"
+IMPORT "../../../kern/kapitel.dh"
+
+FUNCTION szene(titel AS STRING) AS Eintrag
+    RETURN NEW Eintrag("szene", titel, "szenen/" + titel + ".md")
+END FUNCTION
+
+FUNCTION zeig$(t AS STRING) AS STRING
+    RETURN REPLACE$(REPLACE$(t, LF, "/"), NAHT, "|")
+END FUNCTION
+
+SUB texte(was AS STRING, t AS STRING, st AS ARRAY OF Blattstueck)
+    DIM liste AS ARRAY OF STRING = blattZerlegen(t, st)
+    PRINT was; ": "; IIF(LEN(liste) = 0, "-", JOIN$(["[" + zeig$(x) + "]" FOR x IN liste], " ")); " stimmt "; blattStimmt(t, st)
+END SUB
+
+FUNCTION umfang$(p AS Projekt, i AS INTEGER, art AS STRING) AS STRING
+    RETURN JOIN$([e.titel FOR e IN szenenUmfang(p, i, art)], "")
+END FUNCTION

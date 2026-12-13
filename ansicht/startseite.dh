@@ -75,7 +75,8 @@ END SUB
 FUNCTION letztesJetzt() AS Letztes
     DIM l AS Letztes = NEW Letztes(zuletzt$())
     l.wann = DATE$() + " " + TIME$()
-    l.stelle = GTK_TEXT_GET_CURSOR(blatt)
+    stueckFolgen()
+    l.stelle = MAX(0, GTK_TEXT_GET_CURSOR(blatt) - offenAb())
     IF projektOffen THEN
         l.titel = buch.titel
         l.autor = buch.autor
@@ -154,8 +155,8 @@ SUB startWeiterZeigen()
     END IF
     GTK_SET_TEXT(startWo, wo)
     ' die letzten Worte vor der Schreibmarke: dort geht es weiter
-    DIM schluss AS STRING = textSchluss$(LEFT$(letzterText, l.stelle))
-    IF schluss = "" THEN schluss = textAnfang$(letzterText)
+    DIM schluss AS STRING = textSchluss$(LEFT$(offenText$(), l.stelle))
+    IF schluss = "" THEN schluss = textAnfang$(offenText$())
     GTK_SET_TEXT(startSchluss, IIF(schluss = "", IIF(leer, "Ein Satz genügt.", "Noch leer."), schluss))
     GTK_SET_TEXT(startZahl, IIF(leer, "", startWoerter$(l)))
     GTK_SET_PROPERTY(startBalken, "visible", l.ziel > 0)

@@ -264,10 +264,7 @@ SUB zeichenGlaetten()
         melden("Alle Zeichen stehen schon richtig")
         RETURN
     END IF
-    DIM pos AS INTEGER = GTK_TEXT_GET_CURSOR(blatt)
-    GTK_TEXT_REPLACE(blatt, 0, LEN(letzterText), neu)
-    GTK_TEXT_SET_CURSOR(blatt, MIN(pos, LEN(neu)))
-    textHolen()
+    blattSchreiben(neu)
     rechtTippt = -1
     auszeichnen()
     melden(tausender$(n) + IIF(n = 1, " Absatz geglättet", " Absätze geglättet"))

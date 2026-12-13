@@ -121,8 +121,9 @@ SUB infoGenannteZeigen()
     DIM zahl AS ARRAY OF INTEGER
     DIM i AS INTEGER
     DIM k AS INTEGER
+    DIM hier AS ARRAY OF Nennung = genanntHier()
     FOR i = 0 TO LEN(karten) - 1
-        DIM n AS INTEGER = nennungenZaehlen(genannt, i)
+        DIM n AS INTEGER = nennungenZaehlen(hier, i)
         IF n > 0 THEN
             k = 0
             WHILE k < LEN(zahl)

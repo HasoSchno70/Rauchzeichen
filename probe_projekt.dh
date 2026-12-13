@@ -59,9 +59,10 @@ SUB probeProjektSchritt()
             PRINT "Erste Szene: "; TRIM$(READALL(szenenPfad$(buch, buch.liste[1])))
             probeText("Blatt")
             PRINT "Rueckgaengig: "; GTK_TEXT_CAN_UNDO(blatt)
-            ' ein Kapitel anklicken waehlt es nur
+            ' ein Kapitel anklicken legt es ganz aufs Blatt
             projektKlick(3)
             projektZeigen("Kapitel gewaehlt")
+            projektKlick(2)
             beiSignal("szene_vor", "activate")
             projektZeigen("Naechste Szene")
             beiSignal("szene_vor", "activate")

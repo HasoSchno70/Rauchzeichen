@@ -20,6 +20,7 @@
 '   dhrt run main.dh -- --probe-grammatik dasselbe fuer die Grammatik (braucht LanguageTool oder einen Ersatz)
 '   dhrt run main.dh -- --probe-ausgabe   dasselbe fuer das Ausgeben als Buch
 '   dhrt run main.dh -- --probe-word   dasselbe fuer Word-Dateien
+'   dhrt run main.dh -- --probe-kapitel   dasselbe fuer das ganze Kapitel am Stueck
 '   dhrt run main.dh -- --probe-suche     dasselbe fuer die Suche im ganzen Projekt
 '   dhrt run main.dh -- --probe-format    dasselbe fuer die Buchformate
 '   dhrt run main.dh -- --probe-neustart [datei]   zeigt nur, womit es startet
@@ -62,6 +63,7 @@ IMPORT "kern/markdown.dh"
 IMPORT "kern/format.dh"
 IMPORT "kern/suche.dh"
 IMPORT "kern/projekt.dh"
+IMPORT "kern/kapitel.dh"
 IMPORT "kern/projektsuche.dh"
 IMPORT "kern/karten.dh"
 IMPORT "kern/recherche.dh"
@@ -119,6 +121,7 @@ DIM probeKorr AS BOOLEAN = FALSE
 DIM probeAusgabe AS BOOLEAN = FALSE
 DIM probeWord AS BOOLEAN = FALSE
 DIM probeSuche AS BOOLEAN = FALSE
+DIM probeKapitel AS BOOLEAN = FALSE
 DIM probeFormat AS BOOLEAN = FALSE
 DIM probeStart AS BOOLEAN = FALSE
 DIM startDatei AS STRING = ""
@@ -177,6 +180,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-word" THEN
         probe = TRUE
         probeWord = TRUE
+    ELSEIF ARG$(ai) = "--probe-kapitel" THEN
+        probe = TRUE
+        probeKapitel = TRUE
     ELSEIF ARG$(ai) = "--probe-suche" THEN
         probe = TRUE
         probeSuche = TRUE
@@ -252,6 +258,13 @@ DIM buch AS Projekt                 ' das offene Projekt
 DIM offenEintrag AS Eintrag         ' die Szene auf dem Blatt
 DIM zahlFelder AS ARRAY OF GTKWIDGET ' die Wortzahlen in der Liste, je Eintrag
 DIM standFelder AS ARRAY OF GTKWIDGET ' und der Stand daneben
+DIM nameFelder AS ARRAY OF GTKWIDGET ' und die Titel
+' --- mehrere Szenen auf dem Blatt (ansicht/kapitel.dh) ------------------------
+DIM stuecke AS ARRAY OF Blattstueck ' leer = nur eine
+DIM stueckNr AS INTEGER = 0         ' in welcher die Schreibmarke steht
+DIM stueckFest AS BOOLEAN = FALSE   ' das Programm geht gerade selbst hindurch
+DIM blattArt AS STRING = ""         ' "kapitel" oder "teil", "" = eine Szene
+DIM blattRoh AS STRING = ""         ' das Blatt mit den Titeln in den Naehten
 DIM titelOffen AS BOOLEAN = FALSE   ' das Feld zum Umbenennen ist offen
 DIM titelEintrag AS Eintrag         ' wen es umbenennt, NIL = das Projekt
 
@@ -302,6 +315,7 @@ DIM plattenZeit AS INTEGER = 0
 DIM siBlickMs AS INTEGER = INT(VAL(ENV_GET$("RAUCHZEICHEN_BLICK_MS", "2000")))
 DIM gliederungPlatte AS STRING = "" ' und in projekt.rauch
 DIM konflikt AS BOOLEAN = FALSE     ' beide geaendert: erst entscheiden, dann schreiben
+DIM konfliktVon AS Eintrag          ' und welche Szene es ist
 
 ' --- Zustand der Recherche (ansicht/recherche.dh) -------------------------------
 DIM recherchen AS ARRAY OF Recherche
@@ -401,7 +415,7 @@ DIM rechtGramFehlt AS ARRAY OF STRING   ' was auf dem Blatt noch zu fragen ist
 ' --- Zustand der Korrektur (ansicht/korrektur.dh) -------------------------------
 DIM kkGanzesBuch AS BOOLEAN = einstJa("recht.ganz", TRUE)
 DIM kkSzenen AS ARRAY OF Korrekturszene
-DIM kkOffen AS Eintrag                  ' die offene Szene beim letzten Pruefen
+DIM kkAufBlatt AS ARRAY OF Eintrag         ' die Szenen auf dem Blatt beim letzten Pruefen
 DIM kkKennung AS STRING = ""            ' womit geprueft ist; "" = noch gar nicht
 DIM kkFertig AS BOOLEAN = TRUE
 DIM kkGeplant AS BOOLEAN = FALSE
@@ -439,7 +453,7 @@ DIM ausTitelSelbst AS STRING = ""
 CONST PS_WARTEN = 180               ' ms nach dem Tippen im Suchfeld
 DIM psFund AS Projektfund = NEW Projektfund()
 DIM psGesucht AS STRING = "-"       ' wonach und worin er gesucht ist
-DIM psOffen AS Eintrag              ' die offene Szene beim letzten Suchen
+DIM psAufBlatt AS ARRAY OF Eintrag     ' die Szenen auf dem Blatt beim letzten Suchen
 DIM psZeilen AS ARRAY OF INTEGER    ' je Zeile der Liste der Treffer
 DIM psBoxen AS ARRAY OF GTKWIDGET       ' ihr Inhalt, zum Rollen
 DIM psKennung AS STRING = ""        ' was die Liste gerade zeigt
@@ -499,7 +513,7 @@ SUB titelAktualisieren()
 END SUB
 
 SUB zaehlerAktualisieren()
-    DIM t AS STRING = zaehlerzeile$(letzterText)
+    DIM t AS STRING = zaehlerzeile$(IIF(amStueck(), JOIN$([s.text FOR s IN stuecke], LF), letzterText))
     IF projektOffen THEN
         szeneZaehlen()
         t = t + " · " + projektZaehler$(projektWoerter(buch), buch.ziel)
@@ -553,6 +567,17 @@ SUB tagsFaerben(ziel AS GTKWIDGET)
     GTK_TEXT_TAG_SET(ziel, "hinweis", "underline", "error")
     GTK_TEXT_TAG_SET(ziel, "hinweis", "underline-rgba", farbe$(t, "hinweis"))
     GTK_TEXT_TAG_SET(ziel, "fund", "background", farbe$(t, "fund"))
+    ' vor jeder Szene ihr Titel, wenn mehrere auf dem Blatt stehen
+    GTK_TEXT_TAG_SET(ziel, "naht", "justification", "center")
+    GTK_TEXT_TAG_SET(ziel, "naht", "foreground", farbe$(t, "leise"))
+    GTK_TEXT_TAG_SET(ziel, "naht", "scale", 0.8)
+    GTK_TEXT_TAG_SET(ziel, "naht", "letter-spacing", 1400)
+    GTK_TEXT_TAG_SET(ziel, "naht", "pixels-above-lines", 34)
+    GTK_TEXT_TAG_SET(ziel, "naht", "pixels-below-lines", 16)
+    GTK_TEXT_TAG_SET(ziel, "nahtoben", "weight", 700)
+    GTK_TEXT_TAG_SET(ziel, "nahtoben", "scale", 1.2)
+    GTK_TEXT_TAG_SET(ziel, "nahtoben", "foreground", farbe$(t, "akzent"))
+    GTK_TEXT_TAG_SET(ziel, "fest", "editable", FALSE)
     GTK_TEXT_TAG_SET(ziel, "fern", "foreground", farbe$(t, "fern"))
 END SUB
 
@@ -652,7 +677,12 @@ END SUB
 ' Holt den Text und merkt Aenderungen -- nach "changed" und vor jedem Sichern.
 SUB textHolen()
     textNeu = FALSE
-    DIM t AS STRING = GTK_GET_TEXT$(blatt)
+    DIM t AS STRING
+    IF amStueck() THEN
+        t = stueckeHolen$()
+    ELSE
+        t = GTK_GET_TEXT$(blatt)
+    END IF
     IF t = letzterText THEN RETURN
     gramNachziehen(letzterText, t)
     letzterText = t
@@ -661,6 +691,8 @@ SUB textHolen()
     zuletztGetippt = MILLIS()
     IF pfad = "" THEN
         geaendert = (t <> "")
+    ELSEIF amStueck() THEN
+        geaendert = stueckeGeaendert()
     ELSE
         geaendert = TRUE
     END IF
@@ -669,12 +701,16 @@ SUB textHolen()
     titelAktualisieren()
 END SUB
 
-SUB textSetzen(t AS STRING)
+' `mehrere`: die Szenen in `stuecke`, sonst ist es ein Text fuer sich
+SUB textSetzen(t AS STRING, mehrere AS BOOLEAN = FALSE)
     IF vergleichAn() THEN uebersichtSetzen(FALSE)     ' er galt dem vorigen
+    IF NOT mehrere THEN blattLoesen()
+    fsGeholt = []
     namensWunsch = ""
     GTK_SET_TEXT(blatt, t)           ' leert auch den Verlauf fuer Rueckgaengig
-    letzterText = GTK_GET_TEXT$(blatt)
-    tippStand = letzterText
+    letzterText = blattJetzt$()
+    blattRoh = GTK_GET_TEXT$(blatt)
+    tippStand = blattRoh
     woerterJetzt = woerter(letzterText)
     ausgabeAndererText()
     textNeu = FALSE
@@ -686,6 +722,7 @@ SUB textSetzen(t AS STRING)
     GTK_TEXT_SET_CURSOR(blatt, 0)
     auszeichnen()
     siZeigen()
+    stueckAnsicht()
 END SUB
 
 ' Markdown ausgezeichnet zeigen, die Gliederung nachfuehren
@@ -696,6 +733,7 @@ SUB auszeichnen()
     FOR EACH b IN auszeichnungen(letzterText)
         GTK_TEXT_TAG_APPLY(blatt, b.tag, b.von, b.bis)
     NEXT
+    naehteAuszeichnen()
     gliederungAktualisieren()
     kartenMarkieren()
     stilAktualisieren()
@@ -767,6 +805,11 @@ END SUB
 
 ' --- Formatieren --------------------------------------------------------------
 SUB ersetzenDurch(e AS Ersatz)
+    IF INSTR(MID$(letzterText, e.von, e.bis - e.von) + e.text, NAHT) >= 0 THEN
+        melden("Das geht nur innerhalb einer Szene")
+        GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+        RETURN
+    END IF
     GTK_TEXT_REPLACE(blatt, e.von, e.bis, e.text)
     GTK_TEXT_SELECT(blatt, e.selVon, e.selBis)
     textHolen()
@@ -855,7 +898,7 @@ SUB sucheOeffnen(mitErsetzen AS BOOLEAN)
     textHolen()
     DIM a AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
     DIM b AS INTEGER = GTK_TEXT_GET_SELECTION_END(blatt)
-    IF b > a AND b - a < 80 AND INSTR(MID$(letzterText, a, b - a), LF) < 0 THEN GTK_SET_TEXT(suchFeld, MID$(letzterText, a, b - a))
+    IF b > a AND b - a < 80 AND INSTR(MID$(letzterText, a, b - a), LF) < 0 THEN GTK_SET_TEXT(suchFeld, ohneNaht$(MID$(letzterText, a, b - a)))
     GTK_SET_PROPERTY(IIF(mitErsetzen AND GTK_GET_TEXT$(suchFeld) <> "", ersetzFeld, suchFeld), "has-focus", TRUE)
     fundeMarkieren()
 END SUB
@@ -939,11 +982,8 @@ SUB ersetzenAlle()
     IF LEN(funde) = 0 THEN RETURN
     DIM durch AS STRING = GTK_GET_TEXT$(ersetzFeld)
     DIM neu AS STRING = ersetzt$(letzterText, funde, LEN(such), durch)
-    DIM pos AS INTEGER = GTK_TEXT_GET_CURSOR(blatt)
     DIM anzahl AS INTEGER = LEN(funde)
-    GTK_TEXT_REPLACE(blatt, 0, LEN(letzterText), neu)
-    GTK_TEXT_SET_CURSOR(blatt, MIN(pos, LEN(neu)))
-    textHolen()
+    blattSchreiben(neu)
     auszeichnen()
     melden(STR$(anzahl) + IIF(anzahl = 1, " Stelle ersetzt", " Stellen ersetzt"))
 END SUB
@@ -973,9 +1013,8 @@ SUB entwurfSichern()
     END IF
 END SUB
 
-' `trotzdem` = auch ueber das, was jemand anders inzwischen hineinschrieb
-FUNCTION speichernNach(ziel AS STRING, automatisch AS BOOLEAN, trotzdem AS BOOLEAN = FALSE) AS BOOLEAN
-    textHolen()
+' Ein Text in seine Datei; FALSE = es ging nicht, und das ist gesagt
+FUNCTION dateiSchreiben(ziel AS STRING, text AS STRING, trotzdem AS BOOLEAN) AS BOOLEAN
     IF ziel = pfad AND NOT trotzdem THEN
         IF platteAnders() THEN
             konfliktSetzen(TRUE)         ' unten steht, was jetzt geht
@@ -983,14 +1022,25 @@ FUNCTION speichernNach(ziel AS STRING, automatisch AS BOOLEAN, trotzdem AS BOOLE
         END IF
     END IF
     TRY
-        sicherSchreiben(ziel, letzterText)
+        sicherSchreiben(ziel, text)
     CATCH e
         GTK_MESSAGE$(fenster, "„" + BASENAME(ziel) + "“ ließ sich nicht speichern:" + CHR$(10) + e, "error")
         RETURN FALSE
     END TRY
     IF pfad = "" THEN entwurfWeg()
     pfad = ziel
-    plattenMerken(letzterText, TRUE)
+    plattenMerken(text, TRUE)
+    RETURN TRUE
+END FUNCTION
+
+' `trotzdem` = auch ueber das, was jemand anders inzwischen hineinschrieb
+FUNCTION speichernNach(ziel AS STRING, automatisch AS BOOLEAN, trotzdem AS BOOLEAN = FALSE) AS BOOLEAN
+    textHolen()
+    IF amStueck() THEN
+        IF NOT stueckeSchreiben(trotzdem) THEN RETURN FALSE
+    ELSE
+        IF NOT dateiSchreiben(ziel, letzterText, trotzdem) THEN RETURN FALSE
+    END IF
     einstSetzen("datei.zuletzt", zuletzt$())
     IF NOT automatisch THEN letztesFesthalten()
     geaendert = FALSE
@@ -1002,6 +1052,7 @@ END FUNCTION
 
 FUNCTION speichernUnter() AS BOOLEAN
     textHolen()
+    stueckFolgen()
     DIM vorschlag AS STRING = IIF(pfad = "", IIF(namensWunsch = "", namensvorschlag$(letzterText), namensWunsch + ".md"), BASENAME(pfad))
     DIM ziel AS STRING = GTK_FILE_SAVE$(fenster, IIF(projektOffen, "Kopie der Szene speichern", "Speichern unter"), vorschlag, FILTER_TEXT)
     IF ziel = "" THEN RETURN FALSE
@@ -1012,7 +1063,7 @@ END FUNCTION
 ' Eine Szene bleibt, wo sie ist: "Speichern unter" legt eine Kopie ab
 FUNCTION kopieNach(ziel AS STRING) AS BOOLEAN
     TRY
-        sicherSchreiben(ziel, letzterText)
+        sicherSchreiben(ziel, offenText$())
     CATCH e
         GTK_MESSAGE$(fenster, "„" + BASENAME(ziel) + "“ ließ sich nicht speichern:" + CHR$(10) + e, "error")
         RETURN FALSE
@@ -1061,7 +1112,7 @@ FUNCTION dokumentVerlassen() AS BOOLEAN
     IF pfad = "" THEN
         frage = "Der Text ist noch nicht gespeichert. Jetzt speichern?"
     ELSE
-        frage = "Änderungen an „" + dokumentName$() + "“ speichern?"
+        frage = "Änderungen an „" + blattName$() + "“ speichern?"
     END IF
     SELECT CASE GTK_MESSAGE$(fenster, frage, "question")
         CASE "yes"
@@ -1158,7 +1209,9 @@ SUB imVerlauf(zurueck AS BOOLEAN)
     IF feld = blatt AND ueberAn AND NOT vergleichAn() THEN RETURN
     IF feld = blatt THEN textHolen()     ' erst zaehlen, was getippt ist
     DIM ging AS BOOLEAN
-    IF zurueck THEN
+    IF feld = blatt THEN
+        ging = blattVerlauf(zurueck)
+    ELSEIF zurueck THEN
         ging = GTK_TEXT_UNDO(feld)
     ELSE
         ging = GTK_TEXT_REDO(feld)
@@ -1166,6 +1219,7 @@ SUB imVerlauf(zurueck AS BOOLEAN)
     IF ging AND feld = blatt THEN
         geholtPruefen()
         textHolen()
+        ausDerNaht()
         rechtTippt = -1              ' zurueckgeholt, nicht getippt
         auszeichnen()
     END IF
@@ -1217,6 +1271,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
             markeGeplant = FALSE
             ' Stellen gelten fuer den Text im Blatt -- erst nachziehen
             IF textNeu THEN auszeichnen()
+            stueckFolgen()
             absatzWahlZeigen()
             kapitelZeigen()
             fokusAuszeichnen()
@@ -1336,6 +1391,8 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
                 thema = IIF(nacht, "nacht", "papier")
                 ansichtAnwenden()
             END IF
+        CASE "stueck_menue", "stueck_knopf"
+            stueckUmschalten(GTK_GET_CHECKED(IIF(tag = "stueck_menue", pStueck, kStueck)))
         CASE "navi_menue", "navi_knopf"
             DIM an AS BOOLEAN = GTK_GET_CHECKED(IIF(tag = "navi_menue", pNavi, kNavi))
             IF an <> navigator THEN
@@ -1359,6 +1416,8 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
                 probeSucheSchritt()
             ELSEIF probeAusgabe THEN
                 probeAusgabeSchritt()
+            ELSEIF probeKapitel THEN
+                probeKapitelSchritt()
             ELSEIF probeWord THEN
                 probeWordSchritt()
             ELSEIF probeStart THEN
@@ -1399,6 +1458,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
 END FUNCTION
 
 IMPORT "ansicht/projekt.dh"
+IMPORT "ansicht/kapitel.dh"
 IMPORT "ansicht/karten.dh"
 IMPORT "ansicht/szene.dh"
 IMPORT "ansicht/fassungen.dh"
@@ -1481,6 +1541,7 @@ IMPORT "probe_grammatik.dh"
 IMPORT "probe_ausgabe.dh"
 IMPORT "probe_word.dh"
 IMPORT "probe_suche.dh"
+IMPORT "probe_kapitel.dh"
 IMPORT "probe_format.dh"
 IMPORT "probe_start.dh"
 

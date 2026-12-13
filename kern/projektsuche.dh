@@ -157,13 +157,13 @@ END FUNCTION
 SUB umschreiben(p AS Projekt, liste AS ARRAY OF Umschrift, offen AS Eintrag)
     DIM i AS INTEGER
     FOR i = 0 TO LEN(liste) - 1
-        IF liste[i].eintrag <> offen THEN
+        IF liste[i].eintrag <> offen AND NOT liste[i].eintrag.aufBlatt THEN
             TRY
                 sicherSchreiben(szenenPfad$(p, liste[i].eintrag), liste[i].nachher)
             CATCH e
                 DIM k AS INTEGER
                 FOR k = 0 TO i - 1
-                    IF liste[k].eintrag <> offen THEN sicherSchreiben(szenenPfad$(p, liste[k].eintrag), liste[k].vorher)
+                    IF liste[k].eintrag <> offen AND NOT liste[k].eintrag.aufBlatt THEN sicherSchreiben(szenenPfad$(p, liste[k].eintrag), liste[k].vorher)
                 NEXT
                 THROW "„" + liste[i].eintrag.titel + "“: " + e
             END TRY
@@ -171,7 +171,7 @@ SUB umschreiben(p AS Projekt, liste AS ARRAY OF Umschrift, offen AS Eintrag)
     NEXT
     DIM u AS Umschrift
     FOR EACH u IN liste
-        IF u.eintrag <> offen THEN u.eintrag.anzahl = woerter(u.nachher)
+        IF u.eintrag <> offen AND NOT u.eintrag.aufBlatt THEN u.eintrag.anzahl = woerter(u.nachher)
     NEXT
 END SUB
 

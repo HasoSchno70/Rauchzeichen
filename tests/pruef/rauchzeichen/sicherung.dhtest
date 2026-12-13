@@ -35,6 +35,25 @@ Buch: Nebel #
 TRUE FALSE
 Nebel/projekt.rauch 5
 
+=== mehrere szenen auf dem blatt: jede wie sie dort steht
+IMPORT "rz.dh"
+DIM p AS Projekt = projektAnlegen("Nebel", "Nebel")
+DIM s AS Sicherungsplatz = sicherungsplatz("weg", "Nebel/projekt.rauch", TRUE)
+PRINT p.liste[szeneEinfuegenBei(p, "Zwei", "Datei zwei", LEN(p.liste) - 1)].datei
+projektSpeichern(p)
+PRINT sicherungAnlegen(s, "szenen/Szene 1.md", "Blatt eins", "2026-12-13 09:00:00", [["szenen/Szene 1.md", "egal"], ["szenen/Zwei.md", "Blatt zwei"]])
+PRINT sicherungAnlegen(s, "szenen/Szene 1.md", "Blatt eins", "2026-12-13 09:10:00", [["szenen/Zwei.md", "Blatt zwei!"]])
+zeigen("Buch", s)
+--- datei rz.dh
+IMPORT "{sammlung}/_sicherung.dh"
+--- erwartet
+szenen/Zwei.md
+TRUE
+TRUE
+Buch: Nebel #
+  2026-12-13 09:10:00 | 2026-12-13 09.10.00.zip | szenen/Szene 1.md=Blatt eins szenen/Zwei.md=Blatt zwei!
+  2026-12-13 09:00:00 | 2026-12-13 09.00.00.zip | szenen/Szene 1.md=Blatt eins szenen/Zwei.md=Blatt zwei
+
 === ein text und der entwurf, der noch keine datei hat
 IMPORT "rz.dh"
 DIR_CREATE("a")

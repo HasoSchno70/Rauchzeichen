@@ -1,0 +1,294 @@
+' Rauchzeichen -- die Probe fuer das Kapitel am Stueck (--probe-kapitel): ein
+' Kapitel und ein Teil auf dem Blatt, schreiben ueber die Naehte hinweg, suchen,
+' Korrektur, Fassungen, Aenderungen von aussen, Umbau der Gliederung und zurueck
+' zur einen Szene. Wie probe.dh ohne Dialoge, mit Protokoll.
+
+' Was offen ist und wo die Schreibmarke steht (ab dem Anfang der Szene), dann
+' das Blatt: | = Naht, / = neue Zeile
+SUB kaSicht(was AS STRING)
+    stueckFolgen()
+    PRINT was; ": "; IIF(blattArt = "", "Szene", blattArt); " "; LEN(stuecke); " | "; dokumentName$(); " @"; GTK_TEXT_GET_CURSOR(blatt) - offenAb(); " "; pfad = szenenPfad$(buch, offenEintrag); " | geaendert "; geaendert; " | Haken "; GTK_GET_CHECKED(pStueck); " "; GTK_GET_CHECKED(kStueck)
+    PRINT "    "; REPLACE$(REPLACE$(GTK_GET_TEXT$(blatt), LF, "/"), NAHT, "|")
+END SUB
+
+' Die Dateien und links die Wortzahlen; * = steht auf dem Blatt, > = gewaehlt
+SUB kaDateien(was AS STRING)
+    DIM i AS INTEGER
+    PRINT was; ":"
+    FOR i = 0 TO LEN(buch.liste) - 1
+        DIM e AS Eintrag = buch.liste[i]
+        IF e.art = "szene" THEN
+            PRINT IIF(i = GTK_GET_SELECTED(projektLeiste), "  > ", "    "); IIF(e.aufBlatt, "*", ""); IIF(e = offenEintrag, "[" + e.titel + "]", e.titel); " "; GTK_GET_TEXT$(zahlFelder[i]); " <"; REPLACE$(szenenPlatte$(buch, e), LF, "/"); ">"
+        ELSE
+            PRINT IIF(i = GTK_GET_SELECTED(projektLeiste), "  > ", "    "); UPPER$(e.art); " "; e.titel
+        END IF
+    NEXT
+END SUB
+
+' Die Schreibmarke in die i-te Szene auf dem Blatt; das Programm merkt es an
+' der Marke, wie beim Klicken
+SUB kaHin(i AS INTEGER, stelle AS INTEGER)
+    GTK_TEXT_SET_CURSOR(blatt, stuecke[i].ab + stelle)
+    beiSignal("marke_neu", "timeout")
+END SUB
+
+' Getippt an der Schreibmarke
+SUB kaTippen(t AS STRING)
+    GTK_TEXT_INSERT(blatt, t)
+    textHolen()
+    auszeichnen()
+END SUB
+
+' Wo sich nichts schreiben laesst: # = gesperrt
+SUB kaSperre(was AS STRING)
+    DIM t AS STRING = GTK_GET_TEXT$(blatt)
+    DIM aus AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(t) - 1
+        IF GTK_TEXT_HAS_TAG(blatt, "fest", i) THEN
+            aus = aus + "#"
+        ELSE
+            aus = aus + REPLACE$(MID$(t, i, 1), LF, "/")
+        END IF
+    NEXT
+    PRINT was; ": "; aus
+END SUB
+
+SUB probeKapitelSchritt()
+    schritt = schritt + 1
+    DIM i AS INTEGER
+    SELECT CASE schritt
+        CASE 1
+            DIM o AS STRING = datenOrdner + "/Buch"
+            MKDIR(o)
+            MKDIR(o + "/szenen")
+            WRITEALL(o + "/projekt.rauch", "Titel: Rauch" + LF + LF + "# Tal" + LF + "## Nebel" + LF + "- [Eins](szenen/Eins.md)" + LF + "- [Zwei](szenen/Zwei.md)" + LF + "- [Drei](szenen/Drei.md)" + LF + "## Berg" + LF + "- [Vier](szenen/Vier.md)" + LF + "# Meer" + LF + "- [Ende](szenen/Ende.md)" + LF + "## Leer" + LF)
+            WRITEALL(o + "/szenen/Eins.md", "Rauk geht." + LF)
+            WRITEALL(o + "/szenen/Zwei.md", "Anna sieht Rauk.")
+            WRITEALL(o + "/szenen/Drei.md", "")
+            WRITEALL(o + "/szenen/Vier.md", "Oben ist es kalt.")
+            WRITEALL(o + "/szenen/Ende.md", "Rauk schwimmt.")
+            PRINT ladenAus(o + "/projekt.rauch")
+            kaSicht("Eine Szene")
+            ' ein Klick auf das Kapitel: alle seine Szenen
+            projektKlick(1)
+            kaSicht("Kapitel")
+            kaDateien("Liste")
+            PRINT GTK_GET_TEXT$(statusRechts); " | "; GTK_GET_TEXT$(fenster)
+            kaSperre("Gesperrt")
+            PRINT "Naht "; GTK_TEXT_HAS_TAG(blatt, "naht", 0); " "; GTK_TEXT_HAS_TAG(blatt, "naht", stuecke[0].ab); " Kapitel darin "; GTK_TEXT_HAS_TAG(blatt, "nahtoben", 0)
+            ' die Schreibmarke geht weiter: die zweite Szene ist die offene
+            kaHin(1, 5)
+            kaSicht("In der zweiten")
+            kaTippen("fern ")
+            kaSicht("Getippt")
+            PRINT "Datei <"; szenenPlatte$(buch, offenEintrag); "> gilt <"; szenenText$(buch, offenEintrag); ">"
+        CASE 2
+            kaDateien("Von selbst gesichert")
+            kaHin(2, 0)
+            kaTippen("Es regnet.")
+            kaSicht("In der leeren")
+            kaSperre("Gesperrt")
+            beiSignal("rueckgaengig", "activate")
+            kaSicht("Zurueck")
+            kaSperre("Gesperrt")
+            ' vor der ersten Naht: gehoert zur ersten Szene
+            GTK_TEXT_SET_CURSOR(blatt, 0)
+            kaTippen("Ach. ")
+            kaSicht("Ganz vorn")
+            beiSignal("rueckgaengig", "activate")
+            kaSicht("Zurueck")
+            beiSignal("wiederholen", "activate")
+            kaSicht("Wieder")
+            beiSignal("rueckgaengig", "activate")
+            ' Entf in der leeren Szene nimmt das Zeilenende vor der Naht mit
+            kaHin(1, 0)
+            GTK_TEXT_REPLACE(blatt, stuecke[1].ab, stuecke[1].ab + LEN(stuecke[1].text) + 1, "")
+            textHolen()
+            auszeichnen()
+            kaSicht("Geleert")
+            kaSperre("Gesperrt")
+            beiSignal("rueckgaengig", "activate")
+            kaSicht("Zurueck")
+            ' dasselbe mit der Schreibmarke dahinter: sie bleibt bei ihrem Wort
+            GTK_TEXT_REPLACE(blatt, stuecke[1].ab, stuecke[1].ab + LEN(stuecke[1].text) + 1, "")
+            GTK_TEXT_SET_CURSOR(blatt, LEN(GTK_GET_TEXT$(blatt)))
+            kaTippen("Ja")
+            kaSicht("Dahinter")
+            beiSignal("rueckgaengig", "activate")
+            ' ueber die Naht hinweg kopiert und in der dritten eingefuegt
+            DIM kopie AS STRING = MID$(GTK_GET_TEXT$(blatt), stuecke[0].ab + 5, stuecke[1].ab + 4 - stuecke[0].ab - 5)
+            kaHin(2, 0)
+            kaTippen(kopie)
+            kaSicht("Eingefuegt")
+            beiSignal("rueckgaengig", "activate")
+            kaSicht("Zurueck")
+            ' fett ueber die Naht hinweg geht nicht
+            GTK_TEXT_SELECT(blatt, stuecke[0].ab, stuecke[1].ab + 4)
+            beiSignal("fett", "activate")
+            PRINT GTK_GET_TEXT$(statusLinks); " "; INSTR(GTK_GET_TEXT$(blatt), "*")
+            GTK_TEXT_SELECT(blatt, stuecke[1].ab, stuecke[1].ab + 4)
+            beiSignal("fett", "activate")
+            textHolen()
+            kaSicht("Fett")
+            beiSignal("rueckgaengig", "activate")
+            textHolen()
+        CASE 3
+            ' Suchen im ganzen Buch: die Treffer dieser Szenen stehen auf dem Blatt
+            beiSignal("ps_auf", "activate")
+            psSuchwort("rauk")
+            psLesen("Suche")
+            psBlatt("Gelb")
+            PRINT "    "; korrTag$("fund")
+            beiSignal("ps_weiter", "activate")
+            psBlatt("Weiter")
+            beiSignal("ps_weiter", "activate")
+            psBlatt("Weiter")
+            beiSignal("ps_weiter", "activate")
+            psBlatt("Weiter")
+            kaSicht("Wieder vorn")
+            ' die Befehle fuer die Szenen gehen auf dem Blatt weiter und dann ins naechste Kapitel
+            beiSignal("szene_vor", "activate")
+            kaSicht("Naechste")
+            beiSignal("szene_vor", "activate")
+            beiSignal("szene_vor", "activate")
+            kaSicht("Naechstes Kapitel")
+            szeneOeffnen(buch.liste[3])
+            kaSicht("Zu Zwei")
+            ' ohne automatisches Sichern bleiben die Dateien der Szenen auf dem Blatt
+            autoSichern = FALSE
+            PRINT psUmschreiben(umschriften(psFund, 4, "Rauko"))
+            kaSicht("Ersetzt")
+            kaDateien("Dateien")
+            autoSichern = TRUE
+            beiSignal("speichern", "activate")
+            kaDateien("Gesichert")
+            ' ein Schritt fuer alle Szenen auf dem Blatt
+            beiSignal("rueckgaengig", "activate")
+            kaSicht("Zurueck")
+            beiSignal("wiederholen", "activate")
+            beiSignal("ps_zu", "clicked")
+            ' in der Suchleiste nur der Text, nicht die Titel in den Naehten
+            GTK_SET_TEXT(suchFeld, "i")
+            beiSignal("suchtext", "changed")
+            beiSignal("suchen", "activate")
+            PRINT "Suchleiste: "; GTK_GET_TEXT$(fundAnzeige)
+            ' der markierte Titel einer Naht ist nichts zum Suchen und kein Name
+            beiSignal("esc", "activate")
+            GTK_TEXT_SELECT(blatt, 1, 5)
+            beiSignal("suchen", "activate")
+            beiSignal("karte_marke", "activate")
+            PRINT "Titel markiert: ["; GTK_GET_TEXT$(suchFeld); "] "; LEN(karten)
+            beiSignal("esc", "activate")
+            GTK_TEXT_SELECT(blatt, 1, 5)
+            beiSignal("ps_auf", "activate")
+            PRINT "    ["; GTK_GET_TEXT$(psFeld); "]"
+            beiSignal("ps_zu", "clicked")
+            beiSignal("suchen", "activate")
+            GTK_TEXT_SET_CURSOR(blatt, stuecke[1].ab)
+            GTK_SET_TEXT(suchFeld, "An")
+            GTK_SET_TEXT(ersetzFeld, "AN")
+            beiSignal("alle", "clicked")
+            kaSicht("Alle ersetzt")
+            beiSignal("rueckgaengig", "activate")
+            beiSignal("esc", "activate")
+        CASE 4
+            ' Fassungen: eine je Szene
+            kaHin(1, 0)
+            beiSignal("fs_fest", "clicked")
+            PRINT "Fassungen "; offenEintrag.titel; " "; LEN(fsListe)
+            kaTippen("Und ")
+            kaHin(0, 0)
+            PRINT "Fassungen "; offenEintrag.titel; " "; LEN(fsListe)
+            kaHin(1, 2)
+            PRINT "Fassungen "; offenEintrag.titel; " "; LEN(fsListe)
+            fsWaehlen(1)
+            beiSignal("fs_alles", "clicked")
+            kaSicht("Zurueckgeholt")
+        CASE 5
+            ' jemand anders schreibt in eine Szene, in der hier nichts offen ist
+            kaHin(1, 4)
+            WRITEALL(szenenPfad$(buch, buch.liste[2]), "Von draussen kam mehr.")
+        CASE 6
+            kaSicht("Nachgeladen")
+            ' und in eine, in der hier etwas steht
+            kaHin(0, 0)
+            kaTippen("Hier: ")
+            kaHin(1, 0)
+            kaTippen("Da: ")
+            WRITEALL(szenenPfad$(buch, buch.liste[2]), "Von draussen.")
+        CASE 7
+            kaSicht("Streit")
+            PRINT "    "; GTK_GET_PROPERTY_BOOL(konfliktHuelle, "reveal-child"); " "; konfliktVon.titel; " | "; GTK_GET_TEXT$(konfliktText)
+            kaDateien("Nur diese wartet")
+            beiSignal("konflikt_andere", "clicked")
+            kaSicht("Die andere")
+            PRINT "    "; GTK_GET_PROPERTY_BOOL(konfliktHuelle, "reveal-child")
+            ' die Korrektur: alle Szenen auf dem Blatt, dann das ganze Buch
+            rechtWaehlen$("system:de-DE")
+            kaHin(2, 0)
+            kaTippen("Anna ging in in das Haus.")
+            kaHin(0, 0)
+            kaTippen("Rauk sagte dass er kommt. ")
+            GTK_SET_CHECKED(kkGanzKasten, FALSE)
+            beiSignal("kk_ganz", "toggled")
+            GTK_SET_CHECKED(kKorr, TRUE)
+            beiSignal("kk_knopf", "toggled")
+        CASE 8
+            rechtMarkeFolgen()
+            korrSicht("Korrektur")
+            korrListe()
+            kaHin(0, 0)
+            beiSignal("kk_weiter", "clicked")
+            korrKarte("Erste")
+            beiSignal("kk_nimm:0", "clicked")
+            korrKarte("Nach dem Einsetzen")
+            kaSicht("Eingesetzt")
+            beiSignal("kk_nimm:0", "clicked")
+            kaSicht("Auch dort")
+            korrKarte("Danach")
+            GTK_SET_CHECKED(kkGanzKasten, TRUE)
+            beiSignal("kk_ganz", "toggled")
+            korrSicht("Ganzes Buch")
+            korrListe()
+            beiSignal("kk_zu", "clicked")
+            ' umbauen: neue Szene, umbenennen, verschieben, entfernen
+            projektKlick(2)
+            kaSicht("Nur diese Szene")
+            GTK_SET_CHECKED(pStueck, TRUE)
+            beiSignal("stueck_menue", "activate")
+            kaSicht("Wieder das Kapitel")
+            beiSignal("szene_neu", "activate")
+            titelTippen("Neu")
+            kaSicht("Neue Szene")
+            kaTippen("Neues.")
+            beiSignal("eintrag_runter", "activate")
+            kaSicht("Verschoben")
+            beiSignal("eintrag_runter", "activate")
+            beiSignal("eintrag_runter", "activate")
+            kaSicht("Ins naechste Kapitel")
+            kaDateien("Gliederung")
+            eintragEntfernen(GTK_GET_SELECTED(projektLeiste))
+            kaSicht("Entfernt")
+        CASE 9
+            ' ein ganzer Teil: die Kapitel stehen in den Naehten
+            projektKlick(0)
+            kaSicht("Teil")
+            PRINT "Kapitel darin "; GTK_TEXT_HAS_TAG(blatt, "nahtoben", 2); " "; GTK_TEXT_HAS_TAG(blatt, "nahtoben", stuecke[1].NahtAb() + 2)
+            kaHin(3, 5)
+            kaSicht("Darin")
+            projektKlick(9)
+            PRINT GTK_GET_TEXT$(statusLinks); " "; LEN(stuecke)
+            ' als Datei hinaus: die offene Szene
+            PRINT kopieNach(datenOrdner + "/kopie.md"); " <"; READALL(datenOrdner + "/kopie.md"); ">"
+            GTK_SET_CHECKED(kStueck, FALSE)
+            beiSignal("stueck_knopf", "clicked")
+            kaSicht("Zurueck zur Szene")
+            projektKlick(1)
+            kaHin(1, 3)
+            kaTippen("xx")
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(ruheMs + 4 * TAKT_MS, "probe")
+END SUB

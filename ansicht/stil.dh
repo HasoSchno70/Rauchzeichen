@@ -105,6 +105,8 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .navigator row .pteil { color: " + farbe$(t, "akzent") + "; }" + nl
     c = c + k + " .navigator row .zahl, " + k + " .navigator row:selected .zahl { color: " + farbe$(t, "leise") + "; }" + nl
     c = c + k + " .navigator row .offen { color: " + farbe$(t, "akzent") + "; }" + nl
+    c = c + k + " .navigator row .mitauf { color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + k + " .navigator row .mitauf.offen { color: " + farbe$(t, "akzent") + "; }" + nl
     c = c + k + " .naviwerkzeug { border-top: 1px solid " + farbe$(t, "linie") + "; }" + nl
     c = c + k + " .navigator .titelfeld { background-image: none; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; border-color: " + farbe$(t, "akzent") + "; box-shadow: none; }" + nl
     ' Karten rechts

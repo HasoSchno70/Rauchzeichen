@@ -63,6 +63,7 @@ SUB projektListeBauen(wahl AS INTEGER)
     GTK_LISTBOX_CLEAR(projektLeiste)
     zahlFelder = []
     standFelder = []
+    nameFelder = []
     DIM farben AS ARRAY OF INTEGER = kapitelFarben(buch, KAPITEL_FARBEN)
     DIM e AS Eintrag
     FOR EACH e IN buch.liste
@@ -82,6 +83,8 @@ SUB projektListeBauen(wahl AS INTEGER)
         GTK_SET_PROPERTY(zahl, "xalign", 1.0)
         GTK_ADD_CLASS(name, "p" + e.art)
         IF e = offenEintrag THEN GTK_ADD_CLASS(name, "offen")
+        IF e.aufBlatt THEN GTK_ADD_CLASS(name, "mitauf")
+        ARRAY_PUSH(nameFelder, name)
         GTK_ADD(zeile, name, expand: TRUE)
         GTK_ADD(zeile, stand)
         GTK_ADD(zeile, zahl)
@@ -113,13 +116,17 @@ SUB standFaerben(feld AS GTKWIDGET, stand AS STRING)
     IF stand <> "" THEN GTK_ADD_CLASS(feld, "s_" + stand)
 END SUB
 
-' Die Wortzahl der offenen Szene, waehrend getippt wird
+' Die Wortzahlen der Szenen auf dem Blatt, waehrend getippt wird
 SUB szeneZaehlen()
-    DIM n AS INTEGER = woerter(letzterText)
-    IF n = offenEintrag.anzahl THEN RETURN
-    offenEintrag.anzahl = n
-    DIM i AS INTEGER = stelleVon(offenEintrag)
-    IF i >= 0 AND i < LEN(zahlFelder) THEN GTK_SET_TEXT(zahlFelder[i], zahlText$(n))
+    DIM e AS Eintrag
+    FOR EACH e IN blattSzenen()
+        DIM n AS INTEGER = woerter(blattSzeneText$(e))
+        IF n <> e.anzahl THEN
+            e.anzahl = n
+            DIM i AS INTEGER = stelleVon(e)
+            IF i >= 0 AND i < LEN(zahlFelder) THEN GTK_SET_TEXT(zahlFelder[i], zahlText$(n))
+        END IF
+    NEXT
 END SUB
 
 FUNCTION projektUntertitel$() AS STRING
@@ -133,11 +140,12 @@ END FUNCTION
 FUNCTION szeneZeigen(e AS Eintrag) AS BOOLEAN
     DIM inhalt AS STRING = ""
     TRY
-        inhalt = szenenText$(buch, e)
+        inhalt = szenenPlatte$(buch, e)
     CATCH f
         GTK_MESSAGE$(fenster, "„" + e.titel + "“ ließ sich nicht öffnen:" + CHR$(10) + f, "error")
         RETURN FALSE
     END TRY
+    blattLoesen()
     infoSichern()                        ' noch zur vorigen Szene
     offenEintrag = e
     infoZeigen(e)
@@ -152,7 +160,11 @@ FUNCTION szeneZeigen(e AS Eintrag) AS BOOLEAN
     RETURN TRUE
 END FUNCTION
 
+' Steht ein Kapitel auf dem Blatt, bleibt es dabei: die Schreibmarke geht zur
+' Szene, oder ihr Kapitel kommt aufs Blatt
 FUNCTION szeneOeffnen(e AS Eintrag) AS BOOLEAN
+    stueckFolgen()
+    IF e <> offenEintrag AND stueckVon(e) >= 0 THEN stueckAnspringen(stueckVon(e))
     IF e = offenEintrag THEN
         arbeitsfeldFokus()
         RETURN TRUE
@@ -161,8 +173,12 @@ FUNCTION szeneOeffnen(e AS Eintrag) AS BOOLEAN
         GTK_SET_SELECTED(projektLeiste, stelleVon(offenEintrag))
         RETURN FALSE
     END IF
-    ' verworfene Aenderungen zaehlen nicht mit
-    IF geaendert THEN offenEintrag.anzahl = woerter(szenenText$(buch, offenEintrag))
+    verworfenesZaehlen()
+    IF amStueck() THEN
+        IF NOT stueckeZeigen(e, blattArt) THEN RETURN FALSE
+        arbeitsfeldFokus()
+        RETURN TRUE
+    END IF
     RETURN szeneZeigen(e)
 END FUNCTION
 
@@ -236,6 +252,7 @@ SUB projektSchliessen()
     karten = []
     genannt = []
     projektOffen = FALSE
+    blattLoesen()
     woerterHolen()
     offenEintrag = NIL
     fsOffen = NIL
@@ -253,7 +270,7 @@ FUNCTION projektNeu(ordner AS STRING, ausText AS BOOLEAN) AS BOOLEAN
     siSichern()                          ' was bisher offen war
     TRY
         IF ausText THEN
-            p = projektAusManuskript(ordner, letzterText)
+            p = projektAusManuskript(ordner, blattAlsText$())
         ELSE
             p = projektAnlegen(ordner, BASENAME(ordner))
         END IF
@@ -303,7 +320,7 @@ SUB eintragNeu(art AS STRING, bei AS INTEGER = -1)
     IF art = "szene" THEN
         ' erst die alte Szene versorgen: bleibt sie, entsteht auch keine neue
         IF NOT dokumentVerlassen() THEN RETURN
-        IF geaendert THEN offenEintrag.anzahl = woerter(szenenText$(buch, offenEintrag))
+        verworfenesZaehlen()
         TRY
             i = szeneEinfuegenBei(buch, "Neue Szene", "", bei)
         CATCH e
@@ -311,11 +328,17 @@ SUB eintragNeu(art AS STRING, bei AS INTEGER = -1)
             RETURN
         END TRY
         projektSichern()
-        szeneZeigen(buch.liste[i])
+        IF amStueck() THEN
+            stueckeZeigen(buch.liste[i], blattArt)
+        ELSE
+            szeneZeigen(buch.liste[i])
+        END IF
     ELSE
+        IF NOT stueckeVersorgt() THEN RETURN
         i = ueberschriftEinfuegen(buch, art, IIF(art = "teil", "Neuer Teil", "Neues Kapitel"), bei)
         projektSichern()
         projektListeBauen(i)
+        blattNeu(i)
         kapitelZeigen()
     END IF
     titelFeldAuf(buch.liste[i])
@@ -323,6 +346,7 @@ END SUB
 
 SUB eintragVerschieben(hoch AS BOOLEAN)
     IF NOT projektOffen THEN RETURN
+    IF NOT stueckeVersorgt() THEN RETURN
     DIM alt AS INTEGER = gewaehlt()
     DIM neu AS INTEGER = verschieben(buch, alt, hoch)
     IF neu <> alt THEN umgezogen(neu)
@@ -332,12 +356,15 @@ END SUB
 SUB umgezogen(neu AS INTEGER)
     projektSichern()
     projektListeBauen(neu)
+    IF stueckeVersorgt() THEN blattNeu(neu)
     kapitelZeigen()
 END SUB
 
 SUB eintragEntfernen(i AS INTEGER)
     DIM e AS Eintrag = buch.liste[i]
+    stueckFolgen()
     DIM weiter AS Eintrag = offenEintrag
+    IF NOT stueckeVersorgt() THEN RETURN
     IF e = offenEintrag THEN
         ' in den Papierkorb kommt der Text, wie er auf dem Blatt steht
         textHolen()
@@ -347,6 +374,8 @@ SUB eintragEntfernen(i AS INTEGER)
         DIM n AS INTEGER = nachbarSzene(buch, i, TRUE)
         IF n < 0 THEN n = nachbarSzene(buch, i, FALSE)
         infoHolen()
+        ' mit der letzten eines Kapitels geht es zur vorigen, nicht ins naechste
+        IF LEN(stuecke) > 1 AND stueckNr = LEN(stuecke) - 1 THEN n = stelleVon(stuecke[stueckNr - 1].eintrag)
         IF n >= 0 THEN weiter = buch.liste[n]
     END IF
     TRY
@@ -360,7 +389,10 @@ SUB eintragEntfernen(i AS INTEGER)
     END TRY
     titelFeldZu()
     projektSichern()
-    IF weiter = offenEintrag THEN
+    IF amStueck() THEN
+        stueckeZeigen(weiter, blattArt, IIF(weiter = offenEintrag, GTK_TEXT_GET_CURSOR(blatt) - offenAb(), 0))
+        arbeitsfeldFokus()
+    ELSEIF weiter = offenEintrag THEN
         projektListeBauen(MIN(i, LEN(buch.liste) - 1))
         kapitelZeigen()
         zaehlerAktualisieren()
@@ -415,6 +447,7 @@ SUB titelUebernehmen()
         buch.titel = titelSauber$(neu, buch.titel)
         naviZeigen()
     ELSE
+        IF NOT stueckeVersorgt() THEN RETURN
         DIM bisher AS STRING = titelEintrag.datei
         TRY
             umbenennen(buch, titelEintrag, neu)
@@ -433,6 +466,8 @@ SUB titelUebernehmen()
         projektListeBauen(stelleVon(titelEintrag))
     END IF
     projektSichern()
+    ' der Titel steht auch in seiner Naht
+    IF titelEintrag <> NIL THEN blattNeu(stelleVon(titelEintrag))
     titelAktualisieren()
     kapitelZeigen()
     titelFeldZu()
@@ -466,9 +501,12 @@ FUNCTION projektBefehl(tag AS STRING) AS BOOLEAN
             IF projektOffen AND i >= 0 THEN
                 IF buch.liste[i].art = "szene" THEN
                     ' wer links klickt, will den Text sehen
-                    IF szeneOeffnen(buch.liste[i]) THEN uebersichtSetzen(FALSE)
-                ELSE
-                    ueberWahlZeigen()
+                    IF szeneAllein(buch.liste[i]) THEN uebersichtSetzen(FALSE)
+                ELSEIF ueberAn AND NOT vergleichAn() THEN
+                    ueberWahlZeigen()    ' dort steht schon das ganze Buch
+                ELSEIF umfangOeffnen(i) THEN
+                    uebersichtSetzen(FALSE)
+                    arbeitsfeldFokus()
                 END IF
             END IF
         CASE "szene_neu"

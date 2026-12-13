@@ -28,34 +28,48 @@ SUB kkAktualisieren()
         ARRAY_PUSH(teile, JOIN$(kartenNamen(k), " "))
     NEXT
     IF projektOffen THEN ARRAY_PUSH(teile, buch.ordner + LF + JOIN$([e.datei FOR e IN buch.liste], LF))
+    IF amStueck() AND NOT kkGanz() THEN ARRAY_PUSH(teile, "Blatt" + LF + JOIN$([e.datei FOR e IN blattSzenen()], LF))
     DIM kennung AS STRING = JOIN$(teile, LF)
     IF kennung <> kkKennung OR LEN(kkSzenen) = 0 THEN
         kkKennung = kennung
-        kkOffen = offenEintrag
+        kkAufBlatt = blattSzenen()
         IF kkGanz() THEN
             kkSzenen = korrekturSzenen(buch)
         ELSE
-            kkSzenen = [NEW Korrekturszene(offenEintrag)]
+            kkSzenen = [NEW Korrekturszene(e) FOR e IN blattSzenen()]
         END IF
     END IF
     DIM s AS Korrekturszene
-    IF NOT kkGanz() THEN kkSzenen[0].eintrag = offenEintrag
+    IF NOT kkGanz() AND NOT amStueck() THEN kkSzenen[0].eintrag = offenEintrag
     FOR EACH s IN kkSzenen
-        IF s.eintrag = offenEintrag THEN
-            s.text = letzterText
+        IF s.eintrag = offenEintrag OR stueckVon(s.eintrag) >= 0 THEN
+            s.text = blattSzeneText$(s.eintrag)
             s.gelesen = TRUE
             s.fertig = rechtFertig
             s.fehlt = []            ' danach fragt schon das Blatt
-            ' woran gerade getippt wird, ist noch keine Stelle
-            s.funde = [f FOR f IN rechtFunde WHERE NOT rechtIstHalb(f)]
-        ELSEIF s.eintrag = kkOffen THEN
-            s.gelesen = FALSE            ' die vorige: jetzt gilt ihre Datei
+            s.funde = kkVomBlatt(blattSzeneAb(s.eintrag), LEN(s.text))
+        ELSEIF ARRAY_INDEXOF(kkAufBlatt, s.eintrag) >= 0 THEN
+            s.gelesen = FALSE            ' eben noch auf dem Blatt: jetzt gilt ihre Datei
             s.fertig = FALSE
         END IF
     NEXT
-    kkOffen = offenEintrag
+    kkAufBlatt = blattSzenen()
     kkWeiterPruefen()
 END SUB
+
+' Was auf dem Blatt in diesem Stueck angestrichen ist, gezaehlt ab seinem Anfang.
+' Woran gerade getippt wird, ist noch keine Stelle.
+FUNCTION kkVomBlatt(ab AS INTEGER, laenge AS INTEGER) AS ARRAY OF Schreibfehler
+    RETURN [fehlerVersetzt(f, -ab) FOR f IN rechtFunde WHERE f.von >= ab AND f.bis <= ab + laenge AND NOT rechtIstHalb(f)]
+END FUNCTION
+
+' Dieselbe Stelle, gezaehlt von woanders
+FUNCTION fehlerVersetzt(f AS Schreibfehler, um AS INTEGER) AS Schreibfehler
+    IF um = 0 THEN RETURN f
+    DIM g AS Schreibfehler = NEW Schreibfehler(f.von + um, f.bis + um, f.wort, f.art, f.grund)
+    g.neu = f.neu
+    RETURN g
+END FUNCTION
 
 SUB kkWeiterPruefen()
     IF NOT kkSichtbar() THEN RETURN
@@ -94,7 +108,7 @@ SUB kkListeZeigen()
     DIM j AS INTEGER
     FOR i = 0 TO LEN(kkSzenen) - 1
         IF LEN(kkSzenen[i].funde) > 0 AND zahl < KK_ZEILEN THEN
-            IF kkGanz() THEN
+            IF kkGanz() OR LEN(kkSzenen) > 1 THEN
                 ARRAY_PUSH(texte, "s" + CHR$(9) + kkSzenen[i].eintrag.titel + CHR$(9) + tausender$(LEN(kkSzenen[i].funde)))
                 ARRAY_PUSH(szenen, i)
                 ARRAY_PUSH(stellen, 0)
@@ -165,8 +179,8 @@ END FUNCTION
 
 ' Die Stelle, in der die Auswahl oder die Schreibmarke steht; -1 = keine
 FUNCTION kkStelleJetzt(s AS INTEGER) AS INTEGER
-    DIM a AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
-    DIM e AS INTEGER = GTK_TEXT_GET_SELECTION_END(blatt)
+    DIM a AS INTEGER = auswahlVon()
+    DIM e AS INTEGER = auswahlBis()
     DIM i AS INTEGER
     FOR i = 0 TO LEN(kkSzenen[s].funde) - 1
         IF a >= kkSzenen[s].funde[i].von AND e <= kkSzenen[s].funde[i].bis THEN RETURN i
@@ -177,13 +191,14 @@ END FUNCTION
 ' Was unten steht: die Stelle an der Marke, ihr Grund, die Vorschlaege
 SUB kkStandZeigen()
     IF NOT kkSichtbar() OR LEN(kkSzenen) = 0 THEN RETURN
+    stueckFolgen()
     DIM s AS INTEGER = kkSzeneJetzt()
     DIM n AS INTEGER = kkStelleJetzt(s)
     DIM i AS INTEGER
     DIM zeile AS INTEGER = -1
     kkFund = NIL
     IF n >= 0 THEN
-        kkFund = kkSzenen[s].funde[n]
+        kkFund = fehlerVersetzt(kkSzenen[s].funde[n], offenAb())     ' wo sie auf dem Blatt steht
         FOR i = 0 TO LEN(kkZeileSzene) - 1
             IF kkZeileSzene[i] = s AND kkZeileFund[i] = n THEN zeile = i    ' die Zeile, nicht die Ueberschrift davor
         NEXT
@@ -239,8 +254,8 @@ FUNCTION kkSpringen(s AS INTEGER, n AS INTEGER) AS BOOLEAN
     IF ziel <> offenEintrag THEN
         IF NOT szeneOeffnen(ziel) THEN RETURN FALSE
     END IF
-    GTK_TEXT_SELECT(blatt, f.von, f.bis)
-    GTK_TEXT_SCROLL_TO(blatt, f.von, 0.35)
+    GTK_TEXT_SELECT(blatt, blattSzeneAb(ziel) + f.von, blattSzeneAb(ziel) + f.bis)
+    GTK_TEXT_SCROLL_TO(blatt, blattSzeneAb(ziel) + f.von, 0.35)
     kkStandZeigen()
     RETURN TRUE
 END FUNCTION
@@ -249,8 +264,9 @@ SUB kkNaechste()
     textHolen()
     rechtTippt = -1
     auszeichnen()
+    DIM bis AS INTEGER = auswahlBis()
     DIM s, n AS INTEGER
-    (s, n) = korrekturNach(kkSzenen, kkSzeneJetzt(), GTK_TEXT_GET_SELECTION_END(blatt))
+    (s, n) = korrekturNach(kkSzenen, kkSzeneJetzt(), bis)
     IF s < 0 THEN
         GTK_TEXT_SET_CURSOR(blatt, GTK_TEXT_GET_SELECTION_END(blatt))
         kkStandZeigen()

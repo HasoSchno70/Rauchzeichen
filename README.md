@@ -26,7 +26,27 @@ ihren Farben, ebenso der Stand jeder Szene.
 hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text.
 
-## Stand: Stufe 18 – Word-Dateien
+## Stand: Stufe 19 – das ganze Kapitel am Stück
+
+![Ein Kapitel mit zwei Szenen auf einem Blatt](screenshot-kapitel.png)
+
+**Ein Klick links auf ein Kapitel** legt alle seine Szenen hintereinander auf
+das Blatt, ein Klick auf einen Teil alle Kapitel darin. So liest man über die
+Szenen hinweg und ändert gleich, was auffällt. Ein Klick auf eine Szene zeigt
+wieder nur sie; `Umschalt+F9` oder der Knopf neben dem **+** schaltet zwischen
+der Szene und ihrem Kapitel um.
+
+- **Jede Änderung landet in ihrer Szene**, also in ihrer eigenen Datei.
+  Über jeder Szene steht ihr Titel; er gehört nicht zum Text
+  und lässt sich nicht überschreiben.
+- **Offen ist die Szene, in der die Schreibmarke steht:** ihr gelten der Titel
+  oben, die Angaben rechts, die Fassungen und der Stand.
+- **Suche, Korrektur und Stil** sehen alles, was auf dem Blatt steht,
+  Rückgängig auch. Fett, Absatzformat und Notizen gehen innerhalb einer Szene.
+- **Umbauen** geht weiter: neue, verschobene, umbenannte und entfernte Szenen
+  stehen gleich richtig auf dem Blatt.
+
+Aus Stufe 18 – Word-Dateien:
 
 ![Ein Buch als Word-Datei ausgeben](screenshot-word.png)
 
@@ -439,7 +459,7 @@ Aus Stufe 3 – ganze Bücher:
 
 **Projekte** (*Menü → Projekt*). Ein Buch ist ein Ordner, jede Szene eine
 eigene Datei. Links stehen Teile, Kapitel und Szenen mit ihren Wortzahlen;
-ein Klick öffnet eine Szene, die vorige ist dann schon gesichert. Ein
+ein Klick öffnet eine Szene (oder ein ganzes Kapitel), die vorige ist dann schon gesichert. Ein
 Projekt geht beim nächsten Start mit derselben Szene wieder auf.
 
 - **Anlegen:** leer (`Strg+Umschalt+P`) oder aus dem Text auf dem Blatt –
@@ -582,6 +602,7 @@ dhrt test tests/pruef
 `kern.dhtest` prüft Zählen, Namen, sicheres Schreiben und Einstellungen,
 `markdown.dhtest` Auszeichnung, Gliederung, Formatieren und Suche,
 `projekt.dhtest` Anlegen, Umbauen und Zusammensetzen der Projekte,
+`kapitel.dhtest` das Zusammenfügen der Szenen auf einem Blatt und das Zerlegen,
 `karten.dhtest` die Karten und ihre Namen im Text, `szene.dhtest` die Angaben
 je Szene und das Schreibziel, `stil.dhtest` die Stilprüfung,
 `uebersicht.dhtest` Zeilen, Summen und Filter der Tabelle,
@@ -602,7 +623,7 @@ Maße und Ränder der Seiten, `installer.dhtest` was der Installer von GTK
 mitnimmt, `farben.dhtest` ob jede Schrift auf ihrem Grund zu lesen ist (bei
 Tag und bei Nacht), die Farben der Kapitel und die Größe des Fensters,
 `recherche.dhtest` die Einträge der Recherche, ihre Verknüpfungen und was
-sich öffnen lässt – alle vierundzwanzig ohne Oberfläche. `grammatik.dhtest`
+sich öffnen lässt – alle fünfundzwanzig ohne Oberfläche. `grammatik.dhtest`
 prüft, was vom Modul `grammar` auf das Blatt kommt, was LanguageTool gefragt
 wird und was von seiner Antwort gilt; es braucht kein LanguageTool, ein kleiner Ersatz (`_sprachdienst.dh`) antwortet an
 seiner Stelle. `programm.dhtest` prüft das ganze Programm mit GTK:
@@ -610,7 +631,7 @@ seiner Stelle. `programm.dhtest` prüft das ganze Programm mit GTK:
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
 dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
-`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-Dateien, `--probe-suche` mit der Suche im
+`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-Dateien, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-suche` mit der Suche im
 ganzen Projekt, `--probe-bereiche` mit der Leiste links, `--probe-recherche` mit der
 Recherche (geöffnet wird dabei nichts); `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
@@ -661,7 +682,8 @@ das Ziehen und Ablegen (`GTK_DRAG_SOURCE`, `GTK_DROP_TARGET`) und
 17. ~~Korrektur über das ganze Buch, Berichtigen beim Tippen~~
 18. ~~Grammatik, auf Wunsch auch mit LanguageTool~~
 19. ~~Sicherungen; Änderungen von außen~~
-20. ~~Word-Dateien öffnen und speichern~~ (dieser Stand)
+20. ~~Word-Dateien öffnen und speichern~~
+21. ~~Das ganze Kapitel am Stück~~ (dieser Stand)
 
 ## Lizenz
 

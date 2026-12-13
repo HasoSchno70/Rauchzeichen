@@ -73,8 +73,9 @@ END FUNCTION
 
 ' Sichert den Stand. `datei` ist die offene (wie sie im ZIP heisst): von ihr gilt
 ' `text`, der auf dem Blatt steht, von allen anderen die Platte. "" = auch von
-' ihr die Platte. FALSE = es hat sich nichts geaendert.
-FUNCTION sicherungAnlegen(s AS Sicherungsplatz, datei AS STRING, text AS STRING, wann AS STRING) AS BOOLEAN
+' ihr die Platte. `mehr`: [Name, Text] weiterer Szenen auf dem Blatt.
+' FALSE = es hat sich nichts geaendert.
+FUNCTION sicherungAnlegen(s AS Sicherungsplatz, datei AS STRING, text AS STRING, wann AS STRING, mehr AS ARRAY OF ARRAY OF STRING = []) AS BOOLEAN
     DIM wo AS STRING = PATH_DIR(s.quelle)
     DIM namen AS ARRAY OF STRING = []
     IF s.buch THEN
@@ -89,8 +90,11 @@ FUNCTION sicherungAnlegen(s AS Sicherungsplatz, datei AS STRING, text AS STRING,
     DIM inhalte AS ARRAY OF BUFFER
     DIM n AS STRING
     FOR EACH n IN namen
+        DIM vomBlatt AS ARRAY OF STRING = [m[1] FOR m IN mehr WHERE m[0] = n]
         IF n = datei THEN
             ARRAY_PUSH(inhalte, BUFFER_FROM_STRING(text))
+        ELSEIF LEN(vomBlatt) > 0 THEN
+            ARRAY_PUSH(inhalte, BUFFER_FROM_STRING(vomBlatt[0]))
         ELSE
             ARRAY_PUSH(inhalte, FILE_READ_BYTES(wo + "/" + n))
         END IF

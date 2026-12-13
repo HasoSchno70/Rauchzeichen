@@ -356,8 +356,8 @@ Zweite Szene: Am Morgen war alles still | Der Drache · Ankunft | TRUE
 Erste Szene: Kalt. Der Nebel lag schwer über dem Tal.
 Blatt: Am Morgen war alles still. / 
 Rueckgaengig: FALSE
-Kapitel gewaehlt: Am Morgen war alles still | Der Drache · Ankunft | TRUE
-  K:Ankunft S:Der Nebel lag schwer über dem Tal=8 S:[Am Morgen war alles still]=5 >K:Abschied S:Noch ein Blick zurück=4
+Kapitel gewaehlt: Noch ein Blick zurück | Der Drache · Abschied | TRUE
+  K:Ankunft S:Der Nebel lag schwer über dem Tal=8 S:Am Morgen war alles still=5 >K:Abschied S:[Noch ein Blick zurück]=4
 Naechste Szene: Noch ein Blick zurück | Der Drache · Abschied | TRUE
   K:Ankunft S:Der Nebel lag schwer über dem Tal=8 S:Am Morgen war alles still=5 K:Abschied >S:[Noch ein Blick zurück]=4
 Am Ende: Noch ein Blick zurück | Der Drache · Abschied | TRUE
@@ -376,8 +376,8 @@ Kapitel nach oben: Die Brücke | Der Drache · Abschied | TRUE
   >K:Abschied S:[Die Brücke]=3 S:Noch ein Blick zurück=4 K:Ankunft S:Der Nebel lag schwer über dem Tal=8 S:Am Morgen war alles still=5
 Nach Esc: FALSE Abschied
 Nach einem Klick: FALSE 3
-Teil und Titel: Die Brücke | Der Drache im Nebel · Abschied | TRUE
-  K:Abschied S:[Die Brücke]=3 S:Noch ein Blick zurück=4 K:Ankunft S:Der Nebel lag schwer über dem Tal=8 S:Am Morgen war alles still=5 >T:Nachspiel
+Teil und Titel: Der Nebel lag schwer über dem Tal | Der Drache im Nebel · Ankunft | TRUE
+  K:Abschied S:Die Brücke=3 S:Noch ein Blick zurück=4 K:Ankunft S:[Der Nebel lag schwer über dem Tal]=8 S:Am Morgen war alles still=5 >T:Nachspiel
 Navigator: DER DRACHE IM NEBEL
 Titel: Der Drache im Nebel
 
@@ -1912,4 +1912,241 @@ TRUE Salz / Elanda Asche Aus Word übernommen: 3 Szenen
 kapitel Eins, szene a, kapitel Zwei, szene b, szene c | a<!-- gut? -->/ []
 Titel: Salz / Autor: Elanda Asche /  / #
 TRUE kapitel.docx: [Salz] [Elanda Asche] ## Zwei//b//* * *//c/ header.xml
+Ende.
+
+=== ein ganzes kapitel auf dem blatt: schreiben, suchen, korrektur, umbauen
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- verzeichnis buecher
+--- datei buecher/de_DE.dic
+31
+Rauk
+Rauko
+geht
+Anna
+sieht
+fern
+Es
+regnet
+Oben
+ist
+es
+kalt
+schwimmt
+Von
+draussen
+kam
+mehr
+Hier
+Da
+ging
+in
+das
+Haus
+sagte
+dass
+er
+kommt
+Und
+Ach
+Neues
+xx
+--- datei buecher/de_DE.aff
+SET UTF-8
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+DHRT_DICTIONARIES={fall}/buecher
+--- argumente
+--probe-kapitel
+--- erwartet
+TRUE
+Eine Szene: Szene 0 | Eins @0 TRUE | geaendert FALSE | Haken FALSE FALSE
+    Rauk geht./
+Kapitel: kapitel 3 | Eins @0 TRUE | geaendert FALSE | Haken TRUE TRUE
+    |Eins|/Rauk geht.//|Zwei|/Anna sieht Rauk./|Drei|/
+Liste:
+    TEIL Tal
+  > KAPITEL Nebel
+    *[Eins] 2 <Rauk geht./>
+    *Zwei 3 <Anna sieht Rauk.>
+    *Drei – <>
+    KAPITEL Berg
+    Vier 4 <Oben ist es kalt.>
+    TEIL Meer
+    Ende 2 <Rauk schwimmt.>
+    KAPITEL Leer
+5 Wörter · 26 Zeichen · ca. 1 Min. Lesezeit · Projekt 11 Wörter | Eins
+Gesperrt: #######Rauk geht./########Anna sieht Rauk.########
+Naht TRUE FALSE Kapitel darin FALSE
+In der zweiten: kapitel 3 | Zwei @5 TRUE | geaendert FALSE | Haken TRUE TRUE
+    |Eins|/Rauk geht.//|Zwei|/Anna sieht Rauk./|Drei|/
+Getippt: kapitel 3 | Zwei @10 TRUE | geaendert TRUE | Haken TRUE TRUE
+    |Eins|/Rauk geht.//|Zwei|/Anna fern sieht Rauk./|Drei|/
+Datei <Anna sieht Rauk.> gilt <Anna fern sieht Rauk.>
+Von selbst gesichert:
+    TEIL Tal
+    KAPITEL Nebel
+    *Eins 2 <Rauk geht./>
+  > *[Zwei] 4 <Anna fern sieht Rauk.>
+    *Drei – <>
+    KAPITEL Berg
+    Vier 4 <Oben ist es kalt.>
+    TEIL Meer
+    Ende 2 <Rauk schwimmt.>
+    KAPITEL Leer
+In der leeren: kapitel 3 | Drei @10 TRUE | geaendert TRUE | Haken TRUE TRUE
+    |Eins|/Rauk geht.//|Zwei|/Anna fern sieht Rauk./|Drei|/Es regnet.
+Gesperrt: #######Rauk geht./########Anna fern sieht Rauk.########Es regnet.
+Zurueck: kapitel 3 | Drei @0 TRUE | geaendert FALSE | Haken TRUE TRUE
+    |Eins|/Rauk geht.//|Zwei|/Anna fern sieht Rauk./|Drei|/
+Gesperrt: #######Rauk geht./########Anna fern sieht Rauk.########
+Ganz vorn: kapitel 3 | Eins @5 TRUE | geaendert TRUE | Haken TRUE TRUE
+    |Eins|/Ach. Rauk geht.//|Zwei|/Anna fern sieht Rauk./|Drei|/
+Zurueck: kapitel 3 | Eins @0 TRUE | geaendert FALSE | Haken TRUE TRUE
+    |Eins|/Rauk geht.//|Zwei|/Anna fern sieht Rauk./|Drei|/
+Wieder: kapitel 3 | Eins @5 TRUE | geaendert TRUE | Haken TRUE TRUE
+    |Eins|/Ach. Rauk geht.//|Zwei|/Anna fern sieht Rauk./|Drei|/
+Geleert: kapitel 3 | Zwei @0 TRUE | geaendert TRUE | Haken TRUE TRUE
+    |Eins|/Rauk geht.//|Zwei|//|Drei|/
+Gesperrt: #######Rauk geht./########/#######
+Zurueck: kapitel 3 | Drei @0 TRUE | geaendert FALSE | Haken TRUE TRUE
+    |Eins|/Rauk geht.//|Zwei|/Anna fern sieht Rauk./|Drei|/
+Dahinter: kapitel 3 | Drei @2 TRUE | geaendert TRUE | Haken TRUE TRUE
+    |Eins|/Rauk geht.//|Zwei|//|Drei|/Ja
+Eingefuegt: kapitel 3 | Drei @11 TRUE | geaendert TRUE | Haken TRUE TRUE
+    |Eins|/Rauk geht.//|Zwei|/Anna fern sieht Rauk./|Drei|/geht.//Anna
+Zurueck: kapitel 3 | Drei @0 TRUE | geaendert FALSE | Haken TRUE TRUE
+    |Eins|/Rauk geht.//|Zwei|/Anna fern sieht Rauk./|Drei|/
+Das geht nur innerhalb einer Szene -1
+Fett: kapitel 3 | Zwei @6 TRUE | geaendert TRUE | Haken TRUE TRUE
+    |Eins|/Rauk geht.//|Zwei|/**Anna** fern sieht Rauk./|Drei|/
+Suche: TRUE | 3 Treffer in 3 Szenen | TRUE TRUE FALSE
+    s Eins 1
+    t <b>Rauk</b> geht.
+    s Zwei 1
+    t Anna fern sieht <b>Rauk</b>.
+    s Ende 1
+    t <b>Rauk</b> schwimmt.
+Gelb: Zwei 30 [] gelb 8
+    Rauk|Rauk|
+Weiter: Zwei 42 [Rauk] gelb 8
+Weiter: Ende 7 [Rauk] gelb 4
+Weiter: Eins 7 [Rauk] gelb 8
+Wieder vorn: kapitel 3 | Eins @4 TRUE | geaendert FALSE | Haken TRUE TRUE
+    |Eins|/Rauk geht.//|Zwei|/Anna fern sieht Rauk./|Drei|/
+Naechste: kapitel 3 | Zwei @0 TRUE | geaendert FALSE | Haken TRUE TRUE
+    |Eins|/Rauk geht.//|Zwei|/Anna fern sieht Rauk./|Drei|/
+Naechstes Kapitel: kapitel 1 | Vier @0 TRUE | geaendert FALSE | Haken TRUE TRUE
+    |Vier|/Oben ist es kalt.
+Zu Zwei: kapitel 3 | Zwei @0 TRUE | geaendert FALSE | Haken TRUE TRUE
+    |Eins|/Rauk geht.//|Zwei|/Anna fern sieht Rauk./|Drei|/
+TRUE
+Ersetzt: kapitel 3 | Zwei @0 TRUE | geaendert TRUE | Haken TRUE TRUE
+    |Eins|/Rauko geht.//|Zwei|/Anna fern sieht Rauko./|Drei|/
+Dateien:
+    TEIL Tal
+    KAPITEL Nebel
+    *Eins 2 <Rauk geht./>
+  > *[Zwei] 4 <Anna fern sieht Rauk.>
+    *Drei – <>
+    KAPITEL Berg
+    Vier 4 <Oben ist es kalt.>
+    TEIL Meer
+    Ende 2 <Rauko schwimmt.>
+    KAPITEL Leer
+Gesichert:
+    TEIL Tal
+    KAPITEL Nebel
+    *Eins 2 <Rauko geht./>
+  > *[Zwei] 4 <Anna fern sieht Rauko.>
+    *Drei – <>
+    KAPITEL Berg
+    Vier 4 <Oben ist es kalt.>
+    TEIL Meer
+    Ende 2 <Rauko schwimmt.>
+    KAPITEL Leer
+Zurueck: kapitel 3 | Zwei @20 TRUE | geaendert TRUE | Haken TRUE TRUE
+    |Eins|/Rauk geht.//|Zwei|/Anna fern sieht Rauk./|Drei|/
+Suchleiste: 1 von 1
+Titel markiert: [] 0
+    []
+Alle ersetzt: kapitel 3 | Zwei @0 TRUE | geaendert TRUE | Haken TRUE TRUE
+    |Eins|/Rauko geht.//|Zwei|/ANna fern sieht Rauko./|Drei|/
+Fassungen Zwei 1
+Fassungen Eins 0
+Fassungen Zwei 1
+Zurueckgeholt: kapitel 3 | Zwei @0 TRUE | geaendert FALSE | Haken TRUE TRUE
+    |Eins|/Rauko geht.//|Zwei|/Anna fern sieht Rauko./|Drei|/
+Nachgeladen: kapitel 3 | Zwei @4 TRUE | geaendert FALSE | Haken TRUE TRUE
+    |Eins|/Von draussen kam mehr./|Zwei|/Anna fern sieht Rauko./|Drei|/
+Streit: kapitel 3 | Zwei @4 TRUE | geaendert TRUE | Haken TRUE TRUE
+    |Eins|/Hier: Von draussen kam mehr./|Zwei|/Da: Anna fern sieht Rauko./|Drei|/
+    TRUE Eins | „Eins“ wurde außerhalb von Rauchzeichen geändert, und auf dem Blatt steht etwas anderes.
+Nur diese wartet:
+    TEIL Tal
+    KAPITEL Nebel
+    *Eins 5 <Von draussen.>
+  > *[Zwei] 5 <Da: Anna fern sieht Rauko.>
+    *Drei – <>
+    KAPITEL Berg
+    Vier 4 <Oben ist es kalt.>
+    TEIL Meer
+    Ende 2 <Rauko schwimmt.>
+    KAPITEL Leer
+Die andere: kapitel 3 | Eins @0 TRUE | geaendert FALSE | Haken TRUE TRUE
+    |Eins|/Von draussen./|Zwei|/Da: Anna fern sieht Rauko./|Drei|/
+    FALSE
+Korrektur: Feld TRUE TRUE TRUE | 2 Stellen in 2 Szenen | 0,1,1 | ganz TRUE
+  rot <> blau <sagte dass|in in|>
+    s ; Eins ; 1
+    f ; Rauk -sagte dass- +sagte, dass+ er kommt. Von draussen. ; zeichen
+    s ; Drei ; 1
+    f ; Anna ging -in in- +in+ das Haus. ; regel
+Erste: „sagte dass“ Zeile 1 [sagte, dass] Woerterbuch FALSE | Vor dem Nebensatz steht ein Komma.
+  auf dem Blatt <sagte dass> Eins
+Nach dem Einsetzen: „in in“ Zeile 1 [in] Woerterbuch FALSE | Das Wort steht zweimal da.
+  auf dem Blatt <in in> Drei
+Eingesetzt: kapitel 3 | Drei @15 TRUE | geaendert TRUE | Haken TRUE TRUE
+    |Eins|/Rauk sagte, dass er kommt. Von draussen./|Zwei|/Da: Anna fern sieht Rauko./|Drei|/Anna ging in in das Haus.
+Auch dort: kapitel 3 | Drei @12 TRUE | geaendert TRUE | Haken TRUE TRUE
+    |Eins|/Rauk sagte, dass er kommt. Von draussen./|Zwei|/Da: Anna fern sieht Rauko./|Drei|/Anna ging in das Haus.
+Danach: keine Stelle, Zeile -1 | Nichts mehr zu berichtigen
+Ganzes Buch: Feld TRUE TRUE TRUE | Nichts zu berichtigen. | 0,0,0 | ganz TRUE
+  rot <> blau <>
+    
+Nur diese Szene: Szene 0 | Eins @0 TRUE | geaendert FALSE | Haken FALSE FALSE
+    Rauk sagte, dass er kommt. Von draussen.
+Wieder das Kapitel: kapitel 3 | Eins @0 TRUE | geaendert FALSE | Haken TRUE TRUE
+    |Eins|/Rauk sagte, dass er kommt. Von draussen./|Zwei|/Da: Anna fern sieht Rauko./|Drei|/Anna ging in das Haus.
+Neue Szene: kapitel 4 | Neu @0 TRUE | geaendert FALSE | Haken TRUE TRUE
+    |Eins|/Rauk sagte, dass er kommt. Von draussen./|Neu|//|Zwei|/Da: Anna fern sieht Rauko./|Drei|/Anna ging in das Haus.
+Verschoben: kapitel 4 | Neu @6 TRUE | geaendert FALSE | Haken TRUE TRUE
+    |Eins|/Rauk sagte, dass er kommt. Von draussen./|Zwei|/Da: Anna fern sieht Rauko./|Neu|/Neues./|Drei|/Anna ging in das Haus.
+Ins naechste Kapitel: kapitel 2 | Neu @6 TRUE | geaendert FALSE | Haken TRUE TRUE
+    |Neu|/Neues./|Vier|/Oben ist es kalt.
+Gliederung:
+    TEIL Tal
+    KAPITEL Nebel
+    Eins 7 <Rauk sagte, dass er kommt. Von draussen.>
+    Zwei 5 <Da: Anna fern sieht Rauko.>
+    Drei 5 <Anna ging in das Haus.>
+    KAPITEL Berg
+  > *[Neu] 1 <Neues.>
+    *Vier 4 <Oben ist es kalt.>
+    TEIL Meer
+    Ende 2 <Rauko schwimmt.>
+    KAPITEL Leer
+Entfernt: kapitel 1 | Vier @0 TRUE | geaendert FALSE | Haken TRUE TRUE
+    |Vier|/Oben ist es kalt.
+Teil: teil 4 | Eins @0 TRUE | geaendert FALSE | Haken TRUE TRUE
+    |Nebel  ·  Eins|/Rauk sagte, dass er kommt. Von draussen./|Zwei|/Da: Anna fern sieht Rauko./|Drei|/Anna ging in das Haus./|Berg  ·  Vier|/Oben ist es kalt.
+Kapitel darin TRUE FALSE
+Darin: teil 4 | Vier @5 TRUE | geaendert FALSE | Haken TRUE TRUE
+    |Nebel  ·  Eins|/Rauk sagte, dass er kommt. Von draussen./|Zwei|/Da: Anna fern sieht Rauko./|Drei|/Anna ging in das Haus./|Berg  ·  Vier|/Oben ist es kalt.
+In „Leer“ steht noch keine Szene 4
+TRUE <Oben ist es kalt.>
+Zurueck zur Szene: Szene 0 | Vier @5 TRUE | geaendert FALSE | Haken FALSE FALSE
+    Oben ist es kalt.
 Ende.
