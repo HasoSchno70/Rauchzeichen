@@ -1,0 +1,120 @@
+' Rauchzeichen -- Vorlagen in der Oberflaeche: "Neu aus Vorlage" im Menue und auf
+' der Startseite, Strg+J zur naechsten Luecke, der offene Text als eigene Vorlage.
+' Was eine Vorlage ist, steht in kern/vorlagen.dh.
+
+FUNCTION vorlagenOrdner$() AS STRING
+    RETURN datenOrdner + "/vorlagen"
+END FUNCTION
+
+' Die eigenen im Menue; die eingebauten stehen schon darin
+SUB vorlagenZeigen()
+    DIM v AS Vorlage
+    FOR EACH v IN vorlagenListe(vorlagenOrdner$())
+        IF v.hinweis = "Eigene Vorlage" AND ARRAY_INDEXOF(vorlagenImMenue, v.kennung) < 0 THEN
+            ARRAY_PUSH(vorlagenImMenue, v.kennung)
+            GTK_SHOW(GTK_MENU_ITEM(mVorlagen, REPLACE$(v.name, "_", "__"), "vorlage:" + v.kennung))
+        END IF
+    NEXT
+END SUB
+
+' Ein neues Blatt, leer oder mit einem Anfang; FALSE = der alte Text soll bleiben
+FUNCTION neuesBlatt(text AS STRING) AS BOOLEAN
+    IF NOT dokumentVerlassen() THEN RETURN FALSE
+    siSichern()
+    projektSchliessen()
+    startSetzen(FALSE)
+    pfad = ""
+    plattenMerken("", FALSE)
+    textSetzen(text)
+    RETURN TRUE
+END FUNCTION
+
+SUB vorlageNeu(kennung AS STRING)
+    DIM t AS STRING = ""
+    TRY
+        t = vorlageFuellen$(vorlagenText$(kennung), REPLACE$(einstText$("vorlage.absender", ""), "|", LF), einstText$("ausgabe.autor", ""), datumLang$(heute$()))
+    CATCH e
+        GTK_MESSAGE$(fenster, "Die Vorlage ließ sich nicht lesen:" + LF + e, "error")
+        RETURN
+    END TRY
+    IF NOT neuesBlatt(t) THEN RETURN
+    IF kennung = "manuskript" THEN einstSetzen("drucken.text", "norm")
+    IF kennung = "artikel" THEN einstSetzen("drucken.text", "artikel")
+    IF lueckeZeigen(0) THEN
+        melden("Was in eckigen Klammern steht, ist auszufüllen. Strg+J geht zum nächsten.")
+    ELSE
+        melden("Neues Blatt")
+    END IF
+    GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+END SUB
+
+' Waehlt die naechste Luecke ab `ab`: was getippt wird, ersetzt sie
+FUNCTION lueckeZeigen(ab AS INTEGER) AS BOOLEAN
+    DIM a, n AS INTEGER
+    (a, n) = lueckeAb(letzterText, ab)
+    IF a < 0 THEN RETURN FALSE
+    GTK_TEXT_SELECT(blatt, a, a + n)
+    GTK_TEXT_SCROLL_TO(blatt, a, 0.35)
+    RETURN TRUE
+END FUNCTION
+
+SUB lueckeWeiter()
+    druckZu()
+    uebersichtSetzen(FALSE)
+    textHolen()
+    IF NOT lueckeZeigen(GTK_TEXT_GET_SELECTION_END(blatt)) THEN melden("Nichts mehr auszufüllen")
+    GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+END SUB
+
+' Der offene Text als Vorlage; das Datum eines Briefs setzt sie spaeter selbst
+SUB vorlageMerken()
+    textHolen()
+    stueckFolgen()
+    DIM t AS STRING = offenText$()
+    IF TRIM$(t) = "" THEN
+        melden("Auf dem Blatt steht noch nichts")
+        RETURN
+    END IF
+    DIM name AS STRING = IIF(projektOffen, dateiStamm$(offenEintrag.titel), dateiStamm$(textTitel$()))
+    DIM ziel AS STRING = vorlagenOrdner$() + "/" + name + ".md"
+    DIM frage AS STRING = IIF(FILE_EXISTS(ziel), "Die Vorlage „" + name + "“ gibt es schon. Ersetzen?", "Diesen Text als Vorlage „" + name + "“ ablegen?")
+    IF GTK_MESSAGE$(fenster, frage, "question") <> "yes" THEN RETURN
+    TRY
+        IF NOT DIR_EXISTS(vorlagenOrdner$()) THEN DIR_CREATE(vorlagenOrdner$())
+        sicherSchreiben(ziel, vorlageAus$(t))
+        vorlagenZeigen()
+        melden("Vorlage „" + name + "“ steht im Menü unter „Neu aus Vorlage“")
+    CATCH e
+        GTK_MESSAGE$(fenster, "Die Vorlage ließ sich nicht ablegen:" + LF + e, "error")
+    END TRY
+END SUB
+
+' Der Absender eines ausgefuellten Briefs steht im naechsten schon da
+SUB absenderMerken()
+    IF projektOffen THEN RETURN
+    DIM a AS STRING = absenderAus$(letzterText)
+    IF a <> "" THEN einstSetzen("vorlage.absender", REPLACE$(a, LF, "|"))
+END SUB
+
+FUNCTION vorlagenBefehl(tag AS STRING) AS BOOLEAN
+    IF LEFT$(tag, 8) = "vorlage:" THEN
+        vorlageNeu(MID$(tag, 8))
+        RETURN TRUE
+    END IF
+    SELECT CASE tag
+        CASE "vorlage_merken"
+            vorlageMerken()
+        CASE "vorlage_ordner"
+            TRY
+                IF NOT DIR_EXISTS(vorlagenOrdner$()) THEN DIR_CREATE(vorlagenOrdner$())
+                DOC_OPEN(vorlagenOrdner$())
+            CATCH e
+                GTK_MESSAGE$(fenster, "Der Ordner ließ sich nicht öffnen:" + LF + vorlagenOrdner$(), "info")
+            END TRY
+        CASE "luecke"
+            lueckeWeiter()
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    RETURN TRUE
+END FUNCTION

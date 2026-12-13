@@ -1,0 +1,438 @@
+' Rauchzeichen -- drucken (Strg+P): in der Mitte die Seiten, wie sie aus dem
+' Drucker kommen, rechts, was und wie. Gesetzt wird in kern/drucken.dh.
+'
+' Die Seiten liegen ueber dem Blatt, solange das Feld rechts offen ist; Esc geht
+' zurueck zum Text. Gezeigt werden Bilder: jede Seite ist eine Datei im Ordner
+' der Vorschau, GTK zeichnet sie als Hintergrund.
+
+CONST DRUCK_RAND = 28               ' um die Seiten herum
+CONST DRUCK_LUECKE = 24             ' zwischen zwei
+CONST DRUCK_NAH_BREIT = 960         ' hoechstens, in der nahen Ansicht
+
+FUNCTION druckSichtbar() AS BOOLEAN
+    RETURN rechts = "drucken" AND NOT fokus AND NOT startAn
+END FUNCTION
+
+' --- Auf und zu ----------------------------------------------------------------------
+
+SUB druckOeffnen()
+    IF druckSichtbar() THEN
+        druckZu()
+        RETURN
+    END IF
+    textHolen()
+    IF TRIM$(letzterText) = "" AND NOT projektOffen THEN
+        melden("Da ist noch nichts zu drucken")
+        RETURN
+    END IF
+    ' ein Projekt wird aus seinen Dateien gesetzt: erst sichern
+    IF NOT ausgabeBereit() THEN RETURN
+    IF fokus THEN fokusSetzen(FALSE)
+    uebersichtSetzen(FALSE)
+    IF suchOffen THEN sucheSchliessen()
+    IF leseOffen THEN lesenZu()
+    DIM a AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
+    DIM b AS INTEGER = GTK_TEXT_GET_SELECTION_END(blatt)
+    druckMarkiert = IIF(b > a, TRIM$(ohneNaht$(MID$(letzterText, a, b - a))), "")
+    ' eine gewaehlte Luecke ist nicht gemeint
+    IF LEN(luecken(druckMarkiert)) = 1 AND INSTR(druckMarkiert, LF) < 0 THEN druckMarkiert = ""
+    druckWas = IIF(druckMarkiert <> "", "markiert", IIF(projektOffen, "kapitel", "alles"))
+    druckWahlJetzt.art = druckArtVorgabe$()
+    druckErgebnis = ""
+    GTK_SET_TEXT(drSeitenFeld, "")
+    druckerHolen()
+    rechtsSetzen("drucken", TRUE)
+    druckNeu()
+    GTK_SET_PROPERTY(drLos, "has-focus", TRUE)
+END SUB
+
+SUB druckZu()
+    IF rechts = "drucken" THEN rechtsSetzen("drucken", FALSE)
+END SUB
+
+' Ein Brief ist ein Brief; sonst gilt, was zuletzt gewaehlt war
+FUNCTION druckArtVorgabe$() AS STRING
+    IF projektOffen THEN RETURN druckArtGueltig$(einstText$("drucken.projekt", "buch"), "buch")
+    IF briefAus(letzterText) <> NIL THEN RETURN "brief"
+    RETURN druckArtGueltig$(einstText$("drucken.text", "artikel"), "artikel")
+END FUNCTION
+
+FUNCTION druckArtGueltig$(art AS STRING, vorgabe AS STRING) AS STRING
+    RETURN IIF(ARRAY_INDEXOF(DRUCK_ARTEN, art) >= 0, art, vorgabe)
+END FUNCTION
+
+' Die Drucker, einmal je Oeffnen: einer kann dazugekommen sein
+SUB druckerHolen()
+    TRY
+        druckDrucker = PRINTERS()
+    CATCH e
+        druckDrucker = []
+    END TRY
+    DIM wahl AS INTEGER = ARRAY_INDEXOF(druckDrucker, einstText$("drucken.drucker", ""))
+    IF wahl < 0 THEN
+        TRY
+            wahl = ARRAY_INDEXOF(druckDrucker, PRINTER_DEFAULT$())
+        CATCH e
+            wahl = -1
+        END TRY
+    END IF
+    GTK_DROPDOWN_CLEAR(drDrucker)
+    DIM d AS STRING
+    FOR EACH d IN druckDrucker
+        GTK_DROPDOWN_ADD(drDrucker, d)
+    NEXT
+    IF LEN(druckDrucker) > 0 THEN GTK_SET_SELECTED(drDrucker, MAX(0, wahl))
+END SUB
+
+' --- Das Feld rechts -----------------------------------------------------------------
+
+' Was es zu drucken gibt: (Wort, Name)
+SUB druckUmfangZeigen()
+    DIM namen AS ARRAY OF STRING
+    druckUmfang = []
+    IF projektOffen THEN
+        ARRAY_PUSH(druckUmfang, "szene")
+        ARRAY_PUSH(namen, "Szene: " + offenEintrag.titel)
+        DIM k AS INTEGER = druckStelle("kapitel")
+        IF k >= 0 THEN
+            ARRAY_PUSH(druckUmfang, "kapitel")
+            ARRAY_PUSH(namen, "Kapitel: " + buch.liste[k].titel)
+        END IF
+        k = druckStelle("teil")
+        IF k >= 0 THEN
+            ARRAY_PUSH(druckUmfang, "teil")
+            ARRAY_PUSH(namen, "Teil: " + buch.liste[k].titel)
+        END IF
+        ARRAY_PUSH(druckUmfang, "alles")
+        ARRAY_PUSH(namen, "Das ganze Buch")
+    ELSE
+        ARRAY_PUSH(druckUmfang, "alles")
+        ARRAY_PUSH(namen, "Der ganze Text")
+    END IF
+    IF druckMarkiert <> "" THEN
+        ARRAY_PUSH(druckUmfang, "markiert")
+        ARRAY_PUSH(namen, "Das Markierte")
+    END IF
+    IF ARRAY_INDEXOF(druckUmfang, druckWas) < 0 THEN druckWas = "alles"
+    IF JOIN$(namen, LF) <> druckUmfangKennung THEN
+        druckUmfangKennung = JOIN$(namen, LF)
+        GTK_DROPDOWN_CLEAR(drUmfang)
+        DIM n AS STRING
+        FOR EACH n IN namen
+            GTK_DROPDOWN_ADD(drUmfang, n)
+        NEXT
+    END IF
+    GTK_SET_SELECTED(drUmfang, ARRAY_INDEXOF(druckUmfang, druckWas))
+END SUB
+
+' Das Kapitel oder der Teil, zu dem die offene Szene gehoert; -1 = keiner
+FUNCTION druckStelle(art AS STRING) AS INTEGER
+    DIM i AS INTEGER = stelleVon(offenEintrag)
+    IF art = "szene" THEN RETURN i
+    WHILE i >= 0
+        IF buch.liste[i].art = art THEN RETURN i
+        IF buch.liste[i].art = "teil" THEN RETURN -1
+        i = i - 1
+    WEND
+    RETURN -1
+END FUNCTION
+
+SUB druckAnsicht()
+    GTK_SET_PROPERTY(druckFeld, "visible", druckSichtbar())
+    GTK_SET_PROPERTY(druckRoll, "visible", druckSichtbar())
+    GTK_SET_PROPERTY(druckBand, "visible", druckSichtbar())
+    IF NOT druckSichtbar() THEN RETURN
+    DIM w AS Druckwahl = druckWahlJetzt
+    druckUmfangZeigen()
+    GTK_SET_SELECTED(drArt, ARRAY_INDEXOF(DRUCK_ARTEN, w.art))
+    GTK_SET_PROPERTY(drSchriftTeil, "visible", w.art <> "norm")
+    GTK_SET_PROPERTY(drBlocksatz, "visible", w.art <> "brief")
+    GTK_SET_PROPERTY(drTrennen, "visible", w.art <> "brief")
+    GTK_SET_PROPERTY(drTrennen, "sensitive", trennDatei$(ausgabeSprache$(), trennOrdner()) <> "")
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(druckSchriftenJetzt) - 1
+        IF druckSchriftenJetzt[i].kennung = w.schrift THEN GTK_SET_SELECTED(drSchrift, i)
+    NEXT
+    GTK_SET_VALUE(drPunkt, w.punkt)
+    GTK_SET_CHECKED(drBlocksatz, w.blocksatz)
+    GTK_SET_CHECKED(drTrennen, druckTrennen)
+    GTK_SET_PROPERTY(drDrucker, "visible", LEN(druckDrucker) > 0)
+    druckSummeZeigen()
+END SUB
+
+SUB druckSummeZeigen()
+    DIM t AS STRING = ""
+    DIM fehler AS STRING = ""
+    DIM geht AS BOOLEAN = druckSatzJetzt <> NIL
+    IF geht THEN
+        DIM n AS INTEGER = LEN(druckSatzJetzt.seiten)
+        druckGewaehlt = seitenListe(GTK_GET_TEXT$(drSeitenFeld), n, fehler)
+        t = seitenWort$(n)
+        IF LEN(druckGewaehlt) < n THEN t = t + ", gedruckt: " + tausender$(LEN(druckGewaehlt))
+        IF druckSatzJetzt.fehlend <> "" THEN t = t + LF + "Diese Zeichen hat die Schrift nicht: " + LEFT$(druckSatzJetzt.fehlend, 20)
+        IF lueckenZeile$(druckQuelle) <> "" THEN t = t + LF + lueckenZeile$(druckQuelle)
+        IF LEN(druckDrucker) = 0 THEN t = t + LF + "Kein Drucker gefunden. Als PDF geht es trotzdem."
+        IF druckErgebnis <> "" THEN t = druckErgebnis
+        IF fehler <> "" THEN t = fehler
+    ELSE
+        t = druckProblem
+    END IF
+    GTK_SET_TEXT(drSumme, t)
+    GTK_SET_PROPERTY(drLos, "sensitive", geht AND fehler = "" AND LEN(druckDrucker) > 0)
+    GTK_SET_PROPERTY(drPdf, "sensitive", geht AND fehler = "")
+    druckBandZeigen()
+END SUB
+
+FUNCTION druckKennung$() AS STRING
+    DIM w AS Druckwahl = druckWahlJetzt
+    RETURN JOIN$([druckWas, w.art, w.schrift, STR$(w.punkt), STR$(w.blocksatz), STR$(druckTrennen)], "|")
+END FUNCTION
+
+' Liest die Felder; nur nachgefuehrte aendern nichts
+SUB druckLesen()
+    IF NOT druckSichtbar() THEN RETURN
+    DIM w AS Druckwahl = druckWahlJetzt
+    DIM vorher AS STRING = druckKennung$()
+    DIM nr AS INTEGER = GTK_GET_SELECTED(drUmfang)
+    IF nr >= 0 AND nr < LEN(druckUmfang) THEN druckWas = druckUmfang[nr]
+    IF GTK_GET_SELECTED(drArt) >= 0 THEN w.art = DRUCK_ARTEN[GTK_GET_SELECTED(drArt)]
+    IF GTK_GET_SELECTED(drSchrift) >= 0 THEN w.schrift = druckSchriftenJetzt[GTK_GET_SELECTED(drSchrift)].kennung
+    w.punkt = GTK_GET_VALUE(drPunkt)
+    w.blocksatz = GTK_GET_CHECKED(drBlocksatz)
+    druckTrennen = GTK_GET_CHECKED(drTrennen)
+    nr = GTK_GET_SELECTED(drDrucker)
+    IF nr >= 0 AND nr < LEN(druckDrucker) THEN einstSetzen("drucken.drucker", druckDrucker[nr])
+    IF druckKennung$() = vorher THEN RETURN
+    ' ein Brief wird beim naechsten Mal von selbst erkannt
+    IF projektOffen THEN
+        einstSetzen("drucken.projekt", w.art)
+    ELSEIF w.art <> "brief" THEN
+        einstSetzen("drucken.text", w.art)
+    END IF
+    einstSetzen("drucken.schrift", w.schrift)
+    einstSetzen("drucken.punkt", STR$(w.punkt))
+    einstSetzenJa("drucken.blocksatz", w.blocksatz)
+    einstSetzenJa("drucken.trennen", druckTrennen)
+    druckErgebnis = ""
+    druckNeu()
+END SUB
+
+' --- Setzen --------------------------------------------------------------------------
+
+' Setzt, was gewaehlt ist, und zeigt die erste Seite
+SUB druckNeu()
+    IF NOT druckSichtbar() THEN RETURN
+    DIM w AS Druckwahl = druckWahlJetzt
+    druckUmfangZeigen()
+    druckSatzJetzt = NIL
+    druckProblem = ""
+    TRY
+        DIM br AS Brief = NIL
+        DIM luft AS BOOLEAN = w.art = "brief" OR w.art = "artikel"
+        IF druckWas = "markiert" OR NOT projektOffen THEN
+            druckQuelle = IIF(druckWas = "markiert", druckMarkiert, letzterText)
+            IF w.art = "brief" THEN br = briefAus(druckQuelle)
+            IF br <> NIL THEN
+                druckTextJetzt = briefText(br)
+            ELSE
+                druckTextJetzt = druckText(druckQuelle, IIF(projektOffen, buch.titel, textTitel$()), ausgabeAutor$(), ausgabeSprache$())
+            END IF
+        ELSE
+            druckQuelle = ""
+            druckTextJetzt = buchAusProjekt(buch, ausgabeAutor$(), buch.sprache, IIF(druckWas = "alles", -1, druckStelle(druckWas)), FALSE, FALSE, luft)
+        END IF
+        IF buchLeer(druckTextJetzt) THEN
+            druckProblem = "Außer Überschriften und Notizen steht nichts darin."
+        ELSE
+            w.muster = IIF(druckTrennen AND w.art <> "brief", ausgabeMuster(druckTextJetzt.sprache), NIL)
+            DIM blocksatz AS BOOLEAN = w.blocksatz
+            IF w.art = "brief" THEN w.blocksatz = FALSE
+            druckSatzJetzt = druckSatz(druckTextJetzt, br, w, druckSchriftenJetzt)
+            w.blocksatz = blocksatz
+        END IF
+    CATCH e
+        druckProblem = "Das ließ sich nicht setzen: " + e
+    END TRY
+    druckSatzNr = druckSatzNr + 1
+    druckSeiteJetzt = 1
+    druckAnsicht()
+    druckAnpassen()
+END SUB
+
+' --- Die Seiten in der Mitte -----------------------------------------------------------
+
+' Wie breit eine Seite steht und wie viele nebeneinander
+FUNCTION druckMasse(breit AS INTEGER, hoch AS INTEGER, anzahl AS INTEGER, nah AS BOOLEAN) AS TUPLE
+    DIM platz AS INTEGER = MAX(160, breit - 2 * DRUCK_RAND)
+    IF nah THEN RETURN (MIN(platz, DRUCK_NAH_BREIT), 1)
+    DIM b AS INTEGER = MIN(platz, MAX(160, INT((hoch - 2 * DRUCK_RAND) * 210.0 / 297.0)))
+    ' zwei nebeneinander duerfen dafuer ein Viertel kleiner sein
+    DIM halb AS INTEGER = MIN(b, (platz - DRUCK_LUECKE) \ 2)
+    IF anzahl > 1 AND halb * 4 >= b * 3 THEN RETURN (halb, 2)
+    RETURN (b, 1)
+END FUNCTION
+
+' Nach jedem Setzen und Blaettern, und wenn das Fenster anders gross ist
+SUB druckAnpassen()
+    IF NOT druckSichtbar() THEN RETURN
+    DIM breit AS INTEGER = GTK_GET_WIDTH(druckRoll)
+    DIM hoch AS INTEGER = GTK_GET_HEIGHT(druckRoll)
+    IF breit <= 1 OR hoch <= 1 THEN RETURN         ' noch nicht gezeigt: der naechste Takt
+    DIM n AS INTEGER = 0
+    IF druckSatzJetzt <> NIL THEN n = LEN(druckSatzJetzt.seiten)
+    DIM b, je AS INTEGER
+    (b, je) = druckMasse(breit, hoch, n, druckNah)
+    ' zwei nebeneinander: links die ungerade
+    IF je = 2 THEN druckSeiteJetzt = druckSeiteJetzt - (druckSeiteJetzt + 1) MOD 2
+    druckJe = je
+    DIM kennung AS STRING = STR$(druckSatzNr) + "|" + STR$(druckSeiteJetzt) + "|" + STR$(b) + "|" + STR$(je)
+    IF kennung <> druckBildKennung THEN
+        druckBildKennung = kennung
+        druckBilderZeigen(b, n)
+    END IF
+    druckBandZeigen()
+END SUB
+
+SUB druckBilderZeigen(b AS INTEGER, n AS INTEGER)
+    DIM h AS INTEGER = INT(b * 297.0 / 210.0)
+    DIM alt AS ARRAY OF STRING = druckBilder
+    druckBilder = []
+    DIM scharf AS INTEGER = CLAMP(GTK_GET_PROPERTY_INT(druckRoll, "scale-factor"), 1, 3)
+    DIM css AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO 1
+        DIM nr AS INTEGER = druckSeiteJetzt + i
+        DIM da AS BOOLEAN = i < druckJe AND nr <= n
+        IF da THEN
+            TRY
+                IF NOT DIR_EXISTS(vorschauOrdner$()) THEN DIR_CREATE(vorschauOrdner$())
+                druckBildNr = druckBildNr + 1
+                DIM datei AS STRING = vorschauOrdner$() + "/druck-" + STR$(druckBildNr) + ".png"
+                DIM bild AS IMAGE = PDF_PREVIEW(druckSatzJetzt.p, nr, b * scharf)
+                IMAGE_SAVE(bild, datei, TRUE)
+                IMAGE_FREE(bild)
+                ARRAY_PUSH(druckBilder, datei)
+                css = css + ".druckseite.ds" + STR$(i) + " { background-image: url(" + q$(dateiAdresse$(datei)) + "); background-size: 100% 100%; }" + LF
+            CATCH e
+                melden("Die Seite lässt sich hier nicht zeigen: " + e)
+            END TRY
+            GTK_SET_PROPERTY(druckSeiten[i], "width-request", b)
+            GTK_SET_PROPERTY(druckSeiten[i], "height-request", h)
+        END IF
+        GTK_SET_PROPERTY(druckSeiten[i], "visible", da)
+    NEXT
+    GTK_CSS(css, "druckseiten")
+    ' GTK liest ein Bild erst beim Zeichnen: weg kann nur, was schon ersetzt ist
+    DIM d AS STRING
+    FOR EACH d IN druckWeg
+        TRY
+            IF FILE_EXISTS(d) THEN FILE_DELETE(d)
+        CATCH e
+            ' beim Beenden raeumt vorschauWeg
+        END TRY
+    NEXT
+    druckWeg = alt
+END SUB
+
+' "Seite 3 und 4 von 12"; was nicht gedruckt wird, steht blass da
+SUB druckBandZeigen()
+    DIM n AS INTEGER = 0
+    IF druckSatzJetzt <> NIL THEN n = LEN(druckSatzJetzt.seiten)
+    DIM bis AS INTEGER = MIN(n, druckSeiteJetzt + druckJe - 1)
+    DIM t AS STRING = ""
+    IF n > 0 THEN t = "Seite " + STR$(druckSeiteJetzt) + IIF(bis > druckSeiteJetzt, " und " + STR$(bis), "") + " von " + STR$(n)
+    GTK_SET_TEXT(druckStand, t)
+    GTK_SET_PROPERTY(kDruckVor, "sensitive", bis < n)
+    GTK_SET_PROPERTY(kDruckZurueck, "sensitive", druckSeiteJetzt > 1)
+    DIM i AS INTEGER
+    FOR i = 0 TO 1
+        GTK_SET_PROPERTY(druckSeiten[i], "opacity", IIF(ARRAY_INDEXOF(druckGewaehlt, druckSeiteJetzt + i) >= 0, 1.0, 0.35))
+    NEXT
+END SUB
+
+SUB druckBlaettern(um AS INTEGER)
+    IF NOT druckSichtbar() OR druckSatzJetzt = NIL THEN RETURN
+    DIM neu AS INTEGER = druckSeiteJetzt + um * druckJe
+    IF neu < 1 OR neu > LEN(druckSatzJetzt.seiten) THEN RETURN
+    druckSeiteJetzt = neu
+    druckAnpassen()
+END SUB
+
+' --- Drucken und als PDF ------------------------------------------------------------------
+
+FUNCTION druckTitel$() AS STRING
+    IF projektOffen AND druckWas <> "markiert" AND druckWas <> "alles" THEN RETURN dateiStamm$(buch.titel + " – " + buch.liste[druckStelle(druckWas)].titel)
+    IF projektOffen THEN RETURN dateiStamm$(buch.titel)
+    RETURN dateiStamm$(textTitel$())
+END FUNCTION
+
+' Schickt die gewaehlten Seiten zum Drucker. Eine Probe und wer
+' RAUCHZEICHEN_DRUCKEN_NACH setzt, drucken in eine Datei -- nie aufs Papier.
+SUB druckLos()
+    IF druckSatzJetzt = NIL OR LEN(druckGewaehlt) = 0 OR LEN(druckDrucker) = 0 THEN RETURN
+    DIM drucker AS STRING = druckDrucker[MAX(0, GTK_GET_SELECTED(drDrucker))]
+    DIM kopien AS INTEGER = INT(GTK_GET_VALUE(drKopien))
+    TRY
+        DIM p AS PDF = druckPdf(druckSatzJetzt, druckTextJetzt, druckGewaehlt, druckSchriftenJetzt)
+        IF druckNach <> "" THEN
+            PDF_SAVE(p, druckNach)
+        ELSEIF probe THEN
+            THROW "Eine Probe druckt nicht."
+        ELSE
+            PDF_PRINT(p, drucker, kopien)
+        END IF
+        druckErgebnis = seitenWort$(LEN(druckGewaehlt)) + IIF(kopien > 1, " in " + STR$(kopien) + " Exemplaren", "") + " an „" + drucker + "“ geschickt."
+        absenderMerken()
+        melden("Gedruckt " + uhrzeit$())
+    CATCH e
+        GTK_MESSAGE$(fenster, "„" + drucker + "“ hat es nicht angenommen:" + LF + e, "error")
+    END TRY
+    druckSummeZeigen()
+END SUB
+
+SUB druckPdfNach(wohin AS STRING)
+    DIM ziel AS STRING = IIF(LOWER$(RIGHT$(wohin, 4)) = ".pdf", wohin, wohin + ".pdf")
+    IF ziel <> wohin AND FILE_EXISTS(ziel) THEN
+        IF GTK_MESSAGE$(fenster, "„" + BASENAME(ziel) + "“ gibt es schon. Ersetzen?", "question") <> "yes" THEN RETURN
+    END IF
+    TRY
+        PDF_SAVE(druckPdf(druckSatzJetzt, druckTextJetzt, druckGewaehlt, druckSchriftenJetzt), ziel)
+        druckErgebnis = seitenWort$(LEN(druckGewaehlt)) + " gespeichert: " + BASENAME(ziel)
+        absenderMerken()
+        melden("Gespeichert: " + BASENAME(ziel))
+    CATCH e
+        GTK_MESSAGE$(fenster, "„" + BASENAME(ziel) + "“ ließ sich nicht speichern:" + LF + e, "error")
+    END TRY
+    druckSummeZeigen()
+END SUB
+
+FUNCTION druckBefehl(tag AS STRING) AS BOOLEAN
+    SELECT CASE tag
+        CASE "drucken"
+            druckOeffnen()
+        CASE "druck_zu"
+            druckZu()
+        CASE "druck_wahl"
+            druckLesen()
+        CASE "druck_seiten"
+            druckErgebnis = ""
+            IF druckSichtbar() THEN druckSummeZeigen()
+        CASE "druck_vor"
+            druckBlaettern(1)
+        CASE "druck_zurueck"
+            druckBlaettern(-1)
+        CASE "druck_nah"
+            druckNah = GTK_GET_CHECKED(kDruckNah)
+            druckAnpassen()
+        CASE "druck_los"
+            druckLos()
+        CASE "druck_pdf"
+            IF druckSatzJetzt <> NIL THEN
+                DIM ziel AS STRING = GTK_FILE_SAVE$(fenster, "Als PDF speichern", druckTitel$() + ".pdf", "PDF|*.pdf")
+                IF ziel <> "" THEN druckPdfNach(ziel)
+            END IF
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    RETURN TRUE
+END FUNCTION

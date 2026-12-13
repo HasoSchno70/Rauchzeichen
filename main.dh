@@ -19,6 +19,7 @@
 '   dhrt run main.dh -- --probe-korrektur dasselbe fuer die Korrektur und das Berichtigen beim Tippen
 '   dhrt run main.dh -- --probe-grammatik dasselbe fuer die Grammatik (braucht LanguageTool oder einen Ersatz)
 '   dhrt run main.dh -- --probe-ausgabe   dasselbe fuer das Ausgeben als Buch
+'   dhrt run main.dh -- --probe-drucken   dasselbe fuer Vorlagen und Drucken (druckt nur in Dateien)
 '   dhrt run main.dh -- --probe-word   dasselbe fuer Word-Dateien
 '   dhrt run main.dh -- --probe-kapitel   dasselbe fuer das ganze Kapitel am Stueck
 '   dhrt run main.dh -- --probe-vorlesen  dasselbe fuer das Vorlesen (stumm)
@@ -50,12 +51,14 @@
 ' Stufe 18: Word-Dateien lesen und schreiben.
 ' Stufe 19: ein ganzes Kapitel am Stueck auf dem Blatt.
 ' Stufe 20: Vorlesen mit der Stimme des Systems.
+' Stufe 21: Drucken mit Seitenansicht; Vorlagen fuer Brief, Artikel, Manuskript.
 '
 ' RAUCHZEICHEN_DATEN    anderer Ordner fuer Einstellungen und Entwurf (Pruefungen)
 ' RAUCHZEICHEN_HINTEN   1 = das Fenster nimmt dem, der gerade tippt, nicht die Tastatur (wie die Proben)
 ' RAUCHZEICHEN_RUHE_MS  so lange nach dem letzten Tippen wird gesichert (Vorgabe 2000)
 ' RAUCHZEICHEN_SICHERN_MS  so oft entsteht beim Schreiben eine Sicherung (Vorgabe 600000)
 ' RAUCHZEICHEN_STUMM    beim Vorlesen nur so tun, so viele ms je Satz (Pruefungen)
+' RAUCHZEICHEN_DRUCKEN_NACH  statt zum Drucker in diese PDF-Datei (Pruefungen)
 ' RAUCHZEICHEN_BLICK_MS so oft ein Blick, ob die Datei sich ausserhalb geaendert hat (Vorgabe 2000)
 
 IMPORT "gtk"
@@ -96,6 +99,8 @@ IMPORT "kern/wordlesen.dh"
 IMPORT "kern/trennung.dh"
 IMPORT "kern/satz.dh"
 IMPORT "kern/ausgeben.dh"
+IMPORT "kern/vorlagen.dh"
+IMPORT "kern/drucken.dh"
 IMPORT "kern/zuletzt.dh"
 IMPORT "ansicht/stil.dh"
 
@@ -106,7 +111,7 @@ CONST FILTER_TEXT = "Text und Markdown|*.md;*.txt;*.markdown;*.text"
 CONST TAKT_MS = 250
 CONST AUSZEICHNEN_MS = 120      ' so lange nach dem Tippen wird neu ausgezeichnet
 CONST MARKE_MS = 60
-DIM FELDER_OHNE_PROJEKT AS ARRAY OF STRING = ["stil", "ausgabe", "korrektur", "sicherungen"]
+DIM FELDER_OHNE_PROJEKT AS ARRAY OF STRING = ["stil", "ausgabe", "korrektur", "sicherungen", "drucken"]
 
 ' --- Aufruf ------------------------------------------------------------
 DIM probe AS BOOLEAN = FALSE
@@ -126,6 +131,7 @@ DIM probeRecht AS BOOLEAN = FALSE
 DIM probeGram AS BOOLEAN = FALSE
 DIM probeKorr AS BOOLEAN = FALSE
 DIM probeAusgabe AS BOOLEAN = FALSE
+DIM probeDruck AS BOOLEAN = FALSE
 DIM probeWord AS BOOLEAN = FALSE
 DIM probeSuche AS BOOLEAN = FALSE
 DIM probeKapitel AS BOOLEAN = FALSE
@@ -185,6 +191,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-ausgabe" THEN
         probe = TRUE
         probeAusgabe = TRUE
+    ELSEIF ARG$(ai) = "--probe-drucken" THEN
+        probe = TRUE
+        probeDruck = TRUE
     ELSEIF ARG$(ai) = "--probe-word" THEN
         probe = TRUE
         probeWord = TRUE
@@ -225,8 +234,8 @@ DIM umbruch AS BOOLEAN = einstJa("ansicht.umbruch", TRUE)
 DIM spalte AS BOOLEAN = einstJa("ansicht.spalte", TRUE)
 DIM navigator AS BOOLEAN = einstJa("ansicht.navigator", TRUE)
 DIM autoSichern AS BOOLEAN = einstJa("datei.automatisch", TRUE)
-DIM rechts AS STRING = einstText$("ansicht.rechts", "szene")   ' was rechts steht: "", "karten", "szene", "fassungen", "recherche", "korrektur", "stil", "sicherungen", "ausgabe" oder "suche"
-IF ARRAY_INDEXOF(["ausgabe", "suche", "korrektur", "sicherungen"], rechts) >= 0 THEN rechts = ""     ' das geht erst auf Zuruf auf
+DIM rechts AS STRING = einstText$("ansicht.rechts", "szene")   ' was rechts steht: "", "karten", "szene", "fassungen", "recherche", "korrektur", "stil", "sicherungen", "ausgabe", "drucken" oder "suche"
+IF ARRAY_INDEXOF(["ausgabe", "suche", "korrektur", "sicherungen", "drucken"], rechts) >= 0 THEN rechts = ""     ' das geht erst auf Zuruf auf
 DIM fokus AS BOOLEAN = FALSE
 DIM suchOffen AS BOOLEAN = FALSE
 
@@ -479,6 +488,36 @@ DIM ausMuster AS MAP OF Trennmuster ' je Sprache, sobald gebraucht
 DIM ausTitelVon AS STRING = "-"     ' aus welchem Text der Titel gelesen ist
 DIM ausTitelSelbst AS STRING = ""
 
+' --- Zustand des Druckens (ansicht/drucken.dh) und der Vorlagen ------------------
+DIM druckSchriftenJetzt AS ARRAY OF Buchschrift = druckSchriften(schriftOrdner(), jedeSchriftDruckbar())
+DIM druckWahlJetzt AS Druckwahl = NEW Druckwahl()
+druckWahlJetzt.art = "artikel"
+druckWahlJetzt.schrift = schriftWahl$(einstText$("drucken.schrift", ""), druckSchriftenJetzt)
+druckWahlJetzt.punkt = CLAMP(VAL(einstText$("drucken.punkt", "11.5")), BUCH_PUNKT_MIN, BUCH_PUNKT_MAX)
+druckWahlJetzt.blocksatz = einstJa("drucken.blocksatz", FALSE)
+DIM druckTrennen AS BOOLEAN = einstJa("drucken.trennen", TRUE)
+DIM druckNach AS STRING = ENV_GET$("RAUCHZEICHEN_DRUCKEN_NACH", "")
+DIM druckWas AS STRING = "alles"    ' "szene", "kapitel", "teil", "alles" oder "markiert"
+DIM druckMarkiert AS STRING = ""    ' was beim Oeffnen markiert war
+DIM druckUmfang AS ARRAY OF STRING  ' was die Klappliste anbietet
+DIM druckUmfangKennung AS STRING = "-"
+DIM druckDrucker AS ARRAY OF STRING
+DIM druckQuelle AS STRING = ""      ' der gesetzte Text, "" = aus dem Projekt
+DIM druckTextJetzt AS Buchtext
+DIM druckSatzJetzt AS Satz          ' NIL = nichts zu zeigen, warum steht in druckProblem
+DIM druckProblem AS STRING = ""
+DIM druckErgebnis AS STRING = ""    ' was nach dem letzten Drucken zu sagen war
+DIM druckGewaehlt AS ARRAY OF INTEGER ' die Seiten, die gedruckt werden
+DIM druckSatzNr AS INTEGER = 0
+DIM druckSeiteJetzt AS INTEGER = 1  ' die (linke) gezeigte
+DIM druckJe AS INTEGER = 1          ' wie viele nebeneinander
+DIM druckNah AS BOOLEAN = FALSE
+DIM druckBildKennung AS STRING = ""
+DIM druckBildNr AS INTEGER = 0
+DIM druckBilder AS ARRAY OF STRING  ' ihre Dateien ...
+DIM druckWeg AS ARRAY OF STRING     ' ... und die vorigen, die weg koennen
+DIM vorlagenImMenue AS ARRAY OF STRING ' die eigenen, die schon im Menue stehen
+
 ' --- Zustand der Suche im Projekt (ansicht/projektsuche.dh) ---------------------
 CONST PS_WARTEN = 180               ' ms nach dem Tippen im Suchfeld
 DIM psFund AS Projektfund = NEW Projektfund()
@@ -653,6 +692,7 @@ SUB ansichtAnwenden()
     kkAnsicht()
     uebersichtAnsicht()
     ausgabeZeigen()
+    druckAnsicht()
     zielZeigen()
     GTK_SET_PROPERTY(zielHuelle, "visible", NOT fokus AND NOT startAn)
     siAnsicht()
@@ -669,9 +709,9 @@ SUB ansichtAnwenden()
 END SUB
 
 ' Rechts ist Platz fuer eines: die Karten, die Szene, ihre Fassungen, die
-' Recherche, die Korrektur, der Stil, die Sicherungen, das Ausgeben oder die
-' Suche im Projekt.
-' Nur Korrektur, Stil, Sicherungen und Ausgeben gibt es auch ohne Projekt.
+' Recherche, die Korrektur, der Stil, die Sicherungen, das Ausgeben, das
+' Drucken oder die Suche im Projekt.
+' Nur Korrektur, Stil, Sicherungen, Ausgeben und Drucken gibt es auch ohne.
 SUB rechtsSetzen(was AS STRING, an AS BOOLEAN)
     IF an = (rechts = was) THEN RETURN
     IF ARRAY_INDEXOF(FELDER_OHNE_PROJEKT, was) < 0 AND NOT projektOffen THEN RETURN
@@ -745,6 +785,7 @@ SUB textSetzen(t AS STRING, mehrere AS BOOLEAN = FALSE)
     tippStand = blattRoh
     woerterJetzt = woerter(letzterText)
     ausgabeAndererText()
+    druckErgebnis = ""
     textNeu = FALSE
     rechtTippt = -1
     geaendert = FALSE
@@ -755,6 +796,7 @@ SUB textSetzen(t AS STRING, mehrere AS BOOLEAN = FALSE)
     auszeichnen()
     siZeigen()
     stueckAnsicht()
+    druckNeu()
 END SUB
 
 ' Markdown ausgezeichnet zeigen, die Gliederung nachfuehren
@@ -832,6 +874,7 @@ END SUB
 
 SUB kapitelAnspringen(i AS INTEGER)
     IF i < 0 OR i >= LEN(kapitel) THEN RETURN
+    druckZu()
     GTK_TEXT_SET_CURSOR(blatt, kapitel[i].stelle)
     GTK_TEXT_SCROLL_TO(blatt, kapitel[i].stelle, 0.08)
     GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
@@ -918,6 +961,7 @@ GTK_CONNECT(absatzWahl, "changed", absatzGewaehlt)
 
 ' --- Suchen und Ersetzen -------------------------------------------------------
 SUB sucheOeffnen(mitErsetzen AS BOOLEAN)
+    druckZu()
     uebersichtSetzen(FALSE)
     ' beide Suchen zugleich faerbten dasselbe Blatt
     IF rechts = "suche" THEN
@@ -1087,7 +1131,7 @@ END FUNCTION
 FUNCTION speichernUnter() AS BOOLEAN
     textHolen()
     stueckFolgen()
-    DIM vorschlag AS STRING = IIF(pfad = "", IIF(namensWunsch = "", namensvorschlag$(letzterText), namensWunsch + ".md"), BASENAME(pfad))
+    DIM vorschlag AS STRING = IIF(pfad = "", IIF(namensWunsch = "", namensvorschlag$(IIF(briefName$(letzterText) = "", letzterText, briefName$(letzterText))), namensWunsch + ".md"), BASENAME(pfad))
     DIM ziel AS STRING = GTK_FILE_SAVE$(fenster, IIF(projektOffen, "Kopie der Szene speichern", "Speichern unter"), vorschlag, FILTER_TEXT)
     IF ziel = "" THEN RETURN FALSE
     IF projektOffen THEN RETURN kopieNach(mitEndung$(ziel))
@@ -1194,7 +1238,7 @@ SUB beenden()
     einstSetzenJa("ansicht.nachzeit", strangNachZeit)
     ausgabeSichern()
     ausgabeMerken()
-    einstSetzen("ansicht.rechts", IIF(ARRAY_INDEXOF(["ausgabe", "suche", "korrektur", "sicherungen"], rechts) >= 0, "", rechts))
+    einstSetzen("ansicht.rechts", IIF(ARRAY_INDEXOF(["ausgabe", "suche", "korrektur", "sicherungen", "drucken"], rechts) >= 0, "", rechts))
     einstSetzen("ansicht.stil", JOIN$(stilWahl, " "))
     einstSetzenJa("recht.an", rechtAn)
     einstSetzen("recht.woerterbuch", rechtWahl)
@@ -1243,7 +1287,7 @@ END FUNCTION
 SUB imVerlauf(zurueck AS BOOLEAN)
     DIM feld AS GTKWIDGET = schreibFeldJetzt()
     ' was man nicht sieht, aendert sich nicht; der Vergleich zeigt es
-    IF feld = blatt AND ueberAn AND NOT vergleichAn() THEN RETURN
+    IF feld = blatt AND (druckSichtbar() OR (ueberAn AND NOT vergleichAn())) THEN RETURN
     IF feld = blatt THEN textHolen()     ' erst zaehlen, was getippt ist
     DIM ging AS BOOLEAN
     IF feld = blatt THEN
@@ -1269,7 +1313,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
         absatzSetzen(MID$(tag, 7))
         RETURN FALSE
     END IF
-    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR sicherungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR gramBefehl(tag) OR kkBefehl(tag) OR ausgabeBefehl(tag) OR psBefehl(tag) OR vorleseBefehl(tag) THEN RETURN FALSE
+    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR sicherungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR gramBefehl(tag) OR kkBefehl(tag) OR ausgabeBefehl(tag) OR druckBefehl(tag) OR vorlagenBefehl(tag) OR psBefehl(tag) OR vorleseBefehl(tag) THEN RETURN FALSE
     SELECT CASE tag
         CASE "takt"
             IF textNeu THEN textHolen()
@@ -1284,6 +1328,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
             rechercheBreiteAnpassen()
             spalteAnpassen()
             ueberSpalten()
+            druckAnpassen()
             leisteAnpassen()
             startAnpassen()
             startNachrollen()
@@ -1322,15 +1367,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
             IF fokus AND getipptSeitMarke THEN GTK_TEXT_SCROLL_TO(blatt, GTK_TEXT_GET_CURSOR(blatt), 0.45)
             getipptSeitMarke = FALSE
         CASE "neu"
-            IF dokumentVerlassen() THEN
-                siSichern()
-                projektSchliessen()
-                startSetzen(FALSE)
-                pfad = ""
-                plattenMerken("", FALSE)
-                textSetzen("")
-                melden("Neues Blatt")
-            END IF
+            IF neuesBlatt("") THEN melden("Neues Blatt")
         CASE "oeffnen"
             DIM wahl AS STRING = GTK_FILE_OPEN$(fenster, "Text öffnen", FILTER)
             IF wahl <> "" THEN
@@ -1382,6 +1419,8 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
         CASE "esc"
             IF startAn THEN
                 startSetzen(FALSE)
+            ELSEIF druckSichtbar() THEN
+                druckZu()
             ELSEIF strangNameLassen() THEN
                 ' im Kopf eines Strangs: dort steht wieder der alte Name
             ELSEIF titelOffen THEN
@@ -1460,6 +1499,8 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
                 probeAusgabeSchritt()
             ELSEIF probeKapitel THEN
                 probeKapitelSchritt()
+            ELSEIF probeDruck THEN
+                probeDruckSchritt()
             ELSEIF probeWord THEN
                 probeWordSchritt()
             ELSEIF probeStart THEN
@@ -1514,6 +1555,8 @@ IMPORT "ansicht/uebersicht.dh"
 IMPORT "ansicht/pinnwand.dh"
 IMPORT "ansicht/zeitstrahl.dh"
 IMPORT "ansicht/ausgabe.dh"
+IMPORT "ansicht/drucken.dh"
+IMPORT "ansicht/vorlagen.dh"
 IMPORT "ansicht/word.dh"
 IMPORT "ansicht/projektsuche.dh"
 IMPORT "ansicht/startseite.dh"
@@ -1527,13 +1570,14 @@ END IF
 ' GTK_SHOW zeigt alles auf einmal -- diese draengten dabei ein schmales Fenster
 ' auseinander und die Gliederung auf null
 DIM ruhend AS GTKWIDGET
-FOR EACH ruhend IN [startFeld, kartenFeld, szenenFeld, rechercheFeld, rechercheBild, szenenRechercheHuelle, siFeld, siBuchHuelle, konfliktHuelle, stilFeld, kkFeld, kkKarte, kkRest, ausgabeFeld, ausMassZeile, psSuchteil, ueberFeld, pinnFeld, strangFeld, strangWahl, ueberFilter, fsFeld, fsRoll, fsBand]
+FOR EACH ruhend IN [startFeld, kartenFeld, szenenFeld, rechercheFeld, rechercheBild, szenenRechercheHuelle, siFeld, siBuchHuelle, konfliktHuelle, stilFeld, kkFeld, kkKarte, kkRest, ausgabeFeld, ausMassZeile, druckFeld, druckRoll, druckBand, druckSeiten[0], druckSeiten[1], psSuchteil, ueberFeld, pinnFeld, strangFeld, strangWahl, ueberFilter, fsFeld, fsRoll, fsBand]
     GTK_SHOW(ruhend)
     GTK_SET_PROPERTY(ruhend, "visible", FALSE)
     GTK_SET_PROPERTY(ruhend, "no-show-all", TRUE)
 NEXT
 woerterHolen()
 rechtBereit()
+vorlagenZeigen()
 ansichtAnwenden()
 GTK_SHOW(fenster)
 ansichtAnwenden()                    ' was GTK_SHOW zeigte, wieder nach dem Stand
@@ -1583,6 +1627,7 @@ IMPORT "probe_recht.dh"
 IMPORT "probe_korrektur.dh"
 IMPORT "probe_grammatik.dh"
 IMPORT "probe_ausgabe.dh"
+IMPORT "probe_drucken.dh"
 IMPORT "probe_word.dh"
 IMPORT "probe_suche.dh"
 IMPORT "probe_kapitel.dh"

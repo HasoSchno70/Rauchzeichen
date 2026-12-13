@@ -50,7 +50,7 @@ SUB startAnsicht()
     GTK_SET_PROPERTY(startFeld, "visible", startAn)
     GTK_SET_PROPERTY(mitte, "visible", NOT startAn)
     DIM w AS GTKWIDGET
-    FOR EACH w IN [kNavi, kSpeichern, verlauf, kSuche]
+    FOR EACH w IN [kNavi, kSpeichern, kDrucken, verlauf, kSuche]
         GTK_SET_PROPERTY(w, "visible", NOT startAn)
     NEXT
     FOR EACH w IN nurAmDokument

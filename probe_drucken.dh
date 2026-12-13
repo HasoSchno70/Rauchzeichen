@@ -1,0 +1,196 @@
+' Rauchzeichen -- die Probe fuer Vorlagen und Drucken (--probe-drucken): ein
+' Brief aus der Vorlage, seine Luecken, die Seiten, blaettern, nur einzelne
+' Seiten, eine eigene Vorlage, ein Projekt. Wie probe.dh ohne Dialoge, mit
+' Protokoll. Gedruckt wird nur in eine Datei (RAUCHZEICHEN_DRUCKEN_NACH).
+
+' Was im Feld steht, und was in der Mitte
+SUB druckSagen(was AS STRING)
+    PRINT was; ": "; druckSichtbar(); " "; GTK_GET_PROPERTY_BOOL(druckFeld, "visible"); " Blatt "; GTK_GET_PROPERTY_BOOL(roll, "visible"); " | "; GTK_GET_TEXT$(drUmfang); " | "; GTK_GET_TEXT$(drArt); " | "; GTK_GET_TEXT$(druckStand)
+    PRINT "  "; REPLACE$(GTK_GET_TEXT$(drSumme), LF, " / "); " | Drucken "; GTK_GET_PROPERTY_BOOL(drLos, "sensitive"); " | zeigt "; LEN(druckBilder); " von "; druckJe
+END SUB
+
+SUB druckWaehlen(feld AS GTKWIDGET, nr AS INTEGER)
+    GTK_SET_SELECTED(feld, nr)
+    beiSignal("druck_wahl", "changed")
+END SUB
+
+' Ein erfundener Drucker statt derer, die dieser Rechner hat
+SUB druckErsatz()
+    druckDrucker = ["Probe"]
+    GTK_DROPDOWN_CLEAR(drDrucker)
+    GTK_DROPDOWN_ADD(drDrucker, "Probe")
+    GTK_SET_SELECTED(drDrucker, 0)
+    druckSummeZeigen()
+END SUB
+
+' Was im zuletzt gedruckten PDF steht: Seiten und Anfang
+SUB druckDatei(was AS STRING)
+    druckDateiSagen(was, druckNach)
+END SUB
+
+SUB druckDateiSagen(was AS STRING, d AS STRING)
+    IF NOT FILE_EXISTS(d) THEN
+        PRINT was; ": keine"
+        RETURN
+    END IF
+    DIM t AS STRING = READALL(d, "latin-1")
+    DIM ab AS INTEGER = INSTR(t, "/Count ")
+    PRINT was; ": /Count "; VAL(MID$(t, ab + 7, 4)); " | "; druckErgebnis
+    FILE_DELETE(d)
+END SUB
+
+FUNCTION druckMarke$() AS STRING
+    DIM a AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
+    RETURN MID$(letzterText, a, GTK_TEXT_GET_SELECTION_END(blatt) - a)
+END FUNCTION
+
+SUB probeDruckSchritt()
+    schritt = schritt + 1
+    DIM warten AS INTEGER = 4 * TAKT_MS
+    SELECT CASE schritt
+        CASE 1
+            ' auf leerem Blatt gibt es nichts zu drucken
+            beiSignal("drucken", "activate")
+            PRINT "Leer: "; druckSichtbar(); " "; GTK_GET_TEXT$(statusLinks)
+            beiSignal("vorlage:brief", "activate")
+            PRINT "Brief: "; LEFT$(letzterText, 21); " | "; druckMarke$(); " | "; GTK_GET_TEXT$(statusLinks)
+            PRINT "Datum heute: "; INSTR(letzterText, "Datum: " + datumLang$(DATE$())) > 0
+            beiSignal("luecke", "activate")
+            PRINT "Weiter: "; druckMarke$()
+        CASE 2
+            beiSignal("drucken", "activate")
+        CASE 3
+            druckSagen("Brief")
+            PRINT "Ruht: "; GTK_GET_PROPERTY_BOOL(formatleiste, "visible"); " "; GTK_GET_PROPERTY_BOOL(pLesen, "sensitive")
+            beiSignal("esc", "activate")
+            druckSagen("Esc")
+            ' ausgefuellt
+            DIM t AS STRING = letzterText
+            t = REPLACE$(REPLACE$(t, "Von: [Name]", "Von: Erika Muster"), "An: [Name]", "An: Lina Glut")
+            t = REPLACE$(REPLACE$(t, "[Straße und Hausnummer]", "Weg 7"), "[PLZ Ort]", "12345 Ort")
+            t = REPLACE$(REPLACE$(REPLACE$(t, "[Worum es geht]", "Ihr Angebot"), "[Text]", "ja."), "[Name]", "Erika Muster")
+            GTK_SET_TEXT(blatt, t)
+        CASE 4
+            PRINT "Name: "; textTitel$(); " | "; lueckenZeile$(letzterText); "|"
+            beiSignal("drucken", "activate")
+            druckErsatz()
+        CASE 5
+            druckSagen("Voll")
+            beiSignal("druck_los", "clicked")
+            druckSagen("Gedruckt")
+            druckDatei("Datei")
+            PRINT "Absender: "; einstText$("vorlage.absender", "")
+            druckZu()
+            ' der naechste Brief kennt ihn
+            geaendert = FALSE
+            beiSignal("vorlage:brief", "activate")
+            PRINT "Neu: "; REPLACE$(LEFT$(letzterText, 38), LF, "/"); " | "; druckMarke$()
+        CASE 6
+            ' ein langer Artikel
+            DIM lang AS STRING = "# Langes" + LF + LF
+            DIM i AS INTEGER
+            FOR i = 1 TO 160
+                lang = lang + "Absatz " + STR$(i) + " mit ein paar Worten, damit die Zeile voll wird und noch eine zweite anfängt, denn darum geht es hier." + LF + LF
+            NEXT
+            GTK_SET_TEXT(blatt, lang)
+            textHolen()
+            geaendert = FALSE
+            beiSignal("drucken", "activate")
+            druckErsatz()
+        CASE 7
+            druckSagen("Artikel")
+            beiSignal("druck_vor", "clicked")
+            druckSagen("Weiter")
+            PRINT "Bild: "; SPLIT$(druckBildKennung, "|")[1]
+            GTK_SET_TEXT(drSeitenFeld, "2-3, 5")
+            beiSignal("druck_seiten", "changed")
+            druckSagen("Einige")
+            beiSignal("druck_los", "clicked")
+            druckDatei("Datei")
+            druckPdfNach(datenOrdner + "/ablage")
+            druckDateiSagen("Als PDF", datenOrdner + "/ablage.pdf")
+            beiSignal("druck_zurueck", "clicked")
+            PRINT "Zurück: "; GTK_GET_TEXT$(druckStand); ", blass "; GTK_GET_PROPERTY_FLOAT(druckSeiten[0], "opacity") < 1.0; " "; GTK_GET_PROPERTY_FLOAT(druckSeiten[1], "opacity") < 1.0
+            GTK_SET_TEXT(drSeitenFeld, "99")
+            beiSignal("druck_seiten", "changed")
+            druckSagen("Keine")
+            GTK_SET_TEXT(drSeitenFeld, "")
+            beiSignal("druck_seiten", "changed")
+            druckWaehlen(drArt, 2)
+        CASE 8
+            druckSagen("Norm")
+            PRINT "Schrift: "; GTK_GET_PROPERTY_BOOL(drSchriftTeil, "visible")
+            GTK_SET_CHECKED(kDruckNah, TRUE)
+            beiSignal("druck_nah", "toggled")
+            PRINT "Nah: "; druckJe; " "; GTK_GET_PROPERTY_INT(druckSeiten[0], "width-request") > 400
+            GTK_SET_CHECKED(kDruckNah, FALSE)
+            beiSignal("druck_nah", "toggled")
+            ' suchen deckt das Blatt wieder auf
+            beiSignal("suchen", "activate")
+            druckSagen("Suche")
+            beiSignal("suche_zu", "clicked")
+            GTK_TEXT_SELECT(blatt, 10, 60)
+            beiSignal("drucken", "activate")
+        CASE 9
+            druckSagen("Markiert")
+            druckZu()
+            PRINT "Bilder: "; LEN([d FOR d IN DIR_LIST(vorschauOrdner$()) WHERE INSTR(d, "druck-") >= 0]) <= 4
+            ' eine eigene Vorlage
+            DIR_CREATE(vorlagenOrdner$())
+            sicherSchreiben(vorlagenOrdner$() + "/Protokoll.md", vorlageAus$("# Sitzung am {Datum}" + LF + "[Wer war da]" + LF))
+            vorlagenZeigen()
+            vorlagenZeigen()
+            PRINT "Eigene: "; LEN(vorlagenImMenue)
+            beiSignal("vorlage:" + vorlagenOrdner$() + "/Protokoll.md", "activate")
+            PRINT REPLACE$(letzterText, datumLang$(DATE$()), "heute"); druckMarke$()
+        CASE 10
+            ' ein Projekt: Szene, Kapitel, alles
+            geaendert = FALSE
+            probeBuchAnlegen()
+            beiSignal("drucken", "activate")
+            druckErsatz()
+        CASE 11
+            druckSagen("Kapitel")
+            druckWaehlen(drUmfang, 0)
+            druckSagen("Szene")
+            PRINT "Titel: "; druckTitel$()
+            druckWaehlen(drUmfang, 2)
+            druckSagen("Teil")
+            druckWaehlen(drUmfang, 3)
+            druckSagen("Alles")
+            PRINT "Titel: "; druckTitel$()
+            druckWaehlen(drArt, 1)
+            druckSagen("Artikel")
+            ' eine andere Szene: die Seiten folgen
+            szeneOeffnen(buch.liste[LEN(buch.liste) - 1])
+            druckWaehlen(drUmfang, 0)
+            druckSagen("Andere")
+            beiSignal("ueber_menue", "toggled")
+            GTK_SET_CHECKED(kUeber, TRUE)
+            beiSignal("ueber_knopf", "toggled")
+            PRINT "Übersicht: "; ueberAn; " "; druckSichtbar(); " "; GTK_GET_PROPERTY_BOOL(ueberFeld, "visible"); " "; GTK_GET_PROPERTY_BOOL(druckRoll, "visible")
+            beiSignal("drucken", "activate")
+            PRINT "Und zurück: "; ueberAn; " "; druckSichtbar(); " "; GTK_GET_PROPERTY_BOOL(ueberFeld, "visible")
+        CASE ELSE
+            ' eine Probe druckt nie aufs Papier
+            druckNach = ""
+            druckDrucker = []
+            druckSummeZeigen()
+            druckSagen("Ohne Drucker")
+            druckZu()
+            beenden()
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(warten, "probe")
+END SUB
+
+SUB probeBuchAnlegen()
+    DIM o AS STRING = datenOrdner + "/buch"
+    MKDIR(o)
+    MKDIR(o + "/szenen")
+    WRITEALL(o + "/projekt.rauch", "Titel: Rauch" + LF + LF + "# Tal" + LF + "## Nebel" + LF + "- [Eins](szenen/Eins.md)" + LF + "- [Zwei](szenen/Zwei.md)" + LF + "## Berg" + LF + "- [Vier](szenen/Vier.md)" + LF)
+    WRITEALL(o + "/szenen/Eins.md", "Rauk geht." + LF)
+    WRITEALL(o + "/szenen/Zwei.md", "Anna sieht Rauk.")
+    WRITEALL(o + "/szenen/Vier.md", "Oben ist es kalt.")
+    PRINT "Projekt: "; ladenAus(o + "/projekt.rauch")
+END SUB

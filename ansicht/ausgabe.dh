@@ -144,6 +144,7 @@ FUNCTION textTitel$() AS STRING
     DIM zeilen AS ARRAY OF STRING = SPLIT$(letzterText, LF)
     DIM bau AS Aufbau = manuskriptAufbau(zeilen)
     IF bau.titelZeile >= 0 THEN RETURN kapitelTitel$(zeilen[bau.titelZeile])
+    IF pfad = "" AND briefName$(letzterText) <> "" THEN RETURN briefName$(letzterText)
     IF pfad <> "" THEN RETURN REGEX_REPLACE(BASENAME(pfad), "\.[^.]*$", "")
     RETURN dateiStamm$(letzterText)
 END FUNCTION

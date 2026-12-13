@@ -21,7 +21,7 @@ CLASS Lauf
 END CLASS
 
 CLASS Block
-    DIM art AS STRING               ' "teil" "kapitel" "zwischen" "absatz" "zitat" "punkt" "nummer" "wechsel" "notiz"
+    DIM art AS STRING               ' "teil" "kapitel" "zwischen" "absatz" "zitat" "punkt" "nummer" "wechsel" "notiz", zum Drucken auch "titel" und "luft" (eine Leerzeile)
     DIM laeufe AS ARRAY OF Lauf
     DIM marke AS STRING             ' nur "nummer": "3."
     SUB Init(a AS STRING, l AS ARRAY OF Lauf)
@@ -121,9 +121,11 @@ FUNCTION ueberschriftBlock(art AS STRING, titel AS STRING) AS Block
     RETURN NEW Block(art, [NEW Lauf(titel, "")])
 END FUNCTION
 
-' Was aus einer Zeile wird; NIL = nichts (leer oder nur eine Notiz).
+' Was aus einer Zeile wird; NIL = nichts (leer oder nur eine Notiz). Mit
+' `mitLuft` ist eine leere der Block "luft".
 ' Ueberschriften sind hier Zwischentitel: Teile und Kapitel macht der Aufrufer.
-FUNCTION zeilenBlock(zeile AS STRING, mitNotizen AS BOOLEAN = FALSE) AS Block
+FUNCTION zeilenBlock(zeile AS STRING, mitNotizen AS BOOLEAN = FALSE, mitLuft AS BOOLEAN = FALSE) AS Block
+    IF mitLuft AND TRIM$(zeile) = "" THEN RETURN NEW Block("luft", [])
     DIM art AS STRING = zeilenArt$(zeile)
     IF art = "szene" THEN RETURN NEW Block("wechsel", [])
     IF LEFT$(art, 1) = "h" THEN
@@ -143,11 +145,11 @@ FUNCTION zeilenBlock(zeile AS STRING, mitNotizen AS BOOLEAN = FALSE) AS Block
     RETURN NEW Block("absatz", l)
 END FUNCTION
 
-' Hinter dem letzten Block, der nicht bloss eine Notiz ist
+' Hinter dem letzten Block, der nicht bloss eine Notiz oder Luft ist
 FUNCTION textEnde(b AS Buchtext) AS INTEGER
     DIM n AS INTEGER = LEN(b.bloecke)
     WHILE n > 0
-        IF b.bloecke[n - 1].art <> "notiz" THEN EXIT WHILE
+        IF b.bloecke[n - 1].art <> "notiz" AND b.bloecke[n - 1].art <> "luft" THEN EXIT WHILE
         n = n - 1
     WEND
     RETURN n
@@ -175,7 +177,7 @@ END SUB
 ' Ein Projekt, ganz oder nur der Abschnitt ab Eintrag `ab` (ein Teil, ein
 ' Kapitel, eine Szene; -1 = alles). Mit `nurFertig` bleiben Szenen ohne den
 ' Stand "fertig" draussen, und Kapitel, die dann leer sind, auch.
-FUNCTION buchAusProjekt(p AS Projekt, autor AS STRING, sprache AS STRING, ab AS INTEGER = -1, nurFertig AS BOOLEAN = FALSE, mitNotizen AS BOOLEAN = FALSE) AS Buchtext
+FUNCTION buchAusProjekt(p AS Projekt, autor AS STRING, sprache AS STRING, ab AS INTEGER = -1, nurFertig AS BOOLEAN = FALSE, mitNotizen AS BOOLEAN = FALSE, mitLuft AS BOOLEAN = FALSE) AS Buchtext
     DIM b AS Buchtext = NEW Buchtext(p.titel, autor, sprache)
     DIM von AS INTEGER = 0
     DIM bis AS INTEGER = LEN(p.liste)
@@ -205,7 +207,7 @@ FUNCTION buchAusProjekt(p AS Projekt, autor AS STRING, sprache AS STRING, ab AS 
             blockAnfuegen(b, NEW Block("wechsel", []))
             DIM roh AS STRING
             FOR EACH roh IN SPLIT$(szenenText$(p, e), LF)
-                blockAnfuegen(b, zeilenBlock(ohneCr$(roh), mitNotizen))
+                blockAnfuegen(b, zeilenBlock(ohneCr$(roh), mitNotizen, mitLuft))
             NEXT
         END IF
     NEXT
@@ -216,7 +218,7 @@ END FUNCTION
 ' Ein einzelner Text. Seine Ueberschriften gelten wie beim Anlegen eines
 ' Projekts (manuskriptAufbau): der Titel steht in `titel`, wenn eine einzige
 ' # ganz vorn steht -- sonst gilt die Vorgabe.
-FUNCTION buchAusText(text AS STRING, vorgabe AS STRING, autor AS STRING, sprache AS STRING, mitNotizen AS BOOLEAN = FALSE) AS Buchtext
+FUNCTION buchAusText(text AS STRING, vorgabe AS STRING, autor AS STRING, sprache AS STRING, mitNotizen AS BOOLEAN = FALSE, mitLuft AS BOOLEAN = FALSE) AS Buchtext
     DIM b AS Buchtext = NEW Buchtext(vorgabe, autor, sprache)
     DIM zeilen AS ARRAY OF STRING = SPLIT$(REPLACE$(text, CR + LF, LF), LF)
     DIM bau AS Aufbau = manuskriptAufbau(zeilen)
@@ -228,7 +230,7 @@ FUNCTION buchAusText(text AS STRING, vorgabe AS STRING, autor AS STRING, sprache
         ELSEIF art = "h1" OR art = "h2" THEN
             blockAnfuegen(b, ueberschriftBlock(IIF(bau.mitTeilen AND art = "h1", "teil", "kapitel"), kapitelTitel$(zeilen[i])))
         ELSE
-            blockAnfuegen(b, zeilenBlock(zeilen[i], mitNotizen))
+            blockAnfuegen(b, zeilenBlock(zeilen[i], mitNotizen, mitLuft))
         END IF
     NEXT
     buchSchliessen(b)
@@ -270,7 +272,7 @@ END FUNCTION
 FUNCTION buchLeer(b AS Buchtext) AS BOOLEAN
     DIM k AS Block
     FOR EACH k IN b.bloecke
-        IF k.art <> "teil" AND k.art <> "kapitel" AND k.art <> "notiz" THEN RETURN FALSE
+        IF k.art <> "teil" AND k.art <> "kapitel" AND k.art <> "notiz" AND k.art <> "titel" AND k.art <> "luft" THEN RETURN FALSE
     NEXT
     RETURN TRUE
 END FUNCTION

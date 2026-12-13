@@ -2217,3 +2217,84 @@ Uebersicht: FALSE FALSE
     FALSE
 gemerkt: [Microsoft Anna] 3
 Ende.
+
+=== drucken: vorlagen, luecken, seitenansicht, einzelne seiten, projekt
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei daten/einstellungen.ini
+[ansicht]
+navigator=ja
+[fenster]
+breite=1800
+hoehe=900
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+RAUCHZEICHEN_DRUCKEN_NACH={fall}/aus.pdf
+--- argumente
+--probe-drucken
+--- erwartet
+Leer: FALSE Da ist noch nichts zu drucken
+Brief: Von: [Name]
+[Straße u | [Name] | Was in eckigen Klammern steht, ist auszufüllen. Strg+J geht zum nächsten.
+Datum heute: TRUE
+Weiter: [Straße und Hausnummer]
+Brief: TRUE TRUE Blatt FALSE | Der ganze Text | Brief | Seite 1 von 1
+  1 Seite / Noch auszufüllen: [Name], [Straße und Hausnummer] und 7 weitere | Drucken TRUE | zeigt 1 von 1
+Ruht: FALSE FALSE
+Esc: FALSE FALSE Blatt TRUE | Der ganze Text | Brief | Seite 1 von 1
+  1 Seite / Noch auszufüllen: [Name], [Straße und Hausnummer] und 7 weitere | Drucken TRUE | zeigt 1 von 1
+Name: Brief – Ihr Angebot | |
+Voll: TRUE TRUE Blatt FALSE | Der ganze Text | Brief | Seite 1 von 1
+  1 Seite | Drucken TRUE | zeigt 1 von 1
+Gedruckt: TRUE TRUE Blatt FALSE | Der ganze Text | Brief | Seite 1 von 1
+  1 Seite an „Probe“ geschickt. | Drucken TRUE | zeigt 1 von 1
+Datei: /Count 1 | 1 Seite an „Probe“ geschickt.
+Absender: Erika Muster|Weg 7|12345 Ort
+Neu: Von: Erika Muster/Weg 7/12345 Ort//An: | [Name]
+Artikel: TRUE TRUE Blatt FALSE | Der ganze Text | Artikel – fortlaufend | Seite 1 und 2 von 11
+  11 Seiten | Drucken TRUE | zeigt 2 von 2
+Weiter: TRUE TRUE Blatt FALSE | Der ganze Text | Artikel – fortlaufend | Seite 3 und 4 von 11
+  11 Seiten | Drucken TRUE | zeigt 2 von 2
+Bild: 3
+Einige: TRUE TRUE Blatt FALSE | Der ganze Text | Artikel – fortlaufend | Seite 3 und 4 von 11
+  11 Seiten, gedruckt: 3 | Drucken TRUE | zeigt 2 von 2
+Datei: /Count 3 | 3 Seiten an „Probe“ geschickt.
+Als PDF: /Count 3 | 3 Seiten gespeichert: ablage.pdf
+Zurück: Seite 1 und 2 von 11, blass TRUE FALSE
+Keine: TRUE TRUE Blatt FALSE | Der ganze Text | Artikel – fortlaufend | Seite 1 und 2 von 11
+  Es gibt nur die Seiten 1 bis 11. | Drucken FALSE | zeigt 2 von 2
+Norm: TRUE TRUE Blatt FALSE | Der ganze Text | Normseiten | Seite 1 und 2 von 11
+  11 Seiten | Drucken TRUE | zeigt 2 von 2
+Schrift: FALSE
+Nah: 1 TRUE
+Suche: FALSE FALSE Blatt TRUE | Der ganze Text | Normseiten | Seite 1 und 2 von 11
+  11 Seiten | Drucken TRUE | zeigt 2 von 2
+Markiert: TRUE TRUE Blatt FALSE | Das Markierte | Normseiten | Seite 1 von 1
+  1 Seite | Drucken TRUE | zeigt 1 von 1
+Bilder: TRUE
+Eigene: 1
+# Sitzung am heute
+[Wer war da]
+[Wer war da]
+Projekt: TRUE
+Kapitel: TRUE TRUE Blatt FALSE | Kapitel: Nebel | Buchseiten | Seite 1 von 1
+  1 Seite | Drucken TRUE | zeigt 1 von 1
+Szene: TRUE TRUE Blatt FALSE | Szene: Eins | Buchseiten | Seite 1 von 1
+  1 Seite | Drucken TRUE | zeigt 1 von 1
+Titel: Rauch – Eins
+Teil: TRUE TRUE Blatt FALSE | Teil: Tal | Buchseiten | Seite 1 und 2 von 3
+  3 Seiten | Drucken TRUE | zeigt 2 von 2
+Alles: TRUE TRUE Blatt FALSE | Das ganze Buch | Buchseiten | Seite 1 und 2 von 3
+  3 Seiten | Drucken TRUE | zeigt 2 von 2
+Titel: Rauch
+Artikel: TRUE TRUE Blatt FALSE | Das ganze Buch | Artikel – fortlaufend | Seite 1 von 1
+  1 Seite | Drucken TRUE | zeigt 1 von 1
+Andere: TRUE TRUE Blatt FALSE | Szene: Vier | Artikel – fortlaufend | Seite 1 von 1
+  1 Seite | Drucken TRUE | zeigt 1 von 1
+Übersicht: TRUE FALSE TRUE FALSE
+Und zurück: FALSE TRUE FALSE
+Ohne Drucker: FALSE FALSE Blatt TRUE | Kapitel: Berg | Artikel – fortlaufend | Seite 1 von 1
+  1 Seite / Kein Drucker gefunden. Als PDF geht es trotzdem. | Drucken FALSE | zeigt 1 von 1
+Ende.

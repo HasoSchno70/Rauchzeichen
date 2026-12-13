@@ -89,6 +89,7 @@ DIM kStart AS GTKWIDGET = knopf("go-home-symbolic", "Startseite (Alt+Pos1)", "st
 DIM kNavi AS GTKWIDGET = schalter("sidebar-show-symbolic", "Gliederung ein- und ausblenden (F9)", "navi_knopf", navigator)
 DIM kOeffnen AS GTKWIDGET = knopf("document-open-symbolic", "Öffnen (Strg+O)", "oeffnen")
 DIM kSpeichern AS GTKWIDGET = knopf("document-save-symbolic", "Speichern (Strg+S)", "speichern")
+DIM kDrucken AS GTKWIDGET = knopf("document-print-symbolic", "Drucken (Strg+P)", "drucken")
 DIM verlauf AS GTKWIDGET = GTK_BOX(FALSE, 0)
 GTK_ADD_CLASS(verlauf, "linked")
 DIM kZurueck AS GTKWIDGET = knopf("edit-undo-symbolic", "Rückgängig (Strg+Z)", "rueckgaengig")
@@ -99,6 +100,7 @@ GTK_HEADERBAR_ADD(kopf, kStart)
 GTK_HEADERBAR_ADD(kopf, kNavi)
 GTK_HEADERBAR_ADD(kopf, kOeffnen)
 GTK_HEADERBAR_ADD(kopf, kSpeichern)
+GTK_HEADERBAR_ADD(kopf, kDrucken)
 GTK_HEADERBAR_ADD(kopf, verlauf)
 
 ' rechts, von aussen nach innen
@@ -144,10 +146,20 @@ DIM menue AS GTKWIDGET = GTK_MENU(kMenue, "")
 DIM nurAmDokument AS ARRAY OF GTKWIDGET = [] ' ruht auf der Startseite
 GTK_MENU_ITEM(menue, "S_tartseite", "startseite", "<Alt>Home")
 GTK_MENU_ITEM(menue, "_Neu", "neu", "<Control>n")
+DIM mVorlagen AS GTKWIDGET = GTK_MENU(menue, "Neu aus Vor_lage")
+DIM vorlageEine AS Vorlage
+FOR EACH vorlageEine IN vorlagenListe("")
+    GTK_SET_PROPERTY(GTK_MENU_ITEM(mVorlagen, "_" + vorlageEine.name, "vorlage:" + vorlageEine.kennung), "tooltip-text", vorlageEine.hinweis)
+NEXT
+GTK_MENU_ITEM(mVorlagen, "-")
+ARRAY_PUSH(nurAmDokument, GTK_MENU_ITEM(mVorlagen, "Diesen Text als _Vorlage ablegen …", "vorlage_merken"))
+GTK_MENU_ITEM(mVorlagen, "_Ordner der Vorlagen öffnen", "vorlage_ordner")
+GTK_MENU_ITEM(mVorlagen, "-")
 GTK_MENU_ITEM(menue, "Ö_ffnen …", "oeffnen", "<Control>o")
 ARRAY_PUSH(nurAmDokument, GTK_MENU_ITEM(menue, "_Speichern", "speichern", "<Control>s"))
 ARRAY_PUSH(nurAmDokument, GTK_MENU_ITEM(menue, "Speichern _unter …", "speichern_unter", "<Control><Shift>s"))
 ARRAY_PUSH(nurAmDokument, GTK_MENU_ITEM(menue, "Als _Buch ausgeben …", "ausgabe_auf", "<Control>e"))
+ARRAY_PUSH(nurAmDokument, GTK_MENU_ITEM(menue, "_Drucken …", "drucken", "<Control>p"))
 DIM pAuto AS GTKWIDGET = GTK_MENU_CHECK(menue, "_Automatisch sichern", "automatisch", "", autoSichern)
 DIM pSicherungen AS GTKWIDGET = GTK_MENU_CHECK(menue, "Si_cherungen", "si_menue", "<Control><Shift>F7", FALSE)
 ARRAY_PUSH(nurAmDokument, pSicherungen)
@@ -211,6 +223,7 @@ ARRAY_PUSH(nurAmDokument, GTK_MENU_ITEM(mBearbeiten, "_Ersetzen …", "ersetzen_
 ARRAY_PUSH(nurImProjekt, GTK_MENU_ITEM(mBearbeiten, "Im ganzen _Projekt suchen …", "ps_auf", "<Control><Shift>f"))
 ARRAY_PUSH(nurAmDokument, GTK_MENU_ITEM(mBearbeiten, "_Weitersuchen", "weiter", "F3"))
 ARRAY_PUSH(nurAmDokument, GTK_MENU_ITEM(mBearbeiten, "_Rückwärts suchen", "zurueck", "<Shift>F3"))
+ARRAY_PUSH(nurAmDokument, GTK_MENU_ITEM(mBearbeiten, "Nächste _Lücke einer Vorlage", "luecke", "<Control>j"))
 GTK_MENU_ITEM(mBearbeiten, "Suche, Fokus, Übersicht _beenden", "esc", "Escape")
 
 DIM mAbsatz AS GTKWIDGET = GTK_MENU(menue, "_Absatz")
@@ -412,6 +425,28 @@ GTK_SET_TEXT(kFsAlles, "Alles zurückholen")
 GTK_ADD_CLASS(kFsAlles, "bandknopf")
 GTK_ADD(fsBand, kFsAlles)
 
+' Ueber den Seiten beim Drucken (ansicht/drucken.dh): wo man ist und blaettern
+DIM druckBand AS GTKWIDGET = GTK_BOX(FALSE, 8)
+GTK_ADD_CLASS(druckBand, "formatleiste")
+GTK_ADD_CLASS(druckBand, "filterleiste")
+GTK_ADD_CLASS(druckBand, "f_buch")
+DIM druckTitelWort AS GTKWIDGET = GTK_LABEL("SO KOMMT ES AUS DEM DRUCKER")
+GTK_ADD_CLASS(druckTitelWort, "bandtitel")
+GTK_SET_PROPERTY(druckTitelWort, "xalign", 0.0)
+' Wird es eng, gibt der Titel nach: sonst schoebe er die Seite unter das Feld rechts
+GTK_SET_PROPERTY(druckTitelWort, "ellipsize", "end")
+GTK_ADD(druckBand, druckTitelWort, expand: TRUE)
+DIM druckStand AS GTKWIDGET = GTK_LABEL("")
+GTK_ADD_CLASS(druckStand, "summe")
+GTK_SET_PROPERTY(druckStand, "xalign", 1.0)
+GTK_ADD(druckBand, druckStand)
+DIM kDruckZurueck AS GTKWIDGET = knopf("go-previous-symbolic", "Vorige Seite", "druck_zurueck")
+DIM kDruckVor AS GTKWIDGET = knopf("go-next-symbolic", "Nächste Seite", "druck_vor")
+DIM kDruckNah AS GTKWIDGET = schalter("zoom-in-symbolic", "Nah heran: eine Seite in voller Breite", "druck_nah", FALSE)
+GTK_ADD(druckBand, kDruckZurueck)
+GTK_ADD(druckBand, kDruckVor)
+GTK_ADD(druckBand, kDruckNah)
+
 ' Suchleiste
 DIM suchHuelle AS GTKWIDGET = GTK_REVEALER()
 GTK_SET_PROPERTY(suchHuelle, "transition-duration", 150)
@@ -531,6 +566,7 @@ GTK_ADD_CLASS(flaeche, "arbeitsflaeche")
 GTK_ADD(flaeche, formatleiste)
 GTK_ADD(flaeche, ueberFilter)
 GTK_ADD(flaeche, fsBand)
+GTK_ADD(flaeche, druckBand)
 GTK_ADD(flaeche, roll, expand: TRUE)
 ' Beim Vorlesen liegt unter dem Blatt eine zweite Leiste (ansicht/vorlesen.dh)
 DIM leseHuelle AS GTKWIDGET = GTK_REVEALER()
@@ -652,6 +688,24 @@ GTK_ADD(strangSaeule, strangRoll, expand: TRUE)
 GTK_ADD(strangQuer, strangSaeule)
 GTK_ADD(strangFeld, strangQuer, expand: TRUE)
 GTK_ADD(flaeche, strangFeld, expand: TRUE)
+
+' Die Seiten beim Drucken: zwei Kisten, ihr Bild ist der Hintergrund
+DIM druckRoll AS GTKWIDGET = GTK_SCROLLED()
+GTK_ADD_CLASS(druckRoll, "drucktisch")
+GTK_SET_PROPERTY(druckRoll, "hscrollbar-policy", "external")
+DIM druckReihe AS GTKWIDGET = GTK_BOX(FALSE, 24)
+GTK_SET_PROPERTY(druckReihe, "halign", "center")
+GTK_SET_PROPERTY(druckReihe, "valign", "center")
+GTK_ADD_CLASS(druckReihe, "druckreihe")
+DIM druckSeiten AS ARRAY OF GTKWIDGET = [GTK_BOX(TRUE, 0), GTK_BOX(TRUE, 0)]
+DIM druckNr AS INTEGER
+FOR druckNr = 0 TO 1
+    GTK_ADD_CLASS(druckSeiten[druckNr], "druckseite")
+    GTK_ADD_CLASS(druckSeiten[druckNr], "ds" + STR$(druckNr))
+    GTK_ADD(druckReihe, druckSeiten[druckNr])
+NEXT
+GTK_ADD(druckRoll, druckReihe)
+GTK_ADD(flaeche, druckRoll, expand: TRUE)
 GTK_SET_PROPERTY(teiler, "position", CLAMP(einstZahl("ansicht.navibreite", 290), 160, 560))
 DIM mitte AS GTKWIDGET = GTK_BOX(FALSE, 0)
 GTK_ADD(mitte, teiler, expand: TRUE)
@@ -760,6 +814,16 @@ SUB startKnopf(sinnbild AS STRING, wort AS STRING, hinweis AS STRING, bereich AS
 END SUB
 startKnopf("accessories-dictionary-symbolic", "Neues Buch", "Teile, Kapitel und Szenen", "schreiben", "projekt_neu")
 startKnopf("document-new-symbolic", "Neuer Text", "Ein leeres Blatt", "ueber", "neu")
+' je Vorlage ein kleiner Knopf, alle in einer Reihe
+DIM startVorlagen AS GTKWIDGET = GTK_BOX(FALSE, 8)
+FOR EACH vorlageEine IN vorlagenListe("")
+    DIM vorlagenKnopf AS GTKWIDGET = GTK_BUTTON(vorlageEine.name)
+    GTK_ADD_CLASS(vorlagenKnopf, "startvorlage")
+    GTK_SET_PROPERTY(vorlagenKnopf, "tooltip-text", vorlageEine.hinweis)
+    GTK_CONNECT(vorlagenKnopf, "clicked", "vorlage:" + vorlageEine.kennung)
+    GTK_ADD(startVorlagen, vorlagenKnopf, expand: TRUE)
+NEXT
+GTK_ADD(startNeues, startVorlagen)
 startKnopf("document-open-symbolic", "Öffnen …", "Buch oder Text von der Platte", "szene", "oeffnen")
 GTK_SET_PROPERTY(startNeues, "width-request", 268)
 GTK_SET_PROPERTY(startNeues, "hexpand", FALSE)     ' die Zeilen darin dehnten sie sonst
@@ -1560,6 +1624,99 @@ GTK_ADD(ausKnoepfe, ausVorschau, expand: TRUE)
 GTK_ADD(ausKnoepfe, ausSpeichern, expand: TRUE)
 GTK_ADD(ausgabeFeld, ausKnoepfe)
 GTK_ADD(mitte, ausgabeFeld)
+
+' Drucken: was, wie, womit (ansicht/drucken.dh)
+DIM druckFeld AS GTKWIDGET = GTK_BOX(TRUE, 0)
+DIM drKlasse AS STRING
+FOR EACH drKlasse IN ["navigator", "kartenfeld", "szenenfeld", "stilfeld", "ausgabefeld"]
+    GTK_ADD_CLASS(druckFeld, drKlasse)
+NEXT
+GTK_SET_PROPERTY(druckFeld, "width-request", FELD_BREITE)
+feldKopf("DRUCKEN", druckFeld, "buch", "druck_zu")
+DIM drRoll AS GTKWIDGET = GTK_SCROLLED()
+GTK_SET_PROPERTY(drRoll, "hscrollbar-policy", "never")
+DIM drSaeule AS GTKWIDGET = GTK_BOX(TRUE, 4)
+GTK_ADD(drRoll, drSaeule)
+GTK_ADD(druckFeld, drRoll, expand: TRUE)
+
+FUNCTION drTeil(titel AS STRING) AS GTKWIDGET
+    DIM b AS GTKWIDGET = GTK_BOX(TRUE, 4)
+    ueberschrift(titel, b)
+    GTK_ADD(drSaeule, b)
+    RETURN b
+END FUNCTION
+FUNCTION drWahl(eintraege AS ARRAY OF STRING, hinweis AS STRING, wohin AS GTKWIDGET) AS GTKWIDGET
+    DIM d AS GTKWIDGET = GTK_DROPDOWN(eintraege)
+    GTK_SET_PROPERTY(d, "tooltip-text", hinweis)
+    GTK_CONNECT(d, "changed", "druck_wahl")
+    GTK_ADD(wohin, d, expand: wohin <> drSaeule)
+    RETURN d
+END FUNCTION
+FUNCTION drKasten(text AS STRING, hinweis AS STRING, wohin AS GTKWIDGET) AS GTKWIDGET
+    DIM c AS GTKWIDGET = GTK_CHECKBOX(text, FALSE)
+    GTK_SET_PROPERTY(c, "tooltip-text", hinweis)
+    GTK_SET_PROPERTY(c, "focus-on-click", FALSE)
+    GTK_CONNECT(c, "toggled", "druck_wahl")
+    GTK_ADD(wohin, c)
+    RETURN c
+END FUNCTION
+
+DIM drWasTeil AS GTKWIDGET = drTeil("WAS")
+DIM drUmfang AS GTKWIDGET = drWahl([], "Wie viel davon gedruckt wird", drWasTeil)
+DIM drArtTeil AS GTKWIDGET = drTeil("AUSSEHEN")
+DIM drArt AS GTKWIDGET = drWahl(DRUCK_NAMEN, "Brief mit Anschriftfeld, fortlaufender Artikel, Normseiten für den Verlag oder Buchseiten", drArtTeil)
+DIM drSchriftTeil AS GTKWIDGET = GTK_BOX(TRUE, 4)
+GTK_ADD(drArtTeil, drSchriftTeil)
+DIM drSchriftZeile AS GTKWIDGET = GTK_BOX(FALSE, 0)
+GTK_ADD(drSchriftTeil, drSchriftZeile)
+DIM drNamen AS ARRAY OF STRING
+DIM drEine AS Buchschrift
+FOR EACH drEine IN druckSchriftenJetzt
+    ARRAY_PUSH(drNamen, drEine.name)
+NEXT
+DIM drSchrift AS GTKWIDGET = drWahl(drNamen, IIF(jedeSchriftDruckbar(), "Schrift", "Schrift. Andere druckt erst die Fassung von Drachenhauch nach 2026.62 richtig."), drSchriftZeile)
+DIM drPunkt AS GTKWIDGET = GTK_SPINBUTTON(BUCH_PUNKT_MIN, BUCH_PUNKT_MAX, 0.5)
+GTK_SET_PROPERTY(drPunkt, "digits", 1)
+GTK_SET_PROPERTY(drPunkt, "width-chars", 4)
+GTK_SET_PROPERTY(drPunkt, "tooltip-text", "Schriftgröße in Punkt")
+GTK_CONNECT(drPunkt, "value-changed", "druck_wahl")
+GTK_ADD(drSchriftZeile, drPunkt)
+DIM drBlocksatz AS GTKWIDGET = drKasten("Blocksatz", "Zeilen links und rechts bündig", drSchriftTeil)
+DIM drTrennen AS GTKWIDGET = drKasten("Silben trennen", "Mit den Trennmustern von LibreOffice oder vom System", drSchriftTeil)
+DIM drWomitTeil AS GTKWIDGET = drTeil("DRUCKER")
+DIM drDrucker AS GTKWIDGET = drWahl([], "Wohin gedruckt wird", drWomitTeil)
+DIM drSeitenZeile AS GTKWIDGET = GTK_BOX(FALSE, 6)
+GTK_ADD_CLASS(drSeitenZeile, "masszeile")
+GTK_ADD(drWomitTeil, drSeitenZeile)
+GTK_ADD(drSeitenZeile, GTK_LABEL("Seiten"))
+DIM drSeitenFeld AS GTKWIDGET = GTK_ENTRY("")
+GTK_SET_PROPERTY(drSeitenFeld, "placeholder-text", "alle")
+GTK_SET_PROPERTY(drSeitenFeld, "width-chars", 8)
+GTK_SET_PROPERTY(drSeitenFeld, "tooltip-text", "Nur diese Seiten, zum Beispiel 1-3, 5. Leer: alle.")
+GTK_CONNECT(drSeitenFeld, "changed", "druck_seiten")
+GTK_CONNECT(drSeitenFeld, "activate", "druck_los")
+GTK_ADD(drSeitenZeile, drSeitenFeld, expand: TRUE)
+GTK_ADD(drSeitenZeile, GTK_LABEL("Exemplare"))
+DIM drKopien AS GTKWIDGET = GTK_SPINBUTTON(1, 99, 1)
+GTK_SET_PROPERTY(drKopien, "width-chars", 2)
+GTK_SET_PROPERTY(drKopien, "tooltip-text", "Wie oft")
+GTK_ADD(drSeitenZeile, drKopien)
+
+DIM drSumme AS GTKWIDGET = ausZeile("", "lesbarkeit")
+GTK_ADD_CLASS(drSumme, "ergebnis")
+GTK_ADD(druckFeld, drSumme)
+DIM drKnoepfe AS GTKWIDGET = GTK_BOX(FALSE, 8)
+GTK_ADD_CLASS(drKnoepfe, "ausknoepfe")
+DIM drPdf AS GTKWIDGET = GTK_BUTTON("Als _PDF …")
+GTK_SET_PROPERTY(drPdf, "tooltip-text", "Dieselben Seiten als Datei")
+GTK_CONNECT(drPdf, "clicked", "druck_pdf")
+DIM drLos AS GTKWIDGET = GTK_BUTTON("_Drucken")
+GTK_ADD_CLASS(drLos, "haupt")
+GTK_CONNECT(drLos, "clicked", "druck_los")
+GTK_ADD(drKnoepfe, drPdf, expand: TRUE)
+GTK_ADD(drKnoepfe, drLos, expand: TRUE)
+GTK_ADD(druckFeld, drKnoepfe)
+GTK_ADD(mitte, druckFeld)
 
 ' Zielleiste: schiebt sich ueber die Statusleiste
 DIM zielHuelle AS GTKWIDGET = GTK_REVEALER()

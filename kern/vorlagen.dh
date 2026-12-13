@@ -1,0 +1,221 @@
+' Rauchzeichen -- Vorlagen: womit ein neuer Text anfaengt, und der Kopf eines Briefs
+'
+' Eine Vorlage ist ein gewoehnlicher Text. Was noch auszufuellen ist, steht in
+' eckigen Klammern ("[Ort]") -- eine Luecke; Strg+J geht zur naechsten. In
+' geschweiften Klammern steht, was das Programm selbst weiss: {Datum}, {Name},
+' {Absender}. Was es nicht weiss, wird eine Luecke.
+'
+' Eigene Vorlagen sind .md-Dateien im Ordner "vorlagen" neben den Einstellungen.
+'
+' Ein Brief hat oben einen Kopf aus Zeilen mit einem Wort davor:
+'
+'   Von: Erika Muster            (die Zeilen darunter gehoeren dazu)
+'   An: Herrn Max Beispiel
+'   Datum: 13. Dezember 2026
+'   Betreff: Ihr Schreiben vom 1. Dezember
+'   Anlagen: 2 Fotos
+'
+' Mindestens "An:" und noch eines davon, dann ist es ein Brief. Der erste Absatz
+' ohne ein solches Wort beendet den Kopf.
+'
+' Ohne Oberflaeche; braucht text, datei, regex.
+
+DIM BRIEF_WORTE AS ARRAY OF STRING = ["von", "an", "datum", "betreff", "anlagen"]
+
+CONST LUECKE_MUSTER = "\[[^\[\]\n]*\p{L}[^\[\]\n]*\]"     ' "[Ort]", nicht "[…]"; ein Link ist keine
+
+CLASS Brief
+    DIM von AS ARRAY OF STRING
+    DIM an AS ARRAY OF STRING
+    DIM datum AS STRING
+    DIM betreff AS STRING
+    DIM anlagen AS ARRAY OF STRING
+    DIM text AS STRING              ' was unter dem Kopf steht
+    DIM ab AS INTEGER               ' und wo es im ganzen Text beginnt
+END CLASS
+
+CLASS Vorlage
+    DIM kennung AS STRING           ' "brief", "artikel", "manuskript" oder der Pfad der Datei
+    DIM name AS STRING
+    DIM hinweis AS STRING
+    SUB Init(k AS STRING, n AS STRING, h AS STRING)
+        kennung = k
+        name = n
+        hinweis = h
+    END SUB
+END CLASS
+
+' --- Der Brief --------------------------------------------------------------------
+
+' "Betreff: Hallo" -> ("betreff", "Hallo"); sonst ("", "")
+FUNCTION briefZeile(zeile AS STRING) AS TUPLE
+    DIM p AS INTEGER = INSTR(zeile, ":")
+    IF p > 0 AND p < 10 THEN
+        DIM wort AS STRING = LOWER$(TRIM$(LEFT$(zeile, p)))
+        IF ARRAY_INDEXOF(BRIEF_WORTE, wort) >= 0 THEN RETURN (wort, TRIM$(MID$(zeile, p + 1)))
+    END IF
+    RETURN ("", "")
+END FUNCTION
+
+' Der Brief in einem Text, NIL = es ist keiner
+FUNCTION briefAus(text AS STRING) AS Brief
+    DIM b AS Brief = NEW Brief()
+    DIM jetzt AS STRING = ""            ' wozu die Zeile gehoert
+    DIM gesehen AS ARRAY OF STRING
+    DIM stelle AS INTEGER = 0
+    b.ab = LEN(text)
+    DIM roh AS STRING
+    FOR EACH roh IN SPLIT$(text, LF)
+        DIM zeile AS STRING = TRIM$(REPLACE$(roh, CR, ""))
+        DIM wort, rest AS STRING
+        (wort, rest) = briefZeile(zeile)
+        IF wort <> "" AND ARRAY_INDEXOF(gesehen, wort) < 0 THEN
+            jetzt = wort
+            ARRAY_PUSH(gesehen, wort)
+            zeile = rest
+        ELSEIF zeile = "" THEN
+            jetzt = ""
+        ELSEIF jetzt = "" THEN
+            b.ab = stelle
+            EXIT FOR
+        END IF
+        IF zeile <> "" THEN
+            SELECT CASE jetzt
+                CASE "von"
+                    ARRAY_PUSH(b.von, zeile)
+                CASE "an"
+                    ARRAY_PUSH(b.an, zeile)
+                CASE "datum"
+                    b.datum = TRIM$(b.datum + " " + zeile)
+                CASE "betreff"
+                    b.betreff = TRIM$(b.betreff + " " + zeile)
+                CASE "anlagen"
+                    ARRAY_PUSH(b.anlagen, zeile)
+            END SELECT
+        END IF
+        stelle = stelle + LEN(roh) + 1
+    NEXT
+    IF ARRAY_INDEXOF(gesehen, "an") < 0 OR LEN(gesehen) < 2 THEN RETURN NIL
+    b.text = MID$(text, b.ab)
+    RETURN b
+END FUNCTION
+
+' Wie seine Datei heissen moechte: "Brief – Ihr Schreiben"; "" = es ist keiner
+FUNCTION briefName$(text AS STRING) AS STRING
+    DIM b AS Brief = briefAus(text)
+    IF b = NIL THEN RETURN ""
+    DIM was AS STRING = b.betreff
+    IF was = "" AND LEN(b.an) > 0 THEN was = b.an[0]
+    IF was = "" OR REGEX_MATCH(was, LUECKE_MUSTER) THEN RETURN "Brief"
+    RETURN "Brief – " + was
+END FUNCTION
+
+' Der Absender, wenn er ausgefuellt ist; sonst ""
+FUNCTION absenderAus$(text AS STRING) AS STRING
+    DIM b AS Brief = briefAus(text)
+    IF b = NIL THEN RETURN ""
+    DIM t AS STRING = JOIN$(b.von, LF)
+    RETURN IIF(REGEX_MATCH(t, LUECKE_MUSTER), "", t)
+END FUNCTION
+
+' --- Luecken ----------------------------------------------------------------------
+
+' Die erste ab `ab`: (Anfang, Laenge); (-1, 0) = keine mehr
+FUNCTION lueckeHinter(text AS STRING, ab AS INTEGER) AS TUPLE
+    DIM a, n AS INTEGER
+    (a, n) = REGEX_FIND_POS(text, LUECKE_MUSTER, CLAMP(ab, 0, LEN(text)))
+    WHILE a >= 0
+        ' "[Wort](Adresse)" ist ein Link
+        IF MID$(text, a + n, 1) <> "(" THEN RETURN (a, n)
+        (a, n) = REGEX_FIND_POS(text, LUECKE_MUSTER, a + n)
+    WEND
+    RETURN (-1, 0)
+END FUNCTION
+
+' Dasselbe, am Ende wieder von vorn
+FUNCTION lueckeAb(text AS STRING, ab AS INTEGER) AS TUPLE
+    DIM a, n AS INTEGER
+    (a, n) = lueckeHinter(text, ab)
+    IF a < 0 THEN (a, n) = lueckeHinter(text, 0)
+    RETURN (a, n)
+END FUNCTION
+
+FUNCTION luecken(text AS STRING) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM a, n AS INTEGER
+    (a, n) = lueckeHinter(text, 0)
+    WHILE a >= 0
+        ARRAY_PUSH(aus, MID$(text, a, n))
+        (a, n) = lueckeHinter(text, a + n)
+    WEND
+    RETURN aus
+END FUNCTION
+
+' "Noch auszufüllen: [Ort], [Datum] und 2 weitere"; "" = keine
+FUNCTION lueckenZeile$(text AS STRING) AS STRING
+    DIM l AS ARRAY OF STRING = luecken(text)
+    DIM n AS INTEGER = LEN(l)
+    IF n = 0 THEN RETURN ""
+    DIM aus AS STRING = "Noch auszufüllen: " + l[0]
+    IF n > 1 THEN aus = aus + ", " + l[1]
+    IF n = 3 THEN aus = aus + ", " + l[2]
+    IF n > 3 THEN aus = aus + " und " + STR$(n - 2) + " weitere"
+    RETURN aus
+END FUNCTION
+
+' --- Die Vorlagen -----------------------------------------------------------------
+
+FUNCTION vorlagenText$(kennung AS STRING) AS STRING
+    SELECT CASE kennung
+        CASE "brief"
+            RETURN JOIN$(["Von: {Absender}", "", "An: [Name]", "[Straße und Hausnummer]", "[PLZ Ort]", "", "Datum: {Datum}", "Betreff: [Worum es geht]", "", "Sehr geehrte Damen und Herren,", "", "[Text]", "", "Mit freundlichen Grüßen", "", "", "", "{Name}", ""], LF)
+        CASE "artikel"
+            RETURN JOIN$(["# [Überschrift]", "", "**[Vorspann: in zwei Sätzen, worum es geht]**", "", "Von {Name}", "", "[Text]", "", "## [Zwischenüberschrift]", "", "[Text]", ""], LF)
+        CASE "manuskript"
+            RETURN JOIN$(["# [Titel]", "", "## [Erstes Kapitel]", "", "[Hier beginnt die Geschichte]", ""], LF)
+    END SELECT
+    RETURN REPLACE$(READALL(kennung), CR, "")
+END FUNCTION
+
+' Die eingebauten, dann die eigenen nach ihrem Namen
+FUNCTION vorlagenListe(ordner AS STRING) AS ARRAY OF Vorlage
+    DIM aus AS ARRAY OF Vorlage = [
+        NEW Vorlage("brief", "Brief", "Mit Anschriftfeld: passt gefaltet in den Fensterumschlag"),
+        NEW Vorlage("artikel", "Artikel", "Überschrift, Vorspann, Zwischenüberschriften"),
+        NEW Vorlage("manuskript", "Manuskript", "Für den Verlag: gedruckt als Normseiten")]
+    IF NOT DIR_EXISTS(ordner) THEN RETURN aus
+    DIM namen AS ARRAY OF STRING
+    DIM d AS STRING
+    FOR EACH d IN DIR_LIST(ordner)
+        IF LOWER$(RIGHT$(d, 3)) = ".md" THEN ARRAY_PUSH(namen, BASENAME(d))
+    NEXT
+    SORT(namen)
+    FOR EACH d IN namen
+        ARRAY_PUSH(aus, NEW Vorlage(ordner + "/" + d, LEFT$(d, LEN(d) - 3), "Eigene Vorlage"))
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' {Absender} kann mehrere Zeilen haben, {Name} ist ihre erste
+FUNCTION vorlageFuellen$(text AS STRING, absender AS STRING, name AS STRING, datum AS STRING) AS STRING
+    DIM von AS STRING = absender
+    DIM wer AS STRING = name
+    IF wer = "" AND von <> "" THEN wer = SPLIT$(von, LF)[0]
+    IF von = "" THEN von = IIF(wer = "", "[Name]", wer) + LF + "[Straße und Hausnummer]" + LF + "[PLZ Ort]"
+    IF wer = "" THEN wer = "[Name]"
+    RETURN REPLACE$(REPLACE$(REPLACE$(text, "{Absender}", von), "{Name}", wer), "{Datum}", datum)
+END FUNCTION
+
+' Ein Text als Vorlage: das Datum eines Briefs setzt sie beim naechsten Mal selbst
+FUNCTION vorlageAus$(text AS STRING) AS STRING
+    DIM b AS Brief = briefAus(text)
+    IF b = NIL THEN RETURN text
+    RETURN REGEX_REPLACE(LEFT$(text, b.ab), "(?mi)^datum:.*$", "Datum: {Datum}") + MID$(text, b.ab)
+END FUNCTION
+
+' "2026-12-13" -> "13. Dezember 2026"
+FUNCTION datumLang$(iso AS STRING) AS STRING
+    DIM MONATE AS ARRAY OF STRING = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
+    DIM t AS ARRAY OF STRING = SPLIT$(iso, "-")
+    RETURN STR$(INT(VAL(t[2]))) + ". " + MONATE[INT(VAL(t[1])) - 1] + " " + t[0]
+END FUNCTION

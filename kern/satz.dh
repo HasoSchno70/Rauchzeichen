@@ -117,13 +117,13 @@ FUNCTION schriftOrdner() AS ARRAY OF STRING
     RETURN ["C:/Windows/Fonts", "/Library/Fonts", "/System/Library/Fonts/Supplemental", "/usr/share/fonts/truetype/ebgaramond", "/usr/share/fonts/truetype/liberation", "/usr/share/fonts/truetype/liberation2", "/usr/share/fonts/liberation-serif", "/usr/share/fonts/truetype/noto", "/usr/share/fonts/noto"]
 END FUNCTION
 
-' Was an Buchschriften da ist: eine Schrift zaehlt nur mit allen vier Schnitten
-FUNCTION buchSchriften(ordner AS ARRAY OF STRING) AS ARRAY OF Buchschrift
+' Was davon da ist: eine Schrift zaehlt nur mit allen vier Schnitten
+FUNCTION schriftenAus(liste AS ARRAY OF STRING, ordner AS ARRAY OF STRING) AS ARRAY OF Buchschrift
     DIM aus AS ARRAY OF Buchschrift
     DIM da AS ARRAY OF STRING
     DIM eintrag AS STRING
     DIM o AS STRING
-    FOR EACH eintrag IN SCHRIFT_DATEIEN
+    FOR EACH eintrag IN liste
         DIM t AS ARRAY OF STRING = SPLIT$(eintrag, "|")
         FOR EACH o IN ordner
             IF ARRAY_INDEXOF(da, t[0]) >= 0 THEN EXIT FOR
@@ -138,8 +138,11 @@ FUNCTION buchSchriften(ordner AS ARRAY OF STRING) AS ARRAY OF Buchschrift
             END IF
         NEXT
     NEXT
-    ARRAY_PUSH(aus, NEW Buchschrift("serif", "DejaVu Serif", []))
     RETURN aus
+END FUNCTION
+
+FUNCTION buchSchriften(ordner AS ARRAY OF STRING) AS ARRAY OF Buchschrift
+    RETURN schriftenAus(SCHRIFT_DATEIEN, ordner) + [NEW Buchschrift("serif", "DejaVu Serif", [])]
 END FUNCTION
 
 ' --- Messen ------------------------------------------------------------------------
@@ -160,8 +163,23 @@ CLASS Stueck
     END SUB
 END CLASS
 
+' Eine feine Linie, in mm vom Rand des Papiers
+CLASS Strich
+    DIM x1 AS FLOAT
+    DIM y1 AS FLOAT
+    DIM x2 AS FLOAT
+    DIM y2 AS FLOAT
+    SUB Init(a AS FLOAT, b AS FLOAT, c AS FLOAT, d AS FLOAT)
+        x1 = a
+        y1 = b
+        x2 = c
+        y2 = d
+    END SUB
+END CLASS
+
 CLASS Seite
     DIM stuecke AS ARRAY OF Stueck
+    DIM striche AS ARRAY OF Strich
     DIM nummer AS INTEGER
     DIM ohneZahl AS BOOLEAN         ' zaehlt mit, zeigt es aber nicht
 END CLASS
@@ -529,8 +547,8 @@ SUB kapitelSetzen(s AS Satz, b AS Block)
     END IF
 END SUB
 
-' Das Buch auf Seiten verteilen; noch ist nichts gezeichnet
-FUNCTION setzen(b AS Buchtext, art AS Satzart, schriften AS ARRAY OF Buchschrift) AS Satz
+' Ein leeres PDF mit seinen Schriften und der ersten Seite
+FUNCTION satzAnlegen(b AS Buchtext, art AS Satzart, schriften AS ARRAY OF Buchschrift) AS Satz
     DIM s AS Satz = NEW Satz()
     s.art = art
     s.p = PDF_NEW(art.papier)
@@ -547,12 +565,23 @@ FUNCTION setzen(b AS Buchtext, art AS Satzart, schriften AS ARRAY OF Buchschrift
     s.breite = PDF_PAGE_WIDTH(s.p) - art.links - art.rechts
     IF art.normseite THEN s.breite = wortVon(s, REPEAT$("n", 60), "mono", art.groesse, FALSE).breite + 0.01
     neueSeite(s)
+    RETURN s
+END FUNCTION
+
+' Das Buch auf Seiten verteilen; noch ist nichts gezeichnet
+FUNCTION setzen(b AS Buchtext, art AS Satzart, schriften AS ARRAY OF Buchschrift) AS Satz
+    DIM s AS Satz = satzAnlegen(b, art, schriften)
     DIM g AS FLOAT = art.groesse
     DIM frisch AS BOOLEAN = TRUE        ' nach einer Ueberschrift oder Luecke: kein Einzug
     DIM vorher AS STRING = ""           ' "absatz", "zitat", "punkt", "nummer", sonst ""
     DIM k AS Block
     FOR EACH k IN b.bloecke
         SELECT CASE k.art
+            CASE "luft"
+                ' im Buch trennen Leerzeilen nur
+            CASE "titel"
+                titelSetzen(s, blockText$(k), IIF(art.normseite, "fett", ""), IIF(art.normseite, g, g * 1.9), IIF(art.normseite, "links", "mitte"))
+                s.voll = s.voll + IIF(art.normseite, 1, 3)
             CASE "teil", "kapitel"
                 kapitelSetzen(s, k)
                 frisch = TRUE
@@ -679,12 +708,16 @@ END SUB
 FUNCTION satzPdf(b AS Buchtext, art AS Satzart, schriften AS ARRAY OF Buchschrift) AS Satz
     DIM s AS Satz = setzen(b, art, schriften)
     IF art.titelei THEN titeleiSetzen(s, b)
+    alleZeichnen(s, b)
+    RETURN s
+END FUNCTION
+
+SUB alleZeichnen(s AS Satz, b AS Buchtext)
     DIM i AS INTEGER
     FOR i = 0 TO LEN(s.seiten) - 1
         seiteZeichnen(s, b, i)
     NEXT
-    RETURN s
-END FUNCTION
+END SUB
 
 SUB seiteZeichnen(s AS Satz, b AS Buchtext, i AS INTEGER)
     DIM seite AS Seite = s.seiten[i]
@@ -694,6 +727,11 @@ SUB seiteZeichnen(s AS Satz, b AS Buchtext, i AS INTEGER)
     ' eine leere bekommt darum ein Zeichen, eines, das man nicht sieht
     PDF_SET_FONT(s.p, s.art.schrift, g)
     IF LEN(seite.stuecke) = 0 THEN PDF_TEXT(s.p, s.art.links, s.art.oben, " ")
+    DIM st AS Strich
+    FOR EACH st IN seite.striche
+        PDF_LINE_WIDTH(s.p, 0.12)
+        PDF_LINE(s.p, st.x1, st.y1, st.x2, st.y2)
+    NEXT
     DIM jetzt AS STRING = s.art.schrift + STR$(g)
     DIM t AS Stueck
     FOR EACH t IN seite.stuecke

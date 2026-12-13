@@ -26,7 +26,40 @@ ihren Farben, ebenso der Stand jeder Szene.
 hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text.
 
-## Stand: Stufe 20 – Vorlesen
+## Stand: Stufe 21 – Drucken und Vorlagen
+
+![Ein Brief, wie er aus dem Drucker kommt](screenshot-drucken.png)
+
+**Drucken** (`Strg+P` oder der Drucker oben) zeigt in der Mitte die Seiten, wie
+sie aus dem Drucker kommen, eine oder zwei nebeneinander, und rechts, was und
+wie. `Esc` geht zurück zum Text.
+
+- **Was:** der ganze Text oder das, was gerade markiert ist; in einem Projekt die
+  Szene, ihr Kapitel, ihr Teil oder das ganze Buch.
+- **Wie:** als *Brief*, als *Artikel* fortlaufend, als *Normseiten* oder gesetzt
+  wie ein *Buch*, jeweils auf A4.
+- **Nur einzelne Seiten:** `1-3, 5` oder `4-` bis zum Schluss. Was nicht gedruckt
+  wird, steht blass da.
+- **Als PDF …** speichert genau diese Seiten, auch ohne Drucker.
+- **Die Schrift:** Unter Windows stehen vorerst nur Times New Roman und Arial zur
+  Wahl, denn Drachenhauch 2026.62 druckt dort jede andere falsch. Unter macOS und
+  Linux gibt es alle, die auch *Als Buch ausgeben* kennt.
+
+**Neu aus Vorlage** (im Menü und auf der Startseite): *Brief*, *Artikel*,
+*Manuskript*. Was auszufüllen ist, steht in eckigen Klammern; `Strg+J` geht zur
+nächsten Lücke, und was man tippt, ersetzt sie. Vor dem Drucken steht rechts, was
+noch offen ist.
+
+- **Ein Brief** hat oben einen Kopf aus gewöhnlichen Zeilen: `Von:`, `An:`,
+  `Datum:`, `Betreff:`, `Anlagen:`. Gedruckt steht die Anschrift dort, wo das
+  Fenster im Umschlag sitzt (DIN 5008, Form B), mit Falzmarken am Rand.
+- **Der Absender** eines gedruckten Briefs steht im nächsten schon da, das Datum
+  ist das von heute.
+- **Eigene Vorlagen:** *Diesen Text als Vorlage ablegen* im selben Menü. Es sind
+  `.md`-Dateien im Ordner `vorlagen` neben den Einstellungen; für `{Datum}` und
+  `{Name}` setzt das Programm ein, was es weiß.
+
+Aus Stufe 20 – Vorlesen:
 
 ![Der Satz, der gerade zu hören ist, steht hinterlegt auf dem Blatt](screenshot-vorlesen.png)
 
@@ -646,7 +679,9 @@ mitnimmt, `farben.dhtest` ob jede Schrift auf ihrem Grund zu lesen ist (bei
 Tag und bei Nacht), die Farben der Kapitel und die Größe des Fensters,
 `recherche.dhtest` die Einträge der Recherche, ihre Verknüpfungen und was
 sich öffnen lässt, `vorlesen.dhtest` welche Sätze die Stimme bekommt und wo
-sie im Text stehen – alle sechsundzwanzig ohne Oberfläche. `grammatik.dhtest`
+sie im Text stehen, `drucken.dhtest` Vorlagen, Lücken, den Briefkopf, den Satz
+von Brief und Artikel und welche Seiten gemeint sind – alle siebenundzwanzig
+ohne Oberfläche. `grammatik.dhtest`
 prüft, was vom Modul `grammar` auf das Blatt kommt, was LanguageTool gefragt
 wird und was von seiner Antwort gilt; es braucht kein LanguageTool, ein kleiner Ersatz (`_sprachdienst.dh`) antwortet an
 seiner Stelle. `programm.dhtest` prüft das ganze Programm mit GTK:
@@ -654,14 +689,15 @@ seiner Stelle. `programm.dhtest` prüft das ganze Programm mit GTK:
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
 dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
-`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-Dateien, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-suche` mit der Suche im
+`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-Dateien, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
 ganzen Projekt, `--probe-bereiche` mit der Leiste links, `--probe-recherche` mit der
 Recherche (geöffnet wird dabei nichts); `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
 Entwurf in einen anderen Ordner, `RAUCHZEICHEN_RUHE_MS` verkürzt die
 Wartezeit vor dem automatischen Sichern, `RAUCHZEICHEN_SICHERN_MS` die
 zwischen zwei Sicherungen, und mit `RAUCHZEICHEN_STUMM` tut die Stimme nur so
-und braucht je Satz so viele Millisekunden. Die Proben nehmen dem, der gerade
+und braucht je Satz so viele Millisekunden. `RAUCHZEICHEN_DRUCKEN_NACH` schreibt,
+was zum Drucker ginge, in diese PDF-Datei; ohne sie druckt eine Probe gar nicht. Die Proben nehmen dem, der gerade
 etwas anderes tippt, nicht die Tastatur weg; `RAUCHZEICHEN_HINTEN=1` tut das
 auch für einen gewöhnlichen Start.
 
@@ -708,7 +744,8 @@ das Ziehen und Ablegen (`GTK_DRAG_SOURCE`, `GTK_DROP_TARGET`) und
 19. ~~Sicherungen; Änderungen von außen~~
 20. ~~Word-Dateien öffnen und speichern~~
 21. ~~Das ganze Kapitel am Stück~~
-22. ~~Vorlesen~~ (dieser Stand)
+22. ~~Vorlesen~~
+23. ~~Drucken mit Seitenansicht; Vorlagen für Brief, Artikel, Manuskript~~ (dieser Stand)
 
 ## Lizenz
 

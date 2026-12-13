@@ -1,0 +1,287 @@
+' Rauchzeichen -- drucken: ein Text auf A4
+'
+' Vier Arten, wie er aussieht:
+'   brief     Anschriftfeld fuer den Fensterumschlag, Betreff, Falzmarken (DIN 5008,
+'             Form B); ohne Kopf (siehe vorlagen.dh) ein schlichtes Blatt
+'   artikel   fortlaufend: Ueberschriften links, kein Kapitel beginnt eine neue Seite
+'   norm      Normseiten, wie beim Ausgeben
+'   buch      gesetzt wie ein Buch, auf A4
+'
+' Brief und Artikel nehmen die Leerzeilen ernst: im Brief zaehlt jede, im
+' Artikel ist es zwischen zwei Absaetzen hoechstens eine; ohne Leerzeile beginnt
+' ein Absatz mit einem Einzug.
+'
+' Gesetzt wird mit satz.dh. Dieselben Seiten gehen ins Bild, zum Drucker und in
+' eine PDF-Datei. Ohne Oberflaeche; braucht buch, satz, vorlagen.
+
+DIM DRUCK_ARTEN AS ARRAY OF STRING = ["brief", "artikel", "norm", "buch"]
+DIM DRUCK_NAMEN AS ARRAY OF STRING = ["Brief", "Artikel – fortlaufend", "Normseiten", "Buchseiten"]
+
+CLASS Druckwahl
+    DIM art AS STRING
+    DIM schrift AS STRING           ' eine aus druckSchriften
+    DIM punkt AS FLOAT
+    DIM blocksatz AS BOOLEAN
+    DIM muster AS Trennmuster       ' NIL = nicht trennen
+END CLASS
+
+' --- Schriften --------------------------------------------------------------------
+
+DIM DRUCK_DATEIEN AS ARRAY OF STRING = [
+    "timesnr|Times New Roman|times.ttf|timesbd.ttf|timesi.ttf|timesbi.ttf",
+    "timesnr|Times New Roman|Times New Roman.ttf|Times New Roman Bold.ttf|Times New Roman Italic.ttf|Times New Roman Bold Italic.ttf",
+    "arial|Arial|arial.ttf|arialbd.ttf|ariali.ttf|arialbi.ttf",
+    "arial|Arial|Arial.ttf|Arial Bold.ttf|Arial Italic.ttf|Arial Bold Italic.ttf"]
+
+' Drachenhauch 2026.62 druckt unter Windows jede geladene Schrift als Arial oder
+' Times New Roman; nur diese beiden kommen richtig aufs Papier. Anderswo geht
+' das PDF selbst zum Drucker, dort stimmt jede.
+FUNCTION jedeSchriftDruckbar() AS BOOLEAN
+    RETURN ENV_GET$("WINDIR", "") = "" OR VAL(LEFT$(VERSION$(), 4)) >= 2027
+END FUNCTION
+
+FUNCTION druckSchriften(ordner AS ARRAY OF STRING, jede AS BOOLEAN) AS ARRAY OF Buchschrift
+    DIM aus AS ARRAY OF Buchschrift = schriftenAus(DRUCK_DATEIEN, ordner)
+    IF jede THEN aus = aus + buchSchriften(ordner)
+    IF LEN(aus) = 0 THEN aus = buchSchriften([])
+    RETURN aus
+END FUNCTION
+
+' Die gewuenschte, wenn es sie gibt, sonst die erste
+FUNCTION schriftWahl$(wunsch AS STRING, schriften AS ARRAY OF Buchschrift) AS STRING
+    DIM s AS Buchschrift
+    FOR EACH s IN schriften
+        IF s.kennung = wunsch THEN RETURN wunsch
+    NEXT
+    RETURN schriften[0].kennung
+END FUNCTION
+
+' --- Was gedruckt wird --------------------------------------------------------------
+
+' Ein Text mit seinen Leerzeilen (Bloecke "luft"). Vorn steht sein Titel, wenn
+' er einen hat: auf Papier gibt es keine andere Stelle fuer ihn.
+FUNCTION druckText(text AS STRING, vorgabe AS STRING, autor AS STRING, sprache AS STRING) AS Buchtext
+    DIM b AS Buchtext = buchAusText(text, vorgabe, autor, sprache, FALSE, TRUE)
+    IF manuskriptAufbau(SPLIT$(REPLACE$(text, CR + LF, LF), LF)).titelZeile >= 0 THEN ARRAY_INSERT(b.bloecke, 0, ueberschriftBlock("titel", b.titel))
+    RETURN b
+END FUNCTION
+
+FUNCTION briefText(b AS Brief) AS Buchtext
+    DIM aus AS Buchtext = NEW Buchtext(b.betreff, "", "de")
+    DIM zeile AS STRING
+    FOR EACH zeile IN SPLIT$(b.text, LF)
+        zeile = ohneCr$(zeile)
+        blockAnfuegen(aus, zeilenBlock(zeile, FALSE, TRUE))
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' --- Setzen -------------------------------------------------------------------------
+
+FUNCTION druckSeite(w AS Druckwahl) AS Satzart
+    IF w.art = "norm" THEN RETURN normseite()
+    DIM s AS Satzart = buchseite("a4", w.schrift, w.punkt, w.blocksatz, FALSE, w.muster)
+    IF w.art = "buch" THEN RETURN s
+    s.zeile = w.punkt * 25.4 / 72.0 * 1.28
+    s.oben = 24.0
+    s.zeilen = INT((297.0 - s.oben - 30.0) / s.zeile)
+    s.einzug = s.zeile
+    IF w.art = "brief" THEN
+        s.links = 25.0
+        s.rechts = 20.0
+    ELSE
+        s.links = MAX(25.0, (210.0 - w.punkt * 14.2) / 2.0)
+        s.rechts = s.links
+    END IF
+    RETURN s
+END FUNCTION
+
+' Der Text gesetzt und gezeichnet; `brief` = NIL, wenn es keiner ist
+FUNCTION druckSatz(b AS Buchtext, brief AS Brief, w AS Druckwahl, schriften AS ARRAY OF Buchschrift) AS Satz
+    DIM art AS Satzart = druckSeite(w)
+    IF w.art = "norm" OR w.art = "buch" THEN RETURN satzPdf(b, art, schriften)
+    DIM s AS Satz = satzAnlegen(b, art, schriften)
+    IF w.art = "brief" AND brief <> NIL THEN briefKopf(s, brief)
+    fliessSetzen(s, b, w.art = "brief")
+    IF w.art = "brief" AND brief <> NIL THEN anlagenSetzen(s, brief.anlagen)
+    ' die erste Seite zeigt ihre Zahl nicht
+    s.seiten[0].ohneZahl = TRUE
+    alleZeichnen(s, b)
+    RETURN s
+END FUNCTION
+
+' Fortlaufend. `jede`: jede Leerzeile zaehlt, und kein Absatz rueckt ein
+SUB fliessSetzen(s AS Satz, b AS Buchtext, jede AS BOOLEAN)
+    DIM g AS FLOAT = s.art.groesse
+    DIM luft AS INTEGER = 0             ' Leerzeilen, die noch zu setzen sind
+    DIM vorher AS STRING = "kopf"       ' "kopf" = eine Ueberschrift: danach keine Luft und kein Einzug
+    DIM k AS Block
+    FOR EACH k IN b.bloecke
+        SELECT CASE k.art
+            CASE "luft"
+                IF vorher <> "kopf" OR jede THEN luft = IIF(jede, luft + 1, 1)
+            CASE "titel", "teil", "kapitel", "zwischen"
+                DIM gross AS FLOAT = 1.12
+                IF k.art = "titel" OR k.art = "teil" THEN gross = 1.75
+                IF k.art = "kapitel" THEN gross = 1.35
+                luft = MAX(luft, IIF(k.art = "zwischen", 1, 2))
+                ' nie allein unten auf der Seite
+                IF s.voll > 0 AND s.voll + luft + 4 > s.art.zeilen THEN neueSeite(s)
+                IF s.voll > 0 THEN s.voll = s.voll + luft
+                titelSetzen(s, blockText$(k), "fett", g * gross, "links")
+                IF gross > 1.5 AND NOT jede THEN s.voll = s.voll + 1
+                luft = 0
+                vorher = "kopf"
+            CASE "wechsel"
+                IF s.voll + 5 > s.art.zeilen THEN
+                    neueSeite(s)
+                ELSE
+                    s.voll = s.voll + 1
+                END IF
+                titelSetzen(s, "* * *", "", g, "mitte")
+                s.voll = s.voll + 1
+                luft = 0
+                vorher = "kopf"
+            CASE ELSE
+                IF NOT jede AND luft = 0 AND vorher <> "kopf" AND vorher <> k.art THEN luft = 1
+                DIM frisch AS BOOLEAN = jede OR luft > 0 OR vorher = "kopf"
+                IF s.voll > 0 THEN s.voll = MIN(s.voll + luft, s.art.zeilen)
+                luft = 0
+                blockSetzen(s, k, frisch)
+                vorher = k.art
+        END SELECT
+    NEXT
+END SUB
+
+' --- Der Briefkopf ------------------------------------------------------------------
+
+' Text an einer Stelle in mm statt auf dem Raster
+SUB freiSetzen(s AS Satz, text AS STRING, stil AS STRING, groesse AS FLOAT, x AS FLOAT, y AS FLOAT)
+    DIM w AS Wort = wortVon(s, text, schnitt$(s.art.schrift, stil), groesse, FALSE)
+    ARRAY_PUSH(letzteSeite(s).stuecke, NEW Stueck(x, (y - s.art.oben) / s.art.zeile, w.text + " ", w.schrift, groesse))
+END SUB
+
+FUNCTION freiBreite(s AS Satz, text AS STRING, groesse AS FLOAT) AS FLOAT
+    RETURN wortVon(s, text, s.art.schrift, groesse, FALSE).breite
+END FUNCTION
+
+' Wie klein, damit es in `platz` passt (hoechstens `groesse`, mindestens 5 Punkt)
+FUNCTION passend(s AS Satz, text AS STRING, groesse AS FLOAT, platz AS FLOAT) AS FLOAT
+    DIM g AS FLOAT = groesse
+    WHILE g > 5.0 AND freiBreite(s, text, g) > platz
+        g = g - 0.5
+    WEND
+    RETURN g
+END FUNCTION
+
+' Das Fenster im Umschlag zeigt 85 x 45 mm ab 20 mm von links und 45 mm von oben;
+' darin steht der Text 5 mm eingerueckt: oben klein der Absender, darunter wer es
+' bekommt. Gefaltet wird bei 105 und 210 mm, gelocht in der Mitte.
+SUB briefKopf(s AS Satz, b AS Brief)
+    CONST FELD_X = 25.0
+    CONST FELD_BREIT = 78.0
+    DIM g AS FLOAT = s.art.groesse
+    DIM seite AS Seite = letzteSeite(s)
+    DIM i AS INTEGER
+    FOR EACH i IN [105, 210]
+        ARRAY_PUSH(seite.striche, NEW Strich(4.0, i * 1.0, 9.0, i * 1.0))
+    NEXT
+    ARRAY_PUSH(seite.striche, NEW Strich(4.0, 148.5, 11.0, 148.5))
+    DIM n AS INTEGER = LEN(b.von)
+    IF n > 0 THEN
+        freiSetzen(s, b.von[0], "fett", passend(s, b.von[0], g * 1.45, s.breite * 0.9), s.art.links, 16.0)
+        ' der Rest in einer Zeile, so weit sie reicht
+        DIM zeile AS STRING = ""
+        DIM y AS FLOAT = 24.0
+        FOR i = 1 TO n - 1
+            DIM laenger AS STRING = zeile + IIF(zeile = "", "", "  ·  ") + b.von[i]
+            IF zeile <> "" AND freiBreite(s, laenger, 9.0) > s.breite THEN
+                freiSetzen(s, zeile, "", 9.0, s.art.links, y)
+                y = y + 4.2
+                laenger = b.von[i]
+            END IF
+            zeile = laenger
+        NEXT
+        IF zeile <> "" THEN freiSetzen(s, zeile, "", 9.0, s.art.links, y)
+        DIM klein AS STRING = JOIN$(b.von[0:MIN(n, 3)], " · ")
+        DIM kg AS FLOAT = passend(s, klein, 7.5, FELD_BREIT)
+        freiSetzen(s, klein, "", kg, FELD_X, 57.5)
+        ARRAY_PUSH(seite.striche, NEW Strich(FELD_X, 61.2, FELD_X + freiBreite(s, klein, kg), 61.2))
+    END IF
+    ' sechs Zeilen haben Platz; mehr ruecken enger
+    n = LEN(b.an)
+    DIM schritt AS FLOAT = MIN(4.7, 27.0 / MAX(1, n))
+    FOR i = 0 TO n - 1
+        freiSetzen(s, b.an[i], "", passend(s, b.an[i], MIN(g, schritt / 0.43), FELD_BREIT), FELD_X, 63.5 + i * schritt)
+    NEXT
+    IF b.datum <> "" THEN freiSetzen(s, b.datum, "", g, 210.0 - s.art.rechts - freiBreite(s, b.datum, g), 88.0)
+    s.voll = INT(CEIL((98.5 - s.art.oben) / s.art.zeile))
+    IF b.betreff <> "" THEN
+        titelSetzen(s, b.betreff, "fett", g, "links")
+        s.voll = s.voll + 2
+    END IF
+END SUB
+
+SUB anlagenSetzen(s AS Satz, anlagen AS ARRAY OF STRING)
+    IF LEN(anlagen) = 0 THEN RETURN
+    IF s.voll + 2 + LEN(anlagen) > s.art.zeilen THEN
+        neueSeite(s)
+    ELSE
+        s.voll = s.voll + 1
+    END IF
+    titelSetzen(s, IIF(LEN(anlagen) = 1, "Anlage", "Anlagen"), "fett", s.art.groesse, "links")
+    DIM a AS STRING
+    FOR EACH a IN anlagen
+        blockSetzen(s, NEW Block("absatz", [NEW Lauf(a, "")]), TRUE)
+    NEXT
+END SUB
+
+' --- Welche Seiten ------------------------------------------------------------------
+
+' "1-3, 5" -> [1, 2, 3, 5], "4-" bis zum Schluss, "" = alle. Nicht zu lesen: leer,
+' und in `fehler` steht, warum.
+FUNCTION seitenListe(eingabe AS STRING, anzahl AS INTEGER, BYREF fehler AS STRING) AS ARRAY OF INTEGER
+    DIM leer AS ARRAY OF INTEGER
+    fehler = ""
+    DIM t AS STRING = REPLACE$(REPLACE$(REPLACE$(eingabe, " ", ""), "–", "-"), ";", ",")
+    IF t = "" THEN t = "1-"
+    DIM dabei[anzahl + 1] AS BOOLEAN
+    DIM teil AS STRING
+    DIM i AS INTEGER
+    FOR EACH teil IN SPLIT$(t, ",")
+        IF teil = "" THEN CONTINUE
+        IF NOT REGEX_MATCH(teil, "^(\d{1,6}|\d{1,6}-\d{0,6}|-\d{1,6})$") THEN
+            fehler = "„" + teil + "“ ist keine Seite. So geht es: 1-3, 5"
+            RETURN leer
+        END IF
+        DIM strich AS INTEGER = INSTR(teil, "-")
+        DIM von AS INTEGER = INT(VAL(IIF(strich < 0, teil, LEFT$(teil, MAX(0, strich)))))
+        DIM bis AS INTEGER = IIF(strich < 0, von, INT(VAL(MID$(teil, strich + 1))))
+        IF strich = 0 THEN von = 1
+        IF strich = LEN(teil) - 1 THEN bis = anzahl
+        IF bis < von AND strich > 0 AND strich < LEN(teil) - 1 THEN (von, bis) = (bis, von)
+        FOR i = MAX(1, von) TO MIN(anzahl, bis)
+            dabei[i] = TRUE
+        NEXT
+    NEXT
+    DIM aus AS ARRAY OF INTEGER
+    FOR i = 1 TO anzahl
+        IF dabei[i] THEN ARRAY_PUSH(aus, i)
+    NEXT
+    IF LEN(aus) = 0 THEN fehler = IIF(anzahl = 1, "Es gibt nur eine Seite.", "Es gibt nur die Seiten 1 bis " + STR$(anzahl) + ".")
+    RETURN aus
+END FUNCTION
+
+' Ein PDF mit diesen Seiten; alle = das schon gezeichnete
+FUNCTION druckPdf(s AS Satz, b AS Buchtext, seiten AS ARRAY OF INTEGER, schriften AS ARRAY OF Buchschrift) AS PDF
+    IF LEN(seiten) = LEN(s.seiten) THEN RETURN s.p
+    DIM neu AS Satz = satzAnlegen(b, s.art, schriften)
+    neu.seiten = [s.seiten[n - 1] FOR n IN seiten]
+    alleZeichnen(neu, b)
+    RETURN neu.p
+END FUNCTION
+
+' "3 Seiten", "Seiten 2 bis 4 von 12"
+FUNCTION seitenWort$(n AS INTEGER) AS STRING
+    RETURN tausender$(n) + IIF(n = 1, " Seite", " Seiten")
+END FUNCTION

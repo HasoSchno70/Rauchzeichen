@@ -1,0 +1,576 @@
+' Vorlagen und Drucken: Briefkopf, Luecken, Seitenauswahl und der Satz fuer Brief
+' und Artikel -- ohne Oberflaeche und ohne Drucker. Gesetzt wird mit den
+' eingebauten Schriften: so ist das Ergebnis ueberall gleich.
+
+=== ein brief wird an seinem kopf erkannt
+IMPORT "rz.dh"
+DIM t AS STRING = JOIN$(["Von: Erika Muster", "Weg 7", "", "AN: Lina Glut", "Allee 12", "", "Datum: 1. Mai", "Betreff: Ihr", "Angebot", "", "Hallo: du", "An: nicht mehr der Kopf"], LF)
+DIM b AS Brief = briefAus(t)
+PRINT JOIN$(b.von, "/"); " | "; JOIN$(b.an, "/"); " | "; b.datum; " | "; b.betreff; " | "; LEN(b.anlagen)
+PRINT REPLACE$(b.text, LF, "/"); " | "; MID$(t, b.ab, 5)
+PRINT briefName$(t); " | "; REPLACE$(absenderAus$(t), LF, "/")
+PRINT briefAus(REPLACE$(t, LF, CR + LF)).betreff
+' kein Brief: nur ein Wort davon, kein An, das Wort mitten im Text
+PRINT briefAus("An: alle" + LF + LF + "Text") = NIL; " "; briefAus("Von: mir" + LF + "Datum: heute") = NIL; " "; briefAus("Lieber Max," + LF + "An: x" + LF + "Datum: y") = NIL; " "; briefAus("") = NIL
+' ohne Betreff heisst er nach dem, der ihn bekommt; mit einer Luecke nur "Brief"
+PRINT briefName$("An: Max" + LF + "Datum: x"); " | "; briefName$("An: Max" + LF + "Betreff: [Worum]"); " | "; briefName$("Text"); "|"
+PRINT absenderAus$("Von: [Name]" + LF + "An: x"); "|"
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/regeln.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+IMPORT "{sammlung}/../../../kern/buch.dh"
+IMPORT "{sammlung}/../../../kern/zip.dh"
+IMPORT "{sammlung}/../../../kern/ausgabe.dh"
+IMPORT "{sammlung}/../../../kern/trennung.dh"
+IMPORT "{sammlung}/../../../kern/satz.dh"
+IMPORT "{sammlung}/../../../kern/vorlagen.dh"
+IMPORT "{sammlung}/../../../kern/drucken.dh"
+' Was auf den Seiten steht, Zeile fuer Zeile: Seite, Hoehe in mm, Abstand links, Text
+SUB zeigen(s AS Satz)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(s.seiten) - 1
+        DIM jetzt AS FLOAT = -99.0
+        DIM t AS STRING = ""
+        DIM u AS Stueck
+        FOR EACH u IN s.seiten[i].stuecke
+            DIM y AS FLOAT = s.art.oben + u.zeile * s.art.zeile
+            IF y <> jetzt THEN
+                IF t <> "" THEN PRINT RTRIM$(t)
+                t = STR$(i + 1) + " y" + STR$(INT(y)) + " x" + STR$(INT(u.x + 0.01)) + IIF(INSTR(u.schrift, "fett") > 0, " fett", "") + " " + STR$(INT(u.groesse * 10.0)) + ": "
+                jetzt = y
+            END IF
+            t = t + u.text
+        NEXT
+        IF t <> "" THEN PRINT RTRIM$(t)
+        IF s.seiten[i].ohneZahl THEN PRINT STR$(i + 1) + " ohne Zahl, Striche "; LEN(s.seiten[i].striche)
+    NEXT
+END SUB
+FUNCTION wahl(art AS STRING) AS Druckwahl
+    DIM w AS Druckwahl = NEW Druckwahl()
+    w.art = art
+    w.schrift = "serif"
+    w.punkt = 11.0
+    RETURN w
+END FUNCTION
+DIM sch AS ARRAY OF Buchschrift = [NEW Buchschrift("serif", "DejaVu Serif", [])]
+--- erwartet
+Erika Muster/Weg 7 | Lina Glut/Allee 12 | 1. Mai | Ihr Angebot | 0
+Hallo: du/An: nicht mehr der Kopf | Hallo
+Brief – Ihr Angebot | Erika Muster/Weg 7
+Ihr Angebot
+TRUE TRUE TRUE TRUE
+Brief – Max | Brief | |
+|
+
+=== luecken
+IMPORT "rz.dh"
+DIM t AS STRING = "Das […] und [...] nicht, [hier](http://x) auch nicht, aber [Ort] und [Tag 1]."
+DIM a, n AS INTEGER
+(a, n) = lueckeAb(t, 0)
+PRINT MID$(t, a, n)
+(a, n) = lueckeAb(t, a + n)
+PRINT MID$(t, a, n)
+' dahinter wieder von vorn
+(a, n) = lueckeAb(t, a + n)
+PRINT MID$(t, a, n)
+(a, n) = lueckeAb("nichts [1]", 3)
+PRINT a; " "; n
+PRINT lueckenZeile$(t)
+PRINT lueckenZeile$("[a] [b] [c]"); " | "; lueckenZeile$("[a] [b] [c] [d]"); " | "; lueckenZeile$("a"); "|"
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/regeln.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+IMPORT "{sammlung}/../../../kern/buch.dh"
+IMPORT "{sammlung}/../../../kern/zip.dh"
+IMPORT "{sammlung}/../../../kern/ausgabe.dh"
+IMPORT "{sammlung}/../../../kern/trennung.dh"
+IMPORT "{sammlung}/../../../kern/satz.dh"
+IMPORT "{sammlung}/../../../kern/vorlagen.dh"
+IMPORT "{sammlung}/../../../kern/drucken.dh"
+' Was auf den Seiten steht, Zeile fuer Zeile: Seite, Hoehe in mm, Abstand links, Text
+SUB zeigen(s AS Satz)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(s.seiten) - 1
+        DIM jetzt AS FLOAT = -99.0
+        DIM t AS STRING = ""
+        DIM u AS Stueck
+        FOR EACH u IN s.seiten[i].stuecke
+            DIM y AS FLOAT = s.art.oben + u.zeile * s.art.zeile
+            IF y <> jetzt THEN
+                IF t <> "" THEN PRINT RTRIM$(t)
+                t = STR$(i + 1) + " y" + STR$(INT(y)) + " x" + STR$(INT(u.x + 0.01)) + IIF(INSTR(u.schrift, "fett") > 0, " fett", "") + " " + STR$(INT(u.groesse * 10.0)) + ": "
+                jetzt = y
+            END IF
+            t = t + u.text
+        NEXT
+        IF t <> "" THEN PRINT RTRIM$(t)
+        IF s.seiten[i].ohneZahl THEN PRINT STR$(i + 1) + " ohne Zahl, Striche "; LEN(s.seiten[i].striche)
+    NEXT
+END SUB
+FUNCTION wahl(art AS STRING) AS Druckwahl
+    DIM w AS Druckwahl = NEW Druckwahl()
+    w.art = art
+    w.schrift = "serif"
+    w.punkt = 11.0
+    RETURN w
+END FUNCTION
+DIM sch AS ARRAY OF Buchschrift = [NEW Buchschrift("serif", "DejaVu Serif", [])]
+--- erwartet
+[Ort]
+[Tag 1]
+[Ort]
+-1 0
+Noch auszufüllen: [Ort], [Tag 1]
+Noch auszufüllen: [a], [b], [c] | Noch auszufüllen: [a], [b] und 2 weitere | |
+
+=== vorlagen
+IMPORT "rz.dh"
+MKDIR("{fall}/vorlagen")
+WRITEALL("{fall}/vorlagen/Zettel.md", "Am {Datum}:" + CR + LF + "x")
+WRITEALL("{fall}/vorlagen/Absage.md", "nein")
+WRITEALL("{fall}/vorlagen/bild.png", "nein")
+PRINT JOIN$([v.name FOR v IN vorlagenListe("{fall}/vorlagen")], ", ")
+PRINT LEN(vorlagenListe("{fall}/gibtesnicht"))
+PRINT vorlageFuellen$(vorlagenText$("{fall}/vorlagen/Zettel.md"), "", "", "heute")
+' der Absender eines Briefs, sein Name unten; ohne ihn Luecken
+DIM t AS STRING = vorlageFuellen$(vorlagenText$("brief"), "Erika Muster" + LF + "Weg 7", "", datumLang$("2026-03-01"))
+DIM b AS Brief = briefAus(t)
+PRINT JOIN$(b.von, "/"); " | "; b.datum; " | "; INSTR(b.text, "Erika Muster") > 0; " "; INSTR(t, "{") < 0; " "; LEN(luecken(t))
+b = briefAus(vorlageFuellen$(vorlagenText$("brief"), "", "Elanda Asche", "x"))
+PRINT JOIN$(b.von, "/")
+PRINT briefAus(vorlageFuellen$(vorlagenText$("brief"), "", "", "x")).von[0]
+PRINT INSTR(vorlageFuellen$(vorlagenText$("artikel"), "", "Elanda Asche", "x"), "Von Elanda Asche") > 0; " "; LEN(luecken(vorlagenText$("manuskript")))
+' ein Brief als Vorlage: nur das Datum im Kopf wird frei
+PRINT vorlageAus$("An: x" + LF + "Datum: 1. Mai" + LF + LF + "Text" + LF + "Datum: bleibt")
+PRINT vorlageAus$("Datum: bleibt")
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/regeln.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+IMPORT "{sammlung}/../../../kern/buch.dh"
+IMPORT "{sammlung}/../../../kern/zip.dh"
+IMPORT "{sammlung}/../../../kern/ausgabe.dh"
+IMPORT "{sammlung}/../../../kern/trennung.dh"
+IMPORT "{sammlung}/../../../kern/satz.dh"
+IMPORT "{sammlung}/../../../kern/vorlagen.dh"
+IMPORT "{sammlung}/../../../kern/drucken.dh"
+' Was auf den Seiten steht, Zeile fuer Zeile: Seite, Hoehe in mm, Abstand links, Text
+SUB zeigen(s AS Satz)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(s.seiten) - 1
+        DIM jetzt AS FLOAT = -99.0
+        DIM t AS STRING = ""
+        DIM u AS Stueck
+        FOR EACH u IN s.seiten[i].stuecke
+            DIM y AS FLOAT = s.art.oben + u.zeile * s.art.zeile
+            IF y <> jetzt THEN
+                IF t <> "" THEN PRINT RTRIM$(t)
+                t = STR$(i + 1) + " y" + STR$(INT(y)) + " x" + STR$(INT(u.x + 0.01)) + IIF(INSTR(u.schrift, "fett") > 0, " fett", "") + " " + STR$(INT(u.groesse * 10.0)) + ": "
+                jetzt = y
+            END IF
+            t = t + u.text
+        NEXT
+        IF t <> "" THEN PRINT RTRIM$(t)
+        IF s.seiten[i].ohneZahl THEN PRINT STR$(i + 1) + " ohne Zahl, Striche "; LEN(s.seiten[i].striche)
+    NEXT
+END SUB
+FUNCTION wahl(art AS STRING) AS Druckwahl
+    DIM w AS Druckwahl = NEW Druckwahl()
+    w.art = art
+    w.schrift = "serif"
+    w.punkt = 11.0
+    RETURN w
+END FUNCTION
+DIM sch AS ARRAY OF Buchschrift = [NEW Buchschrift("serif", "DejaVu Serif", [])]
+--- erwartet
+Brief, Artikel, Manuskript, Absage, Zettel
+3
+Am heute:
+x
+Erika Muster/Weg 7 | 1. März 2026 | TRUE TRUE 5
+Elanda Asche/[Straße und Hausnummer]/[PLZ Ort]
+[Name]
+TRUE 3
+An: x
+Datum: {Datum}
+
+Text
+Datum: bleibt
+Datum: bleibt
+
+=== welche seiten
+IMPORT "rz.dh"
+SUB s(t AS STRING, n AS INTEGER)
+    DIM f AS STRING = "alt"
+    DIM l AS ARRAY OF INTEGER = seitenListe(t, n, f)
+    PRINT "<" + t + "> " + JOIN$([STR$(x) FOR x IN l], ",") + " " + f
+END SUB
+s("", 3)
+s("1-3, 5", 9)
+s("5, 1–2", 9)
+s("4-", 6)
+s("-2", 6)
+s("5-3", 6)
+s("2,2,9", 6)
+s(",", 2)
+s("7", 6)
+s("2", 1)
+s("a", 6)
+s("1-2-3", 6)
+s("-", 6)
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/regeln.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+IMPORT "{sammlung}/../../../kern/buch.dh"
+IMPORT "{sammlung}/../../../kern/zip.dh"
+IMPORT "{sammlung}/../../../kern/ausgabe.dh"
+IMPORT "{sammlung}/../../../kern/trennung.dh"
+IMPORT "{sammlung}/../../../kern/satz.dh"
+IMPORT "{sammlung}/../../../kern/vorlagen.dh"
+IMPORT "{sammlung}/../../../kern/drucken.dh"
+' Was auf den Seiten steht, Zeile fuer Zeile: Seite, Hoehe in mm, Abstand links, Text
+SUB zeigen(s AS Satz)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(s.seiten) - 1
+        DIM jetzt AS FLOAT = -99.0
+        DIM t AS STRING = ""
+        DIM u AS Stueck
+        FOR EACH u IN s.seiten[i].stuecke
+            DIM y AS FLOAT = s.art.oben + u.zeile * s.art.zeile
+            IF y <> jetzt THEN
+                IF t <> "" THEN PRINT RTRIM$(t)
+                t = STR$(i + 1) + " y" + STR$(INT(y)) + " x" + STR$(INT(u.x + 0.01)) + IIF(INSTR(u.schrift, "fett") > 0, " fett", "") + " " + STR$(INT(u.groesse * 10.0)) + ": "
+                jetzt = y
+            END IF
+            t = t + u.text
+        NEXT
+        IF t <> "" THEN PRINT RTRIM$(t)
+        IF s.seiten[i].ohneZahl THEN PRINT STR$(i + 1) + " ohne Zahl, Striche "; LEN(s.seiten[i].striche)
+    NEXT
+END SUB
+FUNCTION wahl(art AS STRING) AS Druckwahl
+    DIM w AS Druckwahl = NEW Druckwahl()
+    w.art = art
+    w.schrift = "serif"
+    w.punkt = 11.0
+    RETURN w
+END FUNCTION
+DIM sch AS ARRAY OF Buchschrift = [NEW Buchschrift("serif", "DejaVu Serif", [])]
+--- erwartet
+<> 1,2,3 
+<1-3, 5> 1,2,3,5 
+<5, 1–2> 1,2,5 
+<4-> 4,5,6 
+<-2> 1,2 
+<5-3> 3,4,5 
+<2,2,9> 2 
+<,>  Es gibt nur die Seiten 1 bis 2.
+<7>  Es gibt nur die Seiten 1 bis 6.
+<2>  Es gibt nur eine Seite.
+<a>  „a“ ist keine Seite. So geht es: 1-3, 5
+<1-2-3>  „1-2-3“ ist keine Seite. So geht es: 1-3, 5
+<->  „-“ ist keine Seite. So geht es: 1-3, 5
+
+=== der brief auf dem papier
+IMPORT "rz.dh"
+DIM t AS STRING = JOIN$(["Von: Erika Muster", "Weg 7", "12345 Ort", "Telefon 1", "An: Lina Glut", "Allee 12", "54321 Rauch", "Datum: 1. Mai", "Betreff: Ihr Angebot", "Anlagen: Skizze", "Fotos", "", "Hallo,", "", "ja.", "Gleich darunter.", "", "", "", "Erika"], LF)
+DIM b AS Brief = briefAus(t)
+DIM s AS Satz = druckSatz(briefText(b), b, wahl("brief"), sch)
+zeigen(s)
+' viele Zeilen in der Anschrift ruecken enger, damit alle ins Fenster passen
+DIM v AS Brief = briefAus("An: 1" + LF + JOIN$([STR$(i) FOR i IN RANGE(2, 11)], LF) + LF + "Datum: x" + LF + LF + "Text")
+s = druckSatz(briefText(v), v, wahl("brief"), sch)
+DIM u AS Stueck = s.seiten[0].stuecke[9]
+PRINT u.text; s.art.oben + u.zeile * s.art.zeile < 90.0
+' ohne Kopf ein schlichtes Blatt
+zeigen(druckSatz(druckText("Hallo," + LF + LF + LF + "ja.", "X", "", "de"), NIL, wahl("brief"), sch))
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/regeln.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+IMPORT "{sammlung}/../../../kern/buch.dh"
+IMPORT "{sammlung}/../../../kern/zip.dh"
+IMPORT "{sammlung}/../../../kern/ausgabe.dh"
+IMPORT "{sammlung}/../../../kern/trennung.dh"
+IMPORT "{sammlung}/../../../kern/satz.dh"
+IMPORT "{sammlung}/../../../kern/vorlagen.dh"
+IMPORT "{sammlung}/../../../kern/drucken.dh"
+' Was auf den Seiten steht, Zeile fuer Zeile: Seite, Hoehe in mm, Abstand links, Text
+SUB zeigen(s AS Satz)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(s.seiten) - 1
+        DIM jetzt AS FLOAT = -99.0
+        DIM t AS STRING = ""
+        DIM u AS Stueck
+        FOR EACH u IN s.seiten[i].stuecke
+            DIM y AS FLOAT = s.art.oben + u.zeile * s.art.zeile
+            IF y <> jetzt THEN
+                IF t <> "" THEN PRINT RTRIM$(t)
+                t = STR$(i + 1) + " y" + STR$(INT(y)) + " x" + STR$(INT(u.x + 0.01)) + IIF(INSTR(u.schrift, "fett") > 0, " fett", "") + " " + STR$(INT(u.groesse * 10.0)) + ": "
+                jetzt = y
+            END IF
+            t = t + u.text
+        NEXT
+        IF t <> "" THEN PRINT RTRIM$(t)
+        IF s.seiten[i].ohneZahl THEN PRINT STR$(i + 1) + " ohne Zahl, Striche "; LEN(s.seiten[i].striche)
+    NEXT
+END SUB
+FUNCTION wahl(art AS STRING) AS Druckwahl
+    DIM w AS Druckwahl = NEW Druckwahl()
+    w.art = art
+    w.schrift = "serif"
+    w.punkt = 11.0
+    RETURN w
+END FUNCTION
+DIM sch AS ARRAY OF Buchschrift = [NEW Buchschrift("serif", "DejaVu Serif", [])]
+--- erwartet
+1 y16 x25 fett 159: Erika Muster
+1 y24 x25 90: Weg 7  ·  12345 Ort  ·  Telefon 1
+1 y57 x25 75: Erika Muster · Weg 7 · 12345 Ort
+1 y63 x25 109: Lina Glut
+1 y68 x25 109: Allee 12
+1 y72 x25 109: 54321 Rauch
+1 y88 x177 110: 1. Mai
+1 y98 x25 fett 110: Ihr Angebot
+1 y113 x25 110: Hallo,
+1 y123 x25 110: ja.
+1 y128 x25 110: Gleich darunter.
+1 y148 x25 110: Erika
+1 y158 x25 fett 110: Anlagen
+1 y163 x25 110: Skizze
+1 y168 x25 110: Fotos
+1 ohne Zahl, Striche 4
+10 TRUE
+1 y24 x25 110: Hallo,
+1 y38 x25 110: ja.
+1 ohne Zahl, Striche 0
+
+=== der artikel laeuft durch
+IMPORT "rz.dh"
+DIM t AS STRING = JOIN$(["# Titel", "", "Vorn.", "", "", "Mit Luft.", "Mit Einzug.", "## Eins", "", "Nach dem Titel.", "> Zitat", "- Punkt", "### Klein", "Text.", "", "* * *", "", "Ende."], LF)
+zeigen(druckSatz(druckText(t, "X", "", "de"), NIL, wahl("artikel"), sch))
+' eine Ueberschrift steht nie allein unten; die zweite Seite hat eine Zahl
+DIM lang AS STRING = "Anfang." + LF
+DIM i AS INTEGER
+FOR i = 1 TO 46
+    lang = lang + "Zeile " + STR$(i) + LF
+NEXT
+DIM s AS Satz = druckSatz(druckText(lang + "### Unten" + LF + "Text.", "X", "", "de"), NIL, wahl("artikel"), sch)
+PRINT LEN(s.seiten); " "; s.art.zeilen; " "; s.seiten[1].stuecke[0].text; " "; s.seiten[1].ohneZahl
+' nur einzelne Seiten: ein eigenes PDF
+DIM p AS PDF = druckPdf(s, druckText(lang, "X", "", "de"), [2], sch)
+PRINT PDF_PAGE_COUNT(p); " "; PDF_PAGE_COUNT(druckPdf(s, druckText(lang, "X", "", "de"), [1, 2], sch))
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/regeln.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+IMPORT "{sammlung}/../../../kern/buch.dh"
+IMPORT "{sammlung}/../../../kern/zip.dh"
+IMPORT "{sammlung}/../../../kern/ausgabe.dh"
+IMPORT "{sammlung}/../../../kern/trennung.dh"
+IMPORT "{sammlung}/../../../kern/satz.dh"
+IMPORT "{sammlung}/../../../kern/vorlagen.dh"
+IMPORT "{sammlung}/../../../kern/drucken.dh"
+' Was auf den Seiten steht, Zeile fuer Zeile: Seite, Hoehe in mm, Abstand links, Text
+SUB zeigen(s AS Satz)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(s.seiten) - 1
+        DIM jetzt AS FLOAT = -99.0
+        DIM t AS STRING = ""
+        DIM u AS Stueck
+        FOR EACH u IN s.seiten[i].stuecke
+            DIM y AS FLOAT = s.art.oben + u.zeile * s.art.zeile
+            IF y <> jetzt THEN
+                IF t <> "" THEN PRINT RTRIM$(t)
+                t = STR$(i + 1) + " y" + STR$(INT(y)) + " x" + STR$(INT(u.x + 0.01)) + IIF(INSTR(u.schrift, "fett") > 0, " fett", "") + " " + STR$(INT(u.groesse * 10.0)) + ": "
+                jetzt = y
+            END IF
+            t = t + u.text
+        NEXT
+        IF t <> "" THEN PRINT RTRIM$(t)
+        IF s.seiten[i].ohneZahl THEN PRINT STR$(i + 1) + " ohne Zahl, Striche "; LEN(s.seiten[i].striche)
+    NEXT
+END SUB
+FUNCTION wahl(art AS STRING) AS Druckwahl
+    DIM w AS Druckwahl = NEW Druckwahl()
+    w.art = art
+    w.schrift = "serif"
+    w.punkt = 11.0
+    RETURN w
+END FUNCTION
+DIM sch AS ARRAY OF Buchschrift = [NEW Buchschrift("serif", "DejaVu Serif", [])]
+--- erwartet
+1 y24 x26 fett 192: Titel
+1 y38 x26 110: Vorn.
+1 y48 x26 110: Mit Luft.
+1 y53 x31 110: Mit Einzug.
+1 y68 x26 fett 148: Eins
+1 y78 x26 110: Nach dem Titel.
+1 y88 x34 110: Zitat
+1 y98 x29 110: • Punkt
+1 y108 x26 fett 123: Klein
+1 y118 x26 110: Text.
+1 y128 x100 110: * * *
+1 y138 x26 110: Ende.
+1 ohne Zahl, Striche 0
+2 48 Unten  FALSE
+1 2
+
+=== normseite und buchseite zeigen den titel
+IMPORT "rz.dh"
+DIM t AS STRING = "# Titel" + LF + LF + "Vorn." + LF + "## Eins" + LF + "Text."
+zeigen(druckSatz(druckText(t, "X", "", "de"), NIL, wahl("norm"), sch))
+zeigen(druckSatz(druckText(t, "X", "", "de"), NIL, wahl("buch"), sch))
+PRINT buchLeer(druckText("# Titel" + LF + LF + "## Eins" + LF, "X", "", "de")); " "; druckText("# Titel" + LF + LF + "## Eins" + LF, "X", "", "de").bloecke[0].art
+' Leerzeilen trennen im Buch nur
+zeigen(setzen(buchAusText("a" + LF + LF + LF + "b", "X", "", "de", FALSE, TRUE), druckSeite(wahl("buch")), sch))
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/regeln.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+IMPORT "{sammlung}/../../../kern/buch.dh"
+IMPORT "{sammlung}/../../../kern/zip.dh"
+IMPORT "{sammlung}/../../../kern/ausgabe.dh"
+IMPORT "{sammlung}/../../../kern/trennung.dh"
+IMPORT "{sammlung}/../../../kern/satz.dh"
+IMPORT "{sammlung}/../../../kern/vorlagen.dh"
+IMPORT "{sammlung}/../../../kern/drucken.dh"
+' Was auf den Seiten steht, Zeile fuer Zeile: Seite, Hoehe in mm, Abstand links, Text
+SUB zeigen(s AS Satz)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(s.seiten) - 1
+        DIM jetzt AS FLOAT = -99.0
+        DIM t AS STRING = ""
+        DIM u AS Stueck
+        FOR EACH u IN s.seiten[i].stuecke
+            DIM y AS FLOAT = s.art.oben + u.zeile * s.art.zeile
+            IF y <> jetzt THEN
+                IF t <> "" THEN PRINT RTRIM$(t)
+                t = STR$(i + 1) + " y" + STR$(INT(y)) + " x" + STR$(INT(u.x + 0.01)) + IIF(INSTR(u.schrift, "fett") > 0, " fett", "") + " " + STR$(INT(u.groesse * 10.0)) + ": "
+                jetzt = y
+            END IF
+            t = t + u.text
+        NEXT
+        IF t <> "" THEN PRINT RTRIM$(t)
+        IF s.seiten[i].ohneZahl THEN PRINT STR$(i + 1) + " ohne Zahl, Striche "; LEN(s.seiten[i].striche)
+    NEXT
+END SUB
+FUNCTION wahl(art AS STRING) AS Druckwahl
+    DIM w AS Druckwahl = NEW Druckwahl()
+    w.art = art
+    w.schrift = "serif"
+    w.punkt = 11.0
+    RETURN w
+END FUNCTION
+DIM sch AS ARRAY OF Buchschrift = [NEW Buchschrift("serif", "DejaVu Serif", [])]
+--- erwartet
+1 y32 x30 fett 120: Titel
+1 y48 x30 120: Vorn.
+2 y32 x30 fett 120: Eins
+2 y48 x30 120: Text.
+1 y29 x96 209: Titel
+1 y56 x39 110: Vorn.
+2 y61 x98 176: Eins
+2 y83 x39 110: Text.
+TRUE titel
+1 y29 x39 110: a
+1 y35 x44 110: b
+
+=== schriften zum drucken
+IMPORT "rz.dh"
+MKDIR("{fall}/da")
+DIM d AS STRING
+FOR EACH d IN ["times.ttf", "timesbd.ttf", "timesi.ttf", "timesbi.ttf", "arial.ttf", "georgia.ttf", "georgiab.ttf", "georgiai.ttf", "georgiaz.ttf"]
+    WRITEALL("{fall}/da/" + d, "x")
+NEXT
+PRINT JOIN$([x.kennung FOR x IN druckSchriften(["{fall}/da"], FALSE)], ", ")
+PRINT JOIN$([x.kennung FOR x IN druckSchriften(["{fall}/da"], TRUE)], ", ")
+PRINT JOIN$([x.kennung FOR x IN druckSchriften(["{fall}"], FALSE)], ", ")
+PRINT schriftWahl$("arial", druckSchriften(["{fall}/da"], TRUE)); " "; schriftWahl$("georgia", druckSchriften(["{fall}/da"], TRUE))
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/regeln.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+IMPORT "{sammlung}/../../../kern/buch.dh"
+IMPORT "{sammlung}/../../../kern/zip.dh"
+IMPORT "{sammlung}/../../../kern/ausgabe.dh"
+IMPORT "{sammlung}/../../../kern/trennung.dh"
+IMPORT "{sammlung}/../../../kern/satz.dh"
+IMPORT "{sammlung}/../../../kern/vorlagen.dh"
+IMPORT "{sammlung}/../../../kern/drucken.dh"
+' Was auf den Seiten steht, Zeile fuer Zeile: Seite, Hoehe in mm, Abstand links, Text
+SUB zeigen(s AS Satz)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(s.seiten) - 1
+        DIM jetzt AS FLOAT = -99.0
+        DIM t AS STRING = ""
+        DIM u AS Stueck
+        FOR EACH u IN s.seiten[i].stuecke
+            DIM y AS FLOAT = s.art.oben + u.zeile * s.art.zeile
+            IF y <> jetzt THEN
+                IF t <> "" THEN PRINT RTRIM$(t)
+                t = STR$(i + 1) + " y" + STR$(INT(y)) + " x" + STR$(INT(u.x + 0.01)) + IIF(INSTR(u.schrift, "fett") > 0, " fett", "") + " " + STR$(INT(u.groesse * 10.0)) + ": "
+                jetzt = y
+            END IF
+            t = t + u.text
+        NEXT
+        IF t <> "" THEN PRINT RTRIM$(t)
+        IF s.seiten[i].ohneZahl THEN PRINT STR$(i + 1) + " ohne Zahl, Striche "; LEN(s.seiten[i].striche)
+    NEXT
+END SUB
+FUNCTION wahl(art AS STRING) AS Druckwahl
+    DIM w AS Druckwahl = NEW Druckwahl()
+    w.art = art
+    w.schrift = "serif"
+    w.punkt = 11.0
+    RETURN w
+END FUNCTION
+DIM sch AS ARRAY OF Buchschrift = [NEW Buchschrift("serif", "DejaVu Serif", [])]
+--- erwartet
+timesnr
+timesnr, georgia, serif
+serif
+timesnr georgia

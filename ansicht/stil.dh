@@ -232,7 +232,7 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .filterleiste.f_strang { background-color: " + kopfGrund$(t, "strang") + "; }" + nl
     c = c + k + " .filterleiste.f_strang label.bandtitel, " + k + " .filterleiste.f_strang label.summe { color: " + kopfSchrift$(t, "strang") + "; }" + nl
     ' die Schalter in einem Band, auf dem Zeitstrahl und im Vergleich
-    FOR EACH bereich IN ["strang", "szene"]
+    FOR EACH bereich IN ["strang", "szene", "buch"]
         DIM fb AS STRING = k + " .filterleiste.f_" + bereich
         c = c + fb + " .reihung button, " + fb + " .bandknopf { background-image: none; box-shadow: none; text-shadow: none; border-color: " + farbe$(t, "linie") + "; background-color: " + misch$(kopfGrund$(t, bereich), farbe$(t, "seite"), 0.16) + "; }" + nl
         c = c + fb + " .reihung button label, " + fb + " .bandknopf label, " + fb + " button image { color: " + kopfSchrift$(t, bereich) + "; }" + nl
@@ -242,6 +242,10 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     NEXT
     c = c + k + " .filterleiste.f_szene { background-color: " + kopfGrund$(t, "szene") + "; }" + nl
     c = c + k + " .filterleiste.f_szene label.summe { color: " + kopfSchrift$(t, "szene") + "; }" + nl
+    c = c + k + " .filterleiste.f_buch { background-color: " + kopfGrund$(t, "buch") + "; }" + nl
+    c = c + k + " .filterleiste.f_buch label.bandtitel, " + k + " .filterleiste.f_buch label.summe { color: " + kopfSchrift$(t, "buch") + "; }" + nl
+    c = c + k + " .filterleiste.f_buch button:disabled image { opacity: 0.35; }" + nl
+    c = c + k + " .drucktisch, " + k + " .drucktisch viewport { background-color: " + misch$(farbe$(t, "tisch"), farbe$(t, "rahmen"), 0.25) + "; border: none; }" + nl
     c = c + k + " .fassungsfeld row { border-bottom: 1px solid " + misch$(feldGrund$(t, "szene"), farbe$(t, "linie"), 0.6) + "; }" + nl
     c = c + k + " .fassungsfeld row:selected { background-color: " + chipGrund$(t, "b_szene") + "; border-left-color: " + farbe$(t, "b_szene") + "; }" + nl
     c = c + k + " .fassungsfeld row .fsname { color: " + farbe$(t, "tinte") + "; }" + nl
@@ -309,9 +313,9 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .startband { background-color: " + farbe$(t, "rahmen") + "; background-image: linear-gradient(to bottom, " + farbe$(t, "rahmen") + ", " + farbe$(t, "rahmenhell") + "); }" + nl
     c = c + k + " .startgruss { color: " + farbe$(t, "rahmentext") + "; }" + nl
     c = c + k + " .starttag { color: " + farbe$(t, "rahmentext") + "; }" + nl
-    c = c + k + " .startkarte, " + k + " .startknopf { background-color: " + farbe$(t, "seite") + "; box-shadow: 0 1px 4px " + farbe$(t, "schatten") + "; }" + nl
-    c = c + k + " .startkarte:hover, " + k + " .startknopf:hover { box-shadow: 0 4px 14px " + farbe$(t, "schatten") + "; }" + nl
-    c = c + k + " .startkarte:focus, " + k + " .startknopf:focus { box-shadow: 0 0 0 2px " + farbe$(t, "akzent") + "; }" + nl
+    c = c + k + " .startkarte, " + k + " .startknopf, " + k + " .startvorlage { background-color: " + farbe$(t, "seite") + "; box-shadow: 0 1px 4px " + farbe$(t, "schatten") + "; }" + nl
+    c = c + k + " .startkarte:hover, " + k + " .startknopf:hover, " + k + " .startvorlage:hover { box-shadow: 0 4px 14px " + farbe$(t, "schatten") + "; }" + nl
+    c = c + k + " .startkarte:focus, " + k + " .startknopf:focus, " + k + " .startvorlage:focus { box-shadow: 0 0 0 2px " + farbe$(t, "akzent") + "; }" + nl
     c = c + k + " .startwas { color: " + farbe$(t, "akzent") + "; }" + nl
     c = c + k + " .starttitel, " + k + " .startwort { color: " + farbe$(t, "tinte") + "; }" + nl
     c = c + k + " .startwo, " + k + " .startzahl, " + k + " .starthinweis { color: " + farbe$(t, "leise") + "; }" + nl
@@ -366,6 +370,10 @@ FUNCTION stilCss$() AS STRING
     c = c + ".startlos { font-size: 10.5pt; font-weight: bold; border-radius: 6px; padding: 8px 20px; }" + nl
     c = c + ".startkarte progressbar trough, .startkarte progressbar progress { min-height: 6px; border-radius: 3px; }" + nl
     c = c + ".startknopf { border-radius: 8px; padding: 8px 14px; }" + nl
+    c = c + ".startvorlage { border-radius: 8px; padding: 6px 4px; background-image: none; text-shadow: none; outline-style: none; min-height: 0; min-width: 0; }" + nl
+    c = c + ".startvorlage label { font-size: 9.5pt; }" + nl
+    c = c + ".druckreihe { margin: 28px; }" + nl
+    c = c + ".druckseite { background-color: #ffffff; background-repeat: no-repeat; box-shadow: 0 2px 10px rgba(0,0,0,0.35); }" + nl
     c = c + ".startbild { min-width: 38px; min-height: 38px; border-radius: 19px; }" + nl
     c = c + ".startwort { font-family: " + SERIF + "; font-size: 12.5pt; font-weight: bold; }" + nl
     c = c + ".starthinweis { font-size: 9pt; }" + nl
