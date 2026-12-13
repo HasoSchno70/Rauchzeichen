@@ -1,0 +1,125 @@
+' Rauchzeichen -- LanguageTool und Java auf diesem Rechner finden. Beide bringt
+' Rauchzeichen nicht mit: LanguageTool ist ein eigenes Programm (LGPL, rund
+' 250 MB) und braucht Java 17 oder neuer.
+
+CONST GRAM_JAR = "languagetool-server.jar"
+CONST JAVA_MINDEST = 17
+
+FUNCTION istAdresseHier(t AS STRING) AS BOOLEAN
+    ' nur dieser Rechner: der Text soll ihn nicht verlassen
+    RETURN REGEX_TEST(t, "^http://(?:127\.0\.0\.1|localhost):\d+$")
+END FUNCTION
+
+' Wo jemand LanguageTool hingelegt haben koennte
+FUNCTION gramOrte(daten AS STRING) AS ARRAY OF STRING
+    DIM heim AS STRING = REPLACE$(ENV_GET$("USERPROFILE", ENV_GET$("HOME", "")), "\", "/")
+    DIM aus AS ARRAY OF STRING = [daten, "C:/Program Files", "C:/Program Files (x86)", "C:", "/opt", "/usr/share", "/Applications"]
+    IF heim <> "" THEN
+        DIM o AS STRING
+        FOR EACH o IN ["", "/Downloads", "/Documents", "/Programme", "/Applications"]
+            ARRAY_PUSH(aus, heim + o)
+        NEXT
+    END IF
+    RETURN aus
+END FUNCTION
+
+' Die Datei des Diensts, "" = keine: in einem Ordner LanguageTool*, auch wenn
+' er beim Entpacken noch einmal in einem steckt. Vom neuesten Namen an.
+FUNCTION gramJarSuchen$(orte AS ARRAY OF STRING) AS STRING
+    DIM o AS STRING
+    DIM e AS STRING
+    FOR EACH o IN orte
+        IF DIR_EXISTS(o + "/") THEN
+            DIM gefunden AS ARRAY OF STRING = []
+            FOR EACH e IN ["LanguageTool*", "languagetool*"]
+                DIM d AS STRING
+                FOR EACH d IN DIR_LIST(o + "/", e)
+                    DIM p AS STRING = o + "/" + BASENAME(d)
+                    IF DIR_EXISTS(p) THEN ARRAY_PUSH(gefunden, p)
+                NEXT
+            NEXT
+            SORT(gefunden)
+            DIM i AS INTEGER
+            FOR i = LEN(gefunden) - 1 TO 0 STEP -1
+                IF FILE_EXISTS(gefunden[i] + "/" + GRAM_JAR) THEN RETURN gefunden[i] + "/" + GRAM_JAR
+                FOR EACH d IN DIR_LIST(gefunden[i], "*anguage*ool*")
+                    IF FILE_EXISTS(gefunden[i] + "/" + BASENAME(d) + "/" + GRAM_JAR) THEN RETURN gefunden[i] + "/" + BASENAME(d) + "/" + GRAM_JAR
+                NEXT
+            NEXT
+        END IF
+    NEXT
+    RETURN ""
+END FUNCTION
+
+' Alle Java dieses Rechners, die bequemsten zuerst: neben LanguageTool,
+' JAVA_HOME, im Suchpfad, dann an den ueblichen Orten
+FUNCTION javaOrte(jar AS STRING) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM heime AS ARRAY OF STRING = [PATH_DIR(jar) + "/jre", PATH_DIR(jar) + "/java", REPLACE$(ENV_GET$("JAVA_HOME", ""), "\", "/")]
+    DIM o AS STRING
+    DIM d AS STRING
+    DIM suchpfad AS STRING = ENV_GET$("PATH", "")
+    FOR EACH o IN SPLIT$(suchpfad, IIF(INSTR(suchpfad, ";") >= 0, ";", ":"))
+        o = REPLACE$(o, "\", "/")
+        ' unter macOS ist /usr/bin/java nur ein Platzhalter, der einen Dialog zeigt
+        IF o <> "" AND NOT (o = "/usr/bin" AND DIR_EXISTS("/Library/Java")) THEN ARRAY_PUSH(heime, o)
+    NEXT
+    FOR EACH o IN ["C:/Program Files/Eclipse Adoptium", "C:/Program Files/Java", "C:/Program Files/Microsoft", "C:/Program Files/Zulu", "C:/Program Files/BellSoft", "C:/Program Files/Amazon Corretto", "C:/Program Files/JetBrains", "C:/Program Files/Android", "/usr/lib/jvm", "/Library/Java/JavaVirtualMachines", "/opt/homebrew/opt"]
+        IF DIR_EXISTS(o) THEN
+            FOR EACH d IN DIR_LIST(o)
+                d = o + "/" + BASENAME(d)
+                ARRAY_PUSH(heime, d)
+                ARRAY_PUSH(heime, d + "/jbr")           ' das der Entwicklungsumgebungen
+                ARRAY_PUSH(heime, d + "/Contents/Home")
+            NEXT
+        END IF
+    NEXT
+    FOR EACH o IN heime
+        IF o <> "" THEN
+            FOR EACH d IN ["/bin/java.exe", "/java.exe", "/bin/java", "/java"]
+                IF FILE_EXISTS(o + d) AND NOT DIR_EXISTS(o + d) AND ARRAY_INDEXOF(aus, o + d) < 0 THEN ARRAY_PUSH(aus, o + d)
+            NEXT
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' 'openjdk version "21.0.10" 2026-01-20' -> 21, 'java version "1.8.0_292"' -> 8
+FUNCTION javaFassung(t AS STRING) AS INTEGER
+    DIM m AS ARRAY OF STRING = REGEX_FIND_ALL(REGEX_FIND(t, "version \x22[0-9._]+"), "\d+")
+    IF LEN(m) = 0 THEN RETURN 0
+    IF m[0] = "1" AND LEN(m) > 1 THEN RETURN INT(VAL(m[1]))
+    RETURN INT(VAL(m[0]))
+END FUNCTION
+
+' Fragt ein Java nach seiner Fassung, 0 = es antwortet nicht
+FUNCTION javaFragen(pfad AS STRING) AS INTEGER
+    CONST FRIST_MS = 5000
+    DIM t AS STRING = ""
+    TRY
+        DIM p AS PROCESS = PROCESS_START(pfad, "-version")
+        DIM bisWann AS INTEGER = MILLIS() + FRIST_MS
+        WHILE PROCESS_RUNNING(p) AND MILLIS() < bisWann
+            SLEEP(5)
+        WEND
+        DIM i AS INTEGER
+        FOR i = 1 TO 5
+            t = t + PROCESS_ERR$(p) + PROCESS_READ$(p)
+            SLEEP(2)
+        NEXT
+        PROCESS_KILL(p)
+        PROCESS_CLOSE(p)
+    CATCH e
+        RETURN 0
+    END TRY
+    RETURN javaFassung(t)
+END FUNCTION
+
+' Das erste, das neu genug ist; "" = keines
+FUNCTION javaSuchen$(orte AS ARRAY OF STRING) AS STRING
+    DIM o AS STRING
+    FOR EACH o IN orte
+        IF javaFragen(o) >= JAVA_MINDEST THEN RETURN o
+    NEXT
+    RETURN ""
+END FUNCTION

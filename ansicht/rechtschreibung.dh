@@ -1,5 +1,6 @@
 ' Rauchzeichen -- die Rechtschreibung in der Oberflaeche (F4 schaltet):
-' falsche Woerter rot unterschlaengelt, was eine Regel findet blau,
+' falsche Woerter rot unterschlaengelt, was eine Regel findet blau, die
+' Grammatik gruen (grammatik.dh),
 ' Vorschlaege mit der rechten Maustaste, eigene Woerter fuer das Buch oder
 ' fuer alles. Beim Tippen setzt sie Anfuehrungen, Striche und Punkte richtig
 ' und die haeufigsten Vertipper. Im Fokus ist Ruhe. Das ganze Buch auf einmal:
@@ -18,6 +19,7 @@ END FUNCTION
 
 ' Womit es auf dem Blatt unterschlaengelt ist
 FUNCTION rechtTag$(f AS Schreibfehler) AS STRING
+    IF f.art = "grammatik" THEN RETURN "grammatik"
     RETURN IIF(f.art = "wort", "fehler", "hinweis")
 END FUNCTION
 
@@ -40,18 +42,23 @@ END SUB
 SUB rechtAktualisieren()
     GTK_TEXT_TAG_REMOVE(blatt, "fehler")
     GTK_TEXT_TAG_REMOVE(blatt, "hinweis")
+    GTK_TEXT_TAG_REMOVE(blatt, "grammatik")
     rechtFunde = []
     rechtHalb = []
+    rechtGramFehlt = []
     IF NOT rechtSichtbar() THEN RETURN
+    gramSpracheSetzen()
     rechtErlaubt = erlaubteWoerter(woerterAlle, woerterBuch, karten)
     rechtFunde = textFehler(letzterText, rechtErlaubt, rechtUebergangen, rechtGruppen, RECHT_FRIST_MS)
+    rechtGramFehlt = gramFehlt
     DIM marke AS INTEGER = GTK_TEXT_GET_CURSOR(blatt)
     DIM zeileAb AS INTEGER = zeilenAnfang(letzterText, MIN(marke, LEN(letzterText)))
+    DIM satzAb AS INTEGER = rechtSatzAb(MID$(letzterText, zeileAb, marke - zeileAb)) + zeileAb
     DIM f AS Schreibfehler
     FOR EACH f IN rechtFunde
-        ' Das Wort, das gerade entsteht, ist noch nicht falsch -- und eine Rede,
-        ' an der noch geschrieben wird, darf offen sein
-        IF marke = rechtTippt AND marke >= f.von AND (marke <= f.bis OR (f.art = "anfuehrung" AND f.von >= zeileAb)) THEN
+        ' Das Wort, das gerade entsteht, ist noch nicht falsch -- eine Rede, an
+        ' der noch geschrieben wird, darf offen sein, ein Satz noch krumm
+        IF marke = rechtTippt AND marke >= f.von AND (marke <= f.bis OR (f.art = "anfuehrung" AND f.von >= zeileAb) OR (f.art = "grammatik" AND f.von >= satzAb)) THEN
             ARRAY_PUSH(rechtHalb, f)
         ELSE
             GTK_TEXT_TAG_APPLY(blatt, rechtTag$(f), f.von, f.bis)
@@ -62,7 +69,18 @@ SUB rechtAktualisieren()
         GTK_TIMEOUT(10, "recht_rest")
     END IF
     kkAktualisieren()
+    gramWeiter()
 END SUB
+
+' Wo im Stueck bis zur Marke der letzte Satz anfaengt, der noch kein Ende hat
+FUNCTION rechtSatzAb(t AS STRING) AS INTEGER
+    DIM satz AS STRING
+    DIM letzter AS STRING = ""
+    FOR EACH satz IN REGEX_SPLIT(t, "[.!?…][“”«»\x22]*(?:\s+|$)")
+        letzter = satz
+    NEXT
+    RETURN LEN(t) - LEN(letzter)
+END FUNCTION
 
 FUNCTION rechtIstHalb(f AS Schreibfehler) AS BOOLEAN
     DIM h AS Schreibfehler
@@ -87,6 +105,7 @@ END SUB
 
 SUB rechtAnsicht()
     GTK_SET_CHECKED(pRecht, rechtAn)
+    gramAnsicht()
     GTK_SET_CHECKED(pTippen, tippAn)
     GTK_SET_CHECKED(pZeichenDeutsch, tippStil = "deutsch")
     GTK_SET_CHECKED(pZeichenSpitz, tippStil = "spitz")
@@ -309,7 +328,7 @@ FUNCTION rechtAngebot(stelle AS INTEGER) AS ARRAY OF STRING
     END IF
     rechtVorschlaege = fehlerVorschlaege(rechtFehler, RECHT_VORSCHLAEGE)
     DIM i AS INTEGER
-    IF rechtFehler.art <> "wort" THEN ARRAY_PUSH(aus, tab + rechtFehler.grund)
+    IF rechtFehler.art <> "wort" THEN ARRAY_PUSH(aus, tab + IIF(LEN(rechtFehler.grund) > 90, LEFT$(rechtFehler.grund, 88) + " …", rechtFehler.grund))
     FOR i = 0 TO LEN(rechtVorschlaege) - 1
         ARRAY_PUSH(aus, "recht_nimm:" + STR$(i) + tab + rechtVorschlaege[i])
     NEXT
@@ -404,11 +423,7 @@ FUNCTION rechtBefehl(tag AS STRING) AS BOOLEAN
             rechtSetzen(GTK_GET_CHECKED(pRecht))
         CASE "recht_rest"
             rechtGeplant = FALSE
-            IF textNeu THEN
-                auszeichnen()
-            ELSE
-                rechtAktualisieren()
-            END IF
+            rechtNeu()
         CASE "recht_weiter"
             rechtWeiter()
         CASE "recht_datei"

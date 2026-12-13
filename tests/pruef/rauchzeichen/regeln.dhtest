@@ -133,6 +133,76 @@ Komm“, sagte er.
 er sah den Mond.//Dann schlief er.
     gross 0 [er] -> [Er]
 
+=== das komma vor der frage im nebensatz
+IMPORT "rz.dh"
+zeigAlle("fragen.txt")
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/regeln.dh"
+SUB zeig(t AS STRING, sprache AS STRING = "de")
+    DIM aus AS ARRAY OF Schreibfehler
+    regelfunde(t, sprache, MILLIS() + 60000, aus)
+    DIM f AS Schreibfehler
+    PRINT REPLACE$(t, LF, "/")
+    FOR EACH f IN aus
+        PRINT "    "; f.art; " "; f.von; " ["; f.wort; "] -> ["; JOIN$(f.neu, "|"); "]"; IIF(MID$(t, f.von, f.bis - f.von) = f.wort, "", " STELLE FALSCH")
+    NEXT
+END SUB
+' "/" in der Datei trennt Zeilen
+SUB zeigAlle(datei AS STRING)
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(REPLACE$(READALL(datei), CHR$(13), ""), LF)
+        IF z <> "" THEN zeig(REPLACE$(z, "/", LF))
+    NEXT
+END SUB
+--- datei fragen.txt
+Ich weiß nicht wo er ist.
+Er fragte ob sie mitkommt.
+Sie fragte ihn warum er geht.
+Er wusste noch nicht was er sagen sollte.
+Sie überlegte wie sie hinkam.
+Er fragte sich wie lange das dauerte.
+Niemand verstand nicht wer der Mann war.
+Sie fragte wie ein Kind nach dem Mond.
+Er fragte, ob sie mitkommt.
+Er fragte was?
+Sie sagte nicht wie sonst guten Tag.
+Er weiß nicht wer.
+Er fragt wie immer zuerst nach dem Wein.
+Er fragte sie was Rauk gesehen habe.
+Er verstand nicht wie er das machte.
+Sie wusste nicht ob oder wann.
+Sie fragte wie er.
+--- erwartet
+Ich weiß nicht wo er ist.
+    komma 4 [weiß nicht wo] -> [weiß nicht, wo]
+Er fragte ob sie mitkommt.
+    komma 3 [fragte ob] -> [fragte, ob]
+Sie fragte ihn warum er geht.
+    komma 4 [fragte ihn warum] -> [fragte ihn, warum]
+Er wusste noch nicht was er sagen sollte.
+    komma 3 [wusste noch nicht was] -> [wusste noch nicht, was]
+Sie überlegte wie sie hinkam.
+    komma 4 [überlegte wie] -> [überlegte, wie]
+Er fragte sich wie lange das dauerte.
+    komma 3 [fragte sich wie] -> [fragte sich, wie]
+Niemand verstand nicht wer der Mann war.
+    komma 8 [verstand nicht wer] -> [verstand nicht, wer]
+Sie fragte wie ein Kind nach dem Mond.
+Er fragte, ob sie mitkommt.
+Er fragte was?
+Sie sagte nicht wie sonst guten Tag.
+Er weiß nicht wer.
+Er fragt wie immer zuerst nach dem Wein.
+Er fragte sie was Rauk gesehen habe.
+    komma 3 [fragte sie was] -> [fragte sie, was]
+Er verstand nicht wie er das machte.
+    komma 3 [verstand nicht wie] -> [verstand nicht, wie]
+Sie wusste nicht ob oder wann.
+Sie fragte wie er.
+
 === was richtig ist, bleibt unbehelligt
 IMPORT "rz.dh"
 DIM z AS STRING

@@ -22,7 +22,7 @@ END FUNCTION
 ' Nach jeder Pruefung der offenen Szene (rechtAktualisieren)
 SUB kkAktualisieren()
     IF NOT kkSichtbar() THEN RETURN
-    DIM teile AS ARRAY OF STRING = [rechtKennung, JOIN$(rechtGruppen, " "), STR$(kkGanz()), JOIN$(woerterAlle, " "), JOIN$(woerterBuch, " "), STR$(LEN(rechtUebergangen))]
+    DIM teile AS ARRAY OF STRING = [rechtKennung, JOIN$(rechtGruppen, " "), STR$(kkGanz()), gramSprache, JOIN$(woerterAlle, " "), JOIN$(woerterBuch, " "), STR$(LEN(rechtUebergangen))]
     DIM k AS Karte
     FOR EACH k IN karten
         ARRAY_PUSH(teile, JOIN$(kartenNamen(k), " "))
@@ -45,6 +45,7 @@ SUB kkAktualisieren()
             s.text = letzterText
             s.gelesen = TRUE
             s.fertig = rechtFertig
+            s.fehlt = []            ' danach fragt schon das Blatt
             ' woran gerade getippt wird, ist noch keine Stelle
             s.funde = [f FOR f IN rechtFunde WHERE NOT rechtIstHalb(f)]
         ELSEIF s.eintrag = kkOffen THEN
@@ -59,6 +60,7 @@ END SUB
 SUB kkWeiterPruefen()
     IF NOT kkSichtbar() THEN RETURN
     DIM halb AS BOOLEAN = rechtFertig    ' gehoert der offenen Szene
+    gramSpracheSetzen()
     kkFertig = korrekturPruefen(buch, kkSzenen, rechtErlaubt, rechtUebergangen, rechtGruppen, KK_FRIST_MS)
     rechtFertig = halb
     kkListeZeigen()
@@ -67,6 +69,7 @@ SUB kkWeiterPruefen()
         kkGeplant = TRUE
         GTK_TIMEOUT(10, "kk_rest")
     END IF
+    gramWeiter()
 END SUB
 
 ' "… <s>seid gestern</s> <b>seit gestern</b> …", ein unbekanntes Wort nur fett
@@ -111,7 +114,7 @@ SUB kkListeZeigen()
     FOR i = 0 TO LEN(RECHT_GRUPPEN) - 1
         GTK_SET_TEXT(kkZahlen[i], IIF(rechtZaehlt(RECHT_GRUPPEN[i]), tausender$(korrekturAnzahl(kkSzenen, RECHT_GRUPPEN[i])), ""))
     NEXT
-    GTK_SET_TEXT(kkSumme, korrekturZeile$(kkSzenen, kkFertig))
+    GTK_SET_TEXT(kkSumme, korrekturZeile$(kkSzenen, kkFertig) + gramZeile$())
     DIM mehr AS INTEGER = korrekturAnzahl(kkSzenen) - zahl
     GTK_SET_TEXT(kkRest, IIF(mehr > 0, "… und " + tausender$(mehr) + " weitere", ""))
     GTK_SET_PROPERTY(kkRest, "visible", mehr > 0)
@@ -251,7 +254,7 @@ SUB kkNaechste()
     IF s < 0 THEN
         GTK_TEXT_SET_CURSOR(blatt, GTK_TEXT_GET_SELECTION_END(blatt))
         kkStandZeigen()
-        melden(IIF(kkFertig, "Nichts mehr zu berichtigen", "Es wird noch geprüft …"))
+        melden(IIF(kkFertig AND NOT gramArbeitet(), "Nichts mehr zu berichtigen", "Es wird noch geprüft …"))
         RETURN
     END IF
     kkSpringen(s, n)
@@ -299,8 +302,13 @@ FUNCTION kkBefehl(tag AS STRING) AS BOOLEAN
                 IF GTK_GET_CHECKED(kkKaesten[i]) THEN ARRAY_PUSH(neu, RECHT_GRUPPEN[i])
             NEXT
             IF JOIN$(neu, " ") <> JOIN$(rechtGruppen, " ") THEN
-                rechtGruppen = neu
-                rechtAktualisieren()
+                DIM gramWill AS BOOLEAN = ARRAY_INDEXOF(neu, "grammatik") >= 0
+                IF gramWill <> rechtZaehlt("grammatik") THEN
+                    gramSetzen(gramWill)
+                ELSE
+                    rechtGruppen = neu
+                    rechtAktualisieren()
+                END IF
             END IF
         CASE "kk_wahl"
             DIM z AS INTEGER = GTK_GET_SELECTED(kkLeiste)

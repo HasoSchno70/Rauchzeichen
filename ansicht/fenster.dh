@@ -255,6 +255,7 @@ DIM pRecht AS GTKWIDGET = GTK_MENU_CHECK(mRecht, "Beim Schreiben _prüfen", "rec
 DIM pKorr AS GTKWIDGET = GTK_MENU_CHECK(mRecht, "_Korrektur durchgehen", "kk_menue", "<Control>F4", FALSE)
 ARRAY_PUSH(nurAmDokument, GTK_MENU_ITEM(mRecht, "_Nächste Stelle", "recht_weiter", "<Shift>F4"))
 ARRAY_PUSH(nurAmDokument, GTK_MENU_ITEM(mRecht, "Übergangenes _wieder melden", "recht_wieder"))
+DIM pGram AS GTKWIDGET = GTK_MENU_CHECK(mRecht, "_Grammatik mit LanguageTool", "gram_menue", "", rechtZaehlt("grammatik"))
 GTK_MENU_ITEM(mRecht, "-")
 DIM pTippen AS GTKWIDGET = GTK_MENU_CHECK(mRecht, "Beim _Tippen berichtigen", "recht_tippen", "", tippAn)
 DIM pZeichenDeutsch AS GTKWIDGET = GTK_MENU_CHECK(mRecht, "Anführungen „so“", "recht_deutsch", "", tippStil = "deutsch")
@@ -267,6 +268,7 @@ FOR EACH rechtEines IN rechtListe
     ARRAY_PUSH(rechtPunkte, GTK_MENU_CHECK(mRecht, rechtEines.name, "recht_mit:" + STR$(LEN(rechtPunkte)), "", FALSE))
 NEXT
 DIM pRechtDatei AS GTKWIDGET = GTK_MENU_ITEM(mRecht, "Wörterbuch-_Datei …", "recht_datei")
+GTK_MENU_ITEM(mRecht, "_LanguageTool einrichten …", "gram_wo")
 
 GTK_MENU_ITEM(menue, "-")
 ARRAY_PUSH(nurAmDokument, GTK_MENU_ITEM(menue, "Schreib_ziel …", "ziel_leiste", "<Control>g"))
@@ -1264,6 +1266,7 @@ END SUB
 kkZeileBauen("wort", "Unbekannte Wörter", "Was das Wörterbuch nicht kennt")
 kkZeileBauen("regel", "Verwechselt und doppelt", "„seid“ statt „seit“, „im laufe“, „in in“, kleine Satzanfänge")
 kkZeileBauen("zeichen", "Kommas und Zeichen", "Komma vor „dass“, wörtliche Rede, offene Anführungen, Leerzeichen")
+kkZeileBauen("grammatik", "Grammatik", "Beugung, Fälle und mehr Kommas: prüft LanguageTool auf diesem Rechner")
 DIM kkGanzKasten AS GTKWIDGET = GTK_CHECKBOX("Im ganzen Buch", TRUE)
 GTK_SET_PROPERTY(kkGanzKasten, "tooltip-text", "Sonst nur in der offenen Szene")
 GTK_SET_PROPERTY(kkGanzKasten, "focus-on-click", FALSE)

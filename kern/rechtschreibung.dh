@@ -9,8 +9,9 @@
 ' Eigene Woerter stehen in woerterbuch.txt, eines je Zeile: im Datenordner
 ' fuer alle Texte, im Projektordner fuer ein Buch. Die Namen der Karten
 ' gelten von selbst. Was ein Woerterbuch nicht sieht, finden die Regeln
-' (regeln.dh); textFehler legt beides zusammen.
-' Braucht text, markdown, datei, karten, regeln.
+' (regeln.dh), und wer will, laesst LanguageTool nach der Grammatik sehen
+' (grammatik.dh); textFehler legt alles zusammen.
+' Braucht text, markdown, datei, karten, regeln, grammatik.
 
 CONST WOERTER_DATEI = "woerterbuch.txt"
 CONST UEBERGANGEN_DATEI = "uebergangen.txt"
@@ -121,6 +122,13 @@ SUB rechtSchliessen()
     rechtKennung = ""
     rechtVergessen()
 END SUB
+
+' Das Kuerzel des Woerterbuchs, "de-DE"; ohne eines gilt Deutsch
+FUNCTION rechtKuerzel$() AS STRING
+    IF rechtKennung = "" THEN RETURN "de-DE"
+    IF LEFT$(rechtKennung, 7) = "system:" THEN RETURN sprachKuerzel$(MID$(rechtKennung, 7))
+    RETURN sprachKuerzel$(BASENAME(rechtKennung))
+END FUNCTION
 
 ' Was geprueft war, gilt nicht mehr
 SUB rechtVergessen()
@@ -335,6 +343,30 @@ FUNCTION textFehler(text AS STRING, erlaubt AS MAP OF INTEGER, uebergangen AS MA
         ARRAY_PUSH(aus, woerterbuch[i])
         i = i + 1
     WEND
+    ' Wo oder gleich neben dem schon etwas angestrichen ist, schweigt die
+    ' Grammatik: an einem falschen Wort sieht sie Gespenster ("Seid Tagen war"
+    ' -> "wahr")
+    gramFehlt = []
+    IF ARRAY_INDEXOF(wahl, "grammatik") >= 0 THEN
+        DIM dazu AS ARRAY OF Schreibfehler
+        DIM n AS INTEGER = LEN(aus)
+        i = 0
+        FOR EACH f IN grammatikfunde(text, erlaubt)
+            WHILE i < n
+                IF aus[i].bis + 1 >= f.von THEN EXIT WHILE
+                i = i + 1
+            WEND
+            IF i >= n THEN
+                ARRAY_PUSH(dazu, f)
+            ELSEIF aus[i].von > f.bis + 1 THEN
+                ARRAY_PUSH(dazu, f)
+            END IF
+        NEXT
+        FOR EACH f IN dazu
+            ARRAY_PUSH(aus, f)
+        NEXT
+        IF LEN(dazu) > 0 THEN SORT(aus, FUNCTION(a, b) a.von - b.von)
+    END IF
     IF LEN(uebergangen) = 0 THEN RETURN aus
     DIM bleibt AS ARRAY OF Schreibfehler
     FOR EACH f IN aus

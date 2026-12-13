@@ -1,0 +1,323 @@
+' Rauchzeichen -- die Grammatik, ohne Oberflaeche: was ein LanguageTool auf
+' diesem Rechner zu einem Absatz sagt.
+'
+' LanguageTool (languagetool.org, LGPL) ist ein eigenes Programm und laeuft als
+' kleiner Dienst nebenher (ansicht/grammatik.dh). Hier steht, wie man es fragt,
+' was von seiner Antwort gilt und was schon bekannt ist: gefragt wird
+' absatzweise, und jeder Absatz nur einmal.
+' Braucht text, markdown, regeln.
+
+IMPORT "json"
+
+CONST GRAM_ABSAETZE_MAX = 20000     ' so viele Antworten merkt es sich
+CONST GRAM_STUECK = 4000            ' Zeichen je Frage: rund eine halbe Sekunde
+CONST GRAM_VORSCHLAEGE = 4
+
+' Was Woerterbuch, Regeln und Stilpruefung schon tun oder keinen angeht, der
+' eine Geschichte schreibt
+CONST GRAM_OHNE_GRUPPEN = "STYLE,COLLOQUIALISMS,REDUNDANCY,GENDER_NEUTRALITY,EMPFOHLENE_RECHTSCHREIBUNG,TYPOGRAPHY,WIKIPEDIA,CORRESPONDENCE,APRIL,PROPER_NOUNS,MULTITOKEN_SPELLING,MISC"
+CONST GRAM_OHNE_REGELN = "GERMAN_SPELLER_RULE,AUSTRIAN_GERMAN_SPELLER_RULE,SWISS_GERMAN_SPELLER_RULE,UPPERCASE_SENTENCE_START,DE_UNPAIRED_QUOTES,EN_UNPAIRED_QUOTES,UNPAIRED_BRACKETS,EN_UNPAIRED_BRACKETS,DE_DOUBLE_PUNCTUATION,DOUBLE_PUNCTUATION,DE_SENTENCE_WHITESPACE,SENTENCE_WHITESPACE,WHITESPACE_RULE,COMMA_PARENTHESIS_WHITESPACE,DOPPELPUNKT_GROSS,GERMAN_WORD_REPEAT_RULE,GERMAN_WORD_REPEAT_BEGINNING_RULE,ENGLISH_WORD_REPEAT_RULE,ENGLISH_WORD_REPEAT_BEGINNING_RULE,DE_CASE_COLON"
+
+' Was zu einem Absatz bekannt ist; die Stellen gelten im Absatz
+CLASS Grammatikbefund
+    DIM funde AS ARRAY OF Schreibfehler
+END CLASS
+
+DIM gramSprache AS STRING = ""      ' "de-DE"; "" = es fragt niemand
+DIM gramBekannt AS MAP OF Grammatikbefund
+' Ein Absatz, der eben noch anders hiess: was davon weiter gilt, bis die
+' Antwort da ist
+DIM gramVorlaeufig AS MAP OF Grammatikbefund
+DIM gramFehlt AS ARRAY OF STRING    ' was der letzte Aufruf von grammatikfunde nicht wusste
+
+SUB gramVergessen()
+    DIM a AS MAP OF Grammatikbefund
+    DIM b AS MAP OF Grammatikbefund
+    gramBekannt = a
+    gramVorlaeufig = b
+END SUB
+
+' Welche Sprache LanguageTool zum Woerterbuch nimmt; "" = dafuer gibt es nichts
+FUNCTION gramSpracheZu$(kuerzel AS STRING) AS STRING
+    DIM sprache AS STRING = LEFT$(kuerzel, 2)
+    DIM land AS STRING = MID$(kuerzel, 3, 2)
+    IF sprache = "de" THEN RETURN "de-" + IIF(land = "AT" OR land = "CH", land, "DE")
+    IF sprache = "en" THEN RETURN "en-" + IIF(land <> "" AND INSTR("GB AU CA NZ ZA", land) >= 0, land, "US")
+    RETURN ""
+END FUNCTION
+
+' --- Die Frage ---------------------------------------------------------------------------
+
+' Absaetze, an denen es etwas zu pruefen gibt
+FUNCTION gramLohnt(z AS STRING) AS BOOLEAN
+    IF LEFT$(z, 1) = "|" OR LEFT$(zeilenArt$(z), 1) = "h" THEN RETURN FALSE
+    RETURN LEN(REGEX_FIND_ALL(z, "\p{L}{2,}")) >= 2
+END FUNCTION
+
+FUNCTION jsonText$(t AS STRING) AS STRING
+    DIM aus AS STRING = REPLACE$(REPLACE$(t, "\", "\\"), CHR$(34), "\" + CHR$(34))
+    aus = REPLACE$(aus, CHR$(9), " ")
+    RETURN CHR$(34) + REGEX_REPLACE(aus, "[\x00-\x1f]", " ") + CHR$(34)
+END FUNCTION
+
+' Ein Absatz als Folge von Text und Auszeichnung. LanguageTool liest dann
+' "**Das** kleine Haus" ohne die Sterne, seine Stellen zaehlen sie mit.
+FUNCTION gramStuecke$(z AS STRING) AS STRING
+    CONST MARKE = "[*_\x{E000}]+"
+    DIM vorn AS INTEGER = praefixLaenge(z)
+    DIM rest AS STRING = MID$(z, vorn)
+    ' Es zaehlt in UTF-16, dort ist ein Emoji zwei Zeichen lang
+    rest = REGEX_REPLACE(rest, "[\x{10000}-\x{10FFFF}]", "□")
+    DIM texte AS ARRAY OF STRING = REGEX_SPLIT(rest, MARKE)
+    DIM marken AS ARRAY OF STRING = REGEX_FIND_ALL(rest, MARKE)
+    DIM aus AS ARRAY OF STRING
+    DIM i AS INTEGER
+    IF vorn > 0 THEN ARRAY_PUSH(aus, "{" + q$("markup") + ":" + jsonText$(LEFT$(z, vorn)) + "}")
+    FOR i = 0 TO LEN(texte) - 1
+        IF texte[i] <> "" THEN ARRAY_PUSH(aus, "{" + q$("text") + ":" + jsonText$(texte[i]) + "}")
+        IF i < LEN(marken) THEN ARRAY_PUSH(aus, "{" + q$("markup") + ":" + jsonText$(marken[i]) + "}")
+    NEXT
+    RETURN JOIN$(aus, ",")
+END FUNCTION
+
+' Der Rumpf der Anfrage an /v2/check: alle Absaetze auf einmal
+FUNCTION gramFrage$(absaetze AS ARRAY OF STRING, sprache AS STRING) AS STRING
+    DIM luecke AS STRING = ",{" + q$("text") + ":" + CHR$(34) + "\n\n" + CHR$(34) + "},"
+    DIM daten AS STRING = "{" + q$("annotation") + ":[" + JOIN$([gramStuecke$(z) FOR z IN absaetze], luecke) + "]}"
+    RETURN "language=" + sprache + "&disabledCategories=" + GRAM_OHNE_GRUPPEN + "&disabledRules=" + GRAM_OHNE_REGELN + "&data=" + URL_ENCODE(daten)
+END FUNCTION
+
+' Die naechsten Absaetze fuer eine Frage, hoechstens GRAM_STUECK Zeichen (einer
+' darf laenger sein). `ohne`: daran wird gerade geschrieben.
+FUNCTION gramStapel(fehlt AS ARRAY OF STRING, ohne AS STRING) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM laenge AS INTEGER = 0
+    DIM da AS MAP OF INTEGER
+    DIM z AS STRING
+    FOR EACH z IN fehlt
+        IF z <> ohne AND NOT MAPHAS(da, z) AND NOT MAPHAS(gramBekannt, z) THEN
+            IF laenge > 0 AND laenge + LEN(z) > GRAM_STUECK THEN RETURN aus
+            MAPPUT(da, z, 1)
+            ARRAY_PUSH(aus, z)
+            laenge = laenge + LEN(z) + 2
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' --- Die Antwort ---------------------------------------------------------------------------
+
+' "Das **kleinen** Mädchen" und "Das kleine Mädchen": Wort fuer Wort, die
+' Sterne bleiben. "" = so nicht zu machen
+FUNCTION gramMitMarken$(da AS STRING, neu AS STRING) AS STRING
+    IF NOT REGEX_TEST(da, "[*_]") THEN RETURN neu
+    DIM alt AS ARRAY OF STRING = REGEX_FIND_ALL(da, "[^\s*_]+")
+    DIM statt AS ARRAY OF STRING = REGEX_FIND_ALL(neu, "\S+")
+    IF LEN(alt) <> LEN(statt) THEN RETURN ""
+    DIM zwischen AS ARRAY OF STRING = REGEX_SPLIT(da, "[^\s*_]+")
+    DIM aus AS STRING = zwischen[0]
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(statt) - 1
+        aus = aus + statt[i] + zwischen[i + 1]
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Der Grund: fuer die haeufigsten Regeln ein kurzer, sonst der von LanguageTool
+' ohne lange Klammern, mit Punkt am Ende
+FUNCTION gramGrund$(regel AS STRING, t AS STRING) AS STRING
+    IF REGEX_TEST(regel, "^(?:DE_AGREEMENT|SIMPLE_AGREEMENT)") THEN RETURN "Artikel, Eigenschaftswort und Hauptwort passen nicht zusammen."
+    IF REGEX_TEST(regel, "^DE_(?:VERBAGREEMENT|SUBJECT_VERB_AGREEMENT)") THEN RETURN "Wer etwas tut und das Verb dazu passen nicht zusammen."
+    IF regel = "INDIREKTE_FRAGE" THEN RETURN "Vor einer Frage im Nebensatz steht ein Komma."
+    DIM aus AS STRING = TRIM$(REGEX_REPLACE(REGEX_REPLACE(t, " ?\([^()]{30,}\)", ""), "\s+", " "))
+    IF aus = "" THEN RETURN "Hier stimmt die Grammatik vielleicht nicht."
+    IF NOT REGEX_TEST(aus, "[.!?]$") THEN aus = aus + "."
+    RETURN aus
+END FUNCTION
+
+' "Wir hat": das Verb ist eher falsch als der, der es tut -- "Wir haben" vor
+' "Er hat"
+FUNCTION gramVerbZuerst(da AS STRING, neu AS ARRAY OF STRING) AS ARRAY OF STRING
+    DIM erstes AS STRING = SPLIT$(da, " ")[0] + " "
+    DIM vorn AS ARRAY OF STRING = [n FOR n IN neu WHERE LEFT$(n, LEN(erstes)) = erstes]
+    DIM n AS STRING
+    FOR EACH n IN neu
+        IF ARRAY_INDEXOF(vorn, n) < 0 THEN ARRAY_PUSH(vorn, n)
+    NEXT
+    RETURN vorn
+END FUNCTION
+
+' Eine Stelle im Absatz als Fund; NIL = damit laesst sich nichts anfangen
+FUNCTION gramFund(z AS STRING, von AS INTEGER, laenge AS INTEGER, neu AS ARRAY OF STRING, regel AS STRING, grund AS STRING) AS Schreibfehler
+    DIM a AS INTEGER = von
+    DIM e AS INTEGER = von + laenge
+    IF a < 0 OR laenge < 1 OR e > LEN(z) THEN RETURN NIL
+    ' " wo" -> ", wo": mit dem Wort davor ist zu sehen, wohin das Komma kommt
+    IF NOT REGEX_TEST(MID$(z, a, 1), "[\p{L}\p{N}„“”»«*_\x22]") THEN
+        WHILE a > 0
+            IF NOT wortzeichenBei(z, a - 1) AND INSTR("*_", MID$(z, a - 1, 1)) < 0 THEN EXIT WHILE
+            a = a - 1
+        WEND
+    END IF
+    DIM da AS STRING = MID$(z, a, e - a)
+    ' eine Notiz mittendrin kennt der Absatz nur als Luecke
+    IF TRIM$(da) = "" OR INSTR(da, REGEL_LUECKE) >= 0 THEN RETURN NIL
+    DIM f AS Schreibfehler = NEW Schreibfehler(a, e, da, "grammatik", gramGrund$(regel, grund))
+    DIM n AS STRING
+    FOR EACH n IN neu
+        DIM statt AS STRING = gramMitMarken$(MID$(z, von, laenge), n)
+        IF statt <> "" THEN statt = MID$(z, a, von - a) + statt
+        IF statt <> "" AND statt <> da AND LEN(f.neu) < GRAM_VORSCHLAEGE THEN
+            IF ARRAY_INDEXOF(f.neu, statt) < 0 THEN ARRAY_PUSH(f.neu, statt)
+        END IF
+    NEXT
+    RETURN f
+END FUNCTION
+
+' Merkt sich die Antwort auf gramFrage$ fuer dieselben Absaetze. Eine Antwort,
+' die keine ist, bricht ab (JSON_PARSE).
+SUB gramAntwort(absaetze AS ARRAY OF STRING, antwort AS STRING)
+    DIM j AS JSON_HANDLE = JSON_PARSE(antwort)
+    DIM n AS INTEGER = JSON_COUNT(j, "matches")
+    IF LEN(gramBekannt) > GRAM_ABSAETZE_MAX THEN gramVergessen()
+    DIM ab AS INTEGER = 0
+    DIM i AS INTEGER = 0
+    DIM z AS STRING
+    FOR EACH z IN absaetze
+        DIM b AS Grammatikbefund = NEW Grammatikbefund()
+        WHILE i < n
+            DIM p AS STRING = "matches." + STR$(i)
+            DIM von AS INTEGER = JSON_GET_INT(j, p + ".offset") - ab
+            IF von >= LEN(z) THEN EXIT WHILE
+            i = i + 1
+            DIM regel AS STRING = JSON_GET_STRING_OR(j, p + ".rule.id", "")
+            DIM sorte AS STRING = JSON_GET_STRING_OR(j, p + ".rule.issueType", "")
+            ' Stil ist nicht falsch, und die Rechtschreibung anderer Sprachen
+            ' heisst jedes Mal anders
+            IF sorte = "style" OR (sorte = "misspelling" AND INSTR(regel, "_RULE") >= 0) THEN CONTINUE
+            DIM neu AS ARRAY OF STRING = []
+            DIM k AS INTEGER
+            FOR k = 0 TO MIN(8, JSON_COUNT(j, p + ".replacements")) - 1
+                ARRAY_PUSH(neu, JSON_GET_STRING(j, p + ".replacements." + STR$(k) + ".value"))
+            NEXT
+            DIM laenge AS INTEGER = JSON_GET_INT(j, p + ".length")
+            IF INSTR(regel, "VERBAGREEMENT") >= 0 THEN neu = gramVerbZuerst(MID$(z, MAX(0, von), laenge), neu)
+            DIM f AS Schreibfehler = gramFund(z, von, laenge, neu, regel, JSON_GET_STRING_OR(j, p + ".message", ""))
+            IF f <> NIL THEN
+                ' zwei Regeln an derselben Stelle: die erste gilt
+                IF LEN(b.funde) = 0 THEN
+                    ARRAY_PUSH(b.funde, f)
+                ELSEIF b.funde[LEN(b.funde) - 1].bis <= f.von THEN
+                    ARRAY_PUSH(b.funde, f)
+                END IF
+            END IF
+        WEND
+        MAPPUT(gramBekannt, z, b)
+        MAP_REMOVE(gramVorlaeufig, z)
+        ab = ab + LEN(z) + 2
+    NEXT
+END SUB
+
+' Darauf gab es keine brauchbare Antwort; noch einmal zu fragen hilft nicht
+SUB gramAufgeben(absaetze AS ARRAY OF STRING)
+    DIM z AS STRING
+    FOR EACH z IN absaetze
+        MAPPUT(gramBekannt, z, NEW Grammatikbefund())
+    NEXT
+END SUB
+
+' --- Was im Text steht ------------------------------------------------------------------------
+
+' Enthaelt die Stelle einen Namen aus den Karten oder ein eigenes Wort? Die
+' kennt LanguageTool nicht und beugt sie falsch.
+FUNCTION gramEigenes(wort AS STRING, erlaubt AS MAP OF INTEGER) AS BOOLEAN
+    IF LEN(erlaubt) = 0 THEN RETURN FALSE
+    DIM w AS STRING
+    FOR EACH w IN REGEX_FIND_ALL(wort, "\p{L}+(?:['’]\p{L}+)*")
+        IF erlaubtVon$(erlaubt, w) <> "" THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+' Alles Bekannte, in der Reihenfolge des Textes; was noch zu fragen ist, steht
+' danach in gramFehlt
+FUNCTION grammatikfunde(text AS STRING, erlaubt AS MAP OF INTEGER) AS ARRAY OF Schreibfehler
+    DIM aus AS ARRAY OF Schreibfehler
+    gramFehlt = []
+    IF gramSprache = "" THEN RETURN aus
+    DIM ab AS INTEGER = 0
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(regelText$(text), LF)
+        DIM b AS Grammatikbefund = NIL
+        IF MAPHAS(gramBekannt, z) THEN
+            b = gramBekannt[z]
+        ELSEIF gramLohnt(z) THEN
+            ARRAY_PUSH(gramFehlt, z)
+            IF MAPHAS(gramVorlaeufig, z) THEN b = gramVorlaeufig[z]
+        END IF
+        IF b <> NIL THEN
+            DIM f AS Schreibfehler
+            FOR EACH f IN b.funde
+                ' ein fehlendes Komma hat mit den Woertern nichts zu tun
+                DIM nurKomma AS BOOLEAN = FALSE
+                IF LEN(f.neu) > 0 THEN nurKomma = REPLACE$(f.neu[0], ",", "") = REPLACE$(f.wort, ",", "")
+                IF nurKomma OR NOT gramEigenes(f.wort, erlaubt) THEN regelFund(aus, f, ab)
+            NEXT
+        END IF
+        ab = ab + LEN(z) + 1
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Der Text hat sich in einem Absatz geaendert: was weiter vorn und weiter
+' hinten darin stand, gilt vorlaeufig fort. Sonst waeren die uebrigen Stellen
+' des Absatzes fuer eine halbe Sekunde weg, und "Naechste" spraenge vorbei.
+SUB gramNachziehen(vorher AS STRING, nachher AS STRING)
+    IF gramSprache = "" OR vorher = nachher THEN RETURN
+    DIM a AS ARRAY OF STRING = SPLIT$(regelText$(vorher), LF)
+    DIM b AS ARRAY OF STRING = SPLIT$(regelText$(nachher), LF)
+    IF LEN(a) <> LEN(b) THEN RETURN
+    DIM i AS INTEGER = 0
+    WHILE a[i] = b[i]
+        i = i + 1
+        IF i >= LEN(a) THEN RETURN
+    WEND
+    DIM k AS INTEGER
+    FOR k = i + 1 TO LEN(a) - 1
+        IF a[k] <> b[k] THEN RETURN
+    NEXT
+    IF MAPHAS(gramBekannt, b[i]) THEN RETURN
+    DIM alt AS Grammatikbefund
+    IF MAPHAS(gramBekannt, a[i]) THEN
+        alt = gramBekannt[a[i]]
+    ELSEIF MAPHAS(gramVorlaeufig, a[i]) THEN
+        alt = gramVorlaeufig[a[i]]
+    ELSE
+        RETURN
+    END IF
+    ' was vorn und hinten gleich ist
+    DIM kurz AS INTEGER = MIN(LEN(a[i]), LEN(b[i]))
+    DIM vorn AS INTEGER = 0
+    WHILE vorn < kurz AND MID$(a[i], vorn, 1) = MID$(b[i], vorn, 1)
+        vorn = vorn + 1
+    WEND
+    DIM hinten AS INTEGER = 0
+    WHILE hinten < kurz - vorn AND MID$(a[i], LEN(a[i]) - 1 - hinten, 1) = MID$(b[i], LEN(b[i]) - 1 - hinten, 1)
+        hinten = hinten + 1
+    WEND
+    DIM um AS INTEGER = LEN(b[i]) - LEN(a[i])
+    DIM neu AS Grammatikbefund = NEW Grammatikbefund()
+    DIM f AS Schreibfehler
+    FOR EACH f IN alt.funde
+        IF f.bis < vorn THEN
+            ARRAY_PUSH(neu.funde, f)
+        ELSEIF f.von > LEN(a[i]) - hinten THEN
+            regelFund(neu.funde, f, um)
+        END IF
+    NEXT
+    IF LEN(gramVorlaeufig) > 200 THEN
+        DIM leer AS MAP OF Grammatikbefund
+        gramVorlaeufig = leer
+    END IF
+    MAPPUT(gramVorlaeufig, b[i], neu)
+END SUB

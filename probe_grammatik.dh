@@ -1,0 +1,113 @@
+' Rauchzeichen -- die Probe fuer die Grammatik (--probe-grammatik): der Dienst
+' startet, seine Antworten stehen auf dem Blatt und in der Liste, einsetzen,
+' uebergehen, tippen, ausschalten. Wo LanguageTool ist, steht in der
+' einstellungen.ini ([recht] languagetool); es darf auch eine Adresse sein.
+
+DIM probeWartet AS INTEGER = 0
+
+SUB gramSicht(was AS STRING)
+    korrSicht(was)
+    PRINT "  gruen <"; korrTag$("grammatik"); "> Zahl "; GTK_GET_TEXT$(kkZahlen[3]); " Haken "; GTK_GET_CHECKED(pGram); " "; GTK_GET_CHECKED(kkKaesten[3])
+END SUB
+
+SUB probeGramSchritt()
+    ' erst weiter, wenn alles beantwortet ist
+    IF gramArbeitet() AND probeWartet < 400 THEN
+        probeWartet = probeWartet + 1
+        GTK_TIMEOUT(50, "probe")
+        RETURN
+    END IF
+    IF probeWartet >= 400 THEN PRINT "Keine Antwort: "; gramStand; " "; gramProblem
+    probeWartet = 0
+    schritt = schritt + 1
+    SELECT CASE schritt
+        CASE 1
+            rechtWaehlen$("system:de-DE")
+            textSetzen("Das kleinen Mädchen weinte und trug ein rotes Kleider. Rauk stieg in das Tal. Er fragte ob sie in in das Haus geht." + LF + LF + "Ich gehe in das Schule. <!-- das Schule --> Mit seinen *Hund* ging er.")
+            gramSicht("Aus")
+            PRINT "  Dienst <"; gramStand; ">"
+            GTK_SET_CHECKED(pGram, TRUE)
+            beiSignal("gram_menue", "activate")
+            PRINT "  Dienst <"; gramStand; "> "; GTK_GET_TEXT$(statusLinks)
+        CASE 2
+            PRINT "  Dienst <"; gramStand; ">"
+            GTK_SET_CHECKED(kKorr, TRUE)
+            beiSignal("kk_knopf", "toggled")
+            gramSicht("An")
+            korrListe()
+            beiSignal("kk_weiter", "clicked")
+            korrKarte("Erste")
+            ' die uebrigen Stellen des Absatzes bleiben, bis die neue Antwort da ist
+            beiSignal("kk_nimm:0", "clicked")
+            korrText("Eingesetzt")
+            gramSicht("Vorlaeufig")
+            korrKarte("Zweite")
+        CASE 3
+            gramSicht("Beantwortet")
+            rechtFehler = NIL
+            DIM z AS STRING
+            FOR EACH z IN rechtAngebot(INSTR(letzterText, "das Schule") + 1)
+                PRINT "  Rechtsklick: "; REPLACE$(z, CHR$(9), "=")
+            NEXT
+            beiSignal("recht_uebergehen", "activate")
+            gramSicht("Uebergangen")
+            IF FILE_EXISTS(datenOrdner + "/uebergangen.txt") THEN PRINT "  Datei: "; TRIM$(READALL(datenOrdner + "/uebergangen.txt"))
+        CASE 4
+            ' ein Satz, an dem geschrieben wird, darf krumm sein
+            GTK_TEXT_SET_CURSOR(blatt, LEN(letzterText))
+            korrTippen(" Wir hat Zeit")
+            textHolen()
+            auszeichnen()
+        CASE 5
+            gramSicht("Am Tippen")
+            korrTippen(". ")
+            textHolen()
+            auszeichnen()
+        CASE 6
+            gramSicht("Satz zu Ende")
+            PRINT projektNeu(datenOrdner + "/Buch", FALSE)
+            GTK_TEXT_INSERT(blatt, "Ich gehe in das Schule.")
+            textHolen()
+            auszeichnen()
+            beiSignal("speichern", "activate")
+            eintragNeu("szene")
+            GTK_TEXT_INSERT(blatt, "Sie trug ein rotes Kleider.")
+            textHolen()
+            auszeichnen()
+            beiSignal("speichern", "activate")
+        CASE 7
+            rechtMarkeFolgen()
+            gramSicht("Buch")
+            korrListe()
+            GTK_TEXT_SET_CURSOR(blatt, LEN(letzterText))
+            beiSignal("kk_weiter", "clicked")
+            korrKarte("Andere Szene")
+            GTK_SET_CHECKED(kkKaesten[3], FALSE)
+            beiSignal("kk_gruppe", "toggled")
+            gramSicht("Wieder aus")
+            PRINT "  Dienst <"; gramStand; "> "; gramLaeuft; " "; GTK_GET_TEXT$(statusLinks)
+            GTK_SET_CHECKED(kkKaesten[3], TRUE)
+            beiSignal("kk_gruppe", "toggled")
+        CASE 8
+            gramSicht("Wieder an")
+            ' LanguageTool ist nicht mehr da
+            gramJar = datenOrdner + "/weg/languagetool-server.jar"
+            gramSetzen(TRUE)
+            gramSicht("Weg")
+            PRINT "  "; GTK_GET_TEXT$(statusLinks)
+            gramJar = ""
+            gramSetzen(FALSE)
+            GTK_SET_CHECKED(pGram, TRUE)
+            beiSignal("gram_menue", "activate")
+            gramSicht("Nicht eingerichtet")
+            beiSignal("speichern", "activate")
+            projektSchliessen()
+            pfad = ""
+            textSetzen("")
+            entwurfWeg()
+            beiSignal("beenden", "activate")
+            PRINT "Gesichert: "; REPLACE$(REGEX_FIND(READALL(datenOrdner + "/einstellungen.ini"), "(?s)\[recht\].*?\n\r?\n"), LF, " ")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(ruheMs + 2 * TAKT_MS, "probe")
+END SUB

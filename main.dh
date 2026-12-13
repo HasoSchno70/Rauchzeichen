@@ -16,6 +16,7 @@
 '   dhrt run main.dh -- --probe-start       dasselbe fuer die Startseite
 '   dhrt run main.dh -- --probe-recht     dasselbe fuer die Rechtschreibung
 '   dhrt run main.dh -- --probe-korrektur dasselbe fuer die Korrektur und das Berichtigen beim Tippen
+'   dhrt run main.dh -- --probe-grammatik dasselbe fuer die Grammatik (braucht LanguageTool oder einen Ersatz)
 '   dhrt run main.dh -- --probe-ausgabe   dasselbe fuer das Ausgeben als Buch
 '   dhrt run main.dh -- --probe-suche     dasselbe fuer die Suche im ganzen Projekt
 '   dhrt run main.dh -- --probe-format    dasselbe fuer die Buchformate
@@ -40,6 +41,7 @@
 ' Stufe 14: Startseite -- weiterschreiben, das Regal, Neues anfangen.
 ' Stufe 15: Korrektur -- Regeln fuer das, was kein Woerterbuch sieht, die Liste
 ' ueber das ganze Buch, Berichtigen beim Tippen.
+' Stufe 16: Grammatik -- LanguageTool als Zusatz zum Einschalten.
 '
 ' RAUCHZEICHEN_DATEN    anderer Ordner fuer Einstellungen und Entwurf (Pruefungen)
 ' RAUCHZEICHEN_HINTEN   1 = das Fenster nimmt dem, der gerade tippt, nicht die Tastatur (wie die Proben)
@@ -47,6 +49,7 @@
 
 IMPORT "gtk"
 IMPORT "regex"
+IMPORT "httpd"
 IMPORT "kern/text.dh"
 IMPORT "kern/datei.dh"
 IMPORT "kern/einstellungen.dh"
@@ -66,6 +69,8 @@ IMPORT "kern/vergleich.dh"
 IMPORT "kern/ziel.dh"
 IMPORT "kern/stilpruefung.dh"
 IMPORT "kern/regeln.dh"
+IMPORT "kern/grammatik.dh"
+IMPORT "kern/languagetool.dh"
 IMPORT "kern/rechtschreibung.dh"
 IMPORT "kern/korrektur.dh"
 IMPORT "kern/buch.dh"
@@ -99,6 +104,7 @@ DIM probeBereiche AS BOOLEAN = FALSE
 DIM probeStrang AS BOOLEAN = FALSE
 DIM probeFassung AS BOOLEAN = FALSE
 DIM probeRecht AS BOOLEAN = FALSE
+DIM probeGram AS BOOLEAN = FALSE
 DIM probeKorr AS BOOLEAN = FALSE
 DIM probeAusgabe AS BOOLEAN = FALSE
 DIM probeSuche AS BOOLEAN = FALSE
@@ -148,6 +154,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-korrektur" THEN
         probe = TRUE
         probeKorr = TRUE
+    ELSEIF ARG$(ai) = "--probe-grammatik" THEN
+        probe = TRUE
+        probeGram = TRUE
     ELSEIF ARG$(ai) = "--probe-ausgabe" THEN
         probe = TRUE
         probeAusgabe = TRUE
@@ -320,7 +329,7 @@ DIM rechtVersucht AS BOOLEAN = FALSE    ' das Oeffnen ist schon misslungen oder 
 DIM rechtGeplant AS BOOLEAN = FALSE
 DIM rechtTippt AS INTEGER = -1          ' hier wurde zuletzt getippt, -1 = die Schreibmarke ist weg
 DIM rechtHalb AS ARRAY OF Schreibfehler ' was dort noch entsteht
-DIM rechtGruppen AS ARRAY OF STRING = [g FOR g IN SPLIT$(einstText$("recht.gruppen", JOIN$(RECHT_GRUPPEN, " ")), " ") WHERE ARRAY_INDEXOF(RECHT_GRUPPEN, g) >= 0]
+DIM rechtGruppen AS ARRAY OF STRING = [g FOR g IN SPLIT$(einstText$("recht.gruppen", RECHT_VORGABE), " ") WHERE ARRAY_INDEXOF(RECHT_GRUPPEN, g) >= 0]
 DIM rechtUebergangen AS MAP OF INTEGER  ' Kennungen, siehe fehlerKennung$
 DIM tippAn AS BOOLEAN = einstJa("recht.tippen", TRUE)
 DIM tippStil AS STRING = einstText$("recht.anfuehrung", "deutsch")
@@ -334,6 +343,23 @@ DIM rechtVorschlaege AS ARRAY OF STRING
 DIM rechtEigen AS STRING = ""
 DIM woerterAlle AS ARRAY OF STRING
 DIM woerterBuch AS ARRAY OF STRING
+
+' --- Zustand der Grammatik (ansicht/grammatik.dh) -------------------------------
+DIM gramJar AS STRING = einstText$("recht.languagetool", "")   ' .../languagetool-server.jar oder die Adresse eines laufenden Diensts
+DIM gramJava AS STRING = einstText$("recht.java", "")          ' "" = suchen
+DIM gramStand AS STRING = ""            ' "" = laeuft nicht, "startet", "bereit", "kaputt"
+DIM gramProblem AS STRING = ""          ' und warum
+DIM gramProzess AS PROCESS
+DIM gramLaeuft AS BOOLEAN = FALSE       ' gramProzess gehoert uns
+DIM gramAdresse AS STRING = ""
+DIM gramSeit AS INTEGER = 0             ' seit wann er startet
+DIM gramPannen AS INTEGER = 0           ' wie oft hintereinander es misslang
+DIM gramAbruf AS INTEGER = -1           ' die laufende Anfrage ...
+DIM gramGefragt AS ARRAY OF STRING      ' ... und ihre Absaetze, leer = ob er schon da ist
+DIM gramGeplant AS BOOLEAN = FALSE
+DIM gramGezeigt AS INTEGER = 0          ' wann zuletzt Antworten auf das Blatt kamen ...
+DIM gramDauer AS INTEGER = 0            ' ... und wie lange das dauerte
+DIM rechtGramFehlt AS ARRAY OF STRING   ' was auf dem Blatt noch zu fragen ist
 
 ' --- Zustand der Korrektur (ansicht/korrektur.dh) -------------------------------
 DIM kkGanzesBuch AS BOOLEAN = einstJa("recht.ganz", TRUE)
@@ -483,6 +509,8 @@ SUB tagsFaerben(ziel AS GTKWIDGET)
     NEXT
     GTK_TEXT_TAG_SET(ziel, "fehler", "underline", "error")
     GTK_TEXT_TAG_SET(ziel, "fehler", "underline-rgba", farbe$(t, "fehler"))
+    GTK_TEXT_TAG_SET(ziel, "grammatik", "underline", "error")
+    GTK_TEXT_TAG_SET(ziel, "grammatik", "underline-rgba", farbe$(t, "grammatik"))
     GTK_TEXT_TAG_SET(ziel, "hinweis", "underline", "error")
     GTK_TEXT_TAG_SET(ziel, "hinweis", "underline-rgba", farbe$(t, "hinweis"))
     GTK_TEXT_TAG_SET(ziel, "fund", "background", farbe$(t, "fund"))
@@ -585,6 +613,7 @@ SUB textHolen()
     textNeu = FALSE
     DIM t AS STRING = GTK_GET_TEXT$(blatt)
     IF t = letzterText THEN RETURN
+    gramNachziehen(letzterText, t)
     letzterText = t
     offen = TRUE
     rechtTippt = GTK_TEXT_GET_CURSOR(blatt)
@@ -1027,6 +1056,8 @@ SUB beenden()
     einstSetzenJa("recht.an", rechtAn)
     einstSetzen("recht.woerterbuch", rechtWahl)
     einstSetzen("recht.gruppen", JOIN$(rechtGruppen, " "))
+    einstSetzen("recht.languagetool", gramJar)
+    einstSetzen("recht.java", gramJava)
     einstSetzenJa("recht.ganz", kkGanzesBuch)
     einstSetzenJa("recht.tippen", tippAn)
     einstSetzen("recht.anfuehrung", tippStil)
@@ -1049,6 +1080,7 @@ SUB beenden()
         PRINT "Einstellungen nicht gespeichert: "; e
     END TRY
     beendet = TRUE
+    gramAnhalten()
     GTK_FREE(fenster)                ' das letzte Fenster beendet GTK_MAIN
 END SUB
 
@@ -1088,7 +1120,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
         absatzSetzen(MID$(tag, 7))
         RETURN FALSE
     END IF
-    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR kkBefehl(tag) OR ausgabeBefehl(tag) OR psBefehl(tag) THEN RETURN FALSE
+    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR gramBefehl(tag) OR kkBefehl(tag) OR ausgabeBefehl(tag) OR psBefehl(tag) THEN RETURN FALSE
     SELECT CASE tag
         CASE "takt"
             IF textNeu THEN textHolen()
@@ -1271,6 +1303,8 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
                 probeRechtSchritt()
             ELSEIF probeKorr THEN
                 probeKorrSchritt()
+            ELSEIF probeGram THEN
+                probeGramSchritt()
             ELSEIF probeBereiche THEN
                 probeBereicheSchritt()
             ELSEIF probeUeber THEN
@@ -1305,6 +1339,7 @@ IMPORT "ansicht/fassungen.dh"
 IMPORT "ansicht/recherche.dh"
 IMPORT "ansicht/stilpruefung.dh"
 IMPORT "ansicht/rechtschreibung.dh"
+IMPORT "ansicht/grammatik.dh"
 IMPORT "ansicht/korrektur.dh"
 IMPORT "ansicht/uebersicht.dh"
 IMPORT "ansicht/pinnwand.dh"
@@ -1372,6 +1407,7 @@ IMPORT "probe_fassungen.dh"
 IMPORT "probe_bereiche.dh"
 IMPORT "probe_recht.dh"
 IMPORT "probe_korrektur.dh"
+IMPORT "probe_grammatik.dh"
 IMPORT "probe_ausgabe.dh"
 IMPORT "probe_suche.dh"
 IMPORT "probe_format.dh"

@@ -28,11 +28,13 @@ CLASS Schreibfehler
     END SUB
 END CLASS
 
-' Die drei Gruppen, die sich einzeln abwaehlen lassen
-DIM RECHT_GRUPPEN AS ARRAY OF STRING = ["wort", "regel", "zeichen"]
+' Die Gruppen, die sich einzeln abwaehlen lassen; "grammatik" gibt es nur mit
+' einem LanguageTool (grammatik.dh) und ist zu Anfang nicht gewaehlt
+DIM RECHT_GRUPPEN AS ARRAY OF STRING = ["wort", "regel", "zeichen", "grammatik"]
+CONST RECHT_VORGABE = "wort regel zeichen"
 
 FUNCTION rechtGruppe$(art AS STRING) AS STRING
-    IF art = "wort" THEN RETURN "wort"
+    IF art = "wort" OR art = "grammatik" THEN RETURN art
     IF art = "doppelt" OR art = "gross" OR art = "verwechselt" THEN RETURN "regel"
     RETURN "zeichen"
 END FUNCTION
@@ -66,6 +68,9 @@ CONST ZEITWORT = "(?:Tag|Tagen|Abend|Mittag|Nacht|Morgen|Woche|Wochen|Monat|Mona
 CONST SAGEVERB = "(?:sagte|sagt|fragte|fragt|rief|ruft|flüsterte|flüstert|antwortete|antwortet|meinte|meint|murmelte|brummte|schrie|erwiderte|entgegnete|wisperte|knurrte|seufzte|lachte|stammelte|stotterte|brüllte|hauchte|zischte|erklärte|bemerkte|unterbrach|befahl)"
 CONST REDENDER = "^ (?:er|sie|es|ich|wir|du|man|der|die|das|ein|eine|mein|meine|sein|seine|\p{Lu}\p{L}+|ihre? \p{Lu})\b"
 CONST NEBENSATZ_OHNE = "(?i)^(?:und|oder|so|als|ohne|statt|anstatt|außer|auf|nur|kaum|bis|sondern|aber|denn|vorausgesetzt|angenommen|je|wie|nicht|selbst|auch|gerade|besonders|insofern|doch|eben|genau|allein|bloß|einfach|schon|teils|vielleicht|zumal|sogar|erst|allem|fall|nämlich|insbesondere|weder|noch|hauptsächlich|vermutlich|wahrscheinlich|wohl|etwa|dennoch|trotzdem|und/oder) "
+
+' Wonach eine Frage im Nebensatz kommt: "er fragte sie ob", "ich weiß nicht wo"
+CONST FRAGT = "(?i)\b((?:(?:fragte|fragten|fragst|fragt|überlegte|überlegten|rätselte)(?: (?:sich|ihn|sie|ihr|mich|dich|uns|euch|nicht|nur|noch|leise))?|(?:weiß|weißt|wissen|wisst|wusste|wussten|ahnte|ahnten|begriff|begriffen|verstand|verstanden|verstehe|versteht|sagte|sagt|verriet) (?:noch |gar |selbst |ihm |ihr )?nicht))"
 
 ' Vor einem Hauptwort bleibt es klein: "im folgenden Kapitel", "im dunkeln, kalten Wald"
 CONST HAUPTWORT_FOLGT = "^,? (?:\p{Ll}+(?:e|en|er|es)[, ]+)*\p{Lu}"
@@ -113,6 +118,10 @@ FUNCTION regelTafel() AS ARRAY OF Regel
     ARRAY_PUSH(r, NEW Regel("verwechselt", "\bWehrmuts?(tropfen)?\b", "Wermuts\g<1>", "Der Wermut ist ein bitteres Kraut."))
     ' Kommas und woertliche Rede
     ARRAY_PUSH(r, NEW Regel("komma", "(?i)\b(\p{L}+) (dass|weil|obwohl)\b", "\g<1>, \g<2>", "Vor dem Nebensatz steht ein Komma.", nicht: NEBENSATZ_OHNE))
+    DIM frage AS STRING = "Vor einer Frage im Nebensatz steht ein Komma."
+    ARRAY_PUSH(r, NEW Regel("komma", FRAGT + " (ob|wo|warum|wieso|weshalb|wann|wohin|woher|was|wer|wen|wem)\b", "\g<1>, \g<2>", frage, nurNach: "^ (?:er|sie|es|ich|du|wir|ihr|man|der|die|das|den|dem|ein|eine|einen|jemand|[msd]eine?n?|hier|dort|\p{Lu}\p{L}+)\b"))
+    ' "sie fragte wie ein Kind" vergleicht nur
+    ARRAY_PUSH(r, NEW Regel("komma", FRAGT + " (wie)\b", "\g<1>, \g<2>", frage, nurNach: "^ (?:er|sie|es|ich|du|wir|ihr|man|lange|viele?|weit|spät|oft|alt) \p{Ll}"))
     DIM rede AS STRING = "Nach der wörtlichen Rede steht ein Komma, wenn der Satz weitergeht."
     ARRAY_PUSH(r, NEW Regel("rede", "\.([“”«»\x22]),? (" + SAGEVERB + ")\b", "\g<1>, \g<2>", "Geht der Satz nach der Rede weiter, verliert sie ihren Punkt. Das Komma steht hinter dem Schlusszeichen.", nurNach: REDENDER))
     ARRAY_PUSH(r, NEW Regel("rede", ",([“”«»\x22]),? (" + SAGEVERB + ")\b", "\g<1>, \g<2>", "Das Komma steht hinter dem Schlusszeichen.", nurNach: REDENDER))

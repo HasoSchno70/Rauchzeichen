@@ -1,0 +1,58 @@
+' Ein kleiner Ersatz fuer LanguageTool: spricht /v2/check und kennt ein paar
+' falsche Wendungen. Laeuft als eigenes Programm neben Rauchzeichen, schreibt
+' seinen Anschluss in die Datei, die er genannt bekommt. Die erste Frage
+' beantwortet er mit Unfug, danach richtig.
+IMPORT "html"
+IMPORT "httpd"
+IMPORT "json"
+
+DIM falsch AS ARRAY OF STRING = ["Das kleinen Mädchen|DE_AGREEMENT|grammar|Das kleine Mädchen|Die kleinen Mädchen", "das Schule|DE_AGREEMENT|grammar|die Schule|der Schule", "Mit seinen|MIT_DATIV|grammar|Mit seinem", "Wir hat|DE_VERBAGREEMENT|grammar|Er hat|Wir haben", "ein rotes Kleider|DE_AGREEMENT2|grammar|ein rotes Kleid", "weinte|WEINEN|style|jammerte"]
+CONST G = !"\""
+
+' Der Text der Frage, Auszeichnung mitgezaehlt, aber unkenntlich
+FUNCTION gelesen$(rumpf AS STRING) AS STRING
+    DIM j AS JSON_HANDLE = JSON_PARSE(URL_DECODE(MID$(rumpf, INSTR(rumpf, "&data=") + 6)))
+    DIM t AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO JSON_COUNT(j, "annotation") - 1
+        DIM p AS STRING = "annotation." + STR$(i)
+        IF JSON_HAS(j, p + ".text") THEN
+            t = t + JSON_GET_STRING(j, p + ".text")
+        ELSE
+            t = t + REPEAT$("~", LEN(JSON_GET_STRING(j, p + ".markup")))
+        END IF
+    NEXT
+    RETURN t
+END FUNCTION
+
+FUNCTION antwort$(t AS STRING) AS STRING
+    DIM aus AS ARRAY OF STRING
+    DIM i AS INTEGER
+    DIM z AS STRING
+    FOR i = 0 TO LEN(t) - 1
+        FOR EACH z IN falsch
+            DIM teile AS ARRAY OF STRING = SPLIT$(z, "|")
+            IF MID$(t, i, LEN(teile[0])) = teile[0] THEN
+                DIM neu AS STRING = JOIN$(["{" + G + "value" + G + ":" + G + teile[k] + G + "}" FOR k IN RANGE(3, LEN(teile))], ",")
+                ARRAY_PUSH(aus, "{" + G + "message" + G + ":" + G + "Falsch ist " + teile[0] + G + "," + G + "offset" + G + ":" + STR$(i) + "," + G + "length" + G + ":" + STR$(LEN(teile[0])) + "," + G + "replacements" + G + ":[" + neu + "]," + G + "rule" + G + ":{" + G + "id" + G + ":" + G + teile[1] + G + "," + G + "issueType" + G + ":" + G + teile[2] + G + "}}")
+            END IF
+        NEXT
+    NEXT
+    RETURN "{" + G + "matches" + G + ":[" + JOIN$(aus, ",") + "]}"
+END FUNCTION
+
+DIM s AS HTTPD = HTTPD_START(0)
+DIM fragen AS INTEGER = 0
+DIM bisWann AS INTEGER = MILLIS() + 120000
+WRITEALL(ARGPATH$(0), STR$(HTTPD_PORT(s)))
+WHILE MILLIS() < bisWann
+    IF HTTPD_ACCEPT(s) THEN
+        fragen = fragen + 1
+        IF fragen = 1 THEN
+            HTTPD_SEND(s, 500, "text/plain", "Unfug")
+        ELSE
+            HTTPD_SEND(s, 200, "application/json", antwort$(gelesen$(HTTPD_BODY$(s))))
+        END IF
+    END IF
+    SLEEP(5)
+WEND

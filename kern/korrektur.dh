@@ -9,6 +9,7 @@ CLASS Korrekturszene
     DIM gelesen AS BOOLEAN
     DIM fertig AS BOOLEAN           ' geprueft, so wie der Text dasteht
     DIM funde AS ARRAY OF Schreibfehler
+    DIM fehlt AS ARRAY OF STRING    ' Absaetze, zu denen die Grammatik noch aussteht
     SUB Init(e AS Eintrag)
         eintrag = e
     END SUB
@@ -41,6 +42,7 @@ FUNCTION korrekturPruefen(p AS Projekt, szenen AS ARRAY OF Korrekturszene, erlau
             END IF
             s.funde = textFehler(s.text, erlaubt, uebergangen, wahl, MAX(1, bisWann - MILLIS()))
             s.fertig = rechtFertig
+            s.fehlt = gramFehlt
         END IF
     NEXT
     FOR EACH s IN szenen
@@ -48,6 +50,24 @@ FUNCTION korrekturPruefen(p AS Projekt, szenen AS ARRAY OF Korrekturszene, erlau
     NEXT
     RETURN TRUE
 END FUNCTION
+
+' Zu diesen Absaetzen ist die Antwort da: ihre Szenen noch einmal ansehen
+SUB korrekturAntwort(szenen AS ARRAY OF Korrekturszene, absaetze AS ARRAY OF STRING)
+    DIM da AS MAP OF INTEGER
+    DIM z AS STRING
+    FOR EACH z IN absaetze
+        MAPPUT(da, z, 1)
+    NEXT
+    DIM s AS Korrekturszene
+    FOR EACH s IN szenen
+        FOR EACH z IN s.fehlt
+            IF MAPHAS(da, z) THEN
+                s.fertig = FALSE
+                EXIT FOR
+            END IF
+        NEXT
+    NEXT
+END SUB
 
 FUNCTION korrekturAnzahl(szenen AS ARRAY OF Korrekturszene, gruppe AS STRING = "") AS INTEGER
     DIM n AS INTEGER = 0

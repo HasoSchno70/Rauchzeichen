@@ -1,0 +1,37 @@
+' Gemeinsames der Faelle in grammatik.dhtest
+IMPORT "regex"
+IMPORT "../../../kern/text.dh"
+IMPORT "../../../kern/datei.dh"
+IMPORT "../../../kern/markdown.dh"
+IMPORT "../../../kern/projekt.dh"
+IMPORT "../../../kern/karten.dh"
+IMPORT "../../../kern/regeln.dh"
+IMPORT "../../../kern/grammatik.dh"
+IMPORT "../../../kern/rechtschreibung.dh"
+
+DIM nichts AS MAP OF INTEGER
+DIM namen AS MAP OF INTEGER
+DIM stellen AS ARRAY OF STRING
+gramSprache = "de-DE"
+
+FUNCTION stuecke$(t AS STRING) AS STRING
+    RETURN gramStuecke$(regelText$(t))
+END FUNCTION
+
+' Eine Stelle, wie LanguageTool sie nennt; `neu` mit | dazwischen
+SUB gemeldet(von AS INTEGER, laenge AS INTEGER, regel AS STRING, sorte AS STRING, grund AS STRING, neu AS STRING)
+    DIM werte AS STRING = JOIN$(["{" + q$("value") + ":" + q$(n) + "}" FOR n IN SPLIT$(neu, "|")], ",")
+    ARRAY_PUSH(stellen, "{" + q$("message") + ":" + q$(grund) + "," + q$("offset") + ":" + STR$(von) + "," + q$("length") + ":" + STR$(laenge) + "," + q$("replacements") + ":[" + werte + "]," + q$("rule") + ":{" + q$("id") + ":" + q$(regel) + "," + q$("issueType") + ":" + q$(sorte) + "}}")
+END SUB
+
+FUNCTION antwort$() AS STRING
+    RETURN "{" + q$("matches") + ":[" + JOIN$(stellen, ",") + "]}"
+END FUNCTION
+
+SUB zeig(t AS STRING, erlaubt AS MAP OF INTEGER)
+    DIM f AS Schreibfehler
+    FOR EACH f IN grammatikfunde(t, erlaubt)
+        PRINT f.von; " "; MID$(t, f.von, f.bis - f.von) = f.wort; " ["; f.wort; "] -> "; JOIN$(f.neu, " | "); " :: "; f.grund
+    NEXT
+    PRINT "--"
+END SUB

@@ -136,7 +136,7 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     FOR EACH art IN ["wieder", "fuell", "satz", "absatz"]
         c = c + k + " .chip.st_" + art + " { background-color: " + farbe$(t, "st_" + art) + "; border: 1px solid " + farbe$(t, "leise") + "; }" + nl
     NEXT
-    FOR EACH art IN ["wort fehler", "regel hinweis", "zeichen b_szene"]
+    FOR EACH art IN ["wort fehler", "regel hinweis", "zeichen b_suche", "grammatik grammatik"]
         DIM kf2 AS ARRAY OF STRING = SPLIT$(art, " ")
         c = c + k + " .chip.kk_" + kf2[0] + " { background-color: " + farbe$(t, kf2[1]) + "; border: none; }" + nl
     NEXT

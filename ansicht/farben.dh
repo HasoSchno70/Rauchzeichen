@@ -54,6 +54,8 @@ FUNCTION farbPaar$(name AS STRING) AS STRING
             RETURN "#d0301c #ff6e5c"
         CASE "hinweis"
             RETURN "#1f66c9 #7db4ff"
+        CASE "grammatik"
+            RETURN "#2e8b3d #6fd07f"
         ' Leisten und Listen
         CASE "leiste"
             RETURN "#fbf6ec #18242a"

@@ -1,0 +1,449 @@
+' Die Grammatik mit LanguageTool. Das Programm selbst braucht es hier nicht:
+' die Faelle fragen den Ersatz in _sprachdienst.dh oder geben eine fertige
+' Antwort.
+
+=== die frage: auszeichnung, notizen, sonderzeichen
+IMPORT "rz.dh"
+DIM f AS STRING
+FOR EACH f IN ["Das **kleine** Haus", "> Er sagte _ja_.", "a" + CHR$(34) + "b\c" + CHR$(9) + "d", "Ein 🐉 lacht"]
+    PRINT gramStuecke$(f)
+NEXT
+PRINT stuecke$("Vor <!-- nicht lesen --> nach")
+PRINT REGEX_FIND(gramFrage$(["Er geht.", "Sie kommt."], "de-AT"), "^language=[^&]*"); " "; URL_DECODE(REGEX_FIND(gramFrage$(["Er geht.", "Sie kommt."], "de-AT"), "data=.*"))
+PRINT gramLohnt("# Das ist ein Titel"); gramLohnt("| a b | cc dd |"); gramLohnt("***"); gramLohnt("Ja."); gramLohnt("Ja, gut.")
+DIM k AS STRING
+FOR EACH k IN ["de-DE", "de_AT", "de-CH", "de", "en-GB", "en_US", "en", "fr-FR", ""]
+    PRINT k; "="; gramSpracheZu$(k); " ";
+NEXT
+PRINT
+--- datei rz.dh
+IMPORT "{sammlung}/_grammatik.dh"
+--- erwartet
+{"text":"Das "},{"markup":"**"},{"text":"kleine"},{"markup":"**"},{"text":" Haus"}
+{"markup":"> "},{"text":"Er sagte "},{"markup":"_"},{"text":"ja"},{"markup":"_"},{"text":"."}
+{"text":"a\"b\\c d"}
+{"text":"Ein □ lacht"}
+{"text":"Vor "},{"markup":""},{"text":" nach"}
+language=de-AT data={"annotation":[{"text":"Er geht."},{"text":"\n\n"},{"text":"Sie kommt."}]}
+FALSEFALSEFALSEFALSETRUE
+de-DE=de-DE de_AT=de-AT de-CH=de-CH de=de-DE en-GB=en-GB en_US=en-US en=en-US fr-FR= = 
+
+=== die antwort: stellen, vorschlaege, was nicht gilt
+IMPORT "rz.dh"
+' gefragt werden alle Absaetze in einem Stueck, gezaehlt wird ueber alle
+DIM a AS STRING = "Das **kleinen** Haus steht."
+DIM b AS STRING = "Er weiß nicht wo. Wir hat Zeit. Rauks Haus."
+DIM bei AS INTEGER = LEN(a) + 2
+gemeldet(0, 20, "DE_AGREEMENT", "grammar", "x", "Das kleine Haus|Das kleinen|Dem kleinen Haus")
+gemeldet(21, 5, "STEHEN", "style", "x", "ruht")
+gemeldet(bei + 13, 3, "KOMMA", "grammar", "Hier fehlt ein Komma (siehe die Regeln zu Nebensätzen im Duden)", ", wo")
+gemeldet(bei + 18, 7, "DE_VERBAGREEMENT", "grammar", "x", "Er hat|Wir haben|Wir hatten")
+gemeldet(bei + 22, 3, "ZWEITE", "grammar", "x", "habt")
+gemeldet(bei + 32, 5, "XX_SPELLER_RULE", "misspelling", "x", "Raucht")
+gemeldet(bei + 32, 10, "DE_AGREEMENT", "grammar", "x", "Rauks Häuser")
+gramAntwort([a, b], antwort$())
+zeig(a + LF + b, nichts)
+PRINT LEN(gramFehlt)
+' ein Name aus den Karten: dort redet die Grammatik nicht mit, beim Komma schon
+MAPPUT(namen, "Rauk", 1)
+MAPPUT(namen, "weiß", 1)
+MAPPUT(namen, "nicht", 1)
+zeig(a + LF + b, namen)
+' Unfug bricht ab und merkt sich nichts
+TRY
+    gramAntwort(["Neu ist das."], "Unfug")
+CATCH e
+    PRINT "abgebrochen"
+END TRY
+DIM f AS ARRAY OF Schreibfehler = grammatikfunde("Neu ist das.", nichts)
+PRINT LEN(f); LEN(gramFehlt)
+gramAufgeben(["Neu ist das."])
+f = grammatikfunde("Neu ist das.", nichts)
+PRINT LEN(f); LEN(gramFehlt)
+--- datei rz.dh
+IMPORT "{sammlung}/_grammatik.dh"
+--- erwartet
+0 TRUE [Das **kleinen** Haus] -> Das **kleine** Haus | Dem **kleinen** Haus :: Artikel, Eigenschaftswort und Hauptwort passen nicht zusammen.
+36 TRUE [nicht wo] -> nicht, wo :: Hier fehlt ein Komma.
+46 TRUE [Wir hat] -> Wir haben | Wir hatten | Er hat :: Wer etwas tut und das Verb dazu passen nicht zusammen.
+60 TRUE [Rauks Haus] -> Rauks Häuser :: Artikel, Eigenschaftswort und Hauptwort passen nicht zusammen.
+--
+0
+0 TRUE [Das **kleinen** Haus] -> Das **kleine** Haus | Dem **kleinen** Haus :: Artikel, Eigenschaftswort und Hauptwort passen nicht zusammen.
+36 TRUE [nicht wo] -> nicht, wo :: Hier fehlt ein Komma.
+46 TRUE [Wir hat] -> Wir haben | Wir hatten | Er hat :: Wer etwas tut und das Verb dazu passen nicht zusammen.
+--
+abgebrochen
+01
+00
+
+=== gefragt wird in stuecken, jeder absatz einmal
+IMPORT "rz.dh"
+DIM lang AS STRING = REPEAT$("Das Haus steht. ", 160)
+DIM s AS ARRAY OF STRING = gramStapel([lang + "1", "Kurz und gut.", lang + "2", "Kurz und gut."], "")
+PRINT LEN(s); " "; s[1]
+PRINT LEN(gramStapel([REPEAT$(lang, 3), "Kurz."], ""))
+gramAufgeben(["Kurz und gut."])
+s = gramStapel(["Kurz und gut.", "Daran wird geschrieben.", "Noch etwas."], "Daran wird geschrieben.")
+PRINT JOIN$(s, "|")
+PRINT LEN(gramStapel(["Zweimal dasselbe.", "Zweimal dasselbe."], ""))
+--- datei rz.dh
+IMPORT "{sammlung}/_grammatik.dh"
+--- erwartet
+2 Kurz und gut.
+1
+Noch etwas.
+1
+
+=== beim aendern bleiben die uebrigen stellen
+IMPORT "rz.dh"
+DIM t AS STRING = "Vorn steht es." + LF + "Das Schule, der Haus und die Tal."
+gemeldet(0, 10, "A", "grammar", "x", "Die Schule")
+gemeldet(12, 8, "A", "grammar", "x", "das Haus")
+gemeldet(25, 7, "A", "grammar", "x", "das Tal")
+gramAntwort(["Das Schule, der Haus und die Tal."], antwort$())
+DIM n AS STRING = REPLACE$(t, "der Haus", "das schöne Haus")
+gramNachziehen(t, n)
+zeig(n, nichts)
+PRINT JOIN$(gramFehlt, "|")
+' noch eine Aenderung, bevor die Antwort da ist
+DIM m AS STRING = REPLACE$(n, "und", "und auch")
+gramNachziehen(n, m)
+zeig(m, nichts)
+' zwei Absaetze auf einmal: dann nicht
+DIM z AS STRING = REPLACE$(t, "der Haus", "ein Haus") + LF + "Hinten auch."
+gramNachziehen(t + LF + "Hinten nicht.", z)
+zeig(z, nichts)
+--- datei rz.dh
+IMPORT "{sammlung}/_grammatik.dh"
+--- erwartet
+15 TRUE [Das Schule] -> Die Schule :: x.
+47 TRUE [die Tal] -> das Tal :: x.
+--
+Vorn steht es.|Das Schule, das schöne Haus und die Tal.
+15 TRUE [Das Schule] -> Die Schule :: x.
+--
+--
+
+=== neben dem, was schon angestrichen ist, schweigt sie
+IMPORT "rz.dh"
+DIM t AS STRING = "Seid Tagen war er fort. Das Schule ist zu."
+gemeldet(11, 3, "WAHR", "grammar", "x", "wahr")
+gemeldet(24, 10, "A", "grammar", "x", "Die Schule")
+gramAntwort([t], antwort$())
+DIM gruppen AS ARRAY OF STRING
+FOR EACH gruppen IN [RECHT_GRUPPEN, SPLIT$(RECHT_VORGABE, " "), ["grammatik"]]
+    DIM f AS Schreibfehler
+    FOR EACH f IN textFehler(t, nichts, nichts, gruppen, 60000)
+        PRINT f.art; "["; f.wort; "] ";
+    NEXT
+    PRINT
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/_grammatik.dh"
+--- erwartet
+verwechselt[Seid Tagen] grammatik[Das Schule] 
+verwechselt[Seid Tagen] 
+grammatik[war] grammatik[Das Schule] 
+
+=== languagetool und java finden
+IMPORT "rz.dh"
+PRINT gramJarSuchen$(["weg", "orte"])
+FILE_DELETE("orte/LanguageTool-6.6/LanguageTool-6.6/languagetool-server.jar")
+PRINT gramJarSuchen$(["weg", "orte"])
+PRINT "<"; gramJarSuchen$(["weg"]); ">"
+PRINT javaFassung("openjdk version " + CHR$(34) + "21.0.10" + CHR$(34) + " 2026-01-20"); " "; javaFassung("java version " + CHR$(34) + "1.8.0_292" + CHR$(34)); " "; javaFassung("openjdk version " + CHR$(34) + "17" + CHR$(34)); " "; javaFassung("was?")
+PRINT javaFragen("gibt-es-nicht"); " <"; javaSuchen$(["gibt-es-nicht"]); ">"
+PRINT javaOrte("orte/LanguageTool-6.5/languagetool-server.jar")[0]
+PRINT istAdresseHier("http://127.0.0.1:8081"); istAdresseHier("http://localhost:8081"); istAdresseHier("https://api.languagetool.org"); istAdresseHier("http://127.0.0.1.example.org:80"); istAdresseHier("http://localhost:80@example.org:80")
+--- datei rz.dh
+IMPORT "{sammlung}/_grammatik.dh"
+IMPORT "{sammlung}/../../../kern/languagetool.dh"
+--- datei orte/LanguageTool-6.6/LanguageTool-6.6/languagetool-server.jar
+x
+--- datei orte/LanguageTool-6.5/languagetool-server.jar
+x
+--- datei orte/LanguageTool-6.5/jre/bin/java
+x
+--- erwartet
+orte/LanguageTool-6.6/LanguageTool-6.6/languagetool-server.jar
+orte/LanguageTool-6.5/languagetool-server.jar
+<>
+21 8 17 0
+0 <>
+orte/LanguageTool-6.5/jre/bin/java
+TRUETRUEFALSEFALSEFALSE
+
+=== grammatik im programm: blatt, liste, einsetzen, tippen, aus
+IMPORT "rz.dh"
+--- datei rz.dh
+DIM dienst AS PROCESS = PROCESS_START("dhrt", "run", "{sammlung}/_sprachdienst.dh", "--", "anschluss.txt")
+WHILE NOT FILE_EXISTS("anschluss.txt") AND PROCESS_RUNNING(dienst)
+    SLEEP(10)
+WEND
+SLEEP(50)
+DIR_CREATE("daten")
+WRITEALL("daten/einstellungen.ini", "[recht]" + CHR$(10) + "languagetool=http://127.0.0.1:" + READALL("anschluss.txt") + CHR$(10))
+IMPORT "{sammlung}/../../../main.dh"
+--- verzeichnis buecher
+--- datei buecher/de_DE.dic
+77
+Das
+Er
+GmbH
+Halt
+Haus
+Hund
+Ich
+Im
+Ja
+Kleid
+Kleider
+Komm
+Laufe
+Mädchen
+Nur
+PKWs
+Schule
+Seid
+Seinen
+Seit
+Sie
+Tage
+Tages
+Tal
+Zeit
+auch
+auf
+das
+dass
+dem
+den
+der
+des
+die
+ein
+eine
+er
+es
+fragte
+gehe
+geht
+geht's
+ging
+gut
+haben
+hat
+her
+ich
+ihr
+im
+in
+ist
+ja
+kam
+kleine
+kleinen
+kommt
+mit
+nicht
+nur
+ob
+rief
+rotes
+sagte
+seid
+seinem
+seinen
+seit
+sie
+so
+stieg
+trug
+und
+war
+weil
+weinte
+wir
+
+--- datei buecher/de_DE.aff
+SET UTF-8
+
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+DHRT_DICTIONARIES={fall}/buecher
+--- argumente
+--probe-grammatik
+--- erwartet
+Aus: Feld FALSE FALSE FALSE |  | ,, | ganz FALSE
+  rot <Rauk|> blau <fragte ob|in in|>
+  gruen <> Zahl  Haken FALSE FALSE
+  Dienst <>
+  Dienst <bereit> Grammatik wird geprüft, auf diesem Rechner
+  Dienst <bereit>
+An: Feld TRUE TRUE TRUE | 7 Stellen | 1,1,1 | ganz FALSE
+  rot <Rauk|> blau <fragte ob|in in|>
+  gruen <Das kleinen Mädchen|ein rotes Kleider|das Schule|Mit seinen|> Zahl 4 Haken TRUE TRUE
+    f ; -Das kleinen Mädchen- +Das kleine Mädchen+ weinte und trug ein rotes Kleider. Rauk stieg in das Tal. E… ; grammatik
+    f ; …weinte und trug -ein rotes Kleider- +ein rotes Kleid+. Rauk stieg in das Tal. Er fragte ob sie in in das Haus geh… ; grammatik
+    f ; …ein rotes Kleider. <b>Rauk</b> stieg in das Tal. Er fragte ob sie in in das Haus geht. ; wort
+    f ; …stieg in das Tal. Er -fragte ob- +fragte, ob+ sie in in das Haus geht. ; zeichen
+    f ; …Tal. Er fragte ob sie -in in- +in+ das Haus geht. ; regel
+    f ; Ich gehe in -das Schule- +die Schule+. &lt;!-- das Schule --&gt; Mit seinen *Hund* ging er. ; grammatik
+    f ; …&lt;!-- das Schule --&gt; -Mit seinen- +Mit seinem+ *Hund* ging er. ; grammatik
+Erste: „Das kleinen Mädchen“ Zeile 0 [Das kleine Mädchen] [Die kleinen Mädchen] Woerterbuch FALSE | Artikel, Eigenschaftswort und Hauptwort passen nicht zusammen.
+  auf dem Blatt <Das kleinen Mädchen> Unbenannt
+Eingesetzt: Das kleine Mädchen weinte und trug ein rotes Kleider. Rauk stieg in das Tal. Er fragte ob sie in in das Haus geht.//Ich gehe in das Schule. <!-- das Schule --> Mit seinen *Hund* ging er.
+Vorlaeufig: Feld TRUE TRUE TRUE | 6 Stellen | 1,1,1 | ganz FALSE
+  rot <Rauk|> blau <fragte ob|in in|>
+  gruen <ein rotes Kleider|das Schule|Mit seinen|> Zahl 3 Haken TRUE TRUE
+Zweite: „ein rotes Kleider“ Zeile 0 [ein rotes Kleid] Woerterbuch FALSE | Artikel, Eigenschaftswort und Hauptwort passen nicht zusammen.
+  auf dem Blatt <ein rotes Kleider> Unbenannt
+Beantwortet: Feld TRUE TRUE TRUE | 6 Stellen | 1,1,1 | ganz FALSE
+  rot <Rauk|> blau <fragte ob|in in|>
+  gruen <ein rotes Kleider|das Schule|Mit seinen|> Zahl 3 Haken TRUE TRUE
+  Rechtsklick: =Artikel, Eigenschaftswort und Hauptwort passen nicht zusammen.
+  Rechtsklick: recht_nimm:0=die Schule
+  Rechtsklick: recht_nimm:1=der Schule
+  Rechtsklick: -
+  Rechtsklick: recht_uebergehen=Hier übergehen
+  Rechtsklick: -
+Uebergangen: Feld TRUE TRUE TRUE | 5 Stellen | 1,1,1 | ganz FALSE
+  rot <Rauk|> blau <fragte ob|in in|>
+  gruen <ein rotes Kleider|Mit seinen|> Zahl 2 Haken TRUE TRUE
+  Datei: grammatik Ich gehe in [das Schule]. <!-- das Schul
+Am Tippen: Feld TRUE TRUE TRUE | 5 Stellen | 1,1,1 | ganz FALSE
+  rot <Rauk|> blau <fragte ob|in in|>
+  gruen <ein rotes Kleider|Mit seinen|> Zahl 2 Haken TRUE TRUE
+Satz zu Ende: Feld TRUE TRUE TRUE | 6 Stellen | 1,1,1 | ganz FALSE
+  rot <Rauk|> blau <fragte ob|in in|>
+  gruen <ein rotes Kleider|Mit seinen|Wir hat|> Zahl 3 Haken TRUE TRUE
+TRUE
+Buch: Feld TRUE TRUE TRUE | 2 Stellen in 2 Szenen | 0,0,0 | ganz TRUE
+  rot <> blau <>
+  gruen <ein rotes Kleider|> Zahl 2 Haken TRUE TRUE
+    s ; Szene 1 ; 1
+    f ; Ich gehe in -das Schule- +die Schule+. ; grammatik
+    s ; Neue Szene ; 1
+    f ; Sie trug -ein rotes Kleider- +ein rotes Kleid+. ; grammatik
+Andere Szene: „das Schule“ Zeile 1 [die Schule] [der Schule] Woerterbuch FALSE | Artikel, Eigenschaftswort und Hauptwort passen nicht zusammen.
+  auf dem Blatt <das Schule> Szene 1
+Wieder aus: Feld TRUE TRUE TRUE | Nichts zu berichtigen. | 0,0,0 | ganz TRUE
+  rot <> blau <>
+  gruen <> Zahl  Haken FALSE FALSE
+  Dienst <> FALSE Grammatik aus
+Wieder an: Feld TRUE TRUE TRUE | 2 Stellen in 2 Szenen | 0,0,0 | ganz TRUE
+  rot <> blau <>
+  gruen <das Schule|> Zahl 2 Haken TRUE TRUE
+Weg: Feld TRUE TRUE TRUE | Nichts zu berichtigen.
+Grammatik: LanguageTool liegt nicht mehr, wo es war. | 0,0,0 | ganz TRUE
+  rot <> blau <>
+  gruen <> Zahl 0 Haken TRUE TRUE
+  Grammatik: LanguageTool liegt nicht mehr, wo es war.
+Nicht eingerichtet: Feld TRUE TRUE TRUE | Nichts zu berichtigen. | 0,0,0 | ganz TRUE
+  rot <> blau <>
+  gruen <> Zahl  Haken FALSE FALSE
+Gesichert: [recht] languagetool= an=ja woerterbuch= gruppen=wort regel zeichen java= ganz=ja tippen=ja anfuehrung=deutsch  
+Ende.
+
+=== der dienst startet nicht: nach ein paar malen ist schluss
+DIR_CREATE("daten")
+WRITEALL("daten/einstellungen.ini", "[recht]" + CHR$(10) + "languagetool=languagetool-server.jar" + CHR$(10) + "java=" + REPLACE$(EXEPATH$(), "\", "/") + CHR$(10))
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei languagetool-server.jar
+x
+--- verzeichnis buecher
+--- datei buecher/de_DE.dic
+77
+Das
+Er
+GmbH
+Halt
+Haus
+Hund
+Ich
+Im
+Ja
+Kleid
+Kleider
+Komm
+Laufe
+Mädchen
+Nur
+PKWs
+Schule
+Seid
+Seinen
+Seit
+Sie
+Tage
+Tages
+Tal
+Zeit
+auch
+auf
+das
+dass
+dem
+den
+der
+des
+die
+ein
+eine
+er
+es
+fragte
+gehe
+geht
+geht's
+ging
+gut
+haben
+hat
+her
+ich
+ihr
+im
+in
+ist
+ja
+kam
+kleine
+kleinen
+kommt
+mit
+nicht
+nur
+ob
+rief
+rotes
+sagte
+seid
+seinem
+seinen
+seit
+sie
+so
+stieg
+trug
+und
+war
+weil
+weinte
+wir
+
+--- datei buecher/de_DE.aff
+SET UTF-8
+
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+DHRT_DICTIONARIES={fall}/buecher
+--- argumente
+--probe-grammatik
+--- enthaelt
+Grammatik: LanguageTool startet nicht.

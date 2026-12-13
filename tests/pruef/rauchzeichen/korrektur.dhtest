@@ -27,6 +27,7 @@ IMPORT "{sammlung}/../../../kern/markdown.dh"
 IMPORT "{sammlung}/../../../kern/projekt.dh"
 IMPORT "{sammlung}/../../../kern/karten.dh"
 IMPORT "{sammlung}/../../../kern/regeln.dh"
+IMPORT "{sammlung}/../../../kern/grammatik.dh"
 IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
 IMPORT "{sammlung}/../../../kern/korrektur.dh"
 DIM nichts AS MAP OF INTEGER
@@ -68,6 +69,7 @@ Alle: komma@3[sagte dass>sagte, dass] wort@18[Huas>Haus] wort@38[hasu>Haus] verw
 wort: wort@18[Huas>Haus] wort@38[hasu>Haus] wort@53[Garnicht>]
 regel: gross@38[hasu>Hasu] verwechselt@53[Garnicht>Gar nicht]
 zeichen: komma@3[sagte dass>sagte, dass]
+grammatik:
 Keine:
 Erlaubt: komma@3[sagte dass>sagte, dass] wort@38[hasu>Haus] verwechselt@53[Garnicht>Gar nicht]
 Vor dem Nebensatz steht ein Komma. | Das Wörterbuch kennt es nicht.
@@ -96,6 +98,7 @@ IMPORT "{sammlung}/../../../kern/markdown.dh"
 IMPORT "{sammlung}/../../../kern/projekt.dh"
 IMPORT "{sammlung}/../../../kern/karten.dh"
 IMPORT "{sammlung}/../../../kern/regeln.dh"
+IMPORT "{sammlung}/../../../kern/grammatik.dh"
 IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
 IMPORT "{sammlung}/../../../kern/korrektur.dh"
 DIM nichts AS MAP OF INTEGER
@@ -190,6 +193,7 @@ IMPORT "{sammlung}/../../../kern/markdown.dh"
 IMPORT "{sammlung}/../../../kern/projekt.dh"
 IMPORT "{sammlung}/../../../kern/karten.dh"
 IMPORT "{sammlung}/../../../kern/regeln.dh"
+IMPORT "{sammlung}/../../../kern/grammatik.dh"
 IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
 IMPORT "{sammlung}/../../../kern/korrektur.dh"
 DIM nichts AS MAP OF INTEGER

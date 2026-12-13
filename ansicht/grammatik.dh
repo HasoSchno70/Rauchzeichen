@@ -1,0 +1,310 @@
+' Rauchzeichen -- die Grammatik in der Oberflaeche: LanguageTool einrichten,
+' als Dienst neben dem Programm laufen lassen und nach und nach fragen. Was es
+' findet, steht gruen auf dem Blatt und in der Liste der Korrektur.
+'
+' Der Dienst hoert nur auf diesem Rechner zu. Er startet, sobald es etwas zu
+' pruefen gibt, und endet mit dem Programm oder mit dem Haken im Menue.
+
+CONST GRAM_TAKT_MS = 40
+CONST GRAM_RUHE_MS = 700            ' ein Absatz, an dem geschrieben wird, wartet so lange
+CONST GRAM_START_MS = 60000
+CONST GRAM_PANNEN = 4
+CONST GRAM_ANTEIL = 12              ' Zeigen darf so viel Mal kuerzer sein als die Zeit dazwischen
+CONST GRAM_LADEN = "languagetool.org/download"
+
+' Ob und in welcher Sprache gefragt wird
+SUB gramSpracheSetzen()
+    DIM s AS STRING = ""
+    IF rechtZaehlt("grammatik") AND gramJar <> "" AND gramStand <> "kaputt" THEN s = gramSpracheZu$(rechtKuerzel$())
+    IF s = gramSprache THEN RETURN
+    gramSprache = s
+    gramVergessen()
+END SUB
+
+FUNCTION gramArbeitet() AS BOOLEAN
+    IF gramSprache = "" THEN RETURN FALSE
+    IF gramStand = "startet" OR LEN(rechtGramFehlt) > 0 THEN RETURN TRUE
+    DIM s AS Korrekturszene
+    IF kkSichtbar() THEN
+        FOR EACH s IN kkSzenen
+            IF LEN(s.fehlt) > 0 THEN RETURN TRUE
+        NEXT
+    END IF
+    RETURN FALSE
+END FUNCTION
+
+' Was im Feld der Korrektur unter der Summe dazu steht, "" = nichts
+FUNCTION gramZeile$() AS STRING
+    IF NOT rechtZaehlt("grammatik") THEN RETURN ""
+    IF gramStand = "kaputt" THEN RETURN LF + "Grammatik: " + gramProblem
+    IF gramJar = "" THEN RETURN LF + "Grammatik: LanguageTool ist nicht eingerichtet."
+    IF gramSpracheZu$(rechtKuerzel$()) = "" THEN RETURN LF + "Grammatik: nicht für diese Sprache."
+    IF gramStand = "startet" THEN RETURN LF + "LanguageTool startet …"
+    ' ein, zwei Absaetze sind gleich da -- die Zeile flackerte nur
+    DIM n AS INTEGER = LEN(rechtGramFehlt)
+    DIM s AS Korrekturszene
+    FOR EACH s IN kkSzenen
+        n = n + LEN(s.fehlt)
+    NEXT
+    RETURN IIF(n > 3, LF + "Die Grammatik wird noch geprüft …", "")
+END FUNCTION
+
+SUB gramStandSetzen(stand AS STRING, problem AS STRING = "")
+    gramStand = stand
+    gramProblem = problem
+    IF stand = "kaputt" THEN
+        gramAnhalten()
+        gramStand = "kaputt"
+        melden("Grammatik: " + problem)
+        rechtNeu()
+    ELSEIF kkSichtbar() THEN
+        kkListeZeigen()
+    END IF
+END SUB
+
+' Das Blatt noch einmal ansehen; Stellen gelten fuer den Text im Blatt
+SUB rechtNeu()
+    IF textNeu THEN
+        auszeichnen()
+    ELSE
+        rechtAktualisieren()
+    END IF
+END SUB
+
+' --- Der Dienst ------------------------------------------------------------------------------
+
+SUB gramPlanen(ms AS INTEGER)
+    IF gramGeplant THEN RETURN
+    gramGeplant = TRUE
+    GTK_TIMEOUT(ms, "gram_takt")
+END SUB
+
+SUB gramStarten()
+    IF istAdresseHier(gramJar) THEN
+        gramAdresse = gramJar
+        gramStandSetzen("bereit")
+        gramWeiter()
+        RETURN
+    END IF
+    IF NOT FILE_EXISTS(gramJar) THEN
+        gramStandSetzen("kaputt", "LanguageTool liegt nicht mehr, wo es war.")
+        RETURN
+    END IF
+    IF gramJava = "" OR NOT FILE_EXISTS(gramJava) THEN gramJava = javaSuchen$(javaOrte(gramJar))
+    IF gramJava = "" THEN
+        gramStandSetzen("kaputt", "Es fehlt Java " + STR$(JAVA_MINDEST) + " oder neuer, zum Beispiel von adoptium.net.")
+        RETURN
+    END IF
+    ' ein freier Anschluss: kurz belegen und wieder hergeben
+    DIM frei AS HTTPD = HTTPD_START(0)
+    DIM anschluss AS INTEGER = HTTPD_PORT(frei)
+    HTTPD_CLOSE(frei)
+    ' Ohne den Ordner nimmt Java fuer sich selbst TCP statt einer Datei im
+    ' Temp-Ordner; die verweigert ihm mancher Rechner, und es startet nicht
+    TRY
+        gramProzess = PROCESS_START(gramJava, "-Xmx512m", "-Djdk.net.unixdomain.tmpdir=" + gramJar + ".keiner", "-cp", gramJar, "org.languagetool.server.HTTPServer", "--port", STR$(anschluss))
+    CATCH e
+        gramStandSetzen("kaputt", "Java ließ sich nicht starten.")
+        RETURN
+    END TRY
+    gramLaeuft = TRUE
+    gramAdresse = "http://127.0.0.1:" + STR$(anschluss)
+    gramSeit = MILLIS()
+    gramStandSetzen("startet")
+    gramPlanen(GRAM_TAKT_MS)
+END SUB
+
+SUB gramAnhalten()
+    IF gramAbruf >= 0 THEN HTTP_CANCEL(gramAbruf)
+    gramAbruf = -1
+    gramGefragt = []
+    IF gramLaeuft THEN
+        PROCESS_KILL(gramProzess)
+        PROCESS_CLOSE(gramProzess)
+    END IF
+    gramLaeuft = FALSE
+    gramStand = ""
+END SUB
+
+' Es misslang: noch einmal, und nach ein paar Malen ist Schluss
+SUB gramPanne(was AS STRING)
+    gramPannen = gramPannen + 1
+    IF gramPannen >= GRAM_PANNEN THEN
+        gramStandSetzen("kaputt", was)
+        RETURN
+    END IF
+    IF gramLaeuft THEN
+        IF NOT PROCESS_RUNNING(gramProzess) THEN gramAnhalten()
+    END IF
+    gramPlanen(200 * gramPannen)
+END SUB
+
+SUB gramTakt()
+    gramGeplant = FALSE
+    IF gramSprache = "" THEN RETURN
+    DIM sagt AS STRING = ""
+    ' lesen, auch wenn es keinen angeht: eine volle Leitung hielte ihn an
+    IF gramLaeuft THEN sagt = PROCESS_READ$(gramProzess) + PROCESS_ERR$(gramProzess)
+    IF gramStand = "startet" THEN
+        IF INSTR(sagt, "Server started") >= 0 THEN
+            gramStandSetzen("bereit")
+        ELSEIF NOT PROCESS_RUNNING(gramProzess) THEN
+            gramPanne("LanguageTool startet nicht.")
+            RETURN
+        ELSEIF MILLIS() - gramSeit > GRAM_START_MS THEN
+            gramStandSetzen("kaputt", "LanguageTool startet nicht.")
+            RETURN
+        ELSE
+            gramPlanen(GRAM_TAKT_MS)
+            RETURN
+        END IF
+    END IF
+    IF gramAbruf < 0 THEN
+        gramWeiter()
+        RETURN
+    END IF
+    IF NOT HTTP_READY(gramAbruf) THEN
+        gramPlanen(GRAM_TAKT_MS)
+        RETURN
+    END IF
+    DIM nr AS INTEGER = gramAbruf
+    DIM gefragt AS ARRAY OF STRING = gramGefragt
+    gramAbruf = -1
+    gramGefragt = []
+    TRY
+        gramAntwort(gefragt, HTTP_RESULT(nr))
+    CATCH e
+        ' zweimal dieselbe Frage reicht: vielleicht liegt es an ihr
+        IF gramPannen MOD 2 = 1 THEN gramAufgeben(gefragt)
+        gramPanne("LanguageTool antwortet nicht.")
+        RETURN
+    END TRY
+    gramPannen = 0
+    gramGelesen(gefragt)
+END SUB
+
+' Die Antwort ist da: zeigen, was sie betrifft, und weiterfragen. Bei einem
+' langen Text kostet das Zeigen mehr als das Fragen: dann nur ab und zu, damit
+' das Tippen nicht stockt.
+SUB gramGelesen(absaetze AS ARRAY OF STRING)
+    korrekturAntwort(kkSzenen, absaetze)
+    IF MILLIS() - gramGezeigt < GRAM_ANTEIL * gramDauer THEN
+        gramWeiter()
+        IF gramAbruf >= 0 THEN RETURN
+    END IF
+    DIM ab AS INTEGER = MILLIS()
+    IF textNeu OR LEN(rechtGramFehlt) > 0 THEN
+        rechtNeu()
+    ELSE
+        kkWeiterPruefen()
+    END IF
+    gramGezeigt = MILLIS()
+    gramDauer = gramGezeigt - ab
+    gramWeiter()
+END SUB
+
+' --- Was als naechstes zu fragen ist ------------------------------------------------------------
+
+' Der Absatz, in dem eben noch getippt wurde, "" = keiner
+FUNCTION gramAmSchreiben$() AS STRING
+    IF rechtTippt < 0 OR MILLIS() - zuletztGetippt >= GRAM_RUHE_MS THEN RETURN ""
+    DIM n AS INTEGER = LEN(SPLIT$(LEFT$(letzterText, rechtTippt), LF)) - 1
+    RETURN SPLIT$(regelText$(letzterText), LF)[n]
+END FUNCTION
+
+' Erst das Blatt, dann die uebrigen Szenen in ihrer Reihenfolge
+FUNCTION gramNaechste() AS ARRAY OF STRING
+    DIM dran AS STRING = gramAmSchreiben$()
+    DIM aus AS ARRAY OF STRING = gramStapel(rechtGramFehlt, dran)
+    IF LEN(aus) = 0 AND dran <> "" AND ARRAY_INDEXOF(rechtGramFehlt, dran) >= 0 THEN gramPlanen(GRAM_RUHE_MS)
+    IF LEN(aus) > 0 OR NOT kkSichtbar() THEN RETURN aus
+    DIM fehlt AS ARRAY OF STRING
+    DIM laenge AS INTEGER = 0
+    DIM s AS Korrekturszene
+    DIM z AS STRING
+    FOR EACH s IN kkSzenen
+        FOR EACH z IN s.fehlt
+            IF laenge <= GRAM_STUECK AND NOT MAPHAS(gramBekannt, z) THEN
+                ARRAY_PUSH(fehlt, z)
+                laenge = laenge + LEN(z)
+            END IF
+        NEXT
+    NEXT
+    RETURN gramStapel(fehlt, "")
+END FUNCTION
+
+' Fragt weiter, wenn es etwas zu fragen gibt und nichts unterwegs ist
+SUB gramWeiter()
+    IF beendet OR gramSprache = "" OR gramAbruf >= 0 OR gramStand = "startet" THEN RETURN
+    DIM stapel AS ARRAY OF STRING = gramNaechste()
+    IF LEN(stapel) = 0 THEN RETURN
+    IF gramStand = "" THEN
+        gramStarten()
+        RETURN
+    END IF
+    DIM kopf AS MAP OF STRING
+    MAPPUT(kopf, "Content-Type", "application/x-www-form-urlencoded")
+    HTTP_TIMEOUT(60)
+    gramGefragt = stapel
+    gramAbruf = HTTP_REQUEST_START("POST", gramAdresse + "/v2/check", gramFrage$(stapel, gramSprache), kopf)
+    gramPlanen(GRAM_TAKT_MS)
+END SUB
+
+' --- Ein und aus, einrichten -----------------------------------------------------------------------
+
+SUB gramAnsicht()
+    GTK_SET_CHECKED(pGram, rechtZaehlt("grammatik"))
+    GTK_SET_CHECKED(kkKaesten[ARRAY_INDEXOF(RECHT_GRUPPEN, "grammatik")], rechtZaehlt("grammatik"))
+END SUB
+
+SUB gramSetzen(an AS BOOLEAN)
+    IF an AND gramJar = "" THEN
+        IF NOT probe THEN gramJar = gramJarSuchen$(gramOrte(datenOrdner))
+        IF gramJar = "" AND NOT probe THEN gramEinrichten()
+        IF gramJar = "" THEN
+            gramAnsicht()               ' der Haken faellt wieder
+            RETURN
+        END IF
+    END IF
+    IF an <> rechtZaehlt("grammatik") THEN
+        rechtGruppen = [g FOR g IN RECHT_GRUPPEN WHERE IIF(g = "grammatik", an, rechtZaehlt(g))]
+    END IF
+    gramAnhalten()
+    gramVergessen()
+    gramPannen = 0
+    gramProblem = ""
+    gramAnsicht()
+    IF an AND NOT rechtSichtbar() THEN rechtSetzen(TRUE)
+    rechtNeu()
+    IF gramStand <> "kaputt" THEN melden(IIF(an, "Grammatik wird geprüft, auf diesem Rechner", "Grammatik aus"))
+END SUB
+
+' Sagt, was es braucht, und fragt nach der Datei
+SUB gramEinrichten()
+    DIM t AS STRING = "Die Grammatik prüft LanguageTool, ein freies Programm. Es läuft neben Rauchzeichen auf diesem Rechner; dein Text geht nicht ins Netz."
+    t = t + LF + LF + "Du brauchst:"
+    t = t + LF + "•  LanguageTool, entpackt, von " + GRAM_LADEN + " (rund 250 MB)"
+    t = t + LF + "•  Java " + STR$(JAVA_MINDEST) + " oder neuer, zum Beispiel von adoptium.net"
+    t = t + LF + LF + "Ist beides da? Dann zeige im nächsten Schritt die Datei " + GRAM_JAR + " im Ordner von LanguageTool."
+    IF GTK_MESSAGE$(fenster, t, "question") <> "yes" THEN RETURN
+    DIM wahl AS STRING = GTK_FILE_OPEN$(fenster, "LanguageTool zeigen", "LanguageTool|" + GRAM_JAR)
+    IF wahl = "" THEN RETURN
+    gramJar = REPLACE$(wahl, "\", "/")
+    gramJava = ""
+END SUB
+
+FUNCTION gramBefehl(tag AS STRING) AS BOOLEAN
+    SELECT CASE tag
+        CASE "gram_takt"
+            gramTakt()
+        CASE "gram_menue"
+            IF GTK_GET_CHECKED(pGram) <> rechtZaehlt("grammatik") THEN gramSetzen(GTK_GET_CHECKED(pGram))
+        CASE "gram_wo"
+            DIM vorher AS STRING = gramJar
+            gramEinrichten()
+            IF gramJar <> "" AND (gramJar <> vorher OR gramStand = "kaputt") THEN gramSetzen(TRUE)
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    RETURN TRUE
+END FUNCTION
