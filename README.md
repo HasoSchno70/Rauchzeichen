@@ -25,7 +25,45 @@ ihren Farben, ebenso der Stand jeder Szene.
 hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text.
 
-## Stand: Stufe 15 – Korrektur
+## Stand: Stufe 16 – Grammatik
+
+![Die Grammatik in der Korrektur](screenshot-grammatik.png)
+
+**Grammatik** ist ein Zusatz zum Einschalten: *Menü → Rechtschreibung →
+Grammatik mit LanguageTool*, oder der vierte Haken im Feld der Korrektur. Er
+findet, wofür man den Satz verstehen muss: „Das kleinen Mädchen“, „mit seinen
+Hund“, „Wir hat“. Auf dem Blatt ist es grün unterschlängelt, in der Liste der
+Korrektur steht es mit Grund und Vorschlägen wie alles andere.
+
+Dahinter steckt [LanguageTool](https://languagetool.org), ein freies Programm
+(LGPL). Rauchzeichen bringt es nicht mit. Man braucht:
+
+1. **LanguageTool**, rund 250 MB, zum Entpacken
+   ([LanguageTool-6.6.zip](https://languagetool.org/download/LanguageTool-6.6.zip)).
+2. **Java 17** oder neuer, zum Beispiel von [Adoptium](https://adoptium.net).
+   Liegt eine Entwicklungsumgebung von JetBrains oder Android Studio auf dem
+   Rechner, nimmt Rauchzeichen deren Java.
+
+Liegt der Ordner `LanguageTool-6.6` im eigenen Benutzerordner, unter Downloads
+oder Programme, findet Rauchzeichen ihn selbst; sonst fragt es einmal nach der
+Datei `languagetool-server.jar` darin.
+
+- **Der Text bleibt auf diesem Rechner.** Rauchzeichen startet LanguageTool
+  selbst, spricht nur mit ihm und beendet es beim Schließen. Eine Adresse im
+  Netz nimmt es nicht an.
+- **Es braucht Platz:** solange es läuft, rund 850 MB Arbeitsspeicher. Darum
+  ist es aus, bis man es einschaltet.
+- **Es ist zurückhaltend eingestellt.** Stil, Zeichensetzung und
+  Rechtschreibung prüft Rauchzeichen weiter selbst; Namen mit einer Karte,
+  eigene Wörter und Notizen lässt die Grammatik in Ruhe. Ein Satz, an dem man
+  gerade schreibt, darf krumm sein.
+- **Alles findet es nicht.** In einer Probe mit 40 falschen Sätzen waren es 18,
+  dafür kein Fehlalarm in 80 richtigen Romansätzen.
+
+Auch ohne LanguageTool neu: das Komma vor einer Frage im Nebensatz, „Er
+fragte ob sie mitkommt“.
+
+Aus Stufe 15 – Korrektur:
 
 ![Die Korrektur](screenshot-korrektur.png)
 
@@ -54,7 +92,7 @@ glätten* macht dasselbe mit einem Text, der schon da ist.
 
 Die Regeln sagen lieber nichts als etwas Falsches. Grammatik, die man nur
 versteht, wenn man den Satz versteht („Der Hund bellen laut“), prüfen sie
-nicht; die meisten davon gibt es nur für Deutsch. Der Text verlässt den
+nicht (dafür ist die Grammatik da); die meisten davon gibt es nur für Deutsch. Der Text verlässt den
 Rechner auch hier nicht.
 
 Aus Stufe 14 – Startseite:
@@ -488,12 +526,15 @@ Maße und Ränder der Seiten, `installer.dhtest` was der Installer von GTK
 mitnimmt, `farben.dhtest` ob jede Schrift auf ihrem Grund zu lesen ist (bei
 Tag und bei Nacht), die Farben der Kapitel und die Größe des Fensters,
 `recherche.dhtest` die Einträge der Recherche, ihre Verknüpfungen und was
-sich öffnen lässt – alle zweiundzwanzig ohne Oberfläche. `programm.dhtest` prüft das ganze Programm mit GTK:
+sich öffnen lässt – alle zweiundzwanzig ohne Oberfläche. `grammatik.dhtest`
+prüft, was LanguageTool gefragt wird und was von seiner Antwort gilt; es
+braucht kein LanguageTool, ein kleiner Ersatz (`_sprachdienst.dh`) antwortet an
+seiner Stelle. `programm.dhtest` prüft das ganze Programm mit GTK:
 `--probe` bedient es selbst (tippen, sichern, formatieren, rückgängig,
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
 dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
-`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-ausgabe` mit dem Ausgeben, `--probe-suche` mit der Suche im
+`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-suche` mit der Suche im
 ganzen Projekt, `--probe-bereiche` mit der Leiste links, `--probe-recherche` mit der
 Recherche (geöffnet wird dabei nichts); `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
@@ -540,8 +581,8 @@ das Ziehen und Ablegen (`GTK_DRAG_SOURCE`, `GTK_DROP_TARGET`) und
 14. ~~Handlungsstränge und Zeitstrahl~~
 15. ~~Fassungen einer Szene~~
 16. ~~Startseite~~
-17. ~~Korrektur über das ganze Buch, Berichtigen beim Tippen~~ (dieser Stand)
-18. Englische Oberfläche
+17. ~~Korrektur über das ganze Buch, Berichtigen beim Tippen~~
+18. ~~Grammatik mit LanguageTool~~ (dieser Stand)
 
 ## Lizenz
 
