@@ -21,6 +21,7 @@
 '   dhrt run main.dh -- --probe-ausgabe   dasselbe fuer das Ausgeben als Buch
 '   dhrt run main.dh -- --probe-drucken   dasselbe fuer Vorlagen und Drucken (druckt nur in Dateien)
 '   dhrt run main.dh -- --probe-word   dasselbe fuer Word-Dateien
+'   dhrt run main.dh -- --probe-bilder   dasselbe fuer Bilder und Fussnoten
 '   dhrt run main.dh -- --probe-kapitel   dasselbe fuer das ganze Kapitel am Stueck
 '   dhrt run main.dh -- --probe-vorlesen  dasselbe fuer das Vorlesen (stumm)
 '   dhrt run main.dh -- --probe-suche     dasselbe fuer die Suche im ganzen Projekt
@@ -52,6 +53,7 @@
 ' Stufe 19: ein ganzes Kapitel am Stueck auf dem Blatt.
 ' Stufe 20: Vorlesen mit der Stimme des Systems.
 ' Stufe 21: Drucken mit Seitenansicht; Vorlagen fuer Brief, Artikel, Manuskript.
+' Stufe 22: Bilder und Fussnoten.
 '
 ' RAUCHZEICHEN_DATEN    anderer Ordner fuer Einstellungen und Entwurf (Pruefungen)
 ' RAUCHZEICHEN_HINTEN   1 = das Fenster nimmt dem, der gerade tippt, nicht die Tastatur (wie die Proben)
@@ -133,6 +135,7 @@ DIM probeKorr AS BOOLEAN = FALSE
 DIM probeAusgabe AS BOOLEAN = FALSE
 DIM probeDruck AS BOOLEAN = FALSE
 DIM probeWord AS BOOLEAN = FALSE
+DIM probeBilder AS BOOLEAN = FALSE
 DIM probeSuche AS BOOLEAN = FALSE
 DIM probeKapitel AS BOOLEAN = FALSE
 DIM probeVorlesen AS BOOLEAN = FALSE
@@ -194,6 +197,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-drucken" THEN
         probe = TRUE
         probeDruck = TRUE
+    ELSEIF ARG$(ai) = "--probe-bilder" THEN
+        probe = TRUE
+        probeBilder = TRUE
     ELSEIF ARG$(ai) = "--probe-word" THEN
         probe = TRUE
         probeWord = TRUE
@@ -614,6 +620,15 @@ SUB tagsFaerben(ziel AS GTKWIDGET)
     GTK_TEXT_TAG_SET(ziel, "notiz", "style", "italic")
     GTK_TEXT_TAG_SET(ziel, "notiz", "foreground", farbe$(t, "notiztext"))
     GTK_TEXT_TAG_SET(ziel, "notiz", "background", farbe$(t, "notiz"))
+    GTK_TEXT_TAG_SET(ziel, "fussnote", "scale", 0.88)
+    GTK_TEXT_TAG_SET(ziel, "fussnote", "foreground", farbe$(t, "fussnotentext"))
+    GTK_TEXT_TAG_SET(ziel, "fussnote", "background", farbe$(t, "fussnote"))
+    GTK_TEXT_TAG_SET(ziel, "bild", "justification", "center")
+    GTK_TEXT_TAG_SET(ziel, "bild", "scale", 0.92)
+    GTK_TEXT_TAG_SET(ziel, "bild", "paragraph-background", farbe$(t, "bildgrund"))
+    GTK_TEXT_TAG_SET(ziel, "bild", "pixels-above-lines", 12)
+    GTK_TEXT_TAG_SET(ziel, "bild", "pixels-below-lines", 12)
+    GTK_TEXT_TAG_SET(ziel, "bildweg", "scale", 0.66)
     GTK_TEXT_TAG_SET(ziel, "fett", "weight", 700)
     GTK_TEXT_TAG_SET(ziel, "kursiv", "style", "italic")
     GTK_TEXT_TAG_SET(ziel, "karte", "foreground", farbe$(t, "k_figur"))
@@ -818,6 +833,7 @@ SUB auszeichnen()
     satzFaerben()
     fokusAuszeichnen()
     verlaufKnoepfe()
+    bildleisteZeigen()
 END SUB
 
 SUB verlaufKnoepfe()
@@ -1100,6 +1116,7 @@ FUNCTION dateiSchreiben(ziel AS STRING, text AS STRING, trotzdem AS BOOLEAN) AS 
         END IF
     END IF
     TRY
+        IF NOT projektOffen AND pfad <> "" THEN bilderMitnehmen(text, PATH_DIR(pfad), PATH_DIR(ziel))
         sicherSchreiben(ziel, text)
     CATCH e
         GTK_MESSAGE$(fenster, "„" + BASENAME(ziel) + "“ ließ sich nicht speichern:" + CHR$(10) + e, "error")
@@ -1141,6 +1158,7 @@ END FUNCTION
 ' Eine Szene bleibt, wo sie ist: "Speichern unter" legt eine Kopie ab
 FUNCTION kopieNach(ziel AS STRING) AS BOOLEAN
     TRY
+        bilderMitnehmen(offenText$(), buch.ordner, PATH_DIR(ziel))
         sicherSchreiben(ziel, offenText$())
     CATCH e
         GTK_MESSAGE$(fenster, "„" + BASENAME(ziel) + "“ ließ sich nicht speichern:" + CHR$(10) + e, "error")
@@ -1313,7 +1331,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
         absatzSetzen(MID$(tag, 7))
         RETURN FALSE
     END IF
-    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR sicherungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR gramBefehl(tag) OR kkBefehl(tag) OR ausgabeBefehl(tag) OR druckBefehl(tag) OR vorlagenBefehl(tag) OR psBefehl(tag) OR vorleseBefehl(tag) THEN RETURN FALSE
+    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR sicherungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR gramBefehl(tag) OR kkBefehl(tag) OR ausgabeBefehl(tag) OR druckBefehl(tag) OR vorlagenBefehl(tag) OR psBefehl(tag) OR vorleseBefehl(tag) OR bildBefehl(tag) THEN RETURN FALSE
     SELECT CASE tag
         CASE "takt"
             IF textNeu THEN textHolen()
@@ -1359,6 +1377,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
             kapitelZeigen()
             fokusAuszeichnen()
             verlaufKnoepfe()
+            bildleisteZeigen()
             kartenMarkeFolgen()
             rechtMarkeFolgen()
             kkStandZeigen()
@@ -1501,6 +1520,8 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
                 probeKapitelSchritt()
             ELSEIF probeDruck THEN
                 probeDruckSchritt()
+            ELSEIF probeBilder THEN
+                probeBilderSchritt()
             ELSEIF probeWord THEN
                 probeWordSchritt()
             ELSEIF probeStart THEN
@@ -1561,6 +1582,7 @@ IMPORT "ansicht/word.dh"
 IMPORT "ansicht/projektsuche.dh"
 IMPORT "ansicht/startseite.dh"
 IMPORT "ansicht/vorlesen.dh"
+IMPORT "ansicht/bilder.dh"
 
 ' --- Start -----------------------------------------------------------------
 IF hinten THEN
@@ -1629,6 +1651,7 @@ IMPORT "probe_grammatik.dh"
 IMPORT "probe_ausgabe.dh"
 IMPORT "probe_drucken.dh"
 IMPORT "probe_word.dh"
+IMPORT "probe_bilder.dh"
 IMPORT "probe_suche.dh"
 IMPORT "probe_kapitel.dh"
 IMPORT "probe_vorlesen.dh"

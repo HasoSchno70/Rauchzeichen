@@ -1,19 +1,31 @@
 ' Rauchzeichen -- eine Word-Datei (.docx) lesen: aus ihr wird Markdown
 '
-' Es bleiben Ueberschriften, fett und kursiv, Zitate, Listen und
-' Szenenwechsel. Kommentare, Fuss- und Endnoten werden Notizen im Text. Bei
-' ueberarbeiteten Texten gilt der neue Stand. Bilder, Textfelder und das
-' Aussehen fallen weg; was fehlt, sagt wordBericht$.
+' Es bleiben Ueberschriften, fett und kursiv, Zitate, Listen, Szenenwechsel,
+' Fussnoten und Bilder mit ihrer Unterschrift. Endnoten werden Fussnoten,
+' Kommentare Notizen im Text. Bei ueberarbeiteten Texten gilt der neue Stand.
+' Textfelder, Zeichnungen und das Aussehen fallen weg; was fehlt, sagt
+' wordBericht$.
+'
+' Im Text heissen die Bilder erst "wordbild/0", "wordbild/1" ...; wohin sie
+' kommen, weiss erst, wer ihn speichert (wordBilderHolen).
 '
 ' Viele schreiben in Word ohne Formatvorlagen. Dann gilt als Kapitel, was so
 ' aussieht: "Kapitel 3", "Prolog", oder fett oder mittig auf einer neuen Seite.
 ' Und wo nur ab und zu eine Leerzeile zwischen zwei Absaetzen steht, ist sie
 ' ein Szenenwechsel.
-' Ohne Oberflaeche; braucht text und markdown.
+' Ohne Oberflaeche; braucht text, markdown, projekt und buch.
 
 IMPORT "xml"
+IMPORT "bilder.dh"
 
 CONST WORD_RAND = 57344             ' ein Zeichen, das in keinem Text steht (siehe wordXml)
+
+CONST WORD_PLATZ = "wordbild/"
+
+CLASS Wordbild
+    DIM teil AS STRING              ' sein Platz in der Datei: "word/media/image1.png"
+    DIM breite AS FLOAT             ' in mm, 0 = nicht zu sehen
+END CLASS
 
 CLASS Wordfund
     DIM titel AS STRING             ' "" = keiner zu finden
@@ -21,8 +33,11 @@ CLASS Wordfund
     DIM text AS STRING              ' ohne den Titel
     DIM kapitel AS INTEGER
     DIM kommentare AS INTEGER       ' was zu sagen ist
-    DIM fussnoten AS INTEGER
-    DIM bilder AS INTEGER
+    DIM endnoten AS INTEGER         ' die jetzt Fussnoten sind
+    DIM kopfnoten AS INTEGER        ' Fussnoten an Ueberschriften: dort sind sie Notizen
+    DIM bilder AS INTEGER           ' die fehlen
+    DIM abbildungen AS ARRAY OF Wordbild
+    DIM spalte AS FLOAT             ' so breit ist eine Zeile, in mm
     DIM tabellen AS INTEGER
     DIM ueberarbeitet AS BOOLEAN
     DIM erraten AS BOOLEAN          ' die Kapitel sind am Aussehen erkannt
@@ -55,14 +70,15 @@ CLASS Wordlauf
     DIM fett AS BOOLEAN
     DIM kursiv AS BOOLEAN
     DIM notiz AS BOOLEAN
+    DIM fussnote AS BOOLEAN         ' eine Notiz, die mit ins Buch soll
 END CLASS
 
 CLASS Wordabsatz
-    DIM art AS STRING               ' "titel" "kopf" "absatz" "zitat" "liste" "tabelle" "wechsel" "leer"
+    DIM art AS STRING               ' "titel" "kopf" "absatz" "zitat" "liste" "tabelle" "wechsel" "bild" "unter" "leer"
     DIM ebene AS INTEGER            ' nur "kopf"
     DIM text AS STRING              ' fertiges Markdown ohne Zeichen vorn
     DIM roh AS STRING               ' ohne Auszeichnung und Notizen
-    DIM marke AS STRING             ' nur "liste": "- " oder "3. "
+    DIM marke AS STRING             ' "liste": "- " oder "3. "; "bild": seine Nummer; sonst die Notizen
     DIM umbruch AS BOOLEAN          ' faengt auf einer neuen Seite an
     DIM auffaellig AS BOOLEAN       ' ganz fett, mittig oder groesser
 END CLASS
@@ -76,6 +92,9 @@ CLASS Wordleser
     DIM kommentare AS MAP OF STRING
     DIM fussnoten AS MAP OF STRING
     DIM endnoten AS MAP OF STRING
+    DIM bezuege AS MAP OF STRING    ' "rId5" -> "word/media/image1.png"
+    DIM davor AS ARRAY OF Wordabsatz   ' Bilder, die vor und hinter den Absatz kommen,
+    DIM danach AS ARRAY OF Wordabsatz  ' der gerade entsteht
     DIM absaetze AS ARRAY OF Wordabsatz
     DIM laeufe AS ARRAY OF Wordlauf ' des Absatzes, der gerade entsteht
     DIM felder AS ARRAY OF STRING   ' offene Felder: "befehl", "ergebnis", "verzeichnis"
@@ -125,13 +144,24 @@ FUNCTION wordLesen(datei AS STRING) AS Wordfund
     END IF
     IF ARRAY_INDEXOF(teile, ordner + "styles.xml") >= 0 THEN stileLesen(z, wordXml(datei, ordner + "styles.xml"))
     IF ARRAY_INDEXOF(teile, ordner + "numbering.xml") >= 0 THEN listenLesen(z, wordXml(datei, ordner + "numbering.xml"))
-    IF ARRAY_INDEXOF(teile, ordner + "comments.xml") >= 0 THEN notizenLesen(z.kommentare, wordXml(datei, ordner + "comments.xml"), z.fund.autor, "")
-    IF ARRAY_INDEXOF(teile, ordner + "footnotes.xml") >= 0 THEN notizenLesen(z.fussnoten, wordXml(datei, ordner + "footnotes.xml"), "", "Fußnote: ")
-    IF ARRAY_INDEXOF(teile, ordner + "endnotes.xml") >= 0 THEN notizenLesen(z.endnoten, wordXml(datei, ordner + "endnotes.xml"), "", "Endnote: ")
+    IF ARRAY_INDEXOF(teile, ordner + "comments.xml") >= 0 THEN notizenLesen(z.kommentare, wordXml(datei, ordner + "comments.xml"), z.fund.autor, FALSE)
+    IF ARRAY_INDEXOF(teile, ordner + "footnotes.xml") >= 0 THEN notizenLesen(z.fussnoten, wordXml(datei, ordner + "footnotes.xml"), "", TRUE)
+    IF ARRAY_INDEXOF(teile, ordner + "endnotes.xml") >= 0 THEN notizenLesen(z.endnoten, wordXml(datei, ordner + "endnotes.xml"), "", TRUE)
+    DIM verweise AS STRING = ordner + "_rels/" + MID$(dokument, LEN(ordner)) + ".rels"
+    IF ARRAY_INDEXOF(teile, verweise) >= 0 THEN
+        DIM v AS XML_HANDLE = XML_PARSE(ZIP_READ$(datei, verweise))
+        FOR i = 0 TO XML_CHILD_COUNT(v) - 1
+            DIM was AS STRING = XML_ATTR$(XML_CHILD(v, i), "Target", "")
+            was = IIF(LEFT$(was, 1) = "/", MID$(was, 1), ordner + was)
+            IF ARRAY_INDEXOF(teile, was) >= 0 THEN MAPPUT(z.bezuege, XML_ATTR$(XML_CHILD(v, i), "Id", ""), was)
+        NEXT
+    END IF
     DIM d AS XML_HANDLE = wordXml(datei, dokument)
     IF NOT XML_HAS(d, "w:body") THEN THROW "In der Datei steht kein Text, den Rauchzeichen lesen kann."
+    z.fund.spalte = wordSpalte(XML_FIND(d, "w:body"))
     blockLesen(z, XML_FIND(d, "w:body"))
     IF LEN(z.laeufe) > 0 THEN absatzFertig(z, NIL, NEW Wordabsatz())
+    davorAblegen(z)
     wordOrdnen(z)
     RETURN z.fund
 END FUNCTION
@@ -257,20 +287,29 @@ SUB listenLesen(z AS Wordleser, x AS XML_HANDLE)
     NEXT
 END SUB
 
+' Wie breit eine Zeile ist, in mm
+FUNCTION wordSpalte(k AS XML_HANDLE) AS FLOAT
+    IF NOT XML_HAS(k, "w:sectPr/w:pgSz") OR NOT XML_HAS(k, "w:sectPr/w:pgMar") THEN RETURN 160.0
+    DIM rand AS XML_HANDLE = XML_FIND(k, "w:sectPr/w:pgMar")
+    DIM breit AS FLOAT = VAL(XML_ATTR$(XML_FIND(k, "w:sectPr/w:pgSz"), "w:w", "0")) - VAL(XML_ATTR$(rand, "w:left", "0")) - VAL(XML_ATTR$(rand, "w:right", "0"))
+    RETURN IIF(breit > 1000, breit / 1440.0 * 25.4, 160.0)
+END FUNCTION
+
 ' Kommentare, Fuss- und Endnoten: Nummer -> Text. `eigen` = wessen Name nicht
-' davor steht (die eigenen Notizen, wenn eine Datei zurueckkommt).
-SUB notizenLesen(BYREF wohin AS MAP OF STRING, x AS XML_HANDLE, eigen AS STRING, vorn AS STRING)
+' davor steht (die eigenen Notizen, wenn eine Datei zurueckkommt); `schrift` =
+' fett und kursiv bleiben.
+SUB notizenLesen(BYREF wohin AS MAP OF STRING, x AS XML_HANDLE, eigen AS STRING, schrift AS BOOLEAN)
     DIM i AS INTEGER
     FOR i = 0 TO XML_CHILD_COUNT(x) - 1
         DIM k AS XML_HANDLE = XML_CHILD(x, i)
         DIM z AS Wordleser = NEW Wordleser()
         z.fund = NEW Wordfund()
         blockLesen(z, k)
-        DIM t AS STRING = JOIN$([a.roh FOR a IN z.absaetze WHERE a.roh <> ""], " / ")
+        DIM t AS STRING = JOIN$([TRIM$(IIF(schrift, a.text, a.roh)) FOR a IN z.absaetze WHERE a.roh <> ""], " / ")
         DIM wer AS STRING = TRIM$(XML_ATTR$(k, "w:author", ""))
         IF wer <> "" AND wer <> eigen THEN t = wer + ": " + t
         ' "separator" und Geschwister sind nur Striche
-        IF t <> "" AND XML_ATTR$(k, "w:type", "") = "" THEN MAPPUT(wohin, XML_ATTR$(k, "w:id", ""), vorn + t)
+        IF t <> "" AND XML_ATTR$(k, "w:type", "") = "" THEN MAPPUT(wohin, XML_ATTR$(k, "w:id", ""), t)
     NEXT
 END SUB
 
@@ -317,7 +356,7 @@ SUB absatzLesen(z AS Wordleser, p AS XML_HANDLE)
     s.kursiv = -1
     s.gross = 0
     DIM id AS STRING = wordWert$(p, "w:pPr/w:pStyle")
-    DIM bilder AS INTEGER = z.fund.bilder
+    DIM bilder AS INTEGER = z.fund.bilder + LEN(z.fund.abbildungen)
     DIM v AS Wordstil = stilGanz(z, IIF(id = "", z.vorgabe, id))
     s.name = v.name
     stilDazu(s, v)
@@ -331,11 +370,52 @@ SUB absatzLesen(z AS Wordleser, p AS XML_HANDLE)
         RETURN
     END IF
     ' ein Absatz, in dem nur ein Bild stand, ist keine Leerzeile
-    IF z.fund.bilder > bilder AND LEN(z.laeufe) = 0 THEN RETURN
+    IF z.fund.bilder + LEN(z.fund.abbildungen) > bilder AND LEN([l FOR l IN z.laeufe WHERE l.notiz OR TRIM$(l.text) <> ""]) = 0 THEN
+        z.laeufe = []
+        davorAblegen(z)
+        RETURN
+    END IF
     absatzFertig(z, s, a)
 END SUB
 
-SUB laufDazu(z AS Wordleser, text AS STRING, fett AS BOOLEAN, kursiv AS BOOLEAN, notiz AS BOOLEAN)
+SUB davorAblegen(z AS Wordleser)
+    z.absaetze = z.absaetze + z.davor
+    z.davor = []
+END SUB
+
+' Das erste `name` irgendwo unter k: sein `merkmal`, "" = gibt es nicht
+FUNCTION wordTief$(k AS XML_HANDLE, name AS STRING, merkmal AS STRING) AS STRING
+    IF XML_NAME$(k) = name THEN RETURN XML_ATTR$(k, merkmal, "")
+    DIM i AS INTEGER
+    FOR i = 0 TO XML_CHILD_COUNT(k) - 1
+        DIM s AS STRING = wordTief$(XML_CHILD(k, i), name, merkmal)
+        IF s <> "" THEN RETURN s
+    NEXT
+    RETURN ""
+END FUNCTION
+
+' Ein Bild kommt auf eine eigene Zeile: vor den Absatz, wenn es vor seinem Text
+' steht, sonst dahinter. Was kein Foto ist, fehlt.
+SUB bildLesen(z AS Wordleser, k AS XML_HANDLE)
+    DIM id AS STRING = wordTief$(k, "a:blip", "r:embed")
+    IF id = "" THEN id = wordTief$(k, "v:imagedata", "r:id")
+    DIM teil AS STRING = ""
+    IF MAPHAS(z.bezuege, id) THEN teil = z.bezuege[id]
+    IF NOT REGEX_TEST(teil, "(?i)\.(png|jpe?g|bmp|gif|tiff?|webp)$") THEN
+        z.fund.bilder = z.fund.bilder + 1
+        RETURN
+    END IF
+    DIM b AS Wordbild = NEW Wordbild()
+    b.teil = teil
+    b.breite = VAL(wordTief$(k, "wp:extent", "cx")) / 36000.0
+    DIM a AS Wordabsatz = NEW Wordabsatz()
+    a.art = "bild"
+    a.marke = STR$(LEN(z.fund.abbildungen))
+    ARRAY_PUSH(z.fund.abbildungen, b)
+    ARRAY_PUSH(IIF(LEN([l FOR l IN z.laeufe WHERE l.notiz OR TRIM$(l.text) <> ""]) = 0, z.davor, z.danach), a)
+END SUB
+
+SUB laufDazu(z AS Wordleser, text AS STRING, fett AS BOOLEAN, kursiv AS BOOLEAN, notiz AS BOOLEAN, fussnote AS BOOLEAN = FALSE)
     IF text = "" THEN RETURN
     DIM n AS INTEGER = LEN(z.laeufe)
     IF n > 0 AND NOT notiz THEN
@@ -351,6 +431,7 @@ SUB laufDazu(z AS Wordleser, text AS STRING, fett AS BOOLEAN, kursiv AS BOOLEAN,
     neu.fett = fett
     neu.kursiv = kursiv
     neu.notiz = notiz
+    neu.fussnote = fussnote
     ARRAY_PUSH(z.laeufe, neu)
 END SUB
 
@@ -412,7 +493,7 @@ SUB laufLesen(z AS Wordleser, r AS XML_HANDLE, s AS Wordstil)
                 CASE "w:noBreakHyphen"
                     laufDazu(z, "-", fett = 1, kursiv = 1, FALSE)
                 CASE "w:drawing", "w:pict", "w:object", "mc:AlternateContent"
-                    z.fund.bilder = z.fund.bilder + 1
+                    bildLesen(z, c)
                 CASE "w:commentReference"
                     IF MAPHAS(z.kommentare, XML_ATTR$(c, "w:id", "")) THEN
                         z.fund.kommentare = z.fund.kommentare + 1
@@ -420,13 +501,12 @@ SUB laufLesen(z AS Wordleser, r AS XML_HANDLE, s AS Wordstil)
                     END IF
                 CASE "w:footnoteReference"
                     IF MAPHAS(z.fussnoten, XML_ATTR$(c, "w:id", "")) THEN
-                        z.fund.fussnoten = z.fund.fussnoten + 1
-                        laufDazu(z, z.fussnoten[XML_ATTR$(c, "w:id", "")], FALSE, FALSE, TRUE)
+                        laufDazu(z, z.fussnoten[XML_ATTR$(c, "w:id", "")], FALSE, FALSE, TRUE, TRUE)
                     END IF
                 CASE "w:endnoteReference"
                     IF MAPHAS(z.endnoten, XML_ATTR$(c, "w:id", "")) THEN
-                        z.fund.fussnoten = z.fund.fussnoten + 1
-                        laufDazu(z, z.endnoten[XML_ATTR$(c, "w:id", "")], FALSE, FALSE, TRUE)
+                        z.fund.endnoten = z.fund.endnoten + 1
+                        laufDazu(z, z.endnoten[XML_ATTR$(c, "w:id", "")], FALSE, FALSE, TRUE, TRUE)
                     END IF
             END SELECT
         END IF
@@ -467,23 +547,48 @@ SUB tabelleLesen(z AS Wordleser, t AS XML_HANDLE)
     END IF
     z.fund.tabellen = z.fund.tabellen + 1
     DIM draussen AS ARRAY OF Wordabsatz = z.absaetze
+    DIM b AS Wordabsatz
     FOR i = 0 TO zeilen - 1
         DIM r AS XML_HANDLE = XML_AT(t, "w:tr", i)
         DIM a AS Wordabsatz = NEW Wordabsatz()
         a.art = "tabelle"
+        DIM bilder AS ARRAY OF Wordabsatz = []
         FOR j = 0 TO XML_NAME_COUNT(r, "w:tc") - 1
             z.absaetze = []
             blockLesen(z, XML_AT(r, "w:tc", j))
             DIM strich AS STRING = IIF(j = 0, "", " | ")
             a.text = a.text + strich + JOIN$([x.text FOR x IN z.absaetze WHERE x.text <> ""], " ")
             a.roh = a.roh + strich + JOIN$([x.roh FOR x IN z.absaetze WHERE x.roh <> ""], " ")
+            FOR EACH b IN z.absaetze
+                IF b.art = "bild" THEN ARRAY_PUSH(bilder, b)
+            NEXT
         NEXT
         IF REGEX_TEST(a.roh, "[^ |]") THEN ARRAY_PUSH(draussen, a)
+        ' Bilder aus ihren Zellen stehen darunter
+        FOR EACH b IN bilder
+            ARRAY_PUSH(draussen, b)
+        NEXT
     NEXT
     z.absaetze = draussen
 END SUB
 
 ' --- Ein Absatz ist zu Ende ---------------------------------------------------------------------
+
+' Eine Fussnote steht in einer Zeile, und ihre Klammern gehen auf
+FUNCTION fussnoteAus$(text AS STRING) AS STRING
+    DIM t AS STRING = "^[" + TRIM$(REGEX_REPLACE(text, "\s+", " ")) + "]"
+    IF REGEX_TEST(t, "^" + FUSSNOTE_MUSTER + "$") THEN RETURN t
+    RETURN "^[" + REPLACE$(REPLACE$(MID$(t, 2, LEN(t) - 3), "[", "("), "]", ")") + "]"
+END FUNCTION
+
+FUNCTION notizAus$(text AS STRING) AS STRING
+    RETURN "<!-- " + TRIM$(REGEX_REPLACE(REPLACE$(text, "-->", "-- >"), "\s+", " ")) + " -->"
+END FUNCTION
+
+' Was an einer Ueberschrift haengt; dort gibt es keine Fussnoten
+FUNCTION kopfNotizen$(laeufe AS ARRAY OF Wordlauf) AS STRING
+    RETURN JOIN$([notizAus$(IIF(l.fussnote, "Fußnote: ", "") + l.text) FOR l IN laeufe WHERE l.notiz], "")
+END FUNCTION
 
 ' Aus den Laeufen wird Markdown: Leerzeichen am Rand bleiben draussen, sonst
 ' gaelten die Sterne nicht
@@ -492,7 +597,7 @@ FUNCTION laeufeMarkdown$(laeufe AS ARRAY OF Wordlauf, schlicht AS BOOLEAN) AS ST
     DIM l AS Wordlauf
     FOR EACH l IN laeufe
         IF l.notiz THEN
-            IF NOT schlicht THEN aus = aus + "<!-- " + TRIM$(REGEX_REPLACE(REPLACE$(l.text, "-->", "-- >"), "\s+", " ")) + " -->"
+            IF NOT schlicht THEN aus = aus + IIF(l.fussnote, fussnoteAus$(l.text), notizAus$(l.text))
         ELSEIF schlicht OR NOT (l.fett OR l.kursiv) OR INSTR(l.text, "*") >= 0 THEN
             aus = aus + l.text
         ELSE
@@ -516,6 +621,13 @@ FUNCTION laeufeMarkdown$(laeufe AS ARRAY OF Wordlauf, schlicht AS BOOLEAN) AS ST
 END FUNCTION
 
 SUB absatzFertig(z AS Wordleser, s AS Wordstil, a AS Wordabsatz)
+    davorAblegen(z)
+    absatzAblegen(z, s, a)
+    z.absaetze = z.absaetze + z.danach
+    z.danach = []
+END SUB
+
+SUB absatzAblegen(z AS Wordleser, s AS Wordstil, a AS Wordabsatz)
     DIM laeufe AS ARRAY OF Wordlauf = z.laeufe
     z.laeufe = []
     IF s = NIL THEN s = stilGanz(z, z.vorgabe)
@@ -535,6 +647,8 @@ SUB absatzFertig(z AS Wordleser, s AS Wordstil, a AS Wordabsatz)
         a.art = "wechsel"
     ELSEIF REGEX_TEST(s.name, "quote|zitat") THEN
         a.art = "zitat"
+    ELSEIF REGEX_TEST(s.name, "^(caption|beschriftung|bildunterschrift)") THEN
+        a.art = "unter"
     END IF
     DIM l AS Wordliste = NIL
     IF s.liste <> "" AND s.liste <> "0" AND MAPHAS(z.listen, s.liste + "/" + STR$(s.stufe)) THEN l = z.listen[s.liste + "/" + STR$(s.stufe)]
@@ -557,7 +671,7 @@ SUB absatzFertig(z AS Wordleser, s AS Wordstil, a AS Wordabsatz)
             a.roh = TRIM$(REGEX_REPLACE(a.roh, "\s+", " "))
             a.text = a.roh
             ' was an einer Ueberschrift haengt, kommt als eigene Zeile darunter
-            a.marke = laeufeMarkdown$([x FOR x IN laeufe WHERE x.notiz], FALSE)
+            a.marke = kopfNotizen$(laeufe)
         CASE ELSE
             ' eine Vorlage, die alles schraeg setzt, ist hier das Zeichen davor
             IF a.art = "zitat" THEN
@@ -568,7 +682,10 @@ SUB absatzFertig(z AS Wordleser, s AS Wordstil, a AS Wordabsatz)
             END IF
             a.text = laeufeMarkdown$(laeufe, FALSE)
             ' eine Notiz vor dem Absatz bekommt ihre eigene Zeile
-            IF a.art = "absatz" THEN a.text = REGEX_REPLACE(a.text, "^((<!--.*?-->)+)\s*(\S)", "\1" + LF + "\3")
+            IF a.art = "absatz" THEN
+                a.text = REGEX_REPLACE(a.text, "^((<!--.*?-->)+)\s*(\S)", "\1" + LF + "\3")
+                a.marke = kopfNotizen$(laeufe)   ' falls er sich als Ueberschrift erweist
+            END IF
     END SELECT
     IF a.roh = "" AND (a.text = "" OR TRIM$(a.text) = "") THEN a.art = "leer"
     ARRAY_PUSH(z.absaetze, a)
@@ -622,14 +739,19 @@ SUB titelSuchen(f AS Wordfund, BYREF liste AS ARRAY OF Wordabsatz)
     DIM koepfe AS INTEGER = LEN([a FOR a IN liste WHERE a.art = "kopf"])
     DIM i AS INTEGER = 0
     WHILE i < LEN(liste)
-        IF liste[i].art <> "leer" THEN EXIT WHILE
+        IF liste[i].art <> "leer" AND liste[i].art <> "bild" THEN EXIT WHILE
         i = i + 1
     WEND
     IF koepfe = 0 OR i >= LEN(liste) THEN RETURN
     DIM a AS Wordabsatz = liste[i]
     IF a.art <> "absatz" OR NOT a.auffaellig OR LEN(a.roh) > 70 OR INSTR(a.roh, LF) >= 0 OR REGEX_TEST(a.roh, "[.,;:]$") THEN RETURN
     f.titel = a.roh
-    ARRAY_REMOVE_AT(liste, i)
+    IF a.marke = "" THEN
+        ARRAY_REMOVE_AT(liste, i)
+    ELSE
+        nurNotizen(f, a)
+        i = i + 1
+    END IF
     WHILE i < LEN(liste)
         IF liste[i].art <> "leer" THEN EXIT WHILE
         i = i + 1
@@ -639,6 +761,15 @@ SUB titelSuchen(f AS Wordfund, BYREF liste AS ARRAY OF Wordabsatz)
         f.autor = TRIM$(MID$(liste[i].roh, INSTR(liste[i].roh, " ")))
         ARRAY_REMOVE_AT(liste, i)
     END IF
+END SUB
+
+' Von einer Ueberschrift, die woanders hinkommt, bleiben hier ihre Notizen
+SUB nurNotizen(f AS Wordfund, a AS Wordabsatz)
+    a.art = "absatz"
+    a.text = a.marke
+    a.roh = ""
+    f.kopfnoten = f.kopfnoten + LEN(REGEX_FIND_ALL(a.marke, "<!-- Fußnote: "))
+    a.marke = ""
 END SUB
 
 SUB wordOrdnen(z AS Wordleser)
@@ -651,14 +782,23 @@ SUB wordOrdnen(z AS Wordleser)
         IF a.art = "titel" AND a.roh <> "" AND f.titel = "" THEN
             f.titel = a.roh
             IF a.marke <> "" THEN
-                a.art = "absatz"
-                a.text = a.marke
-                a.roh = ""
+                nurNotizen(f, a)
                 ARRAY_PUSH(liste, a)
             END IF
             CONTINUE
         END IF
         IF a.art = "titel" THEN a.art = "absatz"
+        IF a.art = "unter" THEN
+            ' gleich unter dem Bild ist es seine Unterschrift, sonst ein Absatz
+            a.art = "absatz"
+            IF LEN(liste) > 0 THEN
+                DIM bild AS Wordabsatz = liste[LEN(liste) - 1]
+                IF bild.art = "bild" AND bild.text = "" THEN
+                    bild.text = a.text
+                    CONTINUE
+                END IF
+            END IF
+        END IF
         ' der Autor unter dem Titel steht schon in der Datei
         IF koepfe = 0 AND f.autor <> "" AND a.roh = f.autor THEN CONTINUE
         IF a.art = "kopf" AND a.roh = "" THEN a.art = "leer"
@@ -672,7 +812,6 @@ SUB wordOrdnen(z AS Wordleser)
                 a.art = "kopf"
                 a.ebene = e
                 a.text = a.roh
-                a.marke = ""
                 f.erraten = TRUE
                 koepfe = koepfe + 1
             END IF
@@ -748,7 +887,10 @@ SUB wordOrdnen(z AS Wordleser)
             teile = FALSE
             oben = unten
             erste = FALSE
-            IF a.marke <> "" THEN ARRAY_PUSH(zeilen, a.marke)
+            IF a.marke <> "" THEN
+                nurNotizen(f, a)
+                ARRAY_PUSH(zeilen, a.text)
+            END IF
             CONTINUE
         END IF
         erste = FALSE
@@ -758,7 +900,12 @@ SUB wordOrdnen(z AS Wordleser)
                 DIM tief AS INTEGER = IIF(a.ebene = oben, IIF(teile, 1, 2), IIF(teile AND a.ebene = unten, 2, 3))
                 IF tief = 2 THEN f.kapitel = f.kapitel + 1
                 zeile = REPEAT$("#", tief) + " " + a.text
-                IF a.marke <> "" THEN zeile = zeile + LF + LF + a.marke
+                IF a.marke <> "" THEN
+                    nurNotizen(f, a)
+                    zeile = zeile + LF + LF + a.text
+                END IF
+            CASE "bild"
+                zeile = bildZeile$(a.text, WORD_PLATZ + a.marke, 0)
             CASE "wechsel"
                 zeile = "* * *"
             CASE "zitat"
@@ -791,6 +938,59 @@ FUNCTION absatzZeilen$(text AS STRING) AS STRING
     RETURN JOIN$(aus, LF)
 END FUNCTION
 
+' Die Bilder aus der Word-Datei `datei` in den Ordner des Textes legen und sie im
+' Text so nennen. Was sich nicht lesen laesst, fehlt; seine Unterschrift bleibt.
+SUB wordBilderHolen(f AS Wordfund, datei AS STRING, ordner AS STRING)
+    IF LEN(f.abbildungen) = 0 THEN RETURN
+    DIM marke AS STRING = TEMPFILE$("rauchzeichen")
+    DIM lager AS STRING = marke + "-bilder"
+    DIR_CREATE(lager)
+    DIM orte AS MAP OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM zeile AS STRING
+    FOR EACH zeile IN SPLIT$(f.text, LF)
+        IF zeilenArt$(zeile) <> "bild" OR INSTR(zeile, "](" + WORD_PLATZ) < 0 THEN
+            ARRAY_PUSH(aus, zeile)
+            CONTINUE
+        END IF
+        DIM b AS Wordbild = f.abbildungen[INT(VAL(MID$(bildWeg$(zeile), LEN(WORD_PLATZ))))]
+        IF NOT MAPHAS(orte, b.teil) THEN
+            DIM ort AS STRING = ""
+            TRY
+                DIM roh AS STRING = lager + "/Bild-" + STR$(LEN(MAPKEYS(orte)) + 1) + LOWER$(MID$(b.teil, INSTRREV(b.teil, ".")))
+                FILE_WRITE_BYTES(roh, ZIP_READ(datei, b.teil))
+                ort = bildAufnehmen$(ordner, roh)
+            CATCH e
+                ort = ""
+            END TRY
+            MAPPUT(orte, b.teil, ort)
+        END IF
+        IF orte[b.teil] <> "" THEN
+            ARRAY_PUSH(aus, bildZeile$(bildText$(zeile), orte[b.teil], wordBreite(f, b, ordner + "/" + orte[b.teil])))
+        ELSE
+            f.bilder = f.bilder + 1
+            IF bildText$(zeile) <> "" THEN
+                ARRAY_PUSH(aus, bildText$(zeile))
+            ELSEIF LEN(aus) > 0 THEN
+                IF aus[LEN(aus) - 1] = "" THEN ARRAY_REMOVE_AT(aus, LEN(aus) - 1)
+            END IF
+        END IF
+    NEXT
+    f.text = JOIN$(aus, LF)
+    DIR_DELETE(lager, TRUE)
+    FILE_DELETE(marke)
+END SUB
+
+' Wie breit das Bild in Word stand, in Prozent der Zeile; 0 = so, wie es von
+' selbst auch waere
+FUNCTION wordBreite(f AS Wordfund, b AS Wordbild, datei AS STRING) AS INTEGER
+    IF b.breite <= 0.0 THEN RETURN 0
+    DIM w, h AS INTEGER
+    (w, h) = bildMass(datei)
+    IF ABS(bildWordBreite(w, h, 0, f.spalte) - b.breite) < f.spalte * 0.03 THEN RETURN 0
+    RETURN CLAMP(INT(b.breite / f.spalte * 20.0 + 0.5) * 5, 5, 100)
+END FUNCTION
+
 ' Der ganze Text mit seinem Titel davor
 FUNCTION wordText$(f AS Wordfund) AS STRING
     IF f.titel = "" THEN RETURN f.text
@@ -807,7 +1007,8 @@ FUNCTION wordBericht$(f AS Wordfund) AS STRING
     IF f.erraten THEN ARRAY_PUSH(s, "Die Überschriften sind am Aussehen erkannt, denn die Datei hat keine Formatvorlagen dafür.")
     IF f.luecken > 0 THEN ARRAY_PUSH(s, wordZahl$(f.luecken, "Eine Leerzeile", "Leerzeilen") + " zwischen Absätzen " + IIF(f.luecken = 1, "ist jetzt ein Szenenwechsel.", "sind jetzt Szenenwechsel."))
     IF f.kommentare > 0 THEN ARRAY_PUSH(s, wordZahl$(f.kommentare, "Ein Kommentar steht", "Kommentare stehen") + " als Notiz im Text.")
-    IF f.fussnoten > 0 THEN ARRAY_PUSH(s, wordZahl$(f.fussnoten, "Eine Fußnote steht", "Fußnoten stehen") + " als Notiz im Text.")
+    IF f.endnoten > 0 THEN ARRAY_PUSH(s, wordZahl$(f.endnoten, "Eine Endnote ist jetzt eine Fußnote.", "Endnoten sind jetzt Fußnoten."))
+    IF f.kopfnoten > 0 THEN ARRAY_PUSH(s, wordZahl$(f.kopfnoten, "Eine Fußnote an einer Überschrift steht", "Fußnoten an Überschriften stehen") + " als Notiz darunter.")
     IF f.ueberarbeitet THEN ARRAY_PUSH(s, "Die Änderungen aus der Überarbeitung sind übernommen.")
     IF f.tabellen > 0 THEN ARRAY_PUSH(s, wordZahl$(f.tabellen, "Eine Tabelle ist", "Tabellen sind") + " jetzt einfacher Text.")
     IF f.bilder > 0 THEN ARRAY_PUSH(s, wordZahl$(f.bilder, "Ein Bild oder Textfeld fehlt.", "Bilder oder Textfelder fehlen."))

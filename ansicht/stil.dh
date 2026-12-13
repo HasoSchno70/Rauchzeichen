@@ -72,6 +72,10 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .suchleiste entry { background-image: none; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; border-color: " + farbe$(t, "linie") + "; box-shadow: none; }" + nl
     c = c + k + " .suchleiste entry:focus { border-color: " + farbe$(t, "akzent") + "; }" + nl
     c = c + k + " .suchleiste label { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + k + " .bildleiste .bildschau, " + k + " .bildleiste .bildschau:hover { background-color: " + farbe$(t, "bildgrund") + "; }" + nl
+    c = c + k + " .bildleiste .bildname { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + k + " .bildleiste entry { background-image: none; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; border-color: " + farbe$(t, "linie") + "; box-shadow: none; }" + nl
+    c = c + k + " .bildleiste entry:focus { border-color: " + farbe$(t, "akzent") + "; }" + nl
     ' Gliederung
     c = c + k + " .navigator, " + k + " .navigator list, " + k + " .navigator scrolledwindow { background-color: " + farbe$(t, "nav") + "; }" + nl
     c = c + k + " .navigator { border-right: 1px solid " + farbe$(t, "linie") + "; }" + nl
@@ -403,6 +407,11 @@ FUNCTION stilCss$() AS STRING
     c = c + ".strich { border-left: 5px solid transparent; padding: 6px 14px 6px 11px; }" + nl
     c = c + ".formatleiste button, .suchleiste button { padding: 4px 7px; min-height: 22px; min-width: 22px; }" + nl
     c = c + ".leseleiste { margin: 8px 12px 14px 12px; }" + nl
+    c = c + ".bildleiste { margin: 8px 12px 14px 12px; padding: 8px 12px 8px 8px; }" + nl
+    c = c + ".bildleiste label { font-size: 9pt; }" + nl
+    c = c + ".bildleiste entry { min-height: 28px; }" + nl
+    c = c + ".formatleiste .bildschau { min-width: 132px; min-height: 88px; background-size: contain; background-repeat: no-repeat; background-position: center; border-radius: 4px; padding: 0; }" + nl
+    c = c + ".notenknopf label { font-family: " + SERIF + "; font-size: 11pt; min-width: 14px; }" + nl
     c = c + ".leseleiste label { font-size: 9pt; }" + nl
     c = c + ".formatleiste .absatz button { padding: 2px 8px; }" + nl
     c = c + ".fettknopf label, .kursivknopf label { font-family: " + SERIF + "; font-size: 12pt; min-width: 14px; }" + nl

@@ -1,0 +1,305 @@
+' Rauchzeichen -- Bilder und Fussnoten auf dem Blatt
+'
+' Ein Bild ist im Text eine Zeile mit seiner Unterschrift und dem Namen der
+' Datei; steht die Schreibmarke darin, zeigt eine Leiste unter dem Blatt das
+' Bild selbst, dazu Unterschrift und Breite. Aufgenommen wird eine Kopie in den
+' Ordner "bilder" neben dem Text (kern/bilder.dh). Eine Fussnote steht dort,
+' wo im Buch ihre Zahl steht.
+
+CONST BILD_SCHAU_BREIT = 132        ' so gross ist das kleine Bild in der Leiste
+CONST BILD_SCHAU_HOCH = 88
+
+DIM BILD_BREITEN AS ARRAY OF INTEGER = [0, 25, 50, 75, 100]
+DIM bildStelle AS INTEGER = -1      ' wo die gezeigte Bildzeile anfaengt, -1 = keine
+DIM bildSchau AS STRING = ""        ' welche Datei die Leiste zeigt
+DIM bildSchauNr AS INTEGER = 0
+DIM bildBreiteFremd AS INTEGER = 0  ' eine Breite, die nicht in der Liste steht
+
+' Von wo aus die Dateien der Bilder gelten; "" = der Text liegt noch nirgends
+FUNCTION blattOrdner$() AS STRING
+    IF projektOffen THEN RETURN buch.ordner
+    RETURN IIF(pfad = "", "", PATH_DIR(pfad))
+END FUNCTION
+
+' --- Fussnoten ------------------------------------------------------------------------
+
+' An die Schreibmarke oder hinter das Markierte; geschrieben wird gleich darin
+SUB fussnoteEinfuegen()
+    textHolen()
+    DIM pos AS INTEGER = MIN(GTK_TEXT_GET_SELECTION_END(blatt), LEN(letzterText))
+    DIM a AS INTEGER = zeilenAnfang(letzterText, pos)
+    DIM zeile AS STRING = MID$(letzterText, a, zeilenEnde(letzterText, pos) - a)
+    DIM art AS STRING = zeilenArt$(zeile)
+    DIM warum AS STRING = ""
+    IF LEFT$(art, 1) = "h" THEN
+        warum = "Eine Überschrift hat keine Fußnote: sie käme auch ins Inhaltsverzeichnis"
+    ELSEIF art = "szene" THEN
+        warum = "Ein Szenenwechsel hat keine Fußnote"
+    END IF
+    DIM b AS Bereich
+    FOR EACH b IN auszeichnungen(letzterText)
+        IF b.tag = "fussnote" AND pos > b.von AND pos < b.bis THEN warum = "Du bist schon in einer Fußnote"
+        ' hinter die Notiz statt in sie hinein: sie kommt nicht ins Buch
+        IF b.tag = "notiz" AND pos > b.von AND pos < b.bis THEN pos = b.bis
+    NEXT
+    IF warum <> "" THEN
+        melden(warum)
+        GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+        RETURN
+    END IF
+    IF art = "bild" THEN
+        ' nur in der Unterschrift, nicht im Namen der Datei
+        DIM ab, n AS INTEGER
+        (ab, n) = bildTextPos(zeile)
+        pos = CLAMP(pos, a + ab, a + ab + n)
+    END IF
+    ersetzenDurch(NEW Ersatz(pos, pos, "^[]", pos + 2, pos + 2))
+END SUB
+
+' --- Ein Bild aufs Blatt ---------------------------------------------------------------
+
+' Bilder liegen neben dem Text; liegt er selbst noch nirgends, wird gefragt
+FUNCTION bildOrdnerDa() AS BOOLEAN
+    IF blattOrdner$() <> "" THEN RETURN TRUE
+    IF GTK_MESSAGE$(fenster, "Bilder liegen in einem Ordner neben dem Text. Dafür muss er erst gespeichert sein. Jetzt speichern?", "question") <> "yes" THEN RETURN FALSE
+    RETURN speichernUnter()
+END FUNCTION
+
+' Kopiert die Datei neben den Text; "" = ging nicht, und das ist gesagt
+FUNCTION bildHolen$(quelle AS STRING) AS STRING
+    TRY
+        RETURN bildAufnehmen$(blattOrdner$(), quelle)
+    CATCH e
+        GTK_MESSAGE$(fenster, "„" + BASENAME(quelle) + "“ ließ sich nicht einfügen:" + LF + e, "error")
+    END TRY
+    RETURN ""
+END FUNCTION
+
+' Unter den Absatz mit der Schreibmarke, auf eine eigene Zeile; `dazu` steht als
+' Notiz darunter
+FUNCTION bildEinsetzen(quelle AS STRING, unter AS STRING = "", dazu AS STRING = "") AS BOOLEAN
+    DIM weg AS STRING = bildHolen$(quelle)
+    IF weg = "" THEN RETURN FALSE
+    druckZu()
+    uebersichtSetzen(FALSE)
+    textHolen()
+    DIM pos AS INTEGER = MIN(GTK_TEXT_GET_CURSOR(blatt), LEN(letzterText))
+    DIM a AS INTEGER = zeilenAnfang(letzterText, pos)
+    DIM e AS INTEGER = zeilenEnde(letzterText, pos)
+    ' eine Leerzeile dazwischen, wo der Text das auch sonst so haelt
+    DIM luft AS STRING = IIF(INSTR(letzterText, LF + LF) >= 0, LF, "")
+    DIM vorn AS STRING = IIF(e > a, LF + luft, "")
+    DIM hinten AS STRING = ""
+    IF e = LEN(letzterText) THEN
+        hinten = LF + luft
+    ELSEIF MID$(letzterText, e, 2) <> LF + LF THEN
+        hinten = luft
+    END IF
+    DIM z AS STRING = bildZeile$(unter, weg, 0)
+    IF dazu <> "" THEN z = z + LF + "<!-- " + REPLACE$(dazu, "-->", "-- >") + " -->"
+    DIM s AS INTEGER = e + LEN(vorn) + 2
+    ersetzenDurch(NEW Ersatz(e, e, vorn + z + hinten, s, s + LEN(bildText$(SPLIT$(z, LF)[0]))))
+    GTK_TEXT_SCROLL_TO(blatt, s, 0.5)
+    IF bildStelle >= 0 THEN GTK_SET_PROPERTY(bildFeld, "has-focus", TRUE)
+    melden("Bild eingefügt: " + BASENAME(weg))
+    RETURN TRUE
+END FUNCTION
+
+FUNCTION bildFragen$() AS STRING
+    RETURN GTK_FILE_OPEN$(fenster, "Bild einfügen", "Bilder|" + BILD_FILTER)
+END FUNCTION
+
+' Eine kopierte Bilddatei oder ein kopiertes Bild
+SUB bildAusAblage()
+    IF NOT bildOrdnerDa() THEN RETURN
+    TRY
+        DIM d AS STRING
+        FOR EACH d IN CLIPBOARD_GET_FILES()
+            IF REGEX_TEST(LOWER$(d), "\.(jpe?g|png|webp|bmp|gif|tiff?|svg|heic)$") THEN
+                bildEinsetzen(d)
+                RETURN
+            END IF
+        NEXT
+        IF CLIPBOARD_HAS_IMAGE() THEN
+            DIM b AS IMAGE = CLIPBOARD_GET_IMAGE()
+            IF NOT DIR_EXISTS(vorschauOrdner$()) THEN DIR_CREATE(vorschauOrdner$())
+            DIM zwischen AS STRING = vorschauOrdner$() + "/Bild vom " + heute$() + ".png"
+            IMAGE_SAVE(b, zwischen, TRUE)
+            IMAGE_FREE(b)
+            bildEinsetzen(zwischen)
+            FILE_DELETE(zwischen)
+            RETURN
+        END IF
+    CATCH e
+        GTK_MESSAGE$(fenster, "Aus der Zwischenablage ließ sich kein Bild holen:" + LF + e, "error")
+        RETURN
+    END TRY
+    melden("In der Zwischenablage ist kein Bild")
+END SUB
+
+' --- Die Leiste unter dem Blatt ------------------------------------------------------------
+
+' Die Zeile mit der Schreibmarke, wenn sie ein Bild ist: (ab, Text), ab -1 = keine
+FUNCTION bildHier() AS TUPLE
+    IF startAn OR ueberAn OR druckSichtbar() THEN RETURN (-1, "")
+    DIM pos AS INTEGER = MIN(GTK_TEXT_GET_CURSOR(blatt), LEN(letzterText))
+    DIM a AS INTEGER = zeilenAnfang(letzterText, pos)
+    DIM z AS STRING = ohneCr$(MID$(letzterText, a, zeilenEnde(letzterText, pos) - a))
+    RETURN IIF(zeilenArt$(z) = "bild", (a, z), (-1, ""))
+END FUNCTION
+
+SUB bildleisteZeigen()
+    DIM a AS INTEGER
+    DIM z AS STRING
+    (a, z) = bildHier()
+    IF GTK_GET_PROPERTY_BOOL(bildHuelle, "reveal-child") <> (a >= 0) THEN GTK_SET_PROPERTY(bildHuelle, "reveal-child", a >= 0)
+    DIM dieselbe AS BOOLEAN = a >= 0 AND a = bildStelle
+    bildStelle = a
+    IF a < 0 THEN RETURN
+    setzend = TRUE
+    ' wer gerade darin tippt, behaelt, was er tippt
+    IF NOT (dieselbe AND GTK_GET_PROPERTY_BOOL(bildFeld, "has-focus")) THEN
+        IF GTK_GET_TEXT$(bildFeld) <> bildText$(z) THEN GTK_SET_TEXT(bildFeld, bildText$(z))
+    END IF
+    bildBreiteZeigen(bildBreite(z))
+    setzend = FALSE
+    DIM datei AS STRING = bildDatei$(blattOrdner$(), bildWeg$(z))
+    DIM was AS STRING = IIF(datei = "", "fehlt: " + bildWeg$(z), datei)
+    IF was = bildSchau THEN RETURN
+    bildSchau = was
+    bildKleinZeigen(datei, bildWeg$(z))
+END SUB
+
+SUB bildBreiteZeigen(breite AS INTEGER)
+    DIM i AS INTEGER = ARRAY_INDEXOF(BILD_BREITEN, breite)
+    IF i < 0 AND breite <> bildBreiteFremd THEN
+        ' aus Word oder von Hand: sie steht dann als letzte in der Liste
+        GTK_DROPDOWN_CLEAR(bildWahl)
+        DIM n AS STRING
+        FOR EACH n IN BILD_BREITE_NAMEN
+            GTK_DROPDOWN_ADD(bildWahl, n)
+        NEXT
+        GTK_DROPDOWN_ADD(bildWahl, STR$(breite) + " % der Zeile")
+        bildBreiteFremd = breite
+    END IF
+    IF i < 0 THEN i = LEN(BILD_BREITEN)
+    IF GTK_GET_SELECTED(bildWahl) <> i THEN GTK_SET_SELECTED(bildWahl, i)
+END SUB
+
+SUB bildKleinZeigen(datei AS STRING, weg AS STRING)
+    DIM css AS STRING = "background-image: none;"
+    DIM worte AS STRING = "Die Datei fehlt: " + weg
+    IF datei <> "" THEN
+        TRY
+            DIM b AS IMAGE = LOADIMAGE(datei)
+            DIM w AS INTEGER = IMAGE_WIDTH(b)
+            DIM h AS INTEGER = IMAGE_HEIGHT(b)
+            worte = BASENAME(datei) + " · " + tausender$(w) + " × " + tausender$(h) + " Punkte"
+            IF NOT DIR_EXISTS(vorschauOrdner$()) THEN DIR_CREATE(vorschauOrdner$())
+            ' GTK liest die Datei erst beim Zeichnen: weg kann nur die vorige
+            DIM vorige AS STRING = vorschauOrdner$() + "/blatt-" + STR$(bildSchauNr) + ".png"
+            IF FILE_EXISTS(vorige) THEN FILE_DELETE(vorige)
+            bildSchauNr = bildSchauNr + 1
+            DIM klein AS STRING = vorschauOrdner$() + "/blatt-" + STR$(bildSchauNr) + ".png"
+            ' doppelt so fein, fuer Bildschirme mit 200 %
+            DIM faktor AS FLOAT = MIN(1.0, MIN(2.0 * BILD_SCHAU_BREIT / w, 2.0 * BILD_SCHAU_HOCH / h))
+            DIM k AS IMAGE = IMAGE_SCALE(b, MAX(1, INT(w * faktor)), MAX(1, INT(h * faktor)))
+            IMAGE_SAVE(k, klein, TRUE)
+            IMAGE_FREE(k)
+            IMAGE_FREE(b)
+            css = "background-image: url(" + q$(dateiAdresse$(klein)) + ");"
+        CATCH e
+            worte = "Lässt sich nicht lesen: " + weg
+        END TRY
+    END IF
+    GTK_CSS(".bildschau { " + css + " }", "bildschau")
+    GTK_SET_TEXT(bildName, worte)
+    GTK_SET_PROPERTY(bildKlein, "sensitive", datei <> "")
+END SUB
+
+' Unterschrift, Datei oder Breite aendern; die Schreibmarke bleibt in der Zeile
+SUB bildAendern(unter AS STRING, weg AS STRING, breite AS INTEGER)
+    textHolen()
+    DIM a AS INTEGER
+    DIM z AS STRING
+    (a, z) = bildHier()
+    IF a < 0 THEN RETURN
+    DIM neu AS STRING = bildZeile$(unter, weg, breite)
+    IF neu = z THEN RETURN
+    GTK_TEXT_REPLACE(blatt, a, a + LEN(z), neu)
+    GTK_TEXT_SET_CURSOR(blatt, a + 2)
+    textHolen()
+    auszeichnen()
+END SUB
+
+SUB bildWegnehmen()
+    textHolen()
+    DIM a AS INTEGER
+    DIM z AS STRING
+    (a, z) = bildHier()
+    IF a < 0 THEN RETURN
+    DIM e AS INTEGER = zeilenEnde(letzterText, a)
+    ' samt der Leerzeile, die sonst doppelt dastuende
+    IF e < LEN(letzterText) THEN
+        e = e + 1
+        IF a > 1 AND MID$(letzterText, a - 2, 2) = LF + LF AND MID$(letzterText, e, 1) = LF THEN e = e + 1
+    END IF
+    ersetzenDurch(NEW Ersatz(a, e, "", a, a))
+    melden("Bild entfernt. Die Datei liegt noch im Ordner „bilder“")
+END SUB
+
+' --- Befehle ---------------------------------------------------------------------------------
+
+FUNCTION bildBefehl(tag AS STRING) AS BOOLEAN
+    IF LEFT$(tag, 4) <> "bild" AND tag <> "fussnote" THEN RETURN FALSE
+    DIM a AS INTEGER
+    DIM z AS STRING
+    SELECT CASE tag
+        CASE "fussnote"
+            fussnoteEinfuegen()
+        CASE "bild_neu"
+            IF bildOrdnerDa() THEN
+                DIM wahl AS STRING = bildFragen$()
+                IF wahl <> "" THEN bildEinsetzen(wahl)
+            END IF
+        CASE "bild_ablage"
+            bildAusAblage()
+        CASE "bild_text"
+            IF setzend THEN RETURN TRUE
+            (a, z) = bildHier()
+            IF a >= 0 AND a = bildStelle THEN bildAendern(GTK_GET_TEXT$(bildFeld), bildWeg$(z), bildBreite(z))
+        CASE "bild_breite"
+            IF setzend THEN RETURN TRUE
+            DIM i AS INTEGER = GTK_GET_SELECTED(bildWahl)
+            (a, z) = bildHier()
+            IF a >= 0 AND i >= 0 THEN bildAendern(bildText$(z), bildWeg$(z), (BILD_BREITEN + [bildBreiteFremd])[i])
+        CASE "bild_fertig"
+            ' weiter im Text: hinter das Bild
+            textHolen()
+            (a, z) = bildHier()
+            IF a >= 0 THEN GTK_TEXT_SET_CURSOR(blatt, MIN(LEN(letzterText), zeilenEnde(letzterText, a) + 1))
+            GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+        CASE "bild_anders"
+            (a, z) = bildHier()
+            IF a >= 0 AND bildOrdnerDa() THEN
+                DIM anderes AS STRING = bildFragen$()
+                IF anderes <> "" THEN anderes = bildHolen$(anderes)
+                IF anderes <> "" THEN bildAendern(bildText$(z), anderes, bildBreite(z))
+            END IF
+        CASE "bild_gross"
+            (a, z) = bildHier()
+            IF a >= 0 THEN
+                DIM datei AS STRING = bildDatei$(blattOrdner$(), bildWeg$(z))
+                TRY
+                    IF datei <> "" THEN DOC_OPEN(datei)
+                CATCH f
+                    melden("Auf diesem Rechner öffnet kein Programm dieses Bild")
+                END TRY
+            END IF
+        CASE "bild_weg"
+            bildWegnehmen()
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    RETURN TRUE
+END FUNCTION

@@ -26,7 +26,40 @@ ihren Farben, ebenso der Stand jeder Szene.
 hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text.
 
-## Stand: Stufe 21 – Drucken und Vorlagen
+## Stand: Stufe 22 – Bilder und Fußnoten
+
+![Ein Bild im Text mit seiner Leiste, dazu zwei Fußnoten](screenshot-bilder.png)
+
+**Fußnoten** (`Strg+Alt+F` oder `a¹` über dem Blatt) schreibt man dort, wo im
+Buch ihre Zahl steht: `Rauk^[Ein Drache aus dem Nordtal.] flog`. Auf dem Blatt
+ist die Note farbig hinterlegt; gezählt wird erst beim Ausgeben, umstellen kostet
+also nichts.
+
+- **Im gesetzten Buch, auf Normseiten und im Druck** steht sie unten auf ihrer
+  Seite, und eine lange geht auf der nächsten weiter. **In Word** ist sie eine
+  richtige Fußnote, in **EPUB und HTML** ein Verweis mit Weg zurück.
+- **Überschriften** haben keine: sie käme auch ins Inhaltsverzeichnis.
+
+**Bilder** (`Strg+Umschalt+B`, aus der Zwischenablage oder aus der Recherche)
+haben ihre eigene Zeile. Steht die Schreibmarke darin, zeigt eine Leiste unter
+dem Blatt das Bild, seine Unterschrift und wie breit es wird.
+
+- **Es ist eine Kopie** im Ordner `bilder` neben dem Text; zieht der Text um,
+  zieht sie mit. Ein Text, der noch keine Datei ist, wird darum erst gespeichert.
+  Sehr große Bilder werden dabei auf 2400 Punkte verkleinert, und wo ein Foto
+  aufgenommen wurde, steht in der Kopie nicht mehr.
+- **Breite von selbst**: ein kleines Bild wird nicht aufgeblasen, und fehlt unten
+  auf der Seite nur wenig Platz, wird es etwas kleiner, statt sie halb leer zu
+  lassen. Eine feste Breite gilt immer.
+- **Fehlt die Datei**, steht an ihrer Stelle ihr Name, und *Buch* und *Drucken*
+  sagen es vorher.
+- Das Bild selbst erscheint in der Leiste und in der Seitenansicht, nicht zwischen
+  den Zeilen auf dem Blatt.
+
+Beides ist gewöhnliches Markdown, wie auch Pandoc es liest:
+`![Das Tal](bilder/tal.jpg){width=50%}`.
+
+Aus Stufe 21 – Drucken und Vorlagen:
 
 ![Ein Brief, wie er aus dem Drucker kommt](screenshot-drucken.png)
 
@@ -111,14 +144,15 @@ Text auf das Blatt. Hat es Kapitel, fragt Rauchzeichen, ob daraus ein **Buch**
 werden soll, mit Teilen, Kapiteln, Szenen, Titel und Autor.
 
 - **Es bleiben** Überschriften, fett und kursiv, Zitate, Listen und
-  Szenenwechsel. **Kommentare, Fuß- und Endnoten** stehen danach als Notiz im
-  Text, die Kommentare mit dem Namen davor.
+  Szenenwechsel, dazu **Fußnoten und Bilder** mit Unterschrift und Breite.
+  Endnoten werden Fußnoten, **Kommentare** stehen danach als Notiz im Text, mit
+  dem Namen davor. Mit Bildern fragt Rauchzeichen gleich, wohin der Text soll.
 - **Überarbeitete Texte** kommen im neuen Stand: Eingefügtes ist dabei,
   Gelöschtes nicht.
 - **Ohne Formatvorlagen** geschrieben? Dann gilt als Kapitel, was so aussieht:
   „Kapitel 3“, „Prolog“, oder eine fette oder mittige Zeile auf einer neuen
   Seite. Seltene Leerzeilen zwischen zwei Absätzen werden Szenenwechsel.
-- **Es fehlen** Bilder, Textfelder und das Aussehen; Tabellen werden einfacher
+- **Es fehlen** Textfelder, Zeichnungen und das Aussehen; Tabellen werden einfacher
   Text. Was anders ist als in der Datei, sagt Rauchzeichen nach dem Öffnen.
 - **Alte `.doc` und Dateien mit Kennwort** liest es nicht. Word und
   LibreOffice speichern sie als `.docx` ohne Kennwort.
@@ -156,8 +190,8 @@ dreißig Tagen der letzte je Tag, davor der letzte je Monat.
   Datenordner, nicht beim Buch. Einen anderen Platz, zum Beispiel auf einer
   zweiten Platte, nennt in der `einstellungen.ini` die Zeile
   `sicherungen=E:/Sicherungen` unter `[datei]`.
-- **Was nicht darin ist:** die Fassungen, die Bilder und Dokumente der
-  Recherche, das Titelbild und der Papierkorb. Und solange sie auf derselben
+- **Was nicht darin ist:** die Fassungen, die Bilder im Text, die Bilder und
+  Dokumente der Recherche, das Titelbild und der Papierkorb. Und solange sie auf derselben
   Platte liegen, helfen sie nicht, wenn die Platte kaputtgeht.
 
 **Ändert ein anderes Programm die Datei** – OneDrive, ein anderer Editor, ein
@@ -537,6 +571,7 @@ Das Rauchzeichen/
   szenen/*.md         je Szene eine Datei
   fassungen/…/*.md    je Szene ein Ordner, je Fassung eine Datei
   karten/*.md         je Figur, Ort und Ding eine Datei
+  bilder/             die Bilder im Text
   recherche/*.md      je Eintrag der Recherche eine Datei
   recherche/dateien/  die Bilder und Dokumente dazu
   titelbild.jpg       das Titelbild für das EPUB (oder .png)
@@ -680,7 +715,8 @@ Tag und bei Nacht), die Farben der Kapitel und die Größe des Fensters,
 `recherche.dhtest` die Einträge der Recherche, ihre Verknüpfungen und was
 sich öffnen lässt, `vorlesen.dhtest` welche Sätze die Stimme bekommt und wo
 sie im Text stehen, `drucken.dhtest` Vorlagen, Lücken, den Briefkopf, den Satz
-von Brief und Artikel und welche Seiten gemeint sind – alle siebenundzwanzig
+von Brief und Artikel und welche Seiten gemeint sind, `bilder.dhtest` Bilder und
+Fußnoten vom Text bis in jede Ausgabe und zurück aus Word – alle achtundzwanzig
 ohne Oberfläche. `grammatik.dhtest`
 prüft, was vom Modul `grammar` auf das Blatt kommt, was LanguageTool gefragt
 wird und was von seiner Antwort gilt; es braucht kein LanguageTool, ein kleiner Ersatz (`_sprachdienst.dh`) antwortet an
@@ -689,7 +725,7 @@ seiner Stelle. `programm.dhtest` prüft das ganze Programm mit GTK:
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
 dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
-`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-Dateien, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
+`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-Dateien, `--probe-bilder` mit Bildern und Fußnoten, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
 ganzen Projekt, `--probe-bereiche` mit der Leiste links, `--probe-recherche` mit der
 Recherche (geöffnet wird dabei nichts); `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
@@ -745,7 +781,8 @@ das Ziehen und Ablegen (`GTK_DRAG_SOURCE`, `GTK_DROP_TARGET`) und
 20. ~~Word-Dateien öffnen und speichern~~
 21. ~~Das ganze Kapitel am Stück~~
 22. ~~Vorlesen~~
-23. ~~Drucken mit Seitenansicht; Vorlagen für Brief, Artikel, Manuskript~~ (dieser Stand)
+23. ~~Drucken mit Seitenansicht; Vorlagen für Brief, Artikel, Manuskript~~
+24. ~~Bilder und Fußnoten~~ (dieser Stand)
 
 ## Lizenz
 

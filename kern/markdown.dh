@@ -8,6 +8,14 @@
 CONST LF = CHR$(10)
 CONST CR = CHR$(13)
 
+' Eine Fussnote steht dort, wo ihre Zahl hinkommt: "Rauk^[Ein Drache.] flog".
+' Ein Bild hat seine Zeile fuer sich: "![Das Tal](bilder/tal.jpg){width=60%}" --
+' Unterschrift, Datei und, wenn man will, wie breit. So schreibt es auch Pandoc.
+CONST FUSSNOTE_MUSTER = "\^\[(?:[^\[\]\n]|\[[^\[\]\n]*\])*\]"
+CONST BILD_VORN = "^[ \t]*!\[(?:[^\[\]\n]|\[[^\[\]\n]*\])*\]"
+CONST BILD_HINTEN = "\((?:[^()\n]|\([^()\n]*\))+\)(?:\{[^{}\n]*\})?[ \t]*$"
+CONST NOTIZ_MUSTER = "(?s:<!--.*?(?:-->|\z))"
+
 ' Eine Zeile ohne das CR eines Windows-Zeilenendes (die Datei behaelt es)
 FUNCTION ohneCr$(zeile AS STRING) AS STRING
     IF RIGHT$(zeile, 1) = CR THEN RETURN LEFT$(zeile, LEN(zeile) - 1)
@@ -36,7 +44,7 @@ CLASS Kapitel
     END SUB
 END CLASS
 
-' Was fuer eine Zeile ist das? "h1" "h2" "h3" "zitat" "liste" "szene" oder ""
+' Was fuer eine Zeile ist das? "h1" "h2" "h3" "zitat" "liste" "szene" "bild" oder ""
 FUNCTION zeilenArt$(zeile AS STRING) AS STRING
     IF REGEX_TEST(zeile, "^#{1,6}[ \t]") OR REGEX_TEST(zeile, "^#{1,6}$") THEN
         DIM n AS INTEGER = LEN(REGEX_FIND(zeile, "^#+"))
@@ -45,7 +53,79 @@ FUNCTION zeilenArt$(zeile AS STRING) AS STRING
     IF REGEX_TEST(zeile, "^[ \t]*(\*[ \t]*){3,}$") OR REGEX_TEST(zeile, "^[ \t]*(-[ \t]*){3,}$") THEN RETURN "szene"
     IF LEFT$(zeile, 1) = ">" THEN RETURN "zitat"
     IF REGEX_TEST(zeile, "^[ \t]*([-*+]|[0-9]+[.)])[ \t]") THEN RETURN "liste"
+    IF INSTR(zeile, "![") >= 0 THEN
+        IF REGEX_TEST(zeile, BILD_VORN + BILD_HINTEN) THEN RETURN "bild"
+    END IF
     RETURN ""
+END FUNCTION
+
+' --- Bilder -------------------------------------------------------------------------
+
+' Wo in einer Bildzeile die Unterschrift steht: (ab, Laenge)
+FUNCTION bildTextPos(zeile AS STRING) AS TUPLE
+    DIM ab AS INTEGER = INSTR(zeile, "![") + 2
+    RETURN (ab, LEN(REGEX_FIND(zeile, BILD_VORN)) - ab - 1)
+END FUNCTION
+
+FUNCTION bildText$(zeile AS STRING) AS STRING
+    DIM ab, n AS INTEGER
+    (ab, n) = bildTextPos(zeile)
+    RETURN MID$(zeile, ab, n)
+END FUNCTION
+
+' Die Datei, wie sie dasteht
+FUNCTION bildWeg$(zeile AS STRING) AS STRING
+    DIM t AS STRING = MID$(zeile, LEN(REGEX_FIND(zeile, BILD_VORN)) + 1)
+    RETURN TRIM$(LEFT$(t, INSTRREV(t, ")")))
+END FUNCTION
+
+' Wie breit, in Prozent der Zeile; 0 = von selbst
+FUNCTION bildBreite(zeile AS STRING) AS INTEGER
+    DIM t AS STRING = REGEX_FIND(REGEX_FIND(zeile, "\{[^{}]*\}[ \t]*$"), "width=[0-9]+%")
+    IF t = "" THEN RETURN 0
+    RETURN CLAMP(INT(VAL(MID$(t, 6))), 0, 100)
+END FUNCTION
+
+FUNCTION bildZeile$(text AS STRING, weg AS STRING, breite AS INTEGER) AS STRING
+    ' eine Klammer ohne ihr Gegenstueck beendete die Unterschrift zu frueh
+    DIM t AS STRING = REGEX_REPLACE(text, "\s+", " ")
+    IF NOT REGEX_TEST("![" + t + "]", BILD_VORN + "$") THEN t = REPLACE$(REPLACE$(t, "[", "("), "]", ")")
+    RETURN "![" + TRIM$(t) + "](" + weg + ")" + IIF(breite > 0, "{width=" + STR$(breite) + "%}", "")
+END FUNCTION
+
+' Gleich lang, aber von jeder Bildzeile bleibt nur die Unterschrift: in einem
+' Dateinamen gibt es nichts zu pruefen, zu finden oder zu ersetzen
+FUNCTION ohneBildwege$(text AS STRING, deck AS STRING = " ") AS STRING
+    IF INSTR(text, "![") < 0 THEN RETURN text
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(text, LF)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(zeilen) - 1
+        DIM z AS STRING = ohneCr$(zeilen[i])
+        IF zeilenArt$(z) = "bild" THEN
+            DIM ab, n AS INTEGER
+            (ab, n) = bildTextPos(z)
+            zeilen[i] = REPEAT$(deck, ab) + MID$(z, ab, n) + REPEAT$(deck, LEN(z) - ab - n) + MID$(zeilen[i], LEN(z))
+        END IF
+    NEXT
+    RETURN JOIN$(zeilen, LF)
+END FUNCTION
+
+' Gleich lang, statt jeder Fussnote nur `deck`
+FUNCTION ohneFussnoten$(text AS STRING, deck AS STRING = " ") AS STRING
+    IF INSTR(text, "^[") < 0 THEN RETURN text
+    RETURN gedeckt$(text, FUSSNOTE_MUSTER, deck)
+END FUNCTION
+
+' Gleich lang, jeder Treffer des Musters zugedeckt
+FUNCTION gedeckt$(text AS STRING, muster AS STRING, deck AS STRING) AS STRING
+    DIM treffer AS ARRAY OF STRING = REGEX_FIND_ALL(text, muster)
+    IF LEN(treffer) = 0 THEN RETURN text
+    DIM stuecke AS ARRAY OF STRING = REGEX_SPLIT(text, muster)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(treffer) - 1
+        stuecke[i] = stuecke[i] + REPEAT$(deck, LEN(treffer[i]))
+    NEXT
+    RETURN JOIN$(stuecke, "")
 END FUNCTION
 
 ' Wie lang ist das Zeichen vorn ("## ", "> ", "  - ", "12. ")?
@@ -97,6 +177,31 @@ SUB innen(BYREF zeile AS STRING, start AS INTEGER, muster AS STRING, tag AS STRI
     WEND
 END SUB
 
+' Notizen, Fussnoten, fett und kursiv in einem Stueck Text, das bei `start`
+' anfaengt. Was in einer Fussnote steht, hat seine Auszeichnung fuer sich.
+SUB schriftInnen(text AS STRING, start AS INTEGER, BYREF b AS ARRAY OF Bereich)
+    DIM rest AS STRING = text
+    innen(rest, start, "<!--.*?-->", "notiz", 0, FALSE, b)
+    IF INSTR(rest, "^[") >= 0 THEN
+        DIM ab AS INTEGER = 0
+        WHILE TRUE
+            DIM p, n AS INTEGER
+            (p, n) = REGEX_FIND_POS(rest, FUSSNOTE_MUSTER, ab)
+            IF p < 0 THEN EXIT WHILE
+            ARRAY_PUSH(b, NEW Bereich("fussnote", start + p, start + p + n))
+            ARRAY_PUSH(b, NEW Bereich("zeichen", start + p, start + p + 2))
+            ARRAY_PUSH(b, NEW Bereich("zeichen", start + p + n - 1, start + p + n))
+            schriftInnen(MID$(rest, p + 2, n - 3), start + p + 2, b)
+            rest = LEFT$(rest, p) + REPEAT$(CHR$(1), n) + MID$(rest, p + n)
+            ab = p + n
+        WEND
+    END IF
+    innen(rest, start, "\*\*[^*\s](?:[^*]*[^*\s])?\*\*", "fett", 2, FALSE, b)
+    innen(rest, start, "__[^_\s](?:[^_]*[^_\s])?__", "fett", 2, TRUE, b)
+    innen(rest, start, "\*[^*\s](?:[^*]*[^*\s])?\*", "kursiv", 1, FALSE, b)
+    innen(rest, start, "_[^_\s](?:[^_]*[^_\s])?_", "kursiv", 1, TRUE, b)
+END SUB
+
 ' Alle Auszeichnungen des Textes, Zeile fuer Zeile
 FUNCTION auszeichnungen(text AS STRING) AS ARRAY OF Bereich
     DIM b AS ARRAY OF Bereich
@@ -117,13 +222,16 @@ FUNCTION auszeichnungen(text AS STRING) AS ARRAY OF Bereich
             CASE "szene"
                 ARRAY_PUSH(b, NEW Bereich("szene", start, ende))
         END SELECT
-        IF art <> "szene" AND LEN(z) > vorn THEN
-            DIM rest AS STRING = REPEAT$(CHR$(1), vorn) + MID$(z, vorn)
-            innen(rest, start, "<!--.*?-->", "notiz", 0, FALSE, b)
-            innen(rest, start, "\*\*[^*\s](?:[^*]*[^*\s])?\*\*", "fett", 2, FALSE, b)
-            innen(rest, start, "__[^_\s](?:[^_]*[^_\s])?__", "fett", 2, TRUE, b)
-            innen(rest, start, "\*[^*\s](?:[^*]*[^*\s])?\*", "kursiv", 1, FALSE, b)
-            innen(rest, start, "_[^_\s](?:[^_]*[^_\s])?_", "kursiv", 1, TRUE, b)
+        IF art = "bild" THEN
+            DIM ab, n AS INTEGER
+            (ab, n) = bildTextPos(z)
+            ARRAY_PUSH(b, NEW Bereich("bild", start, ende))
+            ARRAY_PUSH(b, NEW Bereich("zeichen", start, start + ab))
+            ARRAY_PUSH(b, NEW Bereich("zeichen", start + ab + n, ende))
+            ARRAY_PUSH(b, NEW Bereich("bildweg", start + ab + n, ende))
+            schriftInnen(MID$(z, ab, n), start + ab, b)
+        ELSEIF art <> "szene" AND LEN(z) > vorn THEN
+            schriftInnen(REPEAT$(CHR$(1), vorn) + MID$(z, vorn), start, b)
         END IF
         start = start + LEN(roh) + 1
     NEXT
@@ -133,7 +241,7 @@ END FUNCTION
 ' Der Titel einer Ueberschrift ohne Zeichen
 FUNCTION kapitelTitel$(zeile AS STRING) AS STRING
     DIM t AS STRING = TRIM$(MID$(zeile, praefixLaenge(zeile)))
-    t = REGEX_REPLACE(t, "\*+|<!--.*?-->", "")
+    t = REGEX_REPLACE(t, "\*+|<!--.*?-->|" + FUSSNOTE_MUSTER, "")
     ' ein Unterstrich mitten im Wort gehoert zum Wort
     t = REGEX_REPLACE(t, "\b_+|_+\b", "")
     t = TRIM$(REGEX_REPLACE(t, "[ \t]+#+$", ""))

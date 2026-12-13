@@ -1,0 +1,125 @@
+' Rauchzeichen -- die Probe fuer Bilder und Fussnoten (--probe-bilder): einfuegen,
+' Unterschrift und Breite aendern, wegnehmen, umziehen. Wie probe.dh ohne
+' Dialoge; was sie fragen wuerden, ruft die Probe selbst.
+
+SUB blattNennen(was AS STRING)
+    PRINT was; ": "; REPLACE$(letzterText, LF, "/"); " <"; GTK_TEXT_GET_SELECTION_START(blatt); "-"; GTK_TEXT_GET_SELECTION_END(blatt); ">"
+END SUB
+
+SUB leisteNennen(was AS STRING)
+    PRINT was; ": "; GTK_GET_PROPERTY_BOOL(bildHuelle, "reveal-child"); " ["; GTK_GET_TEXT$(bildFeld); "] "; GTK_GET_TEXT$(bildWahl); " | "; GTK_GET_TEXT$(bildName); " | "; GTK_GET_PROPERTY_BOOL(bildKlein, "sensitive")
+END SUB
+
+SUB markeNach(pos AS INTEGER)
+    GTK_TEXT_SET_CURSOR(blatt, pos)
+    bildleisteZeigen()
+END SUB
+
+SUB leisteTippen(text AS STRING)
+    GTK_SET_TEXT(bildFeld, text)
+    beiSignal("bild_text", "changed")
+END SUB
+
+SUB leisteWaehlen(i AS INTEGER)
+    GTK_SET_SELECTED(bildWahl, i)
+    beiSignal("bild_breite", "changed")
+END SUB
+
+SUB probeBild(datei AS STRING, w AS INTEGER, h AS INTEGER)
+    DIM b AS IMAGE = IMAGE_NEW(w, h, RGB(120, 60, 30))
+    IMAGE_SAVE(b, datei, FALSE)
+    IMAGE_FREE(b)
+END SUB
+
+SUB probeBilderSchritt()
+    schritt = schritt + 1
+    SELECT CASE schritt
+        CASE 1
+            probeBild(datenOrdner + "/Das Tal (1).png", 300, 200)
+            DIR_CREATE(datenOrdner + "/buch")
+            GTK_SET_TEXT(blatt, "# Salz" + LF + "Das Meer schwieg." + LF + "Und dann.")
+            textHolen()
+            PRINT "Ordner ["; blattOrdner$(); "]"
+            PRINT speichernNach(datenOrdner + "/buch/salz.md", FALSE); " "; BASENAME(blattOrdner$())
+            ' Fussnote: an der Marke, nicht in der Ueberschrift, nicht in sich selbst
+            markeNach(3)
+            beiSignal("fussnote", "clicked")
+            PRINT GTK_GET_TEXT$(statusLinks)
+            markeNach(15)
+            beiSignal("fussnote", "clicked")
+            blattNennen("Fussnote")
+            GTK_TEXT_INSERT(blatt, "Das Nordmeer.")
+            textHolen()
+            beiSignal("fussnote", "clicked")
+            blattNennen(GTK_GET_TEXT$(statusLinks))
+            leisteNennen("Keine Leiste")
+        CASE 2
+            PRINT bildEinsetzen(datenOrdner + "/Das Tal (1).png"); " "; FILE_EXISTS(blattOrdner$() + "/bilder/Das-Tal-1.png")
+            blattNennen("Bild")
+            leisteNennen("Leiste")
+        CASE 3
+            leisteTippen("Das Tal [im")
+            leisteWaehlen(2)
+            blattNennen("Halb")
+            leisteTippen("Das Tal")
+            blattNennen("Unterschrift")
+            ' eine Breite, die nicht in der Liste steht
+            DIM vorher AS STRING = letzterText
+            GTK_SET_TEXT(blatt, REPLACE$(vorher, "50%", "40%"))
+            textHolen()
+            markeNach(INSTR(letzterText, "!["))
+            leisteNennen("Fremde Breite")
+            leisteWaehlen(0)
+            blattNennen("Von selbst")
+            markeNach(0)
+            leisteNennen("Daneben")
+        CASE 4
+            ' die Ausgabe nimmt das Bild aus dem Ordner des Textes
+            ausJetzt.art = "html"
+            PRINT LEN(fehlendeBilder(ausgabeBuch())); " "; ausgabeNach$(datenOrdner + "/salz.html"); INSTR(READALL(datenOrdner + "/salz.html"), "data:image/png") > 0
+            ' unter neuem Namen woanders: das Bild kommt mit
+            DIR_CREATE(datenOrdner + "/zwei")
+            PRINT speichernNach(datenOrdner + "/zwei/salz.md", FALSE); " "; FILE_EXISTS(datenOrdner + "/zwei/bilder/Das-Tal-1.png")
+            FILE_DELETE(datenOrdner + "/zwei/bilder/Das-Tal-1.png")
+            markeNach(INSTR(letzterText, "!["))
+            leisteNennen("Datei weg")
+            PRINT ausgabeNach$(datenOrdner + "/salz.html"); ausErgebnis
+            beiSignal("bild_weg", "clicked")
+            blattNennen("Weggenommen")
+            leisteNennen("Danach")
+            beiSignal("rueckgaengig", "activate")
+            textHolen()
+            blattNennen("Zurueck")
+        CASE 5
+            ' als Projekt: die Bilder ziehen in seinen Ordner
+            PRINT ladenAus(datenOrdner + "/buch/salz.md")
+            PRINT projektNeu(datenOrdner + "/Salzbuch", TRUE); " "; BASENAME(blattOrdner$()); " "; FILE_EXISTS(buch.ordner + "/bilder/Das-Tal-1.png"); " "; LEN(fehlendeBilder(ausgabeBuch()))
+            ' ein Bild aus der Recherche kommt als Kopie, mit seiner Quelle
+            rechtsSetzen("recherche", TRUE)
+            rechercheDateien([datenOrdner + "/Das Tal (1).png"])
+            GTK_SET_TEXT(rechercheQuelle, "Grete Holm")
+            GTK_TEXT_SET_CURSOR(blatt, 0)
+            rechercheInsBlattSetzen()
+            blattNennen("Recherche")
+        CASE 6
+            ' die Zwischenablage: ein Bild ja, Text nein
+            CLIPBOARD_SET("Nur Text")
+            beiSignal("bild_ablage", "activate")
+            PRINT GTK_GET_TEXT$(statusLinks)
+            CLIPBOARD_SET("")
+            CLIPBOARD_SET_IMAGE(LOADIMAGE(datenOrdner + "/Das Tal (1).png"))
+            GTK_SET_TEXT(blatt, "Nebel.")
+            textHolen()
+            beiSignal("bild_ablage", "activate")
+            PRINT "Ablage: "; REGEX_REPLACE(REPLACE$(letzterText, LF, "/"), "vom[^)]*\.png", "vom.png")
+            ' Word mit Bildern als Buch
+            DIM t AS Buchtext = buchAusText("## Eins" + LF + "Rauk^[Ein Drache.]" + LF + "![Das Tal](bilder/Das-Tal-1.png){width=50%}" + LF + "## Zwei" + LF + "Ende.", "Salz", "", "de")
+            t.ordner = datenOrdner + "/buch"
+            FILE_WRITE_BYTES(datenOrdner + "/w.docx", buchDocx(t, FALSE, TRUE, "2026-12-13T10:00:00Z"))
+            PRINT wordAlsBuch(wordLesen(datenOrdner + "/w.docx"), datenOrdner + "/w.docx", datenOrdner + "/Wortbuch"); " "; buch.titel; " "; FILE_EXISTS(buch.ordner + "/bilder/Bild-1.png"); " "; LEN(fehlendeBilder(ausgabeBuch()))
+            blattNennen("Aus Word")
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(ruheMs + 4 * TAKT_MS, "probe")
+END SUB

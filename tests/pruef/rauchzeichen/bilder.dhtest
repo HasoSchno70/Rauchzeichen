@@ -1,0 +1,327 @@
+' Bilder und Fussnoten: wie sie im Text stehen, und was im Buch, in EPUB, HTML und
+' Word aus ihnen wird. Die Bilder malen sich die Faelle selbst.
+
+=== auszeichnung: fussnote, bild, was keins ist
+IMPORT "rz.dh"
+DIM t AS STRING = JOIN$(["Rauk^[Ein *Drache* [alt].] flog.", "![Das *Tal*](bilder/tal.jpg){width=50%}", "Im Satz ![x](y.png) nicht.", "^[offen", "![](bilder/a(1).png)"], LF)
+DIM b AS Bereich
+FOR EACH b IN auszeichnungen(t)
+    PRINT b.tag; " ["; flach$(MID$(t, b.von, b.bis - b.von)); "]"
+NEXT
+DIM z AS STRING
+FOR EACH z IN ["![Das *Tal*](bilder/tal.jpg){width=50%}", "![](bilder/a(1).png)" + CR, "![A [b] c](x y.png){ width=33% .rechts }", "![a](b.png){width=3cm}", "![a](b.png) dann", "![a]()", "![[(x)"]
+    PRINT zeilenArt$(z); "|"; bildText$(z); "|"; bildWeg$(z); "|"; bildBreite(z)
+NEXT
+PRINT bildZeile$(" Das [alte Tal" + LF + "dort] ", "bilder/a.png", 0); " "; bildZeile$("", "bilder/a.png", 40); " "; bildZeile$("Das [alte", "a.png", 0)
+--- datei rz.dh
+IMPORT "{sammlung}/_bilder.dh"
+--- erwartet
+fussnote [^[Ein *Drache* [alt].]]
+zeichen [^[]
+zeichen []]
+kursiv [*Drache*]
+zeichen [*]
+zeichen [*]
+bild [![Das *Tal*](bilder/tal.jpg){width=50%}]
+zeichen [![]
+zeichen [](bilder/tal.jpg){width=50%}]
+bildweg [](bilder/tal.jpg){width=50%}]
+kursiv [*Tal*]
+zeichen [*]
+zeichen [*]
+bild [![](bilder/a(1).png)]
+zeichen [![]
+zeichen [](bilder/a(1).png)]
+bildweg [](bilder/a(1).png)]
+bild|Das *Tal*|bilder/tal.jpg|50
+||bilder/a(1).png|0
+bild|A [b] c|x y.png|33
+bild|a|b.png|0
+|a|b.png|0
+|a||0
+||[[(x|0
+![Das [alte Tal dort]](bilder/a.png) ![](bilder/a.png){width=40%} ![Das (alte](a.png)
+
+=== was mitzaehlt: woerter, namen, regeln, stil, suche, vorschlag, luecken
+IMPORT "rz.dh"
+DIM t AS STRING = "![Das Tal](bilder/mein-tal.jpg){width=50%}" + LF + "Rauk^[Elanda  sagt: ja] flog  weit."
+PRINT woerter(t); " "; woerter("Rauk flog weit."); " "; woerter("Das Tal")
+PRINT namensvorschlag$(t); " | "; textAnfang$(t); " | "; textSchluss$(t)
+PRINT flach$(ohneNotizen$(t)) = flach$(t); " "; LEN(ohneNotizen$(t)) = LEN(t); " "; INSTR(ohneNotizen$(t), "mein"); " "; INSTR(ohneNotizen$(t), "Elanda") > 0
+PRINT LEN(fundstellen(t, "tal", FALSE, FALSE)); " "; LEN(fundstellen(t, "bilder", FALSE, FALSE))
+PRINT zeileMitArt$("![a](b.png)", "zitat"); " "; zeileMitArt$("a", "zitat")
+PRINT lueckenZeile$(t + " ^[was?] ![Unter](a.png) [Ort] ^[siehe [Quelle]]")
+--- datei rz.dh
+IMPORT "{sammlung}/_bilder.dh"
+--- erwartet
+8 3 2
+Rauk flog weit.md | Das Tal Rauk flog  weit. | Das Tal Rauk flog weit.
+FALSE TRUE -1 TRUE
+1 0
+![a](b.png) > a
+Noch auszufüllen: [Ort], [Quelle]
+
+=== im buch: gezaehlt in der folge des textes, nicht in ueberschriften
+IMPORT "rz.dh"
+DIM b AS Buchtext = buchAusText(JOIN$(["# Salz", "## Eins^[weg]", "a^[erste *schief*] b^[zweite]", "![Das Tal^[dritte]](bilder/tal.png){width=50%}", "> zitat^[vierte]", "## Zwei", "c^[] d^[ ] e^[fuenfte]", "![](../geheim.png)", "![](https://example.org/a.png)", "![](bilder/tal.png)", "![](bilder/tal.gif)"], LF), "", "", "de")
+DIM k AS Block
+DIM l AS Lauf
+FOR EACH k IN b.bloecke
+    PRINT k.art; " ["; blockText$(k); "]";
+    IF k.art = "bild" THEN PRINT " "; k.bild; " "; k.breite;
+    FOR EACH l IN k.laeufe
+        IF l.stil = "fussnote" THEN PRINT " "; l.nr; "="; laeufeText$(l.note);
+    NEXT
+    PRINT
+NEXT
+malen("bilder/tal.png", 30, 20)
+malen("geheim.png", 30, 20)
+b.ordner = "."
+PRINT JOIN$(fehlendeBilder(b), " ")
+b.ordner = "bilder"
+PRINT JOIN$(fehlendeBilder(b), " ")
+malen("ein bild/a b.png", 3, 2)
+PRINT bildDatei$("ein bild", "a%20b.png"); " "; bildErlaubt("C:\a.png"); bildErlaubt("\\x\a.png"); bildErlaubt("bilder/..a/x.PNG"); bildErlaubt("a/../b.png"); bildErlaubt("a.svg")
+--- datei rz.dh
+IMPORT "{sammlung}/_bilder.dh"
+--- erwartet
+kapitel [Eins]
+absatz [a b] 1=erste schief 2=zweite
+bild [Das Tal] bilder/tal.png 50 3=dritte
+zitat [zitat] 4=vierte
+kapitel [Zwei]
+absatz [c d e] 5=fuenfte
+bild [] ../geheim.png 0
+bild [] https://example.org/a.png 0
+bild [] bilder/tal.png 0
+bild [] bilder/tal.gif 0
+../geheim.png https://example.org/a.png bilder/tal.gif
+bilder/tal.png ../geheim.png https://example.org/a.png bilder/tal.gif
+ein bild/a b.png FALSEFALSETRUEFALSEFALSE
+
+=== satz: unten auf der seite, weiter auf der naechsten, kein bild allein
+IMPORT "rz.dh"
+malen("bilder/breit.png", 600, 300)
+malen("bilder/hoch.png", 400, 1600)
+malen("bilder/klein.png", 100, 50)
+DIM a AS Satzart = buchseite("a6", "serif", 10.0, TRUE, FALSE, NIL)
+PRINT a.zeilen; " Zeilen zu "; ein$(a.zeile); " mm"
+' die Zahl steht klein und hoch, die Note unten
+DIM b AS Buchtext = buchAusText(JOIN$(["Rauk^[Ein Drache aus dem Nordtal, der seit drei Wintern keinen Rauch mehr gesehen hat.] flog.", "![Das Tal^[Von der Höhle aus.]](bilder/breit.png)", "Danach.", "![](bilder/klein.png)", "![Weg](bilder/weg.png)", "Ende."], LF), "T", "", "de")
+b.ordner = "."
+satzZeigen(setzen(b, a, buchSchriften([])))
+' eine lange Note geht auf der naechsten Seite weiter
+DIM zeilen AS ARRAY OF STRING
+DIM i AS INTEGER
+FOR i = 1 TO 22
+    ARRAY_PUSH(zeilen, "Zeile " + STR$(i) + IIF(i = 20, "^[Lang. " + REPEAT$("Rauch zieht über das Tal und kommt nicht wieder. ", 70) + "Schluss.]", "") + ".")
+NEXT
+b = buchAusText(JOIN$(zeilen, LF), "T", "", "de")
+satzZeigen(setzen(b, a, buchSchriften([])))
+' ein Bild unten auf der Seite: wenig zu hoch = kleiner, viel = naechste Seite,
+' mit fester Breite immer ganz
+zeilen = ["Zeile" FOR i IN [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]]
+FOR EACH i IN [0, 3, 4]
+    DIM bild AS STRING
+    FOR EACH bild IN ["![U](bilder/breit.png)", "![U](bilder/breit.png){width=100%}"]
+        b = buchAusText(JOIN$(zeilen, LF) + REPEAT$(LF + "Noch", i) + LF + bild, "T", "", "de")
+        b.ordner = "."
+        PRINT 12 + i; " Zeilen davor:"
+        satzZeigen(setzen(b, a, buchSchriften([])))
+    NEXT
+NEXT
+PRINT "Hoch:"
+b = buchAusText("![U](bilder/hoch.png)" + LF + "![U](bilder/hoch.png){width=100%}", "T", "", "de")
+b.ordner = "."
+satzZeigen(setzen(b, a, buchSchriften([])))
+' Normseite: 30 Zeilen, die Noten darin
+PRINT "Norm:"
+b = buchAusText("Rauk^[Ein Drache.] flog." + LF + "![Das Tal](bilder/breit.png)", "T", "", "de")
+b.ordner = "."
+satzZeigen(setzen(b, normseite(), buchSchriften([])))
+--- datei rz.dh
+IMPORT "{sammlung}/_bilder.dh"
+--- erwartet
+23 Zeilen zu 4.9 mm
+S1 bis 18.0 Bild breit.png x0.0 z2.0 77.7x38.8 Bild klein.png x30.4 z15.0 16.9x8.5 |20.5|1 Ein Drache aus dem Nordtal, der seit drei Wintern  |21.4|keinen Rauch mehr gesehen hat.  |22.2|2 Von der Höhle aus. 
+S2 bis 0.0
+S1 bis 18.0
+S2 bis 0.0 |1.7|1 Lang. Rauch zieht über das Tal und kommt nicht  |2.5|wieder. Rauch zieht über das Tal und kommt nicht  |3.3|wieder. Rauch zieht über das Tal und kommt nicht  |4.1|wieder. Rauch zieht über das Tal und kommt nicht  |5.0|wieder. Rauch zieht über das Tal und kommt nicht  |5.8|wieder. Rauch zieht über das Tal und kommt nicht  |6.6|wieder. Rauch zieht über das Tal und kommt nicht  |7.4|wieder. Rauch zieht über das Tal und kommt nicht  |8.2|wieder. Rauch zieht über das Tal und kommt nicht  |9.1|wieder. Rauch zieht über das Tal und kommt nicht  |9.9|wieder. Rauch zieht über das Tal und kommt nicht  |10.7|wieder. Rauch zieht über das Tal und kommt nicht  |11.5|wieder. Rauch zieht über das Tal und kommt nicht  |12.3|wieder. Rauch zieht über das Tal und kommt nicht  |13.2|wieder. Rauch zieht über das Tal und kommt nicht  |14.0|wieder. Rauch zieht über das Tal und kommt nicht  |14.8|wieder. Rauch zieht über das Tal und kommt nicht  |15.6|wieder. Rauch zieht über das Tal und kommt nicht  |16.4|wieder. Rauch zieht über das Tal und kommt nicht  |17.3|wieder. Rauch zieht über das Tal und kommt nicht  |18.1|wieder. Rauch zieht über das Tal und kommt nicht  |18.9|wieder. Rauch zieht über das Tal und kommt nicht  |19.7|wieder. Rauch zieht über das Tal und kommt nicht  |20.5|wieder. Rauch zieht über das Tal und kommt nicht  |21.4|wieder. Rauch zieht über das Tal und kommt nicht  |22.2|wieder. Rauch zieht über das Tal und kommt nicht 
+S3 bis 1.0 |3.3|wieder. Rauch zieht über das Tal und kommt nicht  |4.1|wieder. Rauch zieht über das Tal und kommt nicht  |5.0|wieder. Rauch zieht über das Tal und kommt nicht  |5.8|wieder. Rauch zieht über das Tal und kommt nicht  |6.6|wieder. Rauch zieht über das Tal und kommt nicht  |7.4|wieder. Rauch zieht über das Tal und kommt nicht  |8.2|wieder. Rauch zieht über das Tal und kommt nicht  |9.1|wieder. Rauch zieht über das Tal und kommt nicht  |9.9|wieder. Rauch zieht über das Tal und kommt nicht  |10.7|wieder. Rauch zieht über das Tal und kommt nicht  |11.5|wieder. Rauch zieht über das Tal und kommt nicht  |12.3|wieder. Rauch zieht über das Tal und kommt nicht  |13.2|wieder. Rauch zieht über das Tal und kommt nicht  |14.0|wieder. Rauch zieht über das Tal und kommt nicht  |14.8|wieder. Rauch zieht über das Tal und kommt nicht  |15.6|wieder. Rauch zieht über das Tal und kommt nicht  |16.4|wieder. Rauch zieht über das Tal und kommt nicht  |17.3|wieder. Rauch zieht über das Tal und kommt nicht  |18.1|wieder. Rauch zieht über das Tal und kommt nicht  |18.9|wieder. Rauch zieht über das Tal und kommt nicht  |19.7|wieder. Rauch zieht über das Tal und kommt nicht  |20.5|wieder. Rauch zieht über das Tal und kommt nicht  |21.4|wieder. Rauch zieht über das Tal und kommt nicht  |22.2|wieder. Rauch zieht über das Tal und kommt nicht 
+S4 bis -1.0 |12.3|wieder. Rauch zieht über das Tal und kommt nicht  |13.2|wieder. Rauch zieht über das Tal und kommt nicht  |14.0|wieder. Rauch zieht über das Tal und kommt nicht  |14.8|wieder. Rauch zieht über das Tal und kommt nicht  |15.6|wieder. Rauch zieht über das Tal und kommt nicht  |16.4|wieder. Rauch zieht über das Tal und kommt nicht  |17.3|wieder. Rauch zieht über das Tal und kommt nicht  |18.1|wieder. Rauch zieht über das Tal und kommt nicht  |18.9|wieder. Rauch zieht über das Tal und kommt nicht  |19.7|wieder. Rauch zieht über das Tal und kommt nicht  |20.5|wieder. Rauch zieht über das Tal und kommt nicht  |21.4|wieder. Rauch zieht über das Tal und kommt nicht  |22.2|wieder. Rauch zieht über das Tal und kommt nicht 
+S5 bis -1.0 |16.4|wieder. Rauch zieht über das Tal und kommt nicht  |17.3|wieder. Rauch zieht über das Tal und kommt nicht  |18.1|wieder. Rauch zieht über das Tal und kommt nicht  |18.9|wieder. Rauch zieht über das Tal und kommt nicht  |19.7|wieder. Rauch zieht über das Tal und kommt nicht  |20.5|wieder. Rauch zieht über das Tal und kommt nicht  |21.4|wieder. Rauch zieht über das Tal und kommt nicht  |22.2|wieder. Schluss. 
+12 Zeilen davor:
+S1 bis 21.4 Bild breit.png x0.0 z13.0 77.7x38.8
+12 Zeilen davor:
+S1 bis 21.4 Bild breit.png x0.0 z13.0 77.7x38.8
+15 Zeilen davor:
+S1 bis 22.1 Bild breit.png x11.1 z16.0 55.5x27.7
+15 Zeilen davor:
+S1 bis 14.0
+S2 bis 8.4 Bild breit.png x0.0 z0.0 77.7x38.8
+16 Zeilen davor:
+S1 bis 15.0
+S2 bis 8.4 Bild breit.png x0.0 z0.0 77.7x38.8
+16 Zeilen davor:
+S1 bis 15.0
+S2 bis 8.4 Bild breit.png x0.0 z0.0 77.7x38.8
+Hoch:
+S1 bis 14.7 Bild hoch.png x30.2 z0.0 17.4x69.4
+S2 bis 22.1 Bild hoch.png x25.6 z0.0 26.4x105.6
+Norm:
+S1 bis 8.6 Bild breit.png x25.7 z2.0 101.6x50.8 |29.4|1 Ein Drache. 
+
+=== html und epub: noten mit weg zurueck, bilder mit dabei
+IMPORT "rz.dh"
+malen("bilder/tal.png", 30, 20)
+DIM b AS Buchtext = buchAusText(JOIN$(["# T", "## Eins", "a^[erste *schief*] b", "![Das & Tal^[zweite]](bilder/tal.png){width=50%}", "## Zwei", "c^[dritte]", "![](bilder/tal.png)", "![Fort](bilder/fort.png)"], LF), "", "", "de")
+b.ordner = "."
+DIM h AS STRING = REGEX_REPLACE(buchHtml$(b, FALSE), "base64,[A-Za-z0-9+/=]+", "base64,X")
+PRINT MID$(h, INSTR(h, "<body"))
+FILE_WRITE_BYTES("b.epub", buchEpub(b, "", "2026-12-12T10:00:00Z"))
+DIM n AS STRING
+FOR EACH n IN ZIP_LIST("b.epub")
+    IF REGEX_TEST(n, "(xhtml|opf|ncx|xml)$") THEN
+        DIM x AS XML_HANDLE = XML_PARSE(ZIP_READ$("b.epub", n))
+    END IF
+    IF INSTR(n, "bild") >= 0 THEN PRINT n; " "; BUFFER_LEN(ZIP_READ("b.epub", n)) = FILE_SIZE("bilder/tal.png")
+    IF INSTR(n, "text0") >= 0 THEN PRINT n; " "; MID$(ZIP_READ$("b.epub", n), INSTR(ZIP_READ$("b.epub", n), "<body"))
+NEXT
+PRINT LEN(REGEX_FIND_ALL(ZIP_READ$("b.epub", "buch/inhalt.opf"), "image/png"))
+--- datei rz.dh
+IMPORT "{sammlung}/_bilder.dh"
+--- erwartet
+<body>
+<h2 class="kapitel" id="a1">Eins</h2>
+<p class="erster">a<sup><a class="note" id="z1" href="#n1" role="doc-noteref">1</a></sup> b</p>
+<figure style="width: 50%"><img src="data:image/png;base64,X" alt="Das &amp; Tal"/><figcaption>Das &amp; Tal<sup><a class="note" id="z2" href="#n2" role="doc-noteref">2</a></sup></figcaption></figure>
+<h2 class="kapitel" id="a2">Zwei</h2>
+<p class="erster">c<sup><a class="note" id="z3" href="#n3" role="doc-noteref">3</a></sup></p>
+<figure><img src="data:image/png;base64,X" alt=""/></figure>
+<p class="bildfehlt">[Bild fehlt: bilder/fort.png] Fort</p>
+<section class="noten" role="doc-endnotes">
+<div id="n1"><p><a href="#z1" title="Zurück zum Text">1</a> erste <em>schief</em></p></div>
+<div id="n2"><p><a href="#z2" title="Zurück zum Text">2</a> zweite</p></div>
+<div id="n3"><p><a href="#z3" title="Zurück zum Text">3</a> dritte</p></div>
+</section>
+</body>
+</html>
+
+buch/bild001.png TRUE
+buch/text001.xhtml <body>
+<h1 class="kapitel">Eins</h1>
+<p class="erster">a<sup><a class="note" id="z1" href="#n1" epub:type="noteref">1</a></sup> b</p>
+<figure style="width: 50%"><img src="bild001.png" alt="Das &amp; Tal"/><figcaption>Das &amp; Tal<sup><a class="note" id="z2" href="#n2" epub:type="noteref">2</a></sup></figcaption></figure>
+<section class="noten" epub:type="footnotes">
+<aside id="n1" epub:type="footnote"><p><a href="#z1" title="Zurück zum Text">1</a> erste <em>schief</em></p></aside>
+<aside id="n2" epub:type="footnote"><p><a href="#z2" title="Zurück zum Text">2</a> zweite</p></aside>
+</section>
+</body>
+</html>
+
+buch/text002.xhtml <body>
+<h1 class="kapitel">Zwei</h1>
+<p class="erster">c<sup><a class="note" id="z3" href="#n3" epub:type="noteref">3</a></sup></p>
+<figure><img src="bild001.png" alt=""/></figure>
+<p class="bildfehlt">[Bild fehlt: bilder/fort.png] Fort</p>
+<section class="noten" epub:type="footnotes">
+<aside id="n3" epub:type="footnote"><p><a href="#z3" title="Zurück zum Text">3</a> dritte</p></aside>
+</section>
+</body>
+</html>
+
+1
+
+=== word: hin und zurueck mit bildern, fussnoten und breiten
+IMPORT "rz.dh"
+malen("bilder/tal.png", 1500, 1000)
+malen("bilder/klein.png", 60, 40)
+DIM t AS STRING = JOIN$(["## Eins", "", "Rauk^[Ein *Drache* aus <dem> **Tal**.] flog^[Weit.].", "", "![Das Tal^[Von oben.]](bilder/tal.png){width=50%}", "", "![](bilder/tal.png)", "", "![Klein & fein](bilder/klein.png)", "", "Ende.", ""], LF)
+DIM b AS Buchtext = buchAusText(t, "Salz", "", "de", TRUE)
+b.ordner = "."
+DIM i AS INTEGER
+FOR i = 0 TO 1
+    FILE_WRITE_BYTES("x.docx", buchDocx(b, i = 1, TRUE, "2026-12-13T10:00:00Z"))
+    DIM f AS Wordfund = wordLesen("x.docx")
+    DIM wohin AS STRING = "neu" + STR$(i)
+    DIR_CREATE(wohin)
+    wordBilderHolen(f, "x.docx", wohin)
+    PRINT f.text;
+    PRINT "("; wordBericht$(f); ") "; dateien$(wohin + "/bilder")
+NEXT
+PRINT JOIN$([x FOR x IN ZIP_LIST("x.docx") WHERE INSTR(x, "media") >= 0 OR INSTR(x, "foot") >= 0], " ")
+DIM x AS STRING
+FOR EACH x IN ZIP_LIST("x.docx")
+    IF REGEX_TEST(x, "(xml|rels)$") THEN
+        DIM baum AS XML_HANDLE = XML_PARSE(ZIP_READ$("x.docx", x))
+    END IF
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/_bilder.dh"
+--- erwartet
+## Eins
+
+Rauk^[Ein *Drache* aus <dem> **Tal**.] flog^[Weit.].
+
+![Das Tal^[Von oben.]](bilder/Bild-1.png){width=50%}
+
+![](bilder/Bild-1.png)
+
+![Klein & fein](bilder/Bild-2.png)
+
+Ende.
+() Bild-1.png Bild-2.png
+## Eins
+
+Rauk^[Ein *Drache* aus <dem> **Tal**.] flog^[Weit.].
+
+![Das Tal^[Von oben.]](bilder/Bild-1.png){width=50%}
+
+![](bilder/Bild-1.png)
+
+![Klein & fein](bilder/Bild-2.png)
+
+Ende.
+() Bild-1.png Bild-2.png
+word/footnotes.xml word/media/bild1.png word/media/bild2.png
+
+=== aufnehmen: name, groesse, art, umzug
+IMPORT "rz.dh"
+malen("Das Tal (2).PNG", 300, 200)
+malen("riesig.png", 4800, 300)
+malen("w.bmp", 30, 20)
+DIR_CREATE("buch")
+PRINT bildAufnehmen$("buch", "Das Tal (2).PNG")
+PRINT bildAufnehmen$("buch", "Das Tal (2).PNG")
+malen("Das Tal (2).PNG", 301, 200)
+PRINT bildAufnehmen$("buch", "Das Tal (2).PNG")
+PRINT bildAufnehmen$("buch", "buch/bilder/Das-Tal-2.png")
+DIM r AS STRING = bildAufnehmen$("buch", "riesig.png")
+DIM w, h AS INTEGER
+(w, h) = bildMass("buch/" + r)
+PRINT r; " "; w; "x"; h
+PRINT bildAufnehmen$("buch", "w.bmp")
+TRY
+    WRITEALL("kaputt.png", "kein Bild")
+    PRINT bildAufnehmen$("buch", "kaputt.png")
+CATCH e
+    PRINT "kaputt: "; FILE_EXISTS("buch/bilder/kaputt.png")
+END TRY
+' der Text zieht um
+DIR_CREATE("neu")
+DIR_CREATE("neu/bilder")
+WRITEALL("neu/bilder/w.png", "bleibt")
+bilderMitnehmen(JOIN$(["![a](bilder/w.png)", "![b](bilder/riesig.png)", "im Satz ![c](bilder/Das-Tal-2.png)", "![d](../w.bmp)", "![e](bilder/fehlt.png)"], LF), "buch", "neu")
+PRINT dateien$("neu/bilder"); " "; READALL("neu/bilder/w.png")
+bilderMitnehmen("![b](bilder/riesig.png)", "", "neu")
+--- datei rz.dh
+IMPORT "{sammlung}/_bilder.dh"
+--- erwartet
+bilder/Das-Tal-2.png
+bilder/Das-Tal-2.png
+bilder/Das-Tal-2-2.png
+bilder/Das-Tal-2.png
+bilder/riesig.png 2400x150
+bilder/w.png
+kaputt: FALSE
+riesig.png w.png bleibt

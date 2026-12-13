@@ -123,6 +123,9 @@ END FUNCTION
 ' Die erste ab `ab`: (Anfang, Laenge); (-1, 0) = keine mehr
 FUNCTION lueckeHinter(text AS STRING, ab AS INTEGER) AS TUPLE
     DIM a, n AS INTEGER
+    ' eine Fussnote und die Unterschrift eines Bilds sind keine; was in ihnen
+    ' noch fehlt, schon
+    text = REPLACE$(REPLACE$(text, "^[", "^("), "![", "!(")
     (a, n) = REGEX_FIND_POS(text, LUECKE_MUSTER, CLAMP(ab, 0, LEN(text)))
     WHILE a >= 0
         ' "[Wort](Adresse)" ist ein Link

@@ -240,17 +240,18 @@ FUNCTION sicherungAuspacken(z AS Sicherung, ordner AS STRING) AS INTEGER
     RETURN zahl
 END FUNCTION
 
-' Was nicht in der Sicherung ist, vom Buch von heute dazu: Dateien der Recherche
-' und das Titelbild
+' Was nicht in der Sicherung ist, vom Buch von heute dazu: die Bilder im Text,
+' Dateien der Recherche und das Titelbild
 SUB buchErgaenzen(von AS STRING, nach AS STRING)
     DIM namen AS ARRAY OF STRING = [n FOR n IN ["titelbild.jpg", "titelbild.jpeg", "titelbild.png"] WHERE FILE_EXISTS(von + "/" + n)]
-    DIM o AS STRING = ANHANG_ORDNER
+    DIM o AS STRING
     DIM n AS STRING
-    IF DIR_EXISTS(von + "/" + o) THEN
+    FOR EACH o IN [BILD_ORDNER, ANHANG_ORDNER]
+        IF NOT DIR_EXISTS(von + "/" + o) THEN CONTINUE
         FOR EACH n IN DIR_LIST(von + "/" + o)
             IF FILE_EXISTS(von + "/" + o + "/" + n) THEN ARRAY_PUSH(namen, o + "/" + n)
         NEXT
-    END IF
+    NEXT
     FOR EACH n IN namen
         IF NOT FILE_EXISTS(nach + "/" + n) THEN
             IF NOT DIR_EXISTS(PATH_DIR(nach + "/" + n)) THEN DIR_CREATE(PATH_DIR(nach + "/" + n))

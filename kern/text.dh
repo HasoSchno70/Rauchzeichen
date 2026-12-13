@@ -9,8 +9,10 @@ CONST WORT_MUSTER = "[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*"
 ' Woerter je Minute beim stillen Lesen
 CONST LESETEMPO = 200
 
+' Die Datei eines Bildes zaehlt nicht mit, seine Unterschrift schon.
 FUNCTION woerter(t AS STRING) AS INTEGER
     IF TRIM$(t) = "" THEN RETURN 0
+    IF INSTR(t, "![") >= 0 THEN t = REGEX_REPLACE(t, "(?m)^([ \t]*!\[.*\])\(.*\)(?:\{[^{}\n]*\})?[ \t\r]*$", "\1")
     RETURN LEN(REGEX_FIND_ALL(t, WORT_MUSTER))
 END FUNCTION
 
@@ -56,7 +58,7 @@ FUNCTION namensvorschlag$(t AS STRING) AS STRING
     DIM zeilen AS ARRAY OF STRING = SPLIT$(REPLACE$(t, CHR$(13), ""), CHR$(10))
     DIM z AS STRING
     FOR EACH z IN zeilen
-        z = REGEX_REPLACE(z, "<!--.*?-->", "")      ' eine Notiz ist kein Name
+        z = REGEX_REPLACE(z, "<!--.*?-->|\^\[[^\[\]]*\]|^\s*!\[.*\]\(.*\).*$", "")      ' Notiz, Fussnote, Bild: kein Name
         ' Markdown-Zeichen vorn weg, Verbotenes in Dateinamen ersetzen
         DIM name AS STRING = TRIM$(REGEX_REPLACE(z, "^[#>*\-\s]+", ""))
         name = TRIM$(REGEX_REPLACE(name, "[\\/:*?" + CHR$(34) + "<>|]+", " "))

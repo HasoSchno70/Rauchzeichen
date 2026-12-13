@@ -170,6 +170,7 @@ SUB druckSummeZeigen()
         t = seitenWort$(n)
         IF LEN(druckGewaehlt) < n THEN t = t + ", gedruckt: " + tausender$(LEN(druckGewaehlt))
         IF druckSatzJetzt.fehlend <> "" THEN t = t + LF + "Diese Zeichen hat die Schrift nicht: " + LEFT$(druckSatzJetzt.fehlend, 20)
+        IF LEN(fehlendeBilder(druckTextJetzt)) > 0 THEN t = t + LF + bilderFehlen$(fehlendeBilder(druckTextJetzt))
         IF lueckenZeile$(druckQuelle) <> "" THEN t = t + LF + lueckenZeile$(druckQuelle)
         IF LEN(druckDrucker) = 0 THEN t = t + LF + "Kein Drucker gefunden. Als PDF geht es trotzdem."
         IF druckErgebnis <> "" THEN t = druckErgebnis
@@ -241,6 +242,7 @@ SUB druckNeu()
             druckQuelle = ""
             druckTextJetzt = buchAusProjekt(buch, ausgabeAutor$(), buch.sprache, IIF(druckWas = "alles", -1, druckStelle(druckWas)), FALSE, FALSE, luft)
         END IF
+        druckTextJetzt.ordner = blattOrdner$()
         IF buchLeer(druckTextJetzt) THEN
             druckProblem = "Außer Überschriften und Notizen steht nichts darin."
         ELSE

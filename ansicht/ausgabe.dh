@@ -256,6 +256,7 @@ FUNCTION ausgabeBuch() AS Buchtext
     IF projektOffen THEN RETURN buchAusProjekt(buch, ausgabeAutor$(), buch.sprache, IIF(ausAb = NIL, -1, stelleVon(ausAb)), ausNur, mitNotizen)
     DIM b AS Buchtext = buchAusText(letzterText, textTitel$(), ausgabeAutor$(), ausgabeSprache$(), mitNotizen)
     IF ausTitel <> "" THEN b.titel = ausTitel
+    b.ordner = blattOrdner$()
     RETURN b
 END FUNCTION
 
@@ -265,6 +266,11 @@ FUNCTION ausgabeMuster(sprache AS STRING) AS Trennmuster
     IF datei = "" THEN RETURN NIL
     MAPPUT(ausMuster, sprache, musterLaden(datei))
     RETURN MAPGET(ausMuster, sprache)
+END FUNCTION
+
+FUNCTION bilderFehlen$(wege AS ARRAY OF STRING) AS STRING
+    IF LEN(wege) = 1 THEN RETURN "Dieses Bild fehlt: " + wege[0]
+    RETURN STR$(LEN(wege)) + " Bilder fehlen: " + wege[0] + ", " + wege[1] + IIF(LEN(wege) > 2, " …", "")
 END FUNCTION
 
 ' Schreibt das Buch nach `ziel`; "" = gelungen, sonst warum nicht
@@ -277,6 +283,7 @@ FUNCTION ausgabeNach$(ziel AS STRING) AS STRING
         DIM e AS Ergebnis = buchAusgeben(b, ausJetzt, umschlag, ausgabeMuster(b.sprache), ausSchriften, ziel)
         ausErgebnis = IIF(e.seiten = 0, "", tausender$(e.seiten) + IIF(e.seiten = 1, " Seite", " Seiten"))
         IF e.fehlend <> "" THEN ausErgebnis = ausErgebnis + " · Diese Zeichen hat keine Schrift, im Buch steht ein Kästchen: " + LEFT$(e.fehlend, 20)
+        IF LEN(e.bilder) > 0 THEN ausErgebnis = ausErgebnis + IIF(ausErgebnis = "", "", " · ") + bilderFehlen$(e.bilder)
     CATCH f
         RETURN f
     END TRY

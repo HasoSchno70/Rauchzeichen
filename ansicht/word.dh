@@ -1,8 +1,9 @@
 ' Rauchzeichen -- Word-Dateien oeffnen (kern/wordlesen.dh liest sie)
 '
 ' Das Original bleibt, wie es ist: sein Inhalt kommt als neuer Text ohne Namen
-' auf das Blatt, oder er wird ein Projekt in einem eigenen Ordner. Zurueck nach
-' Word geht es ueber "Als Buch ausgeben" (ansicht/ausgabe.dh).
+' auf das Blatt, oder er wird ein Projekt in einem eigenen Ordner. Hat er
+' Bilder, braucht auch der einzelne Text gleich einen Ort: sie liegen neben ihm.
+' Zurueck nach Word geht es ueber "Als Buch ausgeben" (ansicht/ausgabe.dh).
 
 FUNCTION istWord(p AS STRING) AS BOOLEAN
     RETURN REGEX_TEST(p, "(?i)\.(docx|docm|dotx|doc)$")
@@ -18,15 +19,15 @@ FUNCTION wordOeffnen(p AS STRING) AS BOOLEAN
     END TRY
     DIM stamm AS STRING = REGEX_REPLACE(BASENAME(p), "\.[^.]*$", "")
     IF f.kapitel < 2 THEN
-        wordAlsText(f, stamm)
+        IF NOT wordAlsText(f, p, stamm) THEN RETURN FALSE
     ELSE
         SELECT CASE GTK_MESSAGE$(fenster, "„" + BASENAME(p) + "“ hat " + STR$(f.kapitel) + " Kapitel. Ein Buch daraus machen?" + LF + LF + "„Ja“ legt ein Projekt mit Kapiteln und Szenen an, „Nein“ öffnet alles als einen Text.", "question")
             CASE "yes"
                 DIM ordner AS STRING = GTK_FILE_SAVE$(fenster, "Name und Ort des Projektordners", stamm)
                 IF ordner = "" THEN RETURN FALSE
-                IF NOT wordAlsBuch(f, ordner) THEN RETURN FALSE
+                IF NOT wordAlsBuch(f, p, ordner) THEN RETURN FALSE
             CASE "no"
-                wordAlsText(f, stamm)
+                IF NOT wordAlsText(f, p, stamm) THEN RETURN FALSE
             CASE ELSE
                 RETURN FALSE             ' Dialog geschlossen: nichts tun
         END SELECT
@@ -37,7 +38,21 @@ FUNCTION wordOeffnen(p AS STRING) AS BOOLEAN
 END FUNCTION
 
 ' Auf das Blatt, noch ungespeichert; `stamm` ist der Vorschlag fuer den Namen
-SUB wordAlsText(f AS Wordfund, stamm AS STRING)
+FUNCTION wordAlsText(f AS Wordfund, datei AS STRING, stamm AS STRING) AS BOOLEAN
+    DIM ziel AS STRING = ""
+    IF LEN(f.abbildungen) > 0 THEN
+        ziel = GTK_FILE_SAVE$(fenster, "Wohin mit dem Text und seinen Bildern?", stamm + ".md", FILTER_TEXT)
+        IF ziel = "" THEN RETURN FALSE
+        ziel = mitEndung$(ziel)
+        TRY
+            wordBilderHolen(f, datei, PATH_DIR(ziel))
+            sicherSchreiben(ziel, wordText$(f))
+        CATCH e
+            GTK_MESSAGE$(fenster, "„" + BASENAME(ziel) + "“ ließ sich nicht speichern:" + LF + e, "error")
+            RETURN FALSE
+        END TRY
+        RETURN ladenAus(ziel)
+    END IF
     siSichern()                          ' was bisher offen war
     projektSchliessen()
     startSetzen(FALSE)
@@ -50,13 +65,27 @@ SUB wordAlsText(f AS Wordfund, stamm AS STRING)
     titelAktualisieren()
     melden("Aus Word übernommen " + uhrzeit$())
     siSichern()
-END SUB
+    RETURN TRUE
+END FUNCTION
 
-FUNCTION wordAlsBuch(f AS Wordfund, ordner AS STRING) AS BOOLEAN
+FUNCTION wordAlsBuch(f AS Wordfund, datei AS STRING, ordner AS STRING) AS BOOLEAN
     DIM p AS Projekt
     siSichern()
     TRY
-        p = projektAusManuskript(ordner, f.text)
+        IF LEN(f.abbildungen) > 0 THEN
+            ' die Bilder zuerst, dann nennen die Szenen sie schon richtig; der
+            ' Ordner selbst muss dafuer aber noch leer sein
+            DIM marke AS STRING = TEMPFILE$("rauchzeichen")
+            DIM lager AS STRING = marke + "-buch"
+            DIR_CREATE(lager)
+            wordBilderHolen(f, datei, lager)
+            p = projektAusManuskript(ordner, f.text)
+            bilderMitnehmen(f.text, lager, ordner)
+            DIR_DELETE(lager, TRUE)
+            FILE_DELETE(marke)
+        ELSE
+            p = projektAusManuskript(ordner, f.text)
+        END IF
         IF f.titel <> "" THEN p.titel = titelSauber$(f.titel, p.titel)
         p.autor = titelSauber$(f.autor, "")
         projektSpeichern(p)

@@ -271,6 +271,7 @@ FUNCTION projektNeu(ordner AS STRING, ausText AS BOOLEAN) AS BOOLEAN
     TRY
         IF ausText THEN
             p = projektAusManuskript(ordner, blattAlsText$())
+            IF pfad <> "" THEN bilderMitnehmen(blattAlsText$(), blattOrdner$(), ordner)
         ELSE
             p = projektAnlegen(ordner, BASENAME(ordner))
         END IF
@@ -479,6 +480,7 @@ FUNCTION manuskriptNach(ziel AS STRING) AS BOOLEAN
     ' auch das, was eben erst getippt ist (ohne automatisches Sichern: gefragt)
     IF NOT dokumentVerlassen() THEN RETURN FALSE
     TRY
+        bilderMitnehmen(manuskript$(buch), buch.ordner, PATH_DIR(ziel))
         sicherSchreiben(ziel, manuskript$(buch))
     CATCH e
         GTK_MESSAGE$(fenster, "„" + BASENAME(ziel) + "“ ließ sich nicht speichern:" + CHR$(10) + e, "error")

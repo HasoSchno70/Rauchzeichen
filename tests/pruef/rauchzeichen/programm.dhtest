@@ -608,7 +608,7 @@ Entfernt: >chronik 1742 | Nasse Decken geben den dicksten Rauch | Nasse decken �
   Adresse FALSE, Bild FALSE, Ins Blatt FALSE, Oeffnen TRUE TRUE […/Nebel/recherche/dateien/chronik_1742.pdf]
 Bild: >berg | chronik 1742 | Nasse Decken geben den dicksten Rauch | Nasse decken – example.org
   BILD [berg] [] [] []
-  Adresse FALSE, Bild TRUE, Ins Blatt FALSE, Oeffnen TRUE TRUE […/Nebel/recherche/dateien/berg.bmp]
+  Adresse FALSE, Bild TRUE, Ins Blatt TRUE, Oeffnen TRUE TRUE […/Nebel/recherche/dateien/berg.bmp]
   hoch 156 bei 340, Vorschau TRUE
 Text und Bild: ZITAT
 Nur Bild: BILD Bild vom  TRUE 1
@@ -2297,4 +2297,44 @@ Andere: TRUE TRUE Blatt FALSE | Szene: Vier | Artikel – fortlaufend | Seite 1 
 Und zurück: FALSE TRUE FALSE
 Ohne Drucker: FALSE FALSE Blatt TRUE | Kapitel: Berg | Artikel – fortlaufend | Seite 1 von 1
   1 Seite / Kein Drucker gefunden. Als PDF geht es trotzdem. | Drucken FALSE | zeigt 1 von 1
+Ende.
+
+=== bilder und fussnoten: einfuegen, aendern, umziehen, aus der recherche und aus word
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-bilder
+--- erwartet
+Ordner []
+TRUE buch
+Eine Überschrift hat keine Fußnote: sie käme auch ins Inhaltsverzeichnis
+Fussnote: # Salz/Das Meer^[] schwieg./Und dann. <17-17>
+Du bist schon in einer Fußnote: # Salz/Das Meer^[Das Nordmeer.] schwieg./Und dann. <30-30>
+Keine Leiste: FALSE [] Breite von selbst |  | TRUE
+TRUE TRUE
+Bild: # Salz/Das Meer^[Das Nordmeer.] schwieg./![](bilder/Das-Tal-1.png)/Und dann. <43-43>
+Leiste: TRUE [] Breite von selbst | Das-Tal-1.png · 300 × 200 Punkte | TRUE
+Halb: # Salz/Das Meer^[Das Nordmeer.] schwieg./![Das Tal (im](bilder/Das-Tal-1.png){width=50%}/Und dann. <43-43>
+Unterschrift: # Salz/Das Meer^[Das Nordmeer.] schwieg./![Das Tal](bilder/Das-Tal-1.png){width=50%}/Und dann. <43-43>
+Fremde Breite: TRUE [Das Tal] 40 % der Zeile | Das-Tal-1.png · 300 × 200 Punkte | TRUE
+Von selbst: # Salz/Das Meer^[Das Nordmeer.] schwieg./![Das Tal](bilder/Das-Tal-1.png)/Und dann. <43-43>
+Daneben: FALSE [Das Tal] Breite von selbst | Das-Tal-1.png · 300 × 200 Punkte | TRUE
+0 TRUE
+TRUE TRUE
+Datei weg: TRUE [Das Tal] Breite von selbst | Die Datei fehlt: bilder/Das-Tal-1.png | FALSE
+Dieses Bild fehlt: bilder/Das-Tal-1.png
+Weggenommen: # Salz/Das Meer^[Das Nordmeer.] schwieg./Und dann. <41-41>
+Danach: FALSE [Das Tal] Breite von selbst | Die Datei fehlt: bilder/Das-Tal-1.png | FALSE
+Zurueck: # Salz/Das Meer^[Das Nordmeer.] schwieg./![Das Tal](bilder/Das-Tal-1.png)/Und dann. <74-74>
+TRUE
+TRUE Salzbuch TRUE 0
+Recherche: Das Meer^[Das Nordmeer.] schwieg./![Das Tal (1)](bilder/Das-Tal-1.png)/<!-- Quelle: Grete Holm -->/![Das Tal](bilder/Das-Tal-1.png)/Und dann./ <47-47>
+In der Zwischenablage ist kein Bild
+Ablage: Nebel./![](bilder/Bild-vom.png)/
+TRUE Salz TRUE 0
+Aus Word: Rauk^[Ein Drache.]//![Das Tal](bilder/Bild-1.png){width=50%}/ <0-0>
 Ende.

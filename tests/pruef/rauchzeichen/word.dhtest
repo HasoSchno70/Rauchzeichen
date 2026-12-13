@@ -343,7 +343,7 @@ Weiter:
 
 ## Kapitel 2
 
-Blass<!-- Lektorin: Zu -- > blass? / Wirklich. --> und alt<!-- Fußnote: Siehe Band zwei. -->.
+Blass<!-- Lektorin: Zu -- > blass? / Wirklich. --> und alt^[Siehe Band zwei.].
 
 Nach dem Bild.
 
@@ -357,7 +357,7 @@ a | b c
 Im Rahmen.
 
 Im Feld.
-(Ein Kommentar steht als Notiz im Text. / Eine Fußnote steht als Notiz im Text. / Eine Tabelle ist jetzt einfacher Text. / Ein Bild oder Textfeld fehlt.)
+(Ein Kommentar steht als Notiz im Text. / Eine Tabelle ist jetzt einfacher Text. / Ein Bild oder Textfeld fehlt.)
 [] [] 0
 1
 
@@ -460,3 +460,55 @@ kapitel [:Eins]; notiz [notiz:n]; absatz [:a]; wechsel; notiz [notiz:n]; absatz 
 x/# Titel/# Tal/## Auf: -1 TRUE
 Blass. Ja.md Szene 4
 Warum KEY_HIT gut und so ist ja
+
+=== fremd: bilder mit unterschrift, endnoten, fussnoten an ueberschriften
+IMPORT "rz.dh"
+FUNCTION bild$(id AS STRING, cm AS FLOAT = 8.0) AS STRING
+    RETURN "<w:r><w:drawing><wp:inline><wp:extent cx='" + STR$(INT(cm * 360000)) + "' cy='1'/><a:blip r:embed='" + id + "'/></wp:inline></w:drawing></w:r>"
+END FUNCTION
+DIM b AS IMAGE = IMAGE_NEW(1200, 800, RGB(120, 60, 30))
+IMAGE_SAVE(b, "tal.png", FALSE)
+DIM raum AS STRING = " xmlns:w='" + WORD_XMLNS + "' xmlns:wp='wp' xmlns:a='a' xmlns:r='r' xmlns:v='v'"
+DIM note AS STRING = "<w:r><w:footnoteReference w:id='2'/></w:r>"
+DIM k AS STRING = p$("berschrift1", r$("Eins") + note)
+' eine Unterschrift mit der Vorlage dafuer, "Abbildung 1:" faellt nicht weg
+k = k + p$("", r$("Davor") + "<w:r><w:endnoteReference w:id='3'/></w:r>" + r$("."))
+k = k + p$("", bild$("r1")) + p$("Beschriftung", r$("Das Tal") + note)
+k = k + p$("", r$("Im ") + bild$("r1", 15.9) + r$("Absatz."))
+k = k + p$("", bild$("r2")) + p$("", bild$("weg")) + p$("", bild$("r3")) + p$("", "<w:r><w:pict><v:imagedata r:id='r1'/></w:pict></w:r>") + p$("", "Ende.")
+DIM a AS Archiv = NEW Archiv()
+a.Text("_rels/.rels", w$("<Relationships><Relationship Id='b' Type='x/officeDocument' Target='word/document.xml'/></Relationships>"))
+a.Text("word/document.xml", w$("<w:document" + raum + "><w:body>" + k + "<w:sectPr><w:pgSz w:w='11906'/><w:pgMar w:left='1440' w:right='1440'/></w:sectPr></w:body></w:document>"))
+a.Text("word/styles.xml", w$("<w:styles" + raum + ">" + stil$("berschrift1", "heading 1") + stil$("Beschriftung", "caption") + "</w:styles>"))
+a.Text("word/footnotes.xml", w$("<w:footnotes" + raum + "><w:footnote w:id='2'>" + p$("", r$("Siehe ") + r$("Band", "<w:i/>")) + p$("", "zwei.") + "</w:footnote></w:footnotes>"))
+a.Text("word/endnotes.xml", w$("<w:endnotes" + raum + "><w:endnote w:id='3'>" + p$("", "Am Schluss.") + "</w:endnote></w:endnotes>"))
+a.Text("word/_rels/document.xml.rels", w$("<Relationships><Relationship Id='r1' Type='x/image' Target='media/a.png'/><Relationship Id='r2' Type='x/image' Target='media/b.emf'/><Relationship Id='r3' Type='x/image' Target='/word/media/c.png'/></Relationships>"))
+a.Datei("word/media/a.png", FILE_READ_BYTES("tal.png"), FALSE)
+a.Datei("word/media/b.emf", FILE_READ_BYTES("tal.png"), FALSE)
+a.Text("word/media/c.png", "kein Bild")
+FILE_WRITE_BYTES("b.docx", zipBauen(a))
+DIM f AS Wordfund = wordLesen("b.docx")
+PRINT LEN(f.abbildungen); " "; f.spalte
+wordBilderHolen(f, "b.docx", ".")
+PRINT f.text;
+PRINT "("; REPLACE$(wordBericht$(f), LF, " / "); ") "; LEN(DIR_LIST("bilder"))
+--- datei rz.dh
+IMPORT "{sammlung}/_word.dh"
+--- erwartet
+4 159.2086111111111
+## Eins
+
+<!-- Fußnote: Siehe *Band* / zwei. -->
+
+Davor^[Am Schluss.].
+
+![Das Tal^[Siehe *Band* / zwei.]](bilder/Bild-1.png){width=50%}
+
+Im Absatz.
+
+![](bilder/Bild-1.png)
+
+![](bilder/Bild-1.png)
+
+Ende.
+(Eine Endnote ist jetzt eine Fußnote. / Eine Fußnote an einer Überschrift steht als Notiz darunter. / 3 Bilder oder Textfelder fehlen.) 1

@@ -30,6 +30,7 @@
 
 CONST PROJEKT_DATEI = "projekt.rauch"
 CONST SZENEN_ORDNER = "szenen"
+CONST BILD_ORDNER = "bilder"               ' die im Text stehen (kern/bilder.dh), auch neben einem einzelnen
 CONST PAPIERKORB = "papierkorb"
 CONST FASSUNGS_ORDNER = "fassungen"     ' darin je Szene ein Ordner (kern/fassungen.dh)
 

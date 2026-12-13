@@ -1,0 +1,142 @@
+' Rauchzeichen -- Bilder fuer den Text: aufnehmen, messen, zum Drucken bereitlegen
+'
+' Im Text steht nur der Name der Datei (markdown.dh); sie liegt im Ordner
+' "bilder" neben dem Text oder im Projekt. Aufgenommen wird eine Kopie, das
+' Original bleibt, wo es ist. Was groesser ist, als je gedruckt wird, kommt
+' kleiner hinein, ein Foto vom Handy aufrecht und ohne seinen Aufnahmeort:
+' aus einem Buch soll niemand lesen koennen, wo jemand wohnt.
+' Ohne Oberflaeche; braucht text, projekt (dateiStamm$), buch.
+
+IMPORT "imgfx"
+
+CONST BILD_PUNKTE_MAX = 2400        ' 20 cm in 300 dpi
+CONST BILD_DPI = 150.0              ' so gross steht ein Bild ohne Angabe da
+CONST BILD_DRUCK_DPI = 300.0
+CONST BILD_WORD_HOCH = 150.0        ' hoeher wird ein Bild in Word nicht, in mm
+CONST BILD_LAGER = 24               ' so viele liegen zum Setzen bereit
+' was sich aufnehmen laesst; im Text stehen danach nur JPG und PNG
+CONST BILD_FILTER = "*.jpg;*.jpeg;*.png;*.webp;*.bmp;*.gif;*.tif;*.tiff;*.svg;*.heic"
+
+DIM bildMasse AS MAP OF ARRAY OF INTEGER   ' Datei samt Alter -> Breite, Hoehe
+DIM bildLager AS MAP OF IMAGE              ' dasselbe und die Breite -> verkleinert
+
+FUNCTION bildKennung$(datei AS STRING) AS STRING
+    RETURN datei + "|" + STR$(FILE_SIZE(datei)) + "|" + STR$(FILE_TIME(datei))
+END FUNCTION
+
+' Breite und Hoehe in Punkten
+FUNCTION bildMass(datei AS STRING) AS TUPLE
+    DIM k AS STRING = bildKennung$(datei)
+    IF NOT MAPHAS(bildMasse, k) THEN
+        DIM b AS IMAGE = LOADIMAGE(datei)
+        MAPPUT(bildMasse, k, [IMAGE_WIDTH(b), IMAGE_HEIGHT(b)])
+        IMAGE_FREE(b)
+    END IF
+    DIM m AS ARRAY OF INTEGER = MAPGET(bildMasse, k)
+    RETURN (m[0], m[1])
+END FUNCTION
+
+' Wie breit ein Bild in Word wird, in mm; `prozent` 0 = von selbst
+FUNCTION bildWordBreite(w AS INTEGER, h AS INTEGER, prozent AS INTEGER, spalte AS FLOAT) AS FLOAT
+    DIM breit AS FLOAT = IIF(prozent > 0, spalte * prozent / 100.0, MIN(spalte, w * 25.4 / BILD_DPI))
+    IF breit * h / w > BILD_WORD_HOCH THEN breit = BILD_WORD_HOCH * w / h
+    RETURN breit
+END FUNCTION
+
+SUB bildLagerLeeren()
+    DIM k AS STRING
+    FOR EACH k IN MAPKEYS(bildLager)
+        IMAGE_FREE(MAPGET(bildLager, k))
+    NEXT
+    DIM leer AS MAP OF IMAGE
+    bildLager = leer
+END SUB
+
+' Das Bild in der Feinheit, die es auf `breite` mm braucht. Es gehoert dem Lager.
+FUNCTION bildZumDruck(datei AS STRING, breite AS FLOAT) AS IMAGE
+    DIM w, h AS INTEGER
+    (w, h) = bildMass(datei)
+    DIM ziel AS INTEGER = MIN(w, MAX(1, INT(CEIL(breite / 25.4 * BILD_DRUCK_DPI))))
+    DIM k AS STRING = bildKennung$(datei) + "|" + STR$(ziel)
+    IF MAPHAS(bildLager, k) THEN RETURN MAPGET(bildLager, k)
+    IF LEN(MAPKEYS(bildLager)) >= BILD_LAGER THEN bildLagerLeeren()
+    DIM b AS IMAGE = LOADIMAGE(datei)
+    IF ziel < w THEN
+        DIM klein AS IMAGE = IMAGE_SCALE(b, ziel, MAX(1, h * ziel \ w))
+        IMAGE_FREE(b)
+        b = klein
+    END IF
+    MAPPUT(bildLager, k, b)
+    RETURN b
+END FUNCTION
+
+' "Das Tal (2).JPG" -> "Das-Tal-2": ohne Leerzeichen und Klammern, damit auch
+' andere Programme den Namen im Text verstehen
+FUNCTION bildStamm$(name AS STRING) AS STRING
+    DIM punkt AS INTEGER = INSTRREV(name, ".")
+    DIM s AS STRING = dateiStamm$(IIF(punkt > 0, LEFT$(name, MAX(0, punkt)), name))
+    s = REGEX_REPLACE(REGEX_REPLACE(s, "[^\p{L}\p{N}_-]+", "-"), "^-+|-+$", "")
+    RETURN IIF(s = "", "Bild", s)
+END FUNCTION
+
+FUNCTION gleicheDatei(a AS STRING, b AS STRING) AS BOOLEAN
+    RETURN FILE_SIZE(a) = FILE_SIZE(b) AND SHA256_FILE$(a) = SHA256_FILE$(b)
+END FUNCTION
+
+' Eine Bilddatei neben den Text legen; liefert, wie sie im Text heisst:
+' "bilder/Das-Tal.jpg". Liegt sie schon dort, bleibt sie, wie sie ist.
+FUNCTION bildAufnehmen$(ordner AS STRING, quelle AS STRING) AS STRING
+    DIM ziel AS STRING = ordner + "/" + BILD_ORDNER
+    DIM da AS STRING = BILD_ORDNER + "/" + BASENAME(quelle)
+    IF LOWER$(REPLACE$(PATH_DIR(quelle), "\", "/")) = LOWER$(REPLACE$(ziel, "\", "/")) AND bildErlaubt(da) THEN RETURN da
+    DIM e AS STRING = LOWER$(MID$(quelle, INSTRREV(quelle, ".") + 1))
+    DIM b AS IMAGE = LOADIMAGE(quelle)
+    DIM w AS INTEGER = IMAGE_WIDTH(b)
+    DIM h AS INTEGER = IMAGE_HEIGHT(b)
+    DIM faktor AS FLOAT = MIN(1.0, BILD_PUNKTE_MAX / (1.0 * MAX(w, h)))
+    ' was schon passt, wird nicht noch einmal gepackt
+    DIM wie AS STRING = IMAGE_EXIF$(quelle, "orientation")
+    DIM soLassen AS BOOLEAN = (e = "jpg" OR e = "jpeg" OR e = "png") AND faktor = 1.0 AND (wie = "" OR wie = "1") AND IMAGE_EXIF$(quelle, "latitude") = ""
+    DIM endung AS STRING = IIF(e = "jpg" OR e = "jpeg" OR e = "heic" OR e = "tif" OR e = "tiff", "jpg", "png")
+    IF NOT DIR_EXISTS(ziel) THEN DIR_CREATE(ziel)
+    DIM stamm AS STRING = bildStamm$(BASENAME(quelle))
+    DIM name AS STRING = stamm + "." + endung
+    DIM n AS INTEGER = 2
+    WHILE FILE_EXISTS(ziel + "/" + name)
+        ' dasselbe Bild liegt schon da: kein zweites Mal
+        IF soLassen AND gleicheDatei(quelle, ziel + "/" + name) THEN
+            IMAGE_FREE(b)
+            RETURN BILD_ORDNER + "/" + name
+        END IF
+        name = stamm + "-" + STR$(n) + "." + endung
+        n = n + 1
+    WEND
+    IF soLassen THEN
+        FILE_COPY(quelle, ziel + "/" + name)
+    ELSEIF faktor < 1.0 THEN
+        DIM k AS IMAGE = IMAGE_SCALE(b, MAX(1, INT(w * faktor + 0.5)), MAX(1, INT(h * faktor + 0.5)))
+        IMAGE_SAVE(k, ziel + "/" + name, endung = "png")
+        IMAGE_FREE(k)
+    ELSE
+        IMAGE_SAVE(b, ziel + "/" + name, endung = "png")
+    END IF
+    IMAGE_FREE(b)
+    RETURN BILD_ORDNER + "/" + name
+END FUNCTION
+
+' Der Text zieht um: was er an Bildern nennt, kommt mit. Was dort schon liegt,
+' bleibt, wie es ist.
+SUB bilderMitnehmen(text AS STRING, von AS STRING, nach AS STRING)
+    IF INSTR(text, "![") < 0 OR von = "" OR nach = "" THEN RETURN
+    IF LOWER$(REPLACE$(von, "\", "/")) = LOWER$(REPLACE$(nach, "\", "/")) THEN RETURN
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(text, LF)
+        z = ohneCr$(z)
+        IF zeilenArt$(z) <> "bild" THEN CONTINUE
+        DIM datei AS STRING = bildDatei$(von, bildWeg$(z))
+        DIM ziel AS STRING = nach + "/" + bildWeg$(z)
+        IF datei = "" OR FILE_EXISTS(ziel) THEN CONTINUE
+        IF NOT DIR_EXISTS(PATH_DIR(ziel)) THEN DIR_CREATE(PATH_DIR(ziel))
+        FILE_COPY(datei, ziel)
+    NEXT
+END SUB

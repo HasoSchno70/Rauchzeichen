@@ -42,7 +42,7 @@ END FUNCTION
 FUNCTION textAnfang$(text AS STRING) AS STRING
     DIM aus AS STRING = ""
     DIM roh AS STRING
-    FOR EACH roh IN SPLIT$(REGEX_REPLACE(LEFT$(text, 4000), "(?s)<!--.*?(-->|$)", ""), LF)
+    FOR EACH roh IN SPLIT$(REGEX_REPLACE(ohneBildwege$(LEFT$(text, 4000)), NOTIZ_MUSTER + "|" + FUSSNOTE_MUSTER, ""), LF)
         DIM zeile AS STRING = ohneCr$(roh)
         DIM art AS STRING = zeilenArt$(zeile)
         IF art <> "szene" AND LEFT$(art, 1) <> "h" THEN

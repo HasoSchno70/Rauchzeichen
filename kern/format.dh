@@ -39,7 +39,7 @@ END FUNCTION
 
 ' Eine Zeile in ein anderes Absatzformat: das alte Zeichen weg, das neue davor
 FUNCTION zeileMitArt$(zeile AS STRING, art AS STRING) AS STRING
-    IF zeilenArt$(zeile) = "szene" THEN RETURN zeile
+    IF zeilenArt$(zeile) = "szene" OR zeilenArt$(zeile) = "bild" THEN RETURN zeile
     DIM kern AS STRING = MID$(zeile, praefixLaenge(zeile))
     IF praefixLaenge(zeile) = 0 THEN kern = LTRIM$(zeile)
     RETURN artPraefix$(art) + kern

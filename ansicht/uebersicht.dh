@@ -63,6 +63,7 @@ SUB uebersichtAnsicht()
     GTK_SET_CHECKED(pStrang, ueberAn AND ueberAls = "strang")
     ueberSpalten()
     leisteAnpassen()
+    bildleisteZeigen()
     ' was am Text arbeitet, ruht samt seinem Kuerzel
     DIM w AS GTKWIDGET
     FOR EACH w IN nurAmBlatt
@@ -86,11 +87,12 @@ END FUNCTION
 SUB leisteAnpassen()
     IF GTK_GET_WIDTH(kopf) <= 1 THEN RETURN
     DIM frei AS INTEGER = mitteFrei()
-    GTK_SET_PROPERTY(leisteLesen, "visible", frei >= 610)
+    GTK_SET_PROPERTY(leisteLesen, "visible", frei >= 690)
     GTK_SET_PROPERTY(leseWahl, "visible", frei >= 560)
     GTK_SET_PROPERTY(leseStand, "visible", frei >= 400)
-    GTK_SET_PROPERTY(leisteGroesse, "visible", frei >= 560)
-    GTK_SET_PROPERTY(leisteAbsatz, "visible", frei >= 430)
+    GTK_SET_PROPERTY(leisteGroesse, "visible", frei >= 640)
+    GTK_SET_PROPERTY(leisteAbsatz, "visible", frei >= 490)
+    GTK_SET_PROPERTY(bildKlein, "visible", frei >= 540)
     GTK_SET_PROPERTY(fsSumme, "visible", frei >= 640)
     GTK_SET_PROPERTY(fsBandWahl, "visible", frei >= 560)
     GTK_SET_PROPERTY(ueberTitel, "visible", frei >= IIF(ueberAls = "strang", 720, 560))

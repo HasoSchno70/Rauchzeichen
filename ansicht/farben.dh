@@ -48,6 +48,13 @@ FUNCTION farbPaar$(name AS STRING) AS STRING
             RETURN "#fbeebb #3a3519"
         CASE "notiztext"
             RETURN "#6f5c1c #e0cd8a"
+        ' Fussnoten und Bilder auf dem Blatt
+        CASE "fussnote"
+            RETURN "#e2eff4 #1c3742"
+        CASE "fussnotentext"
+            RETURN "#245f76 #9cd0e6"
+        CASE "bildgrund"
+            RETURN "#f0e8da #25333b"
         CASE "fund"
             RETURN "#ffd75e #6e5410"
         ' der Satz, der gerade vorgelesen wird

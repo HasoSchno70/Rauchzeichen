@@ -367,8 +367,14 @@ END FUNCTION
 ' (Notizen kommen nicht ins Buch)
 FUNCTION rechercheFuersBlatt$(r AS Recherche) AS STRING
     DIM aus AS STRING = ohneRand$(mitVorsatz$(ohneRand$(r.text), "> "))
+    DIM woher AS STRING = rechercheQuelle$(r)
+    IF woher <> "" THEN aus = aus + LF + LF + "<!-- " + REPLACE$(woher, "-->", "-- >") + " -->"
+    RETURN aus
+END FUNCTION
+
+' "Quelle: Kosmos 12/1931, https://..."; "" = es steht keine da
+FUNCTION rechercheQuelle$(r AS Recherche) AS STRING
     DIM woher AS STRING = r.quelle
     IF r.adresse <> "" THEN woher = woher + IIF(woher = "", "", ", ") + r.adresse
-    IF woher <> "" THEN aus = aus + LF + LF + "<!-- Quelle: " + REPLACE$(woher, "-->", "-- >") + " -->"
-    RETURN aus
+    RETURN IIF(woher = "", "", "Quelle: " + woher)
 END FUNCTION

@@ -159,18 +159,10 @@ FUNCTION kartenNamen(k AS Karte) AS ARRAY OF STRING
     RETURN namen
 END FUNCTION
 
-' Gleich lang, aber ohne Notizen und ohne "_" (fuer \b ein Wortzeichen:
-' _Elanda_ faende sonst niemand)
+' Gleich lang, aber ohne Notizen, ohne die Dateien der Bilder und ohne "_"
+' (fuer \b ein Wortzeichen: _Elanda_ faende sonst niemand)
 FUNCTION ohneNotizen$(text AS STRING) AS STRING
-    CONST MUSTER = "(?s)<!--.*?(?:-->|$)"
-    DIM notizen AS ARRAY OF STRING = REGEX_FIND_ALL(text, MUSTER)
-    IF LEN(notizen) = 0 THEN RETURN REPLACE$(text, "_", " ")
-    DIM stuecke AS ARRAY OF STRING = REGEX_SPLIT(text, MUSTER)
-    DIM i AS INTEGER
-    FOR i = 0 TO LEN(notizen) - 1
-        stuecke[i] = stuecke[i] + SPACE$(LEN(notizen[i]))
-    NEXT
-    RETURN REPLACE$(JOIN$(stuecke, ""), "_", " ")
+    RETURN REPLACE$(ohneBildwege$(gedeckt$(text, NOTIZ_MUSTER, " ")), "_", " ")
 END FUNCTION
 
 FUNCTION nennungen(text AS STRING, karten AS ARRAY OF Karte) AS ARRAY OF Nennung

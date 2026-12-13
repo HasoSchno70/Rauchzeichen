@@ -1,0 +1,79 @@
+' Gemeinsames der Faelle in bilder.dhtest
+IMPORT "regex"
+IMPORT "../../../kern/text.dh"
+IMPORT "../../../kern/datei.dh"
+IMPORT "../../../kern/markdown.dh"
+IMPORT "../../../kern/format.dh"
+IMPORT "../../../kern/projekt.dh"
+IMPORT "../../../kern/karten.dh"
+IMPORT "../../../kern/recherche.dh"
+IMPORT "../../../kern/zeitangabe.dh"
+IMPORT "../../../kern/fassungen.dh"
+IMPORT "../../../kern/regeln.dh"
+IMPORT "../../../kern/grammatik.dh"
+IMPORT "../../../kern/rechtschreibung.dh"
+IMPORT "../../../kern/stilpruefung.dh"
+IMPORT "../../../kern/suche.dh"
+IMPORT "../../../kern/uebersicht.dh"
+IMPORT "../../../kern/pinnwand.dh"
+IMPORT "../../../kern/zuletzt.dh"
+IMPORT "../../../kern/buch.dh"
+IMPORT "../../../kern/zip.dh"
+IMPORT "../../../kern/ausgabe.dh"
+IMPORT "../../../kern/trennung.dh"
+IMPORT "../../../kern/satz.dh"
+IMPORT "../../../kern/vorlagen.dh"
+IMPORT "../../../kern/word.dh"
+IMPORT "../../../kern/wordlesen.dh"
+IMPORT "../../../kern/ausgeben.dh"
+
+' Ein Bild auf die Platte, einfarbig
+SUB malen(datei AS STRING, w AS INTEGER, h AS INTEGER)
+    IF NOT DIR_EXISTS(PATH_DIR(datei)) AND PATH_DIR(datei) <> "" THEN DIR_CREATE(PATH_DIR(datei))
+    DIM b AS IMAGE = IMAGE_NEW(w, h, RGB(120, 60, 30))
+    IMAGE_SAVE(b, datei, FALSE)
+    IMAGE_FREE(b)
+END SUB
+
+FUNCTION flach$(t AS STRING) AS STRING
+    RETURN REPLACE$(t, LF, "/")
+END FUNCTION
+
+FUNCTION ein$(x AS FLOAT) AS STRING
+    RETURN STR$(INT(x * 10.0 + 0.5) / 10.0)
+END FUNCTION
+
+' Jede Seite: wie hoch ihr Text reicht, ihre Bilder und die Zeilen ihrer
+' Fussnoten (die kleine Schrift), in Zeilen des Rasters
+SUB satzZeigen(s AS Satz)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(s.seiten) - 1
+        DIM u AS Stueck
+        DIM bis AS FLOAT = -1.0
+        DIM noten AS STRING = ""
+        DIM jetzt AS FLOAT = -1.0
+        FOR EACH u IN s.seiten[i].stuecke
+            IF u.groesse < s.art.noteGroesse + 0.01 AND LEN(s.seiten[i].striche) > 0 THEN
+                IF s.art.oben + u.zeile * s.art.zeile > s.seiten[i].striche[0].y1 THEN
+                    IF ABS(u.zeile - jetzt) > 0.5 THEN noten = noten + " |" + ein$(u.zeile) + "|"
+                    jetzt = u.zeile
+                    noten = noten + u.text
+                    CONTINUE
+                END IF
+            END IF
+            bis = MAX(bis, u.zeile)
+        NEXT
+        PRINT "S"; i + 1; " bis "; ein$(bis);
+        DIM b AS Bildstelle
+        FOR EACH b IN s.seiten[i].bilder
+            PRINT " Bild "; BASENAME(b.datei); " x"; ein$(b.x - s.art.links); " z"; ein$((b.y - s.art.oben) / s.art.zeile); " "; ein$(b.breite); "x"; ein$(b.hoehe);
+        NEXT
+        PRINT noten
+    NEXT
+END SUB
+
+FUNCTION dateien$(ordner AS STRING) AS STRING
+    DIM d AS ARRAY OF STRING = DIR_LIST(ordner)
+    SORT(d)
+    RETURN JOIN$(d, " ")
+END FUNCTION

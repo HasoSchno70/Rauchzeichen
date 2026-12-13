@@ -73,6 +73,7 @@ FUNCTION briefText(b AS Brief) AS Buchtext
         zeile = ohneCr$(zeile)
         blockAnfuegen(aus, zeilenBlock(zeile, FALSE, TRUE))
     NEXT
+    fussnotenZaehlen(aus)
     RETURN aus
 END FUNCTION
 
@@ -104,6 +105,7 @@ FUNCTION druckSatz(b AS Buchtext, brief AS Brief, w AS Druckwahl, schriften AS A
     IF w.art = "brief" AND brief <> NIL THEN briefKopf(s, brief)
     fliessSetzen(s, b, w.art = "brief")
     IF w.art = "brief" AND brief <> NIL THEN anlagenSetzen(s, brief.anlagen)
+    notenAuslegen(s)
     ' die erste Seite zeigt ihre Zahl nicht
     s.seiten[0].ohneZahl = TRUE
     alleZeichnen(s, b)
@@ -126,14 +128,14 @@ SUB fliessSetzen(s AS Satz, b AS Buchtext, jede AS BOOLEAN)
                 IF k.art = "kapitel" THEN gross = 1.35
                 luft = MAX(luft, IIF(k.art = "zwischen", 1, 2))
                 ' nie allein unten auf der Seite
-                IF s.voll > 0 AND s.voll + luft + 4 > s.art.zeilen THEN neueSeite(s)
+                IF s.voll > 0 AND s.voll + luft + 4 > unten(s) THEN neueSeite(s)
                 IF s.voll > 0 THEN s.voll = s.voll + luft
                 titelSetzen(s, blockText$(k), "fett", g * gross, "links")
                 IF gross > 1.5 AND NOT jede THEN s.voll = s.voll + 1
                 luft = 0
                 vorher = "kopf"
             CASE "wechsel"
-                IF s.voll + 5 > s.art.zeilen THEN
+                IF s.voll + 5 > unten(s) THEN
                     neueSeite(s)
                 ELSE
                     s.voll = s.voll + 1
@@ -143,9 +145,9 @@ SUB fliessSetzen(s AS Satz, b AS Buchtext, jede AS BOOLEAN)
                 luft = 0
                 vorher = "kopf"
             CASE ELSE
-                IF NOT jede AND luft = 0 AND vorher <> "kopf" AND vorher <> k.art THEN luft = 1
+                IF luft = 0 AND vorher <> "kopf" AND (NOT jede OR k.art = "bild" OR vorher = "bild") AND (vorher <> k.art OR k.art = "bild") THEN luft = 1
                 DIM frisch AS BOOLEAN = jede OR luft > 0 OR vorher = "kopf"
-                IF s.voll > 0 THEN s.voll = MIN(s.voll + luft, s.art.zeilen)
+                IF s.voll > 0 THEN s.voll = MIN(s.voll + luft, unten(s))
                 luft = 0
                 blockSetzen(s, k, frisch)
                 vorher = k.art
@@ -224,7 +226,7 @@ END SUB
 
 SUB anlagenSetzen(s AS Satz, anlagen AS ARRAY OF STRING)
     IF LEN(anlagen) = 0 THEN RETURN
-    IF s.voll + 2 + LEN(anlagen) > s.art.zeilen THEN
+    IF s.voll + 2 + LEN(anlagen) > unten(s) THEN
         neueSeite(s)
     ELSE
         s.voll = s.voll + 1

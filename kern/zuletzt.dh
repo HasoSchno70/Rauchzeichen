@@ -107,7 +107,7 @@ END FUNCTION
 ' Wo man aufgehoert hat: die letzten Worte des Textes, ohne Notizen und Zeichen
 FUNCTION textSchluss$(text AS STRING) AS STRING
     DIM aus AS STRING = ""
-    DIM zeilen AS ARRAY OF STRING = SPLIT$(ohneNotizen$(text), LF)
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(ohneNotizen$(ohneFussnoten$(text)), LF)
     DIM i AS INTEGER
     FOR i = LEN(zeilen) - 1 TO 0 STEP -1
         DIM zeile AS STRING = ohneCr$(zeilen[i])

@@ -2,7 +2,9 @@
 '
 ' Beide setzen dieselben Bloecke (kern/buch.dh) als XHTML. Die HTML-Datei ist
 ' eine einzige, das Aussehen steht darin; das EPUB hat je Teil und Kapitel
-' eine Seite und ein Verzeichnis zum Antippen.
+' eine Seite und ein Verzeichnis zum Antippen. Bilder stecken in beiden selbst;
+' Fussnoten stehen am Ende der Datei, im EPUB am Ende des Kapitels -- ein
+' Lesegeraet zeigt sie auch gleich beim Antippen der Zahl.
 ' Ohne Oberflaeche; braucht buch und zip.
 
 IMPORT "xml"
@@ -23,6 +25,10 @@ FUNCTION buchWort$(sprache AS STRING, wort AS STRING) AS STRING
             RETURN "Page"
         CASE "Wörter"
             RETURN "words"
+        CASE "Zurück zum Text"
+            RETURN "Back to the text"
+        CASE "Bild fehlt"
+            RETURN "Picture missing"
     END SELECT
     RETURN wort
 END FUNCTION
@@ -32,11 +38,14 @@ FUNCTION xmlText$(t AS STRING) AS STRING
     RETURN XML_ESCAPE$(REGEX_REPLACE(t, "[\x00-\x08\x0b\x0c\x0e-\x1f]", ""))
 END FUNCTION
 
-FUNCTION laeufeHtml$(b AS Block) AS STRING
+FUNCTION laeufeHtml$(laeufe AS ARRAY OF Lauf, epub AS BOOLEAN) AS STRING
     DIM aus AS STRING = ""
     DIM l AS Lauf
-    FOR EACH l IN b.laeufe
+    FOR EACH l IN laeufe
         SELECT CASE l.stil
+            CASE "fussnote"
+                DIM n AS STRING = STR$(l.nr)
+                aus = aus + "<sup><a class=" + q$("note") + " id=" + q$("z" + n) + " href=" + q$("#n" + n) + IIF(epub, " epub:type=" + q$("noteref"), " role=" + q$("doc-noteref")) + ">" + n + "</a></sup>"
             CASE "fett"
                 aus = aus + "<strong>" + xmlText$(l.text) + "</strong>"
             CASE "kursiv"
@@ -50,9 +59,32 @@ FUNCTION laeufeHtml$(b AS Block) AS STRING
     RETURN aus
 END FUNCTION
 
+' Die Fussnoten der Bloecke [von, bis), mit dem Weg zurueck zu ihrer Zahl
+FUNCTION notenHtml$(b AS Buchtext, von AS INTEGER, bis AS INTEGER, epub AS BOOLEAN) AS STRING
+    DIM noten AS ARRAY OF Lauf = fussnoten(b, von, bis)
+    IF LEN(noten) = 0 THEN RETURN ""
+    DIM aus AS STRING = "<section class=" + q$("noten") + IIF(epub, " epub:type=" + q$("footnotes"), " role=" + q$("doc-endnotes")) + ">" + LF
+    DIM l AS Lauf
+    FOR EACH l IN noten
+        DIM n AS STRING = STR$(l.nr)
+        DIM huelle AS STRING = IIF(epub, "aside", "div")
+        aus = aus + "<" + huelle + " id=" + q$("n" + n) + IIF(epub, " epub:type=" + q$("footnote"), "") + "><p><a href=" + q$("#z" + n) + " title=" + q$(buchWort$(b.sprache, "Zurück zum Text")) + ">" + n + "</a> " + laeufeHtml$(l.note, epub) + "</p></" + huelle + ">" + LF
+    NEXT
+    RETURN aus + "</section>" + LF
+END FUNCTION
+
+FUNCTION bildHtml$(b AS Buchtext, k AS Block, epub AS BOOLEAN) AS STRING
+    DIM unter AS STRING = laeufeHtml$(k.laeufe, epub)
+    IF k.ort = "" THEN RETURN "<p class=" + q$("bildfehlt") + ">[" + buchWort$(b.sprache, "Bild fehlt") + ": " + xmlText$(k.bild) + "] " + unter + "</p>"
+    DIM s AS STRING = "<figure" + IIF(k.breite > 0, " style=" + q$("width: " + STR$(k.breite) + "%"), "") + "><img src=" + q$(k.ort) + " alt=" + q$(xmlText$(blockText$(k))) + "/>"
+    IF unter <> "" THEN s = s + "<figcaption>" + unter + "</figcaption>"
+    RETURN s + "</figure>"
+END FUNCTION
+
 ' Die Bloecke [von, bis) als XHTML. `stufe` ist die Ebene der Kapitel (h1..h3),
 ' Teile stehen eine darueber, Zwischentitel eine darunter. `anker` = die
-' Ueberschriften bekommen Namen (teil1, kapitel1 ...), zaehlend ab dem Anfang.
+' Ueberschriften bekommen Namen (a1, a2 ...), zaehlend ab dem Anfang. Das EPUB
+' hat sie nicht: dort ist jedes Kapitel eine Datei.
 FUNCTION bloeckeHtml$(b AS Buchtext, von AS INTEGER, bis AS INTEGER, stufe AS INTEGER, anker AS BOOLEAN) AS STRING
     DIM zeilen AS ARRAY OF STRING
     DIM offen AS STRING = ""            ' "blockquote", "ul" oder "ol"
@@ -76,7 +108,7 @@ FUNCTION bloeckeHtml$(b AS Buchtext, von AS INTEGER, bis AS INTEGER, stufe AS IN
             END IF
             offen = huelle
         END IF
-        DIM innen AS STRING = laeufeHtml$(k)
+        DIM innen AS STRING = laeufeHtml$(k.laeufe, NOT anker)
         SELECT CASE k.art
             CASE "teil", "kapitel"
                 DIM h AS STRING = "h" + STR$(IIF(k.art = "teil", stufe - 1, stufe))
@@ -87,6 +119,9 @@ FUNCTION bloeckeHtml$(b AS Buchtext, von AS INTEGER, bis AS INTEGER, stufe AS IN
                 frisch = TRUE
             CASE "wechsel"
                 ARRAY_PUSH(zeilen, "<p class=" + q$("wechsel") + ">* * *</p>")
+                frisch = TRUE
+            CASE "bild"
+                ARRAY_PUSH(zeilen, bildHtml$(b, k, NOT anker))
                 frisch = TRUE
             CASE "punkt", "nummer"
                 ARRAY_PUSH(zeilen, "<li>" + innen + "</li>")
@@ -100,7 +135,7 @@ FUNCTION bloeckeHtml$(b AS Buchtext, von AS INTEGER, bis AS INTEGER, stufe AS IN
         END SELECT
     NEXT
     IF offen <> "" THEN ARRAY_PUSH(zeilen, "</" + offen + ">")
-    RETURN JOIN$(zeilen, LF) + LF
+    RETURN JOIN$(zeilen, LF) + LF + notenHtml$(b, von, bis, NOT anker)
 END FUNCTION
 
 ' --- HTML ------------------------------------------------------------------------
@@ -129,6 +164,16 @@ FUNCTION htmlStil$() AS STRING
     ARRAY_PUSH(c, ".wechsel { text-align: center; text-indent: 0; color: var(--leise); margin: 1.5rem 0; }")
     ARRAY_PUSH(c, "blockquote { font-style: italic; margin: 1.2rem 2em; }")
     ARRAY_PUSH(c, "ul, ol { margin: 1.2rem 0; }")
+    ARRAY_PUSH(c, "figure { margin: 2rem auto; text-align: center; }")
+    ARRAY_PUSH(c, "figure img { max-width: 100%; height: auto; }")
+    ARRAY_PUSH(c, "figure[style] img { width: 100%; }")
+    ARRAY_PUSH(c, "figcaption, .bildfehlt { color: var(--leise); font-size: .9rem; text-align: center; text-indent: 0; }")
+    ARRAY_PUSH(c, ".bildfehlt { margin: 2rem 0; }")
+    ARRAY_PUSH(c, "sup { line-height: 0; }")
+    ARRAY_PUSH(c, ".note, .noten a { color: var(--akzent); text-decoration: none; }")
+    ARRAY_PUSH(c, ".noten { border-top: 1px solid var(--linie); margin-top: 4rem; padding-top: 1rem; font-size: .9rem; }")
+    ARRAY_PUSH(c, ".noten p { text-indent: 0; margin: 0 0 .4rem; }")
+    ARRAY_PUSH(c, ".noten div:target, .note:target { background: var(--linie); }")
     ARRAY_PUSH(c, "@media print { html { background: none; color: #000; } .kapitel, .teil { break-before: page; } }")
     RETURN JOIN$(c, LF) + LF
 END FUNCTION
@@ -172,7 +217,16 @@ FUNCTION ueberschriftenAnzahl(b AS Buchtext) AS INTEGER
     RETURN n
 END FUNCTION
 
+' Alle Bilder kommen in die eine Datei
 FUNCTION buchHtml$(b AS Buchtext, mitTitel AS BOOLEAN) AS STRING
+    DIM k AS Block
+    FOR EACH k IN b.bloecke
+        IF k.art = "bild" THEN
+            DIM datei AS STRING = bildDatei$(b.ordner, k.bild)
+            k.ort = ""
+            IF datei <> "" THEN k.ort = "data:" + bildArt$(datei) + ";base64," + BUFFER_TO_BASE64$(FILE_READ_BYTES(datei))
+        END IF
+    NEXT
     DIM s AS STRING = "<!DOCTYPE html>" + LF + "<html lang=" + q$(b.sprache) + ">" + LF + "<head>" + LF
     s = s + "<meta charset=" + q$("utf-8") + ">" + LF
     s = s + "<meta name=" + q$("viewport") + " content=" + q$("width=device-width, initial-scale=1") + ">" + LF
@@ -209,6 +263,14 @@ FUNCTION epubStil$() AS STRING
     ARRAY_PUSH(c, "p.erster, blockquote p { text-indent: 0; }")
     ARRAY_PUSH(c, "p.wechsel { text-align: center; text-indent: 0; margin: 1.2em 0; }")
     ARRAY_PUSH(c, "blockquote { font-style: italic; margin: 1em 2em; }")
+    ARRAY_PUSH(c, "figure { margin: 1.5em auto; text-align: center; page-break-inside: avoid; }")
+    ARRAY_PUSH(c, "figure img { max-width: 100%; }")
+    ARRAY_PUSH(c, "figure[style] img { width: 100%; }")
+    ARRAY_PUSH(c, "figcaption, p.bildfehlt { font-size: .9em; text-align: center; text-indent: 0; }")
+    ARRAY_PUSH(c, "sup { font-size: .7em; line-height: 0; }")
+    ARRAY_PUSH(c, "a.note, .noten a { text-decoration: none; }")
+    ARRAY_PUSH(c, ".noten { border-top: 1px solid; margin-top: 2em; padding-top: .5em; font-size: .85em; }")
+    ARRAY_PUSH(c, ".noten p { text-indent: 0; }")
     ARRAY_PUSH(c, ".titelei { text-align: center; margin-top: 30%; }")
     ARRAY_PUSH(c, ".titelei p { text-align: center; text-indent: 0; }")
     ARRAY_PUSH(c, ".umschlag { text-align: center; margin: 0; padding: 0; }")
@@ -263,6 +325,28 @@ FUNCTION buchEpub(b AS Buchtext, umschlag AS STRING, zeit AS STRING) AS BUFFER
     a.Text("buch/titel.xhtml", seiteXhtml$(sp, b.titel, titelei + "</div>" + LF, " epub:type=" + q$("titlepage")))
     dateien = dateien + eintragOpf$("titel", "titel.xhtml", "application/xhtml+xml", "")
     folge = folge + "<itemref idref=" + q$("titel") + "/>" + LF + "<itemref idref=" + q$("verzeichnis") + "/>" + LF
+
+    ' jedes Bild einmal, auch wenn es zweimal vorkommt
+    DIM bilder AS ARRAY OF STRING
+    DIM k AS Block
+    FOR EACH k IN b.bloecke
+        IF k.art <> "bild" THEN CONTINUE
+        DIM datei AS STRING = bildDatei$(b.ordner, k.bild)
+        k.ort = ""
+        IF datei = "" THEN CONTINUE
+        DIM platz AS INTEGER = ARRAY_INDEXOF(bilder, datei)
+        DIM neu AS BOOLEAN = platz < 0
+        IF neu THEN
+            ARRAY_PUSH(bilder, datei)
+            platz = LEN(bilder) - 1
+        END IF
+        DIM id AS STRING = "bild" + RIGHT$("00" + STR$(platz + 1), MAX(3, LEN(STR$(platz + 1))))
+        k.ort = id + IIF(bildArt$(datei) = "image/png", ".png", ".jpg")
+        IF neu THEN
+            a.Datei("buch/" + k.ort, FILE_READ_BYTES(datei), FALSE)
+            dateien = dateien + eintragOpf$(id, k.ort, bildArt$(datei), "")
+        END IF
+    NEXT
 
     ' je Ueberschrift eine Seite; was davor steht, bekommt eine eigene
     DIM ziele AS ARRAY OF STRING

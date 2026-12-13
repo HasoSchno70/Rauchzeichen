@@ -104,7 +104,7 @@ SUB rechercheAnsicht()
     IF da THEN
         DIM zitat AS BOOLEAN = rechercheOffen.art = "zitat"
         GTK_SET_PROPERTY(rechercheAdresse, "visible", rechercheOffen.art = "link" OR zitat OR rechercheOffen.adresse <> "")
-        GTK_SET_PROPERTY(rechercheInsBlatt, "visible", zitat)
+        GTK_SET_PROPERTY(rechercheInsBlatt, "visible", zitat OR rechercheBildHoehe > 0)
         GTK_SET_PROPERTY(rechercheAuf, "visible", rechercheZiel$() <> "" OR (rechercheOffen.art <> "notiz" AND NOT zitat))
         GTK_SET_PROPERTY(rechercheAuf, "sensitive", rechercheZiel$() <> "")
         GTK_SET_PROPERTY(rechercheBild, "visible", rechercheBildHoehe > 0)
@@ -496,6 +496,11 @@ END SUB
 SUB rechercheInsBlattSetzen()
     IF rechercheOffen = NIL THEN RETURN
     rechercheSichern()
+    IF rechercheOffen.art = "bild" THEN
+        ' eine Kopie kommt zu den Bildern des Buchs, der Eintrag bleibt
+        bildEinsetzen(buch.ordner + "/" + rechercheOffen.anhang, rechercheOffen.titel, rechercheQuelle$(rechercheOffen))
+        RETURN
+    END IF
     IF TRIM$(rechercheOffen.text) = "" THEN RETURN
     uebersichtSetzen(FALSE)
     textHolen()

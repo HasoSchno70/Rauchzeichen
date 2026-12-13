@@ -7,9 +7,15 @@
 ' Alles steht auf einem Raster: jede Zeile ist gleich hoch, Ueberschriften
 ' nehmen mehrere. So liegen die Zeilen gegenueberliegender Seiten auf einer
 ' Hoehe. Ein Absatz laesst nie eine einzelne Zeile auf einer Seite zurueck.
+'
+' Fussnoten stehen unten auf der Seite, auf der ihre Zahl steht. Jede Zeile
+' Text nimmt den Platz fuer ihre Fussnoten gleich mit; passt beides nicht mehr,
+' kommt sie auf die naechste Seite. Nur eine, die laenger ist als die Seite,
+' geht auf der folgenden weiter.
 ' Ohne Oberflaeche; braucht buch, ausgabe, trennung und das Modul pdf.
 
 IMPORT "pdf"
+IMPORT "bilder.dh"
 
 CLASS Satzart
     DIM papier AS STRING            ' "a4", "a5", "a6" oder Breite x Hoehe in mm: "125x190"
@@ -24,6 +30,8 @@ CLASS Satzart
     DIM blocksatz AS BOOLEAN
     DIM titelei AS BOOLEAN          ' Titelseite und Inhaltsverzeichnis
     DIM normseite AS BOOLEAN        ' 30 Zeilen zu 60 Zeichen, mit Kopfzeile
+    DIM noteGroesse AS FLOAT        ' einer Fussnote, in Punkt
+    DIM noteZeile AS FLOAT          ' ihr Zeilenabstand, 1 = eine Zeile des Rasters
     DIM muster AS Trennmuster       ' NIL = nicht trennen
 END CLASS
 
@@ -39,6 +47,8 @@ FUNCTION normseite() AS Satzart
     s.oben = 32.0
     s.zeilen = 30
     s.normseite = TRUE
+    s.noteGroesse = 10.0
+    s.noteZeile = 0.6
     RETURN s
 END FUNCTION
 
@@ -86,6 +96,8 @@ FUNCTION buchseite(papier AS STRING, schrift AS STRING, groesse AS FLOAT, blocks
     s.blocksatz = blocksatz
     s.titelei = titelei
     s.muster = muster
+    s.noteGroesse = groesse * 0.82
+    s.noteZeile = 0.82
     RETURN s
 END FUNCTION
 
@@ -177,9 +189,43 @@ CLASS Strich
     END SUB
 END CLASS
 
+' Ein Bild, in mm vom Rand des Papiers
+CLASS Bildstelle
+    DIM datei AS STRING
+    DIM x AS FLOAT
+    DIM y AS FLOAT
+    DIM breite AS FLOAT
+    DIM hoehe AS FLOAT
+END CLASS
+
+' Ein Wort oder das Stueck eines Worts in einer Schrift
+CLASS Wort
+    DIM text AS STRING
+    DIM schrift AS STRING
+    DIM breite AS FLOAT
+    DIM klebt AS BOOLEAN            ' kein Zwischenraum davor
+    DIM note AS Lauf                ' nur die Zahl einer Fussnote: klein, oben, und wozu sie gehoert
+    SUB Init(t AS STRING, s AS STRING, b AS FLOAT, k AS BOOLEAN)
+        text = t
+        schrift = s
+        breite = b
+        klebt = k
+    END SUB
+END CLASS
+
+CLASS Zeile
+    DIM worte AS ARRAY OF Wort
+    DIM breite AS FLOAT             ' der Worte und der Zwischenraeume
+    DIM luecken AS INTEGER
+    DIM noten AS ARRAY OF Zeile     ' die Fussnoten, deren Zahl hier steht, gesetzt
+    DIM schluss AS BOOLEAN          ' in einer Fussnote: ihre letzte
+END CLASS
+
 CLASS Seite
     DIM stuecke AS ARRAY OF Stueck
     DIM striche AS ARRAY OF Strich
+    DIM bilder AS ARRAY OF Bildstelle
+    DIM noten AS ARRAY OF Zeile     ' die Zeilen unten
     DIM nummer AS INTEGER
     DIM ohneZahl AS BOOLEAN         ' zaehlt mit, zeigt es aber nicht
 END CLASS
@@ -197,6 +243,10 @@ CLASS Satz
     DIM titelSeiten AS ARRAY OF INTEGER
     DIM titelArten AS ARRAY OF STRING
     DIM fehlend AS STRING           ' Zeichen, die keine Schrift hat
+    DIM ordner AS STRING            ' von wo aus die Dateien der Bilder gelten
+    DIM sprache AS STRING
+    DIM notenRest AS ARRAY OF Zeile ' Fussnoten, die auf der naechsten Seite weitergehen
+    DIM nachKopf AS BOOLEAN         ' eben kam eine Ueberschrift: was folgt, bleibt bei ihr
 END CLASS
 
 FUNCTION schnitt$(familie AS STRING, stil AS STRING) AS STRING
@@ -257,26 +307,6 @@ END FUNCTION
 
 ' --- Zeilen ------------------------------------------------------------------------
 
-' Ein Wort oder das Stueck eines Worts in einer Schrift
-CLASS Wort
-    DIM text AS STRING
-    DIM schrift AS STRING
-    DIM breite AS FLOAT
-    DIM klebt AS BOOLEAN            ' kein Zwischenraum davor
-    SUB Init(t AS STRING, s AS STRING, b AS FLOAT, k AS BOOLEAN)
-        text = t
-        schrift = s
-        breite = b
-        klebt = k
-    END SUB
-END CLASS
-
-CLASS Zeile
-    DIM worte AS ARRAY OF Wort
-    DIM breite AS FLOAT             ' der Worte und der Zwischenraeume
-    DIM luecken AS INTEGER
-END CLASS
-
 FUNCTION wortVon(s AS Satz, text AS STRING, schrift AS STRING, groesse AS FLOAT, klebt AS BOOLEAN) AS Wort
     DIM t AS STRING = text
     DIM f AS STRING = schrift
@@ -284,11 +314,25 @@ FUNCTION wortVon(s AS Satz, text AS STRING, schrift AS STRING, groesse AS FLOAT,
     RETURN NEW Wort(t, f, b, klebt)
 END FUNCTION
 
+CONST NOTE_KLEIN = 0.62             ' die Zahl einer Fussnote neben dem Text
+
+' Die Zahl der Fussnote, dicht am Wort davor
+FUNCTION notenZahl(s AS Satz, l AS Lauf, familie AS STRING, groesse AS FLOAT) AS Wort
+    DIM w AS Wort = wortVon(s, STR$(l.nr), familie, groesse * NOTE_KLEIN, TRUE)
+    w.note = l
+    RETURN w
+END FUNCTION
+
 FUNCTION worteAus(s AS Satz, b AS Block, familie AS STRING, groesse AS FLOAT) AS ARRAY OF Wort
     DIM aus AS ARRAY OF Wort
     DIM luecke AS BOOLEAN = TRUE
     DIM l AS Lauf
     FOR EACH l IN b.laeufe
+        IF l.stil = "fussnote" THEN
+            ARRAY_PUSH(aus, notenZahl(s, l, familie, groesse))
+            luecke = FALSE
+            CONTINUE
+        END IF
         DIM teile AS ARRAY OF STRING = SPLIT$(l.text, " ")
         DIM i AS INTEGER
         FOR i = 0 TO LEN(teile) - 1
@@ -404,6 +448,94 @@ FUNCTION zeilenAus(s AS Satz, worte AS ARRAY OF Wort, breite AS FLOAT, einzug AS
     RETURN aus
 END FUNCTION
 
+' --- Fussnoten -----------------------------------------------------------------------
+
+' Zu jeder Zeile die Zeilen der Fussnoten, deren Zahl in ihr steht
+SUB notenSetzen(s AS Satz, zeilen AS ARRAY OF Zeile)
+    DIM g AS FLOAT = s.art.noteGroesse
+    DIM raum AS FLOAT = 0.0
+    DIM z AS Zeile
+    DIM w AS Wort
+    FOR EACH z IN zeilen
+        FOR EACH w IN z.worte
+            IF w.note = NIL THEN CONTINUE
+            IF raum = 0.0 THEN raum = raumVon(s, g)
+            DIM worte AS ARRAY OF Wort = worteAus(s, NEW Block("note", w.note.note), s.art.schrift, g)
+            ' ein Zwischenraum hinter der Zahl, dann der Text
+            DIM zahl AS Wort = notenZahl(s, w.note, s.art.schrift, g)
+            IF LEN(worte) > 0 THEN worte[0].klebt = FALSE
+            DIM neu AS ARRAY OF Zeile = zeilenAus(s, [zahl] + worte, s.breite, 0.0, g, raum)
+            neu[LEN(neu) - 1].schluss = TRUE
+            z.noten = z.noten + neu
+        NEXT
+    NEXT
+END SUB
+
+' So viele Zeilen des Rasters brauchen `n` Zeilen Fussnoten samt ihrem Strich
+FUNCTION notenHoch(s AS Satz, n AS INTEGER) AS INTEGER
+    IF n = 0 THEN RETURN 0
+    RETURN INT(CEIL(0.6 + n * s.art.noteZeile - 0.001))
+END FUNCTION
+
+' Bis hierher darf der Text auf dieser Seite gehen
+FUNCTION unten(s AS Satz) AS INTEGER
+    RETURN s.art.zeilen - notenHoch(s, LEN(letzteSeite(s).noten))
+END FUNCTION
+
+' Passen die naechsten `n` Zeilen noch auf die Seite, samt ihren Fussnoten?
+FUNCTION passen(s AS Satz, zeilen AS ARRAY OF Zeile, ab AS INTEGER, n AS INTEGER) AS BOOLEAN
+    DIM noten AS INTEGER = LEN(letzteSeite(s).noten)
+    DIM i AS INTEGER
+    IF NOT s.nachKopf THEN
+        FOR i = ab TO MIN(ab + n, LEN(zeilen)) - 1
+            noten = noten + LEN(zeilen[i].noten)
+        NEXT
+    END IF
+    RETURN s.voll + n + notenHoch(s, noten) <= s.art.zeilen
+END FUNCTION
+
+' Fussnoten unten auf die Seite; was unter der `belegt`en letzten Zeile keinen
+' Platz hat, wartet auf die naechste
+SUB notenAblegen(s AS Satz, noten AS ARRAY OF Zeile, belegt AS INTEGER)
+    DIM seite AS Seite = letzteSeite(s)
+    DIM z AS Zeile
+    FOR EACH z IN noten
+        IF LEN(s.notenRest) = 0 AND belegt + notenHoch(s, LEN(seite.noten) + 1) <= s.art.zeilen THEN
+            ARRAY_PUSH(seite.noten, z)
+        ELSE
+            ARRAY_PUSH(s.notenRest, z)
+        END IF
+    NEXT
+END SUB
+
+' Am Ende: was noch wartet, und dann alles an seinen Platz. Die letzte Zeile
+' steht unten auf der Seite, darueber ein kurzer Strich.
+SUB notenAuslegen(s AS Satz)
+    ' unter dem Schluss ist vielleicht noch Platz
+    DIM rest AS ARRAY OF Zeile = s.notenRest
+    s.notenRest = []
+    notenAblegen(s, rest, s.voll)
+    WHILE LEN(s.notenRest) > 0
+        neueSeite(s)
+    WEND
+    DIM g AS FLOAT = s.art.noteGroesse
+    DIM seite AS Seite
+    FOR EACH seite IN s.seiten
+        DIM n AS INTEGER = LEN(seite.noten)
+        IF n = 0 THEN CONTINUE
+        DIM raum AS FLOAT = raumVon(s, g)
+        DIM ab AS FLOAT = s.art.zeilen - n * s.art.noteZeile
+        DIM y AS FLOAT = s.art.oben + (ab - 0.3) * s.art.zeile
+        ARRAY_PUSH(seite.striche, NEW Strich(s.art.links, y, s.art.links + s.breite * 0.22, y))
+        DIM z AS Zeile
+        FOR EACH z IN seite.noten
+            zeileSetzen(s, z, s.art.links, s.breite, IIF(s.art.blocksatz AND NOT z.schluss, "block", "links"), ab, g, raum, seite)
+            ab = ab + s.art.noteZeile
+        NEXT
+        seite.noten = []
+    NEXT
+END SUB
+
 ' --- Seiten ------------------------------------------------------------------------
 
 SUB neueSeite(s AS Satz)
@@ -411,6 +543,12 @@ SUB neueSeite(s AS Satz)
     ARRAY_PUSH(s.seiten, neu)
     neu.nummer = LEN(s.seiten)
     s.voll = 0
+    IF LEN(s.notenRest) > 0 THEN
+        ' was von der vorigen Seite kommt, nimmt hoechstens die halbe
+        DIM rest AS ARRAY OF Zeile = s.notenRest
+        s.notenRest = []
+        notenAblegen(s, rest, s.art.zeilen \ 2)
+    END IF
 END SUB
 
 FUNCTION letzteSeite(s AS Satz) AS Seite
@@ -418,7 +556,8 @@ FUNCTION letzteSeite(s AS Satz) AS Seite
 END FUNCTION
 
 ' Eine fertige Zeile auf die letzte Seite. `wie`: "block", "links" oder "mitte"
-SUB zeileSetzen(s AS Satz, z AS Zeile, ab AS FLOAT, breite AS FLOAT, wie AS STRING, hoehe AS FLOAT, groesse AS FLOAT, raum AS FLOAT)
+SUB zeileSetzen(s AS Satz, z AS Zeile, ab AS FLOAT, breite AS FLOAT, wie AS STRING, hoehe AS FLOAT, groesse AS FLOAT, raum AS FLOAT, wohin AS Seite = NIL)
+    IF wohin = NIL THEN wohin = letzteSeite(s)
     DIM x AS FLOAT = ab
     DIM luft AS FLOAT = raum
     IF wie = "block" AND z.luecken > 0 THEN luft = raum + (breite - z.breite) / z.luecken
@@ -433,7 +572,7 @@ SUB zeileSetzen(s AS Satz, z AS Zeile, ab AS FLOAT, breite AS FLOAT, wie AS STRI
         IF i < LEN(z.worte) - 1 THEN
             IF z.worte[i + 1].klebt THEN hinten = ""
         END IF
-        ARRAY_PUSH(letzteSeite(s).stuecke, NEW Stueck(x, hoehe, w.text + hinten, w.schrift, groesse))
+        ARRAY_PUSH(wohin.stuecke, NEW Stueck(x, hoehe, w.text + hinten, w.schrift, IIF(w.note = NIL, groesse, groesse * NOTE_KLEIN)))
         x = x + w.breite
     NEXT
 END SUB
@@ -447,6 +586,10 @@ FUNCTION umgekehrt(b AS Block) AS Block
     DIM neu AS ARRAY OF Lauf
     DIM l AS Lauf
     FOR EACH l IN b.laeufe
+        IF l.stil = "fussnote" THEN
+            ARRAY_PUSH(neu, l)
+            CONTINUE
+        END IF
         DIM stil AS STRING = "kursiv"
         IF l.stil = "kursiv" THEN stil = ""
         IF l.stil = "fett" THEN stil = "fett-kursiv"
@@ -459,6 +602,10 @@ END FUNCTION
 ' Absatz, Zitat, Listenpunkt. Bliebe unten nur eine Zeile oder kaeme oben nur
 ' eine an, rueckt der Umbruch um eine Zeile.
 SUB blockSetzen(s AS Satz, b AS Block, frisch AS BOOLEAN)
+    IF b.art = "bild" THEN
+        bildSetzen(s, b)
+        RETURN
+    END IF
     DIM g AS FLOAT = s.art.groesse
     DIM raum AS FLOAT = raumVon(s, g)
     DIM links AS FLOAT = 0.0
@@ -477,15 +624,15 @@ SUB blockSetzen(s AS Satz, b AS Block, frisch AS BOOLEAN)
     END IF
     DIM breite AS FLOAT = s.breite - schmal
     DIM zeilen AS ARRAY OF Zeile = zeilenAus(s, worteAus(s, k, s.art.schrift, g), breite, einzug, g, raum)
+    notenSetzen(s, zeilen)
     DIM n AS INTEGER = LEN(zeilen)
     DIM hier AS INTEGER = 0             ' Zeilen dieses Absatzes auf dieser Seite
     DIM i AS INTEGER
     FOR i = 0 TO n - 1
-        DIM frei AS INTEGER = s.art.zeilen - s.voll
-        DIM wechsel AS BOOLEAN = frei <= 0
+        DIM wechsel AS BOOLEAN = s.voll > 0 AND NOT passen(s, zeilen, i, 1)
         IF NOT s.art.normseite AND s.voll > 0 THEN
-            IF i = 0 AND n > 1 AND (frei = 1 OR (frei = 2 AND n = 3)) THEN wechsel = TRUE
-            IF hier > 1 AND frei = 1 AND n - i = 2 THEN wechsel = TRUE
+            IF i = 0 AND n > 1 AND (NOT passen(s, zeilen, i, 2) OR (n = 3 AND NOT passen(s, zeilen, i, 3))) THEN wechsel = TRUE
+            IF hier > 1 AND n - i = 2 AND NOT passen(s, zeilen, i, 2) THEN wechsel = TRUE
         END IF
         IF wechsel THEN
             neueSeite(s)
@@ -499,7 +646,81 @@ SUB blockSetzen(s AS Satz, b AS Block, frisch AS BOOLEAN)
         zeileSetzen(s, zeilen[i], s.art.links + links + ab, breite - ab, IIF(s.art.blocksatz AND i < n - 1, "block", "links"), s.voll, g, raum)
         s.voll = s.voll + 1
         hier = hier + 1
+        notenAblegen(s, zeilen[i].noten, s.voll)
+        s.nachKopf = FALSE
     NEXT
+END SUB
+
+CONST BILD_KLEINER = 0.65           ' so weit darf ein Bild schrumpfen, um noch auf die Seite zu passen
+
+' Ein Bild in der Mitte, darunter klein seine Unterschrift; beide bleiben
+' zusammen. Ohne Angabe steht es in 150 Punkten je Zoll da, hoechstens so breit
+' wie die Zeile und nicht viel hoeher als die halbe Seite.
+SUB bildSetzen(s AS Satz, b AS Block)
+    DIM norm AS BOOLEAN = s.art.normseite
+    DIM g AS FLOAT = IIF(norm, s.art.groesse, s.art.groesse * 0.88)
+    DIM je AS FLOAT = IIF(norm, 1.0, 0.9)       ' eine Zeile der Unterschrift
+    DIM raum AS FLOAT = raumVon(s, g)
+    DIM datei AS STRING = bildDatei$(s.ordner, b.bild)
+    DIM unter AS Block = b
+    IF datei = "" THEN unter = NEW Block("bild", [NEW Lauf("[" + buchWort$(s.sprache, "Bild fehlt") + ": " + b.bild + "] ", "kursiv")] + b.laeufe)
+    DIM muster AS Trennmuster = s.art.muster
+    s.art.muster = NIL
+    DIM schmal AS FLOAT = s.breite * IIF(norm, 1.0, 0.86)
+    DIM zeilen AS ARRAY OF Zeile = zeilenAus(s, worteAus(s, unter, s.art.schrift, g), schmal, 0.0, g, raum)
+    s.art.muster = muster
+    notenSetzen(s, zeilen)
+    DIM noten AS ARRAY OF Zeile
+    DIM z AS Zeile
+    FOR EACH z IN zeilen
+        noten = noten + z.noten
+    NEXT
+    DIM text AS FLOAT = LEN(zeilen) * je        ' so hoch ist die Unterschrift, in Zeilen des Rasters
+    DIM breit AS FLOAT = 0.0
+    DIM hoch AS FLOAT = 0.0
+    IF datei <> "" THEN
+        IF text > 0.0 THEN text = text + 0.4
+        DIM w, h AS INTEGER
+        (w, h) = bildMass(datei)
+        breit = IIF(b.breite > 0, s.breite * b.breite / 100.0, MIN(s.breite, w * 25.4 / BILD_DPI))
+        hoch = breit * h / w
+        DIM platz AS FLOAT = s.art.zeilen - text - notenHoch(s, MIN(LEN(noten), 6))
+        IF b.breite = 0 THEN platz = MIN(platz, s.art.zeilen * 0.62)
+        IF hoch > platz * s.art.zeile THEN
+            hoch = platz * s.art.zeile
+            breit = hoch * w / h
+        END IF
+    END IF
+    ' fehlt auf der Seite nur wenig, wird es lieber kleiner, als sie halb leer
+    ' zu lassen -- ausser jemand hat gesagt, wie breit
+    DIM hier AS INTEGER = s.art.zeilen - s.voll - notenHoch(s, LEN(letzteSeite(s).noten) + LEN(noten))
+    IF s.voll > 0 AND b.breite = 0 AND hoch > 0.0 THEN
+        DIM rest AS FLOAT = (hier - text) * s.art.zeile
+        IF rest < hoch AND rest >= hoch * BILD_KLEINER THEN
+            breit = breit * rest / hoch
+            hoch = rest
+        END IF
+    END IF
+    DIM ganz AS INTEGER = INT(CEIL(hoch / s.art.zeile + text - 0.001))
+    IF s.voll > 0 AND ganz > hier THEN neueSeite(s)
+    DIM ab AS FLOAT = s.voll
+    IF datei <> "" THEN
+        DIM stelle AS Bildstelle = NEW Bildstelle()
+        stelle.datei = datei
+        stelle.x = s.art.links + (s.breite - breit) / 2.0
+        stelle.y = s.art.oben + s.voll * s.art.zeile
+        stelle.breite = breit
+        stelle.hoehe = hoch
+        ARRAY_PUSH(letzteSeite(s).bilder, stelle)
+        ab = ab + hoch / s.art.zeile + 0.4
+    END IF
+    FOR EACH z IN zeilen
+        zeileSetzen(s, z, s.art.links + (s.breite - schmal) / 2.0, schmal, "mitte", ab, g, raum)
+        ab = ab + je
+    NEXT
+    s.voll = s.voll + ganz
+    notenAblegen(s, noten, s.voll)
+    s.nachKopf = FALSE
 END SUB
 
 ' Eine Ueberschrift, mittig oder links, notfalls ueber mehrere Zeilen
@@ -517,6 +738,7 @@ SUB titelSetzen(s AS Satz, text AS STRING, stil AS STRING, groesse AS FLOAT, wie
     NEXT
     s.voll = INT(CEIL(h))
     s.art.muster = muster
+    s.nachKopf = TRUE
 END SUB
 
 SUB merkeTitel(s AS Satz, art AS STRING, text AS STRING)
@@ -530,7 +752,7 @@ SUB kapitelSetzen(s AS Satz, b AS Block)
     DIM g AS FLOAT = s.art.groesse
     DIM norm AS BOOLEAN = s.art.normseite
     DIM text AS STRING = blockText$(b)
-    IF LEN(letzteSeite(s).stuecke) > 0 THEN neueSeite(s)
+    IF LEN(letzteSeite(s).stuecke) > 0 OR LEN(letzteSeite(s).bilder) > 0 THEN neueSeite(s)
     merkeTitel(s, b.art, text)
     IF b.art = "teil" THEN
         s.voll = s.art.zeilen \ 3
@@ -551,6 +773,8 @@ END SUB
 FUNCTION satzAnlegen(b AS Buchtext, art AS Satzart, schriften AS ARRAY OF Buchschrift) AS Satz
     DIM s AS Satz = NEW Satz()
     s.art = art
+    s.ordner = b.ordner
+    s.sprache = b.sprache
     s.p = PDF_NEW(art.papier)
     PDF_TITLE(s.p, b.titel)
     DIM f AS Buchschrift
@@ -589,7 +813,7 @@ FUNCTION setzen(b AS Buchtext, art AS Satzart, schriften AS ARRAY OF Buchschrift
             CASE "zwischen"
                 ' nie allein unten auf der Seite
                 IF s.voll > 0 THEN
-                    IF s.voll + 4 > art.zeilen THEN
+                    IF s.voll + 4 > unten(s) THEN
                         neueSeite(s)
                     ELSE
                         s.voll = s.voll + 1
@@ -599,7 +823,7 @@ FUNCTION setzen(b AS Buchtext, art AS Satzart, schriften AS ARRAY OF Buchschrift
                 frisch = TRUE
                 vorher = ""
             CASE "wechsel"
-                IF s.voll + 5 > art.zeilen THEN
+                IF s.voll + 5 > unten(s) THEN
                     neueSeite(s)
                 ELSE
                     s.voll = s.voll + 1
@@ -610,9 +834,9 @@ FUNCTION setzen(b AS Buchtext, art AS Satzart, schriften AS ARRAY OF Buchschrift
                 vorher = ""
             CASE ELSE
                 DIM sorte AS STRING = k.art
-                ' um Zitate und Listen ist eine Zeile Luft
-                IF vorher <> "" AND sorte <> vorher THEN
-                    IF s.voll > 0 AND s.voll < art.zeilen THEN s.voll = s.voll + 1
+                ' um Zitate, Listen und jedes Bild ist eine Zeile Luft
+                IF vorher <> "" AND (sorte <> vorher OR sorte = "bild") THEN
+                    IF s.voll > 0 AND s.voll < unten(s) THEN s.voll = s.voll + 1
                     frisch = TRUE
                 END IF
                 blockSetzen(s, k, frisch)
@@ -620,6 +844,7 @@ FUNCTION setzen(b AS Buchtext, art AS Satzart, schriften AS ARRAY OF Buchschrift
                 vorher = sorte
         END SELECT
     NEXT
+    notenAuslegen(s)
     RETURN s
 END FUNCTION
 
@@ -727,6 +952,10 @@ SUB seiteZeichnen(s AS Satz, b AS Buchtext, i AS INTEGER)
     ' eine leere bekommt darum ein Zeichen, eines, das man nicht sieht
     PDF_SET_FONT(s.p, s.art.schrift, g)
     IF LEN(seite.stuecke) = 0 THEN PDF_TEXT(s.p, s.art.links, s.art.oben, " ")
+    DIM bild AS Bildstelle
+    FOR EACH bild IN seite.bilder
+        PDF_IMAGE(s.p, bildZumDruck(bild.datei, bild.breite), bild.x, bild.y, bild.breite, bild.hoehe)
+    NEXT
     DIM st AS Strich
     FOR EACH st IN seite.striche
         PDF_LINE_WIDTH(s.p, 0.12)

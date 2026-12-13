@@ -40,7 +40,7 @@ SUB probeWordSchritt()
             PRINT "Gemerkt: "; einstText$("ausgabe.art", ""); " "; einstText$("ausgabe.wordnorm", ""); " "; einstText$("ausgabe.wordnotizen", "")
             PRINT istWord("a/B.DOCX"); " "; istWord("b.doc"); " "; istWord("docx.md")
             ' als Text: neu, ohne Namen, noch nicht gesichert
-            wordAlsText(wordLesen(datenOrdner + "/zwei.docx"), "zwei")
+            DIM alsText AS BOOLEAN = wordAlsText(wordLesen(datenOrdner + "/zwei.docx"), datenOrdner + "/zwei.docx", "zwei")
             PRINT REPLACE$(letzterText, LF, "/"); " ["; pfad; "] "; geaendert; " ["; namensWunsch; "] "; LEFT$(GTK_GET_TEXT$(statusLinks), 19)
             PRINT "Entwurf: "; READALL(entwurfDatei) = letzterText
             PRINT speichernNach(datenOrdner + "/zwei.md", FALSE); " "; geaendert
@@ -50,7 +50,7 @@ SUB probeWordSchritt()
         CASE 3
             ' ein Buch: Titel und Autor kommen mit, die Szenen am Wechsel
             DIM f AS Wordfund = wordLesen(datenOrdner + "/zwei.docx")
-            PRINT wordAlsBuch(f, datenOrdner + "/Salzbuch"); " "; buch.titel; " / "; buch.autor; " "; GTK_GET_TEXT$(statusLinks)
+            PRINT wordAlsBuch(f, datenOrdner + "/zwei.docx", datenOrdner + "/Salzbuch"); " "; buch.titel; " / "; buch.autor; " "; GTK_GET_TEXT$(statusLinks)
             PRINT JOIN$([e.art + " " + e.titel FOR e IN buch.liste], ", "); " | "; REPLACE$(letzterText, LF, "/"); " ["; namensWunsch; "]"
             PRINT LEFT$(REPLACE$(READALL(projektDatei$(buch)), LF, " / "), 40)
             ausWaehlen(ausArt, 4)

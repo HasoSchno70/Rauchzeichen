@@ -101,6 +101,7 @@ END FUNCTION
 CLASS Ergebnis
     DIM seiten AS INTEGER           ' 0 = das Format hat keine
     DIM fehlend AS STRING           ' Zeichen, fuer die keine Schrift da war
+    DIM bilder AS ARRAY OF STRING   ' Bilder, die fehlen: im Buch steht statt ihrer ihr Name
 END CLASS
 
 ' Wann die Fassung entstand, wie EPUB es will: Weltzeit, "2026-12-12T10:00:00Z"
@@ -111,6 +112,7 @@ END FUNCTION
 ' umschlag: nur EPUB, "" = keiner. muster: NIL = keine da.
 FUNCTION buchAusgeben(b AS Buchtext, w AS Ausgabewahl, umschlag AS STRING, muster AS Trennmuster, schriften AS ARRAY OF Buchschrift, ziel AS STRING) AS Ergebnis
     DIM e AS Ergebnis = NEW Ergebnis()
+    e.bilder = fehlendeBilder(b)
     IF w.art = "html" THEN
         sicherSchreiben(ziel, buchHtml$(b, w.titelei))
         RETURN e

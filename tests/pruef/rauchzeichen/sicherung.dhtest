@@ -167,3 +167,20 @@ Plan Bild
 1 FALSE Und dann ...md
 TRUE
 TRUE
+
+=== die bilder im text kommen beim zurueckholen vom buch von heute
+IMPORT "rz.dh"
+DIR_CREATE("Nebel")
+DIR_CREATE("Nebel/bilder")
+DIR_CREATE("Nebel/bilder/alt")
+DIR_CREATE("Zurueck")
+DIR_CREATE("Zurueck/bilder")
+WRITEALL("Nebel/bilder/tal.png", "heute")
+WRITEALL("Nebel/bilder/hoch.png", "heute")
+WRITEALL("Zurueck/bilder/hoch.png", "von damals")
+buchErgaenzen("Nebel", "Zurueck")
+PRINT READALL("Zurueck/bilder/tal.png"); " "; READALL("Zurueck/bilder/hoch.png"); " "; LEN(DIR_LIST("Zurueck/bilder"))
+--- datei rz.dh
+IMPORT "{sammlung}/_sicherung.dh"
+--- erwartet
+heute von damals 2

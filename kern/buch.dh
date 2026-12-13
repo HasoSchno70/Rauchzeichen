@@ -1,8 +1,10 @@
 ' Rauchzeichen -- ein Text oder Projekt als Buch, fertig zum Ausgeben
 '
 ' Aus Markdown werden Bloecke: Teil, Kapitel, Zwischentitel, Absatz, Zitat,
-' Listenpunkt, Szenenwechsel. Jeder hat seine Laeufe -- Textstuecke gleicher
-' Auszeichnung. HTML, EPUB und PDF setzen alle dieselben Bloecke.
+' Listenpunkt, Szenenwechsel, Bild. Jeder hat seine Laeufe -- Textstuecke gleicher
+' Auszeichnung; die eines Bildes sind seine Unterschrift. Eine Fussnote ist ein
+' Lauf ohne eigenen Text, in dem ihre Laeufe stecken. HTML, EPUB, Word und PDF
+' setzen alle dieselben Bloecke.
 '
 ' Was nur fuer den Schreiber ist, bleibt draussen: Notizen im Text,
 ' Zusammenfassungen, Karten, der Stand. Nur Word bekommt die Notizen auf
@@ -13,7 +15,9 @@
 
 CLASS Lauf
     DIM text AS STRING
-    DIM stil AS STRING              ' "", "fett", "kursiv", "fett-kursiv" oder (nur auf Wunsch) "notiz"
+    DIM stil AS STRING              ' "", "fett", "kursiv", "fett-kursiv", "fussnote" oder (nur auf Wunsch) "notiz"
+    DIM note AS ARRAY OF Lauf       ' nur "fussnote": was in ihr steht
+    DIM nr AS INTEGER               ' und ihre Zahl, ab 1 durch das ganze Buch
     SUB Init(t AS STRING, s AS STRING)
         text = t
         stil = s
@@ -21,9 +25,12 @@ CLASS Lauf
 END CLASS
 
 CLASS Block
-    DIM art AS STRING               ' "teil" "kapitel" "zwischen" "absatz" "zitat" "punkt" "nummer" "wechsel" "notiz", zum Drucken auch "titel" und "luft" (eine Leerzeile)
+    DIM art AS STRING               ' "teil" "kapitel" "zwischen" "absatz" "zitat" "punkt" "nummer" "wechsel" "bild" "notiz", zum Drucken auch "titel" und "luft" (eine Leerzeile)
     DIM laeufe AS ARRAY OF Lauf
     DIM marke AS STRING             ' nur "nummer": "3."
+    DIM bild AS STRING              ' nur "bild": die Datei, wie sie im Text steht
+    DIM breite AS INTEGER           ' und wie breit, in Prozent der Zeile; 0 = von selbst
+    DIM ort AS STRING               ' wie die Datei in der Ausgabe heisst; "" = sie fehlt
     SUB Init(a AS STRING, l AS ARRAY OF Lauf)
         art = a
         laeufe = l
@@ -34,6 +41,7 @@ CLASS Buchtext
     DIM titel AS STRING
     DIM autor AS STRING
     DIM sprache AS STRING           ' "de", "en"
+    DIM ordner AS STRING            ' von wo aus die Dateien der Bilder gelten
     DIM bloecke AS ARRAY OF Block
     SUB Init(t AS STRING, a AS STRING, s AS STRING)
         titel = t
@@ -62,15 +70,17 @@ FUNCTION laeufeAus(zeile AS STRING, mitNotizen AS BOOLEAN = FALSE) AS ARRAY OF L
     DIM b AS Bereich
     DIM i AS INTEGER
     DIM notizen AS MAP OF STRING        ' Anfang -> was darin steht
+    DIM noten AS MAP OF STRING          ' dasselbe fuer Fussnoten
     FOR EACH b IN auszeichnungen(zeile)
         IF mitNotizen AND b.tag = "notiz" THEN MAPPUT(notizen, STR$(b.von), TRIM$(MID$(zeile, b.von + 4, b.bis - b.von - 7)))
+        IF b.tag = "fussnote" THEN MAPPUT(noten, STR$(b.von), MID$(zeile, b.von + 2, b.bis - b.von - 3))
         DIM bit AS INTEGER = 0
         SELECT CASE b.tag
             CASE "fett"
                 bit = 1
             CASE "kursiv"
                 bit = 2
-            CASE "zeichen", "notiz", "aufzaehlung"
+            CASE "zeichen", "notiz", "fussnote", "aufzaehlung"
                 bit = 4
         END SELECT
         IF bit > 0 THEN
@@ -91,6 +101,19 @@ FUNCTION laeufeAus(zeile AS STRING, mitNotizen AS BOOLEAN = FALSE) AS ARRAY OF L
                 IF notizen[STR$(i)] <> "" THEN ARRAY_PUSH(aus, NEW Lauf(notizen[STR$(i)], "notiz"))
             END IF
         END IF
+        IF MAPHAS(noten, STR$(i)) THEN
+            DIM note AS ARRAY OF Lauf = laeufeAus(noten[STR$(i)])
+            IF LEN(note) > 0 THEN
+                ' ihre Zahl steht dicht am Wort, auch wenn davor ein Leerzeichen ist
+                jetzt = RTRIM$(jetzt)
+                IF jetzt <> "" THEN ARRAY_PUSH(aus, NEW Lauf(jetzt, NAMEN[stil]))
+                jetzt = ""
+                DIM f AS Lauf = NEW Lauf("", "fussnote")
+                f.note = note
+                ARRAY_PUSH(aus, f)
+                leer = FALSE
+            END IF
+        END IF
         IF wie[i] < 4 THEN
             DIM z AS STRING = MID$(zeile, i, 1)
             IF z = CHR$(9) THEN z = " "
@@ -108,7 +131,7 @@ FUNCTION laeufeAus(zeile AS STRING, mitNotizen AS BOOLEAN = FALSE) AS ARRAY OF L
     IF jetzt <> "" THEN ARRAY_PUSH(aus, NEW Lauf(jetzt, NAMEN[stil]))
     ' hinten kein Leerzeichen
     FOR i = LEN(aus) - 1 TO 0 STEP -1
-        IF aus[i].stil <> "notiz" THEN
+        IF aus[i].stil <> "notiz" AND aus[i].stil <> "fussnote" THEN
             aus[i].text = RTRIM$(aus[i].text)
             IF aus[i].text = "" THEN ARRAY_REMOVE_AT(aus, i)
             EXIT FOR
@@ -133,6 +156,12 @@ FUNCTION zeilenBlock(zeile AS STRING, mitNotizen AS BOOLEAN = FALSE, mitLuft AS 
         RETURN ueberschriftBlock("zwischen", kapitelTitel$(zeile))
     END IF
     DIM l AS ARRAY OF Lauf = laeufeAus(zeile, mitNotizen)
+    IF art = "bild" THEN
+        DIM bild AS Block = NEW Block("bild", l)
+        bild.bild = bildWeg$(zeile)
+        bild.breite = bildBreite(zeile)
+        RETURN bild
+    END IF
     IF LEN(l) = 0 THEN RETURN NIL
     IF LEN([x FOR x IN l WHERE x.stil <> "notiz"]) = 0 THEN RETURN NEW Block("notiz", [NEW Lauf(JOIN$([x.text FOR x IN l], " / "), "notiz")])
     IF art = "zitat" THEN RETURN NEW Block("zitat", l)
@@ -172,13 +201,71 @@ SUB buchSchliessen(b AS Buchtext)
     IF n > 0 THEN
         IF b.bloecke[n - 1].art = "wechsel" THEN ARRAY_REMOVE_AT(b.bloecke, n - 1)
     END IF
+    fussnotenZaehlen(b)
 END SUB
+
+SUB fussnotenZaehlen(b AS Buchtext)
+    DIM n AS INTEGER = 0
+    DIM l AS Lauf
+    FOR EACH l IN fussnoten(b, 0, LEN(b.bloecke))
+        n = n + 1
+        l.nr = n
+    NEXT
+END SUB
+
+' Die Fussnoten der Bloecke [von, bis), in der Reihenfolge des Textes
+FUNCTION fussnoten(b AS Buchtext, von AS INTEGER, bis AS INTEGER) AS ARRAY OF Lauf
+    DIM aus AS ARRAY OF Lauf
+    DIM i AS INTEGER
+    DIM l AS Lauf
+    FOR i = von TO bis - 1
+        FOR EACH l IN b.bloecke[i].laeufe
+            IF l.stil = "fussnote" THEN ARRAY_PUSH(aus, l)
+        NEXT
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION laeufeText$(l AS ARRAY OF Lauf) AS STRING
+    RETURN JOIN$([x.text FOR x IN l WHERE x.stil <> "notiz"], "")
+END FUNCTION
+
+' Eine Datei im Text gilt nur neben ihm oder darunter: keine Adresse im Netz,
+' kein fester Pfad, kein "..". Ein fremder Text soll nichts vom Rechner holen.
+FUNCTION bildErlaubt(weg AS STRING) AS BOOLEAN
+    IF weg = "" OR REGEX_TEST(weg, "^[/\\]|:|(?:^|[/\\])\.\.(?:[/\\]|$)") THEN RETURN FALSE
+    RETURN REGEX_TEST(weg, "(?i)\.(?:jpe?g|png)$")
+END FUNCTION
+
+' Die Datei eines Bildes auf der Platte; "" = nicht da. %20 schreiben andere
+' Programme fuer ein Leerzeichen.
+FUNCTION bildDatei$(ordner AS STRING, weg AS STRING) AS STRING
+    IF NOT bildErlaubt(weg) THEN RETURN ""
+    DIM w AS STRING
+    FOR EACH w IN [weg, REPLACE$(weg, "%20", " ")]
+        IF FILE_EXISTS(ordner + "/" + w) THEN RETURN ordner + "/" + w
+    NEXT
+    RETURN ""
+END FUNCTION
+
+' Welche Bilder des Buchs fehlen, jedes einmal
+FUNCTION fehlendeBilder(b AS Buchtext) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM k AS Block
+    FOR EACH k IN b.bloecke
+        IF k.art = "bild" THEN
+            IF bildDatei$(b.ordner, k.bild) = "" AND ARRAY_INDEXOF(aus, k.bild) < 0 THEN ARRAY_PUSH(aus, k.bild)
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
 
 ' Ein Projekt, ganz oder nur der Abschnitt ab Eintrag `ab` (ein Teil, ein
 ' Kapitel, eine Szene; -1 = alles). Mit `nurFertig` bleiben Szenen ohne den
 ' Stand "fertig" draussen, und Kapitel, die dann leer sind, auch.
 FUNCTION buchAusProjekt(p AS Projekt, autor AS STRING, sprache AS STRING, ab AS INTEGER = -1, nurFertig AS BOOLEAN = FALSE, mitNotizen AS BOOLEAN = FALSE, mitLuft AS BOOLEAN = FALSE) AS Buchtext
     DIM b AS Buchtext = NEW Buchtext(p.titel, autor, sprache)
+    b.ordner = p.ordner
     DIM von AS INTEGER = 0
     DIM bis AS INTEGER = LEN(p.liste)
     IF ab >= 0 THEN

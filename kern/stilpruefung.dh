@@ -56,10 +56,10 @@ DIM fuellMenge AS MAP OF INTEGER = wortMenge(FUELLWOERTER)
 DIM allerweltMenge AS MAP OF INTEGER = wortMenge(ALLERWELTSWOERTER)
 DIM abkMenge AS MAP OF INTEGER = wortMenge(ABKUERZUNGEN)
 
-' Gleich lang wie der Text, aber Notizen, Ueberschriften, Szenentrenner und
+' Gleich lang wie der Text, aber Notizen, Fussnoten, Ueberschriften, Szenentrenner und
 ' Auszeichnungen sind Leerzeichen
 FUNCTION stilText$(text AS STRING) AS STRING
-    DIM zeilen AS ARRAY OF STRING = SPLIT$(ohneNotizen$(text), LF)
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(ohneNotizen$(ohneFussnoten$(text)), LF)
     DIM i AS INTEGER
     FOR i = 0 TO LEN(zeilen) - 1
         IF LEFT$(zeilen[i], 1) = "#" THEN zeilen[i] = SPACE$(LEN(zeilen[i]))

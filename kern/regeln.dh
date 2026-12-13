@@ -183,17 +183,11 @@ END CLASS
 
 DIM regelBekannt AS MAP OF Absatzregeln
 
-' Derselbe Text, gleich lang, jede Notiz nur noch Luecken
+' Derselbe Text, gleich lang, jede Notiz, Fussnote und Bildzeile nur noch
+' Luecken: der Satz geht ueber sie hinweg
 FUNCTION regelText$(text AS STRING) AS STRING
-    CONST MUSTER = "(?s)<!--.*?(?:-->|$)"
-    DIM notizen AS ARRAY OF STRING = REGEX_FIND_ALL(text, MUSTER)
-    IF LEN(notizen) = 0 THEN RETURN text
-    DIM stuecke AS ARRAY OF STRING = REGEX_SPLIT(text, MUSTER)
-    DIM i AS INTEGER
-    FOR i = 0 TO LEN(notizen) - 1
-        stuecke[i] = stuecke[i] + REPEAT$(REGEL_LUECKE, LEN(notizen[i]))
-    NEXT
-    RETURN JOIN$(stuecke, "")
+    IF INSTR(text, "<!--") < 0 AND INSTR(text, "^[") < 0 AND INSTR(text, "![") < 0 THEN RETURN text
+    RETURN gedeckt$(text, NOTIZ_MUSTER + "|" + FUSSNOTE_MUSTER + "|(?m:" + BILD_VORN + REPLACE$(BILD_HINTEN, "[ \t]*$", "[ \t\r]*$") + ")", REGEL_LUECKE)
 END FUNCTION
 
 ' Der naechste Buchstabe hinter einem Pfeil: ↑ gross, ↓ klein
@@ -533,6 +527,11 @@ END FUNCTION
 ' Einen Absatz glaetten: "so" -> „so“, ... -> …, " - " -> " – ", Rauk's -> Rauk’s
 FUNCTION absatzGlatt$(z AS STRING, stil AS STRING) AS STRING
     IF zeilenArt$(z) = "szene" OR LEFT$(z, 1) = "|" THEN RETURN z
+    IF zeilenArt$(z) = "bild" THEN
+        DIM ab, lang AS INTEGER
+        (ab, lang) = bildTextPos(z)
+        RETURN LEFT$(z, ab) + absatzGlatt$(MID$(z, ab, lang), stil) + MID$(z, ab + lang)
+    END IF
     DIM a AS STRING = anfuehrungen$(stil)
     DIM vorn AS INTEGER = praefixLaenge(z)
     DIM t AS STRING = MID$(z, vorn)

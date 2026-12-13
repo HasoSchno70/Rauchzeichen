@@ -4,15 +4,20 @@
 ' mit den Namen, die Word selbst hat (Titel, Überschrift 1 …), so zeigt Word die
 ' Kapitel im Navigationsbereich, und wer den Verlagsstil will, aendert eine
 ' Vorlage statt tausend Absaetze. Notizen koennen als Kommentare mitgehen.
+' Fussnoten sind die von Word, Bilder stehen mit ihrer Unterschrift im Text.
 '
 ' Zwei Einrichtungen: lesbar (Georgia, Kapitel auf neuer Seite) oder als
 ' Normseite (Schreibmaschine, 30 Zeilen zu 60 Zeichen, Kopfzeile).
 ' Dieselben Bloecke wie HTML, EPUB und PDF (kern/buch.dh).
 ' Ohne Oberflaeche; braucht buch, ausgabe (xmlText$, buchWort$, bildArt$) und zip.
 
+IMPORT "bilder.dh"
+
 CONST WORD_XMLNS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 CONST WORD_BEZUG = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 CONST WORD_ART = "application/vnd.openxmlformats-officedocument.wordprocessingml."
+CONST WORD_BILD = "http://schemas.openxmlformats.org/drawingml/2006/"
+CONST WORD_SPALTE = 153.0           ' so breit ist eine Zeile, in mm
 CONST XML_KOPF = "<?xml version='1.0' encoding='UTF-8' standalone='yes'?>"
 
 ' Im Geruest stehen einfache Anfuehrungen; hier werden doppelte daraus. Text
@@ -26,6 +31,9 @@ CLASS Wordbau
     DIM offen AS ARRAY OF STRING        ' Notizen, die auf den naechsten Absatz warten
     DIM listen AS ARRAY OF INTEGER      ' womit jede Nummernliste anfaengt
     DIM sprungziel AS INTEGER           ' wie viele Ueberschriften ein Ziel haben
+    DIM noten AS ARRAY OF Lauf          ' Fussnoten; die Nummer ist der Platz + 1
+    DIM bilder AS ARRAY OF STRING       ' Dateien; Platz + 1 steht in ihrem Namen
+    DIM zeichnungen AS INTEGER          ' wie oft eines vorkommt
 END CLASS
 
 FUNCTION kommentarDocx$(bau AS Wordbau, text AS STRING) AS STRING
@@ -50,6 +58,10 @@ FUNCTION absatzDocx$(vorlage AS STRING, dazu AS STRING, innen AS STRING) AS STRI
     RETURN "<w:p>" + wie + innen + "</w:p>" + LF
 END FUNCTION
 
+FUNCTION notenZahlDocx$(zeichen AS STRING) AS STRING
+    RETURN w$("<w:r><w:rPr><w:rStyle w:val='FootnoteReference'/></w:rPr>" + zeichen + "</w:r>")
+END FUNCTION
+
 FUNCTION laeufeDocx$(bau AS Wordbau, b AS Block, schraeg AS BOOLEAN = FALSE) AS STRING
     DIM aus AS STRING = ""
     DIM t AS STRING
@@ -59,10 +71,54 @@ FUNCTION laeufeDocx$(bau AS Wordbau, b AS Block, schraeg AS BOOLEAN = FALSE) AS 
     bau.offen = []
     DIM l AS Lauf
     FOR EACH l IN b.laeufe
-        aus = aus + IIF(l.stil = "notiz", "", laufDocx$(l.text, l.stil, schraeg))
-        IF l.stil = "notiz" THEN aus = aus + kommentarDocx$(bau, l.text)
+        IF l.stil = "notiz" THEN
+            aus = aus + kommentarDocx$(bau, l.text)
+        ELSEIF l.stil = "fussnote" THEN
+            ARRAY_PUSH(bau.noten, l)
+            aus = aus + notenZahlDocx$("<w:footnoteReference w:id='" + STR$(LEN(bau.noten)) + "'/>")
+        ELSE
+            aus = aus + laufDocx$(l.text, l.stil, schraeg)
+        END IF
     NEXT
     RETURN aus
+END FUNCTION
+
+FUNCTION bildName$(bau AS Wordbau, platz AS INTEGER) AS STRING
+    RETURN "bild" + STR$(platz + 1) + IIF(bildArt$(bau.bilder[platz]) = "image/png", ".png", ".jpg")
+END FUNCTION
+
+' Ein Bild als eigener Absatz, darunter seine Unterschrift
+FUNCTION bildDocx$(b AS Buchtext, bau AS Wordbau, k AS Block, umbruch AS STRING) AS STRING
+    DIM unter AS STRING = laeufeDocx$(bau, k)
+    DIM datei AS STRING = bildDatei$(b.ordner, k.bild)
+    IF datei = "" THEN RETURN absatzDocx$("Caption", umbruch, laufDocx$("[" + buchWort$(b.sprache, "Bild fehlt") + ": " + k.bild + "] ", "kursiv") + unter)
+    DIM platz AS INTEGER = ARRAY_INDEXOF(bau.bilder, datei)
+    IF platz < 0 THEN
+        ARRAY_PUSH(bau.bilder, datei)
+        platz = LEN(bau.bilder) - 1
+    END IF
+    bau.zeichnungen = bau.zeichnungen + 1
+    DIM w, h AS INTEGER
+    (w, h) = bildMass(datei)
+    DIM breit AS FLOAT = bildWordBreite(w, h, k.breite, WORD_SPALTE)
+    ' Word misst in 36000 je mm
+    DIM cx AS STRING = STR$(MAX(1, INT(breit * 36000.0)))
+    DIM cy AS STRING = STR$(MAX(1, INT(breit * h / w * 36000.0)))
+    DIM nr AS STRING = STR$(bau.zeichnungen)
+    DIM s AS STRING = w$("<w:r><w:drawing><wp:inline xmlns:wp='" + WORD_BILD + "wordprocessingDrawing' distT='0' distB='0' distL='0' distR='0'><wp:extent cx='" + cx + "' cy='" + cy + "'/><wp:docPr id='" + nr + "' name='Bild " + nr + "' descr='") + xmlText$(blockText$(k)) + w$("'/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a='" + WORD_BILD + "main' noChangeAspect='1'/></wp:cNvGraphicFramePr>")
+    s = s + w$("<a:graphic xmlns:a='" + WORD_BILD + "main'><a:graphicData uri='" + WORD_BILD + "picture'><pic:pic xmlns:pic='" + WORD_BILD + "picture'><pic:nvPicPr><pic:cNvPr id='" + nr + "' name='") + bildName$(bau, platz) + w$("'/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed='rIdBild" + STR$(platz + 1) + "'/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='" + cx + "' cy='" + cy + "'/></a:xfrm><a:prstGeom prst='rect'><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>")
+    RETURN absatzDocx$("Bild", IIF(unter = "", "", "<w:keepNext/>") + umbruch, s) + IIF(unter = "", "", absatzDocx$("Caption", "", unter))
+END FUNCTION
+
+FUNCTION notenDocx$(bau AS Wordbau) AS STRING
+    DIM zeilen AS ARRAY OF STRING = [w$(XML_KOPF + LF + "<w:footnotes xmlns:w='" + WORD_XMLNS + "'>") + LF]
+    ' die beiden Striche, die Word verlangt
+    ARRAY_PUSH(zeilen, w$("<w:footnote w:type='separator' w:id='-1'><w:p><w:pPr><w:pStyle w:val='FootnoteText'/></w:pPr><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type='continuationSeparator' w:id='0'><w:p><w:pPr><w:pStyle w:val='FootnoteText'/></w:pPr><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>") + LF)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(bau.noten) - 1
+        ARRAY_PUSH(zeilen, w$("<w:footnote w:id='" + STR$(i + 1) + "'>") + absatzDocx$("FootnoteText", "", notenZahlDocx$("<w:footnoteRef/>") + laufDocx$(" ", "") + laeufeDocx$(bau, NEW Block("note", bau.noten[i].note))) + "</w:footnote>" + LF)
+    NEXT
+    RETURN JOIN$(zeilen, "") + "</w:footnotes>" + LF
 END FUNCTION
 
 ' Das Inhaltsverzeichnis: ein Feld, das Word mit Seitenzahlen neu baut. Bis
@@ -102,7 +158,7 @@ FUNCTION dokumentDocx$(b AS Buchtext, bau AS Wordbau, norm AS BOOLEAN, titelei A
         END IF
         ' ein Szenenwechsel ist kein Absatz, an dem eine Notiz haengen koennte
         DIM innen AS STRING = ""
-        IF k.art <> "wechsel" THEN innen = laeufeDocx$(bau, k, k.art = "zitat" AND NOT norm)
+        IF k.art <> "wechsel" AND k.art <> "bild" THEN innen = laeufeDocx$(bau, k, k.art = "zitat" AND NOT norm)
         ' Teil und Kapitel fangen von selbst auf einer neuen an
         DIM umbruch AS STRING = IIF(neu AND k.art <> "teil" AND k.art <> "kapitel", "<w:pageBreakBefore/>", "")
         neu = FALSE
@@ -117,6 +173,8 @@ FUNCTION dokumentDocx$(b AS Buchtext, bau AS Wordbau, norm AS BOOLEAN, titelei A
                 ARRAY_PUSH(zeilen, absatzDocx$(IIF(teile, "Heading3", "Heading2"), umbruch, innen))
             CASE "wechsel"
                 ARRAY_PUSH(zeilen, absatzDocx$("Szenenwechsel", "", laufDocx$("* * *", "")))
+            CASE "bild"
+                ARRAY_PUSH(zeilen, bildDocx$(b, bau, k, umbruch))
             CASE "zitat"
                 ARRAY_PUSH(zeilen, absatzDocx$("Quote", umbruch, innen))
             CASE "punkt"
@@ -141,7 +199,7 @@ END FUNCTION
 
 ' Eine Formatvorlage. Die englischen Namen kennt Word und zeigt sie uebersetzt.
 FUNCTION vorlageDocx$(id AS STRING, name AS STRING, basis AS STRING, danach AS STRING, absatz AS STRING, schrift AS STRING) AS STRING
-    DIM s AS STRING = "<w:style w:type='paragraph'" + IIF(id = "Normal", " w:default='1'", "") + IIF(id = "ErsterAbsatz" OR id = "Szenenwechsel", " w:customStyle='1'", "") + " w:styleId='" + id + "'><w:name w:val='" + name + "'/>"
+    DIM s AS STRING = "<w:style w:type='paragraph'" + IIF(id = "Normal", " w:default='1'", "") + IIF(id = "ErsterAbsatz" OR id = "Szenenwechsel" OR id = "Bild", " w:customStyle='1'", "") + " w:styleId='" + id + "'><w:name w:val='" + name + "'/>"
     IF basis <> "" THEN s = s + "<w:basedOn w:val='" + basis + "'/>"
     IF danach <> "" THEN s = s + "<w:next w:val='" + danach + "'/>"
     s = s + "<w:qFormat/>"
@@ -185,6 +243,11 @@ FUNCTION vorlagenDocx$(b AS Buchtext, norm AS BOOLEAN) AS STRING
     s = s + vorlageDocx$("Header", "header", "Normal", "", "<w:tabs><w:tab w:val='right' w:pos='8640'/></w:tabs><w:spacing w:line='240' w:lineRule='auto'/><w:ind w:firstLine='0'/>", "<w:sz w:val='20'/><w:szCs w:val='20'/>")
     s = s + vorlageDocx$("Footer", "footer", "Normal", "", "<w:spacing w:line='240' w:lineRule='auto'/><w:ind w:firstLine='0'/><w:jc w:val='center'/>", "<w:sz w:val='20'/><w:szCs w:val='20'/>")
     s = s + vorlageDocx$("CommentText", "annotation text", "Normal", "", "<w:spacing w:line='240' w:lineRule='auto'/><w:ind w:firstLine='0'/>", "<w:sz w:val='20'/><w:szCs w:val='20'/>")
+    ' ein Bild braucht seine eigene Hoehe, auch wo jede Zeile gleich hoch ist
+    s = s + vorlageDocx$("Bild", "Bild", "Normal", "Caption", "<w:spacing w:before='240' w:after='120' w:line='240' w:lineRule='auto'/><w:ind w:firstLine='0'/><w:jc w:val='center'/>", "")
+    s = s + vorlageDocx$("Caption", "caption", "Normal", "ErsterAbsatz", "<w:spacing w:before='0' w:after='240' w:line='240' w:lineRule='auto'/><w:ind w:firstLine='0'/><w:jc w:val='center'/>", IIF(norm, "", "<w:sz w:val='20'/><w:szCs w:val='20'/>"))
+    s = s + vorlageDocx$("FootnoteText", "footnote text", "Normal", "", "<w:spacing w:line='240' w:lineRule='auto'/><w:ind w:firstLine='0'/>", "<w:sz w:val='" + IIF(norm, "20", "19") + "'/><w:szCs w:val='" + IIF(norm, "20", "19") + "'/>")
+    s = s + "<w:style w:type='character' w:styleId='FootnoteReference'><w:name w:val='footnote reference'/><w:rPr><w:vertAlign w:val='superscript'/></w:rPr></w:style>" + LF
     s = s + "<w:style w:type='character' w:styleId='CommentReference'><w:name w:val='annotation reference'/><w:rPr><w:sz w:val='16'/><w:szCs w:val='16'/></w:rPr></w:style>" + LF
     RETURN w$(s + "</w:styles>") + LF
 END FUNCTION
@@ -234,12 +297,15 @@ FUNCTION buchDocx(b AS Buchtext, norm AS BOOLEAN, titelei AS BOOLEAN, zeit AS ST
     DIM bau AS Wordbau = NEW Wordbau()
     DIM text AS STRING = dokumentDocx$(b, bau, norm, titelei)
     DIM mitKommentaren AS BOOLEAN = LEN(bau.kommentare) > 0
+    DIM mitNoten AS BOOLEAN = LEN(bau.noten) > 0
     DIM rand AS STRING = IIF(norm, "header", "footer")
     DIM a AS Archiv = NEW Archiv()
 
     DIM s AS STRING = XML_KOPF + LF + "<Types xmlns='http://schemas.openxmlformats.org/package/2006/content-types'><Default Extension='rels' ContentType='application/vnd.openxmlformats-package.relationships+xml'/><Default Extension='xml' ContentType='application/xml'/>"
+    IF LEN(bau.bilder) > 0 THEN s = s + "<Default Extension='jpg' ContentType='image/jpeg'/><Default Extension='png' ContentType='image/png'/>"
     DIM teile AS ARRAY OF STRING = ["document", "styles", "numbering", "settings", rand]
     IF mitKommentaren THEN ARRAY_PUSH(teile, "comments")
+    IF mitNoten THEN ARRAY_PUSH(teile, "footnotes")
     DIM t AS STRING
     FOR EACH t IN teile
         s = s + "<Override PartName='/word/" + t + ".xml' ContentType='" + WORD_ART + IIF(t = "document", "document.main", t) + "+xml'/>"
@@ -254,13 +320,18 @@ FUNCTION buchDocx(b AS Buchtext, norm AS BOOLEAN, titelei AS BOOLEAN, zeit AS ST
     a.Text("word/document.xml", text)
     a.Text("word/styles.xml", vorlagenDocx$(b, norm))
     a.Text("word/numbering.xml", listenDocx$(bau))
-    a.Text("word/settings.xml", w$(XML_KOPF + LF + "<w:settings xmlns:w='" + WORD_XMLNS + "'><w:defaultTabStop w:val='709'/><w:characterSpacingControl w:val='doNotCompress'/><w:compat><w:compatSetting w:name='compatibilityMode' w:uri='http://schemas.microsoft.com/office/word' w:val='15'/></w:compat></w:settings>") + LF)
+    a.Text("word/settings.xml", w$(XML_KOPF + LF + "<w:settings xmlns:w='" + WORD_XMLNS + "'><w:defaultTabStop w:val='709'/><w:characterSpacingControl w:val='doNotCompress'/>" + IIF(mitNoten, "<w:footnotePr><w:footnote w:id='-1'/><w:footnote w:id='0'/></w:footnotePr>", "") + "<w:compat><w:compatSetting w:name='compatibilityMode' w:uri='http://schemas.microsoft.com/office/word' w:val='15'/></w:compat></w:settings>") + LF)
     a.Text("word/" + rand + ".xml", randDocx$(b, norm))
     IF mitKommentaren THEN a.Text("word/comments.xml", kommentareDocx$(b, bau))
+    IF mitNoten THEN a.Text("word/footnotes.xml", notenDocx$(bau))
     s = XML_KOPF + LF + "<Relationships xmlns='http://schemas.openxmlformats.org/package/2006/relationships'>"
     DIM i AS INTEGER
     FOR i = 1 TO LEN(teile) - 1
         s = s + "<Relationship Id='rId" + STR$(i) + "' Type='" + WORD_BEZUG + "/" + teile[i] + "' Target='" + teile[i] + ".xml'/>"
+    NEXT
+    FOR i = 0 TO LEN(bau.bilder) - 1
+        a.Datei("word/media/" + bildName$(bau, i), FILE_READ_BYTES(bau.bilder[i]), FALSE)
+        s = s + "<Relationship Id='rIdBild" + STR$(i + 1) + "' Type='" + WORD_BEZUG + "/image' Target='media/" + bildName$(bau, i) + "'/>"
     NEXT
     a.Text("word/_rels/document.xml.rels", w$(s + "</Relationships>") + LF)
     RETURN zipBauen(a)
