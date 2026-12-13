@@ -1,0 +1,815 @@
+' Rauchzeichen -- eine Word-Datei (.docx) lesen: aus ihr wird Markdown
+'
+' Es bleiben Ueberschriften, fett und kursiv, Zitate, Listen und
+' Szenenwechsel. Kommentare, Fuss- und Endnoten werden Notizen im Text. Bei
+' ueberarbeiteten Texten gilt der neue Stand. Bilder, Textfelder und das
+' Aussehen fallen weg; was fehlt, sagt wordBericht$.
+'
+' Viele schreiben in Word ohne Formatvorlagen. Dann gilt als Kapitel, was so
+' aussieht: "Kapitel 3", "Prolog", oder fett oder mittig auf einer neuen Seite.
+' Und wo nur ab und zu eine Leerzeile zwischen zwei Absaetzen steht, ist sie
+' ein Szenenwechsel.
+' Ohne Oberflaeche; braucht text und markdown.
+
+IMPORT "xml"
+
+CONST WORD_RAND = 57344             ' ein Zeichen, das in keinem Text steht (siehe wordXml)
+
+CLASS Wordfund
+    DIM titel AS STRING             ' "" = keiner zu finden
+    DIM autor AS STRING
+    DIM text AS STRING              ' ohne den Titel
+    DIM kapitel AS INTEGER
+    DIM kommentare AS INTEGER       ' was zu sagen ist
+    DIM fussnoten AS INTEGER
+    DIM bilder AS INTEGER
+    DIM tabellen AS INTEGER
+    DIM ueberarbeitet AS BOOLEAN
+    DIM erraten AS BOOLEAN          ' die Kapitel sind am Aussehen erkannt
+    DIM luecken AS INTEGER          ' Leerzeilen, die Szenenwechsel wurden
+END CLASS
+
+CLASS Wordstil
+    DIM name AS STRING              ' klein geschrieben
+    DIM basis AS STRING
+    DIM ebene AS INTEGER            ' 0 = oberste Ueberschrift, -1 = keine Angabe, 9 = Text
+    DIM fett AS INTEGER             ' 1 ja, 0 nein, -1 keine Angabe
+    DIM kursiv AS INTEGER
+    DIM mitte AS INTEGER
+    DIM umbruch AS INTEGER
+    DIM gross AS INTEGER            ' halbe Punkt, 0 = keine Angabe
+    DIM liste AS STRING             ' numId, "" = keine Angabe
+    DIM stufe AS INTEGER
+END CLASS
+
+CLASS Wordliste
+    DIM art AS STRING               ' "bullet", "decimal" ...
+    DIM muster AS STRING            ' "Kapitel %1"
+    DIM anfang AS INTEGER
+    DIM neu AS INTEGER              ' womit sie beim ersten Mal anfaengt, -1 = zaehlt weiter
+    DIM zaehler AS STRING           ' ihr Platz in Wordleser.zaehler, ohne die Stufe
+END CLASS
+
+CLASS Wordlauf
+    DIM text AS STRING
+    DIM fett AS BOOLEAN
+    DIM kursiv AS BOOLEAN
+    DIM notiz AS BOOLEAN
+END CLASS
+
+CLASS Wordabsatz
+    DIM art AS STRING               ' "titel" "kopf" "absatz" "zitat" "liste" "tabelle" "wechsel" "leer"
+    DIM ebene AS INTEGER            ' nur "kopf"
+    DIM text AS STRING              ' fertiges Markdown ohne Zeichen vorn
+    DIM roh AS STRING               ' ohne Auszeichnung und Notizen
+    DIM marke AS STRING             ' nur "liste": "- " oder "3. "
+    DIM umbruch AS BOOLEAN          ' faengt auf einer neuen Seite an
+    DIM auffaellig AS BOOLEAN       ' ganz fett, mittig oder groesser
+END CLASS
+
+CLASS Wordleser
+    DIM fund AS Wordfund
+    DIM stile AS MAP OF Wordstil
+    DIM vorgabe AS STRING           ' die Vorlage eines Absatzes, der keine nennt
+    DIM listen AS MAP OF Wordliste  ' "numId/Stufe"
+    DIM zaehler AS MAP OF INTEGER   ' "Muster/Stufe" -> die naechste; Listen eines Musters teilen ihn
+    DIM kommentare AS MAP OF STRING
+    DIM fussnoten AS MAP OF STRING
+    DIM endnoten AS MAP OF STRING
+    DIM absaetze AS ARRAY OF Wordabsatz
+    DIM laeufe AS ARRAY OF Wordlauf ' des Absatzes, der gerade entsteht
+    DIM felder AS ARRAY OF STRING   ' offene Felder: "befehl", "ergebnis", "verzeichnis"
+    DIM umbruch AS BOOLEAN
+    DIM groesse AS INTEGER          ' des gewoehnlichen Textes
+END CLASS
+
+' --- Der Rahmen ----------------------------------------------------------------------
+
+' XML_TEXT$ laesst Leerzeichen am Rand weg; bei Word steht dort aber oft der
+' Abstand zum naechsten Wort. Ein Zeichen an beiden Enden haelt sie fest.
+FUNCTION wordXml(archiv AS STRING, name AS STRING) AS XML_HANDLE
+    DIM rand AS STRING = CHR$(WORD_RAND)
+    DIM s AS STRING = REPLACE$(ZIP_READ$(archiv, name), "</w:t>", rand + "</w:t>")
+    RETURN XML_PARSE(REGEX_REPLACE(s, "(<w:t(?: [^>]*[^/>])?>)", "\1" + rand))
+END FUNCTION
+
+FUNCTION wordLesen(datei AS STRING) AS Wordfund
+    DIM z AS Wordleser = NEW Wordleser()
+    z.fund = NEW Wordfund()
+    DIM teile AS ARRAY OF STRING
+    ' der Kopf zuerst: am Ende einer .doc haengt auch ein ZIP
+    DIM inhalt AS BUFFER = FILE_READ_BYTES(datei)
+    IF BUFFER_LEN(inhalt) > 8 THEN
+        IF BUFFER_GET(inhalt, 0) = 208 AND BUFFER_GET(inhalt, 1) = 207 THEN THROW "Die Datei ist mit einem Kennwort geschützt oder im alten Word-Format (.doc). Öffne sie in Word oder LibreOffice und speichere sie als .docx ohne Kennwort."
+    END IF
+    TRY
+        teile = ZIP_LIST(datei)
+    CATCH e
+        THROW "Das ist keine Word-Datei (.docx)."
+    END TRY
+    ' fast immer word/document.xml, aber sagen muss es das Verzeichnis
+    DIM dokument AS STRING = "word/document.xml"
+    DIM i AS INTEGER
+    IF ARRAY_INDEXOF(teile, "_rels/.rels") >= 0 THEN
+        DIM r AS XML_HANDLE = XML_PARSE(ZIP_READ$(datei, "_rels/.rels"))
+        FOR i = 0 TO XML_CHILD_COUNT(r) - 1
+            IF RIGHT$(XML_ATTR$(XML_CHILD(r, i), "Type", ""), 15) = "/officeDocument" THEN dokument = REGEX_REPLACE(XML_ATTR$(XML_CHILD(r, i), "Target", dokument), "^/", "")
+        NEXT
+    END IF
+    IF ARRAY_INDEXOF(teile, dokument) < 0 THEN THROW "Das ist keine Word-Datei (.docx)."
+    DIM ordner AS STRING = LEFT$(dokument, INSTRREV(dokument, "/") + 1)
+
+    IF ARRAY_INDEXOF(teile, "docProps/core.xml") >= 0 THEN
+        DIM c AS XML_HANDLE = XML_PARSE(ZIP_READ$(datei, "docProps/core.xml"))
+        IF XML_HAS(c, "dc:creator") THEN z.fund.autor = TRIM$(XML_TEXT$(c, "dc:creator"))
+    END IF
+    IF ARRAY_INDEXOF(teile, ordner + "styles.xml") >= 0 THEN stileLesen(z, wordXml(datei, ordner + "styles.xml"))
+    IF ARRAY_INDEXOF(teile, ordner + "numbering.xml") >= 0 THEN listenLesen(z, wordXml(datei, ordner + "numbering.xml"))
+    IF ARRAY_INDEXOF(teile, ordner + "comments.xml") >= 0 THEN notizenLesen(z.kommentare, wordXml(datei, ordner + "comments.xml"), z.fund.autor, "")
+    IF ARRAY_INDEXOF(teile, ordner + "footnotes.xml") >= 0 THEN notizenLesen(z.fussnoten, wordXml(datei, ordner + "footnotes.xml"), "", "Fußnote: ")
+    IF ARRAY_INDEXOF(teile, ordner + "endnotes.xml") >= 0 THEN notizenLesen(z.endnoten, wordXml(datei, ordner + "endnotes.xml"), "", "Endnote: ")
+    DIM d AS XML_HANDLE = wordXml(datei, dokument)
+    IF NOT XML_HAS(d, "w:body") THEN THROW "In der Datei steht kein Text, den Rauchzeichen lesen kann."
+    blockLesen(z, XML_FIND(d, "w:body"))
+    IF LEN(z.laeufe) > 0 THEN absatzFertig(z, NIL, NEW Wordabsatz())
+    wordOrdnen(z)
+    RETURN z.fund
+END FUNCTION
+
+' --- Vorlagen, Listen, Notizen -----------------------------------------------------------
+
+' Ein Schalter wie <w:b/>: 1 an, 0 aus (w:val="0"), -1 steht nicht da
+FUNCTION wordSchalter(k AS XML_HANDLE, pfad AS STRING) AS INTEGER
+    IF NOT XML_HAS(k, pfad) THEN RETURN -1
+    DIM v AS STRING = XML_ATTR$(XML_FIND(k, pfad), "w:val", "1")
+    RETURN IIF(v = "0" OR v = "false" OR v = "off" OR v = "none", 0, 1)
+END FUNCTION
+
+FUNCTION wordWert$(k AS XML_HANDLE, pfad AS STRING) AS STRING
+    IF NOT XML_HAS(k, pfad) THEN RETURN ""
+    RETURN XML_ATTR$(XML_FIND(k, pfad), "w:val", "")
+END FUNCTION
+
+' Was ein Absatz oder eine Vorlage (k) ueber sich sagt
+FUNCTION stilAus(k AS XML_HANDLE) AS Wordstil
+    DIM s AS Wordstil = NEW Wordstil()
+    s.ebene = -1
+    IF XML_HAS(k, "w:pPr/w:outlineLvl") THEN s.ebene = INT(VAL(wordWert$(k, "w:pPr/w:outlineLvl")))
+    s.fett = wordSchalter(k, "w:rPr/w:b")
+    s.kursiv = wordSchalter(k, "w:rPr/w:i")
+    s.umbruch = wordSchalter(k, "w:pPr/w:pageBreakBefore")
+    s.mitte = -1
+    IF XML_HAS(k, "w:pPr/w:jc") THEN s.mitte = IIF(wordWert$(k, "w:pPr/w:jc") = "center", 1, 0)
+    s.gross = INT(VAL(wordWert$(k, "w:rPr/w:sz")))
+    s.liste = wordWert$(k, "w:pPr/w:numPr/w:numId")
+    s.stufe = INT(VAL(wordWert$(k, "w:pPr/w:numPr/w:ilvl")))
+    RETURN s
+END FUNCTION
+
+SUB stileLesen(z AS Wordleser, x AS XML_HANDLE)
+    z.groesse = INT(VAL(wordWert$(x, "w:docDefaults/w:rPrDefault/w:rPr/w:sz")))
+    IF z.groesse = 0 THEN z.groesse = 20
+    DIM i AS INTEGER
+    FOR i = 0 TO XML_NAME_COUNT(x, "w:style") - 1
+        DIM k AS XML_HANDLE = XML_AT(x, "w:style", i)
+        DIM s AS Wordstil = stilAus(k)
+        s.name = LOWER$(wordWert$(k, "w:name"))
+        s.basis = wordWert$(k, "w:basedOn")
+        ' deutsche Programme nennen sie auch so
+        DIM stufe AS STRING = REGEX_REPLACE(s.name, "^(heading|überschrift) ([1-9])$", "\2")
+        IF s.ebene < 0 AND stufe <> s.name THEN s.ebene = INT(VAL(stufe)) - 1
+        DIM id AS STRING = XML_ATTR$(k, "w:styleId", "")
+        MAPPUT(z.stile, id, s)
+        IF XML_ATTR$(k, "w:type", "") = "paragraph" AND wordSchalterAttr(k, "w:default") THEN
+            z.vorgabe = id
+            IF s.gross > 0 THEN z.groesse = s.gross
+        END IF
+    NEXT
+END SUB
+
+FUNCTION wordSchalterAttr(k AS XML_HANDLE, name AS STRING) AS BOOLEAN
+    DIM v AS STRING = XML_ATTR$(k, name, "0")
+    RETURN v = "1" OR v = "true"
+END FUNCTION
+
+' Die Vorlage mit allem, was sie von ihren Vorgaengern hat
+FUNCTION stilGanz(z AS Wordleser, id AS STRING) AS Wordstil
+    DIM s AS Wordstil = NEW Wordstil()
+    s.ebene = -1
+    s.fett = -1
+    s.kursiv = -1
+    s.mitte = -1
+    s.umbruch = -1
+    DIM runde AS INTEGER
+    FOR runde = 1 TO 12                  ' nie im Kreis
+        IF id = "" OR NOT MAPHAS(z.stile, id) THEN EXIT FOR
+        DIM v AS Wordstil = z.stile[id]
+        IF runde = 1 THEN s.name = v.name
+        stilDazu(s, v)
+        id = v.basis
+    NEXT
+    RETURN s
+END FUNCTION
+
+' Was in `s` noch offen ist, aus `v`
+SUB stilDazu(s AS Wordstil, v AS Wordstil)
+    IF s.ebene < 0 THEN s.ebene = v.ebene
+    IF s.fett < 0 THEN s.fett = v.fett
+    IF s.kursiv < 0 THEN s.kursiv = v.kursiv
+    IF s.mitte < 0 THEN s.mitte = v.mitte
+    IF s.umbruch < 0 THEN s.umbruch = v.umbruch
+    IF s.gross = 0 THEN s.gross = v.gross
+    IF s.liste = "" AND v.liste <> "" THEN
+        s.liste = v.liste
+        s.stufe = v.stufe
+    END IF
+END SUB
+
+SUB listenLesen(z AS Wordleser, x AS XML_HANDLE)
+    DIM i AS INTEGER
+    DIM j AS INTEGER
+    DIM wo AS MAP OF INTEGER
+    FOR i = 0 TO XML_NAME_COUNT(x, "w:abstractNum") - 1
+        MAPPUT(wo, XML_ATTR$(XML_AT(x, "w:abstractNum", i), "w:abstractNumId", ""), i)
+    NEXT
+    FOR i = 0 TO XML_NAME_COUNT(x, "w:num") - 1
+        DIM n AS XML_HANDLE = XML_AT(x, "w:num", i)
+        DIM id AS STRING = XML_ATTR$(n, "w:numId", "")
+        DIM muster AS STRING = wordWert$(n, "w:abstractNumId")
+        IF MAPHAS(wo, muster) THEN
+            DIM a AS XML_HANDLE = XML_AT(x, "w:abstractNum", wo[muster])
+            FOR j = 0 TO XML_NAME_COUNT(a, "w:lvl") - 1
+                DIM v AS XML_HANDLE = XML_AT(a, "w:lvl", j)
+                DIM l AS Wordliste = NEW Wordliste()
+                l.art = wordWert$(v, "w:numFmt")
+                l.muster = wordWert$(v, "w:lvlText")
+                l.anfang = INT(VAL(IIF(XML_HAS(v, "w:start"), wordWert$(v, "w:start"), "1")))
+                l.neu = -1
+                l.zaehler = muster + "/"
+                MAPPUT(z.listen, id + "/" + XML_ATTR$(v, "w:ilvl", "0"), l)
+            NEXT
+        END IF
+        FOR j = 0 TO XML_NAME_COUNT(n, "w:lvlOverride") - 1
+            DIM u AS XML_HANDLE = XML_AT(n, "w:lvlOverride", j)
+            DIM platz AS STRING = id + "/" + XML_ATTR$(u, "w:ilvl", "0")
+            IF XML_HAS(u, "w:startOverride") AND MAPHAS(z.listen, platz) THEN z.listen[platz].neu = INT(VAL(wordWert$(u, "w:startOverride")))
+        NEXT
+    NEXT
+END SUB
+
+' Kommentare, Fuss- und Endnoten: Nummer -> Text. `eigen` = wessen Name nicht
+' davor steht (die eigenen Notizen, wenn eine Datei zurueckkommt).
+SUB notizenLesen(BYREF wohin AS MAP OF STRING, x AS XML_HANDLE, eigen AS STRING, vorn AS STRING)
+    DIM i AS INTEGER
+    FOR i = 0 TO XML_CHILD_COUNT(x) - 1
+        DIM k AS XML_HANDLE = XML_CHILD(x, i)
+        DIM z AS Wordleser = NEW Wordleser()
+        z.fund = NEW Wordfund()
+        blockLesen(z, k)
+        DIM t AS STRING = JOIN$([a.roh FOR a IN z.absaetze WHERE a.roh <> ""], " / ")
+        DIM wer AS STRING = TRIM$(XML_ATTR$(k, "w:author", ""))
+        IF wer <> "" AND wer <> eigen THEN t = wer + ": " + t
+        ' "separator" und Geschwister sind nur Striche
+        IF t <> "" AND XML_ATTR$(k, "w:type", "") = "" THEN MAPPUT(wohin, XML_ATTR$(k, "w:id", ""), vorn + t)
+    NEXT
+END SUB
+
+' Die Zahl des naechsten Punkts dieser Liste
+FUNCTION listenZahl(z AS Wordleser, l AS Wordliste, stufe AS INTEGER) AS INTEGER
+    DIM platz AS STRING = l.zaehler + STR$(stufe)
+    DIM zahl AS INTEGER = l.anfang
+    IF MAPHAS(z.zaehler, platz) THEN zahl = z.zaehler[platz]
+    IF l.neu >= 0 THEN zahl = l.neu
+    l.neu = -1
+    MAPPUT(z.zaehler, platz, zahl + 1)
+    ' die Stufen darunter fangen wieder vorn an
+    DIM i AS INTEGER
+    FOR i = stufe + 1 TO 8
+        IF MAPHAS(z.zaehler, l.zaehler + STR$(i)) THEN MAPREMOVE(z.zaehler, l.zaehler + STR$(i))
+    NEXT
+    RETURN zahl
+END FUNCTION
+
+' --- Der Text -------------------------------------------------------------------------------
+
+' Absaetze und was sie enthaelt
+SUB blockLesen(z AS Wordleser, k AS XML_HANDLE)
+    DIM i AS INTEGER
+    FOR i = 0 TO XML_CHILD_COUNT(k) - 1
+        DIM c AS XML_HANDLE = XML_CHILD(k, i)
+        SELECT CASE XML_NAME$(c)
+            CASE "w:p"
+                absatzLesen(z, c)
+            CASE "w:tbl"
+                tabelleLesen(z, c)
+            CASE "w:sdt"
+                IF XML_HAS(c, "w:sdtContent") AND INSTR(wordWert$(c, "w:sdtPr/w:docPartObj/w:docPartGallery"), "Table of Contents") < 0 THEN blockLesen(z, XML_FIND(c, "w:sdtContent"))
+            CASE "w:ins", "w:moveTo", "w:customXml", "w:smartTag"
+                blockLesen(z, c)
+        END SELECT
+    NEXT
+END SUB
+
+SUB absatzLesen(z AS Wordleser, p AS XML_HANDLE)
+    DIM s AS Wordstil = stilAus(p)
+    ' die Schrift am Absatz selbst gilt nur seiner Marke
+    s.fett = -1
+    s.kursiv = -1
+    s.gross = 0
+    DIM id AS STRING = wordWert$(p, "w:pPr/w:pStyle")
+    DIM bilder AS INTEGER = z.fund.bilder
+    DIM v AS Wordstil = stilGanz(z, IIF(id = "", z.vorgabe, id))
+    s.name = v.name
+    stilDazu(s, v)
+    DIM a AS Wordabsatz = NEW Wordabsatz()
+    a.umbruch = z.umbruch OR s.umbruch = 1
+    z.umbruch = FALSE
+    laeufeLesen(z, p, s)
+    ' ist die Absatzmarke geloescht, geht der naechste hier weiter
+    IF XML_HAS(p, "w:pPr/w:rPr/w:del") OR XML_HAS(p, "w:pPr/w:rPr/w:moveFrom") THEN
+        z.fund.ueberarbeitet = TRUE
+        RETURN
+    END IF
+    ' ein Absatz, in dem nur ein Bild stand, ist keine Leerzeile
+    IF z.fund.bilder > bilder AND LEN(z.laeufe) = 0 THEN RETURN
+    absatzFertig(z, s, a)
+END SUB
+
+SUB laufDazu(z AS Wordleser, text AS STRING, fett AS BOOLEAN, kursiv AS BOOLEAN, notiz AS BOOLEAN)
+    IF text = "" THEN RETURN
+    DIM n AS INTEGER = LEN(z.laeufe)
+    IF n > 0 AND NOT notiz THEN
+        DIM l AS Wordlauf = z.laeufe[n - 1]
+        ' Word zerlegt Saetze in viele Stuecke; Leerzeichen gehoeren dem vorigen
+        IF NOT l.notiz AND ((l.fett = fett AND l.kursiv = kursiv) OR TRIM$(text) = "") THEN
+            l.text = l.text + text
+            RETURN
+        END IF
+    END IF
+    DIM neu AS Wordlauf = NEW Wordlauf()
+    neu.text = text
+    neu.fett = fett
+    neu.kursiv = kursiv
+    neu.notiz = notiz
+    ARRAY_PUSH(z.laeufe, neu)
+END SUB
+
+SUB laeufeLesen(z AS Wordleser, k AS XML_HANDLE, s AS Wordstil)
+    DIM i AS INTEGER
+    FOR i = 0 TO XML_CHILD_COUNT(k) - 1
+        DIM c AS XML_HANDLE = XML_CHILD(k, i)
+        SELECT CASE XML_NAME$(c)
+            CASE "w:r"
+                laufLesen(z, c, s)
+            CASE "w:ins", "w:moveTo"
+                z.fund.ueberarbeitet = TRUE
+                laeufeLesen(z, c, s)
+            CASE "w:del", "w:moveFrom"
+                z.fund.ueberarbeitet = TRUE
+            CASE "w:hyperlink", "w:smartTag", "w:customXml", "w:fldSimple", "w:bdo", "w:dir"
+                laeufeLesen(z, c, s)
+            CASE "w:sdt"
+                IF XML_HAS(c, "w:sdtContent") THEN laeufeLesen(z, XML_FIND(c, "w:sdtContent"), s)
+        END SELECT
+    NEXT
+END SUB
+
+SUB laufLesen(z AS Wordleser, r AS XML_HANDLE, s AS Wordstil)
+    IF wordSchalter(r, "w:rPr/w:vanish") = 1 THEN RETURN
+    DIM fett AS INTEGER = wordSchalter(r, "w:rPr/w:b")
+    DIM kursiv AS INTEGER = wordSchalter(r, "w:rPr/w:i")
+    DIM id AS STRING = wordWert$(r, "w:rPr/w:rStyle")
+    IF id <> "" THEN
+        DIM v AS Wordstil = stilGanz(z, id)
+        IF fett < 0 THEN fett = v.fett
+        IF kursiv < 0 THEN kursiv = v.kursiv
+    END IF
+    IF fett < 0 THEN fett = s.fett
+    IF kursiv < 0 THEN kursiv = s.kursiv
+    DIM i AS INTEGER
+    FOR i = 0 TO XML_CHILD_COUNT(r) - 1
+        DIM c AS XML_HANDLE = XML_CHILD(r, i)
+        DIM was AS STRING = XML_NAME$(c)
+        IF was = "w:fldChar" THEN
+            feldMarke(z, XML_ATTR$(c, "w:fldCharType", ""))
+        ELSEIF was = "w:instrText" THEN
+            IF LEN(z.felder) > 0 AND REGEX_TEST(XML_TEXT$(c), "^\s*(TOC|INDEX)\b") THEN z.felder[LEN(z.felder) - 1] = "verzeichnis"
+        ELSEIF feldStumm(z) THEN
+            ' ein Feldbefehl oder ein Verzeichnis: kein Text
+        ELSE
+            SELECT CASE was
+                CASE "w:t"
+                    laufDazu(z, REPLACE$(XML_TEXT$(c), CHR$(WORD_RAND), ""), fett = 1, kursiv = 1, FALSE)
+                CASE "w:tab", "w:ptab"
+                    laufDazu(z, " ", fett = 1, kursiv = 1, FALSE)
+                CASE "w:br", "w:cr"
+                    IF XML_ATTR$(c, "w:type", "") = "page" THEN
+                        ' vor dem Text: er selbst steht auf der neuen Seite
+                        z.umbruch = TRUE
+                    ELSE
+                        laufDazu(z, LF, fett = 1, kursiv = 1, FALSE)
+                    END IF
+                CASE "w:noBreakHyphen"
+                    laufDazu(z, "-", fett = 1, kursiv = 1, FALSE)
+                CASE "w:drawing", "w:pict", "w:object", "mc:AlternateContent"
+                    z.fund.bilder = z.fund.bilder + 1
+                CASE "w:commentReference"
+                    IF MAPHAS(z.kommentare, XML_ATTR$(c, "w:id", "")) THEN
+                        z.fund.kommentare = z.fund.kommentare + 1
+                        laufDazu(z, z.kommentare[XML_ATTR$(c, "w:id", "")], FALSE, FALSE, TRUE)
+                    END IF
+                CASE "w:footnoteReference"
+                    IF MAPHAS(z.fussnoten, XML_ATTR$(c, "w:id", "")) THEN
+                        z.fund.fussnoten = z.fund.fussnoten + 1
+                        laufDazu(z, z.fussnoten[XML_ATTR$(c, "w:id", "")], FALSE, FALSE, TRUE)
+                    END IF
+                CASE "w:endnoteReference"
+                    IF MAPHAS(z.endnoten, XML_ATTR$(c, "w:id", "")) THEN
+                        z.fund.fussnoten = z.fund.fussnoten + 1
+                        laufDazu(z, z.endnoten[XML_ATTR$(c, "w:id", "")], FALSE, FALSE, TRUE)
+                    END IF
+            END SELECT
+        END IF
+    NEXT
+END SUB
+
+' Ein Feld hat Anfang, Befehl, Ergebnis, Ende; gelesen wird nur das Ergebnis
+SUB feldMarke(z AS Wordleser, art AS STRING)
+    DIM n AS INTEGER = LEN(z.felder)
+    IF art = "begin" THEN
+        ARRAY_PUSH(z.felder, "befehl")
+    ELSEIF n > 0 AND art = "separate" THEN
+        IF z.felder[n - 1] = "befehl" THEN z.felder[n - 1] = "ergebnis"
+    ELSEIF n > 0 AND art = "end" THEN
+        ARRAY_REMOVE_AT(z.felder, n - 1)
+    END IF
+END SUB
+
+FUNCTION feldStumm(z AS Wordleser) AS BOOLEAN
+    DIM f AS STRING
+    FOR EACH f IN z.felder
+        IF f <> "ergebnis" THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+' Jede Zeile wird eine Zeile, ihre Zellen trennt ein Strich. Eine Tabelle mit
+' einer einzigen Zelle ist bloss ein Rahmen.
+SUB tabelleLesen(z AS Wordleser, t AS XML_HANDLE)
+    DIM i AS INTEGER
+    DIM j AS INTEGER
+    DIM zeilen AS INTEGER = XML_NAME_COUNT(t, "w:tr")
+    IF zeilen = 1 THEN
+        IF XML_NAME_COUNT(t, "w:tr/w:tc") = 1 THEN
+            blockLesen(z, XML_FIND(t, "w:tr/w:tc"))
+            RETURN
+        END IF
+    END IF
+    z.fund.tabellen = z.fund.tabellen + 1
+    DIM draussen AS ARRAY OF Wordabsatz = z.absaetze
+    FOR i = 0 TO zeilen - 1
+        DIM r AS XML_HANDLE = XML_AT(t, "w:tr", i)
+        DIM a AS Wordabsatz = NEW Wordabsatz()
+        a.art = "tabelle"
+        FOR j = 0 TO XML_NAME_COUNT(r, "w:tc") - 1
+            z.absaetze = []
+            blockLesen(z, XML_AT(r, "w:tc", j))
+            DIM strich AS STRING = IIF(j = 0, "", " | ")
+            a.text = a.text + strich + JOIN$([x.text FOR x IN z.absaetze WHERE x.text <> ""], " ")
+            a.roh = a.roh + strich + JOIN$([x.roh FOR x IN z.absaetze WHERE x.roh <> ""], " ")
+        NEXT
+        IF REGEX_TEST(a.roh, "[^ |]") THEN ARRAY_PUSH(draussen, a)
+    NEXT
+    z.absaetze = draussen
+END SUB
+
+' --- Ein Absatz ist zu Ende ---------------------------------------------------------------------
+
+' Aus den Laeufen wird Markdown: Leerzeichen am Rand bleiben draussen, sonst
+' gaelten die Sterne nicht
+FUNCTION laeufeMarkdown$(laeufe AS ARRAY OF Wordlauf, schlicht AS BOOLEAN) AS STRING
+    DIM aus AS STRING = ""
+    DIM l AS Wordlauf
+    FOR EACH l IN laeufe
+        IF l.notiz THEN
+            IF NOT schlicht THEN aus = aus + "<!-- " + TRIM$(REGEX_REPLACE(REPLACE$(l.text, "-->", "-- >"), "\s+", " ")) + " -->"
+        ELSEIF schlicht OR NOT (l.fett OR l.kursiv) OR INSTR(l.text, "*") >= 0 THEN
+            aus = aus + l.text
+        ELSE
+            DIM mark AS STRING = IIF(l.fett AND l.kursiv, "**_", IIF(l.fett, "**", "*"))
+            DIM stueck AS STRING
+            DIM erste AS BOOLEAN = TRUE
+            FOR EACH stueck IN SPLIT$(l.text, LF)
+                DIM kern AS STRING = TRIM$(stueck)
+                IF NOT erste THEN aus = aus + LF
+                erste = FALSE
+                IF kern = "" THEN
+                    aus = aus + stueck
+                ELSE
+                    DIM vorn AS INTEGER = INSTR(stueck, LEFT$(kern, 1))
+                    aus = aus + LEFT$(stueck, vorn) + mark + kern + IIF(LEN(mark) = 3, "_**", mark) + MID$(stueck, vorn + LEN(kern))
+                END IF
+            NEXT
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+SUB absatzFertig(z AS Wordleser, s AS Wordstil, a AS Wordabsatz)
+    DIM laeufe AS ARRAY OF Wordlauf = z.laeufe
+    z.laeufe = []
+    IF s = NIL THEN s = stilGanz(z, z.vorgabe)
+    ' die Verzeichnisse baut Rauchzeichen selbst
+    IF REGEX_TEST(s.name, "^(toc|verzeichnis|inhaltsverzeichnis)") OR feldStumm(z) THEN RETURN
+    a.roh = TRIM$(REGEX_REPLACE(laeufeMarkdown$(laeufe, TRUE), "[ \t]+", " "))
+    DIM texte AS ARRAY OF Wordlauf = [l FOR l IN laeufe WHERE NOT l.notiz AND TRIM$(l.text) <> ""]
+    a.auffaellig = LEN(texte) > 0 AND (s.mitte = 1 OR s.gross > z.groesse + 3 OR LEN([l FOR l IN texte WHERE NOT l.fett]) = 0)
+
+    a.art = "absatz"
+    a.ebene = s.ebene
+    IF s.name = "title" OR s.name = "titel" THEN
+        a.art = "titel"
+    ELSEIF s.ebene >= 0 AND s.ebene < 9 THEN
+        a.art = "kopf"
+    ELSEIF REGEX_TEST(a.roh, "^[\s*#~•·⁂✻❖◆+=_—–-]{1,20}$") AND REGEX_TEST(a.roh, "[*#~•⁂✻❖◆+]|(\S\s*){3}") THEN
+        a.art = "wechsel"
+    ELSEIF REGEX_TEST(s.name, "quote|zitat") THEN
+        a.art = "zitat"
+    END IF
+    DIM l AS Wordliste = NIL
+    IF s.liste <> "" AND s.liste <> "0" AND MAPHAS(z.listen, s.liste + "/" + STR$(s.stufe)) THEN l = z.listen[s.liste + "/" + STR$(s.stufe)]
+    IF l <> NIL THEN
+        IF l.art = "none" THEN l = NIL
+    END IF
+    IF l <> NIL THEN
+        DIM zahl AS INTEGER = listenZahl(z, l, s.stufe)
+        IF a.art = "absatz" AND a.roh <> "" THEN
+            a.art = "liste"
+            a.marke = REPEAT$(" ", 2 * s.stufe) + IIF(l.art = "bullet", "- ", STR$(zahl) + ". ")
+        ELSEIF a.art = "kopf" AND a.roh = "" AND l.art <> "bullet" THEN
+            ' "Kapitel 3" steht nur in der Nummerierung
+            a.roh = TRIM$(REGEX_REPLACE(l.muster, "%\d", STR$(zahl)))
+        END IF
+    END IF
+
+    SELECT CASE a.art
+        CASE "titel", "kopf"
+            a.roh = TRIM$(REGEX_REPLACE(a.roh, "\s+", " "))
+            a.text = a.roh
+            ' was an einer Ueberschrift haengt, kommt als eigene Zeile darunter
+            a.marke = laeufeMarkdown$([x FOR x IN laeufe WHERE x.notiz], FALSE)
+        CASE ELSE
+            ' eine Vorlage, die alles schraeg setzt, ist hier das Zeichen davor
+            IF a.art = "zitat" THEN
+                DIM x AS Wordlauf
+                FOR EACH x IN laeufe
+                    IF s.kursiv = 1 THEN x.kursiv = NOT x.kursiv
+                NEXT
+            END IF
+            a.text = laeufeMarkdown$(laeufe, FALSE)
+            ' eine Notiz vor dem Absatz bekommt ihre eigene Zeile
+            IF a.art = "absatz" THEN a.text = REGEX_REPLACE(a.text, "^((<!--.*?-->)+)\s*(\S)", "\1" + LF + "\3")
+    END SELECT
+    IF a.roh = "" AND (a.text = "" OR TRIM$(a.text) = "") THEN a.art = "leer"
+    ARRAY_PUSH(z.absaetze, a)
+END SUB
+
+' --- Alles zusammen: Titel, Ebenen, Szenenwechsel --------------------------------------------------
+
+' Sieht ein Absatz ohne Vorlage aus wie eine Ueberschrift? 0 = Teil, 1 = Kapitel, -1 = nein
+FUNCTION kopfAmAussehen(a AS Wordabsatz) AS INTEGER
+    IF a.art <> "absatz" OR a.roh = "" OR LEN(a.roh) > 70 OR INSTR(a.roh, LF) >= 0 THEN RETURN -1
+    IF REGEX_TEST(a.roh, "[.,;:!?…“”»«]$") AND NOT REGEX_TEST(a.roh, "^\S{1,6}\.$") THEN RETURN -1
+    DIM zahl AS STRING = "([0-9]{1,3}|[IVXLC]{1,7}|eins|zwei|drei|[A-Za-zäöüß]{3,14}te[rs]?)"
+    IF REGEX_TEST(a.roh, "(?i)^(teil|part|buch) " + zahl + "\b") OR REGEX_TEST(a.roh, "(?i)^(erster|zweiter|dritter|vierter|fünfter) teil\b") THEN RETURN 0
+    IF REGEX_TEST(a.roh, "(?i)^(kapitel|chapter) " + zahl + "\b") OR REGEX_TEST(a.roh, "(?i)^([0-9]{1,3}\.|[a-zäöüß]{3,14}tes) kapitel\b") THEN RETURN 1
+    IF REGEX_TEST(a.roh, "(?i)^(prolog|epilog|vorwort|nachwort|danksagung)$") THEN RETURN 1
+    IF a.auffaellig AND (a.umbruch OR REGEX_TEST(a.roh, "^([0-9]{1,3}|[IVXLC]{1,7})\.?$")) THEN RETURN 1
+    RETURN -1
+END FUNCTION
+
+' Ein von Hand gesetztes Inhaltsverzeichnis: unter "Inhalt" steht nichts als
+' Zeilen mit einer Seitenzahl. Rauchzeichen baut seines selbst.
+SUB verzeichnisWeg(BYREF liste AS ARRAY OF Wordabsatz)
+    DIM i AS INTEGER
+    DIM j AS INTEGER
+    FOR i = 0 TO LEN(liste) - 1
+        IF liste[i].art = "kopf" AND REGEX_TEST(liste[i].roh, "(?i)^(inhalt|inhaltsverzeichnis|contents|table of contents)$") THEN
+            DIM texte AS INTEGER = 0
+            DIM zahlen AS INTEGER = 0
+            j = i + 1
+            WHILE j < LEN(liste)
+                IF liste[j].art = "kopf" THEN EXIT WHILE
+                IF liste[j].roh <> "" THEN texte = texte + 1
+                IF REGEX_TEST(liste[j].roh, "\d$") THEN zahlen = zahlen + 1
+                j = j + 1
+            WEND
+            IF zahlen * 5 < texte * 4 THEN RETURN
+            DIM neu AS ARRAY OF Wordabsatz = []
+            DIM k AS INTEGER
+            FOR k = 0 TO LEN(liste) - 1
+                IF k < i OR k >= j THEN ARRAY_PUSH(neu, liste[k])
+            NEXT
+            liste = neu
+            RETURN
+        END IF
+    NEXT
+END SUB
+
+' Ohne die Vorlage "Titel": faengt der Text vor dem ersten Kapitel mit einer
+' kurzen, auffaelligen Zeile an, ist sie es; darunter steht oft "von ...".
+SUB titelSuchen(f AS Wordfund, BYREF liste AS ARRAY OF Wordabsatz)
+    DIM koepfe AS INTEGER = LEN([a FOR a IN liste WHERE a.art = "kopf"])
+    DIM i AS INTEGER = 0
+    WHILE i < LEN(liste)
+        IF liste[i].art <> "leer" THEN EXIT WHILE
+        i = i + 1
+    WEND
+    IF koepfe = 0 OR i >= LEN(liste) THEN RETURN
+    DIM a AS Wordabsatz = liste[i]
+    IF a.art <> "absatz" OR NOT a.auffaellig OR LEN(a.roh) > 70 OR INSTR(a.roh, LF) >= 0 OR REGEX_TEST(a.roh, "[.,;:]$") THEN RETURN
+    f.titel = a.roh
+    ARRAY_REMOVE_AT(liste, i)
+    WHILE i < LEN(liste)
+        IF liste[i].art <> "leer" THEN EXIT WHILE
+        i = i + 1
+    WEND
+    IF i >= LEN(liste) THEN RETURN
+    IF liste[i].art = "absatz" AND REGEX_TEST(liste[i].roh, "^(von|by) \S.{2,48}[^.:;,!?]$") THEN
+        f.autor = TRIM$(MID$(liste[i].roh, INSTR(liste[i].roh, " ")))
+        ARRAY_REMOVE_AT(liste, i)
+    END IF
+END SUB
+
+SUB wordOrdnen(z AS Wordleser)
+    DIM f AS Wordfund = z.fund
+    DIM liste AS ARRAY OF Wordabsatz
+    DIM a AS Wordabsatz
+    DIM i AS INTEGER
+    DIM koepfe AS INTEGER = 0
+    FOR EACH a IN z.absaetze
+        IF a.art = "titel" AND a.roh <> "" AND f.titel = "" THEN
+            f.titel = a.roh
+            IF a.marke <> "" THEN
+                a.art = "absatz"
+                a.text = a.marke
+                a.roh = ""
+                ARRAY_PUSH(liste, a)
+            END IF
+            CONTINUE
+        END IF
+        IF a.art = "titel" THEN a.art = "absatz"
+        ' der Autor unter dem Titel steht schon in der Datei
+        IF koepfe = 0 AND f.autor <> "" AND a.roh = f.autor THEN CONTINUE
+        IF a.art = "kopf" AND a.roh = "" THEN a.art = "leer"
+        IF a.art = "kopf" THEN koepfe = koepfe + 1
+        ARRAY_PUSH(liste, a)
+    NEXT
+    IF koepfe = 0 THEN
+        FOR EACH a IN liste
+            DIM e AS INTEGER = kopfAmAussehen(a)
+            IF e >= 0 THEN
+                a.art = "kopf"
+                a.ebene = e
+                a.text = a.roh
+                a.marke = ""
+                f.erraten = TRUE
+                koepfe = koepfe + 1
+            END IF
+        NEXT
+    END IF
+
+    verzeichnisWeg(liste)
+    IF f.titel = "" THEN titelSuchen(f, liste)
+
+    ' Leerzeilen: nur zwischen zwei Absaetzen sagen sie etwas, und nur wenn sie
+    ' nicht hinter jedem stehen
+    DIM paare AS INTEGER = 0
+    DIM leere AS ARRAY OF Wordabsatz
+    DIM davor AS Wordabsatz = NIL
+    DIM luecke AS Wordabsatz = NIL
+    FOR EACH a IN liste
+        IF a.art = "leer" THEN
+            IF luecke = NIL THEN luecke = a
+        ELSE
+            IF davor <> NIL THEN
+                IF davor.art = "absatz" AND a.art = "absatz" THEN
+                    paare = paare + 1
+                    IF luecke <> NIL THEN ARRAY_PUSH(leere, luecke)
+                END IF
+            END IF
+            davor = a
+            luecke = NIL
+        END IF
+    NEXT
+    IF LEN(leere) * 6 <= paare THEN
+        FOR EACH a IN leere
+            a.art = "wechsel"
+        NEXT
+        f.luecken = LEN(leere)
+    END IF
+
+    ' Welche Ebene ist was? Heisst auch nur jede dritte oberste "Kapitel 3" oder
+    ' "3 · Der Nebel", sind es Kapitel. Sonst sind es Teile, wenn auf die
+    ' meisten gleich die naechste Ebene folgt.
+    DIM oben AS INTEGER = 99
+    FOR EACH a IN liste
+        IF a.art = "kopf" THEN oben = MIN(oben, a.ebene)
+    NEXT
+    DIM benannt AS INTEGER = 0
+    DIM alle AS INTEGER = 0
+    DIM blosse AS INTEGER = 0
+    DIM unten AS INTEGER = 99
+    davor = NIL
+    FOR EACH a IN liste
+        IF a.art = "leer" THEN CONTINUE
+        IF a.art = "kopf" AND a.ebene = oben THEN
+            alle = alle + 1
+            IF REGEX_TEST(a.roh, "(?i)^((kapitel|chapter)\b|[0-9]{1,3}\b|(prolog|epilog)$)") THEN benannt = benannt + 1
+        END IF
+        IF a.art = "kopf" AND a.ebene > oben THEN
+            unten = MIN(unten, a.ebene)
+            IF davor <> NIL THEN
+                IF davor.art = "kopf" AND davor.ebene = oben THEN blosse = blosse + 1
+            END IF
+        END IF
+        davor = a
+    NEXT
+    DIM teile AS BOOLEAN = unten < 99 AND blosse * 2 > alle AND benannt * 3 <= alle
+    ' eine einzige oben ueber allem ist der Titel
+    DIM erste AS BOOLEAN = TRUE
+    DIM zeilen AS ARRAY OF STRING
+    DIM vorher AS STRING = ""
+    FOR EACH a IN liste
+        IF a.art = "leer" THEN CONTINUE
+        DIM zeile AS STRING = ""
+        IF a.art = "kopf" AND teile AND alle = 1 AND a.ebene = oben AND erste AND f.titel = "" THEN
+            f.titel = a.roh
+            teile = FALSE
+            oben = unten
+            erste = FALSE
+            IF a.marke <> "" THEN ARRAY_PUSH(zeilen, a.marke)
+            CONTINUE
+        END IF
+        erste = FALSE
+        SELECT CASE a.art
+            CASE "kopf"
+                ' ohne Teile heissen die Kapitel hier ##, darueber ist Platz fuer den Titel
+                DIM tief AS INTEGER = IIF(a.ebene = oben, IIF(teile, 1, 2), IIF(teile AND a.ebene = unten, 2, 3))
+                IF tief = 2 THEN f.kapitel = f.kapitel + 1
+                zeile = REPEAT$("#", tief) + " " + a.text
+                IF a.marke <> "" THEN zeile = zeile + LF + LF + a.marke
+            CASE "wechsel"
+                zeile = "* * *"
+            CASE "zitat"
+                zeile = "> " + REPLACE$(TRIM$(a.text), LF, LF + "> ")
+            CASE "liste"
+                zeile = a.marke + REGEX_REPLACE(TRIM$(a.text), "\s*\n\s*", " ")
+            CASE ELSE
+                zeile = absatzZeilen$(a.text)
+        END SELECT
+        ' Listen und Zitate bleiben beisammen, sonst steht eine Leerzeile dazwischen
+        IF vorher <> "" AND NOT (a.art = vorher AND (a.art = "liste" OR a.art = "zitat" OR a.art = "tabelle")) THEN ARRAY_PUSH(zeilen, "")
+        ARRAY_PUSH(zeilen, zeile)
+        vorher = a.art
+    NEXT
+    f.text = JOIN$(zeilen, LF) + IIF(LEN(zeilen) > 0, LF, "")
+END SUB
+
+' Umbrueche im Absatz werden Zeilen; was am Anfang einer Zeile in Markdown
+' etwas bedeutete, wird entschaerft
+FUNCTION absatzZeilen$(text AS STRING) AS STRING
+    DIM aus AS ARRAY OF STRING
+    DIM zeile AS STRING
+    FOR EACH zeile IN SPLIT$(text, LF)
+        zeile = TRIM$(REGEX_REPLACE(zeile, "[ \t]+", " "))
+        ' ein Strich am Anfang ist woertliche Rede, kein Listenpunkt
+        IF REGEX_TEST(zeile, "^[-+] ") THEN zeile = "–" + MID$(zeile, 1)
+        IF REGEX_TEST(zeile, "^(#{1,6}( |$)|>)") THEN zeile = CHR$(8203) + zeile
+        IF zeile <> "" THEN ARRAY_PUSH(aus, zeile)
+    NEXT
+    RETURN JOIN$(aus, LF)
+END FUNCTION
+
+' Der ganze Text mit seinem Titel davor
+FUNCTION wordText$(f AS Wordfund) AS STRING
+    IF f.titel = "" THEN RETURN f.text
+    RETURN "# " + f.titel + LF + LF + f.text
+END FUNCTION
+
+FUNCTION wordZahl$(n AS INTEGER, eins AS STRING, viele AS STRING) AS STRING
+    RETURN IIF(n = 1, eins, STR$(n) + " " + viele)
+END FUNCTION
+
+' Was anders ist als in der Datei, in ganzen Saetzen; "" = nichts
+FUNCTION wordBericht$(f AS Wordfund) AS STRING
+    DIM s AS ARRAY OF STRING
+    IF f.erraten THEN ARRAY_PUSH(s, "Die Überschriften sind am Aussehen erkannt, denn die Datei hat keine Formatvorlagen dafür.")
+    IF f.luecken > 0 THEN ARRAY_PUSH(s, wordZahl$(f.luecken, "Eine Leerzeile", "Leerzeilen") + " zwischen Absätzen " + IIF(f.luecken = 1, "ist jetzt ein Szenenwechsel.", "sind jetzt Szenenwechsel."))
+    IF f.kommentare > 0 THEN ARRAY_PUSH(s, wordZahl$(f.kommentare, "Ein Kommentar steht", "Kommentare stehen") + " als Notiz im Text.")
+    IF f.fussnoten > 0 THEN ARRAY_PUSH(s, wordZahl$(f.fussnoten, "Eine Fußnote steht", "Fußnoten stehen") + " als Notiz im Text.")
+    IF f.ueberarbeitet THEN ARRAY_PUSH(s, "Die Änderungen aus der Überarbeitung sind übernommen.")
+    IF f.tabellen > 0 THEN ARRAY_PUSH(s, wordZahl$(f.tabellen, "Eine Tabelle ist", "Tabellen sind") + " jetzt einfacher Text.")
+    IF f.bilder > 0 THEN ARRAY_PUSH(s, wordZahl$(f.bilder, "Ein Bild oder Textfeld fehlt.", "Bilder oder Textfelder fehlen."))
+    RETURN JOIN$(s, LF)
+END FUNCTION

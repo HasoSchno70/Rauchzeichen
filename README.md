@@ -26,7 +26,41 @@ ihren Farben, ebenso der Stand jeder Szene.
 hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text.
 
-## Stand: Stufe 17 – Sicherungen
+## Stand: Stufe 18 – Word-Dateien
+
+![Ein Buch als Word-Datei ausgeben](screenshot-word.png)
+
+**Eine `.docx` öffnen** geht wie bei jedem anderen Text (`Strg+O`, oder als
+Datei beim Start). Das Original bleibt, wie es ist: sein Inhalt kommt als neuer
+Text auf das Blatt. Hat es Kapitel, fragt Rauchzeichen, ob daraus ein **Buch**
+werden soll, mit Teilen, Kapiteln, Szenen, Titel und Autor.
+
+- **Es bleiben** Überschriften, fett und kursiv, Zitate, Listen und
+  Szenenwechsel. **Kommentare, Fuß- und Endnoten** stehen danach als Notiz im
+  Text, die Kommentare mit dem Namen davor.
+- **Überarbeitete Texte** kommen im neuen Stand: Eingefügtes ist dabei,
+  Gelöschtes nicht.
+- **Ohne Formatvorlagen** geschrieben? Dann gilt als Kapitel, was so aussieht:
+  „Kapitel 3“, „Prolog“, oder eine fette oder mittige Zeile auf einer neuen
+  Seite. Seltene Leerzeilen zwischen zwei Absätzen werden Szenenwechsel.
+- **Es fehlen** Bilder, Textfelder und das Aussehen; Tabellen werden einfacher
+  Text. Was anders ist als in der Datei, sagt Rauchzeichen nach dem Öffnen.
+- **Alte `.doc` und Dateien mit Kennwort** liest es nicht. Word und
+  LibreOffice speichern sie als `.docx` ohne Kennwort.
+
+**Als Word-Datei speichern** steht unter *Buch* (`Strg+E`) neben PDF, EPUB und
+HTML, für ganze Bücher, einzelne Kapitel und einzelne Texte. Alles liegt in den
+Formatvorlagen, die Word selbst kennt: die Kapitel stehen im
+Navigationsbereich, und wer den Stil eines Verlags braucht, ändert eine Vorlage.
+
+- **Als Normseite einrichten**: 30 Zeilen zu 60 Zeichen in
+  Schreibmaschinenschrift, Name, Titel und Seitenzahl oben.
+- **Notizen als Kommentare**: die Notizen aus dem Text stehen am Rand. Ohne
+  diesen Haken gehen sie nicht mit.
+- Das **Inhaltsverzeichnis** ist ein Feld. Word trägt die Seitenzahlen beim
+  Öffnen ein; LibreOffice erst nach *Extras → Verzeichnisse aktualisieren*.
+
+Aus Stufe 17 – Sicherungen:
 
 ![Ein Stand von gestern im Vergleich](screenshot-sicherungen.png)
 
@@ -555,6 +589,7 @@ je Szene und das Schreibziel, `stil.dhtest` die Stilprüfung,
 `zeitangabe.dhtest` welche Zeitangaben verstanden werden und wie sie sich
 ordnen, `zeitstrahl.dhtest` Handlungsstränge, Reihen, Linien und das Ziehen,
 `fassungen.dhtest` das Festhalten, Benennen und Entfernen von Fassungen,
+`word.dhtest` was in einer Word-Datei steht und was aus fremden wird,
 `sicherung.dhtest` wann eine Sicherung entsteht, welche bleiben und was beim
 Zurückholen geschieht, `vergleich.dhtest` was zwischen zwei Texten weg und was neu ist,
 `zuletzt.dhtest` die Liste hinter der Startseite und die Einbände,
@@ -567,7 +602,7 @@ Maße und Ränder der Seiten, `installer.dhtest` was der Installer von GTK
 mitnimmt, `farben.dhtest` ob jede Schrift auf ihrem Grund zu lesen ist (bei
 Tag und bei Nacht), die Farben der Kapitel und die Größe des Fensters,
 `recherche.dhtest` die Einträge der Recherche, ihre Verknüpfungen und was
-sich öffnen lässt – alle dreiundzwanzig ohne Oberfläche. `grammatik.dhtest`
+sich öffnen lässt – alle vierundzwanzig ohne Oberfläche. `grammatik.dhtest`
 prüft, was vom Modul `grammar` auf das Blatt kommt, was LanguageTool gefragt
 wird und was von seiner Antwort gilt; es braucht kein LanguageTool, ein kleiner Ersatz (`_sprachdienst.dh`) antwortet an
 seiner Stelle. `programm.dhtest` prüft das ganze Programm mit GTK:
@@ -575,7 +610,7 @@ seiner Stelle. `programm.dhtest` prüft das ganze Programm mit GTK:
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
 dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
-`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-suche` mit der Suche im
+`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-Dateien, `--probe-suche` mit der Suche im
 ganzen Projekt, `--probe-bereiche` mit der Leiste links, `--probe-recherche` mit der
 Recherche (geöffnet wird dabei nichts); `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
@@ -625,7 +660,8 @@ das Ziehen und Ablegen (`GTK_DRAG_SOURCE`, `GTK_DROP_TARGET`) und
 16. ~~Startseite~~
 17. ~~Korrektur über das ganze Buch, Berichtigen beim Tippen~~
 18. ~~Grammatik, auf Wunsch auch mit LanguageTool~~
-19. ~~Sicherungen; Änderungen von außen~~ (dieser Stand)
+19. ~~Sicherungen; Änderungen von außen~~
+20. ~~Word-Dateien öffnen und speichern~~ (dieser Stand)
 
 ## Lizenz
 

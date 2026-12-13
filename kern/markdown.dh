@@ -133,8 +133,9 @@ END FUNCTION
 ' Der Titel einer Ueberschrift ohne Zeichen
 FUNCTION kapitelTitel$(zeile AS STRING) AS STRING
     DIM t AS STRING = TRIM$(MID$(zeile, praefixLaenge(zeile)))
-    t = REGEX_REPLACE(t, "\*\*|__|<!--.*?-->", "")
-    t = REGEX_REPLACE(t, "[*_]", "")
+    t = REGEX_REPLACE(t, "\*+|<!--.*?-->", "")
+    ' ein Unterstrich mitten im Wort gehoert zum Wort
+    t = REGEX_REPLACE(t, "\b_+|_+\b", "")
     t = TRIM$(REGEX_REPLACE(t, "[ \t]+#+$", ""))
     IF t = "" THEN t = "(ohne Titel)"
     RETURN t

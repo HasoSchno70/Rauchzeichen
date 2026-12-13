@@ -1,0 +1,55 @@
+' Gemeinsames der Faelle in word.dhtest
+IMPORT "regex"
+IMPORT "../../../kern/text.dh"
+IMPORT "../../../kern/datei.dh"
+IMPORT "../../../kern/markdown.dh"
+IMPORT "../../../kern/projekt.dh"
+IMPORT "../../../kern/karten.dh"
+IMPORT "../../../kern/regeln.dh"
+IMPORT "../../../kern/rechtschreibung.dh"
+IMPORT "../../../kern/buch.dh"
+IMPORT "../../../kern/zip.dh"
+IMPORT "../../../kern/ausgabe.dh"
+IMPORT "../../../kern/word.dh"
+IMPORT "../../../kern/wordlesen.dh"
+
+CONST LF = CHR$(10)
+
+' Eine Word-Datei, wie sie ein anderes Programm schriebe: nur das Noetigste.
+' In den Stuecken steht ' statt ".
+SUB fremd(datei AS STRING, koerper AS STRING, dazu AS ARRAY OF STRING = [], haupt AS STRING = "word/document.xml")
+    DIM kopf AS STRING = "<?xml version='1.0' encoding='UTF-8'?>"
+    DIM raum AS STRING = " xmlns:w='" + WORD_XMLNS + "'"
+    DIM a AS Archiv = NEW Archiv()
+    a.Text("[Content_Types].xml", "<Types/>")
+    a.Text("_rels/.rels", w$(kopf + "<Relationships><Relationship Id='a' Type='x/core-properties' Target='docProps/core.xml'/><Relationship Id='b' Type='x/officeDocument' Target='/" + haupt + "'/></Relationships>"))
+    a.Text(haupt, w$(kopf + "<w:document" + raum + "><w:body>" + koerper + "<w:sectPr/></w:body></w:document>"))
+    DIM t AS STRING
+    FOR EACH t IN dazu
+        ' "styles|<w:style ...>" -- der Name sagt, worin es steckt
+        DIM name AS STRING = LEFT$(t, INSTR(t, "|"))
+        a.Text("word/" + name + ".xml", w$(kopf + "<w:" + name + raum + ">" + MID$(t, LEN(name) + 1) + "</w:" + name + ">"))
+    NEXT
+    FILE_WRITE_BYTES(datei, zipBauen(a))
+END SUB
+
+' Ein Absatz: Vorlage (oder "") und seine Laeufe; einfacher Text ohne < wird einer
+FUNCTION p$(stil AS STRING, innen AS STRING, dazu AS STRING = "") AS STRING
+    IF innen <> "" AND LEFT$(innen, 1) <> "<" THEN innen = r$(innen)
+    RETURN "<w:p><w:pPr>" + IIF(stil = "", "", "<w:pStyle w:val='" + stil + "'/>") + dazu + "</w:pPr>" + innen + "</w:p>"
+END FUNCTION
+
+FUNCTION r$(text AS STRING, wie AS STRING = "") AS STRING
+    RETURN "<w:r>" + IIF(wie = "", "", "<w:rPr>" + wie + "</w:rPr>") + "<w:t xml:space='preserve'>" + text + "</w:t></w:r>"
+END FUNCTION
+
+FUNCTION stil$(id AS STRING, name AS STRING, basis AS STRING = "", innen AS STRING = "", art AS STRING = "paragraph") AS STRING
+    RETURN "<w:style w:type='" + art + "' w:styleId='" + id + "'" + IIF(id = "Standard", " w:default='1'", "") + "><w:name w:val='" + name + "'/>" + IIF(basis = "", "", "<w:basedOn w:val='" + basis + "'/>") + innen + "</w:style>"
+END FUNCTION
+
+SUB lesen(datei AS STRING)
+    DIM f AS Wordfund = wordLesen(datei)
+    PRINT "["; f.titel; "] ["; f.autor; "] "; f.kapitel
+    PRINT f.text;
+    PRINT "("; REPLACE$(wordBericht$(f), LF, " / "); ")"
+END SUB

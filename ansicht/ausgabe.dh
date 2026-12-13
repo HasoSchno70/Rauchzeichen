@@ -10,7 +10,8 @@ DIM AUS_HINWEISE AS ARRAY OF STRING = [
     "Zum Drucken oder Verschicken: Titelseite, Inhalt mit Seitenzahlen, jedes Kapitel auf einer neuen Seite.",
     "Für Verlage: 30 Zeilen zu höchstens 60 Zeichen, Schreibmaschinenschrift, Titel und Seitenzahl oben.",
     "Für E-Book-Reader, Tablet und Telefon. Die Schrift stellt ein, wer liest.",
-    "Eine einzige Datei für den Browser."]
+    "Eine einzige Datei für den Browser.",
+    "Für Lektorat und Verlag: eine .docx mit Formatvorlagen, auch für LibreOffice."]
 
 FUNCTION ausgabeSichtbar() AS BOOLEAN
     RETURN rechts = "ausgabe" AND NOT fokus
@@ -34,7 +35,8 @@ SUB ausgabeZeigen()
     GTK_SET_PROPERTY(ausUmfangTeil, "visible", projektOffen)
     GTK_SET_PROPERTY(ausSeitenTeil, "visible", w.art = "pdf")
     GTK_SET_PROPERTY(ausBildTeil, "visible", w.art = "epub")
-    GTK_SET_PROPERTY(ausTitelei, "visible", w.art = "pdf" OR w.art = "html")
+    GTK_SET_PROPERTY(ausTitelei, "visible", w.art = "pdf" OR w.art = "html" OR w.art = "docx")
+    GTK_SET_PROPERTY(ausWordTeil, "visible", w.art = "docx")
     GTK_SET_SELECTED(ausPapier, ARRAY_INDEXOF(BUCH_PAPIERE, w.papier))
     GTK_SET_PROPERTY(ausMassZeile, "visible", w.papier = "eigen")
     GTK_SET_VALUE(ausBreite, w.breite)
@@ -47,6 +49,8 @@ SUB ausgabeZeigen()
     GTK_SET_CHECKED(ausBlocksatz, w.blocksatz)
     GTK_SET_CHECKED(ausTrennen, w.trennen)
     GTK_SET_CHECKED(ausTitelei, w.titelei)
+    GTK_SET_CHECKED(ausNorm, w.alsNorm)
+    GTK_SET_CHECKED(ausNotizen, w.notizen)
     GTK_SET_CHECKED(ausFertig, ausNur)
     GTK_SET_PROPERTY(ausTrennen, "sensitive", trennDatei$(ausgabeSprache$(), trennOrdner()) <> "")
     GTK_SET_SELECTED(ausSprache, ARRAY_INDEXOF(BUCH_SPRACHEN, ausgabeSprache$()))
@@ -167,6 +171,8 @@ SUB ausgabeLesen()
     w.blocksatz = GTK_GET_CHECKED(ausBlocksatz)
     w.trennen = GTK_GET_CHECKED(ausTrennen)
     w.titelei = GTK_GET_CHECKED(ausTitelei)
+    w.alsNorm = GTK_GET_CHECKED(ausNorm)
+    w.notizen = GTK_GET_CHECKED(ausNotizen)
     ausNur = GTK_GET_CHECKED(ausFertig)
     DIM sprache AS STRING = ausgabeSprache$()
     IF GTK_GET_SELECTED(ausSprache) >= 0 THEN sprache = BUCH_SPRACHEN[GTK_GET_SELECTED(ausSprache)]
@@ -189,7 +195,7 @@ FUNCTION wahlKennung$() AS STRING
     DIM w AS Ausgabewahl = ausJetzt
     DIM ab AS INTEGER = -1
     IF projektOffen AND ausAb <> NIL THEN ab = stelleVon(ausAb)
-    RETURN JOIN$([w.art, papierMass$(w), w.schrift, STR$(w.punkt), STR$(w.blocksatz), STR$(w.trennen), STR$(w.titelei), ausgabeSprache$(), STR$(ab), STR$(ausNur)], "|")
+    RETURN JOIN$([w.art, papierMass$(w), w.schrift, STR$(w.punkt), STR$(w.blocksatz), STR$(w.trennen), STR$(w.titelei), STR$(w.alsNorm), STR$(w.notizen), ausgabeSprache$(), STR$(ab), STR$(ausNur)], "|")
 END FUNCTION
 
 SUB ausgabeGetippt()
@@ -237,14 +243,17 @@ SUB ausgabeMerken()
     einstSetzenJa("ausgabe.blocksatz", ausJetzt.blocksatz)
     einstSetzenJa("ausgabe.trennen", ausJetzt.trennen)
     einstSetzenJa("ausgabe.titelei", ausJetzt.titelei)
+    einstSetzenJa("ausgabe.wordnorm", ausJetzt.alsNorm)
+    einstSetzenJa("ausgabe.wordnotizen", ausJetzt.notizen)
     vorschauWeg()
 END SUB
 
 ' --- Ausgeben ---------------------------------------------------------------------------
 
 FUNCTION ausgabeBuch() AS Buchtext
-    IF projektOffen THEN RETURN buchAusProjekt(buch, ausgabeAutor$(), buch.sprache, IIF(ausAb = NIL, -1, stelleVon(ausAb)), ausNur)
-    DIM b AS Buchtext = buchAusText(letzterText, textTitel$(), ausgabeAutor$(), ausgabeSprache$())
+    DIM mitNotizen AS BOOLEAN = ausJetzt.art = "docx" AND ausJetzt.notizen
+    IF projektOffen THEN RETURN buchAusProjekt(buch, ausgabeAutor$(), buch.sprache, IIF(ausAb = NIL, -1, stelleVon(ausAb)), ausNur, mitNotizen)
+    DIM b AS Buchtext = buchAusText(letzterText, textTitel$(), ausgabeAutor$(), ausgabeSprache$(), mitNotizen)
     IF ausTitel <> "" THEN b.titel = ausTitel
     RETURN b
 END FUNCTION
@@ -345,7 +354,7 @@ SUB vorschauOeffnen()
         DOC_OPEN(datei)
         melden("Vorschau geöffnet " + uhrzeit$())
     CATCH e
-        GTK_MESSAGE$(fenster, IIF(ausJetzt.art = "epub", "Auf diesem Rechner öffnet kein Programm EPUB-Dateien. Speichern geht trotzdem.", "Die Vorschau ließ sich nicht öffnen:" + LF + e), "info")
+        GTK_MESSAGE$(fenster, IIF(ausJetzt.art = "epub" OR ausJetzt.art = "docx", "Auf diesem Rechner öffnet kein Programm " + IIF(ausJetzt.art = "epub", "EPUB", "Word") + "-Dateien. Speichern geht trotzdem.", "Die Vorschau ließ sich nicht öffnen:" + LF + e), "info")
     END TRY
 END SUB
 
@@ -404,7 +413,7 @@ FUNCTION ausgabeBefehl(tag AS STRING) AS BOOLEAN
         CASE "ausgabe_speichern"
             IF ausgabeBereit() THEN
                 DIM e AS STRING = ausgabeEndung$(ausJetzt.art)
-                DIM ziel AS STRING = GTK_FILE_SAVE$(fenster, "Als Buch ausgeben", ausgabeTitel$() + e, UPPER$(MID$(e, 1)) + "|*" + e)
+                DIM ziel AS STRING = GTK_FILE_SAVE$(fenster, "Als Buch ausgeben", ausgabeTitel$() + e, IIF(e = ".docx", "Word", UPPER$(MID$(e, 1))) + "|*" + e)
                 IF ziel <> "" THEN ausgabeSpeichernNach(ziel)
             END IF
         CASE ELSE

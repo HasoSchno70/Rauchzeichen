@@ -1,13 +1,13 @@
-' Rauchzeichen -- ein Buch als Datei ausgeben: PDF, Normseiten, EPUB, HTML
+' Rauchzeichen -- ein Buch als Datei ausgeben: PDF, Normseiten, EPUB, HTML, Word
 '
-' Die vier Arten teilen sich die Wahl (was im Feld rechts einzustellen ist)
+' Die fuenf Arten teilen sich die Wahl (was im Feld rechts einzustellen ist)
 ' und das Schreiben. Geschrieben wird neben das Ziel und dann umbenannt, wie
 ' bei jeder Datei: eine alte Fassung geht erst, wenn die neue ganz ist.
-' Ohne Oberflaeche; braucht buch, ausgabe, satz, trennung, datei.
+' Ohne Oberflaeche; braucht buch, ausgabe, word, satz, trennung, datei.
 
 IMPORT "zeit"
 
-DIM AUSGABE_ARTEN AS ARRAY OF STRING = ["pdf", "norm", "epub", "html"]
+DIM AUSGABE_ARTEN AS ARRAY OF STRING = ["pdf", "norm", "epub", "html", "docx"]
 ' Kennung (Breite x Hoehe in mm) und Name; die ersten drei kann jedes Drachenhauch
 CONST ALTE_PAPIERE = 3
 DIM ALLE_PAPIERE AS ARRAY OF STRING = [
@@ -41,7 +41,9 @@ CLASS Ausgabewahl
     DIM punkt AS FLOAT
     DIM blocksatz AS BOOLEAN
     DIM trennen AS BOOLEAN
-    DIM titelei AS BOOLEAN          ' Titelseite und Inhaltsverzeichnis (PDF, HTML)
+    DIM titelei AS BOOLEAN          ' Titelseite und Inhaltsverzeichnis (PDF, HTML, Word)
+    DIM alsNorm AS BOOLEAN          ' Word: eingerichtet wie eine Normseite
+    DIM notizen AS BOOLEAN          ' Word: Notizen als Kommentare
 END CLASS
 
 ' Die Papiere zur Wahl: teil 0 = ihre Kennungen, 1 = ihre Namen
@@ -85,7 +87,7 @@ FUNCTION ausgabewahl(art AS STRING, papier AS STRING, schrift AS STRING, punkt A
 END FUNCTION
 
 FUNCTION ausgabeEndung$(art AS STRING) AS STRING
-    IF art = "epub" OR art = "html" THEN RETURN "." + art
+    IF art = "epub" OR art = "html" OR art = "docx" THEN RETURN "." + art
     RETURN ".pdf"
 END FUNCTION
 
@@ -116,6 +118,8 @@ FUNCTION buchAusgeben(b AS Buchtext, w AS Ausgabewahl, umschlag AS STRING, muste
     DIM zwischen AS STRING = ziel + ".rauchzeichen-tmp"
     IF w.art = "epub" THEN
         FILE_WRITE_BYTES(zwischen, buchEpub(b, umschlag, weltzeit$()))
+    ELSEIF w.art = "docx" THEN
+        FILE_WRITE_BYTES(zwischen, buchDocx(b, w.alsNorm, w.titelei, weltzeit$()))
     ELSE
         DIM art AS Satzart
         IF w.art = "norm" THEN

@@ -717,7 +717,8 @@ END FUNCTION
 
 ' Was die Ueberschriften eines Textes sind. Hat er # und ##, sind das Teile
 ' und Kapitel -- ausser die einzige # steht ganz vorn: dann ist sie der
-' Titel. Hat er nur eine Ebene, sind das Kapitel.
+' Titel. Der ist sie auch, wenn gleich die naechste # folgt, denn ein Teil
+' ohne Kapitel waere keiner. Hat er nur eine Ebene, sind das Kapitel.
 CLASS Aufbau
     DIM titelZeile AS INTEGER       ' -1 = keine
     DIM mitTeilen AS BOOLEAN
@@ -728,22 +729,26 @@ FUNCTION manuskriptAufbau(zeilen AS ARRAY OF STRING) AS Aufbau
     DIM zwei AS INTEGER = 0
     DIM titelZeile AS INTEGER = -1
     DIM textDavor AS BOOLEAN = FALSE
+    DIM titelAllein AS BOOLEAN = FALSE  ' vorn steht # und gleich wieder #
+    DIM danach AS INTEGER = 0           ' wie viele Zeilen mit Text seit dem Titel
     DIM i AS INTEGER
     FOR i = 0 TO LEN(zeilen) - 1
+        IF titelZeile >= 0 AND TRIM$(zeilen[i]) <> "" THEN danach = danach + 1
         SELECT CASE zeilenArt$(zeilen[i])
             CASE "h1"
                 eins = eins + 1
                 IF eins = 1 AND NOT textDavor THEN titelZeile = i
+                IF eins = 2 AND danach = 1 THEN titelAllein = TRUE
             CASE "h2"
                 zwei = zwei + 1
         END SELECT
         IF TRIM$(zeilen[i]) <> "" THEN textDavor = TRUE
     NEXT
     ' eine einzige # ganz vorn ueber ## ist der Titel des Buchs
-    IF eins <> 1 OR zwei = 0 THEN titelZeile = -1
+    IF (eins <> 1 AND NOT titelAllein) OR zwei = 0 THEN titelZeile = -1
     DIM a AS Aufbau = NEW Aufbau()
     a.titelZeile = titelZeile
-    a.mitTeilen = eins > 0 AND zwei > 0 AND titelZeile < 0
+    a.mitTeilen = zwei > 0 AND eins > IIF(titelZeile < 0, 0, 1)
     RETURN a
 END FUNCTION
 

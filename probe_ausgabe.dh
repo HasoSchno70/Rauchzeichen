@@ -65,7 +65,7 @@ SUB probeAusgabeSchritt()
             ' eine Aenderung macht das Ergebnis ungueltig
             ausHaken(ausBlocksatz, FALSE)
             ausLesen("Danach")
-            PRINT wahlKennung$() = JOIN$(["pdf", "a6", ausJetzt.schrift, "9.0", "FALSE", "TRUE", "TRUE", "de", "-1", "FALSE"], "|"); " "; wahlKennung$()
+            PRINT wahlKennung$() = JOIN$(["pdf", "a6", ausJetzt.schrift, "9.0", "FALSE", "TRUE", "TRUE", "FALSE", "FALSE", "de", "-1", "FALSE"], "|"); " "; wahlKennung$()
             bildWaehlen(datenOrdner + "/bild.png")
             ausWaehlen(ausArt, 2)
             PRINT "Bild: "; GTK_GET_TEXT$(ausBildName); " "; GTK_GET_PROPERTY_BOOL(ausBildWeg, "sensitive")

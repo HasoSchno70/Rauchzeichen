@@ -143,6 +143,8 @@ punkt=10.5
 blocksatz=ja
 trennen=ja
 titelei=ja
+wordnorm=nein
+wordnotizen=nein
 
 [recht]
 an=ja
@@ -1480,7 +1482,7 @@ IMPORT "{sammlung}/../../../main.dh"
 navigator=ja
 [ausgabe]
 schrift=serif
-art=docx
+art=odt
 punkt=viel
 --- datei daten/bild.png
 kein echtes Bild
@@ -1508,7 +1510,7 @@ PDF: TRUE PDF – gesetztes Buch [Pfeffer] [ Elanda  Asche ] Deutsch | Umfang FA
   7 Seiten | TRUE
 Danach: TRUE PDF – gesetztes Buch [Pfeffer] [ Elanda  Asche ] Deutsch | Umfang FALSE , Seite TRUE, Bild FALSE, Titelei TRUE
   7 Wörter | TRUE
-TRUE pdf|a6|serif|9.0|FALSE|TRUE|TRUE|de|-1|FALSE
+TRUE pdf|a6|serif|9.0|FALSE|TRUE|TRUE|FALSE|FALSE|de|-1|FALSE
 Bild: bild.png TRUE
 Vorschau: Pfeffer.epub TRUE mimetype META-INF/container.xml buch/stil.css buch/umschlag.png buch/umschlag.xhtml buch/titel.xhtml buch/text001.xhtml buch/text002.xhtml buch/text003.xhtml buch/verzeichnis.xhtml buch/verzeichnis.ncx buch/inhalt.opf
 Neues Blatt: TRUE EPUB – für Lesegeräte [] [ Elanda  Asche ] Deutsch | Umfang FALSE , Seite FALSE, Bild TRUE, Titelei FALSE
@@ -1881,4 +1883,33 @@ In der Rede: Feld FALSE FALSE FALSE | 2 Stellen in 1 Szene | 1,0,1 | ganz FALSE
 Verlassen: Feld FALSE FALSE FALSE | 2 Stellen in 1 Szene | 1,0,1 | ganz FALSE
   rot <> blau <„Komm|>
 Gesichert: [recht] an=ja woerterbuch= aus=- mitlanguagetool=nein languagetool= java= ganz=ja tippen=ja anfuehrung=deutsch  
+Ende.
+
+=== word-dateien: ausgeben, als text und als buch oeffnen
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-word
+--- erwartet
+Zuerst: PDF – gesetztes Buch | Word FALSE FALSE FALSE, Titelei TRUE, Seite TRUE
+Word: Word – zum Weiterbearbeiten | Word TRUE FALSE FALSE, Titelei TRUE, Seite FALSE
+TRUE eins.docx: [Salz] [Elanda Asche] ## Eins//a//## Zwei//b//* * *//c/ footer.xml
+TRUE zwei.docx: [Salz] [Elanda Asche] ## Eins//a<!-- gut? -->//## Zwei//b//* * *//c/ header.xml comments.xml
+Vorschau: Salz.docx
+HTML: HTML – eine Webseite | Word FALSE TRUE TRUE, Titelei TRUE, Seite FALSE
+-1
+Gemerkt: html ja ja
+TRUE TRUE FALSE
+# Salz//## Eins//a<!-- gut? -->//## Zwei//b//* * *//c/ [] TRUE [zwei] Aus Word übernommen
+Entwurf: TRUE
+TRUE FALSE
+TRUE Nur so.//Und so./ [kurz]
+TRUE Salz / Elanda Asche Aus Word übernommen: 3 Szenen
+kapitel Eins, szene a, kapitel Zwei, szene b, szene c | a<!-- gut? -->/ []
+Titel: Salz / Autor: Elanda Asche /  / #
+TRUE kapitel.docx: [Salz] [Elanda Asche] ## Zwei//b//* * *//c/ header.xml
 Ende.

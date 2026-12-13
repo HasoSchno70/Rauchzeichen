@@ -1,0 +1,462 @@
+' Word-Dateien schreiben und lesen (kern/word.dh, kern/wordlesen.dh). Dass
+' Word und LibreOffice sie oeffnen, ist von Hand geprueft (README); hier steht,
+' was in der Datei sein muss und was aus fremden wird.
+
+=== hin und zurueck: teile, auszeichnung, listen, notizen
+IMPORT "rz.dh"
+DIM t AS STRING = READALL("buch.md")
+t = TRIM$(REPLACE$(t, CHR$(13), "")) + LF
+DIM b AS Buchtext = buchAusText(t, "", "Elanda & Söhne", "de", TRUE)
+DIM n AS INTEGER
+FOR n = 0 TO 3
+    FILE_WRITE_BYTES("x.docx", buchDocx(b, n MOD 2 = 1, n < 2, "2026-12-13T10:00:00Z"))
+    DIM f AS Wordfund = wordLesen("x.docx")
+    PRINT wordText$(f) = IIF(n < 2, t, REPLACE$(t, "# Salz & <Rauch>" + LF + LF, "")); " "; f.titel; "|"; f.autor; "|"; f.kapitel; "|"; f.kommentare; "|"; wordBericht$(f)
+NEXT
+IF wordText$(f) <> t THEN WRITEALL("anders.md", wordText$(f))
+' ohne Notizen: keine Kommentare
+FILE_WRITE_BYTES("y.docx", buchDocx(buchAusText(t, "", "", "en"), FALSE, TRUE, "2026-12-13T10:00:00Z"))
+PRINT ARRAY_INDEXOF(ZIP_LIST("y.docx"), "word/comments.xml"); " "; INSTR(ZIP_READ$("y.docx", "word/document.xml"), "Wind"); " "; INSTR(ZIP_READ$("y.docx", "word/document.xml"), "comment")
+--- datei rz.dh
+IMPORT "{sammlung}/_word.dh"
+--- datei buch.md
+# Salz & <Rauch>
+
+# Das Tal
+
+## Der Nebel
+
+Als Rauk aus der **Höhle** trat, war das Tal *verschwunden*<!-- zu schnell? -->. Er **_lief_** davon.
+
+<!-- hier fehlt der Wind -->
+„Nein“, sagte sie.
+
+* * *
+
+> Ein Zitat mit *Schräge*
+> in zwei Absätzen
+
+- Salz
+- Brot
+
+### Zwischentitel
+
+1. eins
+2. zwei
+
+Text dazwischen.
+
+3. drei
+4. vier
+
+# Der Berg
+
+## Oben
+
+Schluss.
+--- erwartet
+TRUE Salz & <Rauch>|Elanda & Söhne|2|2|2 Kommentare stehen als Notiz im Text.
+TRUE Salz & <Rauch>|Elanda & Söhne|2|2|2 Kommentare stehen als Notiz im Text.
+TRUE |Elanda & Söhne|2|2|2 Kommentare stehen als Notiz im Text.
+TRUE |Elanda & Söhne|2|2|2 Kommentare stehen als Notiz im Text.
+-1 -1 -1
+
+=== was in der datei steht: teile, vorlagen, verzeichnis, seite
+IMPORT "rz.dh"
+DIM b AS Buchtext = buchAusText("## Auf" + LF + "a" + LF + "b" + LF + "## Ab" + LF + "c" + LF + "1. x" + LF + "Text" + LF + "5. y", "Der Titel", "Rauk", "de", TRUE)
+DIM n AS INTEGER
+FOR n = 0 TO 1
+    FILE_WRITE_BYTES("x.docx", buchDocx(b, n = 1, TRUE, "2026-12-13T10:00:00Z"))
+    DIM teil AS STRING
+    FOR EACH teil IN ZIP_LIST("x.docx")
+        ' jedes Stueck ist heiles XML
+        DIM x AS XML_HANDLE = XML_PARSE(ZIP_READ$("x.docx", teil))
+        PRINT teil; IIF(teil = "word/footer.xml" OR teil = "word/header.xml", ".", " ");
+    NEXT
+    PRINT
+    DIM d AS STRING = ZIP_READ$("x.docx", "word/document.xml")
+    DIM m AS ARRAY OF STRING
+    PRINT JOIN$([MID$(s, 17, LEN(s) - 18) FOR s IN REGEX_FIND_ALL(d, w$("<w:pStyle w:val='[^']*'"))], " ")
+    PRINT JOIN$(REGEX_FIND_ALL(d, w$("w:anchor='[^']*'|w:name='[^']*'|TOC [^<]*|<w:numId[^>]*>|<w:titlePg/>|w:top='\d+'")), " ")
+    DIM s AS STRING = ZIP_READ$("x.docx", "word/styles.xml")
+    PRINT JOIN$(REGEX_FIND_ALL(s, w$("w:ascii='[^']*'|w:line='465' w:lineRule='exact'|<w:lang [^>]*>")), " ")
+NEXT
+PRINT JOIN$(REGEX_FIND_ALL(ZIP_READ$("x.docx", "word/numbering.xml"), "<w:num w.*?</w:num>"), LF)
+PRINT REGEX_REPLACE(ZIP_READ$("x.docx", "word/header.xml"), "<[^>]*>|\s*$", "")
+PRINT TRIM$(REGEX_REPLACE(ZIP_READ$("x.docx", "docProps/core.xml"), "(<[^>]*>|\s)+", " "))
+' mit Teilen rueckt alles eine Ebene tiefer; ein Titel ohne Inhalt hat kein Verzeichnis
+FILE_WRITE_BYTES("z.docx", buchDocx(buchAusText("Nur ein Satz.", "T", "", "en", FALSE), FALSE, TRUE, "z"))
+PRINT JOIN$(REGEX_FIND_ALL(ZIP_READ$("z.docx", "word/document.xml"), w$("w:pStyle w:val='[^']*'|<w:pageBreakBefore/>")), " "); " "; INSTR(ZIP_READ$("z.docx", "word/styles.xml"), "en-US") > 0
+--- datei rz.dh
+IMPORT "{sammlung}/_word.dh"
+--- erwartet
+[Content_Types].xml _rels/.rels docProps/core.xml word/document.xml word/styles.xml word/numbering.xml word/settings.xml word/footer.xml.word/_rels/document.xml.rels 
+Title Subtitle TOCHeading TOC1 TOC1 Heading1 ErsterAbsatz Heading1 ErsterAbsatz ListNumber ErsterAbsatz ListNumber
+TOC \o &quot;1-1&quot; \h \z \u  w:anchor="_Toc1" w:anchor="_Toc2" w:name="_Toc1" w:name="_Toc2" <w:numId w:val="2"/> <w:numId w:val="3"/> w:top="1418" <w:titlePg/>
+w:ascii="Georgia" <w:lang w:val="de-DE"/>
+[Content_Types].xml _rels/.rels docProps/core.xml word/document.xml word/styles.xml word/numbering.xml word/settings.xml word/header.xml.word/_rels/document.xml.rels 
+Title Subtitle TOCHeading TOC1 TOC1 Heading1 ErsterAbsatz Heading1 ErsterAbsatz ListNumber ErsterAbsatz ListNumber
+TOC \o &quot;1-1&quot; \h \z \u  w:anchor="_Toc1" w:anchor="_Toc2" w:name="_Toc1" w:name="_Toc2" <w:numId w:val="2"/> <w:numId w:val="3"/> w:top="1814" <w:titlePg/>
+w:ascii="Courier New" <w:lang w:val="de-DE"/> w:line="465" w:lineRule="exact"
+<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>
+<w:num w:numId="2"><w:abstractNumId w:val="1"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride></w:num>
+<w:num w:numId="3"><w:abstractNumId w:val="1"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="5"/></w:lvlOverride></w:num>
+
+Rauk · Der TitelSeite 1
+
+Der Titel Rauk 2026-12-13T10:00:00Z 2026-12-13T10:00:00Z
+w:pStyle w:val="Title" w:pStyle w:val="ErsterAbsatz" <w:pageBreakBefore/> TRUE
+
+=== fremd: stuecke, leerzeichen, felder, ueberarbeitung, verstecktes
+IMPORT "rz.dh"
+DIM s AS STRING = "styles|" + stil$("Standard", "Normal") + stil$("berschrift1", "heading 1", "Standard", "<w:pPr><w:outlineLvl w:val='0'/></w:pPr><w:rPr><w:b/></w:rPr>") + stil$("Eigene", "Meine Kapitel", "berschrift1") + stil$("Fett", "Strong", "", "<w:rPr><w:b/></w:rPr>", "character") + stil$("Zitat", "Quote", "Standard", "<w:rPr><w:i/></w:rPr>") + stil$("Titel", "Title") + stil$("Verzeichnis1", "toc 1")
+DIM k AS STRING = p$("Titel", "Der Titel")
+' das Verzeichnis: ein Feld ueber mehrere Absaetze
+k = k + p$("Verzeichnis1", "<w:r><w:fldChar w:fldCharType='begin'/></w:r><w:r><w:instrText> TOC \o </w:instrText></w:r><w:r><w:fldChar w:fldCharType='separate'/></w:r>" + r$("Eins 3"))
+k = k + p$("", r$("Auch Verzeichnis") + "<w:r><w:fldChar w:fldCharType='end'/></w:r>")
+k = k + p$("berschrift1", "Eins")
+' Word zerlegt Saetze; die Leerzeichen stehen am Rand der Stuecke
+k = k + p$("", r$("Ein ") + r$("Wort", "<w:b/>") + r$(" ", "<w:b/>") + r$("und", "<w:b/>") + r$(" noch", "") + r$(" eins ", "<w:i/>") + r$("und", "<w:b w:val='0'/><w:i w:val='false'/>") + r$(" beides", "<w:b/><w:i/>") + r$(".", "<w:rStyle w:val='Fett'/>"))
+k = k + p$("", "<w:r><w:t>Ein</w:t><w:tab/><w:t>Tab,</w:t><w:br/><w:t>neue</w:t><w:t xml:space='preserve'> </w:t><w:noBreakHyphen/><w:t>Zeile</w:t></w:r>")
+k = k + p$("", r$("Stand ") + "<w:ins w:id='1'>" + r$("neu") + "</w:ins><w:del w:id='2'><w:r><w:delText>alt</w:delText></w:r></w:del>" + r$(" ") + "<w:hyperlink>" + r$("Link") + "</w:hyperlink>" + r$("unsichtbar", "<w:vanish/>") + r$("."))
+' die Absatzmarke ist geloescht: zwei Absaetze werden einer
+k = k + p$("", "Vorn ", "<w:rPr><w:del w:id='3'/></w:rPr>") + p$("", "hinten.")
+k = k + p$("", "<w:r><w:fldChar w:fldCharType='begin'/></w:r><w:r><w:instrText>DATE</w:instrText></w:r><w:r><w:fldChar w:fldCharType='separate'/></w:r>" + r$("heute") + "<w:r><w:fldChar w:fldCharType='end'/></w:r>")
+k = k + p$("Eigene", "Zwei")
+k = k + p$("Zitat", r$("Schräg, ") + r$("gerade", "<w:i w:val='0'/>"))
+' was in Markdown etwas hiesse, heisst es nicht
+k = k + p$("", "- Wer da?") + p$("", "# Raute") + p$("", "5 * 3") + p$("", r$("a*b", "<w:b/>"))
+fremd("f.docx", k, [s])
+lesen("f.docx")
+' nur geloescht und verschoben: gesagt wird es trotzdem
+fremd("g.docx", p$("", r$("Da") + "<w:del w:id='1'><w:r><w:delText>weg</w:delText></w:r></w:del>" + r$(".")))
+lesen("g.docx")
+fremd("g.docx", p$("", "<w:moveFrom w:id='1'>" + r$("Einmal.") + "</w:moveFrom>" + r$("Davor. ")) + p$("", "<w:moveTo w:id='2'>" + r$("Einmal.") + "</w:moveTo>"))
+lesen("g.docx")
+--- datei rz.dh
+IMPORT "{sammlung}/_word.dh"
+--- erwartet
+[Der Titel] [] 2
+## Eins
+
+Ein **Wort und** noch *eins* und **_beides_****.**
+
+Ein Tab,
+neue -Zeile
+
+Stand neu Link.
+
+Vorn hinten.
+
+heute
+
+## Zwei
+
+> Schräg, *gerade*
+
+– Wer da?
+
+​# Raute
+
+5 * 3
+
+a*b
+(Die Änderungen aus der Überarbeitung sind übernommen.)
+[] [] 0
+Da.
+(Die Änderungen aus der Überarbeitung sind übernommen.)
+[] [] 0
+Davor.
+
+Einmal.
+(Die Änderungen aus der Überarbeitung sind übernommen.)
+
+=== fremd: ohne vorlagen wird am aussehen erkannt
+IMPORT "rz.dh"
+DIM mitte AS STRING = "<w:jc w:val='center'/>"
+DIM k AS STRING = p$("", "") + p$("", r$("Salz und Rauch", "<w:b/>"), mitte) + p$("", "von Elanda Asche", mitte)
+DIM i AS INTEGER
+DIM j AS INTEGER
+FOR i = 1 TO 2
+    k = k + p$("", "<w:r><w:br w:type='page'/></w:r>") + p$("", "Kapitel " + STR$(i))
+    FOR j = 1 TO 7
+        k = k + p$("", "Satz " + STR$(j) + ".")
+        IF j = 4 THEN k = k + p$("", "") + p$("", "")
+    NEXT
+NEXT
+k = k + p$("", r$("Nachklang", "<w:b/>"), "<w:pageBreakBefore/>") + p$("", "Aus.") + p$("", "***") + p$("", "Ganz aus.") + p$("", r$("Laut!", "<w:b/>"))
+fremd("f.docx", k)
+lesen("f.docx")
+' steht hinter jedem Absatz eine Leerzeile, heisst sie nichts
+k = ""
+FOR i = 1 TO 4
+    k = k + p$("", "Satz " + STR$(i) + ".") + p$("", "")
+NEXT
+fremd("g.docx", k)
+lesen("g.docx")
+--- datei rz.dh
+IMPORT "{sammlung}/_word.dh"
+--- erwartet
+[Salz und Rauch] [Elanda Asche] 3
+## Kapitel 1
+
+Satz 1.
+
+Satz 2.
+
+Satz 3.
+
+Satz 4.
+
+* * *
+
+Satz 5.
+
+Satz 6.
+
+Satz 7.
+
+## Kapitel 2
+
+Satz 1.
+
+Satz 2.
+
+Satz 3.
+
+Satz 4.
+
+* * *
+
+Satz 5.
+
+Satz 6.
+
+Satz 7.
+
+## Nachklang
+
+Aus.
+
+* * *
+
+Ganz aus.
+
+**Laut!**
+(Die Überschriften sind am Aussehen erkannt, denn die Datei hat keine Formatvorlagen dafür. / 2 Leerzeilen zwischen Absätzen sind jetzt Szenenwechsel.)
+[] [] 0
+Satz 1.
+
+Satz 2.
+
+Satz 3.
+
+Satz 4.
+()
+
+=== fremd: welche ebene ist was
+IMPORT "rz.dh"
+DIM s AS STRING = "styles|" + stil$("H1", "heading 1") + stil$("H2", "Überschrift 2") + stil$("H3", "heading 3") + stil$("T", "Titel")
+SUB ebenen(was AS STRING, liste AS STRING)
+    DIM k AS STRING = ""
+    DIM x AS STRING
+    FOR EACH x IN SPLIT$(liste, ",")
+        ' "1Auf" ist eine Ueberschrift der Ebene 1, "-" ein Satz
+        k = k + IIF(x = "-", p$("", "Satz."), p$(IIF(LEFT$(x, 1) = "T", "T", "H" + LEFT$(x, 1)), MID$(x, 1)))
+    NEXT
+    fremd("f.docx", k, [s])
+    DIM f AS Wordfund = wordLesen("f.docx")
+    PRINT was; ": ["; f.titel; "] "; f.kapitel; " "; JOIN$([z FOR z IN SPLIT$(f.text, LF) WHERE LEFT$(z, 1) = "#"], " | ")
+END SUB
+ebenen("Kapitel", "1Auf,-,1Ab,-")
+ebenen("Kapitel mit Zwischentiteln", "1Auf,-,2x,-,1Ab,-,2y,-")
+ebenen("Teile", "1Tal,2Auf,-,2Ab,-,1Berg,2Oben,-,3z,-")
+ebenen("Titel ohne Vorlage", "1Mein Buch,2Auf,-,2Ab,-")
+ebenen("Mit Titel und Teilen", "TMein Buch,1Tal,2Auf,-,1Berg,2Oben,-")
+ebenen("Nummern sind Kapitel", "11 Auf,2x,-,12 Ab,2y,-")
+ebenen("Erst ab Ebene 2", "2Auf,-,2Ab,-")
+ebenen("Verzeichnis von Hand", "1Inhalt,1Auf,-")
+--- datei rz.dh
+IMPORT "{sammlung}/_word.dh"
+--- erwartet
+Kapitel: [] 2 ## Auf | ## Ab
+Kapitel mit Zwischentiteln: [] 2 ## Auf | ### x | ## Ab | ### y
+Teile: [] 3 # Tal | ## Auf | ## Ab | # Berg | ## Oben | ### z
+Titel ohne Vorlage: [Mein Buch] 2 ## Auf | ## Ab
+Mit Titel und Teilen: [Mein Buch] 2 # Tal | ## Auf | # Berg | ## Oben
+Nummern sind Kapitel: [] 2 ## 1 Auf | ### x | ## 2 Ab | ### y
+Erst ab Ebene 2: [] 2 ## Auf | ## Ab
+Verzeichnis von Hand: [] 1 ## Auf
+
+=== fremd: listen, tabelle, bild, kommentar, fussnote
+IMPORT "rz.dh"
+FUNCTION punkt$(text AS STRING, num AS INTEGER, stufe AS INTEGER = 0) AS STRING
+    RETURN p$("", text, "<w:numPr><w:ilvl w:val='" + STR$(stufe) + "'/><w:numId w:val='" + STR$(num) + "'/></w:numPr>")
+END FUNCTION
+FUNCTION stufe$(nr AS INTEGER, art AS STRING, muster AS STRING) AS STRING
+    RETURN "<w:lvl w:ilvl='" + STR$(nr) + "'><w:start w:val='1'/><w:numFmt w:val='" + art + "'/><w:lvlText w:val='" + muster + "'/></w:lvl>"
+END FUNCTION
+DIM n AS STRING = "numbering|<w:abstractNum w:abstractNumId='7'>" + stufe$(0, "bullet", "x") + "</w:abstractNum><w:abstractNum w:abstractNumId='8'>" + stufe$(0, "decimal", "%1.") + stufe$(1, "lowerLetter", "%2)") + "</w:abstractNum><w:abstractNum w:abstractNumId='9'>" + stufe$(0, "decimal", "Kapitel %1") + "</w:abstractNum>"
+n = n + "<w:num w:numId='1'><w:abstractNumId w:val='7'/></w:num><w:num w:numId='2'><w:abstractNumId w:val='8'/></w:num><w:num w:numId='3'><w:abstractNumId w:val='8'/><w:lvlOverride w:ilvl='0'><w:startOverride w:val='5'/></w:lvlOverride></w:num><w:num w:numId='4'><w:abstractNumId w:val='9'/></w:num>"
+DIM s AS STRING = "styles|" + stil$("H1", "heading 1", "", "<w:pPr><w:numPr><w:numId w:val='4'/></w:numPr></w:pPr>")
+DIM c AS STRING = "comments|<w:comment w:id='0' w:author='Lektorin'>" + p$("", "Zu --> blass?") + p$("", "Wirklich.") + "</w:comment>"
+DIM g AS STRING = "footnotes|<w:footnote w:id='-1' w:type='separator'>" + p$("", "strich") + "</w:footnote><w:footnote w:id='2'>" + p$("", "Siehe Band zwei.") + "</w:footnote>"
+' die Nummer allein ist die Ueberschrift
+DIM k AS STRING = p$("H1", "") + punkt$("Salz", 1) + punkt$("Brot", 1) + p$("", "Nun:")
+k = k + punkt$("eins", 2) + punkt$("a", 2, 1) + punkt$("b", 2, 1) + punkt$("zwei", 2) + punkt$("a", 2, 1) + p$("", "Weiter:") + punkt$("fünf", 3) + punkt$("sechs", 2)
+k = k + p$("H1", "") + p$("", r$("Blass") + "<w:r><w:commentReference w:id='0'/></w:r>" + r$(" und alt") + "<w:r><w:footnoteReference w:id='2'/></w:r>" + r$("."))
+k = k + p$("", "<w:r><w:drawing/></w:r>") + p$("", "Nach dem Bild.") + p$("", "Text eins.") + p$("", "Text zwei.")
+k = k + "<w:tbl><w:tr><w:tc>" + p$("", "a") + "</w:tc><w:tc>" + p$("", "b") + p$("", "c") + "</w:tc></w:tr><w:tr><w:tc>" + p$("", "") + "</w:tc><w:tc>" + p$("", r$("d", "<w:b/>")) + "</w:tc></w:tr></w:tbl>"
+' eine Tabelle aus einer Zelle ist nur ein Rahmen
+k = k + "<w:tbl><w:tr><w:tc>" + p$("", "Im Rahmen.") + "</w:tc></w:tr></w:tbl><w:sdt><w:sdtContent>" + p$("", "Im Feld.") + "</w:sdtContent></w:sdt>"
+fremd("f.docx", k, [s, n, c, g], "word/haupt.xml")
+lesen("f.docx")
+' ein Bild zwischen vielen Absaetzen ist kein Szenenwechsel
+k = ""
+DIM i AS INTEGER
+FOR i = 1 TO 8
+    k = k + p$("", STR$(i)) + IIF(i = 4, p$("", "<w:r><w:drawing/></w:r>"), "")
+NEXT
+fremd("g.docx", k)
+lesen("g.docx")
+--- datei rz.dh
+IMPORT "{sammlung}/_word.dh"
+--- erwartet
+[] [] 2
+## Kapitel 1
+
+- Salz
+- Brot
+
+Nun:
+
+1. eins
+  1. a
+  2. b
+2. zwei
+  1. a
+
+Weiter:
+
+5. fünf
+6. sechs
+
+## Kapitel 2
+
+Blass<!-- Lektorin: Zu -- > blass? / Wirklich. --> und alt<!-- Fußnote: Siehe Band zwei. -->.
+
+Nach dem Bild.
+
+Text eins.
+
+Text zwei.
+
+a | b c
+| **d**
+
+Im Rahmen.
+
+Im Feld.
+(Ein Kommentar steht als Notiz im Text. / Eine Fußnote steht als Notiz im Text. / Eine Tabelle ist jetzt einfacher Text. / Ein Bild oder Textfeld fehlt.)
+[] [] 0
+1
+
+2
+
+3
+
+4
+
+5
+
+6
+
+7
+
+8
+(Ein Bild oder Textfeld fehlt.)
+
+=== keine word-datei: gesagt wird, was zu tun ist
+IMPORT "rz.dh"
+SUB versuch(datei AS STRING)
+    TRY
+        DIM f AS Wordfund = wordLesen(datei)
+        PRINT datei; " gelesen"
+    CATCH e
+        PRINT datei; ": "; e
+    END TRY
+END SUB
+WRITEALL("text.docx", "Nur Text")
+WRITEALL("leer.docx", "")
+' altes Word: der Kopf D0 CF, hinten haengt ein ZIP
+DIM a AS Archiv = NEW Archiv()
+a.Text("theme/theme.xml", "<x/>")
+DIM z AS BUFFER = zipBauen(a)
+FILE_WRITE_BYTES("nurzip.docx", z)
+DIM alt AS BUFFER = BUFFER_NEW(BUFFER_LEN(z) + 8)
+DIM i AS INTEGER
+FOR i = 0 TO 7
+    BUFFER_SET(alt, i, [208, 207, 17, 224, 161, 177, 26, 225][i])
+NEXT
+FOR i = 0 TO BUFFER_LEN(z) - 1
+    BUFFER_SET(alt, i + 8, BUFFER_GET(z, i))
+NEXT
+FILE_WRITE_BYTES("alt.docx", alt)
+versuch("text.docx")
+versuch("leer.docx")
+versuch("nurzip.docx")
+versuch("alt.docx")
+fremd("ohne.docx", "")
+lesen("ohne.docx")
+--- datei rz.dh
+IMPORT "{sammlung}/_word.dh"
+--- erwartet
+text.docx: Das ist keine Word-Datei (.docx).
+leer.docx: Das ist keine Word-Datei (.docx).
+nurzip.docx: Das ist keine Word-Datei (.docx).
+alt.docx: Die Datei ist mit einem Kennwort geschützt oder im alten Word-Format (.doc). Öffne sie in Word oder LibreOffice und speichere sie als .docx ohne Kennwort.
+[] [] 0
+()
+
+=== notizen gehen nur mit, wenn sie sollen; titel vor den teilen
+IMPORT "rz.dh"
+DIM t AS STRING = "# Eins" + LF + "<!-- allein -->" + LF + "a <!-- mitten --> b<!-- hinten -->" + LF + "* * *" + LF + "<!-- nach dem Wechsel -->"
+SUB zeigen(b AS Buchtext)
+    DIM k AS Block
+    FOR EACH k IN b.bloecke
+        PRINT k.art; JOIN$([" [" + l.stil + ":" + l.text + "]" FOR l IN k.laeufe], ""); "; ";
+    NEXT
+    PRINT buchLeer(b)
+END SUB
+zeigen(buchAusText(t, "T", "", "de"))
+zeigen(buchAusText(t, "T", "", "de", TRUE))
+zeigen(buchAusText("# Eins" + LF + "<!-- nur -->", "T", "", "de", TRUE))
+' eine Notiz macht aus einem Wechsel keine zwei
+zeigen(buchAusText("# Eins" + LF + "<!-- n -->" + LF + "* * *" + LF + "a" + LF + "* * *" + LF + "<!-- n -->" + LF + "* * *" + LF + "b" + LF + "* * *" + LF + "<!-- n -->", "T", "", "de", TRUE))
+SUB bau(t AS STRING)
+    DIM a AS Aufbau = manuskriptAufbau(SPLIT$(t, "/"))
+    PRINT t; ": "; a.titelZeile; " "; a.mitTeilen
+END SUB
+bau("# Titel//# Tal/## Auf/x/# Berg/## Ab")
+bau("# Tal/x/# Berg/## Ab")
+bau("# Titel/# Tal/x/# Berg/y")
+bau("# Titel/# Tal/## Auf")
+bau("# Titel/## Auf/x")
+bau("x/# Titel/# Tal/## Auf")
+PRINT namensvorschlag$("<!-- nur so -->" + LF + "Blass<!-- sehr -->. Ja."); " "; szenenTitel$("<!-- x -->", 4)
+PRINT kapitelTitel$("## Warum _KEY_HIT_ **_gut_** und *so* ist __ja__<!-- x --> ##")
+--- datei rz.dh
+IMPORT "{sammlung}/_word.dh"
+--- erwartet
+kapitel [:Eins]; absatz [:a b]; FALSE
+kapitel [:Eins]; notiz [notiz:allein]; absatz [:a ] [notiz:mitten] [:b] [notiz:hinten]; notiz [notiz:nach dem Wechsel]; FALSE
+kapitel [:Eins]; notiz [notiz:nur]; TRUE
+kapitel [:Eins]; notiz [notiz:n]; absatz [:a]; wechsel; notiz [notiz:n]; absatz [:b]; notiz [notiz:n]; FALSE
+# Titel//# Tal/## Auf/x/# Berg/## Ab: 0 TRUE
+# Tal/x/# Berg/## Ab: -1 TRUE
+# Titel/# Tal/x/# Berg/y: -1 FALSE
+# Titel/# Tal/## Auf: 0 TRUE
+# Titel/## Auf/x: 0 FALSE
+x/# Titel/# Tal/## Auf: -1 TRUE
+Blass. Ja.md Szene 4
+Warum KEY_HIT gut und so ist ja

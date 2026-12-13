@@ -1423,7 +1423,7 @@ FUNCTION ausZeile(titel AS STRING, hinweis AS STRING) AS GTKWIDGET
     RETURN l
 END FUNCTION
 
-DIM ausArt AS GTKWIDGET = ausWahl(["PDF – gesetztes Buch", "PDF – Normseiten", "EPUB – für Lesegeräte", "HTML – eine Webseite"], "Was entstehen soll", ausSaeule)
+DIM ausArt AS GTKWIDGET = ausWahl(["PDF – gesetztes Buch", "PDF – Normseiten", "EPUB – für Lesegeräte", "HTML – eine Webseite", "Word – zum Weiterbearbeiten"], "Was entstehen soll", ausSaeule)
 DIM ausHinweis AS GTKWIDGET = ausZeile("", "lesbarkeit")
 GTK_ADD(ausSaeule, ausHinweis)
 DIM ausTitelTeil AS GTKWIDGET = ausAbschnitt("TITEL UND AUTOR")
@@ -1494,6 +1494,10 @@ DIM ausBildWeg AS GTKWIDGET = knopf("user-trash-symbolic", "Ohne Titelbild", "au
 GTK_ADD(ausBildZeile, ausBildWeg)
 GTK_ADD(ausBildZeile, knopf("document-open-symbolic", "Titelbild wählen: JPG oder PNG, hochkant", "ausgabe_bild"))
 GTK_ADD(ausBildTeil, ausBildZeile)
+
+DIM ausWordTeil AS GTKWIDGET = ausAbschnitt("WORD")
+DIM ausNorm AS GTKWIDGET = ausKasten("Als Normseite einrichten", "30 Zeilen zu 60 Zeichen in Schreibmaschinenschrift, Name und Titel oben", ausWordTeil)
+DIM ausNotizen AS GTKWIDGET = ausKasten("Notizen als Kommentare", "Die Notizen aus dem Text stehen in Word am Rand. Ohne Haken gehen sie nicht mit.", ausWordTeil)
 
 DIM ausTitelei AS GTKWIDGET = ausKasten("Titelseite und Inhalt", "Vorn der Titel und ein Inhaltsverzeichnis", ausSaeule)
 

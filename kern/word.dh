@@ -1,0 +1,267 @@
+' Rauchzeichen -- ein Buch als Word-Datei (.docx)
+'
+' Zum Weiterbearbeiten, fuer Lektorat und Verlag: alles steht in Formatvorlagen
+' mit den Namen, die Word selbst hat (Titel, Überschrift 1 …), so zeigt Word die
+' Kapitel im Navigationsbereich, und wer den Verlagsstil will, aendert eine
+' Vorlage statt tausend Absaetze. Notizen koennen als Kommentare mitgehen.
+'
+' Zwei Einrichtungen: lesbar (Georgia, Kapitel auf neuer Seite) oder als
+' Normseite (Schreibmaschine, 30 Zeilen zu 60 Zeichen, Kopfzeile).
+' Dieselben Bloecke wie HTML, EPUB und PDF (kern/buch.dh).
+' Ohne Oberflaeche; braucht buch, ausgabe (xmlText$, buchWort$, bildArt$) und zip.
+
+CONST WORD_XMLNS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+CONST WORD_BEZUG = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+CONST WORD_ART = "application/vnd.openxmlformats-officedocument.wordprocessingml."
+CONST XML_KOPF = "<?xml version='1.0' encoding='UTF-8' standalone='yes'?>"
+
+' Im Geruest stehen einfache Anfuehrungen; hier werden doppelte daraus. Text
+' kommt nie hindurch (xmlText$ schuetzt ihn selbst).
+FUNCTION w$(t AS STRING) AS STRING
+    RETURN REPLACE$(t, "'", CHR$(34))
+END FUNCTION
+
+CLASS Wordbau
+    DIM kommentare AS ARRAY OF STRING   ' ihre Texte; die Nummer ist der Platz
+    DIM offen AS ARRAY OF STRING        ' Notizen, die auf den naechsten Absatz warten
+    DIM listen AS ARRAY OF INTEGER      ' womit jede Nummernliste anfaengt
+    DIM sprungziel AS INTEGER           ' wie viele Ueberschriften ein Ziel haben
+END CLASS
+
+FUNCTION kommentarDocx$(bau AS Wordbau, text AS STRING) AS STRING
+    ARRAY_PUSH(bau.kommentare, text)
+    RETURN w$("<w:r><w:rPr><w:rStyle w:val='CommentReference'/></w:rPr><w:commentReference w:id='" + STR$(LEN(bau.kommentare) - 1) + "'/></w:r>")
+END FUNCTION
+
+' schraeg = die Vorlage setzt schon alles schraeg: dann steht gerade, was
+' hervorgehoben ist
+FUNCTION laufDocx$(text AS STRING, stil AS STRING, schraeg AS BOOLEAN = FALSE) AS STRING
+    DIM wie AS STRING = ""
+    IF INSTR(stil, "fett") >= 0 THEN wie = "<w:b/><w:bCs/>"
+    IF INSTR(stil, "kursiv") >= 0 THEN wie = wie + IIF(schraeg, w$("<w:i w:val='0'/><w:iCs w:val='0'/>"), "<w:i/><w:iCs/>")
+    IF wie <> "" THEN wie = "<w:rPr>" + wie + "</w:rPr>"
+    RETURN "<w:r>" + wie + w$("<w:t xml:space='preserve'>") + xmlText$(text) + "</w:t></w:r>"
+END FUNCTION
+
+' dazu = was ausser der Vorlage noch zum Absatz gehoert
+FUNCTION absatzDocx$(vorlage AS STRING, dazu AS STRING, innen AS STRING) AS STRING
+    DIM wie AS STRING = IIF(vorlage = "", "", w$("<w:pStyle w:val='" + vorlage + "'/>")) + w$(dazu)
+    IF wie <> "" THEN wie = "<w:pPr>" + wie + "</w:pPr>"
+    RETURN "<w:p>" + wie + innen + "</w:p>" + LF
+END FUNCTION
+
+FUNCTION laeufeDocx$(bau AS Wordbau, b AS Block, schraeg AS BOOLEAN = FALSE) AS STRING
+    DIM aus AS STRING = ""
+    DIM t AS STRING
+    FOR EACH t IN bau.offen
+        aus = aus + kommentarDocx$(bau, t)
+    NEXT
+    bau.offen = []
+    DIM l AS Lauf
+    FOR EACH l IN b.laeufe
+        aus = aus + IIF(l.stil = "notiz", "", laufDocx$(l.text, l.stil, schraeg))
+        IF l.stil = "notiz" THEN aus = aus + kommentarDocx$(bau, l.text)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Das Inhaltsverzeichnis: ein Feld, das Word mit Seitenzahlen neu baut. Bis
+' dahin stehen die Kapitel schon da, zum Anklicken.
+FUNCTION verzeichnisDocx$(b AS Buchtext) AS STRING
+    DIM teile AS BOOLEAN = hatTeile(b)
+    DIM aus AS STRING = absatzDocx$("TOCHeading", "", laufDocx$(buchWort$(b.sprache, "Inhalt"), ""))
+    DIM nr AS INTEGER = 0
+    DIM k AS Block
+    FOR EACH k IN b.bloecke
+        IF k.art <> "teil" AND k.art <> "kapitel" THEN CONTINUE
+        nr = nr + 1
+        DIM vorn AS STRING = ""
+        IF nr = 1 THEN vorn = w$("<w:r><w:fldChar w:fldCharType='begin' w:dirty='true'/></w:r><w:r><w:instrText xml:space='preserve'> TOC \o &quot;1-" + IIF(teile, "2", "1") + "&quot; \h \z \u </w:instrText></w:r><w:r><w:fldChar w:fldCharType='separate'/></w:r>")
+        aus = aus + absatzDocx$(IIF(teile AND k.art = "kapitel", "TOC2", "TOC1"), "", vorn + w$("<w:hyperlink w:anchor='_Toc" + STR$(nr) + "' w:history='1'>") + laufDocx$(blockText$(k), "") + "</w:hyperlink>")
+    NEXT
+    RETURN aus + "<w:p>" + w$("<w:r><w:fldChar w:fldCharType='end'/></w:r>") + "</w:p>" + LF
+END FUNCTION
+
+FUNCTION dokumentDocx$(b AS Buchtext, bau AS Wordbau, norm AS BOOLEAN, titelei AS BOOLEAN) AS STRING
+    DIM zeilen AS ARRAY OF STRING
+    DIM teile AS BOOLEAN = hatTeile(b)
+    ARRAY_PUSH(zeilen, w$(XML_KOPF + LF + "<w:document xmlns:w='" + WORD_XMLNS + "' xmlns:r='" + WORD_BEZUG + "'><w:body>") + LF)
+    IF titelei THEN
+        ARRAY_PUSH(zeilen, absatzDocx$("Title", "", laufDocx$(b.titel, "")))
+        IF b.autor <> "" THEN ARRAY_PUSH(zeilen, absatzDocx$("Subtitle", "", laufDocx$(b.autor, "")))
+        IF ueberschriftenAnzahl(b) > 1 THEN ARRAY_PUSH(zeilen, verzeichnisDocx$(b))
+    END IF
+    DIM frisch AS BOOLEAN = TRUE        ' nach einer Ueberschrift oder Luecke: kein Einzug
+    DIM vorher AS STRING = ""
+    DIM neu AS BOOLEAN = titelei        ' der Text faengt auf einer neuen Seite an
+    DIM k AS Block
+    FOR EACH k IN b.bloecke
+        IF k.art = "notiz" THEN
+            ARRAY_PUSH(bau.offen, k.laeufe[0].text)
+            CONTINUE
+        END IF
+        ' ein Szenenwechsel ist kein Absatz, an dem eine Notiz haengen koennte
+        DIM innen AS STRING = ""
+        IF k.art <> "wechsel" THEN innen = laeufeDocx$(bau, k, k.art = "zitat" AND NOT norm)
+        ' Teil und Kapitel fangen von selbst auf einer neuen an
+        DIM umbruch AS STRING = IIF(neu AND k.art <> "teil" AND k.art <> "kapitel", "<w:pageBreakBefore/>", "")
+        neu = FALSE
+        SELECT CASE k.art
+            CASE "teil", "kapitel"
+                bau.sprungziel = bau.sprungziel + 1
+                DIM ziel AS STRING = STR$(bau.sprungziel)
+                innen = w$("<w:bookmarkStart w:id='" + ziel + "' w:name='_Toc" + ziel + "'/>") + innen + w$("<w:bookmarkEnd w:id='" + ziel + "'/>")
+                ARRAY_PUSH(zeilen, absatzDocx$(IIF(teile AND k.art = "kapitel", "Heading2", "Heading1"), "", innen))
+            CASE "zwischen"
+                ' mit Teilen eine Ebene tiefer
+                ARRAY_PUSH(zeilen, absatzDocx$(IIF(teile, "Heading3", "Heading2"), umbruch, innen))
+            CASE "wechsel"
+                ARRAY_PUSH(zeilen, absatzDocx$("Szenenwechsel", "", laufDocx$("* * *", "")))
+            CASE "zitat"
+                ARRAY_PUSH(zeilen, absatzDocx$("Quote", umbruch, innen))
+            CASE "punkt"
+                ARRAY_PUSH(zeilen, absatzDocx$("ListBullet", umbruch, innen))
+            CASE "nummer"
+                IF vorher <> "nummer" THEN ARRAY_PUSH(bau.listen, INT(VAL(k.marke)))
+                ARRAY_PUSH(zeilen, absatzDocx$("ListNumber", umbruch + "<w:numPr><w:ilvl w:val='0'/><w:numId w:val='" + STR$(LEN(bau.listen) + 1) + "'/></w:numPr>", innen))
+            CASE ELSE
+                ARRAY_PUSH(zeilen, absatzDocx$(IIF(frisch, "ErsterAbsatz", ""), umbruch, innen))
+        END SELECT
+        frisch = k.art <> "absatz"
+        vorher = k.art
+    NEXT
+    IF LEN(bau.offen) > 0 THEN ARRAY_PUSH(zeilen, absatzDocx$("", "", laeufeDocx$(bau, NEW Block("absatz", []))))
+    ' eine Normseite: 60 Zeichen zu 7,2 Punkt, 30 Zeilen zu 8,2 mm
+    DIM rand AS STRING = IIF(norm, "w:top='1814' w:right='1530' w:bottom='960' w:left='1701' w:header='850' w:footer='500'", "w:top='1418' w:right='1588' w:bottom='1588' w:left='1588' w:header='709' w:footer='850'")
+    ARRAY_PUSH(zeilen, w$("<w:sectPr><w:" + IIF(norm, "header", "footer") + "Reference w:type='default' r:id='rId4'/><w:pgSz w:w='11906' w:h='16838'/><w:pgMar " + rand + " w:gutter='0'/>" + IIF(titelei, "<w:titlePg/>", "") + "</w:sectPr></w:body></w:document>") + LF)
+    RETURN JOIN$(zeilen, "")
+END FUNCTION
+
+' --- Vorlagen ----------------------------------------------------------------------
+
+' Eine Formatvorlage. Die englischen Namen kennt Word und zeigt sie uebersetzt.
+FUNCTION vorlageDocx$(id AS STRING, name AS STRING, basis AS STRING, danach AS STRING, absatz AS STRING, schrift AS STRING) AS STRING
+    DIM s AS STRING = "<w:style w:type='paragraph'" + IIF(id = "Normal", " w:default='1'", "") + IIF(id = "ErsterAbsatz" OR id = "Szenenwechsel", " w:customStyle='1'", "") + " w:styleId='" + id + "'><w:name w:val='" + name + "'/>"
+    IF basis <> "" THEN s = s + "<w:basedOn w:val='" + basis + "'/>"
+    IF danach <> "" THEN s = s + "<w:next w:val='" + danach + "'/>"
+    s = s + "<w:qFormat/>"
+    IF absatz <> "" THEN s = s + "<w:pPr>" + absatz + "</w:pPr>"
+    IF schrift <> "" THEN s = s + "<w:rPr>" + schrift + "</w:rPr>"
+    RETURN s + "</w:style>" + LF
+END FUNCTION
+
+FUNCTION vorlagenDocx$(b AS Buchtext, norm AS BOOLEAN) AS STRING
+    DIM schrift AS STRING = IIF(norm, "Courier New", "Georgia")
+    DIM s AS STRING = XML_KOPF + LF + "<w:styles xmlns:w='" + WORD_XMLNS + "'><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii='" + schrift + "' w:eastAsia='" + schrift + "' w:hAnsi='" + schrift + "' w:cs='" + schrift + "'/><w:sz w:val='" + IIF(norm, "24", "23") + "'/><w:szCs w:val='" + IIF(norm, "24", "23") + "'/><w:lang w:val='" + IIF(b.sprache = "en", "en-US", "de-DE") + "'/></w:rPr></w:rPrDefault><w:pPrDefault/></w:docDefaults>" + LF
+    IF norm THEN
+        DIM zeile AS STRING = "<w:spacing w:before='0' w:after='0' w:line='465' w:lineRule='exact'/>"
+        s = s + vorlageDocx$("Normal", "Normal", "", "", "<w:widowControl w:val='0'/><w:suppressAutoHyphens/>" + zeile + "<w:ind w:firstLine='432'/>", "")
+        s = s + vorlageDocx$("ErsterAbsatz", "Erster Absatz", "Normal", "Normal", "<w:ind w:firstLine='0'/>", "")
+        s = s + vorlageDocx$("Title", "Title", "Normal", "Subtitle", "<w:spacing w:before='3720' w:after='465'/><w:ind w:firstLine='0'/><w:jc w:val='center'/>", "<w:b/><w:bCs/>")
+        s = s + vorlageDocx$("Subtitle", "Subtitle", "Normal", "Normal", "<w:ind w:firstLine='0'/><w:jc w:val='center'/>", "")
+        s = s + ueberschriftVorlage$(1, "<w:pageBreakBefore/><w:spacing w:after='465'/><w:ind w:firstLine='0'/>", "")
+        s = s + ueberschriftVorlage$(2, IIF(hatTeile(b), "<w:pageBreakBefore/><w:spacing w:after='465'/>", "<w:spacing w:before='465'/>") + "<w:ind w:firstLine='0'/>", "")
+        s = s + ueberschriftVorlage$(3, "<w:spacing w:before='465'/><w:ind w:firstLine='0'/>", "")
+        s = s + vorlageDocx$("Quote", "Quote", "Normal", "Normal", "<w:ind w:left='576' w:firstLine='0'/>", "")
+        s = s + vorlageDocx$("Szenenwechsel", "Szenenwechsel", "Normal", "ErsterAbsatz", "<w:ind w:firstLine='0'/><w:jc w:val='center'/>", "")
+    ELSE
+        s = s + vorlageDocx$("Normal", "Normal", "", "", "<w:spacing w:before='0' w:after='0' w:line='336' w:lineRule='auto'/><w:ind w:firstLine='340'/>", "")
+        s = s + vorlageDocx$("ErsterAbsatz", "Erster Absatz", "Normal", "Normal", "<w:ind w:firstLine='0'/>", "")
+        s = s + vorlageDocx$("Title", "Title", "Normal", "Subtitle", "<w:spacing w:before='3600' w:after='240' w:line='264' w:lineRule='auto'/><w:ind w:firstLine='0'/><w:jc w:val='center'/>", "<w:sz w:val='52'/><w:szCs w:val='52'/>")
+        s = s + vorlageDocx$("Subtitle", "Subtitle", "Normal", "Normal", "<w:ind w:firstLine='0'/><w:jc w:val='center'/>", "<w:sz w:val='26'/><w:szCs w:val='26'/>")
+        s = s + ueberschriftVorlage$(1, "<w:pageBreakBefore/><w:spacing w:before='1200' w:after='600'/><w:ind w:firstLine='0'/><w:jc w:val='center'/>", "36")
+        DIM mitte AS STRING = "<w:pageBreakBefore/><w:spacing w:before='1200' w:after='600'/><w:ind w:firstLine='0'/><w:jc w:val='center'/>"
+        s = s + ueberschriftVorlage$(2, IIF(hatTeile(b), mitte, "<w:spacing w:before='360' w:after='120'/><w:ind w:firstLine='0'/>"), IIF(hatTeile(b), "32", "26"))
+        s = s + ueberschriftVorlage$(3, "<w:spacing w:before='360' w:after='120'/><w:ind w:firstLine='0'/>", "26")
+        s = s + vorlageDocx$("Quote", "Quote", "Normal", "Normal", "<w:spacing w:before='120' w:after='120'/><w:ind w:left='680' w:right='680' w:firstLine='0'/>", "<w:i/><w:iCs/>")
+        s = s + vorlageDocx$("Szenenwechsel", "Szenenwechsel", "Normal", "ErsterAbsatz", "<w:keepNext/><w:spacing w:before='240' w:after='240'/><w:ind w:firstLine='0'/><w:jc w:val='center'/>", "")
+    END IF
+    s = s + vorlageDocx$("ListBullet", "List Bullet", "Normal", "", "<w:numPr><w:numId w:val='1'/></w:numPr><w:ind w:left='567' w:hanging='340'/>", "")
+    s = s + vorlageDocx$("ListNumber", "List Number", "Normal", "", "<w:ind w:left='680' w:hanging='453'/>", "")
+    s = s + vorlageDocx$("TOCHeading", "TOC Heading", "Normal", "Normal", "<w:pageBreakBefore/><w:spacing w:after='300'/><w:ind w:firstLine='0'/>", "<w:b/><w:bCs/>")
+    DIM rechts AS STRING = "<w:tabs><w:tab w:val='right' w:leader='dot' w:pos='" + IIF(norm, "8640", "8730") + "'/></w:tabs>"
+    s = s + vorlageDocx$("TOC1", "toc 1", "Normal", "Normal", rechts + "<w:ind w:firstLine='0'/>", "")
+    s = s + vorlageDocx$("TOC2", "toc 2", "Normal", "Normal", rechts + "<w:ind w:left='340' w:firstLine='0'/>", "")
+    s = s + vorlageDocx$("Header", "header", "Normal", "", "<w:tabs><w:tab w:val='right' w:pos='8640'/></w:tabs><w:spacing w:line='240' w:lineRule='auto'/><w:ind w:firstLine='0'/>", "<w:sz w:val='20'/><w:szCs w:val='20'/>")
+    s = s + vorlageDocx$("Footer", "footer", "Normal", "", "<w:spacing w:line='240' w:lineRule='auto'/><w:ind w:firstLine='0'/><w:jc w:val='center'/>", "<w:sz w:val='20'/><w:szCs w:val='20'/>")
+    s = s + vorlageDocx$("CommentText", "annotation text", "Normal", "", "<w:spacing w:line='240' w:lineRule='auto'/><w:ind w:firstLine='0'/>", "<w:sz w:val='20'/><w:szCs w:val='20'/>")
+    s = s + "<w:style w:type='character' w:styleId='CommentReference'><w:name w:val='annotation reference'/><w:rPr><w:sz w:val='16'/><w:szCs w:val='16'/></w:rPr></w:style>" + LF
+    RETURN w$(s + "</w:styles>") + LF
+END FUNCTION
+
+FUNCTION ueberschriftVorlage$(stufe AS INTEGER, absatz AS STRING, gross AS STRING) AS STRING
+    ' keepNext muss vor dem Seitenumbruch stehen, die Ebene ganz hinten
+    DIM n AS STRING = STR$(stufe)
+    RETURN vorlageDocx$("Heading" + n, "heading " + n, "Normal", "ErsterAbsatz", "<w:keepNext/><w:keepLines/>" + absatz + "<w:outlineLvl w:val='" + STR$(stufe - 1) + "'/>", "<w:b/><w:bCs/>" + IIF(gross = "", "", "<w:sz w:val='" + gross + "'/><w:szCs w:val='" + gross + "'/>"))
+END FUNCTION
+
+' Liste 1 sind die Punkte, ab 2 jede Nummernliste fuer sich
+FUNCTION listenDocx$(bau AS Wordbau) AS STRING
+    DIM s AS STRING = XML_KOPF + LF + "<w:numbering xmlns:w='" + WORD_XMLNS + "'>"
+    s = s + "<w:abstractNum w:abstractNumId='0'><w:multiLevelType w:val='singleLevel'/><w:lvl w:ilvl='0'><w:start w:val='1'/><w:numFmt w:val='bullet'/><w:lvlText w:val='•'/><w:lvlJc w:val='left'/><w:pPr><w:ind w:left='567' w:hanging='340'/></w:pPr></w:lvl></w:abstractNum>"
+    s = s + "<w:abstractNum w:abstractNumId='1'><w:multiLevelType w:val='singleLevel'/><w:lvl w:ilvl='0'><w:start w:val='1'/><w:numFmt w:val='decimal'/><w:lvlText w:val='%1.'/><w:lvlJc w:val='left'/><w:pPr><w:ind w:left='680' w:hanging='453'/></w:pPr></w:lvl></w:abstractNum>"
+    s = s + "<w:num w:numId='1'><w:abstractNumId w:val='0'/></w:num>"
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(bau.listen) - 1
+        s = s + "<w:num w:numId='" + STR$(i + 2) + "'><w:abstractNumId w:val='1'/><w:lvlOverride w:ilvl='0'><w:startOverride w:val='" + STR$(bau.listen[i]) + "'/></w:lvlOverride></w:num>"
+    NEXT
+    RETURN w$(s + "</w:numbering>") + LF
+END FUNCTION
+
+' Kopfzeile der Normseite oder die Seitenzahl unten
+FUNCTION randDocx$(b AS Buchtext, norm AS BOOLEAN) AS STRING
+    DIM zahl AS STRING = w$("<w:fldSimple w:instr=' PAGE '><w:r><w:t>1</w:t></w:r></w:fldSimple>")
+    IF NOT norm THEN RETURN w$(XML_KOPF + LF + "<w:ftr xmlns:w='" + WORD_XMLNS + "'>") + absatzDocx$("Footer", "", zahl) + "</w:ftr>" + LF
+    DIM kopf AS STRING = IIF(b.autor = "", b.titel, b.autor + " · " + b.titel)
+    IF LEN(kopf) > 50 THEN kopf = LEFT$(kopf, 49) + "…"
+    RETURN w$(XML_KOPF + LF + "<w:hdr xmlns:w='" + WORD_XMLNS + "'>") + absatzDocx$("Header", "", laufDocx$(kopf, "") + "<w:r><w:tab/></w:r>" + laufDocx$(buchWort$(b.sprache, "Seite") + " ", "") + zahl) + "</w:hdr>" + LF
+END FUNCTION
+
+FUNCTION kommentareDocx$(b AS Buchtext, bau AS Wordbau) AS STRING
+    DIM von AS STRING = xmlText$(IIF(b.autor = "", "Rauchzeichen", b.autor))
+    DIM zeilen AS ARRAY OF STRING = [w$(XML_KOPF + LF + "<w:comments xmlns:w='" + WORD_XMLNS + "'>") + LF]
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(bau.kommentare) - 1
+        ARRAY_PUSH(zeilen, w$("<w:comment w:id='" + STR$(i) + "' w:author='") + von + w$("' w:initials='") + LEFT$(IIF(b.autor = "", "R", b.autor), 1) + w$("'>") + absatzDocx$("CommentText", "", laufDocx$(bau.kommentare[i], "")) + "</w:comment>" + LF)
+    NEXT
+    RETURN JOIN$(zeilen, "") + "</w:comments>" + LF
+END FUNCTION
+
+' --- Zusammenbauen ------------------------------------------------------------------
+
+' zeit = wann die Fassung entstand, "2026-12-12T10:00:00Z"
+FUNCTION buchDocx(b AS Buchtext, norm AS BOOLEAN, titelei AS BOOLEAN, zeit AS STRING) AS BUFFER
+    DIM bau AS Wordbau = NEW Wordbau()
+    DIM text AS STRING = dokumentDocx$(b, bau, norm, titelei)
+    DIM mitKommentaren AS BOOLEAN = LEN(bau.kommentare) > 0
+    DIM rand AS STRING = IIF(norm, "header", "footer")
+    DIM a AS Archiv = NEW Archiv()
+
+    DIM s AS STRING = XML_KOPF + LF + "<Types xmlns='http://schemas.openxmlformats.org/package/2006/content-types'><Default Extension='rels' ContentType='application/vnd.openxmlformats-package.relationships+xml'/><Default Extension='xml' ContentType='application/xml'/>"
+    DIM teile AS ARRAY OF STRING = ["document", "styles", "numbering", "settings", rand]
+    IF mitKommentaren THEN ARRAY_PUSH(teile, "comments")
+    DIM t AS STRING
+    FOR EACH t IN teile
+        s = s + "<Override PartName='/word/" + t + ".xml' ContentType='" + WORD_ART + IIF(t = "document", "document.main", t) + "+xml'/>"
+    NEXT
+    s = s + "<Override PartName='/docProps/core.xml' ContentType='application/vnd.openxmlformats-package.core-properties+xml'/></Types>"
+    a.Text("[Content_Types].xml", w$(s) + LF)
+    a.Text("_rels/.rels", w$(XML_KOPF + LF + "<Relationships xmlns='http://schemas.openxmlformats.org/package/2006/relationships'><Relationship Id='rId1' Type='" + WORD_BEZUG + "/officeDocument' Target='word/document.xml'/><Relationship Id='rId2' Type='http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties' Target='docProps/core.xml'/></Relationships>") + LF)
+    s = w$(XML_KOPF + LF + "<cp:coreProperties xmlns:cp='http://schemas.openxmlformats.org/package/2006/metadata/core-properties' xmlns:dc='http://purl.org/dc/elements/1.1/' xmlns:dcterms='http://purl.org/dc/terms/' xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance'>")
+    s = s + "<dc:title>" + xmlText$(b.titel) + "</dc:title>" + IIF(b.autor = "", "", "<dc:creator>" + xmlText$(b.autor) + "</dc:creator>")
+    a.Text("docProps/core.xml", s + w$("<dcterms:created xsi:type='dcterms:W3CDTF'>" + zeit + "</dcterms:created><dcterms:modified xsi:type='dcterms:W3CDTF'>" + zeit + "</dcterms:modified></cp:coreProperties>") + LF)
+
+    a.Text("word/document.xml", text)
+    a.Text("word/styles.xml", vorlagenDocx$(b, norm))
+    a.Text("word/numbering.xml", listenDocx$(bau))
+    a.Text("word/settings.xml", w$(XML_KOPF + LF + "<w:settings xmlns:w='" + WORD_XMLNS + "'><w:defaultTabStop w:val='709'/><w:characterSpacingControl w:val='doNotCompress'/><w:compat><w:compatSetting w:name='compatibilityMode' w:uri='http://schemas.microsoft.com/office/word' w:val='15'/></w:compat></w:settings>") + LF)
+    a.Text("word/" + rand + ".xml", randDocx$(b, norm))
+    IF mitKommentaren THEN a.Text("word/comments.xml", kommentareDocx$(b, bau))
+    s = XML_KOPF + LF + "<Relationships xmlns='http://schemas.openxmlformats.org/package/2006/relationships'>"
+    DIM i AS INTEGER
+    FOR i = 1 TO LEN(teile) - 1
+        s = s + "<Relationship Id='rId" + STR$(i) + "' Type='" + WORD_BEZUG + "/" + teile[i] + "' Target='" + teile[i] + ".xml'/>"
+    NEXT
+    a.Text("word/_rels/document.xml.rels", w$(s + "</Relationships>") + LF)
+    RETURN zipBauen(a)
+END FUNCTION

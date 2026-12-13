@@ -1,0 +1,72 @@
+' Rauchzeichen -- Word-Dateien oeffnen (kern/wordlesen.dh liest sie)
+'
+' Das Original bleibt, wie es ist: sein Inhalt kommt als neuer Text ohne Namen
+' auf das Blatt, oder er wird ein Projekt in einem eigenen Ordner. Zurueck nach
+' Word geht es ueber "Als Buch ausgeben" (ansicht/ausgabe.dh).
+
+FUNCTION istWord(p AS STRING) AS BOOLEAN
+    RETURN REGEX_TEST(p, "(?i)\.(docx|docm|dotx|doc)$")
+END FUNCTION
+
+FUNCTION wordOeffnen(p AS STRING) AS BOOLEAN
+    DIM f AS Wordfund
+    TRY
+        f = wordLesen(p)
+    CATCH e
+        GTK_MESSAGE$(fenster, "„" + BASENAME(p) + "“ ließ sich nicht öffnen:" + LF + e, "error")
+        RETURN FALSE
+    END TRY
+    DIM stamm AS STRING = REGEX_REPLACE(BASENAME(p), "\.[^.]*$", "")
+    IF f.kapitel < 2 THEN
+        wordAlsText(f, stamm)
+    ELSE
+        SELECT CASE GTK_MESSAGE$(fenster, "„" + BASENAME(p) + "“ hat " + STR$(f.kapitel) + " Kapitel. Ein Buch daraus machen?" + LF + LF + "„Ja“ legt ein Projekt mit Kapiteln und Szenen an, „Nein“ öffnet alles als einen Text.", "question")
+            CASE "yes"
+                DIM ordner AS STRING = GTK_FILE_SAVE$(fenster, "Name und Ort des Projektordners", stamm)
+                IF ordner = "" THEN RETURN FALSE
+                IF NOT wordAlsBuch(f, ordner) THEN RETURN FALSE
+            CASE "no"
+                wordAlsText(f, stamm)
+            CASE ELSE
+                RETURN FALSE             ' Dialog geschlossen: nichts tun
+        END SELECT
+    END IF
+    DIM bericht AS STRING = wordBericht$(f)
+    IF bericht <> "" THEN GTK_MESSAGE$(fenster, "Aus Word übernommen." + LF + LF + bericht, "info")
+    RETURN TRUE
+END FUNCTION
+
+' Auf das Blatt, noch ungespeichert; `stamm` ist der Vorschlag fuer den Namen
+SUB wordAlsText(f AS Wordfund, stamm AS STRING)
+    siSichern()                          ' was bisher offen war
+    projektSchliessen()
+    startSetzen(FALSE)
+    pfad = ""
+    plattenMerken("", FALSE)
+    textSetzen(wordText$(f))
+    namensWunsch = stamm
+    geaendert = (letzterText <> "")
+    entwurfSichern()
+    titelAktualisieren()
+    melden("Aus Word übernommen " + uhrzeit$())
+    siSichern()
+END SUB
+
+FUNCTION wordAlsBuch(f AS Wordfund, ordner AS STRING) AS BOOLEAN
+    DIM p AS Projekt
+    siSichern()
+    TRY
+        p = projektAusManuskript(ordner, f.text)
+        IF f.titel <> "" THEN p.titel = titelSauber$(f.titel, p.titel)
+        p.autor = titelSauber$(f.autor, "")
+        projektSpeichern(p)
+    CATCH e
+        GTK_MESSAGE$(fenster, "„" + BASENAME(ordner) + "“ ließ sich nicht anlegen:" + LF + e, "error")
+        RETURN FALSE
+    END TRY
+    projektUebernehmen(p, nachbarSzene(p, -1, TRUE))
+    letztesFesthalten()
+    melden("Aus Word übernommen: " + tausender$(szenenAnzahl(p)) + IIF(szenenAnzahl(p) = 1, " Szene", " Szenen"))
+    siSichern()
+    RETURN TRUE
+END FUNCTION
