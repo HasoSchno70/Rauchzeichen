@@ -1,0 +1,40 @@
+' Gemeinsames der Faelle in synonyme.dhtest
+IMPORT "regex"
+IMPORT "../../../kern/text.dh"
+IMPORT "../../../kern/datei.dh"
+IMPORT "../../../kern/markdown.dh"
+IMPORT "../../../kern/projekt.dh"
+IMPORT "../../../kern/karten.dh"
+IMPORT "../../../kern/regeln.dh"
+IMPORT "../../../kern/rechtschreibung.dh"
+IMPORT "../../../kern/grammatik.dh"
+IMPORT "../../../kern/stilpruefung.dh"
+IMPORT "../../../kern/synonyme.dh"
+
+' "Er ^ging" -> das Wort hinter dem Dach
+FUNCTION wortDa(s AS STRING, sprache AS STRING) AS Synonymwort
+    RETURN synWort(REPLACE$(s, "^", ""), INSTR(s, "^"), sprache)
+END FUNCTION
+
+' Was im Satz steht, wenn man das Wort hinter dem Dach gegen `neu` tauscht
+SUB tauschen(s AS STRING, neu AS STRING)
+    DIM t AS Worttausch
+    DIM text AS STRING = REPLACE$(s, "^", "")
+    DIM aus AS STRING = ""
+    FOR EACH t IN worttausch(text, wortDa(s, "de"), neu, "de")
+        aus = aus + IIF(aus = "", "", "  |  ") + MID$(text, 0, t.von) + t.neu + MID$(text, t.bis, LEN(text) - t.bis) + " [" + t.zeigt + "]"
+    NEXT
+    PRINT IIF(aus = "", "- " + neu, aus)
+END SUB
+
+SUB nennen(liste AS ARRAY OF Bedeutung)
+    DIM b AS Bedeutung
+    DIM s AS Synonym
+    FOR EACH b IN liste
+        DIM z AS STRING = b.art + " " + b.sinn + ":"
+        FOR EACH s IN b.woerter
+            z = z + " " + s.wort + IIF(s.hinweis = "", "", " (" + s.hinweis + ")") + IIF(s.ober, " ^", "") + ","
+        NEXT
+        PRINT z
+    NEXT
+END SUB

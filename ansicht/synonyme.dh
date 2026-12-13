@@ -1,0 +1,297 @@
+' Rauchzeichen -- andere Woerter, die Oberflaeche: im Menue der rechten
+' Maustaste, im Feld rechts (Umschalt+F6) und unter den Wiederholungen der
+' Stilpruefung. Ein Klick setzt das Wort gebeugt ein, ein Schritt fuer
+' Rueckgaengig. Was man sieht, ist schon die Form, die in den Satz kommt.
+
+CONST SYN_IM_MENUE = 7
+CONST SYN_ZEILEN = 160          ' mehr zeigt das Feld nicht
+CONST SYN_RUHE_MS = 400         ' so lange nach der letzten Bewegung sucht es nach
+
+' Das Woerterbuch wird erst gesucht, wenn jemand danach fragt
+FUNCTION synQuelle$() AS STRING
+    DIM kuerzel AS STRING = rechtKuerzel$()
+    IF synQuelleZu = kuerzel THEN RETURN synQuelle
+    synQuelleZu = kuerzel
+    synQuelle = ""
+    IF synFest <> "" THEN
+        IF FILE_EXISTS(synFest) THEN synQuelle = synFest
+    ELSEIF synEigene <> "" AND FILE_EXISTS(synEigene) THEN
+        synQuelle = synEigene
+    ELSE
+        synQuelle = synDatei$(synOrdner(), kuerzel)
+    END IF
+    RETURN synQuelle
+END FUNCTION
+
+FUNCTION synSprache$() AS STRING
+    RETURN LEFT$(rechtKuerzel$(), 2)
+END FUNCTION
+
+FUNCTION synSichtbar() AS BOOLEAN
+    RETURN rechts = "synonyme" AND NOT fokus AND NOT startAn
+END FUNCTION
+
+' --- Einsetzen ---------------------------------------------------------------------------
+
+' Ersetzt, wenn dort noch steht, was beim Suchen dastand
+FUNCTION synEinsetzen(t AS Worttausch, stand AS STRING) AS BOOLEAN
+    textHolen()
+    IF letzterText <> stand THEN RETURN FALSE
+    GTK_TEXT_REPLACE(blatt, t.von, t.bis, t.neu)
+    GTK_TEXT_SET_CURSOR(blatt, t.von + LEN(t.neu))
+    textHolen()
+    rechtTippt = -1
+    auszeichnen()
+    GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+    RETURN TRUE
+END FUNCTION
+
+' Das Beste fuer das Wort an dieser Stelle, schon gebeugt
+FUNCTION synBeste(stelle AS INTEGER, hoechstens AS INTEGER) AS ARRAY OF Worttausch
+    DIM aus AS ARRAY OF Worttausch
+    synWortJetzt = NIL
+    IF synQuelle$() = "" OR stelle < 0 THEN RETURN aus
+    DIM w AS Synonymwort = synWort(letzterText, stelle, synSprache$())
+    IF w = NIL THEN RETURN aus
+    synWortJetzt = w
+    RETURN besteTausche(letzterText, w, alleBedeutungen(synQuelle$(), w.gruende, IIF(synSprache$() = "de", w.form, "")), synSprache$(), hoechstens)
+END FUNCTION
+
+' Was die rechte Maustaste dazu anbietet, wie rechtAngebot
+FUNCTION synAngebot(stelle AS INTEGER) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    IF vergleichAn() OR synQuelle$() = "" THEN RETURN aus
+    IF textNeu THEN auszeichnen()
+    synImMenue = synBeste(stelle, SYN_IM_MENUE)
+    synStand = letzterText
+    IF synWortJetzt = NIL OR LEN(synImMenue) = 0 THEN RETURN aus
+    DIM tab AS STRING = CHR$(9)
+    ARRAY_PUSH(aus, tab + "Andere Wörter für „" + synGefragt$(synWortJetzt) + "“")
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(synImMenue) - 1
+        ARRAY_PUSH(aus, "syn_nimm:" + STR$(i) + tab + synImMenue[i].zeigt)
+    NEXT
+    ARRAY_PUSH(aus, "syn_alle" + tab + "Alle zeigen …")
+    ARRAY_PUSH(aus, "-")
+    RETURN aus
+END FUNCTION
+
+' "brach … auf"
+FUNCTION synGefragt$(w AS Synonymwort) AS STRING
+    RETURN w.wort + IIF(w.teil = "", "", " … " + w.teil)
+END FUNCTION
+
+' --- Das Feld ----------------------------------------------------------------------------
+
+SUB synAnsicht()
+    GTK_SET_PROPERTY(synFeld, "visible", synSichtbar())
+    GTK_SET_CHECKED(pSyn, rechts = "synonyme")
+    GTK_SET_PROPERTY(synStilKasten, "visible", LEN(synStilTausche) > 0)
+    IF synSichtbar() THEN synFolgen()
+END SUB
+
+' Die Schreibmarke ist weitergegangen oder der Text ist neu: gleich nachsehen,
+' aber nicht bei jedem Anschlag
+SUB synFolgen()
+    synZeit = MILLIS()
+    IF synGeplant OR NOT synSichtbar() THEN RETURN
+    synGeplant = TRUE
+    GTK_TIMEOUT(SYN_RUHE_MS, "syn_neu")
+END SUB
+
+' Die Liste zum Wort an der Schreibmarke -- oder zu dem, das im Suchfeld steht
+SUB synZeigen()
+    IF NOT synSichtbar() THEN RETURN
+    IF textNeu THEN auszeichnen()
+    DIM quelle AS STRING = synQuelle$()
+    GTK_SET_PROPERTY(synOhne, "visible", quelle = "")
+    GTK_SET_PROPERTY(synWaehlen, "visible", quelle = "")
+    GTK_SET_PROPERTY(synSuche, "sensitive", quelle <> "")
+    DIM w AS Synonymwort = synWort(letzterText, GTK_TEXT_GET_SELECTION_START(blatt), synSprache$())
+    DIM gesucht AS STRING = TRIM$(GTK_GET_TEXT$(synSuche))
+    DIM gruende AS ARRAY OF STRING
+    IF gesucht <> "" THEN
+        gruende = IIF(synSprache$() = "de", GRAMMAR_BASE_FORMS(gesucht), [gesucht])
+        IF ARRAY_INDEXOF(gruende, gesucht) < 0 THEN ARRAY_PUSH(gruende, gesucht)
+    ELSEIF w <> NIL THEN
+        gruende = w.gruende
+    END IF
+    DIM stelle AS STRING = ""
+    IF w <> NIL THEN stelle = STR$(w.von) + " " + MID$(letzterText, w.satzVon, w.satzBis - w.satzVon)
+    DIM kennung AS STRING = quelle + LF + JOIN$(gruende, " ") + LF + gesucht + LF + stelle
+    synFeldStand = letzterText
+    IF kennung = synKennung THEN RETURN
+    synKennung = kennung
+    synFeldTausche = []
+    GTK_LISTBOX_CLEAR(synLeiste)
+    DIM liste AS ARRAY OF Bedeutung = alleBedeutungen(quelle, gruende, IIF(gesucht = "" AND synSprache$() = "de", synForm$(w), ""))
+    DIM titel AS STRING = ""
+    IF gesucht <> "" THEN
+        titel = "Zu „" + gesucht + "“"
+    ELSEIF w <> NIL THEN
+        titel = "Für „" + synGefragt$(w) + "“"
+        IF LEN(gruende) > 0 AND gruende[0] <> w.wort THEN titel = titel + ", von „" + gruende[0] + "“"
+    END IF
+    GTK_SET_TEXT(synTitel, titel)
+    GTK_SET_PROPERTY(synTitel, "visible", titel <> "")
+    DIM zeilen AS INTEGER = 0
+    DIM mehr AS BOOLEAN = FALSE
+    DIM b AS Bedeutung
+    DIM nr AS INTEGER = 0
+    ' dieselben Nachbarn in der naechsten Bedeutung: einmal genuegt
+    DIM da AS MAP OF INTEGER
+    FOR EACH b IN liste
+        DIM neue AS ARRAY OF Synonym
+        neue = [s FOR s IN b.woerter WHERE NOT s.ober AND NOT MAPHAS(da, s.wort)]
+        IF zeilen >= SYN_ZEILEN THEN
+            mehr = mehr OR LEN(neue) > 0
+        ELSEIF LEN(neue) > 0 THEN
+            DIM kopf AS GTKWIDGET = GTK_LABEL(IIF(b.art = "fern", "IM SINN VON", "WIE") + " „" + synSinn$(b) + "“")
+            GTK_ADD_CLASS(kopf, "synkopf")
+            GTK_SET_PROPERTY(kopf, "xalign", 0.0)
+            GTK_SET_PROPERTY(kopf, "ellipsize", "end")
+            GTK_ADD(synLeiste, kopf)
+            GTK_SHOW(kopf)
+            ARRAY_PUSH(synFeldTausche, NIL)
+            DIM s AS Synonym
+            FOR EACH s IN neue
+                MAPPUT(da, s.wort, 1)
+                synZeileBauen(s, w)
+                zeilen = zeilen + 1
+            NEXT
+        END IF
+    NEXT
+    DIM rest AS STRING = ""
+    IF quelle <> "" THEN
+        IF LEN(gruende) = 0 THEN
+            rest = "Setz die Schreibmarke in ein Wort, oder such oben eins."
+        ELSEIF zeilen = 0 THEN
+            rest = "Dafür kennt das Wörterbuch nichts anderes."
+        ELSEIF mehr THEN
+            rest = "… und weitere, die ferner liegen"
+        END IF
+    END IF
+    GTK_SET_TEXT(synRest, rest)
+    GTK_SET_PROPERTY(synRest, "visible", rest <> "")
+END SUB
+
+SUB synZeileBauen(s AS Synonym, w AS Synonymwort)
+    DIM t AS Worttausch
+    IF w <> NIL THEN
+        DIM moeglich AS ARRAY OF Worttausch = worttausch(letzterText, w, s.wort, synSprache$())
+        IF LEN(moeglich) > 0 THEN t = moeglich[0]
+    END IF
+    DIM zeile AS GTKWIDGET = GTK_BOX(FALSE, 8)
+    DIM wort AS GTKWIDGET = GTK_LABEL(IIF(t = NIL, s.wort, synZeigt$(t)))
+    GTK_SET_PROPERTY(wort, "xalign", 0.0)
+    GTK_SET_PROPERTY(wort, "ellipsize", "end")
+    GTK_ADD(zeile, wort, expand: TRUE)
+    IF t = NIL THEN
+        GTK_ADD_CLASS(zeile, "synfern")
+        GTK_SET_PROPERTY(zeile, "tooltip-text", "Passt so nicht in den Satz – ein Klick schlägt es nach")
+    END IF
+    IF s.hinweis <> "" THEN
+        DIM was AS GTKWIDGET = GTK_LABEL(s.hinweis)
+        GTK_SET_PROPERTY(was, "ellipsize", "end")
+        GTK_SET_PROPERTY(was, "max-width-chars", 16)
+        GTK_ADD_CLASS(was, "zahl")
+        GTK_ADD(zeile, was)
+    END IF
+    GTK_ADD(synLeiste, zeile)
+    GTK_SHOW(zeile)
+    ARRAY_PUSH(synFeldTausche, NEW Synonymzeile(s.wort, t))
+END SUB
+
+FUNCTION synForm$(w AS Synonymwort) AS STRING
+    IF w = NIL THEN RETURN ""
+    RETURN w.form
+END FUNCTION
+
+FUNCTION synZeigt$(t AS Worttausch) AS STRING
+    IF t = NIL THEN RETURN ""
+    RETURN t.zeigt
+END FUNCTION
+
+' Eine Zeile angeklickt: einsetzen, was passt, sonst danach suchen
+SUB synWahl(i AS INTEGER)
+    IF i < 0 OR i >= LEN(synFeldTausche) THEN RETURN
+    DIM z AS Synonymzeile = synFeldTausche[i]
+    IF z = NIL THEN RETURN
+    IF z.tausch = NIL THEN
+        GTK_SET_TEXT(synSuche, z.wort)
+        synZeigen()
+        RETURN
+    END IF
+    DIM t AS Worttausch = z.tausch
+    GTK_SET_TEXT(synSuche, "")
+    IF NOT synEinsetzen(t, synFeldStand) THEN synKennung = "-"
+    synZeigen()
+END SUB
+
+' --- In der Stilpruefung --------------------------------------------------------------------
+
+' Unter der Liste: was statt der gewaehlten Wiederholung da stehen koennte
+SUB synStil(b AS Befund)
+    synStilTausche = []
+    IF b <> NIL THEN
+        IF b.art = "wieder" AND b.hinweis <> "doppelt geschrieben" THEN synStilTausche = synBeste(b.von, LEN(synStilKnoepfe))
+    END IF
+    synStand = letzterText
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(synStilKnoepfe) - 1
+        IF i < LEN(synStilTausche) THEN GTK_SET_TEXT(synStilKnoepfe[i], synStilTausche[i].zeigt)
+        GTK_SET_PROPERTY(synStilKnoepfe[i], "visible", i < LEN(synStilTausche))
+    NEXT
+    IF LEN(synStilTausche) > 0 THEN GTK_SET_TEXT(synStilTitel, "STATT „" + synGefragt$(synWortJetzt) + "“")
+    GTK_SET_PROPERTY(synStilKasten, "visible", LEN(synStilTausche) > 0)
+END SUB
+
+FUNCTION synBefehl(tag AS STRING) AS BOOLEAN
+    IF LEFT$(tag, 4) <> "syn_" THEN RETURN FALSE
+    IF LEFT$(tag, 9) = "syn_nimm:" THEN
+        DIM i AS INTEGER = INT(VAL(MID$(tag, 9)))
+        IF i < LEN(synImMenue) THEN synEinsetzen(synImMenue[i], synStand)
+        RETURN TRUE
+    END IF
+    IF LEFT$(tag, 9) = "syn_stil:" THEN
+        DIM k AS INTEGER = INT(VAL(MID$(tag, 9)))
+        IF k < LEN(synStilTausche) THEN
+            DIM t AS Worttausch = synStilTausche[k]
+            synStil(NIL)
+            synEinsetzen(t, synStand)
+        END IF
+        RETURN TRUE
+    END IF
+    SELECT CASE tag
+        CASE "syn_menue"
+            rechtsSetzen("synonyme", GTK_GET_CHECKED(pSyn))
+        CASE "syn_zu"
+            rechtsSetzen("synonyme", FALSE)
+        CASE "syn_alle"
+            IF synWortJetzt <> NIL THEN GTK_TEXT_SET_CURSOR(blatt, synWortJetzt.von)
+            GTK_SET_TEXT(synSuche, "")
+            rechtsSetzen("synonyme", TRUE)
+            synZeigen()
+        CASE "syn_neu"
+            synGeplant = FALSE
+            IF MILLIS() - synZeit < SYN_RUHE_MS \ 2 THEN
+                synFolgen()
+            ELSE
+                synZeigen()
+            END IF
+        CASE "syn_suche"
+            synFolgen()
+        CASE "syn_wahl"
+            synWahl(GTK_GET_SELECTED(synLeiste))
+        CASE "syn_datei"
+            DIM wahl AS STRING = GTK_FILE_OPEN$(fenster, "Synonymwörterbuch öffnen", "Synonymwörterbuch|th_*.dat")
+            IF wahl <> "" THEN
+                synEigene = wahl
+                synQuelleZu = ""
+                synZeigen()
+            END IF
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    RETURN TRUE
+END FUNCTION

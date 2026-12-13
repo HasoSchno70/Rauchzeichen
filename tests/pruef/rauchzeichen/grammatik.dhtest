@@ -439,7 +439,7 @@ LanguageTool liegt nicht mehr, wo es war. | 0,0,0 | ganz TRUE
 Nicht eingerichtet: Feld TRUE TRUE TRUE | 2 Stellen in 2 Szenen | 0,0,0 | ganz TRUE
   rot <> blau <>
   gruen <das Schule|> Zahl 2 Haken FALSE TRUE
-Gesichert: [recht] languagetool= an=ja woerterbuch= aus=grammatik mitlanguagetool=nein java= ganz=ja tippen=ja anfuehrung=deutsch  
+Gesichert: [recht] languagetool= an=ja woerterbuch= aus=grammatik mitlanguagetool=nein java= ganz=ja tippen=ja anfuehrung=deutsch synonyme=  
 Ende.
 
 === der dienst startet nicht: nach ein paar malen ist schluss

@@ -244,13 +244,16 @@ FUNCTION gramZweimal(da AS STRING, regel AS STRING) AS BOOLEAN
     RETURN w[0] = w[1]
 END FUNCTION
 
+SUB gramBereit()
+    IF gramPruefer <> NIL THEN RETURN
+    gramPruefer = GRAMMAR_NEW("de")
+    GRAMMAR_SET_IGNORE(gramPruefer, "*_" + REGEL_LUECKE)
+END SUB
+
 ' Was es zu diesem Absatz sagt
 FUNCTION gramLesen(z AS STRING) AS Grammatikbefund
     IF MAPHAS(gramGelesenes, z) THEN RETURN gramGelesenes[z]
-    IF gramPruefer = NIL THEN
-        gramPruefer = GRAMMAR_NEW("de")
-        GRAMMAR_SET_IGNORE(gramPruefer, "*_" + REGEL_LUECKE)
-    END IF
+    gramBereit()
     IF LEN(gramGelesenes) > GRAM_ABSAETZE_MAX THEN
         DIM leer AS MAP OF Grammatikbefund
         gramGelesenes = leer

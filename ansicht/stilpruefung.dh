@@ -72,6 +72,7 @@ SUB stilListeZeigen()
     DIM kennung AS STRING = JOIN$(texte, LF)
     IF kennung = stilKennung THEN RETURN
     stilKennung = kennung
+    synStil(NIL)                ' die gewaehlte Stelle gibt es so nicht mehr
     GTK_LISTBOX_CLEAR(stilLeiste)
     DIM t AS STRING
     FOR EACH t IN texte
@@ -112,6 +113,7 @@ SUB befundAnspringen(zeile AS INTEGER)
     DIM b AS Befund = stilJetzt.befunde[stilZeilen[zeile]]
     GTK_TEXT_SELECT(blatt, b.von, b.bis)
     GTK_TEXT_SCROLL_TO(blatt, b.von, 0.3)
+    synStil(b)
     GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
 END SUB
 

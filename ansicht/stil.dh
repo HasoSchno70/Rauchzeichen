@@ -158,6 +158,16 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .stilfeld .lesbarkeit, " + k + " .stilfeld checkbutton { color: " + farbe$(t, "navtext") + "; }" + nl
     c = c + k + " .stilfeld .zahl { color: " + farbe$(t, "leise") + "; }" + nl
     c = c + k + " .stilfeld check { background-image: none; background-color: " + farbe$(t, "seite") + "; border-color: " + farbe$(t, "leise") + "; color: " + farbe$(t, "akzent") + "; box-shadow: none; }" + nl
+    ' Andere Woerter: Knoepfe unter der Stilpruefung und das Feld
+    DIM kw AS STRING = k + " .stilfeld"
+    c = c + kw + " button.vorschlag { background-image: none; box-shadow: none; text-shadow: none; background-color: " + chipGrund$(t, "b_stil") + "; border-color: " + misch$(farbe$(t, "seite"), farbe$(t, "b_stil"), 0.4) + "; color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + kw + " button.vorschlag:hover { border-color: " + farbe$(t, "b_stil") + "; }" + nl
+    c = c + kw + " .synstil { border-top: 1px solid " + farbe$(t, "linie") + "; background-color: " + farbe$(t, "seite") + "; }" + nl
+    c = c + kw + " .synstil button.flat { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + kw + " .synkopf { color: " + farbe$(t, "b_stil") + "; }" + nl
+    c = c + kw + " .synfern label { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + kw + " entry { background-image: none; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; border: 1px solid " + farbe$(t, "linie") + "; box-shadow: none; }" + nl
+    c = c + kw + " entry:focus { border-color: " + farbe$(t, "b_stil") + "; }" + nl
     ' Als Buch ausgeben
     c = c + k + " .naviwerkzeug.oben, " + k + " .naviwerkzeug.bildzeile { border-top: none; }" + nl
     c = c + k + " .ausgabefeld viewport, " + k + " .ausgabefeld .bildzeile label { color: " + farbe$(t, "navtext") + "; }" + nl
@@ -455,6 +465,13 @@ FUNCTION stilCss$() AS STRING
     c = c + ".stilfeld .lesbarkeit { font-family: " + SERIF + "; font-size: 10pt; padding: 12px 18px 12px 18px; }" + nl
     c = c + ".stilfeld .stilart { padding: 3px 18px; }" + nl
     c = c + ".stilfeld .leer { padding: 8px 18px 14px 18px; }" + nl
+    c = c + ".stilfeld entry { margin: 12px 14px 0 14px; min-height: 28px; font-family: " + SERIF + "; }" + nl
+    c = c + ".synfeld .synkopf { font-size: 8pt; font-weight: bold; letter-spacing: 1px; padding: 12px 0 3px 0; }" + nl
+    c = c + ".synfeld button.vorschlag { margin: 4px 14px; min-height: 28px; }" + nl
+    c = c + ".synfern label { font-style: italic; }" + nl
+    c = c + ".synstil { padding: 0 14px 6px 14px; }" + nl
+    c = c + ".synstil .kopf { padding: 12px 4px 6px 4px; }" + nl
+    c = c + ".synstil button.vorschlag { min-height: 26px; margin-bottom: 6px; padding: 2px 6px; font-family: " + SERIF + "; }" + nl
     c = c + ".zielleiste spinbutton { min-height: 26px; }" + nl
     c = c + ".naviwerkzeug.oben { padding: 8px 8px 0 0; }" + nl
     c = c + ".ausgabefeld .oben .kopf { padding-top: 8px; }" + nl

@@ -1,0 +1,261 @@
+' Andere Woerter: das Woerterbuch lesen, das Wort im Satz finden und ein
+' anderes so einsetzen, dass der Satz stimmt. Das kleine Woerterbuch in
+' _synonyme/ ist selbst geschrieben.
+
+=== das woerterbuch finden: ordner, land, was es nicht gibt
+IMPORT "rz.dh"
+DIR_CREATE("a/dict-de")
+DIR_CREATE("b")
+DIM f AS STRING
+FOR EACH f IN ["a/dict-de/th_de_DE_v2.dat", "a/dict-de/th_de_CH_v2.dat", "b/th_en_US_v2.dat", "b/th_de_AT_v2.txt"]
+    sicherSchreiben(f, "UTF-8")
+NEXT
+FOR EACH f IN ["de-DE", "de-CH", "de-AT", "de", "en-GB", "fr-FR", ""]
+    PRINT f; " = "; synDatei$(["weg", "a", "b"], f)
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/_synonyme.dh"
+--- erwartet
+de-DE = a/dict-de/th_de_DE_v2.dat
+de-CH = a/dict-de/th_de_CH_v2.dat
+de-AT = a/dict-de/th_de_DE_v2.dat
+de = a/dict-de/th_de_DE_v2.dat
+en-GB = b/th_en_US_v2.dat
+fr-FR = 
+ = 
+
+=== lesen: hinweise, oberbegriffe, klammern, zeilenende
+IMPORT "rz.dh"
+DIM w AS STRING
+FOR EACH w IN ["gehen", "Haus", "Weg", "weg", "schön", "antworten", "geh", "nichts", ""]
+    PRINT "== "; w
+    nennen(bedeutungen(d, w))
+NEXT
+PRINT LEN(bedeutungen("", "gehen"))
+--- datei rz.dh
+IMPORT "{sammlung}/_synonyme.dh"
+DIM d AS STRING = "{sammlung}/_synonyme/th_de_DE_v2.dat"
+--- erwartet
+== gehen
+nah : laufen, schreiten, zu Fuß gehen, latschen (ugs.), wallen (veraltet), sich fortbewegen ^,
+nah : abreisen, aufbrechen, fortgehen, verschwinden (ugs.),
+genauer : eilen, hasten, rennen,
+fern : entschlafen (geh.), sterben, das Zeitliche segnen (ugs., fig.),
+== Haus
+nah : Bau, Gebäude, Hütte (ugs., abwertend), Villa,
+genauer : Baracke, Hütte, Kate,
+== Weg
+nah : Pfad, Steig,
+== weg
+nah : fort, verschwunden,
+== schön
+nah : herrlich, hübsch, wunderbar,
+fern : anmutig, edel (geh.),
+== antworten
+nah : nicht antworten, entgegnen, erwidern (auf), Platz wechseln, zurückgeben (geh., selten), vieles,
+== geh
+== nichts
+== 
+0
+
+=== lesen: eine aeltere datei in latin1, eine verschwundene
+IMPORT "rz.dh"
+WRITEALL("alt.dat", JOIN$(["ISO8859-1", "schön|1", "-|herrlich|hübsch|schön"], LF) + LF, "latin1")
+nennen(bedeutungen("alt.dat", "schön"))
+FILE_DELETE("alt.dat")
+PRINT LEN(bedeutungen("alt.dat", "schön")); LEN(bedeutungen("alt.dat", "hübsch"))
+--- datei rz.dh
+IMPORT "{sammlung}/_synonyme.dh"
+--- erwartet
+nah : herrlich, hübsch,
+10
+
+=== ordnen: das naechste zuerst, was nicht passt nach hinten
+IMPORT "rz.dh"
+nennen(alleBedeutungen(d, ["gehen"], "ging"))
+PRINT "--"
+nennen(alleBedeutungen(d, ["gehen", "laufen"], ""))
+PRINT "--"
+nennen(alleBedeutungen(d, ["Haus"], "Haus"))
+PRINT "--"
+nennen(alleBedeutungen(d, ["kalt"], "kalt"))
+PRINT "--"
+nennen(alleBedeutungen(d, ["verlassen"], "verließ"))
+--- datei rz.dh
+IMPORT "{sammlung}/_synonyme.dh"
+DIM d AS STRING = "{sammlung}/_synonyme/th_de_DE_v2.dat"
+--- erwartet
+nah laufen: laufen, schreiten, latschen (ugs.), wallen (veraltet), zu Fuß gehen, sich fortbewegen ^,
+nah abreisen: abreisen, aufbrechen, verschwinden (ugs.), fortgehen,
+genauer eilen: eilen, hasten, rennen,
+fern sterben: sterben, entschlafen (geh.), das Zeitliche segnen (ugs., fig.),
+--
+nah schreiten: schreiten, latschen (ugs.), wallen (veraltet), laufen, zu Fuß gehen, sich fortbewegen ^, gehen,
+nah abreisen: abreisen, aufbrechen, verschwinden (ugs.), fortgehen,
+genauer eilen: eilen, hasten, rennen,
+fern sterben: sterben, entschlafen (geh.), das Zeitliche segnen (ugs., fig.),
+--
+nah Bau: Bau, Gebäude, Villa, Hütte (ugs., abwertend),
+genauer Hütte: Hütte, Baracke, Kate,
+--
+nah eisig: eisig,
+nah frisch: frisch,
+fern eisig: eisig, gefühllos,
+--
+nah ausscheiden: ausscheiden, fortziehen,
+nah einsam: einsam, öde, trostlos,
+
+=== das wort im satz: grundform, geteilte verben, grenzen
+IMPORT "rz.dh"
+DIM z AS STRING
+FOR EACH z IN ["Ja. Er ^ging, als sie kam.", "Er ^brach am Morgen auf, und ging.", "Er ^brach **auf**.", "Er ^brach das Brot.", "Er ^hielt den Teller unter.", "^Weg war er.", "Ja. „^Weg war er.", "^Alte Häuser brannten.", "Der ^Alte kam.", "> Der ^Weg war weit", "^Plötzlich kam er.", "Sie hat ihn ^gesehen.", "Das *^alte* Haus", "Der Schlorz ^fnurzte.", "Er ist ^weg!", "12 ^34", "Ende ^."]
+    DIM w AS Synonymwort = wortDa(z, "de")
+    DIM t AS STRING = REPLACE$(z, "^", "")
+    IF w = NIL THEN
+        PRINT z; " = nichts"
+    ELSE
+        PRINT w.wort; " "; w.form; " ["; JOIN$(w.gruende, ","); "] "; w.teil; " <"; MID$(t, w.satzVon, w.satzBis - w.satzVon); "> <"; MID$(t, w.gliedVon, w.gliedBis - w.gliedVon); ">"
+    END IF
+NEXT
+PRINT JOIN$(wortDa("He ^went home.", "en").gruende, ",")
+--- datei rz.dh
+IMPORT "{sammlung}/_synonyme.dh"
+--- erwartet
+ging ging [gehen]  <Er ging, als sie kam.> < Er ging>
+brach aufbrach [aufbrechen] auf <Er brach am Morgen auf, und ging.> <Er brach am Morgen auf>
+brach aufbrach [aufbrechen] auf <Er brach **auf**.> <Er brach **auf**>
+brach brach [brach,brechen]  <Er brach das Brot.> <Er brach das Brot>
+hielt hielt [halten]  <Er hielt den Teller unter.> <Er hielt den Teller unter>
+Weg Weg [Weg,weg]  <Weg war er.> <Weg war er>
+Weg Weg [Weg,weg]  <Weg war er.> <Weg war er>
+Alte Alte [Alte,alt]  <Alte Häuser brannten.> <Alte Häuser brannten>
+Alte Alte [Alte]  <Der Alte kam.> <Der Alte kam>
+Weg Weg [Weg]  <Der Weg war weit> <Der Weg war weit>
+Plötzlich Plötzlich [plötzlich]  <Plötzlich kam er.> <Plötzlich kam er>
+gesehen gesehen [sehen]  <Sie hat ihn gesehen.> <Sie hat ihn gesehen>
+alte alte [alt]  <Das *alte* Haus> <Das *alte* Haus>
+fnurzte fnurzte [fnurzte]  <Der Schlorz fnurzte.> <Der Schlorz fnurzte>
+weg weg [weg]  <Er ist weg!> <Er ist weg>
+12 ^34 = nichts
+Ende ^. = nichts
+went
+
+=== tauschen: gebeugt, geteilt, mit zu
+IMPORT "rz.dh"
+tauschen("Er ^ging nach Hause.", "laufen")
+tauschen("Er ^ging nach Hause.", "aufbrechen")
+tauschen("Er ^ging.", "aufbrechen")
+tauschen("^Ging er fort?", "weggehen")
+tauschen("Als er nach Hause ^ging, war es still.", "aufbrechen")
+tauschen("Es war der Mann, der ^ging.", "aufbrechen")
+tauschen("Der Mann ^ging.", "aufbrechen")
+tauschen("Er wollte nach Hause ^gehen.", "aufbrechen")
+tauschen("Er versuchte zu ^gehen.", "aufbrechen")
+tauschen("Er versuchte, früh ^aufzubrechen.", "gehen")
+tauschen("Er versuchte, früh ^aufzubrechen.", "abreisen")
+tauschen("Er ^brach am Morgen auf.", "gehen")
+tauschen("Er ^brach am Morgen auf.", "abreisen")
+tauschen("Er ^dachte lange nach.", "überdenken")
+tauschen("Die Sonne ^sank.", "untergehen")
+tauschen("Wir ^gehen nach Hause.", "zu Fuß gehen")
+tauschen("Er wollte lieber ^gehen.", "zu Fuß gehen")
+tauschen("Weil wir ^gehen, ist es spät.", "zu Fuß gehen")
+tauschen("Er ^ging nach Hause.", "zu Fuß gehen")
+tauschen("Das ist ^weg.", "nicht mehr da")
+tauschen("Er ^ging nach Hause.", "Haus")
+tauschen("Er ist **^gegangen**.", "laufen")
+--- datei rz.dh
+IMPORT "{sammlung}/_synonyme.dh"
+--- erwartet
+Er lief nach Hause. [lief]
+Er brach nach Hause auf. [brach … auf]
+Er brach auf. [brach auf]
+Ging er weg? [Ging … weg]
+Als er nach Hause aufbrach, war es still. [aufbrach]
+Es war der Mann, der aufbrach. [aufbrach]
+Der Mann brach auf. [brach auf]
+Er wollte nach Hause aufbrechen. [aufbrechen]
+Er versuchte aufzubrechen. [aufzubrechen]
+Er versuchte, früh zu gehen. [zu gehen]
+Er versuchte, früh abzureisen. [abzureisen]
+Er ging am Morgen. [ging]
+Er reiste am Morgen ab. [reiste … ab]
+Er überdachte lange. [überdachte]
+Die Sonne ging unter. [ging unter]
+- zu Fuß gehen
+Er wollte lieber zu Fuß gehen. [zu Fuß gehen]
+Weil wir zu Fuß gehen, ist es spät. [zu Fuß gehen]
+- zu Fuß gehen
+Das ist nicht mehr da. [nicht mehr da]
+- Haus
+Er ist **gelaufen**. [gelaufen]
+
+=== tauschen: hauptwoerter und eigenschaften samt dem, was davor steht
+IMPORT "rz.dh"
+tauschen("Das alte ^Haus war still.", "Hütte")
+tauschen("Das alte ^Haus war still.", "Gebäude")
+tauschen("Er stand vor dem _alten_ ^Haus.", "Hütte")
+tauschen("Die ^Häuser brannten.", "Hütte")
+tauschen("Mit dem ^Haus war es vorbei.", "Villa")
+tauschen("Sein ^Haus war still.", "eigene vier Wände")
+tauschen("Ja. ^Haus und Hof.", "eigene vier Wände")
+tauschen("Ein ^schöner Tag.", "herrlich")
+tauschen("Es war ^schöner als gestern.", "herrlich")
+tauschen("Es war ^schöner als gestern.", "gut")
+tauschen("Ein ^schöner Tag.", "gut")
+tauschen("Es war ^schön.", "herrlich")
+tauschen("^Schön war es.", "herrlich")
+tauschen("Sie sprach ^leise.", "gehen")
+--- datei rz.dh
+IMPORT "{sammlung}/_synonyme.dh"
+--- erwartet
+Die alte Hütte war still. [Die alte Hütte]
+Das alte Gebäude war still. [Gebäude]
+Er stand vor der _alten_ Hütte. [der alten Hütte]
+Die Hütten brannten. [Hütten]
+Mit der Villa war es vorbei. [der Villa]
+Sein eigene vier Wände war still. [eigene vier Wände]
+Ja. Eigene vier Wände und Hof. [Eigene vier Wände]
+Ein herrlicher Tag. [herrlicher]
+Es war herrlicher als gestern. [herrlicher]
+Es war besser als gestern. [besser]
+Ein guter Tag. [guter]
+Es war herrlich. [herrlich]
+Herrlich war es. [Herrlich]
+- gehen
+
+=== die besten: je bedeutung drei, kein verwandtes, umgangssprache zuletzt
+IMPORT "rz.dh"
+DIM z AS STRING
+DIM n AS INTEGER
+FOR EACH z IN ["Er ^ging nach Hause.", "Das alte ^Haus war still.", "Ein ^schöner Tag.", "Der Schlorz ^fnurzte."]
+    FOR EACH n IN [4, 20]
+        DIM w AS Synonymwort = wortDa(z, "de")
+        PRINT JOIN$([t.zeigt FOR t IN besteTausche(REPLACE$(z, "^", ""), w, alleBedeutungen(d, w.gruende, w.form), "de", n)], ", ")
+    NEXT
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/_synonyme.dh"
+DIM d AS STRING = "{sammlung}/_synonyme/th_de_DE_v2.dat"
+--- erwartet
+lief, schritt, reiste … ab, brach … auf
+lief, schritt, reiste … ab, brach … auf, eilte, hastete, rannte, starb, entschlief, latschte, verschwand
+Der alte Bau, Gebäude, Die alte Villa, Die alte Hütte
+Der alte Bau, Gebäude, Die alte Villa, Die alte Hütte, Die alte Baracke, Die alte Kate
+herrlicher, hübscher, wunderbarer, anmutiger
+herrlicher, hübscher, wunderbarer, anmutiger, edler
+
+=== englisch: unter dem wort, ungebeugt
+IMPORT "rz.dh"
+nennen(alleBedeutungen(d, ["quiet"], ""))
+DIM w AS Synonymwort = wortDa("^Quiet please.", "en")
+PRINT JOIN$(w.gruende, ",")
+PRINT JOIN$([t.neu FOR t IN besteTausche("Quiet please.", w, alleBedeutungen(d, w.gruende, ""), "en", 9)], ", ")
+--- datei rz.dh
+IMPORT "{sammlung}/_synonyme.dh"
+DIM d AS STRING = "{sammlung}/_synonyme/th_en_US_v2.dat"
+--- erwartet
+nah silent: silent, calm, hushed, still,
+nah silence: silence, hush, sound ^,
+Quiet,quiet
+Silent, Calm, Hushed, Silence, Hush, Still

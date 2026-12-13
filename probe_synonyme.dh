@@ -1,0 +1,114 @@
+' Rauchzeichen -- die Probe fuer andere Woerter (--probe-synonyme): das Menue der
+' rechten Maustaste, das Feld und die Knoepfe unter der Stilpruefung. Wie
+' probe.dh ohne Dialoge, mit Protokoll.
+
+SUB synBlatt(was AS STRING, text AS STRING, marke AS STRING)
+    IF text <> "" THEN
+        GTK_SET_TEXT(blatt, text)
+        textHolen()
+    END IF
+    GTK_TEXT_SET_CURSOR(blatt, INSTR(letzterText, marke) + 1)
+    auszeichnen()
+    PRINT was; ": "; REPLACE$(letzterText, LF, "/")
+END SUB
+
+SUB synMenueNennen(marke AS STRING)
+    DIM z AS STRING
+    FOR EACH z IN rechtZeilen(INSTR(letzterText, marke) + 1)
+        PRINT "  "; REPLACE$(z, CHR$(9), " | ")
+    NEXT
+END SUB
+
+SUB synFeldNennen(was AS STRING)
+    synZeigen()
+    PRINT was; ": "; GTK_GET_PROPERTY_BOOL(synFeld, "visible"); " "; GTK_GET_CHECKED(pSyn); " ["; GTK_GET_TEXT$(synTitel); "] "; GTK_GET_TEXT$(synRest); IIF(GTK_GET_PROPERTY_BOOL(synOhne, "visible"), "ohne Woerterbuch", "")
+    DIM z AS Synonymzeile
+    DIM aus AS STRING = " "
+    FOR EACH z IN synFeldTausche
+        IF z = NIL THEN
+            aus = aus + " /"
+        ELSE
+            aus = aus + " " + z.wort + IIF(z.tausch = NIL, "~", ">" + synZeigt$(z.tausch)) + ","
+        END IF
+    NEXT
+    PRINT aus
+END SUB
+
+SUB synStilNennen(was AS STRING)
+    DIM aus AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(synStilKnoepfe) - 1
+        IF GTK_GET_PROPERTY_BOOL(synStilKnoepfe[i], "visible") THEN aus = aus + " [" + GTK_GET_TEXT$(synStilKnoepfe[i]) + "]"
+    NEXT
+    PRINT was; ": "; GTK_GET_PROPERTY_BOOL(synStilKasten, "visible"); " "; GTK_GET_TEXT$(synStilTitel); aus
+END SUB
+
+SUB probeSynSchritt()
+    schritt = schritt + 1
+    SELECT CASE schritt
+        CASE 1
+            PRINT "Woerterbuch: "; BASENAME(synQuelle$())
+            synBlatt("Text", "Er ging nach Hause." + LF + "Das alte Haus war still." + LF, "ging")
+            synMenueNennen("ging")
+            beiSignal("syn_nimm:1", "activate")
+            PRINT "Genommen: "; REPLACE$(letzterText, LF, "/"); " <"; GTK_TEXT_GET_SELECTION_START(blatt); ">"
+            beiSignal("rueckgaengig", "activate")
+            textHolen()
+            PRINT "Zurueck: "; REPLACE$(letzterText, LF, "/")
+            synMenueNennen("Haus war")
+            ' der Text ist weitergegangen: nichts einsetzen
+            GTK_SET_TEXT(blatt, "Anderer Text.")
+            beiSignal("syn_nimm:0", "activate")
+            PRINT "Spaet: "; letzterText
+            synMenueNennen("Anderer")
+        CASE 2
+            synBlatt("Feld", "Er ging nach Hause." + LF + "Das alte Haus war still." + LF, "ging")
+            synMenueNennen("Haus war")
+            beiSignal("syn_alle", "activate")
+            synFeldNennen("Alle zeigen")
+        CASE 3
+            GTK_TEXT_SET_CURSOR(blatt, INSTR(letzterText, "ging") + 1)
+            beiSignal("marke_neu", "timeout")
+        CASE 4
+            PRINT "Von selbst: "; GTK_GET_TEXT$(synTitel)
+            synFeldNennen("Gefolgt")
+            synWahl(2)
+            PRINT "Geklickt: "; REPLACE$(letzterText, LF, "/")
+            synFeldNennen("Danach")
+            GTK_SET_TEXT(synSuche, "schön")
+            synFeldNennen("Gesucht")
+            GTK_TEXT_SET_CURSOR(blatt, INSTR(letzterText, "still") + 1)
+            synFeldNennen("Gesucht an anderer Stelle")
+            synWahl(1)
+            PRINT "Geklickt: "; REPLACE$(letzterText, LF, "/"); " ["; GTK_GET_TEXT$(synSuche); "]"
+            beiSignal("syn_zu", "clicked")
+            PRINT "Zu: "; GTK_GET_PROPERTY_BOOL(synFeld, "visible"); " "; GTK_GET_CHECKED(pSyn)
+        CASE 5
+            synBlatt("Stil", "Sie war gegangen. Dann ist er gegangen. Das war schön schön.", "Dann")
+            stilWahl = ["wieder"]
+            GTK_SET_CHECKED(pStil, TRUE)
+            beiSignal("stil_menue", "toggled")
+            synStilNennen("Nichts gewaehlt")
+            stilKlick(0)
+            synStilNennen("Wiederholung")
+            beiSignal("syn_stil:0", "clicked")
+            PRINT "Ersetzt: "; letzterText
+            synStilNennen("Danach")
+            PRINT "Liste: "; REPLACE$(REPLACE$(stilKennung, CHR$(9), ","), LF, " / ")
+            stilKlick(0)
+            synStilNennen("Doppelt")
+            ' wo etwas nicht stimmt, geht die Berichtigung vor
+            synMenueNennen("schön schön")
+        CASE 6
+            ' ohne Woerterbuch sagt das Feld, woher man eins bekommt
+            synFest = "gibtesnicht.dat"
+            synQuelleZu = ""
+            synMenueNennen("Dann")
+            GTK_SET_CHECKED(pSyn, TRUE)
+            beiSignal("syn_menue", "toggled")
+            synFeldNennen("Ohne")
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(ruheMs + 4 * TAKT_MS, "probe")
+END SUB

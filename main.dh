@@ -22,6 +22,7 @@
 '   dhrt run main.dh -- --probe-drucken   dasselbe fuer Vorlagen und Drucken (druckt nur in Dateien)
 '   dhrt run main.dh -- --probe-word   dasselbe fuer Word-Dateien
 '   dhrt run main.dh -- --probe-bilder   dasselbe fuer Bilder und Fussnoten
+'   dhrt run main.dh -- --probe-synonyme   dasselbe fuer die Synonyme
 '   dhrt run main.dh -- --probe-kapitel   dasselbe fuer das ganze Kapitel am Stueck
 '   dhrt run main.dh -- --probe-vorlesen  dasselbe fuer das Vorlesen (stumm)
 '   dhrt run main.dh -- --probe-suche     dasselbe fuer die Suche im ganzen Projekt
@@ -54,11 +55,13 @@
 ' Stufe 20: Vorlesen mit der Stimme des Systems.
 ' Stufe 21: Drucken mit Seitenansicht; Vorlagen fuer Brief, Artikel, Manuskript.
 ' Stufe 22: Bilder und Fussnoten.
+' Stufe 23: andere Woerter (Synonyme), gebeugt eingesetzt.
 '
 ' RAUCHZEICHEN_DATEN    anderer Ordner fuer Einstellungen und Entwurf (Pruefungen)
 ' RAUCHZEICHEN_HINTEN   1 = das Fenster nimmt dem, der gerade tippt, nicht die Tastatur (wie die Proben)
 ' RAUCHZEICHEN_RUHE_MS  so lange nach dem letzten Tippen wird gesichert (Vorgabe 2000)
 ' RAUCHZEICHEN_SICHERN_MS  so oft entsteht beim Schreiben eine Sicherung (Vorgabe 600000)
+' RAUCHZEICHEN_SYNONYME  dieses Synonymwoerterbuch (th_*.dat) statt des gefundenen
 ' RAUCHZEICHEN_STUMM    beim Vorlesen nur so tun, so viele ms je Satz (Pruefungen)
 ' RAUCHZEICHEN_DRUCKEN_NACH  statt zum Drucker in diese PDF-Datei (Pruefungen)
 ' RAUCHZEICHEN_BLICK_MS so oft ein Blick, ob die Datei sich ausserhalb geaendert hat (Vorgabe 2000)
@@ -99,6 +102,7 @@ IMPORT "kern/ausgabe.dh"
 IMPORT "kern/word.dh"
 IMPORT "kern/wordlesen.dh"
 IMPORT "kern/trennung.dh"
+IMPORT "kern/synonyme.dh"
 IMPORT "kern/satz.dh"
 IMPORT "kern/ausgeben.dh"
 IMPORT "kern/vorlagen.dh"
@@ -113,7 +117,7 @@ CONST FILTER_TEXT = "Text und Markdown|*.md;*.txt;*.markdown;*.text"
 CONST TAKT_MS = 250
 CONST AUSZEICHNEN_MS = 120      ' so lange nach dem Tippen wird neu ausgezeichnet
 CONST MARKE_MS = 60
-DIM FELDER_OHNE_PROJEKT AS ARRAY OF STRING = ["stil", "ausgabe", "korrektur", "sicherungen", "drucken"]
+DIM FELDER_OHNE_PROJEKT AS ARRAY OF STRING = ["stil", "synonyme", "ausgabe", "korrektur", "sicherungen", "drucken"]
 
 ' --- Aufruf ------------------------------------------------------------
 DIM probe AS BOOLEAN = FALSE
@@ -136,6 +140,7 @@ DIM probeAusgabe AS BOOLEAN = FALSE
 DIM probeDruck AS BOOLEAN = FALSE
 DIM probeWord AS BOOLEAN = FALSE
 DIM probeBilder AS BOOLEAN = FALSE
+DIM probeSyn AS BOOLEAN = FALSE
 DIM probeSuche AS BOOLEAN = FALSE
 DIM probeKapitel AS BOOLEAN = FALSE
 DIM probeVorlesen AS BOOLEAN = FALSE
@@ -197,6 +202,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-drucken" THEN
         probe = TRUE
         probeDruck = TRUE
+    ELSEIF ARG$(ai) = "--probe-synonyme" THEN
+        probe = TRUE
+        probeSyn = TRUE
     ELSEIF ARG$(ai) = "--probe-bilder" THEN
         probe = TRUE
         probeBilder = TRUE
@@ -240,7 +248,7 @@ DIM umbruch AS BOOLEAN = einstJa("ansicht.umbruch", TRUE)
 DIM spalte AS BOOLEAN = einstJa("ansicht.spalte", TRUE)
 DIM navigator AS BOOLEAN = einstJa("ansicht.navigator", TRUE)
 DIM autoSichern AS BOOLEAN = einstJa("datei.automatisch", TRUE)
-DIM rechts AS STRING = einstText$("ansicht.rechts", "szene")   ' was rechts steht: "", "karten", "szene", "fassungen", "recherche", "korrektur", "stil", "sicherungen", "ausgabe", "drucken" oder "suche"
+DIM rechts AS STRING = einstText$("ansicht.rechts", "szene")   ' was rechts steht: "", "karten", "szene", "fassungen", "recherche", "korrektur", "stil", "synonyme", "sicherungen", "ausgabe", "drucken" oder "suche"
 IF ARRAY_INDEXOF(["ausgabe", "suche", "korrektur", "sicherungen", "drucken"], rechts) >= 0 THEN rechts = ""     ' das geht erst auf Zuruf auf
 DIM fokus AS BOOLEAN = FALSE
 DIM suchOffen AS BOOLEAN = FALSE
@@ -471,6 +479,21 @@ DIM kkListenKennung AS STRING = ""
 DIM kkStandKennung AS STRING = ""
 DIM kkFund AS Schreibfehler             ' die Stelle an der Marke, NIL = keine
 DIM kkVorschlaege AS ARRAY OF STRING
+
+' --- Zustand der Synonyme (ansicht/synonyme.dh) ------------------------------------
+DIM synEigene AS STRING = einstText$("recht.synonyme", "") ' eine gewaehlte Datei, "" = von selbst
+DIM synFest AS STRING = ENV_GET$("RAUCHZEICHEN_SYNONYME", "")
+DIM synQuelle AS STRING = ""            ' die Datei, "" = es gibt keine ...
+DIM synQuelleZu AS STRING = ""          ' ... und zu welchem Woerterbuch sie gehoert
+DIM synWortJetzt AS Synonymwort         ' wofuer zuletzt gesucht wurde
+DIM synImMenue AS ARRAY OF Worttausch   ' was die rechte Maustaste anbietet
+DIM synStilTausche AS ARRAY OF Worttausch ' und was unter der Stilpruefung steht
+DIM synStand AS STRING = ""             ' der Text, fuer den beides gilt
+DIM synFeldTausche AS ARRAY OF Synonymzeile ' je Zeile des Felds, NIL = eine Ueberschrift
+DIM synFeldStand AS STRING = ""
+DIM synKennung AS STRING = "-"          ' was das Feld gerade zeigt
+DIM synGeplant AS BOOLEAN = FALSE
+DIM synZeit AS INTEGER = 0
 
 ' --- Zustand des Ausgebens (ansicht/ausgabe.dh) --------------------------------
 DIM ausSchriften AS ARRAY OF Buchschrift = buchSchriften(schriftOrdner())
@@ -703,6 +726,7 @@ SUB ansichtAnwenden()
     fassungAnsicht()
     rechercheAnsicht()
     stilAnsicht()
+    synAnsicht()
     rechtAnsicht()
     kkAnsicht()
     uebersichtAnsicht()
@@ -830,6 +854,7 @@ SUB auszeichnen()
     IF suchOffen THEN fundeMarkieren()
     psAktualisieren()
     fassungStand()
+    synFolgen()
     satzFaerben()
     fokusAuszeichnen()
     verlaufKnoepfe()
@@ -1267,6 +1292,7 @@ SUB beenden()
     einstSetzenJa("recht.ganz", kkGanzesBuch)
     einstSetzenJa("recht.tippen", tippAn)
     einstSetzen("recht.anfuehrung", tippStil)
+    einstSetzen("recht.synonyme", synEigene)
     einstSetzen("vorlesen.stimme", leseStimme)
     einstSetzen("vorlesen.tempo", STR$(leseTempoNr))
     einstSetzen("schreiben.tag", schreibtag.tag)
@@ -1331,7 +1357,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
         absatzSetzen(MID$(tag, 7))
         RETURN FALSE
     END IF
-    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR sicherungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR gramBefehl(tag) OR kkBefehl(tag) OR ausgabeBefehl(tag) OR druckBefehl(tag) OR vorlagenBefehl(tag) OR psBefehl(tag) OR vorleseBefehl(tag) OR bildBefehl(tag) THEN RETURN FALSE
+    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR sicherungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR gramBefehl(tag) OR kkBefehl(tag) OR ausgabeBefehl(tag) OR druckBefehl(tag) OR vorlagenBefehl(tag) OR psBefehl(tag) OR vorleseBefehl(tag) OR bildBefehl(tag) OR synBefehl(tag) THEN RETURN FALSE
     SELECT CASE tag
         CASE "takt"
             IF textNeu THEN textHolen()
@@ -1380,6 +1406,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
             bildleisteZeigen()
             kartenMarkeFolgen()
             rechtMarkeFolgen()
+            synFolgen()
             kkStandZeigen()
             psStandZeigen()
             ' Schreibmaschine: im Fokus bleibt die Zeile, in der getippt wird, in der Mitte
@@ -1520,6 +1547,8 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
                 probeKapitelSchritt()
             ELSEIF probeDruck THEN
                 probeDruckSchritt()
+            ELSEIF probeSyn THEN
+                probeSynSchritt()
             ELSEIF probeBilder THEN
                 probeBilderSchritt()
             ELSEIF probeWord THEN
@@ -1583,6 +1612,7 @@ IMPORT "ansicht/projektsuche.dh"
 IMPORT "ansicht/startseite.dh"
 IMPORT "ansicht/vorlesen.dh"
 IMPORT "ansicht/bilder.dh"
+IMPORT "ansicht/synonyme.dh"
 
 ' --- Start -----------------------------------------------------------------
 IF hinten THEN
@@ -1652,6 +1682,7 @@ IMPORT "probe_ausgabe.dh"
 IMPORT "probe_drucken.dh"
 IMPORT "probe_word.dh"
 IMPORT "probe_bilder.dh"
+IMPORT "probe_synonyme.dh"
 IMPORT "probe_suche.dh"
 IMPORT "probe_kapitel.dh"
 IMPORT "probe_vorlesen.dh"

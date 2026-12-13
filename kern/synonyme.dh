@@ -1,0 +1,650 @@
+' Rauchzeichen -- andere Woerter fuer ein Wort, ohne Oberflaeche.
+'
+' Die Woerter kommen aus dem Synonymwoerterbuch, das LibreOffice mitbringt
+' (OpenThesaurus, th_*.dat) -- gelesen wird es dort, wo es liegt; die 30 MB zu
+' durchsuchen dauert keine Zehntelsekunde. Es kennt nur Grundformen:
+' zu "ging" sucht das Modul grammar "gehen" und beugt, was sich findet, wieder
+' zurueck, "laufen" wird "lief". Ob es in den Satz passt, prueft dasselbe
+' Modul: aus "das alte Haus" wird "die alte Huette", nicht "das alte Huette".
+' Braucht text, markdown, rechtschreibung (officeOrdner), regeln, grammatik.
+
+CONST SYN_TRENNER = ".,;:!?…()[]–—„“”»«›‹"
+
+' Danach steht das Verb am Ende: "als er aufbrach"
+DIM synBindewoerter AS MAP OF INTEGER = wortMenge("als da damit dass falls ehe bevor bis indem nachdem ob obgleich obwohl seit seitdem sobald sodass solange sooft während weil wenn wie wo wohin woher warum weshalb wann womit wodurch wer was der die das den dem dessen deren denen welcher welche welches welchen welchem")
+
+CLASS Synonym
+    DIM wort AS STRING              ' "laufen", "zu Fuß gehen"
+    DIM hinweis AS STRING           ' "ugs.", "geh.", "" = ohne
+    DIM ober AS BOOLEAN             ' ein Oberbegriff
+    DIM naehe AS INTEGER            ' synOrdnen
+    DIM platz AS INTEGER
+    SUB Init(w AS STRING, h AS STRING, o AS BOOLEAN)
+        wort = w
+        hinweis = h
+        ober = o
+    END SUB
+END CLASS
+
+' Was das Wort heissen kann, und wie es dann auch heisst
+CLASS Bedeutung
+    DIM sinn AS STRING              ' ein Wort, das sie kennzeichnet
+    DIM woerter AS ARRAY OF Synonym
+    DIM art AS STRING               ' "nah"; "genauer" = das Wort ist ihr Oberbegriff, "fern" = es heisst nur nebenher so
+    DIM rang AS INTEGER
+END CLASS
+
+CLASS Nachgeschlagen
+    DIM liste AS ARRAY OF Bedeutung
+    SUB Init(l AS ARRAY OF Bedeutung)
+        liste = l
+    END SUB
+END CLASS
+DIM synGelesen AS MAP OF Nachgeschlagen
+
+' Das Wort im Text, fuer das ein anderes gesucht wird
+CLASS Synonymwort
+    DIM von AS INTEGER
+    DIM bis AS INTEGER
+    DIM wort AS STRING
+    DIM form AS STRING              ' wonach gebeugt wird; "brach ... auf" wie "aufbrach"
+    DIM teil AS STRING              ' "auf", "" = das Verb steht nicht in zwei Teilen
+    DIM teilVon AS INTEGER
+    DIM satzVon AS INTEGER
+    DIM satzBis AS INTEGER
+    DIM gliedVon AS INTEGER         ' der Teilsatz
+    DIM gliedBis AS INTEGER
+    DIM gruende AS ARRAY OF STRING
+END CLASS
+
+' Was man einsetzen kann: es ersetzt von .. bis
+CLASS Worttausch
+    DIM von AS INTEGER
+    DIM bis AS INTEGER
+    DIM neu AS STRING
+    DIM zeigt AS STRING             ' "brach … auf", "die Hütte"
+    SUB Init(v AS INTEGER, b AS INTEGER, n AS STRING, z AS STRING)
+        von = v
+        bis = b
+        neu = n
+        zeigt = z
+    END SUB
+END CLASS
+
+' Eine Zeile im Feld: was dasteht und was ein Klick einsetzt, NIL = passt nicht
+CLASS Synonymzeile
+    DIM wort AS STRING
+    DIM tausch AS Worttausch
+    SUB Init(w AS STRING, t AS Worttausch)
+        wort = w
+        tausch = t
+    END SUB
+END CLASS
+
+' --- Die Datei ------------------------------------------------------------------------
+
+' Das Synonymwoerterbuch zu "de-DE", "" = es gibt keins
+FUNCTION synDatei$(ordner AS ARRAY OF STRING, kuerzel AS STRING) AS STRING
+    DIM sprache AS STRING = LEFT$(kuerzel, 2)
+    DIM land AS STRING = MID$(kuerzel, 3, 2)
+    DIM o AS STRING
+    DIM l AS STRING
+    DIM d AS STRING
+    FOR EACH o IN ordner
+        FOR EACH l IN [land, IIF(sprache = "en", "US", "DE")]
+            FOR EACH d IN [o + "/dict-" + sprache, o]
+                DIM datei AS STRING = d + "/th_" + sprache + "_" + l + "_v2.dat"
+                IF FILE_EXISTS(datei) THEN RETURN datei
+            NEXT
+        NEXT
+    NEXT
+    RETURN ""
+END FUNCTION
+
+' Die Ordner, in denen es liegen kann
+FUNCTION synOrdner() AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING = officeOrdner()
+    DIM o AS STRING
+    FOR EACH o IN ["/usr/share/mythes", "/usr/share/myspell/dicts"]
+        IF DIR_EXISTS(o) THEN ARRAY_PUSH(aus, o)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Alle Zeilen, in denen das Wort steht, je Bedeutung eine:
+' "-|gehen|laufen|zu Fuß gehen|...". Unter dem Wort selbst nachzuschlagen
+' genuegt nicht: "Weg" und "weg" teilen sich dort einen Platz, und einer von
+' beiden ging verloren. In den Zeilen der anderen steht er noch.
+FUNCTION synZeilen(datei AS STRING, wort AS STRING) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    IF NOT FILE_EXISTS(datei) THEN RETURN aus           ' inzwischen weg
+    ' aeltere sind ISO 8859
+    DIM f AS FILE = FILE_OPEN(datei, "r", "auto")
+    DIM alles AS STRING = REPLACE$(FILE_READ$(f), CR, "")
+    FILE_CLOSE(f)
+    DIM zeilen AS ARRAY OF STRING
+    IF INSTR(alles, LF + "-|") >= 0 THEN
+        zeilen = REGEX_FIND_ALL(alles, "(?m)^-.*\|(?:\([^|()\n]*\) )*" + REGEX_ESCAPE$(wort) + "(?: \([^|\n]*)?(?:\|.*)?$")
+    ELSE
+        ' das englische nennt das Wort nur vorn: "good|27", dann "(adj)|bang-up|..."
+        zeilen = SPLIT$(REGEX_FIND(alles, "(?m)^" + REGEX_ESCAPE$(LOWER$(wort)) + "\|\d+(?:\n\(.*)+"), LF)
+        IF LEN(zeilen) > 0 THEN ARRAY_REMOVE_AT(zeilen, 0)
+    END IF
+    DIM z AS STRING
+    DIM da AS MAP OF INTEGER
+    FOR EACH z IN zeilen
+        IF NOT MAPHAS(da, z) THEN
+            MAPPUT(da, z, 1)
+            ARRAY_PUSH(aus, z)
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' --- Die Bedeutungen --------------------------------------------------------------------
+
+' "(den) Dienst quittieren (ugs., fig.)" -> "den Dienst quittieren", "ugs., fig."
+FUNCTION synLesen(eintrag AS STRING) AS Synonym
+    DIM wort AS STRING = TRIM$(eintrag)
+    DIM hinweise AS ARRAY OF STRING
+    DIM ober AS BOOLEAN = FALSE
+    WHILE RIGHT$(wort, 1) = ")" AND INSTRREV(wort, "(") > 0
+        DIM h AS STRING
+        DIM a AS INTEGER = INSTRREV(wort, "(")
+        h = MID$(wort, a + 1, LEN(wort) - a - 2)
+        IF MID$(wort, a - 1, 1) <> " " THEN EXIT WHILE      ' "viele(s)"
+        wort = TRIM$(LEFT$(wort, a))
+        IF h = "Oberbegriff" OR h = "generic term" THEN
+            ober = TRUE
+        ELSEIF h <> "Hauptform" AND h <> "similar term" THEN
+            ARRAY_INSERT(hinweise, 0, h)
+        END IF
+    WEND
+    ' "Platz (Lage) wechseln", aber "(sich) bewegen"
+    wort = REGEX_REPLACE(wort, " \([^()]*\)", "")
+    wort = REGEX_REPLACE(wort, "[()]", "")
+    RETURN NEW Synonym(TRIM$(REGEX_REPLACE(wort, "\s+", " ")), JOIN$(hinweise, ", "), ober)
+END FUNCTION
+
+FUNCTION bedeutungen(datei AS STRING, wort AS STRING) AS ARRAY OF Bedeutung
+    DIM aus AS ARRAY OF Bedeutung
+    IF datei = "" OR wort = "" THEN RETURN aus
+    DIM schluessel AS STRING = datei + LF + wort
+    IF MAPHAS(synGelesen, schluessel) THEN RETURN synGelesen[schluessel].liste
+    DIM z AS STRING
+    FOR EACH z IN synZeilen(datei, wort)
+        DIM b AS Bedeutung = NEW Bedeutung()
+        b.art = "nah"
+        DIM felder AS ARRAY OF STRING = SPLIT$(z, "|")
+        DIM da AS ARRAY OF STRING
+        da = []
+        DIM i AS INTEGER
+        FOR i = 1 TO LEN(felder) - 1
+            DIM s AS Synonym = synLesen(felder[i])
+            IF s.wort = wort THEN
+                b.art = IIF(s.ober, "genauer", IIF(s.hinweis <> "", "fern", "nah"))
+            ELSEIF s.wort <> "" AND INSTR(s.wort, "..") < 0 AND ARRAY_INDEXOF(da, s.wort) < 0 THEN
+                ARRAY_PUSH(da, s.wort)
+                ARRAY_PUSH(b.woerter, s)
+            END IF
+        NEXT
+        IF LEN(b.woerter) > 0 THEN ARRAY_PUSH(aus, b)
+    NEXT
+    IF LEN(synGelesen) > 500 THEN
+        DIM leer AS MAP OF Nachgeschlagen
+        synGelesen = leer
+    END IF
+    MAPPUT(synGelesen, schluessel, NEW Nachgeschlagen(aus))
+    RETURN aus
+END FUNCTION
+
+' Wie nah ein Wort liegt: was in vielen Bedeutungen neben dem gesuchten steht,
+' heisst am ehesten dasselbe. Das Woerterbuch selbst ordnet nur nach dem ABC.
+FUNCTION synPunkte(liste AS ARRAY OF Bedeutung) AS MAP OF INTEGER
+    DIM punkte AS MAP OF INTEGER
+    DIM b AS Bedeutung
+    DIM s AS Synonym
+    FOR EACH b IN liste
+        DIM wert AS INTEGER = IIF(b.art = "nah", 300, IIF(b.art = "genauer", 200, 100))
+        FOR EACH s IN b.woerter
+            IF NOT s.ober THEN
+                DIM bisher AS INTEGER = 0
+                IF MAPHAS(punkte, s.wort) THEN bisher = punkte[s.wort]
+                MAPPUT(punkte, s.wort, bisher + IIF(s.hinweis = "", wert, IIF(synSchlicht(s.hinweis), wert \ 2, wert \ 10)))
+            END IF
+        NEXT
+    NEXT
+    RETURN punkte
+END FUNCTION
+
+' Die naechsten zuerst, die Bedeutungen und in jeder die Woerter. Nach hinten
+' kommt, was sich nicht beugen laesst wie `form` ("trostlos" zu "verließ"), was
+' vom selben Stamm ist, und ganz nach hinten, was das Wort nur nebenher heisst
+' ("gehen (verhüllend)").
+SUB synOrdnen(liste AS ARRAY OF Bedeutung, gruende AS ARRAY OF STRING, form AS STRING)
+    DIM punkte AS MAP OF INTEGER = synPunkte(liste)
+    DIM passt AS MAP OF BOOLEAN
+    DIM b AS Bedeutung
+    DIM s AS Synonym
+    DIM i AS INTEGER
+    FOR EACH b IN liste
+        FOR i = 0 TO LEN(b.woerter) - 1
+            s = b.woerter[i]
+            s.naehe = 0
+            IF MAPHAS(punkte, s.wort) AND NOT s.ober AND NOT synVerwandt(gruende, s.wort) THEN s.naehe = punkte[s.wort]
+            IF form <> "" AND INSTR(s.wort, " ") < 0 THEN
+                IF NOT MAPHAS(passt, s.wort) THEN MAPPUT(passt, s.wort, LEN(GRAMMAR_INFLECT(s.wort, form)) > 0)
+                IF NOT passt[s.wort] THEN s.naehe = 0
+            END IF
+            s.platz = i - s.naehe * 100 + IIF(s.ober, 100000000, IIF(INSTR(s.wort, " ") >= 0, 10000000, 0))
+        NEXT
+        SORT(b.woerter, FUNCTION(x, y) x.platz - y.platz)
+        b.sinn = synSinn$(b)
+        b.rang = IIF(b.art = "fern", 100000, 0)
+        ' die besten drei zaehlen, das erste am meisten: eine lange Reihe ist nicht
+        ' naeher als eine kurze
+        FOR i = 0 TO MIN(3, LEN(b.woerter)) - 1
+            IF INSTR(b.woerter[i].wort, " ") < 0 THEN b.rang = b.rang - b.woerter[i].naehe \ (1 + 5 * i)
+        NEXT
+    NEXT
+    SORT(liste, FUNCTION(x, y) x.rang - y.rang)
+END SUB
+
+' Alles zu den Grundformen eines Worts, wie es im Text steht (`form`, "" =
+' unbekannt). Was sich mit demselben Wort nennen laesst, kommt zusammen.
+FUNCTION alleBedeutungen(datei AS STRING, gruende AS ARRAY OF STRING, form AS STRING) AS ARRAY OF Bedeutung
+    DIM alle AS ARRAY OF Bedeutung
+    DIM g AS STRING
+    DIM b AS Bedeutung
+    FOR EACH g IN gruende
+        FOR EACH b IN bedeutungen(datei, g)
+            ARRAY_PUSH(alle, b)
+        NEXT
+    NEXT
+    synOrdnen(alle, gruende, form)
+    DIM aus AS ARRAY OF Bedeutung
+    DIM bei AS MAP OF INTEGER
+    FOR EACH b IN alle
+        DIM name AS STRING = IIF(b.art = "fern", "fern ", "") + b.sinn
+        IF MAPHAS(bei, name) THEN
+            DIM m AS Bedeutung = aus[bei[name]]
+            DIM s AS Synonym
+            FOR EACH s IN b.woerter
+                IF NOT synNennt(m, s.wort) THEN ARRAY_PUSH(m.woerter, s)
+            NEXT
+        ELSE
+            DIM neu AS Bedeutung = NEW Bedeutung()
+            neu.sinn = b.sinn
+            neu.art = b.art
+            neu.woerter = [x FOR x IN b.woerter]
+            MAPPUT(bei, name, LEN(aus))
+            ARRAY_PUSH(aus, neu)
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION synNennt(b AS Bedeutung, wort AS STRING) AS BOOLEAN
+    DIM s AS Synonym
+    FOR EACH s IN b.woerter
+        IF s.wort = wort THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+' Womit man eine Bedeutung nennt: das erste schlichte Wort
+FUNCTION synSinn$(b AS Bedeutung) AS STRING
+    DIM s AS Synonym
+    FOR EACH s IN b.woerter
+        IF NOT s.ober AND s.hinweis = "" AND INSTR(s.wort, " ") < 0 THEN RETURN s.wort
+    NEXT
+    FOR EACH s IN b.woerter
+        IF s.hinweis = "" THEN RETURN s.wort
+    NEXT
+    RETURN b.woerter[0].wort
+END FUNCTION
+
+' --- Das Wort im Text -------------------------------------------------------------------
+
+FUNCTION synTrennt(text AS STRING, i AS INTEGER) AS BOOLEAN
+    RETURN i < 0 OR i >= LEN(text) OR INSTR(SYN_TRENNER + LF + CHR$(34), MID$(text, i, 1)) >= 0
+END FUNCTION
+
+' Das Wort an dieser Stelle mit Satz und Teilsatz, NIL = da steht keins.
+' `sprache`: "de", sonst gilt das Wort, wie es dasteht.
+FUNCTION synWort(text AS STRING, pos AS INTEGER, sprache AS STRING) AS Synonymwort
+    DIM wort AS STRING = wortBei$(text, pos)
+    IF wort = "" OR NOT REGEX_TEST(wort, "\p{L}") THEN RETURN NIL
+    DIM w AS Synonymwort = NEW Synonymwort()
+    w.von = pos
+    WHILE wortStueck(text, w.von - 1)
+        w.von = w.von - 1
+    WEND
+    w.bis = w.von + LEN(wort)
+    w.wort = wort
+    w.form = wort
+    DIM a AS INTEGER = zeilenAnfang(text, pos)
+    DIM e AS INTEGER = zeilenEnde(text, pos)
+    a = a + praefixLaenge(MID$(text, a, e - a))
+    w.gliedVon = w.von
+    WHILE w.gliedVon > a AND NOT synTrennt(text, w.gliedVon - 1)
+        w.gliedVon = w.gliedVon - 1
+    WEND
+    w.gliedBis = w.bis
+    WHILE w.gliedBis < e AND NOT synTrennt(text, w.gliedBis)
+        w.gliedBis = w.gliedBis + 1
+    WEND
+    w.satzVon = w.gliedVon
+    WHILE w.satzVon > a AND INSTR(".!?…", MID$(text, w.satzVon - 1, 1)) < 0
+        w.satzVon = w.satzVon - 1
+    WEND
+    ' ein Satz beginnt mit seinem ersten Wort
+    WHILE w.satzVon < w.von AND INSTR(" *_„“»«‚‘" + CHR$(34) + CHR$(160), MID$(text, w.satzVon, 1)) >= 0
+        w.satzVon = w.satzVon + 1
+    WEND
+    w.satzBis = w.gliedBis
+    WHILE w.satzBis < e AND INSTR(".!?…", MID$(text, w.satzBis, 1)) < 0
+        w.satzBis = w.satzBis + 1
+    WEND
+    IF w.satzBis < e THEN w.satzBis = w.satzBis + 1
+    IF sprache = "de" THEN
+        w.gruende = synGruende(wort, w.von = w.satzVon)
+        synTeilSuchen(text, w)
+    END IF
+    ' auch das Wort selbst: "sehr" und "plötzlich" haben keine Grundform
+    IF ARRAY_INDEXOF(w.gruende, wort) < 0 AND LEN(w.gruende) = 0 THEN ARRAY_PUSH(w.gruende, wort)
+    ' "Plötzlich" am Satzanfang, und was die Grammatik nicht kennt
+    IF LEN(w.gruende) = 1 AND w.gruende[0] = wort AND LOWER$(wort) <> wort AND w.von = w.satzVon THEN ARRAY_PUSH(w.gruende, LOWER$(wort))
+    RETURN w
+END FUNCTION
+
+' Die Grundformen. Ein Hauptwort mitten im Satz ist keins der kleingeschriebenen
+' Woerter ("der Weg" ist nicht "weg"), und "gesehen" ist erst einmal "sehen".
+FUNCTION synGruende(wort AS STRING, amAnfang AS BOOLEAN) AS ARRAY OF STRING
+    DIM alle AS ARRAY OF STRING = GRAMMAR_BASE_FORMS(wort)
+    IF LEN(alle) < 2 THEN RETURN alle
+    DIM klein AS STRING = LOWER$(alle[0])
+    IF klein <> alle[0] AND NOT amAnfang THEN RETURN [g FOR g IN alle WHERE LOWER$(g) <> g]
+    IF klein = alle[0] THEN RETURN [g FOR g IN alle WHERE g = alle[0] OR g <> LOWER$(wort)]
+    RETURN alle
+END FUNCTION
+
+' "Er brach frueh auf": am Ende des Teilsatzes steht der Rest des Verbs
+SUB synTeilSuchen(text AS STRING, w AS Synonymwort)
+    DIM rest AS STRING = MID$(text, w.bis, w.gliedBis - w.bis)
+    DIM letztes AS STRING = REGEX_FIND(rest, "\p{Ll}+[*_ ]*$")
+    letztes = REGEX_FIND(letztes, "^\p{Ll}+")
+    IF letztes = "" THEN RETURN
+    DIM g AS STRING
+    FOR EACH g IN w.gruende
+        IF ARRAY_INDEXOF(GRAMMAR_BASE_FORMS(letztes + g), letztes + g) >= 0 AND INSTR(JOIN$(GRAMMAR_INFLECT(letztes + g, w.wort), "|"), " ") >= 0 THEN
+            w.teil = letztes
+            w.teilVon = w.bis + INSTRREV(rest, letztes)
+            w.form = IIF(LOWER$(w.wort) = w.wort, letztes, grossAnfang$(letztes)) + LOWER$(w.wort)
+            w.gruende = [letztes + g]
+            RETURN
+        END IF
+    NEXT
+END SUB
+
+' Steht das Verb am Ende eines Nebensatzes ("als er ging")?
+FUNCTION synNebensatz(text AS STRING, w AS Synonymwort) AS BOOLEAN
+    IF w.teil <> "" OR NOT REGEX_TEST(MID$(text, w.bis, w.gliedBis - w.bis), "^[*_ ]*$") THEN RETURN FALSE
+    DIM erste AS ARRAY OF STRING = REGEX_FIND_ALL(LOWER$(MID$(text, w.gliedVon, w.von - w.gliedVon)), "\p{L}+")
+    DIM i AS INTEGER
+    ' "und als er ging", "mit dem er ging"
+    FOR i = 0 TO MIN(1, LEN(erste) - 1)
+        IF MAPHAS(synBindewoerter, erste[i]) THEN
+            IF ARRAY_INDEXOF(["der", "die", "das", "den", "dem", "wer", "was"], erste[i]) < 0 THEN RETURN TRUE
+            ' "der Mann ging" ist ein Hauptsatz, ", der ging" keiner
+            RETURN w.gliedVon > 0 AND LEFT$(TRIM$(MID$(text, MAX(0, w.gliedVon - 1), 2)), 1) = ","
+        END IF
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+' "er wollte frueh gehen": mit so einem Verb davor ist es die Nennform, und
+' die bleibt in einem Stueck
+FUNCTION synNennform(text AS STRING, w AS Synonymwort) AS BOOLEAN
+    IF w.teil <> "" OR ARRAY_INDEXOF(w.gruende, LOWER$(w.wort)) < 0 THEN RETURN FALSE
+    RETURN REGEX_TEST(MID$(text, w.gliedVon, w.von - w.gliedVon), "(?i)\b(?:will|willst|woll\p{L}+|kann|kannst|konnt\p{L}+|könn\p{L}+|muss\p{L}*|müss\p{L}+|soll\p{L}*|darf\p{L}*|durft\p{L}+|dürf\p{L}+|mag|mochte\p{L}*|möcht\p{L}+|werde\p{L}*|wird|wirst|würd\p{L}+|lass\p{L}*|lässt|ließ\p{L}*|sah\p{L}*|sieht|hört\p{L}*|half\p{L}*|hilft|ging\p{L}*|geht)\b")
+END FUNCTION
+
+' "aufzubrechen" steht in einem Wort
+FUNCTION synMitZu(w AS Synonymwort) AS BOOLEAN
+    IF INSTR(w.wort, "zu") < 1 THEN RETURN FALSE
+    DIM g AS STRING
+    FOR EACH g IN w.gruende
+        IF ARRAY_INDEXOF(GRAMMAR_INFLECT(g, "aufzubrechen"), LOWER$(w.wort)) >= 0 THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+' --- Einsetzen ---------------------------------------------------------------------------
+
+' Wie viele Stellen das Modul in diesem Satz beanstandet
+FUNCTION synFunde(satz AS STRING) AS INTEGER
+    gramBereit()
+    RETURN GRAMMAR_CHECK(gramPruefer, satz)
+END FUNCTION
+
+' Was der Satz waere, wenn man tauscht
+FUNCTION synSatz$(text AS STRING, w AS Synonymwort, t AS Worttausch) AS STRING
+    RETURN MID$(text, w.satzVon, t.von - w.satzVon) + t.neu + MID$(text, t.bis, w.satzBis - t.bis)
+END FUNCTION
+
+' Ein Synonym an die Stelle des Worts, so gebeugt, wie es dort steht. Leer =
+' geht nicht; zwei, wenn der Satz offen laesst, was gemeint ist.
+FUNCTION worttausch(text AS STRING, w AS Synonymwort, neu AS STRING, sprache AS STRING) AS ARRAY OF Worttausch
+    DIM aus AS ARRAY OF Worttausch
+    DIM formen AS ARRAY OF STRING
+    DIM gross AS BOOLEAN = LOWER$(LEFT$(w.wort, 1)) <> LEFT$(w.wort, 1)
+    DIM grundSteht AS BOOLEAN = ARRAY_INDEXOF(w.gruende, w.wort) >= 0 OR ARRAY_INDEXOF(w.gruende, LOWER$(w.wort)) >= 0
+    IF sprache = "de" AND INSTR(neu, " ") < 0 THEN
+        DIM davor AS STRING = REGEX_REPLACE(MID$(text, w.satzVon, w.von - w.satzVon), "[*_]+", "")
+        formen = GRAMMAR_INFLECT(neu, davor + w.form)
+    ELSEIF grundSteht AND w.teil = "" THEN
+        ' mehrere Woerter beugt niemand; es geht, wo die Grundform steht --
+        ' "er wollte zu Fuß gehen", aber nicht "wir zu Fuß gehen"
+        IF sprache = "de" AND LEN(GRAMMAR_INFLECT(w.gruende[0], "ging")) > 0 THEN
+            IF NOT synNennform(text, w) AND NOT synNebensatz(text, w) THEN RETURN aus
+        END IF
+        ' "Haus" ist immer gross, "eigene vier Wände" nur am Anfang
+        formen = [IIF(gross AND (w.von = w.satzVon OR ARRAY_INDEXOF(w.gruende, w.wort) < 0), grossAnfang$(neu), neu)]
+    END IF
+    ' "zu gehen", aber "aufzubrechen"
+    IF sprache = "de" AND INSTR(neu, " ") < 0 THEN
+        DIM mitZu AS ARRAY OF STRING = GRAMMAR_INFLECT(neu, "aufzubrechen")
+        DIM istZu AS BOOLEAN = synMitZu(w)
+        DIM zuDavor AS BOOLEAN = w.teil = "" AND grundSteht AND LOWER$(MID$(text, MAX(0, w.von - 4), w.von - MAX(0, w.von - 4))) = " zu "
+        IF istZu AND LEN(mitZu) = 0 AND LEN(GRAMMAR_INFLECT(neu, "gehen")) > 0 THEN RETURN [NEW Worttausch(w.von, w.bis, "zu " + neu, "zu " + neu)]
+        IF zuDavor AND LEN(mitZu) > 0 THEN RETURN [NEW Worttausch(w.von - 3, w.bis, mitZu[0], mitZu[0])]
+    END IF
+    DIM zwei AS BOOLEAN = sprache = "de" AND NOT synNebensatz(text, w) AND NOT synNennform(text, w)
+    DIM geteilt AS BOOLEAN = FALSE
+    DIM f AS STRING
+    FOR EACH f IN formen
+        IF INSTR(f, " ") >= 0 AND INSTR(neu, " ") < 0 THEN geteilt = TRUE
+    NEXT
+    IF geteilt AND synBleibtGanz(neu) THEN
+        geteilt = FALSE
+        formen = [x FOR x IN formen WHERE INSTR(x, " ") < 0]
+    END IF
+    ' "schöner Tag" oder "schöner als": steht kein Hauptwort dahinter, ist es die Steigerung
+    IF LEN(formen) > 1 AND NOT geteilt AND LOWER$(neu) = neu AND RIGHT$(w.wort, 2) = "er" AND NOT REGEX_TEST(MID$(text, w.bis, w.satzBis - w.bis), HAUPTWORT_FOLGT) THEN formen = [formen[LEN(formen) - 1 - i] FOR i IN RANGE(0, LEN(formen))]
+    DIM vorher AS INTEGER = -1
+    DIM erster AS Worttausch
+    FOR EACH f IN formen
+        DIM t AS Worttausch = NIL
+        IF NOT geteilt OR (INSTR(f, " ") >= 0) = zwei THEN t = synBauen(text, w, f, geteilt AND zwei)
+        IF t <> NIL THEN
+            IF t.neu = MID$(text, t.von, t.bis - t.von) THEN t = NIL
+        END IF
+        IF t <> NIL THEN
+            IF sprache <> "de" THEN RETURN [t]
+            IF vorher < 0 THEN vorher = synFunde(MID$(text, w.satzVon, w.satzBis - w.satzVon))
+            IF synFunde(synSatz$(text, w, t)) > vorher THEN
+                IF erster = NIL THEN erster = t
+                t = synAngepasst(text, w, t, vorher)
+            END IF
+        END IF
+        IF t <> NIL THEN
+            ARRAY_PUSH(aus, t)
+            ' nur bei Hauptwoertern ist wirklich offen, ob es eins oder mehrere sind
+            IF LOWER$(neu) = neu OR LEN(aus) = 2 THEN RETURN aus
+        END IF
+    NEXT
+    IF LEN(aus) = 0 AND erster <> NIL THEN ARRAY_PUSH(aus, erster)
+    RETURN aus
+END FUNCTION
+
+' "er ueberdachte es", nicht "dachte es ueber": mit diesen Vorsilben gibt es
+' beides, und am Partizip sieht man, was gilt ("ueberdacht", "untergegangen")
+FUNCTION synBleibtGanz(verb AS STRING) AS BOOLEAN
+    DIM vorsilbe AS STRING = REGEX_FIND(verb, "^(?:über|unter|durch|hinter|wider|um)")
+    IF vorsilbe = "" THEN RETURN FALSE
+    DIM p AS STRING
+    FOR EACH p IN GRAMMAR_INFLECT(verb, "hatte gesehen")
+        IF MID$(p, LEN(vorsilbe), 2) <> "ge" THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+' `zwei`: "brach auf" -- der Rest kommt ans Ende des Teilsatzes
+FUNCTION synBauen(text AS STRING, w AS Synonymwort, form AS STRING, zwei AS BOOLEAN) AS Worttausch
+    IF w.teil = "" AND NOT zwei THEN RETURN NEW Worttausch(w.von, w.bis, form, form)
+    DIM verb AS STRING = form
+    DIM teil AS STRING = ""
+    IF zwei THEN
+        DIM z AS ARRAY OF STRING = SPLIT$(form, " ")
+        verb = z[0]
+        teil = z[1]
+        IF LOWER$(w.wort) <> w.wort THEN
+            verb = grossAnfang$(verb)
+            teil = LOWER$(teil)
+        END IF
+    END IF
+    DIM bis AS INTEGER = w.gliedBis
+    IF w.teil <> "" THEN bis = w.teilVon
+    DIM mitte AS STRING = MID$(text, w.bis, bis - w.bis)
+    DIM dicht AS STRING = REGEX_REPLACE(mitte, "\s+$", "")
+    IF w.teil <> "" THEN
+        bis = bis + LEN(w.teil)
+    ELSE
+        bis = bis - (LEN(mitte) - LEN(dicht))
+    END IF
+    DIM neu AS STRING = verb + dicht + IIF(teil <> "", " " + teil, "")
+    RETURN NEW Worttausch(w.von, bis, neu, verb + IIF(teil <> "", IIF(TRIM$(dicht) = "", " ", " … ") + teil, ""))
+END FUNCTION
+
+' "das alte Huette": was davor steht, zieht mit -- den Vorschlag macht das
+' Modul. NIL = so wird es nichts
+FUNCTION synAngepasst(text AS STRING, w AS Synonymwort, t AS Worttausch, vorher AS INTEGER) AS Worttausch
+    DIM satz AS STRING = synSatz$(text, w, t)
+    DIM a AS INTEGER = t.von - w.satzVon
+    DIM e AS INTEGER = a + LEN(t.neu)
+    DIM n AS INTEGER = synFunde(satz)
+    DIM i AS INTEGER
+    DIM von AS ARRAY OF INTEGER
+    DIM bis AS ARRAY OF INTEGER
+    DIM ideen AS ARRAY OF ARRAY OF STRING
+    FOR i = 0 TO n - 1
+        IF GRAMMAR_START(gramPruefer, i) <= a AND GRAMMAR_START(gramPruefer, i) + GRAMMAR_LENGTH(gramPruefer, i) >= e THEN
+            ARRAY_PUSH(von, GRAMMAR_START(gramPruefer, i))
+            ARRAY_PUSH(bis, GRAMMAR_START(gramPruefer, i) + GRAMMAR_LENGTH(gramPruefer, i))
+            ARRAY_PUSH(ideen, GRAMMAR_SUGGESTIONS(gramPruefer, i))
+        END IF
+    NEXT
+    FOR i = 0 TO LEN(ideen) - 1
+        DIM idee AS STRING
+        FOR EACH idee IN ideen[i]
+            ' das neue Wort bleibt, und es sind gleich viele Woerter
+            IF INSTR(idee, t.neu) >= 0 AND LEN(SPLIT$(idee, " ")) = LEN(SPLIT$(MID$(satz, von[i], bis[i] - von[i]), " ")) THEN
+                DIM aus AS Worttausch = NEW Worttausch(w.satzVon + von[i], w.satzVon + bis[i] - LEN(t.neu) + (t.bis - t.von), idee, REGEX_REPLACE(idee, "[*_]+", ""))
+                IF synFunde(synSatz$(text, w, aus)) <= vorher THEN RETURN aus
+            END IF
+        NEXT
+    NEXT
+    RETURN NIL
+END FUNCTION
+
+' Fuer das Menue die besten, aus jeder Bedeutung hoechstens drei, damit nicht
+' die erste alles fuellt. Verwandte ("fortgehen" zu "gehen") bleiben weg, sie
+' helfen nicht gegen eine Wiederholung; Umgangssprache kommt nach allem anderen.
+FUNCTION besteTausche(text AS STRING, w AS Synonymwort, liste AS ARRAY OF Bedeutung, sprache AS STRING, hoechstens AS INTEGER) AS ARRAY OF Worttausch
+    DIM aus AS ARRAY OF Worttausch
+    DIM da AS ARRAY OF STRING
+    DIM dabei AS MAP OF INTEGER
+    DIM gang AS INTEGER
+    DIM b AS Bedeutung
+    DIM s AS Synonym
+    FOR gang = 0 TO 2
+        FOR EACH b IN liste
+            DIM genommen AS INTEGER = 0
+            IF gang = 0 AND b.art = "fern" THEN CONTINUE
+            DIM folge AS ARRAY OF STRING
+            folge = [x.wort FOR x IN b.woerter WHERE NOT x.ober AND INSTR(x.wort, " ") < 0 AND NOT synVerwandt(w.gruende, x.wort) AND (synSchlicht(x.hinweis) OR gang = 2 AND synBrauchbar(x.hinweis))]
+            ' "lief" liest sich leichter als "brach ... auf"
+            IF sprache = "de" AND w.teil = "" THEN folge = synGanzeZuerst(folge)
+            DIM wort AS STRING
+            FOR EACH wort IN folge
+                IF genommen = 3 THEN EXIT FOR
+                IF NOT MAPHAS(dabei, wort) THEN
+                    MAPPUT(dabei, wort, 1)
+                    DIM t AS Worttausch
+                    DIM geht AS BOOLEAN = FALSE
+                    FOR EACH t IN worttausch(text, w, wort, sprache)
+                        IF ARRAY_INDEXOF(da, t.zeigt) < 0 THEN
+                            ARRAY_PUSH(da, t.zeigt)
+                            ARRAY_PUSH(aus, t)
+                            geht = TRUE
+                            IF LEN(aus) = hoechstens THEN RETURN aus
+                        END IF
+                    NEXT
+                    IF geht THEN genommen = genommen + 1
+                END IF
+            NEXT
+        NEXT
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION synGanzeZuerst(woerter AS ARRAY OF STRING) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM geteilte AS ARRAY OF STRING
+    DIM x AS STRING
+    FOR EACH x IN woerter
+        IF LEN(GRAMMAR_INFLECT(x, "aufzubrechen")) > 0 THEN
+            ARRAY_PUSH(geteilte, x)
+        ELSE
+            ARRAY_PUSH(aus, x)
+        END IF
+    NEXT
+    FOR EACH x IN geteilte
+        ARRAY_PUSH(aus, x)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Ein Wort aus demselben Stamm
+FUNCTION synVerwandt(gruende AS ARRAY OF STRING, wort AS STRING) AS BOOLEAN
+    DIM g AS STRING
+    FOR EACH g IN gruende
+        IF LEN(g) > 2 AND INSTR(LOWER$(wort), LOWER$(g)) >= 0 THEN RETURN TRUE
+    NEXT
+    RETURN LEN(REGEX_FIND_ALL(wort, "\p{L}")) < 3
+END FUNCTION
+
+FUNCTION synSchlicht(hinweis AS STRING) AS BOOLEAN
+    RETURN hinweis = "" OR hinweis = "geh." OR synVerhaeltnis(hinweis)
+END FUNCTION
+
+' Veraltetes, Mundart, Fachsprache und Derbes zeigt nur die Liste
+FUNCTION synBrauchbar(hinweis AS STRING) AS BOOLEAN
+    RETURN synSchlicht(hinweis) OR ARRAY_INDEXOF(["fig.", "ugs.", "ugs., fig.", "verhüllend"], hinweis) >= 0
+END FUNCTION
+
+' "erwidern (auf)": nur das Verhaeltniswort, das dazugehoert
+FUNCTION synVerhaeltnis(hinweis AS STRING) AS BOOLEAN
+    RETURN REGEX_TEST(hinweis, "^(?:an|auf|aus|bei|für|gegen|in|mit|nach|über|um|von|vor|zu)$")
+END FUNCTION

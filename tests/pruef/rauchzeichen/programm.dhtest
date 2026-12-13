@@ -156,6 +156,7 @@ java=
 ganz=ja
 tippen=ja
 anfuehrung=deutsch
+synonyme=
 
 [vorlesen]
 stimme=
@@ -1474,7 +1475,7 @@ Aus: an FALSE, FALSE FALSE eigen_buch.dic [Wörterbuch-_Datei …  (eigen__buch.
 Aus: <> Rauk am Haus. Flumm, Rauks Haus. Hasu Haus am Baum Hasu/ | Wörterbuch gewechselt
 An: <Baum,> Rauk am Haus. Flumm, Rauks Haus. Hasu Haus am Baum Hasu/ | Wörterbuch gewechselt
 Ohne Projekt: <Flumm,Rauk,Hasu> Flumm Rauk Hasu | Wörterbuch gewechselt
-Gesichert: [recht] woerterbuch=system:de-DE an=nein aus=- mitlanguagetool=nein languagetool= java= ganz=ja tippen=ja anfuehrung=deutsch  
+Gesichert: [recht] woerterbuch=system:de-DE an=nein aus=- mitlanguagetool=nein languagetool= java= ganz=ja tippen=ja anfuehrung=deutsch synonyme=  
 Ende.
 
 === als buch ausgeben
@@ -1886,7 +1887,7 @@ In der Rede: Feld FALSE FALSE FALSE | 2 Stellen in 1 Szene | 1,0,1 | ganz FALSE
   rot <> blau <>
 Verlassen: Feld FALSE FALSE FALSE | 2 Stellen in 1 Szene | 1,0,1 | ganz FALSE
   rot <> blau <„Komm|>
-Gesichert: [recht] an=ja woerterbuch= aus=- mitlanguagetool=nein languagetool= java= ganz=ja tippen=ja anfuehrung=deutsch  
+Gesichert: [recht] an=ja woerterbuch= aus=- mitlanguagetool=nein languagetool= java= ganz=ja tippen=ja anfuehrung=deutsch synonyme=  
 Ende.
 
 === word-dateien: ausgeben, als text und als buch oeffnen
@@ -2337,4 +2338,81 @@ In der Zwischenablage ist kein Bild
 Ablage: Nebel./![](bilder/Bild-vom.png)/
 TRUE Salz TRUE 0
 Aus Word: Rauk^[Ein Drache.]//![Das Tal](bilder/Bild-1.png){width=50%}/ <0-0>
+Ende.
+
+=== andere woerter: rechte maustaste, feld, stilpruefung
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+RAUCHZEICHEN_SYNONYME={sammlung}/_synonyme/th_de_DE_v2.dat
+--- argumente
+--probe-synonyme
+--- erwartet
+Woerterbuch: th_de_DE_v2.dat
+Text: Er ging nach Hause./Das alte Haus war still./
+   | Andere Wörter für „ging“
+  syn_nimm:0 | lief
+  syn_nimm:1 | schritt
+  syn_nimm:2 | reiste … ab
+  syn_nimm:3 | brach … auf
+  syn_nimm:4 | eilte
+  syn_nimm:5 | hastete
+  syn_nimm:6 | rannte
+  syn_alle | Alle zeigen …
+  -
+Genommen: Er schritt nach Hause./Das alte Haus war still./ <10>
+Zurueck: Er ging nach Hause./Das alte Haus war still./
+   | Andere Wörter für „Haus“
+  syn_nimm:0 | Der alte Bau
+  syn_nimm:1 | Gebäude
+  syn_nimm:2 | Die alte Villa
+  syn_nimm:3 | Die alte Hütte
+  syn_nimm:4 | Die alte Baracke
+  syn_nimm:5 | Die alte Kate
+  syn_alle | Alle zeigen …
+  -
+Spaet: Anderer Text.
+Feld: Er ging nach Hause./Das alte Haus war still./
+   | Andere Wörter für „Haus“
+  syn_nimm:0 | Der alte Bau
+  syn_nimm:1 | Gebäude
+  syn_nimm:2 | Die alte Villa
+  syn_nimm:3 | Die alte Hütte
+  syn_nimm:4 | Die alte Baracke
+  syn_nimm:5 | Die alte Kate
+  syn_alle | Alle zeigen …
+  -
+Alle zeigen: TRUE TRUE [Für „Haus“] 
+  / Bau>Der alte Bau, Gebäude>Gebäude, Villa>Die alte Villa, Hütte>Die alte Hütte, / Baracke>Die alte Baracke, Kate>Die alte Kate,
+Von selbst: Für „ging“, von „gehen“
+Gefolgt: TRUE TRUE [Für „ging“, von „gehen“] 
+  / laufen>lief, schreiten>schritt, latschen>latschte, wallen>wallte, zu Fuß gehen~, / abreisen>reiste … ab, aufbrechen>brach … auf, verschwinden>verschwand, fortgehen>ging … fort, / eilen>eilte, hasten>hastete, rennen>rannte, / sterben>starb, entschlafen>entschlief, das Zeitliche segnen~,
+Geklickt: Er schritt nach Hause./Das alte Haus war still./
+Danach: TRUE TRUE [Für „schritt“, von „schreiten“] 
+  / gehen>ging, laufen>lief, latschen>latschte, wallen>wallte, zu Fuß gehen~,
+Gesucht: TRUE TRUE [Zu „schön“] 
+  / herrlich~, hübsch~, wunderbar~, / anmutig~, edel~,
+Gesucht an anderer Stelle: TRUE TRUE [Zu „schön“] 
+  / herrlich>herrlich, hübsch>hübsch, wunderbar>wunderbar, / anmutig>anmutig, edel>edel,
+Geklickt: Er schritt nach Hause./Das alte Haus war herrlich./ []
+Zu: FALSE FALSE
+Stil: Sie war gegangen. Dann ist er gegangen. Das war schön schön.
+Nichts gewaehlt: FALSE 
+Klick 0: [gegangen] TRUE
+Wiederholung: TRUE STATT „gegangen“ [gelaufen] [geschritten] [abgereist] [aufgebrochen] [geeilt] [gehastet]
+Ersetzt: Sie war gegangen. Dann ist er gelaufen. Das war schön schön.
+Danach: FALSE STATT „gegangen“
+Liste: wieder,schön,doppelt geschrieben
+Klick 0: [schön] TRUE
+Doppelt: FALSE STATT „gegangen“
+   | Das Wort steht zweimal da.
+  recht_nimm:0 | schön
+  -
+  recht_uebergehen | Hier übergehen
+  -
+Ohne: TRUE TRUE [Für „schön“] ohne Woerterbuch
+ 
 Ende.

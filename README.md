@@ -26,7 +26,32 @@ ihren Farben, ebenso der Stand jeder Szene.
 hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text.
 
-## Stand: Stufe 22 – Bilder und Fußnoten
+## Stand: Stufe 23 – Andere Wörter
+
+![Andere Wörter für „ging“, schon in der richtigen Form](screenshot-synonyme.png)
+
+**Rechtsklick auf ein Wort**, und das Menü nennt andere dafür. Ein Klick setzt
+eins ein, und zwar so, dass der Satz stimmt: für „ging“ steht dort „lief“ und
+„brach … auf“, für „das alte Haus“ „die alte Hütte“, für „zu gehen“
+„aufzubrechen“. `Strg+Z` nimmt es zurück.
+
+- **Alle** (`Umschalt+F6` oder *Alle zeigen …*) stehen rechts, geordnet nach dem,
+  was gemeint sein kann, das Naheliegende oben. Das Feld folgt der Schreibmarke;
+  oben lässt sich auch ein anderes Wort nachschlagen. Was schräg und blass
+  steht, passt so nicht in den Satz, ein Klick schlägt es nach.
+- **In der Stilprüfung** (`F6`) stehen unter der Liste gleich Vorschläge für die
+  gewählte Wiederholung. Wörter vom selben Stamm sind nicht darunter.
+- **Das Wörterbuch** ist das von LibreOffice (für Deutsch
+  [OpenThesaurus](https://www.openthesaurus.de)); ist es installiert, findet
+  Rauchzeichen es von selbst. Unter Debian und Ubuntu genügt das Paket
+  `mythes-de`. Ohne eins sagt das Feld, was fehlt, und man kann eine Datei
+  wählen. Es gilt die Sprache der Rechtschreibung; englische Wörter werden
+  eingesetzt, wie sie im Wörterbuch stehen.
+
+Nachgeschlagen wird auf diesem Rechner. Ob ein Wort auch dem Sinn nach passt,
+weiß das Programm nicht: „Haus“ kann auch eine Familie sein.
+
+Aus Stufe 22 – Bilder und Fußnoten:
 
 ![Ein Bild im Text mit seiner Leiste, dazu zwei Fußnoten](screenshot-bilder.png)
 
@@ -716,7 +741,8 @@ Tag und bei Nacht), die Farben der Kapitel und die Größe des Fensters,
 sich öffnen lässt, `vorlesen.dhtest` welche Sätze die Stimme bekommt und wo
 sie im Text stehen, `drucken.dhtest` Vorlagen, Lücken, den Briefkopf, den Satz
 von Brief und Artikel und welche Seiten gemeint sind, `bilder.dhtest` Bilder und
-Fußnoten vom Text bis in jede Ausgabe und zurück aus Word – alle achtundzwanzig
+Fußnoten vom Text bis in jede Ausgabe und zurück aus Word, `synonyme.dhtest` andere
+Wörter: das Nachschlagen, die Reihenfolge und das Beugen – alle neunundzwanzig
 ohne Oberfläche. `grammatik.dhtest`
 prüft, was vom Modul `grammar` auf das Blatt kommt, was LanguageTool gefragt
 wird und was von seiner Antwort gilt; es braucht kein LanguageTool, ein kleiner Ersatz (`_sprachdienst.dh`) antwortet an
@@ -725,7 +751,7 @@ seiner Stelle. `programm.dhtest` prüft das ganze Programm mit GTK:
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
 dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
-`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-Dateien, `--probe-bilder` mit Bildern und Fußnoten, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
+`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-Dateien, `--probe-bilder` mit Bildern und Fußnoten, `--probe-synonyme` mit den anderen Wörtern, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
 ganzen Projekt, `--probe-bereiche` mit der Leiste links, `--probe-recherche` mit der
 Recherche (geöffnet wird dabei nichts); `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
@@ -733,7 +759,8 @@ Entwurf in einen anderen Ordner, `RAUCHZEICHEN_RUHE_MS` verkürzt die
 Wartezeit vor dem automatischen Sichern, `RAUCHZEICHEN_SICHERN_MS` die
 zwischen zwei Sicherungen, und mit `RAUCHZEICHEN_STUMM` tut die Stimme nur so
 und braucht je Satz so viele Millisekunden. `RAUCHZEICHEN_DRUCKEN_NACH` schreibt,
-was zum Drucker ginge, in diese PDF-Datei; ohne sie druckt eine Probe gar nicht. Die Proben nehmen dem, der gerade
+was zum Drucker ginge, in diese PDF-Datei; ohne sie druckt eine Probe gar nicht.
+`RAUCHZEICHEN_SYNONYME` nennt ein Synonymwörterbuch, das statt des gefundenen gilt. Die Proben nehmen dem, der gerade
 etwas anderes tippt, nicht die Tastatur weg; `RAUCHZEICHEN_HINTEN=1` tut das
 auch für einen gewöhnlichen Start.
 
@@ -782,7 +809,8 @@ das Ziehen und Ablegen (`GTK_DRAG_SOURCE`, `GTK_DROP_TARGET`) und
 21. ~~Das ganze Kapitel am Stück~~
 22. ~~Vorlesen~~
 23. ~~Drucken mit Seitenansicht; Vorlagen für Brief, Artikel, Manuskript~~
-24. ~~Bilder und Fußnoten~~ (dieser Stand)
+24. ~~Bilder und Fußnoten~~
+25. ~~Andere Wörter, in der richtigen Form eingesetzt~~ (dieser Stand)
 
 ## Lizenz
 
