@@ -31,7 +31,8 @@ Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text.
 ![Die Grammatik in der Korrektur](screenshot-grammatik.png)
 
 **Grammatik** prüft Rauchzeichen jetzt selbst: „Das kleinen Mädchen“, „ohne
-ihrem Mantel“, „Wir hat“, „Nachdem er gegessen hatte, geht er“. Auf dem Blatt
+ihrem Mantel“, „Wir hat“, „Nachdem er gegessen hatte, geht er“, „weil er war
+unsicher“, „stolz über seinen Ring“, „Er ging lief nach Hause“. Auf dem Blatt
 ist es grün unterschlängelt, sobald der Satz zu Ende ist; in der Liste der
 Korrektur steht es mit Grund und Vorschlägen wie alles andere.
 
@@ -41,8 +42,9 @@ Korrektur steht es mit Grund und Vorschlägen wie alles andere.
 - **Es sagt lieber nichts als etwas Falsches.** Namen mit einer Karte, eigene
   Wörter und Notizen lässt es in Ruhe.
 - **Alles findet es nicht.** Von 150 falschen Sätzen, die es nicht kannte,
-  fand es beim ersten Mal 39; LanguageTool fand 29, beide zusammen 47.
-  Seither ist es besser geworden, aber ein Lektorat ersetzt es nicht.
+  fand es beim ersten Mal 68, LanguageTool 34. In 9.300 Wörtern richtigem
+  Text strich es dabei dreimal zu Unrecht an; das ist seither behoben. Ein
+  Lektorat ersetzt es nicht.
 - Es kann nur **Deutsch**. Abschalten lässt es sich mit dem vierten Haken im
   Feld der Korrektur.
 

@@ -90,6 +90,8 @@ MAPPUT(erlaubt, "Mantel", 1)
 zeig(t, erlaubt)
 ' "in in" streicht schon eine Regel an
 zeig("Er ging in in das Haus.", nichts)
+' andere Reste vom Umschreiben kennt nur das Modul
+zeig("Er ging *lief* nach Hause. Bei dem Unfall wurden nach Angaben der Polizei wurden drei Personen verletzt.", nichts)
 PRINT LEN(gramFehlt); " "; LEN(gramGelesenes)
 --- datei rz.dh
 IMPORT "{sammlung}/_grammatik.dh"
@@ -101,7 +103,10 @@ IMPORT "{sammlung}/_grammatik.dh"
 68 TRUE [Wir hat] -> Wir haben :: „Wir“ und „hat“ passen nicht zusammen.
 --
 --
-0 4
+3 TRUE [ging *lief*] -> *lief* | ging :: Hier stehen zwei Verben, eins gehört weg.
+74 TRUE [wurden] ->  :: „wurden“ steht zweimal im Satz.
+--
+0 5
 
 === modul und languagetool zusammen
 IMPORT "rz.dh"

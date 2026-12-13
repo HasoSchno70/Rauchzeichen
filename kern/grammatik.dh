@@ -235,13 +235,21 @@ END SUB
 
 ' --- Das Modul grammar ------------------------------------------------------------------------
 
+' "in in" findet regeln.dh und weiss, was zweimal stehen darf. "ging lief"
+' und "wurden nach Angaben wurden" findet nur das Modul.
+FUNCTION gramZweimal(da AS STRING, regel AS STRING) AS BOOLEAN
+    IF regel <> "repeat" THEN RETURN FALSE
+    DIM w AS ARRAY OF STRING = REGEX_FIND_ALL(LOWER$(da), "\p{L}+")
+    IF LEN(w) <> 2 THEN RETURN FALSE
+    RETURN w[0] = w[1]
+END FUNCTION
+
 ' Was es zu diesem Absatz sagt
 FUNCTION gramLesen(z AS STRING) AS Grammatikbefund
     IF MAPHAS(gramGelesenes, z) THEN RETURN gramGelesenes[z]
     IF gramPruefer = NIL THEN
         gramPruefer = GRAMMAR_NEW("de")
         GRAMMAR_SET_IGNORE(gramPruefer, "*_" + REGEL_LUECKE)
-        GRAMMAR_SET_RULE(gramPruefer, "repeat", FALSE)      ' "in in" findet regeln.dh
     END IF
     IF LEN(gramGelesenes) > GRAM_ABSAETZE_MAX THEN
         DIM leer AS MAP OF Grammatikbefund
@@ -255,7 +263,7 @@ FUNCTION gramLesen(z AS STRING) AS Grammatikbefund
         DIM e AS INTEGER = a + GRAMMAR_LENGTH(gramPruefer, i)
         DIM da AS STRING = MID$(z, a, e - a)
         ' eine Notiz mittendrin kennt der Absatz nur als Luecke
-        IF INSTR(da, REGEL_LUECKE) < 0 THEN
+        IF INSTR(da, REGEL_LUECKE) < 0 AND NOT gramZweimal(da, GRAMMAR_RULE$(gramPruefer, i)) THEN
             DIM f AS Schreibfehler = NEW Schreibfehler(a, e, da, "grammatik", GRAMMAR_MESSAGE$(gramPruefer, i) + ".")
             f.neu = [n FOR n IN GRAMMAR_SUGGESTIONS(gramPruefer, i) WHERE INSTR(n, REGEL_LUECKE) < 0]
             WHILE LEN(f.neu) > GRAM_VORSCHLAEGE
