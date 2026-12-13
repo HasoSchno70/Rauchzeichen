@@ -1,0 +1,283 @@
+' Rauchzeichen -- den Text vorlesen (Strg+L): ab der Schreibmarke oder nur das
+' Markierte, mit der Stimme des Systems. Der Satz, der gerade zu hoeren ist,
+' steht hinterlegt auf dem Blatt, und das Blatt rollt mit. Unten liegt so lange
+' eine Leiste: zurueck, anhalten, weiter, Stimme, Tempo.
+'
+' Anhalten setzt die Schreibmarke vor den Satz -- dort stoerte wohl etwas. Wer
+' tippt, haelt auch an, die Schreibmarke bleibt dann bei ihm. Gesprochen wird
+' auf diesem Rechner; der Text geht nirgendwohin.
+
+CONST LESE_MS = 40              ' so oft ein Blick, ob der Satz vorbei ist
+CONST LESE_VORAUS = 300         ' so viele Zeichen hinter dem Satz bleiben im Bild
+CONST LESE_ZURUECK_MS = 1500    ' danach beginnt "zurueck" erst den Satz noch einmal
+
+' --- Die Stimme --------------------------------------------------------------------
+' RAUCHZEICHEN_STUMM: fuer die Proben tut sie nur so und braucht je Satz so viele ms
+
+FUNCTION stimmenDa() AS ARRAY OF STRING
+    IF leseStumm > 0 THEN RETURN ["Microsoft Anna", "Microsoft Bert"]
+    RETURN SPEAK_VOICES()
+END FUNCTION
+
+SUB stimmeSetzen()
+    IF leseStumm > 0 THEN RETURN
+    SPEAK_VOICE(leseStimme)
+    SPEAK_SET_RATE(LESE_TEMPI[leseTempoNr])
+END SUB
+
+SUB stimmeSagt(t AS STRING)
+    IF leseStumm > 0 THEN
+        leseBis = MILLIS() + leseStumm
+        ARRAY_PUSH(leseGesagt, t)
+    ELSE
+        SPEAK(t, TRUE)
+    END IF
+END SUB
+
+FUNCTION stimmeSpricht() AS BOOLEAN
+    IF leseStumm > 0 THEN RETURN MILLIS() < leseBis
+    RETURN SPEAK_IS_ACTIVE()
+END FUNCTION
+
+SUB stimmeStill()
+    leseBis = 0
+    IF leseStumm = 0 THEN SPEAK_STOP()
+END SUB
+
+' --- Lesen und Anhalten --------------------------------------------------------------
+
+SUB lesenAn()
+    IF ueberAn OR startAn THEN RETURN
+    IF textNeu THEN auszeichnen()
+    DIM von AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
+    DIM bis AS INTEGER = GTK_TEXT_GET_SELECTION_END(blatt)
+    leseAuswahl = von <> bis
+    IF leseAuswahl THEN
+        leseFolge = lesesaetze(letzterText, von, bis)
+        leseNr = 0
+    ELSE
+        leseFolge = lesesaetze(letzterText)
+        leseNr = lesesatzBei(leseFolge, von)
+        ' ganz am Ende, nach dem Schreiben: von vorn, was offen ist
+        IF leseNr < 0 THEN leseNr = MAX(0, lesesatzBei(leseFolge, offenAb()))
+    END IF
+    IF LEN(leseFolge) = 0 THEN
+        melden("Hier gibt es nichts vorzulesen")
+        leseAnsicht()
+        RETURN
+    END IF
+    IF NOT leseBereit() THEN RETURN
+    leseText = letzterText
+    IF NOT leseOffen THEN
+        leseOffen = TRUE
+        GTK_SET_PROPERTY(leseHuelle, "reveal-child", TRUE)
+        leseNachrollen = TRUE
+    END IF
+    leseAn = TRUE
+    satzLesen()
+END SUB
+
+' Beim ersten Mal: welche Stimmen gibt es?
+FUNCTION leseBereit() AS BOOLEAN
+    TRY
+        IF LEN(leseStimmen) = 0 THEN
+            leseStimmen = stimmenDa()
+            IF ARRAY_INDEXOF(leseStimmen, leseStimme) < 0 THEN leseStimme = ""
+            DIM s AS STRING
+            setzend = TRUE
+            FOR EACH s IN leseStimmen
+                GTK_DROPDOWN_ADD(leseStimmWahl, stimmName$(s))
+            NEXT
+            GTK_SET_SELECTED(leseStimmWahl, ARRAY_INDEXOF(leseStimmen, leseStimme) + 1)
+            setzend = FALSE
+        END IF
+        stimmeSetzen()
+    CATCH e
+        setzend = FALSE
+        leseScheitert(e)
+        RETURN FALSE
+    END TRY
+    RETURN TRUE
+END FUNCTION
+
+' "Microsoft Katja" heisst hier Katja
+FUNCTION stimmName$(s AS STRING) AS STRING
+    RETURN IIF(LEFT$(s, 10) = "Microsoft ", MID$(s, 10), s)
+END FUNCTION
+
+SUB leseScheitert(warum AS STRING)
+    lesenHalt(FALSE)
+    GTK_MESSAGE$(fenster, "Vorlesen geht hier nicht:" + CHR$(10) + warum, "error")
+END SUB
+
+SUB satzLesen()
+    TRY
+        stimmeSagt(leseFolge[leseNr].text)
+    CATCH e
+        leseScheitert(e)
+        RETURN
+    END TRY
+    leseSpricht = TRUE
+    leseSeit = MILLIS()
+    satzZeigen()
+    leseAnsicht()
+    leseWecken()
+END SUB
+
+' Steht auf dem Blatt noch, was vorgelesen wird? Nur dann stimmen die Stellen.
+FUNCTION leseGilt() AS BOOLEAN
+    RETURN letzterText = leseText
+END FUNCTION
+
+' Das Blatt meldet eine Aenderung -- auch dann, wenn es nur neu gefuellt wurde
+SUB leseGetippt()
+    IF NOT leseAn THEN RETURN
+    IF blattJetzt$() <> leseText THEN lesenHalt(FALSE)
+END SUB
+
+SUB leseWecken()
+    IF leseGeplant THEN RETURN
+    leseGeplant = TRUE
+    GTK_TIMEOUT(LESE_MS, "lese_takt")
+END SUB
+
+' Den Satz hinterlegen; auch nach auszeichnen(), das alle Farben neu setzt
+SUB satzFaerben()
+    GTK_TEXT_TAG_REMOVE(blatt, "lese")
+    IF leseAn AND leseGilt() THEN GTK_TEXT_TAG_APPLY(blatt, "lese", leseFolge[leseNr].von, leseFolge[leseNr].bis)
+END SUB
+
+SUB satzZeigen()
+    satzFaerben()
+    fokusAuszeichnen()
+    satzInSicht()
+END SUB
+
+' Auch was gleich kommt, soll zu sehen sein; der Satz selbst geht vor
+SUB satzInSicht()
+    DIM s AS Lesesatz = leseFolge[leseNr]
+    GTK_TEXT_SCROLL_TO(blatt, MIN(LEN(letzterText), s.bis + LESE_VORAUS))
+    GTK_TEXT_SCROLL_TO(blatt, s.von)
+END SUB
+
+FUNCTION leseStelle() AS INTEGER
+    IF NOT leseAn OR NOT leseGilt() THEN RETURN GTK_TEXT_GET_CURSOR(blatt)
+    RETURN leseFolge[leseNr].von
+END FUNCTION
+
+SUB leseTakt()
+    leseGeplant = FALSE
+    IF NOT leseAn THEN RETURN
+    ' ein anderer Text auf dem Blatt, oder es ist nicht mehr zu sehen
+    IF NOT leseGilt() OR ueberAn OR startAn THEN
+        lesenHalt(TRUE)
+        RETURN
+    END IF
+    ' die Leiste ist aufgefahren und nimmt dem Blatt unten Platz
+    IF leseNachrollen AND MILLIS() - leseSeit > 250 THEN
+        leseNachrollen = FALSE
+        satzInSicht()
+    END IF
+    IF leseSpricht AND NOT stimmeSpricht() THEN
+        leseSpricht = FALSE
+        leseFrei = MILLIS() + leseFolge[leseNr].ruhe
+    END IF
+    IF NOT leseSpricht AND MILLIS() >= leseFrei THEN
+        IF leseNr + 1 >= LEN(leseFolge) THEN
+            lesenFertig()
+            RETURN
+        END IF
+        leseNr = leseNr + 1
+        satzLesen()
+    END IF
+    leseWecken()
+END SUB
+
+' `marke`: die Schreibmarke kommt vor den Satz, der gerade dran war
+SUB lesenHalt(marke AS BOOLEAN)
+    IF leseAn THEN
+        leseAn = FALSE
+        leseSpricht = FALSE
+        stimmeStill()
+        GTK_TEXT_TAG_REMOVE(blatt, "lese")
+        IF marke AND leseGilt() THEN
+            GTK_TEXT_SET_CURSOR(blatt, leseFolge[leseNr].von)
+            GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+        END IF
+        fokusAuszeichnen()
+    END IF
+    leseAnsicht()
+END SUB
+
+SUB lesenFertig()
+    DIM ende AS INTEGER = leseFolge[LEN(leseFolge) - 1].bis
+    lesenHalt(FALSE)
+    ' das Markierte bleibt markiert: noch einmal hoeren ist ein Druck
+    IF NOT leseAuswahl THEN GTK_TEXT_SET_CURSOR(blatt, ende)
+    melden("Zu Ende gelesen")
+END SUB
+
+SUB lesenUmschalten()
+    IF leseAn THEN
+        lesenHalt(TRUE)
+    ELSE
+        lesenAn()
+    END IF
+END SUB
+
+SUB lesenZu()
+    lesenHalt(TRUE)
+    leseOffen = FALSE
+    GTK_SET_PROPERTY(leseHuelle, "reveal-child", FALSE)
+    leseAnsicht()
+END SUB
+
+' Einen Satz weiter oder zurueck
+SUB leseSprung(um AS INTEGER)
+    IF NOT leseAn OR NOT leseGilt() THEN RETURN
+    IF um < 0 AND leseSpricht AND MILLIS() - leseSeit > LESE_ZURUECK_MS THEN um = 0
+    IF leseNr + um >= LEN(leseFolge) THEN
+        lesenFertig()
+        RETURN
+    END IF
+    leseNr = MAX(0, leseNr + um)
+    stimmeStill()
+    satzLesen()
+END SUB
+
+SUB leseAnsicht()
+    GTK_SET_CHECKED(kLesen, leseAn)
+    GTK_SET_CHECKED(pLesen, leseAn)
+    GTK_SET_PROPERTY(kLeseLos, "visible", NOT leseAn)
+    GTK_SET_PROPERTY(kLesePause, "visible", leseAn)
+    GTK_SET_PROPERTY(kLeseZurueck, "sensitive", leseAn)
+    GTK_SET_PROPERTY(kLeseVor, "sensitive", leseAn)
+    GTK_SET_TEXT(leseStand, IIF(leseAn, "Satz " + tausender$(leseNr + 1) + " von " + tausender$(LEN(leseFolge)), "Vorlesen"))
+END SUB
+
+FUNCTION vorleseBefehl(tag AS STRING) AS BOOLEAN
+    SELECT CASE tag
+        CASE "lesen_menue", "lesen_knopf"
+            IF GTK_GET_CHECKED(IIF(tag = "lesen_menue", pLesen, kLesen)) <> leseAn THEN lesenUmschalten()
+        CASE "lesen_pause"
+            lesenUmschalten()
+        CASE "lesen_zurueck"
+            leseSprung(-1)
+        CASE "lesen_vor"
+            leseSprung(1)
+        CASE "lesen_zu"
+            lesenZu()
+        CASE "lese_takt"
+            leseTakt()
+        CASE "lese_wahl"
+            IF setzend THEN RETURN TRUE
+            DIM nr AS INTEGER = GTK_GET_SELECTED(leseStimmWahl) - 1
+            leseStimme = ""
+            IF nr >= 0 THEN leseStimme = leseStimmen[nr]
+            leseTempoNr = MAX(0, GTK_GET_SELECTED(leseTempoWahl))
+            IF leseBereit() AND leseAn THEN leseSprung(0)
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    RETURN TRUE
+END FUNCTION

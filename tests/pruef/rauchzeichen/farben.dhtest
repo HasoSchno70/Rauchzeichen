@@ -21,7 +21,7 @@ FOR EACH t IN ["papier", "nacht"]
     FOR EACH n IN ["tinte", "leise", "zitat", "akzent", "k_figur", "k_ort", "k_ding", "b_ueber", "b_karten"]
         pruefe(t + " " + n + " auf dem Blatt", farbe$(t, n), farbe$(t, "seite"))
     NEXT
-    FOR EACH n IN ["auswahl", "fund", "st_wieder", "st_fuell", "st_satz", "st_absatz"]
+    FOR EACH n IN ["auswahl", "fund", "lese", "st_wieder", "st_fuell", "st_satz", "st_absatz"]
         pruefe(t + " tinte auf " + n, farbe$(t, "tinte"), farbe$(t, n))
     NEXT
     ' der Vergleich zweier Fassungen

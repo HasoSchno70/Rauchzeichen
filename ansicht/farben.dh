@@ -50,6 +50,9 @@ FUNCTION farbPaar$(name AS STRING) AS STRING
             RETURN "#6f5c1c #e0cd8a"
         CASE "fund"
             RETURN "#ffd75e #6e5410"
+        ' der Satz, der gerade vorgelesen wird
+        CASE "lese"
+            RETURN "#c7ebe2 #1c4d4b"
         CASE "fehler"
             RETURN "#d0301c #ff6e5c"
         CASE "hinweis"

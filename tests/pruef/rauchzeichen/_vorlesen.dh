@@ -1,0 +1,12 @@
+IMPORT "_kapitel.dh"
+IMPORT "../../../kern/karten.dh"
+IMPORT "../../../kern/stilpruefung.dh"
+IMPORT "../../../kern/regeln.dh"
+IMPORT "../../../kern/vorlesen.dh"
+SUB zeig(t AS STRING, von AS INTEGER = 0, bis AS INTEGER = -1)
+    DIM s AS Lesesatz
+    PRINT "--"
+    FOR EACH s IN lesesaetze(t, von, bis)
+        PRINT s.von; "-"; s.bis; " "; s.ruhe; " ["; s.text; "] ["; REPLACE$(REPLACE$(MID$(t, s.von, s.bis - s.von), CR, ""), LF, "/"); "]"
+    NEXT
+END SUB

@@ -1,0 +1,90 @@
+=== saetze und ihre stellen: was die stimme spricht
+IMPORT "rz.dh"
+zeig("Er kam. Sie ging!  Und dann?")
+zeig(!"„Komm!“, rief Anna. „Nein.“ – „Doch.“ Dann ging sie.")
+zeig("Am 3. Mai kam Dr. No, z. B. mit Nr. 700. Danach Ruhe … Anna")
+zeig(!"Eine Zeile\nund noch eine. Ende\n\nneuer Absatz")
+zeig(!"Eins.\r\n\r\nZwei.")
+zeig("")
+zeig(" … ")
+zeig(!"…\n\nEins.\n\n—\n\n…\n\nZwei. Drei.\n\n…")
+--- datei rz.dh
+IMPORT "{sammlung}/_vorlesen.dh"
+--- erwartet
+--
+0-7 120 [Er kam.] [Er kam.]
+8-17 120 [Sie ging!] [Sie ging!]
+19-28 400 [Und dann?] [Und dann?]
+--
+0-19 120 [„Komm!“, rief Anna.] [„Komm!“, rief Anna.]
+20-27 120 [„Nein.“] [„Nein.“]
+28-37 120 [„Doch.“] [– „Doch.“]
+38-52 400 [Dann ging sie.] [Dann ging sie.]
+--
+0-40 120 [Am 3. Mai kam Dr. No, z. B. mit Nr. 700.] [Am 3. Mai kam Dr. No, z. B. mit Nr. 700.]
+41-54 120 [Danach Ruhe …] [Danach Ruhe …]
+55-59 400 [Anna] [Anna]
+--
+0-25 120 [Eine Zeile und noch eine.] [Eine Zeile/und noch eine.]
+26-30 400 [Ende] [Ende]
+32-44 400 [neuer Absatz] [neuer Absatz]
+--
+0-5 400 [Eins.] [Eins.]
+9-14 400 [Zwei.] [Zwei.]
+--
+--
+--
+3-8 400 [Eins.] [Eins.]
+16-21 120 [Zwei.] [Zwei.]
+22-27 400 [Drei.] [Drei.]
+
+=== ohne zeichen, notizen und titel der naehte
+IMPORT "rz.dh"
+zeig(!"# Der *alte* Nebel\nGleich darunter. Es geht los.\n\n- **Erstens** das.\n- Zweitens\n2. Dann _jenes_.\n\n> Ein Zitat, sagte er.\n> Es geht weiter.")
+zeig(!"Er **kam.** Sie <!-- vielleicht.\nSehr --> ging. *Dann nicht.*\n\n* * *\n\n**Neu.**")
+DIM t AS STRING = maskiert$(blattAus$([NEW Blattstueck(szene("Der lange Titel"), "Kapitel", "Eins."), NEW Blattstueck(szene("Leer"), "", ""), NEW Blattstueck(szene("Zwei"), "", "Zwei. Drei.")]))
+DIM s AS Lesesatz
+FOR EACH s IN lesesaetze(t)
+    PRINT s.ruhe; " ["; s.text; "] "; MID$(t, s.von, s.bis - s.von) = s.text
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/_vorlesen.dh"
+--- erwartet
+--
+2-18 400 [Der alte Nebel] [Der *alte* Nebel]
+19-35 120 [Gleich darunter.] [Gleich darunter.]
+36-48 400 [Es geht los.] [Es geht los.]
+54-68 400 [Erstens das.] [Erstens** das.]
+71-79 400 [Zweitens] [Zweitens]
+80-96 400 [2. Dann jenes.] [2. Dann _jenes_.]
+100-120 120 [Ein Zitat, sagte er.] [Ein Zitat, sagte er.]
+123-138 400 [Es geht weiter.] [Es geht weiter.]
+--
+0-9 120 [Er kam.] [Er **kam.]
+12-47 120 [Sie ging.] [Sie <!-- vielleicht./Sehr --> ging.]
+49-60 900 [Dann nicht.] [Dann nicht.]
+72-76 400 [Neu.] [Neu.]
+900 [Eins.] TRUE
+120 [Zwei.] TRUE
+400 [Drei.] TRUE
+
+=== ab einer stelle und nur ein stueck
+IMPORT "rz.dh"
+DIM t AS STRING = !"Er kam. Sie **ging weit** fort.\n\nEnde gut."
+DIM s AS ARRAY OF Lesesatz = lesesaetze(t)
+PRINT [lesesatzBei(s, i) FOR i IN [0, 6, 7, 8, 30, 31, 33, 41, 42, 99]]
+zeig(t, 8, 24)
+zeig(t, 14, 21)
+zeig(t, 5, 5)
+zeig(t, 33, 500)
+--- datei rz.dh
+IMPORT "{sammlung}/_vorlesen.dh"
+--- erwartet
+(0, 0, 1, 1, 1, 2, 2, 2, -1, -1)
+--
+8-23 400 [Sie ging weit] [Sie **ging weit]
+--
+14-21 400 [ging we] [ging we]
+--
+--
+33-42 400 [Ende gut.] [Ende gut.]

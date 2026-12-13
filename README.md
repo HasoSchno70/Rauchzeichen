@@ -26,7 +26,29 @@ ihren Farben, ebenso der Stand jeder Szene.
 hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text.
 
-## Stand: Stufe 19 – das ganze Kapitel am Stück
+## Stand: Stufe 20 – Vorlesen
+
+![Der Satz, der gerade zu hören ist, steht hinterlegt auf dem Blatt](screenshot-vorlesen.png)
+
+**`Strg+L` oder der Lautsprecher über dem Blatt** liest vor, ab der
+Schreibmarke oder nur das Markierte; derselbe Griff hält an. Beim Zuhören
+fällt auf, worüber das Auge hinwegliest: ein doppeltes Wort, ein Satz ohne
+Luft, ein Gespräch, das keiner so führt.
+
+- **Der Satz, der gerade zu hören ist, steht hinterlegt** auf dem Blatt, und
+  das Blatt rollt mit. Mit einem ganzen Kapitel auf dem Blatt geht es über die
+  Szenen hinweg.
+- **Beim Anhalten steht die Schreibmarke vor diesem Satz.** Wer einfach
+  weitertippt, hält auch an; seine Schreibmarke bleibt dann, wo sie ist.
+- **Die Leiste unter dem Blatt** geht einen Satz zurück oder vor und wählt
+  Stimme und Tempo. `Esc` schließt sie.
+- **Nicht gelesen werden** Notizen, die Zeichen der Auszeichnung und die Titel
+  über den Szenen.
+- **Die Stimmen sind die des Systems**, unter Windows die installierten
+  (weitere: *Einstellungen → Zeit und Sprache → Spracherkennung*). Gesprochen
+  wird auf dem eigenen Rechner, der Text geht nicht ins Netz.
+
+Aus Stufe 19 – das ganze Kapitel am Stück:
 
 ![Ein Kapitel mit zwei Szenen auf einem Blatt](screenshot-kapitel.png)
 
@@ -623,7 +645,8 @@ Maße und Ränder der Seiten, `installer.dhtest` was der Installer von GTK
 mitnimmt, `farben.dhtest` ob jede Schrift auf ihrem Grund zu lesen ist (bei
 Tag und bei Nacht), die Farben der Kapitel und die Größe des Fensters,
 `recherche.dhtest` die Einträge der Recherche, ihre Verknüpfungen und was
-sich öffnen lässt – alle fünfundzwanzig ohne Oberfläche. `grammatik.dhtest`
+sich öffnen lässt, `vorlesen.dhtest` welche Sätze die Stimme bekommt und wo
+sie im Text stehen – alle sechsundzwanzig ohne Oberfläche. `grammatik.dhtest`
 prüft, was vom Modul `grammar` auf das Blatt kommt, was LanguageTool gefragt
 wird und was von seiner Antwort gilt; es braucht kein LanguageTool, ein kleiner Ersatz (`_sprachdienst.dh`) antwortet an
 seiner Stelle. `programm.dhtest` prüft das ganze Programm mit GTK:
@@ -631,13 +654,14 @@ seiner Stelle. `programm.dhtest` prüft das ganze Programm mit GTK:
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
 dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
-`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-Dateien, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-suche` mit der Suche im
+`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-Dateien, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-suche` mit der Suche im
 ganzen Projekt, `--probe-bereiche` mit der Leiste links, `--probe-recherche` mit der
 Recherche (geöffnet wird dabei nichts); `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
 Entwurf in einen anderen Ordner, `RAUCHZEICHEN_RUHE_MS` verkürzt die
 Wartezeit vor dem automatischen Sichern, `RAUCHZEICHEN_SICHERN_MS` die
-zwischen zwei Sicherungen. Die Proben nehmen dem, der gerade
+zwischen zwei Sicherungen, und mit `RAUCHZEICHEN_STUMM` tut die Stimme nur so
+und braucht je Satz so viele Millisekunden. Die Proben nehmen dem, der gerade
 etwas anderes tippt, nicht die Tastatur weg; `RAUCHZEICHEN_HINTEN=1` tut das
 auch für einen gewöhnlichen Start.
 
@@ -683,7 +707,8 @@ das Ziehen und Ablegen (`GTK_DRAG_SOURCE`, `GTK_DROP_TARGET`) und
 18. ~~Grammatik, auf Wunsch auch mit LanguageTool~~
 19. ~~Sicherungen; Änderungen von außen~~
 20. ~~Word-Dateien öffnen und speichern~~
-21. ~~Das ganze Kapitel am Stück~~ (dieser Stand)
+21. ~~Das ganze Kapitel am Stück~~
+22. ~~Vorlesen~~ (dieser Stand)
 
 ## Lizenz
 

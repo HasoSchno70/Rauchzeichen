@@ -1,0 +1,172 @@
+' Rauchzeichen -- die Probe fuer das Vorlesen (--probe-vorlesen): ab der
+' Schreibmarke, nur das Markierte, anhalten, weiter und zurueck, tippen
+' mittendrin, ein ganzes Kapitel, der Fokus. Gesprochen wird nichts:
+' RAUCHZEICHEN_STUMM setzt die Zeit je Satz, die Stimme schreibt nur mit.
+
+DIM pvWarten AS BOOLEAN = FALSE     ' bis zu Ende gelesen ist
+DIM pvOben AS INTEGER = -1
+DIM pvGerollt AS INTEGER = 0
+DIM pvBlind AS INTEGER = 0
+
+SUB pvSicht(was AS STRING)
+    DIM i AS INTEGER
+    DIM hell AS STRING = ""
+    FOR i = 0 TO LEN(letzterText) - 1
+        IF GTK_TEXT_HAS_TAG(blatt, "lese", i) THEN hell = hell + MID$(letzterText, i, 1)
+    NEXT
+    PRINT was; ": "; IIF(leseAn, "liest", "ruht"); " | Leiste "; GTK_GET_PROPERTY_BOOL(leseHuelle, "reveal-child"); " "; GTK_GET_TEXT$(leseStand); " | ["; hell; "] | @"; GTK_TEXT_GET_CURSOR(blatt); " | Haken "; GTK_GET_CHECKED(pLesen); " "; GTK_GET_CHECKED(kLesen); " "; GTK_GET_PROPERTY_BOOL(kLesePause, "visible"); " "; GTK_GET_PROPERTY_BOOL(kLeseVor, "sensitive")
+END SUB
+
+SUB pvGesagt()
+    PRINT "    sagt: "; JOIN$(leseGesagt, " / ")
+    leseGesagt = []
+END SUB
+
+SUB probeVorlesenSchritt()
+    ' ein Schritt, der zu Ende hoeren will
+    IF pvWarten AND leseAn THEN
+        GTK_TIMEOUT(20, "probe")
+        RETURN
+    END IF
+    pvWarten = FALSE
+    schritt = schritt + 1
+    SELECT CASE schritt
+        CASE 1
+            pvSicht("Start")
+            beiSignal("lesen_pause", "clicked")
+            pvWarten = TRUE
+        CASE 2
+            pvSicht("Von vorn bis zu Ende")
+            pvGesagt()
+            ' am Ende angekommen: wieder von vorn
+            beiSignal("lesen_pause", "clicked")
+            pvSicht("Noch einmal")
+            beiSignal("lesen_vor", "clicked")
+            beiSignal("lesen_vor", "clicked")
+            auszeichnen()
+            pvSicht("Zwei weiter")
+            beiSignal("lesen_zurueck", "clicked")
+            pvSicht("Einen zurueck")
+            beiSignal("lesen_pause", "clicked")
+            pvSicht("Angehalten")
+            pvGesagt()
+        CASE 3
+            ' dort weiter, wo die Schreibmarke steht, und getippt
+            GTK_TEXT_SET_CURSOR(blatt, INSTR(letzterText, "fern"))
+            beiSignal("lesen_pause", "clicked")
+            pvSicht("Ab der Schreibmarke")
+            GTK_TEXT_SET_CURSOR(blatt, 4)
+            GTK_TEXT_INSERT(blatt, "x")
+            beiSignal("getippt", "changed")
+            pvSicht("Getippt")
+            beiSignal("rueckgaengig", "activate")
+            beiSignal("takt", "timeout")
+            pvGesagt()
+            ' nur das Markierte
+            DIM a AS INTEGER = INSTR(letzterText, "alte")
+            GTK_TEXT_SELECT(blatt, a, INSTR(letzterText, "regnet") + 6)
+            GTK_SET_CHECKED(kLesen, TRUE)
+            beiSignal("lesen_knopf", "toggled")
+            pvWarten = TRUE
+        CASE 4
+            pvSicht("Das Markierte")
+            PRINT "    markiert: "; GTK_TEXT_GET_SELECTION_START(blatt); "-"; GTK_TEXT_GET_SELECTION_END(blatt)
+            pvGesagt()
+            ' Stimme und Tempo: derselbe Satz noch einmal
+            GTK_TEXT_SET_CURSOR(blatt, 0)
+            beiSignal("lesen_pause", "clicked")
+            beiSignal("lesen_vor", "clicked")
+            GTK_SET_SELECTED(leseStimmWahl, 2)
+            GTK_SET_SELECTED(leseTempoWahl, 3)
+            beiSignal("lese_wahl", "changed")
+            PRINT "Stimme ["; leseStimme; "] Tempo "; LESE_TEMPI[leseTempoNr]; " | Satz "; leseNr + 1
+            pvGesagt()
+            GTK_SET_SELECTED(leseStimmWahl, 0)
+            beiSignal("lese_wahl", "changed")
+            PRINT "Stimme ["; leseStimme; "]"
+            GTK_SET_SELECTED(leseStimmWahl, 1)
+            beiSignal("lese_wahl", "changed")
+            leseGesagt = []
+            ' Uebersicht auf: das Blatt ist weg, die Stimme auch
+            rechtsSetzen("stil", FALSE)
+            startSetzen(TRUE)
+            beiSignal("lese_takt", "timeout")
+            startSetzen(FALSE)
+            pvSicht("Startseite")
+            beiSignal("esc", "activate")
+            pvSicht("Esc")
+            ' im Fokus verblasst, was nicht gelesen wird
+            GTK_TEXT_SET_CURSOR(blatt, 0)
+            fokusSetzen(TRUE)
+            beiSignal("lesen_pause", "clicked")
+            beiSignal("lesen_vor", "clicked")
+            beiSignal("lesen_vor", "clicked")
+            PRINT "Fokus: "; GTK_TEXT_HAS_TAG(blatt, "fern", 3); " "; GTK_TEXT_HAS_TAG(blatt, "fern", leseStelle())
+            beiSignal("esc", "activate")
+            PRINT "    "; leseOffen; " "; fokus; " "; GTK_TEXT_HAS_TAG(blatt, "fern", 3)
+            fokusSetzen(FALSE)
+            ' am letzten Satz weiter: fertig
+            GTK_TEXT_SET_CURSOR(blatt, INSTR(letzterText, "Ende"))
+            beiSignal("lesen_pause", "clicked")
+            beiSignal("lesen_vor", "clicked")
+            pvSicht("Ueber das Ende")
+            textSetzen("* * *")
+            beiSignal("lesen_zu", "clicked")
+            beiSignal("lesen_pause", "clicked")
+            pvSicht("Nichts da")
+            PRINT "    "; GTK_GET_TEXT$(statusLinks)
+            leseGesagt = []
+            ' ein langer Text: das Blatt rollt mit, aber nicht bei jedem Satz
+            textSetzen(JOIN$(["Satz " + STR$(nr) + " steht hier ganz allein." FOR nr IN RANGE(1, 61)], LF + LF))
+            beiSignal("lesen_pause", "clicked")
+        CASE 5
+            IF leseAn AND leseNr < LEN(leseFolge) - 1 THEN
+                ' was zu sehen ist: die Zeilen von oben nach unten
+                DIM oben AS INTEGER = -1
+                DIM unten AS INTEGER = -1
+                DIM y AS INTEGER
+                FOR y = 4 TO GTK_GET_HEIGHT(blatt) - 4 STEP 6
+                    DIM p AS INTEGER = GTK_TEXT_POS_AT(blatt, GTK_GET_PROPERTY_INT(blatt, "left-margin") + 8, y)
+                    IF p >= 0 THEN
+                        IF oben < 0 THEN oben = p
+                        unten = p
+                    END IF
+                NEXT
+                IF oben <> pvOben THEN pvGerollt = pvGerollt + 1
+                pvOben = oben
+                IF leseStelle() < zeilenAnfang(letzterText, oben) OR leseStelle() > unten THEN pvBlind = pvBlind + 1
+                beiSignal("lesen_vor", "clicked")
+                schritt = schritt - 1
+            ELSE
+                PRINT "Langer Text: Satz "; leseNr + 1; ", nicht zu sehen "; pvBlind; "-mal, gerollt "; pvGerollt > 3
+                textSetzen("")
+                leseGesagt = []
+            END IF
+        CASE 6
+            ' ein Kapitel am Stueck
+            PRINT projektOeffnen(PATH_DIR(startDatei) + "/buch/projekt.rauch")
+            stueckUmschalten(TRUE)
+            beiSignal("lesen_pause", "clicked")
+            pvWarten = TRUE
+        CASE 7
+            pvSicht("Kapitel")
+            pvGesagt()
+            GTK_TEXT_SET_CURSOR(blatt, stuecke[1].ab + 2)
+            beiSignal("marke_neu", "timeout")
+            beiSignal("lesen_pause", "clicked")
+            pvSicht("Zweite Szene")
+            projektKlick(1)         ' sofort, nicht erst beim naechsten Takt
+            pvSicht("Andere Szene")
+            beiSignal("lesen_pause", "clicked")
+            uebersichtSetzen(TRUE)
+            beiSignal("lese_takt", "timeout")
+            PRINT "Uebersicht: "; leseAn; " "; GTK_GET_PROPERTY_BOOL(pLesen, "sensitive")
+            beiSignal("lesen_pause", "clicked")
+            PRINT "    "; leseAn
+            uebersichtSetzen(FALSE)
+            beenden()
+            PRINT "gemerkt: ["; einstText$("vorlesen.stimme", "-"); "] "; einstZahl("vorlesen.tempo", -1)
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(20, "probe")
+END SUB

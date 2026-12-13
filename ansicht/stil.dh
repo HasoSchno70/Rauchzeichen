@@ -394,6 +394,8 @@ FUNCTION stilCss$() AS STRING
     c = c + ".filterleiste .bandtitel { font-size: 9pt; font-weight: bold; letter-spacing: 2px; padding-right: 10px; }" + nl
     c = c + ".strich { border-left: 5px solid transparent; padding: 6px 14px 6px 11px; }" + nl
     c = c + ".formatleiste button, .suchleiste button { padding: 4px 7px; min-height: 22px; min-width: 22px; }" + nl
+    c = c + ".leseleiste { margin: 8px 12px 14px 12px; }" + nl
+    c = c + ".leseleiste label { font-size: 9pt; }" + nl
     c = c + ".formatleiste .absatz button { padding: 2px 8px; }" + nl
     c = c + ".fettknopf label, .kursivknopf label { font-family: " + SERIF + "; font-size: 12pt; min-width: 14px; }" + nl
     c = c + ".fettknopf label { font-weight: bold; }" + nl

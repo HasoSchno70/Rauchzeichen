@@ -157,6 +157,10 @@ ganz=ja
 tippen=ja
 anfuehrung=deutsch
 
+[vorlesen]
+stimme=
+tempo=2
+
 [schreiben]
 tag=t
 woerter=18
@@ -2149,4 +2153,67 @@ In „Leer“ steht noch keine Szene 4
 TRUE <Oben ist es kalt.>
 Zurueck zur Szene: Szene 0 | Vier @5 TRUE | geaendert FALSE | Haken FALSE FALSE
     Oben ist es kalt.
+Ende.
+
+=== vorlesen: ab der marke, das markierte, anhalten, ein kapitel
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei text.md
+# Der *alte* Nebel
+
+Rauk sieht **fern**. <!-- prüfen --> Es regnet.
+
+Ende gut.
+--- datei buch/projekt.rauch
+Titel: Buch
+
+## Nebel
+- [Eins](szenen/Eins.md)
+- [Zwei](szenen/Zwei.md)
+--- datei buch/szenen/Eins.md
+Rauk geht.
+--- datei buch/szenen/Zwei.md
+Anna sieht Rauk. Sie ruft.
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=60000
+RAUCHZEICHEN_STUMM=30
+--- argumente
+{fall}/text.md
+--probe-vorlesen
+--- erwartet
+Start: ruht | Leiste FALSE Vorlesen | [] | @0 | Haken FALSE FALSE FALSE FALSE
+Von vorn bis zu Ende: ruht | Leiste TRUE Vorlesen | [] | @78 | Haken FALSE FALSE FALSE FALSE
+    sagt: Der alte Nebel / Rauk sieht fern. / Es regnet. / Ende gut.
+Noch einmal: liest | Leiste TRUE Satz 1 von 4 | [Der *alte* Nebel] | @78 | Haken TRUE TRUE TRUE TRUE
+Zwei weiter: liest | Leiste TRUE Satz 3 von 4 | [Es regnet.] | @78 | Haken TRUE TRUE TRUE TRUE
+Einen zurueck: liest | Leiste TRUE Satz 2 von 4 | [Rauk sieht **fern**.] | @78 | Haken TRUE TRUE TRUE TRUE
+Angehalten: ruht | Leiste TRUE Vorlesen | [] | @20 | Haken FALSE FALSE FALSE FALSE
+    sagt: Der alte Nebel / Rauk sieht fern. / Es regnet. / Rauk sieht fern.
+Ab der Schreibmarke: liest | Leiste TRUE Satz 2 von 4 | [Rauk sieht **fern**.] | @33 | Haken TRUE TRUE TRUE TRUE
+Getippt: ruht | Leiste TRUE Vorlesen | [] | @5 | Haken FALSE FALSE FALSE FALSE
+    sagt: Rauk sieht fern.
+Das Markierte: ruht | Leiste TRUE Vorlesen | [] | @66 | Haken FALSE FALSE FALSE FALSE
+    markiert: 7-66
+    sagt: alte Nebel / Rauk sieht fern. / Es regnet
+Stimme [Microsoft Bert] Tempo 1.25 | Satz 2
+    sagt: Der alte Nebel / Rauk sieht fern. / Rauk sieht fern.
+Stimme []
+Startseite: ruht | Leiste TRUE Vorlesen | [] | @20 | Haken FALSE FALSE FALSE FALSE
+Esc: ruht | Leiste FALSE Vorlesen | [] | @20 | Haken FALSE FALSE FALSE FALSE
+Fokus: TRUE FALSE
+    FALSE TRUE TRUE
+Ueber das Ende: ruht | Leiste TRUE Vorlesen | [] | @78 | Haken FALSE FALSE FALSE FALSE
+Nichts da: ruht | Leiste FALSE Vorlesen | [] | @0 | Haken FALSE FALSE FALSE FALSE
+    Hier gibt es nichts vorzulesen
+Langer Text: Satz 60, nicht zu sehen 0-mal, gerollt TRUE
+TRUE
+Kapitel: ruht | Leiste TRUE Vorlesen | [] | @51 | Haken FALSE FALSE FALSE FALSE
+    sagt: Rauk geht. / Anna sieht Rauk. / Sie ruft.
+Zweite Szene: liest | Leiste TRUE Satz 2 von 3 | [Anna sieht Rauk.] | @27 | Haken TRUE TRUE TRUE TRUE
+Andere Szene: ruht | Leiste TRUE Vorlesen | [] | @0 | Haken FALSE FALSE FALSE FALSE
+Uebersicht: FALSE FALSE
+    FALSE
+gemerkt: [Microsoft Anna] 3
 Ende.

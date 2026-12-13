@@ -1,0 +1,181 @@
+' Rauchzeichen -- den Text zum Vorlesen zurechtlegen, ohne Oberflaeche: Satz
+' fuer Satz, was gesprochen wird, wo es auf dem Blatt steht und wie lange
+' danach Ruhe ist. Notizen, Szenentrenner, Markdown-Zeichen und die Titel in
+' den Naehten eines Kapitels spricht niemand.
+' Braucht text, markdown, stilpruefung (satzEnde), regeln (regelText$), kapitel (NAHT).
+
+CONST PAUSE_SATZ = 120          ' ms
+CONST PAUSE_ABSATZ = 400
+CONST PAUSE_SZENE = 900
+
+DIM LESE_TEMPI AS ARRAY OF FLOAT = [0.75, 0.9, 1.0, 1.25, 1.5]
+DIM LESE_TEMPO_NAMEN AS ARRAY OF STRING = ["Langsam", "Ruhig", "Normal", "Zügig", "Schnell"]
+CONST LESE_TEMPO_NORMAL = 2
+
+CLASS Lesesatz
+    DIM von AS INTEGER              ' so steht er im Text, samt seinen Zeichen
+    DIM bis AS INTEGER
+    DIM text AS STRING              ' das spricht die Stimme
+    DIM ruhe AS INTEGER             ' ms danach
+    SUB Init(v AS INTEGER, b AS INTEGER, t AS STRING)
+        von = v
+        bis = b
+        text = t
+        ruhe = PAUSE_SATZ
+    END SUB
+END CLASS
+
+' Was an einem Stueck Text gesprochen wird
+FUNCTION sprechText$(t AS STRING) AS STRING
+    DIM s AS STRING = REPLACE$(REPLACE$(t, "*", ""), !"\u00ad", "")
+    s = TRIM$(REGEX_REPLACE(s, "\s+", " "))
+    ' der Strich zwischen zwei Saetzen gehoert zu keinem
+    RETURN REGEX_REPLACE(s, "^[–—-] ", "")
+END FUNCTION
+
+' Ein Absatz auf dem Weg zu seinen Saetzen
+CLASS Leseabsatz
+    DIM ab AS INTEGER               ' so steht er im Text
+    DIM roh AS STRING
+    DIM text AS STRING              ' ohne seine Zeichen
+    DIM weg AS ARRAY OF ARRAY OF INTEGER ' [Stelle in `text`, wie viele dort fehlen]
+    DIM ruhe AS INTEGER             ' ms hinter ihm
+    SUB Init(a AS INTEGER, r AS STRING)
+        ab = a
+        roh = r
+        ruhe = PAUSE_ABSATZ
+    END SUB
+END CLASS
+
+CONST ABSATZ_NAHT = CHR$(2)
+
+' Die Saetze zwischen `von` und `bis` (-1 = bis zum Ende)
+FUNCTION lesesaetze(text AS STRING, von AS INTEGER = 0, bis AS INTEGER = -1) AS ARRAY OF Lesesatz
+    DIM aus AS ARRAY OF Lesesatz
+    DIM absaetze AS ARRAY OF Leseabsatz = leseabsaetze(text, von, bis)
+    IF LEN(absaetze) = 0 THEN RETURN aus
+    ' die Woerter aller Absaetze auf einmal: ein solches Muster anzuwerfen
+    ' kostet mehr als es laufen zu lassen
+    DIM ganz AS STRING = JOIN$([x.text FOR x IN absaetze], ABSATZ_NAHT)
+    DIM w AS ARRAY OF STRING = REGEX_FIND_ALL(ganz, WORT_MUSTER)
+    DIM luecke AS ARRAY OF STRING = REGEX_SPLIT(ganz, WORT_MUSTER)
+    IF LEN(w) = 0 THEN RETURN aus
+    DIM nr AS INTEGER = 0               ' in diesem Absatz
+    DIM anfang AS INTEGER = 0           ' dort beginnt er in `ganz`
+    DIM vorn AS INTEGER = 0             ' und dort der Satz, ab dem Absatz gezaehlt
+    DIM pos AS INTEGER = LEN(luecke[0])
+    DIM i AS INTEGER
+    WHILE pos >= anfang + LEN(absaetze[nr].text) + 1
+        anfang = anfang + LEN(absaetze[nr].text) + 1
+        nr = nr + 1
+    WEND
+    FOR i = 0 TO LEN(w) - 1
+        pos = pos + LEN(w[i])
+        DIM danach AS STRING = luecke[i + 1]
+        IF INSTR(danach, ABSATZ_NAHT) >= 0 OR i = LEN(w) - 1 THEN
+            satzDazu(aus, absaetze[nr], vorn, LEN(absaetze[nr].text))
+            IF LEN(aus) > 0 THEN aus[LEN(aus) - 1].ruhe = absaetze[nr].ruhe
+            pos = pos + LEN(danach)
+            vorn = 0
+            ' dazwischen kann einer ohne Woerter stehen
+            WHILE nr < LEN(absaetze) - 1 AND pos >= anfang + LEN(absaetze[nr].text) + 1
+                anfang = anfang + LEN(absaetze[nr].text) + 1
+                nr = nr + 1
+            WEND
+        ELSE
+            IF satzEnde(w[i], danach, w[i + 1]) THEN
+                ' bis zum Abstand hinter dem Punkt und seinen Anfuehrungszeichen
+                DIM ende AS INTEGER = pos - anfang + LEN(REGEX_FIND(danach, "^.*?[.!?…][^\s]*"))
+                satzDazu(aus, absaetze[nr], vorn, ende)
+                vorn = ende
+            END IF
+            pos = pos + LEN(danach)
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION leseabsaetze(text AS STRING, von AS INTEGER, bis AS INTEGER) AS ARRAY OF Leseabsatz
+    DIM aus AS ARRAY OF Leseabsatz
+    DIM alles AS STRING = REPLACE$(regelText$(text), REGEL_LUECKE, " ") ' ohne Notizen, gleich lang
+    IF bis < 0 THEN bis = LEN(alles)
+    IF bis <= von THEN RETURN aus
+    DIM ab AS INTEGER = von             ' hier beginnt die Zeile
+    DIM weiter AS BOOLEAN = FALSE       ' die naechste gehoert zum selben Absatz
+    DIM roh AS STRING
+    FOR EACH roh IN SPLIT$(MID$(alles, von, bis - von), LF)
+        DIM art AS STRING = zeilenArt$(ohneCr$(roh))
+        DIM kopf AS BOOLEAN = LEFT$(art, 1) = "h"
+        IF art = "szene" OR INSTR(roh, NAHT) >= 0 THEN
+            IF LEN(aus) > 0 THEN aus[LEN(aus) - 1].ruhe = PAUSE_SZENE
+            weiter = FALSE
+        ELSEIF TRIM$(ohneCr$(roh)) = "" THEN
+            weiter = FALSE
+        ELSE
+            ' eine Ueberschrift oder ein Punkt der Liste steht fuer sich
+            IF weiter AND NOT kopf AND art <> "liste" THEN
+                aus[LEN(aus) - 1].roh = aus[LEN(aus) - 1].roh + LF + roh
+            ELSE
+                ARRAY_PUSH(aus, NEW Leseabsatz(ab, roh))
+            END IF
+            weiter = NOT kopf
+        END IF
+        ab = ab + LEN(roh) + 1
+    NEXT
+    DIM a AS Leseabsatz
+    FOR EACH a IN aus
+        zeichenWeg(a)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Der Absatz ohne seine Auszeichnung; `weg` merkt, was wo fehlt
+SUB zeichenWeg(a AS Leseabsatz)
+    a.text = a.roh
+    IF NOT REGEX_TEST(a.roh, "[*_#>]|(?m)^[ \t]*[-+]") THEN RETURN
+    DIM t AS STRING = a.roh
+    DIM b AS Bereich
+    FOR EACH b IN auszeichnungen(a.roh)
+        ' "1." vor einem Punkt der Liste wird gesprochen, "-" nicht
+        DIM strich AS BOOLEAN = b.tag = "aufzaehlung" AND NOT REGEX_TEST(MID$(a.roh, b.von, b.bis - b.von), "[0-9]")
+        IF b.tag = "zeichen" OR strich THEN t = LEFT$(t, b.von) + REPEAT$(CHR$(1), b.bis - b.von) + MID$(t, b.bis)
+    NEXT
+    a.text = ""
+    DIM p AS INTEGER = 0
+    WHILE p < LEN(t)
+        DIM f AS TUPLE = REGEX_FIND_POS(t, "\x01+", p)
+        IF f[0] < 0 THEN EXIT WHILE
+        a.text = a.text + MID$(t, p, f[0] - p)
+        ARRAY_PUSH(a.weg, [LEN(a.text), f[1]])
+        p = f[0] + f[1]
+    WEND
+    a.text = a.text + MID$(t, p)
+END SUB
+
+SUB satzDazu(BYREF aus AS ARRAY OF Lesesatz, a AS Leseabsatz, von AS INTEGER, bis AS INTEGER)
+    DIM s AS STRING = MID$(a.text, von, bis - von)
+    DIM gesprochen AS STRING = sprechText$(s)
+    IF gesprochen = "" THEN RETURN
+    DIM vorn AS INTEGER = von + LEN(s) - LEN(LTRIM$(s))
+    DIM hinten AS INTEGER = von + LEN(RTRIM$(s))
+    ARRAY_PUSH(aus, NEW Lesesatz(a.ab + vorn + fehltVor(a.weg, vorn, TRUE), a.ab + hinten + fehltVor(a.weg, hinten, FALSE), gesprochen))
+END SUB
+
+' Wie viele Zeichen vor dieser Stelle weggelassen sind
+FUNCTION fehltVor(weg AS ARRAY OF ARRAY OF INTEGER, stelle AS INTEGER, auchHier AS BOOLEAN) AS INTEGER
+    DIM n AS INTEGER = 0
+    DIM w AS ARRAY OF INTEGER
+    FOR EACH w IN weg
+        IF w[0] < stelle OR (auchHier AND w[0] = stelle) THEN n = n + w[1]
+    NEXT
+    RETURN n
+END FUNCTION
+
+' Mit welchem Satz es an dieser Stelle losgeht; -1 = dahinter steht nichts mehr
+FUNCTION lesesatzBei(saetze AS ARRAY OF Lesesatz, stelle AS INTEGER) AS INTEGER
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(saetze) - 1
+        IF saetze[i].bis > stelle THEN RETURN i
+    NEXT
+    RETURN -1
+END FUNCTION
