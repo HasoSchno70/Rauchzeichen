@@ -91,7 +91,7 @@ die Form der Anführungen wählen: „so“, »so« oder “so”. *Zeichen im T
 glätten* macht dasselbe mit einem Text, der schon da ist.
 
 Die Regeln sagen lieber nichts als etwas Falsches. Grammatik, die man nur
-versteht, wenn man den Satz versteht („Der Hund bellen laut“), prüfen sie
+versteht, wenn man den Satz versteht („Das kleinen Mädchen“), prüfen sie
 nicht (dafür ist die Grammatik da); die meisten davon gibt es nur für Deutsch. Der Text verlässt den
 Rechner auch hier nicht.
 
