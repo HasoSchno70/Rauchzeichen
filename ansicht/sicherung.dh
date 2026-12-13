@@ -1,0 +1,349 @@
+' Rauchzeichen -- die Sicherungen (rechts, im Menue) und was geschieht, wenn eine
+' Datei sich ausserhalb des Programms aendert.
+'
+' Gesichert wird von selbst: beim Oeffnen, beim Schreiben alle zehn Minuten, vor
+' dem Ersetzen im ganzen Projekt und beim Schliessen (kern/sicherung.dh). Eine
+' Sicherung steht zum Vergleich in der Mitte wie eine Fassung und laesst sich
+' auf demselben Weg zurueckholen (ansicht/fassungen.dh).
+'
+' Aenderung von aussen: steht auf dem Blatt nichts Neues, kommt der andere Stand
+' herein; sonst fragt eine Leiste unten, und bis zur Antwort schreibt niemand in
+' die Datei. Der Stand, der weicht, liegt vorher in den Sicherungen.
+
+CONST SI_NOCHMAL_MS = 60000         ' nach einem Fehlschlag
+
+' --- Sichern ------------------------------------------------------------------------
+
+FUNCTION siWurzel$() AS STRING
+    RETURN einstText$("datei.sicherungen", datenOrdner + "/" + SICHERUNGS_ORDNER)
+END FUNCTION
+
+' Der Platz fuer das, was gerade offen ist
+SUB siPlatzHolen()
+    DIM quelle AS STRING = IIF(projektOffen OR pfad <> "", zuletzt$(), entwurfDatei)
+    IF siPlatz <> NIL THEN
+        IF siPlatz.quelle = REPLACE$(quelle, "\", "/") THEN RETURN
+    END IF
+    siPlatz = sicherungsplatz(siWurzel$(), quelle, projektOffen)
+END SUB
+
+' Die offene Datei, wie sie im ZIP heisst
+FUNCTION siDatei$() AS STRING
+    IF projektOffen THEN RETURN offenEintrag.datei
+    RETURN BASENAME(siPlatz.quelle)
+END FUNCTION
+
+' Was offen ist, so wie es auf dem Blatt steht -- oder `platte`: wie es in der
+' Datei steht. FALSE = es ging nicht, und das ist gesagt.
+FUNCTION siSichern(platte AS BOOLEAN = FALSE) AS BOOLEAN
+    IF NOT platte THEN textHolen()
+    siPlatzHolen()
+    siZeit = MILLIS()
+    TRY
+        sicherungAnlegen(siPlatz, IIF(platte, "", siDatei$()), letzterText, jetzt$())
+        siFehler = ""
+    CATCH e
+        siFehler = e
+        siZeit = MILLIS() - siAlleMs + SI_NOCHMAL_MS
+        melden("Die Sicherung misslang: " + e)
+    END TRY
+    siZeigen()
+    RETURN siFehler = ""
+END FUNCTION
+
+' Vor dem Streit: was weicht, soll gesichert sein. Geht das nicht, entscheidet
+' der Mensch -- sonst kaeme er aus der Leiste nie heraus.
+FUNCTION siVorher(platte AS BOOLEAN) AS BOOLEAN
+    IF siSichern(platte) THEN RETURN TRUE
+    RETURN GTK_MESSAGE$(fenster, "Der Stand, der weicht, ließ sich nicht sichern:" + LF + siFehler + LF + LF + "Trotzdem weitermachen? Dann ist er weg.", "question") = "yes"
+END FUNCTION
+
+' --- Das Feld rechts ----------------------------------------------------------------
+
+FUNCTION siSichtbar() AS BOOLEAN
+    RETURN rechts = "sicherungen" AND NOT fokus AND NOT startAn
+END FUNCTION
+
+SUB siAnsicht()
+    GTK_SET_PROPERTY(siFeld, "visible", siSichtbar())
+    GTK_SET_CHECKED(pSicherungen, rechts = "sicherungen")
+    siZeigen()
+END SUB
+
+' Oben das Blatt, darunter jeder Stand mit dem, was er ueber den offenen Text weiss
+SUB siZeigen()
+    IF NOT siSichtbar() OR (projektOffen AND offenEintrag = NIL) THEN RETURN
+    siPlatzHolen()
+    GTK_SET_TEXT(siTitel, dokumentName$())
+    GTK_SET_PROPERTY(siBuchHuelle, "visible", projektOffen)
+    DIM liste AS ARRAY OF Sicherung = sicherungenVon(siPlatz)
+    DIM kennung AS STRING = siPlatz.ordner + LF + siDatei$() + LF + heute$() + LF + JOIN$([z.datei FOR z IN liste], LF)
+    IF kennung <> siKennung THEN
+        siKennung = kennung
+        siListe = liste
+        siTexte = [sicherungText(z, damalsName$(siPlatz, siDatei$(), z.wann)) FOR z IN liste]
+        GTK_LISTBOX_CLEAR(siLeiste)
+        siZeileDazu("Auf dem Blatt", "jetzt")
+        DIM i AS INTEGER
+        FOR i = 0 TO LEN(liste) - 1
+            DIM t AS STRING = fassungWann$(liste[i].wann, heute$())
+            siZeileDazu(UPPER$(LEFT$(t, 1)) + MID$(t, 1), siDazu$(i))
+        NEXT
+    END IF
+    IF siFehler <> "" THEN
+        GTK_SET_TEXT(siStand, "Die letzte Sicherung misslang: " + siFehler)
+    ELSEIF LEN(siListe) = 0 THEN
+        GTK_SET_TEXT(siStand, "Noch keine Sicherung. Sie entstehen von selbst, sobald hier etwas steht.")
+    ELSE
+        GTK_SET_TEXT(siStand, "Gesichert wird von selbst: beim Öffnen, beim Schreiben alle zehn Minuten und am Schluss.")
+    END IF
+    siWahlZeigen()
+END SUB
+
+SUB siZeileDazu(name AS STRING, dazu AS STRING)
+    DIM zeile AS GTKWIDGET = GTK_BOX(TRUE, 2)
+    DIM t AS STRING
+    FOR EACH t IN [name, dazu]
+        DIM l AS GTKWIDGET = GTK_LABEL(t)
+        GTK_ADD_CLASS(l, IIF(t = name, "fsname", "fsdazu"))
+        GTK_SET_PROPERTY(l, "xalign", 0.0)
+        GTK_SET_PROPERTY(l, "ellipsize", "end")
+        GTK_ADD(zeile, l)
+    NEXT
+    GTK_ADD(siLeiste, zeile)
+    GTK_SHOW(zeile)
+END SUB
+
+' "1.204 Woerter", und bei einem Buch, ob diese Szene sich da geaendert hat
+FUNCTION siDazu$(i AS INTEGER) AS STRING
+    IF siTexte[i] = NIL THEN RETURN "ohne diese Szene"
+    DIM t AS STRING = woerterText$(siTexte[i].anzahl)
+    IF i + 1 < LEN(siTexte) THEN
+        IF siTexte[i + 1] <> NIL THEN
+            IF siTexte[i + 1].text = siTexte[i].text THEN RETURN t + " · hier wie davor"
+        END IF
+    END IF
+    RETURN t
+END FUNCTION
+
+' Gewaehlt ist, was in der Mitte steht -- oder ein Stand ohne diese Szene
+SUB siWahlZeigen()
+    DIM zeile AS INTEGER = 0
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(siTexte) - 1
+        IF siTexte[i] = NIL THEN
+            IF siOhne = siListe[i].datei THEN zeile = i + 1
+        ELSEIF vergleichAn() AND fsOffen <> NIL THEN
+            IF fsOffen.datei = siListe[i].datei THEN zeile = i + 1
+        END IF
+    NEXT
+    IF GTK_GET_SELECTED(siLeiste) <> zeile THEN GTK_SET_SELECTED(siLeiste, zeile)
+    GTK_SET_PROPERTY(siBuch, "sensitive", zeile > 0)
+END SUB
+
+SUB siWaehlen(i AS INTEGER)
+    siOhne = ""
+    IF i <= 0 OR i > LEN(siListe) THEN
+        uebersichtSetzen(FALSE)
+    ELSEIF siTexte[i - 1] = NIL THEN
+        siOhne = siListe[i - 1].datei
+        uebersichtSetzen(FALSE)
+        melden("Diese Szene gab es da noch nicht")
+    ELSE
+        fassungVergleichen(siTexte[i - 1])
+    END IF
+    siWahlZeigen()
+END SUB
+
+' --- Ein ganzes Buch zurueckholen -----------------------------------------------------
+
+' Das Buch, wie es damals war, in einen eigenen Ordner; das von heute bleibt
+FUNCTION siBuchNach(z AS Sicherung, ordner AS STRING) AS BOOLEAN
+    IF DIR_EXISTS(ordner) THEN
+        IF LEN(DIR_LIST(ordner)) > 0 THEN
+            GTK_MESSAGE$(fenster, "In „" + BASENAME(ordner) + "“ liegt schon etwas. Nimm einen neuen Ordner.", "error")
+            RETURN FALSE
+        END IF
+    END IF
+    IF NOT dokumentVerlassen() THEN RETURN FALSE
+    TRY
+        sicherungAuspacken(z, ordner)
+        buchErgaenzen(buch.ordner, ordner)
+    CATCH e
+        GTK_MESSAGE$(fenster, "Das Buch ließ sich nicht zurückholen:" + LF + e, "error")
+        RETURN FALSE
+    END TRY
+    RETURN ladenAus(ordner + "/" + PROJEKT_DATEI)
+END FUNCTION
+
+SUB siBuchFragen()
+    DIM i AS INTEGER = GTK_GET_SELECTED(siLeiste)
+    IF NOT projektOffen OR i <= 0 OR i > LEN(siListe) THEN RETURN
+    DIM z AS Sicherung = siListe[i - 1]
+    DIM ordner AS STRING = GTK_FILE_SAVE$(fenster, "Neuer Ordner für das Buch von damals", BASENAME(buch.ordner) + " vom " + LEFT$(z.wann, 10))
+    IF ordner <> "" THEN siBuchNach(z, ordner)
+END SUB
+
+' Was nicht mehr an seinem Platz liegt (Startseite): die neueste, NIL = keine
+FUNCTION siLetzteVon(datei AS STRING) AS Sicherung
+    DIM da AS ARRAY OF Sicherung = sicherungenVon(sicherungsplatz(siWurzel$(), datei, istProjekt(datei)))
+    IF LEN(da) = 0 THEN RETURN NIL
+    RETURN da[0]
+END FUNCTION
+
+FUNCTION siWiederherstellen(z AS Sicherung, datei AS STRING) AS BOOLEAN
+    IF NOT dokumentVerlassen() THEN RETURN FALSE
+    TRY
+        sicherungAuspacken(z, PATH_DIR(datei))
+    CATCH e
+        GTK_MESSAGE$(fenster, "Das Wiederherstellen ging nicht:" + LF + e, "error")
+        RETURN FALSE
+    END TRY
+    IF NOT ladenAus(datei) THEN RETURN FALSE
+    melden("Wiederhergestellt, Stand " + fassungWann$(z.wann, heute$()))
+    RETURN TRUE
+END FUNCTION
+
+' --- Aenderungen von aussen --------------------------------------------------------------
+
+FUNCTION plattenStand$(p AS STRING) AS STRING
+    IF p = "" OR NOT FILE_EXISTS(p) THEN RETURN ""
+    RETURN STR$(FILE_TIME(p)) + "/" + STR$(FILE_SIZE(p))
+END FUNCTION
+
+' Das steht jetzt in der Datei, und das Programm weiss es
+SUB plattenMerken(text AS STRING, da AS BOOLEAN)
+    plattenText = text
+    plattenDa = da
+    plattenWann = plattenStand$(pfad)
+    konfliktSetzen(FALSE)
+END SUB
+
+' Steht in der Datei etwas, das dieses Programm nicht kennt? Was sich nicht
+' lesen laesst, gehoert dazu: darueber schreibt niemand ungefragt.
+FUNCTION platteAnders() AS BOOLEAN
+    IF pfad = "" OR NOT FILE_EXISTS(pfad) THEN RETURN FALSE
+    TRY
+        DIM da AS STRING = READALL(pfad)
+        IF da = letzterText THEN             ' dasselbe wie auf dem Blatt
+            plattenText = da
+            plattenDa = TRUE
+        END IF
+        RETURN NOT plattenDa OR da <> plattenText
+    CATCH e
+        RETURN TRUE
+    END TRY
+END FUNCTION
+
+' Im Takt: lesen nur, wenn Zeit oder Groesse der Datei anders sind
+SUB plattenBlick()
+    IF pfad = "" OR MILLIS() - plattenZeit < siBlickMs THEN RETURN
+    plattenZeit = MILLIS()
+    IF konflikt THEN
+        ' es hat sich von selbst erledigt
+        IF platteAnders() THEN RETURN
+        konfliktSetzen(FALSE)
+        offen = geaendert
+        RETURN
+    END IF
+    DIM stand AS STRING = plattenStand$(pfad)
+    IF stand = plattenWann THEN RETURN
+    plattenWann = stand
+    textHolen()
+    IF NOT platteAnders() THEN RETURN
+    IF geaendert THEN
+        konfliktSetzen(TRUE)
+    ELSE
+        andereLaden()
+    END IF
+END SUB
+
+SUB konfliktSetzen(an AS BOOLEAN)
+    IF an THEN
+        melden("Nicht gespeichert: die Datei ist außerhalb geändert")
+        GTK_SET_TEXT(konfliktText, "„" + dokumentName$() + "“ wurde außerhalb von Rauchzeichen geändert, und auf dem Blatt steht etwas anderes.")
+    END IF
+    IF an = konflikt THEN RETURN
+    konflikt = an
+    GTK_SET_PROPERTY(konfliktHuelle, "visible", TRUE)
+    GTK_SET_PROPERTY(konfliktHuelle, "reveal-child", an)
+END SUB
+
+' Der Text aus der Datei aufs Blatt, ein Schritt fuer Rueckgaengig. Was dort
+' stand, liegt vorher in den Sicherungen.
+FUNCTION andereLaden() AS BOOLEAN
+    DIM neu AS STRING = ""
+    TRY
+        neu = READALL(pfad)
+    CATCH e
+        melden("„" + BASENAME(pfad) + "“ lässt sich gerade nicht lesen")
+        RETURN FALSE
+    END TRY
+    IF konflikt THEN
+        IF NOT siVorher(FALSE) THEN RETURN FALSE
+    ELSE
+        siSichern()                      ' dort steht nichts, was nicht schon gespeichert war
+    END IF
+    DIM pos AS INTEGER = GTK_TEXT_GET_CURSOR(blatt)
+    IF vergleichAn() THEN uebersichtSetzen(FALSE)
+    plattenMerken(neu, TRUE)
+    blattUmschreiben(0, LEN(letzterText), neu)
+    GTK_TEXT_SET_CURSOR(blatt, MIN(pos, LEN(letzterText)))
+    geaendert = FALSE
+    offen = FALSE
+    titelAktualisieren()
+    melden("Außerhalb geändert und neu geladen – der Stand davor liegt in den Sicherungen")
+    RETURN TRUE
+END FUNCTION
+
+' Das Blatt gilt; was in der Datei stand, liegt vorher in den Sicherungen
+FUNCTION meinenBehalten() AS BOOLEAN
+    IF NOT siVorher(TRUE) THEN RETURN FALSE
+    IF vergleichAn() THEN uebersichtSetzen(FALSE)
+    IF NOT speichernNach(pfad, FALSE, TRUE) THEN RETURN FALSE
+    melden("Gespeichert – der andere Stand liegt in den Sicherungen")
+    RETURN TRUE
+END FUNCTION
+
+' Der andere Stand zum Vergleich in die Mitte: Stelle fuer Stelle zu holen
+SUB andereVergleichen()
+    DIM f AS Szenenfassung = NEW Szenenfassung()
+    TRY
+        f.text = READALL(pfad)
+    CATCH e
+        melden("„" + BASENAME(pfad) + "“ lässt sich gerade nicht lesen")
+        RETURN
+    END TRY
+    f.datei = pfad
+    f.name = "Stand außerhalb"
+    f.wann = jetzt$()
+    f.anzahl = woerter(f.text)
+    fassungVergleichen(f)
+END SUB
+
+FUNCTION sicherungBefehl(tag AS STRING) AS BOOLEAN
+    SELECT CASE tag
+        CASE "si_menue"
+            rechtsSetzen("sicherungen", GTK_GET_CHECKED(pSicherungen))
+        CASE "si_zu"
+            rechtsSetzen("sicherungen", FALSE)
+        CASE "si_jetzt"
+            DIM vorher AS INTEGER = LEN(sicherungenVon(siPlatz))
+            IF siSichern() THEN melden(IIF(LEN(siListe) > vorher, "Gesichert " + uhrzeit$(), "Dieser Stand ist schon gesichert"))
+        CASE "si_wahl"
+            siWaehlen(GTK_GET_SELECTED(siLeiste))
+        CASE "si_buch"
+            siBuchFragen()
+        CASE "si_ordner"
+            IF DIR_EXISTS(siPlatz.ordner) THEN OPENDOC(siPlatz.ordner)
+        CASE "konflikt_vergleich"
+            andereVergleichen()
+        CASE "konflikt_meine"
+            meinenBehalten()
+        CASE "konflikt_andere"
+            andereLaden()
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    RETURN TRUE
+END FUNCTION

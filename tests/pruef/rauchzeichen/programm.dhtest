@@ -1237,6 +1237,148 @@ Feld zu: [] FALSE
 Projekt zu: 0 FALSE
 Ende.
 
+=== sicherungen: ein entwurf, ein text, ein buch; aenderungen von aussen
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei daten/einstellungen.ini
+[fenster]
+breite=1180
+hoehe=780
+[ansicht]
+navigator=ja
+rechts=
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+RAUCHZEICHEN_BLICK_MS=100
+--- argumente
+--probe-sicherungen
+--- erwartet
+Leer: TRUE Unbenannt | Noch keine Sicherung. Sie entstehen von selbst, sobald hier etwas steht. | Buch FALSE FALSE
+  > Auf dem Blatt
+Jetzt: Gesichert hh:mm
+Noch einmal: Dieser Stand ist schon gesichert
+Entwurf: TRUE Unbenannt | Gesichert wird von selbst: beim Öffnen, beim Schreiben alle zehn Minuten und am Schluss. | Buch FALSE FALSE
+  > Auf dem Blatt
+  - 3 Wörter [Rauk fliegt weit.]
+  - 2 Wörter [Rauk fliegt.]
+Mitte: TRUE FALSE | 1 Stelle · 1 Wort neu | TRUE FALSE | TRUE TRUE
+    Rauk fliegt[+! weit].
+Alles: Zurückgeholt: Heute, h:mm – der Text davor liegt in den Sicherungen
+Blatt: Rauk fliegt.
+Danach: TRUE Unbenannt | Gesichert wird von selbst: beim Öffnen, beim Schreiben alle zehn Minuten und am Schluss. | Buch FALSE FALSE
+  > Auf dem Blatt
+  - 4 Wörter [Rauk fliegt weit weg.]
+  - 3 Wörter [Rauk fliegt weit.]
+  - 2 Wörter [Rauk fliegt.]
+Entwurf: TRUE [Rauk fliegt.]
+TRUE
+Neu geladen: FALSE | Brief.md | Außerhalb geändert und neu geladen – der Stand davor liegt in den Sicherungen
+    Blatt [Rauk fliegt./Von draussen.]
+    Datei [Rauk fliegt./Von draussen.]
+Dabei gesichert: TRUE Brief.md | Gesichert wird von selbst: beim Öffnen, beim Schreiben alle zehn Minuten und am Schluss. | Buch FALSE FALSE
+  > Auf dem Blatt
+  - 2 Wörter [Rauk fliegt.]
+Rueckgaengig: FALSE | Brief.md | Automatisch gesichert hh:mm
+    Blatt [Rauk fliegt.]
+    Datei [Rauk fliegt.]
+Streit: TRUE | • Brief.md | Nicht gespeichert: die Datei ist außerhalb geändert
+    Blatt [Mein Satz.]
+    Datei [Sein Satz.]
+    „Brief.md“ wurde außerhalb von Rauchzeichen geändert, und auf dem Blatt steht etwas anderes.
+    Beenden FALSE, Speichern FALSE
+Vergleich: TRUE FALSE | 1 Stelle · 1 Wort neu, 1 weg | TRUE FALSE | TRUE TRUE
+    [-!Sein][+!Mein] Satz.
+Meiner: FALSE | Brief.md | Gespeichert – der andere Stand liegt in den Sicherungen
+    Blatt [Mein Satz.]
+    Datei [Mein Satz.]
+    Vergleich FALSE, gesichert [Sein Satz.] [Rauk fliegt.]
+Streit: TRUE | • Brief.md | Nicht gespeichert: die Datei ist außerhalb geändert
+    Blatt [Mein zweiter.]
+    Datei [Sein zweiter.]
+Seiner: FALSE | Brief.md | Außerhalb geändert und neu geladen – der Stand davor liegt in den Sicherungen
+    Blatt [Sein zweiter.]
+    Datei [Sein zweiter.]
+    gesichert [Mein zweiter.]
+Streit: TRUE | • Brief.md | Nicht gespeichert: die Datei ist außerhalb geändert
+    Blatt [Mein dritter.]
+    Datei [Sein dritter.]
+Erledigt: FALSE | Brief.md | Automatisch gesichert hh:mm
+    Blatt [Mein dritter.]
+    Datei [Mein dritter.]
+Geloescht: FALSE | Brief.md | Automatisch gesichert hh:mm
+    Blatt [Die Datei war weg.]
+    Datei [Die Datei war weg.]
+TRUE
+szenen/Rauk geht.md
+Buch, umbenannt: TRUE Im Nebel | Gesichert wird von selbst: beim Öffnen, beim Schreiben alle zehn Minuten und am Schluss. | Buch TRUE FALSE
+  > Auf dem Blatt
+  - 3 Wörter [Rauk geht laut.]
+  - 3 Wörter [Rauk geht leise.]
+  - 2 Wörter [Rauk geht./]
+TRUE FALSE TRUE
+Neue Szene: TRUE Neue Szene | Gesichert wird von selbst: beim Öffnen, beim Schreiben alle zehn Minuten und am Schluss. | Buch TRUE FALSE
+  > Auf dem Blatt
+  - ohne diese Szene
+  - ohne diese Szene
+  - ohne diese Szene
+  - ohne diese Szene
+Da noch nicht: TRUE Neue Szene | Gesichert wird von selbst: beim Öffnen, beim Schreiben alle zehn Minuten und am Schluss. | Buch TRUE TRUE
+  - Auf dem Blatt
+  - ohne diese Szene
+  > ohne diese Szene
+  - ohne diese Szene
+  - ohne diese Szene
+Meldung: Diese Szene gab es da noch nicht
+Vergleich FALSE
+TRUE 1
+TRUE Damals 2 TRUE
+Damals: FALSE | Rauk geht | Projekt geöffnet hh:mm
+    Blatt [Rauk geht./]
+    Datei [Rauk geht./]
+Das von heute: 3
+Weg: FALSE TRUE
+TRUE 2
+Wieder da: FALSE | Rauk geht | Wiederhergestellt, Stand heute, hh:mm
+    Blatt [Rauk geht./]
+    Datei [Rauk geht./]
+Ende.
+
+=== sicherungen beim oeffnen und beim beenden, an einem ort nach wahl
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei Brief.md
+Beim Oeffnen.
+--- datei daten/einstellungen.ini
+[datei]
+sicherungen=anderswo
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+Brief.md
+--probe-sicherungen
+--- nachher
+DIM o AS STRING
+DIM n AS STRING
+DIM da AS ARRAY OF STRING
+FOR EACH o IN DIR_LIST("anderswo")
+    FOR EACH n IN DIR_LIST("anderswo/" + o, "*.zip")
+        ARRAY_PUSH(da, LEFT$(o, 6) + " [" + ZIP_READ$("anderswo/" + o + "/" + BASENAME(n), "Brief.md") + "]")
+    NEXT
+NEXT
+SORT(da)                             ' beide koennen in derselben Sekunde entstehen
+FOR EACH n IN da
+    PRINT n
+NEXT
+PRINT DIR_EXISTS("daten/sicherungen")
+--- erwartet
+Brief  [Beim Oeffnen.]
+Brief  [Beim Schluss.]
+FALSE
+
 === rechtschreibung beim schreiben, rechtsklick, eigene woerter
 IMPORT "rz.dh"
 --- datei rz.dh

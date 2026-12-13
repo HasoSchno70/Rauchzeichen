@@ -1,0 +1,148 @@
+' Rauchzeichen -- die Probe fuer die Sicherungen (--probe-sicherungen): ein
+' Entwurf, ein Text und ein Buch; was von selbst entsteht, vergleichen,
+' zurueckholen, das ganze Buch von damals; und Aenderungen von aussen. Mit einer
+' Datei aufgerufen nur: oeffnen, schreiben, beenden. Ohne Dialoge, mit Protokoll.
+
+SUB siLesen(was AS STRING)
+    PRINT was; ": "; GTK_GET_PROPERTY_BOOL(siFeld, "visible"); " "; GTK_GET_TEXT$(siTitel); " | "; GTK_GET_TEXT$(siStand); " | Buch "; GTK_GET_PROPERTY_BOOL(siBuchHuelle, "visible"); " "; GTK_GET_PROPERTY_BOOL(siBuch, "sensitive")
+    DIM i AS INTEGER
+    PRINT IIF(GTK_GET_SELECTED(siLeiste) = 0, "  > ", "  - "); "Auf dem Blatt"
+    FOR i = 0 TO LEN(siListe) - 1
+        PRINT IIF(GTK_GET_SELECTED(siLeiste) = i + 1, "  > ", "  - "); siDazu$(i);
+        IF siTexte[i] <> NIL THEN PRINT " ["; REPLACE$(siTexte[i].text, LF, "/"); "]";
+        PRINT
+    NEXT
+END SUB
+
+SUB siZeile(zeile AS INTEGER)
+    GTK_SET_SELECTED(siLeiste, zeile)
+    beiSignal("si_wahl", "row-activated")
+END SUB
+
+' Blatt, Datei, Leiste
+SUB siStreit(was AS STRING)
+    PRINT was; ": "; GTK_GET_PROPERTY_BOOL(konfliktHuelle, "reveal-child"); " | "; GTK_GET_TEXT$(fenster); " | "; REGEX_REPLACE(GTK_GET_TEXT$(statusLinks), "\d\d:\d\d", "hh:mm")
+    PRINT "    Blatt ["; REPLACE$(GTK_GET_TEXT$(blatt), LF, "/"); "]"
+    PRINT "    Datei ["; IIF(FILE_EXISTS(pfad), REPLACE$(READALL(pfad), LF, "/"), "fehlt"); "]"
+END SUB
+
+SUB probeSicherSchritt()
+    schritt = schritt + 1
+    IF schritt = 1 AND pfad <> "" THEN
+        GTK_SET_TEXT(blatt, "Beim Schluss.")
+        beiSignal("beenden", "activate")
+        RETURN
+    END IF
+    SELECT CASE schritt
+        CASE 1
+            GTK_SET_CHECKED(pSicherungen, TRUE)
+            beiSignal("si_menue", "toggled")
+            siLesen("Leer")
+            GTK_SET_TEXT(blatt, "Rauk fliegt.")
+            beiSignal("si_jetzt", "clicked")
+            fsMeldung("Jetzt")
+            beiSignal("si_jetzt", "clicked")
+            fsMeldung("Noch einmal")
+            GTK_SET_TEXT(blatt, "Rauk fliegt weit.")
+            siAlleMs = 100
+        CASE 2
+            ' ein Entwurf ohne Datei, von selbst gesichert
+            siAlleMs = 600000
+            siLesen("Entwurf")
+            siZeile(2)
+            fsMitte("Mitte")
+            GTK_SET_TEXT(blatt, "Rauk fliegt weit weg.")
+            beiSignal("fs_alles", "clicked")
+            fsMeldung("Alles")
+            probeText("Blatt")
+            siLesen("Danach")
+        CASE 3
+            PRINT "Entwurf: "; pfad = ""; " ["; READALL(entwurfDatei); "]"
+            ' eine Datei, und jemand anders schreibt hinein
+            PRINT speichernNach(datenOrdner + "/Brief.md", FALSE)
+            WRITEALL(pfad, !"Rauk fliegt.\nVon draussen.")
+        CASE 4
+            siStreit("Neu geladen")
+            siLesen("Dabei gesichert")
+            beiSignal("rueckgaengig", "activate")
+        CASE 5
+            siStreit("Rueckgaengig")
+            ' beide aendern etwas
+            GTK_SET_TEXT(blatt, "Mein Satz.")
+            WRITEALL(pfad, "Sein Satz.")
+        CASE 6
+            siStreit("Streit")
+            PRINT "    "; GTK_GET_TEXT$(konfliktText)
+            PRINT "    Beenden "; beendenErlaubt(); ", Speichern "; speichern()
+            beiSignal("konflikt_vergleich", "clicked")
+            fsMitte("Vergleich")
+            beiSignal("konflikt_meine", "clicked")
+            siStreit("Meiner")
+            PRINT "    Vergleich "; ueberAn; ", gesichert ["; siTexte[0].text; "] ["; siTexte[1].text; "]"
+            GTK_SET_TEXT(blatt, "Mein zweiter.")
+            WRITEALL(pfad, "Sein zweiter.")
+        CASE 7
+            siStreit("Streit")
+            beiSignal("konflikt_andere", "clicked")
+            siStreit("Seiner")
+            PRINT "    gesichert ["; siTexte[0].text; "]"
+            GTK_SET_TEXT(blatt, "Mein dritter.")
+            WRITEALL(pfad, "Sein dritter.")
+        CASE 8
+            siStreit("Streit")
+            WRITEALL(pfad, "Mein dritter.")  ' jetzt steht dort dasselbe
+        CASE 9
+            siStreit("Erledigt")
+            FILE_DELETE(pfad)
+            GTK_SET_TEXT(blatt, "Die Datei war weg.")
+        CASE 10
+            siStreit("Geloescht")
+            ' ein Buch
+            GTK_SET_TEXT(blatt, !"# Tal\n## Nebel\nRauk geht.\n\n* * *\n\nAnna sieht Rauk.\n")
+            PRINT projektNeu(datenOrdner + "/Buch", TRUE)
+            PRINT offenEintrag.datei
+            GTK_SET_TEXT(blatt, "Rauk geht leise.")
+            beiSignal("si_jetzt", "clicked")
+            SLEEP(1100)                  ' Uhrzeiten zaehlen in Sekunden
+            titelFeldAuf(offenEintrag)
+            GTK_SET_TEXT(titelFeld, "Im Nebel")
+            titelUebernehmen()
+            GTK_SET_TEXT(blatt, "Rauk geht laut.")
+            beiSignal("si_jetzt", "clicked")
+        CASE 11
+            siLesen("Buch, umbenannt")
+            ' Gliederung von aussen: der andere Stand bleibt erhalten
+            WRITEALL(projektDatei$(buch), READALL(projektDatei$(buch)) + "; Fremder Eintrag" + LF)
+            PRINT projektSichern(); " "; INSTR(READALL(projektDatei$(buch)), "Fremder") > 0; " "; INSTR(ZIP_READ$(siListe[0].datei, PROJEKT_DATEI), "Fremder") > 0
+            ' eine neue Szene gab es damals noch nicht
+            beiSignal("szene_neu", "clicked")
+        CASE 12
+            siLesen("Neue Szene")
+            siZeile(2)
+            siLesen("Da noch nicht")
+            fsMeldung("Meldung")
+            PRINT "Vergleich "; ueberAn
+            ' vor dem Ersetzen im ganzen Projekt
+            DIM vorher AS INTEGER = LEN(siListe)
+            GTK_SET_TEXT(blatt, "Kurz vor dem Ersetzen.")
+            PRINT psUmschreiben([]); " "; LEN(siListe) - vorher
+            ' das ganze Buch, wie es ganz am Anfang war
+            WRITEALL(buch.ordner + "/titelbild.png", "Bild")
+            PRINT siBuchNach(siListe[LEN(siListe) - 1], datenOrdner + "/Damals"); " "; BASENAME(buch.ordner); " "; szenenAnzahl(buch); " "; FILE_EXISTS(buch.ordner + "/titelbild.png")
+            siStreit("Damals")
+            PRINT "Das von heute: "; LEN(DIR_LIST(datenOrdner + "/Buch/szenen"))
+        CASE 13
+            ' der Ordner ist weg; auf der Startseite kaeme die Frage
+            DIM datei AS STRING = projektDatei$(buch)
+            projektSchliessen()
+            pfad = ""
+            textSetzen("")
+            DIR_DELETE(PATH_DIR(datei), TRUE)
+            PRINT "Weg: "; FILE_EXISTS(datei); " "; siLetzteVon(datenOrdner + "/nie.md") = NIL
+            PRINT siWiederherstellen(siLetzteVon(datei), datei); " "; szenenAnzahl(buch)
+            siStreit("Wieder da")
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(ruheMs + 2 * TAKT_MS, "probe")
+END SUB

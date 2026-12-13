@@ -82,7 +82,10 @@ END SUB
 
 ' Nach jeder Aenderung am Text: ist dieser Stand schon festgehalten?
 SUB fassungStand()
-    IF NOT projektOffen THEN RETURN
+    IF NOT projektOffen THEN
+        vergleichZeigen()                ' eine Sicherung gibt es auch ohne Projekt
+        RETURN
+    END IF
     DIM da AS BOOLEAN = fassungMit(fsListe, letzterText) >= 0
     GTK_SET_TEXT(fsFest, IIF(da, "Dieser Stand ist festgehalten", "Diesen Stand festhalten"))
     GTK_SET_PROPERTY(fsFest, "sensitive", NOT da AND letzterText <> "")
@@ -184,6 +187,7 @@ SUB fassungVergleichen(f AS Szenenfassung)
     fsStelle = 0
     uebersichtSetzen(TRUE, "fassung")
     fassungStand()
+    siZeigen()
 END SUB
 
 SUB fassungFaerben()
@@ -269,7 +273,7 @@ SUB blattUmschreiben(von AS INTEGER, bis AS INTEGER, durch AS STRING)
     geholtPruefen()
     textHolen()
     rechtTippt = -1                      ' zurueckgeholt, nicht getippt
-    IF autoSichern THEN speichernNach(pfad, TRUE)
+    IF autoSichern AND pfad <> "" THEN speichernNach(pfad, TRUE)
     auszeichnen()
 END SUB
 
@@ -299,15 +303,18 @@ SUB fassungHolen()
     DIM f AS Szenenfassung = fsOffen
     IF f.text = letzterText THEN RETURN
     ' was jetzt dasteht, darf dabei nicht verloren gehen
-    DIM neu AS BOOLEAN = letzterText <> "" AND fassungMit(fsListe, letzterText) < 0
+    DIM neu AS BOOLEAN = projektOffen AND letzterText <> ""
+    IF neu THEN neu = fassungMit(fsListe, letzterText) < 0
     IF neu THEN
         IF NOT fassungAblegen(VOR_DEM_HOLEN) THEN RETURN
+    ELSEIF NOT projektOffen THEN
+        IF NOT siSichern() THEN RETURN
     END IF
     uebersichtSetzen(FALSE)
     blattUmschreiben(0, LEN(letzterText), f.text)
     GTK_TEXT_SET_CURSOR(blatt, 0)
     fassungenZeigen()
-    melden("Zurückgeholt: " + fassungTitel$(f, heute$()) + IIF(neu, " – der Text davor ist festgehalten", ""))
+    melden("Zurückgeholt: " + fassungTitel$(f, heute$()) + IIF(neu, " – der Text davor ist festgehalten", IIF(projektOffen, "", " – der Text davor liegt in den Sicherungen")))
 END SUB
 
 FUNCTION fassungBefehl(tag AS STRING) AS BOOLEAN

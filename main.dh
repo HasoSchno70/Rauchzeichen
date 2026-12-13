@@ -13,6 +13,7 @@
 '   dhrt run main.dh -- --probe-pinnwand    dasselbe fuer die Pinnwand
 '   dhrt run main.dh -- --probe-zeitstrahl  dasselbe fuer Handlungsstraenge und Zeitstrahl
 '   dhrt run main.dh -- --probe-fassungen   dasselbe fuer die Fassungen einer Szene
+'   dhrt run main.dh -- --probe-sicherungen dasselbe fuer Sicherungen und Aenderungen von aussen
 '   dhrt run main.dh -- --probe-start       dasselbe fuer die Startseite
 '   dhrt run main.dh -- --probe-recht     dasselbe fuer die Rechtschreibung
 '   dhrt run main.dh -- --probe-korrektur dasselbe fuer die Korrektur und das Berichtigen beim Tippen
@@ -42,10 +43,13 @@
 ' Stufe 15: Korrektur -- Regeln fuer das, was kein Woerterbuch sieht, die Liste
 ' ueber das ganze Buch, Berichtigen beim Tippen.
 ' Stufe 16: Grammatik -- das Modul grammar, LanguageTool als Zusatz zum Einschalten.
+' Stufe 17: Sicherungen, die von selbst entstehen; Aenderungen von aussen.
 '
 ' RAUCHZEICHEN_DATEN    anderer Ordner fuer Einstellungen und Entwurf (Pruefungen)
 ' RAUCHZEICHEN_HINTEN   1 = das Fenster nimmt dem, der gerade tippt, nicht die Tastatur (wie die Proben)
 ' RAUCHZEICHEN_RUHE_MS  so lange nach dem letzten Tippen wird gesichert (Vorgabe 2000)
+' RAUCHZEICHEN_SICHERN_MS  so oft entsteht beim Schreiben eine Sicherung (Vorgabe 600000)
+' RAUCHZEICHEN_BLICK_MS so oft ein Blick, ob die Datei sich ausserhalb geaendert hat (Vorgabe 2000)
 
 IMPORT "gtk"
 IMPORT "regex"
@@ -72,6 +76,7 @@ IMPORT "kern/regeln.dh"
 IMPORT "kern/grammatik.dh"
 IMPORT "kern/languagetool.dh"
 IMPORT "kern/rechtschreibung.dh"
+IMPORT "kern/sicherung.dh"
 IMPORT "kern/korrektur.dh"
 IMPORT "kern/buch.dh"
 IMPORT "kern/zip.dh"
@@ -89,6 +94,7 @@ CONST FILTER_TEXT = "Text und Markdown|*.md;*.txt;*.markdown;*.text"
 CONST TAKT_MS = 250
 CONST AUSZEICHNEN_MS = 120      ' so lange nach dem Tippen wird neu ausgezeichnet
 CONST MARKE_MS = 60
+DIM FELDER_OHNE_PROJEKT AS ARRAY OF STRING = ["stil", "ausgabe", "korrektur", "sicherungen"]
 
 ' --- Aufruf ------------------------------------------------------------
 DIM probe AS BOOLEAN = FALSE
@@ -103,6 +109,7 @@ DIM probePinn AS BOOLEAN = FALSE
 DIM probeBereiche AS BOOLEAN = FALSE
 DIM probeStrang AS BOOLEAN = FALSE
 DIM probeFassung AS BOOLEAN = FALSE
+DIM probeSicher AS BOOLEAN = FALSE
 DIM probeRecht AS BOOLEAN = FALSE
 DIM probeGram AS BOOLEAN = FALSE
 DIM probeKorr AS BOOLEAN = FALSE
@@ -145,6 +152,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-fassungen" THEN
         probe = TRUE
         probeFassung = TRUE
+    ELSEIF ARG$(ai) = "--probe-sicherungen" THEN
+        probe = TRUE
+        probeSicher = TRUE
     ELSEIF ARG$(ai) = "--probe-bereiche" THEN
         probe = TRUE
         probeBereiche = TRUE
@@ -191,8 +201,8 @@ DIM umbruch AS BOOLEAN = einstJa("ansicht.umbruch", TRUE)
 DIM spalte AS BOOLEAN = einstJa("ansicht.spalte", TRUE)
 DIM navigator AS BOOLEAN = einstJa("ansicht.navigator", TRUE)
 DIM autoSichern AS BOOLEAN = einstJa("datei.automatisch", TRUE)
-DIM rechts AS STRING = einstText$("ansicht.rechts", "szene")   ' was rechts steht: "", "karten", "szene", "fassungen", "recherche", "korrektur", "stil", "ausgabe" oder "suche"
-IF rechts = "ausgabe" OR rechts = "suche" OR rechts = "korrektur" THEN rechts = ""     ' das geht erst auf Zuruf auf
+DIM rechts AS STRING = einstText$("ansicht.rechts", "szene")   ' was rechts steht: "", "karten", "szene", "fassungen", "recherche", "korrektur", "stil", "sicherungen", "ausgabe" oder "suche"
+IF ARRAY_INDEXOF(["ausgabe", "suche", "korrektur", "sicherungen"], rechts) >= 0 THEN rechts = ""     ' das geht erst auf Zuruf auf
 DIM fokus AS BOOLEAN = FALSE
 DIM suchOffen AS BOOLEAN = FALSE
 
@@ -266,6 +276,24 @@ DIM fsKennung AS STRING = ""        ' was in der Mitte steht
 DIM fsListenKennung AS STRING = ""  ' und was rechts in der Liste
 DIM fsGeholt AS ARRAY OF ARRAY OF STRING ' [davor, danach] je Zurueckholen auf diesem Blatt
 DIM fsNennt AS BOOLEAN = FALSE      ' das Feld zum Benennen ist offen
+
+' --- Zustand der Sicherungen (ansicht/sicherung.dh) ------------------------------
+DIM siPlatz AS Sicherungsplatz      ' wohin, was offen ist, gesichert wird
+DIM siAlleMs AS INTEGER = INT(VAL(ENV_GET$("RAUCHZEICHEN_SICHERN_MS", "600000")))
+DIM siZeit AS INTEGER = MILLIS()    ' wann zuletzt
+DIM siFehler AS STRING = ""         ' warum es zuletzt nicht ging
+DIM siKennung AS STRING = ""        ' was die Liste gerade zeigt
+DIM siListe AS ARRAY OF Sicherung
+DIM siTexte AS ARRAY OF Szenenfassung ' der offene Text je Sicherung, NIL = darin nicht
+DIM siOhne AS STRING = ""           ' gewaehlt, obwohl es den Text darin nicht gibt
+' --- und der Datei auf der Platte
+DIM plattenText AS STRING = ""      ' was das Programm zuletzt in ihr sah
+DIM plattenDa AS BOOLEAN = FALSE    ' FALSE = da gab es sie noch nicht
+DIM plattenWann AS STRING = ""      ' ihre Zeit und Groesse
+DIM plattenZeit AS INTEGER = 0
+DIM siBlickMs AS INTEGER = INT(VAL(ENV_GET$("RAUCHZEICHEN_BLICK_MS", "2000")))
+DIM gliederungPlatte AS STRING = "" ' und in projekt.rauch
+DIM konflikt AS BOOLEAN = FALSE     ' beide geaendert: erst entscheiden, dann schreiben
 
 ' --- Zustand der Recherche (ansicht/recherche.dh) -------------------------------
 DIM recherchen AS ARRAY OF Recherche
@@ -561,6 +589,7 @@ SUB ansichtAnwenden()
     ausgabeZeigen()
     zielZeigen()
     GTK_SET_PROPERTY(zielHuelle, "visible", NOT fokus AND NOT startAn)
+    siAnsicht()
     tagsFaerben(blatt)
     fassungFaerben()
     karteFaerben()
@@ -574,11 +603,12 @@ SUB ansichtAnwenden()
 END SUB
 
 ' Rechts ist Platz fuer eines: die Karten, die Szene, ihre Fassungen, die
-' Recherche, die Korrektur, der Stil, das Ausgeben oder die Suche im Projekt.
-' Nur Korrektur, Stil und Ausgeben gibt es auch ohne Projekt.
+' Recherche, die Korrektur, der Stil, die Sicherungen, das Ausgeben oder die
+' Suche im Projekt.
+' Nur Korrektur, Stil, Sicherungen und Ausgeben gibt es auch ohne Projekt.
 SUB rechtsSetzen(was AS STRING, an AS BOOLEAN)
     IF an = (rechts = was) THEN RETURN
-    IF was <> "stil" AND was <> "ausgabe" AND was <> "korrektur" AND NOT projektOffen THEN RETURN
+    IF ARRAY_INDEXOF(FELDER_OHNE_PROJEKT, was) < 0 AND NOT projektOffen THEN RETURN
     karteSichern()
     infoSichern()
     rechercheSichern()
@@ -630,6 +660,7 @@ SUB textHolen()
 END SUB
 
 SUB textSetzen(t AS STRING)
+    IF vergleichAn() THEN uebersichtSetzen(FALSE)     ' er galt dem vorigen
     GTK_SET_TEXT(blatt, t)           ' leert auch den Verlauf fuer Rueckgaengig
     letzterText = GTK_GET_TEXT$(blatt)
     tippStand = letzterText
@@ -643,6 +674,7 @@ SUB textSetzen(t AS STRING)
     titelAktualisieren()
     GTK_TEXT_SET_CURSOR(blatt, 0)
     auszeichnen()
+    siZeigen()
 END SUB
 
 ' Markdown ausgezeichnet zeigen, die Gliederung nachfuehren
@@ -930,8 +962,15 @@ SUB entwurfSichern()
     END IF
 END SUB
 
-FUNCTION speichernNach(ziel AS STRING, automatisch AS BOOLEAN) AS BOOLEAN
+' `trotzdem` = auch ueber das, was jemand anders inzwischen hineinschrieb
+FUNCTION speichernNach(ziel AS STRING, automatisch AS BOOLEAN, trotzdem AS BOOLEAN = FALSE) AS BOOLEAN
     textHolen()
+    IF ziel = pfad AND NOT trotzdem THEN
+        IF platteAnders() THEN
+            konfliktSetzen(TRUE)         ' unten steht, was jetzt geht
+            RETURN FALSE
+        END IF
+    END IF
     TRY
         sicherSchreiben(ziel, letzterText)
     CATCH e
@@ -940,6 +979,7 @@ FUNCTION speichernNach(ziel AS STRING, automatisch AS BOOLEAN) AS BOOLEAN
     END TRY
     IF pfad = "" THEN entwurfWeg()
     pfad = ziel
+    plattenMerken(letzterText, TRUE)
     einstSetzen("datei.zuletzt", zuletzt$())
     IF NOT automatisch THEN letztesFesthalten()
     geaendert = FALSE
@@ -984,14 +1024,17 @@ FUNCTION ladenAus(p AS STRING) AS BOOLEAN
         GTK_MESSAGE$(fenster, "„" + BASENAME(p) + "“ ließ sich nicht öffnen:" + CHR$(10) + e, "error")
         RETURN FALSE
     END TRY
+    siSichern()                          ' was bisher offen war
     projektSchliessen()
     pfad = p
+    plattenMerken(inhalt, TRUE)
     einstSetzen("datei.zuletzt", pfad)
     startSetzen(FALSE)
     textSetzen(inhalt)
     markeHolen()
     letztesFesthalten()
     melden("Geöffnet " + uhrzeit$())
+    siSichern()
     RETURN TRUE
 END FUNCTION
 
@@ -1043,6 +1086,7 @@ SUB beenden()
     karteSichern()
     rechercheSichern()
     infoSichern()
+    siSichern()
     einstSetzen("ansicht.thema", thema)
     einstSetzen("ansicht.schrift", schrift)
     einstSetzen("ansicht.groesse", STR$(groesse))
@@ -1052,7 +1096,7 @@ SUB beenden()
     einstSetzenJa("ansicht.nachzeit", strangNachZeit)
     ausgabeSichern()
     ausgabeMerken()
-    einstSetzen("ansicht.rechts", IIF(rechts = "ausgabe" OR rechts = "suche" OR rechts = "korrektur", "", rechts))
+    einstSetzen("ansicht.rechts", IIF(ARRAY_INDEXOF(["ausgabe", "suche", "korrektur", "sicherungen"], rechts) >= 0, "", rechts))
     einstSetzen("ansicht.stil", JOIN$(stilWahl, " "))
     einstSetzenJa("recht.an", rechtAn)
     einstSetzen("recht.woerterbuch", rechtWahl)
@@ -1122,7 +1166,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
         absatzSetzen(MID$(tag, 7))
         RETURN FALSE
     END IF
-    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR gramBefehl(tag) OR kkBefehl(tag) OR ausgabeBefehl(tag) OR psBefehl(tag) THEN RETURN FALSE
+    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR sicherungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR gramBefehl(tag) OR kkBefehl(tag) OR ausgabeBefehl(tag) OR psBefehl(tag) THEN RETURN FALSE
     SELECT CASE tag
         CASE "takt"
             IF textNeu THEN textHolen()
@@ -1131,6 +1175,8 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
             IF infoGetippt AND MILLIS() - infoZeit >= ruheMs THEN infoSichern()
             IF rechercheGetippt AND MILLIS() - rechercheZeit >= ruheMs THEN rechercheSichern()
             IF ausGetippt AND MILLIS() - ausZeit >= ruheMs THEN ausgabeSichern()
+            plattenBlick()
+            IF MILLIS() - siZeit >= siAlleMs THEN siSichern()
             ausgabeSumme()
             rechercheBreiteAnpassen()
             spalteAnpassen()
@@ -1172,9 +1218,11 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
             getipptSeitMarke = FALSE
         CASE "neu"
             IF dokumentVerlassen() THEN
+                siSichern()
                 projektSchliessen()
                 startSetzen(FALSE)
                 pfad = ""
+                plattenMerken("", FALSE)
                 textSetzen("")
                 melden("Neues Blatt")
             END IF
@@ -1313,6 +1361,8 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
                 probeUeberSchritt()
             ELSEIF probeStrang THEN
                 probeStrangSchritt()
+            ELSEIF probeSicher THEN
+                probeSicherSchritt()
             ELSEIF probeFassung THEN
                 probeFassungSchritt()
             ELSEIF probePinn THEN
@@ -1338,6 +1388,7 @@ IMPORT "ansicht/projekt.dh"
 IMPORT "ansicht/karten.dh"
 IMPORT "ansicht/szene.dh"
 IMPORT "ansicht/fassungen.dh"
+IMPORT "ansicht/sicherung.dh"
 IMPORT "ansicht/recherche.dh"
 IMPORT "ansicht/stilpruefung.dh"
 IMPORT "ansicht/rechtschreibung.dh"
@@ -1358,7 +1409,7 @@ END IF
 ' GTK_SHOW zeigt alles auf einmal -- diese draengten dabei ein schmales Fenster
 ' auseinander und die Gliederung auf null
 DIM ruhend AS GTKWIDGET
-FOR EACH ruhend IN [startFeld, kartenFeld, szenenFeld, rechercheFeld, rechercheBild, szenenRechercheHuelle, stilFeld, kkFeld, kkKarte, kkRest, ausgabeFeld, ausMassZeile, psSuchteil, ueberFeld, pinnFeld, strangFeld, strangWahl, ueberFilter, fsFeld, fsRoll, fsBand]
+FOR EACH ruhend IN [startFeld, kartenFeld, szenenFeld, rechercheFeld, rechercheBild, szenenRechercheHuelle, siFeld, siBuchHuelle, konfliktHuelle, stilFeld, kkFeld, kkKarte, kkRest, ausgabeFeld, ausMassZeile, psSuchteil, ueberFeld, pinnFeld, strangFeld, strangWahl, ueberFilter, fsFeld, fsRoll, fsBand]
     GTK_SHOW(ruhend)
     GTK_SET_PROPERTY(ruhend, "visible", FALSE)
     GTK_SET_PROPERTY(ruhend, "no-show-all", TRUE)
@@ -1392,6 +1443,7 @@ ELSE
     textSetzen("")
     melden("Bereit")
 END IF
+siSichern()
 GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
 ' ueber dem, was geladen ist -- wer eine Datei mitbringt, will zu ihr
 IF startDatei = "" AND startBeiStart AND (NOT probe OR probeStart) THEN startSetzen(TRUE)
@@ -1406,6 +1458,7 @@ IMPORT "probe_uebersicht.dh"
 IMPORT "probe_pinnwand.dh"
 IMPORT "probe_zeitstrahl.dh"
 IMPORT "probe_fassungen.dh"
+IMPORT "probe_sicherungen.dh"
 IMPORT "probe_bereiche.dh"
 IMPORT "probe_recht.dh"
 IMPORT "probe_korrektur.dh"

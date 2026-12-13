@@ -1,0 +1,150 @@
+' Sicherungen, die von selbst entstehen: anlegen, ausduennen, umbenannte Szenen,
+' zurueckholen. Was das Programm daraus macht, prueft programm.dhtest.
+
+=== ein buch: nur was sich geaendert hat, das blatt vor der platte
+IMPORT "rz.dh"
+DIM p AS Projekt = projektAnlegen("Nebel", "Nebel")
+DIM s AS Sicherungsplatz = sicherungsplatz("weg", "Nebel\projekt.rauch", TRUE)
+sicherSchreiben("Nebel/szenen/Szene 1.md", !"Eins.\r\n")
+PRINT sicherungAnlegen(s, "szenen/Szene 1.md", !"Eins.\r\n", "2026-12-13 09:00:00")
+PRINT sicherungAnlegen(s, "szenen/Szene 1.md", !"Eins.\r\n", "2026-12-13 09:10:00")
+PRINT sicherungAnlegen(s, "szenen/Szene 1.md", "Auf dem Blatt.", "2026-12-13 09:20:00")
+PRINT sicherungAnlegen(s, "", "Auf dem Blatt.", "2026-12-13 09:20:00")
+DIR_CREATE("Nebel/karten")
+sicherSchreiben("Nebel/karten/Rauk.md", "Drache")
+sicherSchreiben("Nebel/woerterbuch.txt", "Rauk")
+PRINT sicherungAnlegen(s, "", "", "2026-12-13 09:30:00")
+zeigen("Buch", s)
+' ein neuer Start liest nach, was in der letzten steht
+DIM t AS Sicherungsplatz = sicherungsplatz("weg", "Nebel/projekt.rauch", TRUE)
+PRINT t.ordner = s.ordner; " "; sicherungAnlegen(t, "", "", "2026-12-13 10:00:00")
+PRINT TRIM$(READALL(s.ordner + "/woher.txt")); " "; LEN(DIR_LIST(s.ordner))
+--- datei rz.dh
+IMPORT "{sammlung}/_sicherung.dh"
+--- erwartet
+TRUE
+FALSE
+TRUE
+TRUE
+TRUE
+Buch: Nebel #
+  2026-12-13 09:30:00 | 2026-12-13 09.30.00.zip | woerterbuch.txt=Rauk szenen/Szene 1.md=Eins.~/ karten/Rauk.md=Drache
+  2026-12-13 09:20:00 | 2026-12-13 09.20.00 2.zip | szenen/Szene 1.md=Eins.~/
+  2026-12-13 09:20:00 | 2026-12-13 09.20.00.zip | szenen/Szene 1.md=Auf dem Blatt.
+  2026-12-13 09:00:00 | 2026-12-13 09.00.00.zip | szenen/Szene 1.md=Eins.~/
+TRUE FALSE
+Nebel/projekt.rauch 5
+
+=== ein text und der entwurf, der noch keine datei hat
+IMPORT "rz.dh"
+DIR_CREATE("a")
+DIR_CREATE("b")
+sicherSchreiben("a/Brief.md", "Lieber Rauk")
+DIM a AS Sicherungsplatz = sicherungsplatz("weg", "a/Brief.md", FALSE)
+DIM b AS Sicherungsplatz = sicherungsplatz("weg", "b/Brief.md", FALSE)
+PRINT a.ordner = b.ordner
+PRINT sicherungAnlegen(a, "Brief.md", "Lieber Rauk", "2026-12-13 09:00:00")
+PRINT sicherungAnlegen(b, "Brief.md", "Noch keine Datei", "2026-12-13 09:00:00")
+' alles geloescht: der Stand davor bleibt der letzte
+PRINT sicherungAnlegen(b, "Brief.md", "", "2026-12-13 09:10:00")
+PRINT sicherungAnlegen(b, "", "", "2026-12-13 09:10:00")
+zeigen("a", a)
+zeigen("b", b)
+--- datei rz.dh
+IMPORT "{sammlung}/_sicherung.dh"
+--- erwartet
+FALSE
+TRUE
+TRUE
+FALSE
+FALSE
+a: Brief #
+  2026-12-13 09:00:00 | 2026-12-13 09.00.00.zip | Brief.md=Lieber Rauk
+b: Brief #
+  2026-12-13 09:00:00 | 2026-12-13 09.00.00.zip | Brief.md=Noch keine Datei
+
+=== was bleibt: alles, je tag einer, je monat einer
+IMPORT "rz.dh"
+DIM liste AS ARRAY OF Sicherung
+DIM w AS STRING
+FOR EACH w IN ["2026-12-13 18:00", "2026-12-13 09:00", "2026-12-12 20:00", "2026-12-12 08:00", "2026-12-11 22:00", "2026-12-11 07:00", "2026-11-13 12:00", "2026-11-13 11:00", "2026-11-12 12:00", "2026-11-03 12:00", "2026-10-31 12:00", "2026-10-30 12:00", "2025-10-30 12:00"]
+    DIM z AS Sicherung = NEW Sicherung()
+    z.wann = w
+    ARRAY_PUSH(liste, z)
+NEXT
+PRINT JOIN$([z.wann FOR z IN sicherungenZuviel(liste, "2026-12-13")], ", ")
+' und beim Anlegen gehen sie auch wirklich
+DIM s AS Sicherungsplatz = sicherungsplatz("weg", "Brief.md", FALSE)
+DIM i AS INTEGER
+FOR i = 1 TO 3
+    sicherungAnlegen(s, "Brief.md", "Stand " + STR$(i), "2026-12-01 0" + STR$(i) + ":00:00")
+NEXT
+zeigen("am Tag selbst", s)
+sicherungAnlegen(s, "Brief.md", "Stand 4", "2026-12-03 09:00:00")
+zeigen("uebermorgen", s)
+--- datei rz.dh
+IMPORT "{sammlung}/_sicherung.dh"
+--- erwartet
+2026-12-11 07:00, 2026-11-13 11:00, 2026-11-03 12:00, 2026-10-30 12:00
+am Tag selbst: Brief #
+  2026-12-01 03:00:00 | 2026-12-01 03.00.00.zip | Brief.md=Stand 3
+  2026-12-01 02:00:00 | 2026-12-01 02.00.00.zip | Brief.md=Stand 2
+  2026-12-01 01:00:00 | 2026-12-01 01.00.00.zip | Brief.md=Stand 1
+uebermorgen: Brief #
+  2026-12-03 09:00:00 | 2026-12-03 09.00.00.zip | Brief.md=Stand 4
+  2026-12-01 03:00:00 | 2026-12-01 03.00.00.zip | Brief.md=Stand 3
+
+=== eine szene hiess frueher anders
+IMPORT "rz.dh"
+DIM s AS Sicherungsplatz = sicherungsplatz("weg", "Brief.md", FALSE)
+sicherungUmbenannt(s, "szenen/A.md", "szenen/B.md", "2026-12-01 10:00:00")
+PRINT DIR_EXISTS(s.ordner)
+sicherungAnlegen(s, "Brief.md", "x", "2026-12-01 09:00:00")
+sicherungUmbenannt(s, "szenen/A.md", "szenen/B.md", "2026-12-01 10:00:00")
+sicherungUmbenannt(s, "szenen/B.md", "szenen/C.md", "2026-12-02 10:00:00")
+sicherungUmbenannt(s, "szenen/C.md", "szenen/C.md", "2026-12-03 10:00:00")
+DIM w AS STRING
+FOR EACH w IN ["2026-12-01 09:00:00", "2026-12-01 12:00:00", "2026-12-02 12:00:00"]
+    PRINT damalsName$(s, "szenen/C.md", w); " "; damalsName$(s, "szenen/D.md", w)
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/_sicherung.dh"
+--- erwartet
+FALSE
+szenen/A.md szenen/D.md
+szenen/B.md szenen/D.md
+szenen/C.md szenen/D.md
+
+=== zurueckholen: nur was fehlt, nichts ausserhalb, kaputtes zip
+IMPORT "rz.dh"
+DIM p AS Projekt = projektAnlegen("Nebel", "Nebel")
+DIR_CREATE("Nebel/recherche/dateien")
+sicherSchreiben("Nebel/recherche/dateien/plan.txt", "Plan")
+sicherSchreiben("Nebel/titelbild.png", "Bild")
+DIM s AS Sicherungsplatz = sicherungsplatz("weg", "Nebel/projekt.rauch", TRUE)
+sicherungAnlegen(s, "szenen/Szene 1.md", !"Alt\r\nund gut", "2026-12-13 09:00:00")
+DIM z AS Sicherung = sicherungenVon(s)[0]
+DIR_CREATE("Neu/szenen")
+sicherSchreiben("Neu/projekt.rauch", "bleibt")
+PRINT sicherungAuspacken(z, "Neu"); " "; READALL("Neu/projekt.rauch"); " "; READALL("Neu/szenen/Szene 1.md") = !"Alt\r\nund gut"
+buchErgaenzen("Nebel", "Neu")
+PRINT READALL("Neu/recherche/dateien/plan.txt"); " "; READALL("Neu/titelbild.png")
+DIM f AS Szenenfassung = sicherungText(z, "szenen/Szene 1.md")
+PRINT f.anzahl; " "; f.wann; " "; sicherungText(z, "szenen/Fehlt.md") = NIL
+ZIP_WRITE("boese.zip", ["../draussen.txt", "a/../../draussen.txt", "/draussen.txt", "C:/draussen.txt", "Und dann ...md"], ["x", "x", "x", "x", "gut"])
+z.datei = "boese.zip"
+PRINT sicherungAuspacken(z, "Ort"); " "; FILE_EXISTS("draussen.txt"); " "; JOIN$(DIR_LIST("Ort"), ",")
+' eine halbe Datei: nicht zu lesen, und die naechste Sicherung entsteht trotzdem
+sicherSchreiben(s.ordner + "/2026-12-13 10.00.00.zip", "kaputt")
+PRINT sicherungText(sicherungenVon(s)[0], "szenen/Szene 1.md") = NIL
+s.kennung = ""
+PRINT sicherungAnlegen(s, "szenen/Szene 1.md", !"Alt\r\nund gut", "2026-12-13 11:00:00")
+--- datei rz.dh
+IMPORT "{sammlung}/_sicherung.dh"
+--- erwartet
+1 bleibt TRUE
+Plan Bild
+3 2026-12-13 09:00:00 TRUE
+1 FALSE Und dann ...md
+TRUE
+TRUE

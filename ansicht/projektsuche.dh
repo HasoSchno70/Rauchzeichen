@@ -258,6 +258,7 @@ END SUB
 
 ' Schreibt die Szenen um; die offene auf dem Blatt, dort ein Schritt fuer Rueckgaengig
 FUNCTION psUmschreiben(liste AS ARRAY OF Umschrift) AS BOOLEAN
+    siSichern()
     TRY
         umschreiben(buch, liste, offenEintrag)
     CATCH e

@@ -26,11 +26,45 @@ ihren Farben, ebenso der Stand jeder Szene.
 hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text.
 
-## Stand: Stufe 16 – Grammatik
+## Stand: Stufe 17 – Sicherungen
+
+![Ein Stand von gestern im Vergleich](screenshot-sicherungen.png)
+
+**Sicherungen entstehen von selbst**, zu jedem Buch, jedem Text und auch zum
+Entwurf ohne Datei: beim Öffnen, beim Schreiben alle zehn Minuten, vor dem
+Ersetzen im ganzen Projekt und beim Schließen – immer nur, wenn sich etwas
+geändert hat. Von heute und gestern bleibt jeder Stand, aus den letzten
+dreißig Tagen der letzte je Tag, davor der letzte je Monat.
+
+- **Ansehen und zurückholen** (*Menü → Sicherungen*, `Strg+Umschalt+F7`): ein
+  Klick auf einen Zeitpunkt zeigt, was seither anders ist, wie bei den
+  Fassungen; von dort kommt eine einzelne Stelle oder alles zurück.
+- **Ganzes Buch von damals …** legt das Buch, wie es da war, in einen neuen
+  Ordner und öffnet es. Das von heute bleibt unberührt.
+- **Ist der Ordner eines Buchs verschwunden**, bietet die Startseite an, es aus
+  der letzten Sicherung wiederherzustellen.
+- **Wo sie liegen:** je Buch ein Ordner mit gewöhnlichen ZIP-Dateien im
+  Datenordner, nicht beim Buch. Einen anderen Platz, zum Beispiel auf einer
+  zweiten Platte, nennt in der `einstellungen.ini` die Zeile
+  `sicherungen=E:/Sicherungen` unter `[datei]`.
+- **Was nicht darin ist:** die Fassungen, die Bilder und Dokumente der
+  Recherche, das Titelbild und der Papierkorb. Und solange sie auf derselben
+  Platte liegen, helfen sie nicht, wenn die Platte kaputtgeht.
+
+**Ändert ein anderes Programm die Datei** – OneDrive, ein anderer Editor, ein
+zweites Rauchzeichen –, überschreibt Rauchzeichen das nicht mehr still. Steht
+auf dem Blatt nichts Neues, lädt es den anderen Stand (mit `Strg+Z` zurück).
+Sonst fragt unten eine Leiste: *Vergleichen*, *Anderen laden* oder *Meinen
+behalten*; bis zur Antwort bleibt die Datei, wie sie ist. Der Stand, der
+weicht, liegt danach in den Sicherungen. Für die Gliederung eines Buchs
+(`projekt.rauch`) fragt es nicht: dort gilt die offene, die andere liegt
+ebenfalls in den Sicherungen.
+
+Aus Stufe 16 – Grammatik:
 
 ![Die Grammatik in der Korrektur](screenshot-grammatik.png)
 
-**Grammatik** prüft Rauchzeichen jetzt selbst: „Das kleinen Mädchen“, „ohne
+**Grammatik** prüft Rauchzeichen selbst: „Das kleinen Mädchen“, „ohne
 ihrem Mantel“, „Wir hat“, „Nachdem er gegessen hatte, geht er“, „weil er war
 unsicher“, „stolz über seinen Ring“, „Er ging lief nach Hause“. Auf dem Blatt
 ist es grün unterschlängelt, sobald der Satz zu Ende ist; in der Liste der
@@ -65,7 +99,7 @@ Datei `languagetool-server.jar` darin. Es startet LanguageTool auf diesem
 Rechner, spricht nur mit ihm und beendet es beim Schließen; solange es läuft,
 braucht es rund 850 MB Arbeitsspeicher.
 
-Ebenfalls neu: das Komma vor einer Frage im Nebensatz, „Er
+Ebenfalls seit Stufe 16: das Komma vor einer Frage im Nebensatz, „Er
 fragte ob sie mitkommt“.
 
 Aus Stufe 15 – Korrektur:
@@ -477,7 +511,7 @@ Voraussetzungen:
   Modul, in `DHRT_GTK_PATH` oder in einem Programm, das es mitbringt
   (**Inkscape**, GIMP, MSYS2).
 
-Einstellungen (`einstellungen.ini`) und Entwurf (`entwurf.md`) liegen im
+Einstellungen (`einstellungen.ini`), Entwurf (`entwurf.md`) und Sicherungen liegen im
 Datenordner des Benutzers (Windows `%APPDATA%\Rauchzeichen`); *Menü → Über
 Rauchzeichen* nennt ihn.
 
@@ -521,7 +555,8 @@ je Szene und das Schreibziel, `stil.dhtest` die Stilprüfung,
 `zeitangabe.dhtest` welche Zeitangaben verstanden werden und wie sie sich
 ordnen, `zeitstrahl.dhtest` Handlungsstränge, Reihen, Linien und das Ziehen,
 `fassungen.dhtest` das Festhalten, Benennen und Entfernen von Fassungen,
-`vergleich.dhtest` was zwischen zwei Texten weg und was neu ist,
+`sicherung.dhtest` wann eine Sicherung entsteht, welche bleiben und was beim
+Zurückholen geschieht, `vergleich.dhtest` was zwischen zwei Texten weg und was neu ist,
 `zuletzt.dhtest` die Liste hinter der Startseite und die Einbände,
 `rechtschreibung.dhtest` Wörterbücher und eigene Wörter, `regeln.dhtest` was
 die Regeln anstreichen und was nicht, das Glätten und das Tippen,
@@ -532,7 +567,7 @@ Maße und Ränder der Seiten, `installer.dhtest` was der Installer von GTK
 mitnimmt, `farben.dhtest` ob jede Schrift auf ihrem Grund zu lesen ist (bei
 Tag und bei Nacht), die Farben der Kapitel und die Größe des Fensters,
 `recherche.dhtest` die Einträge der Recherche, ihre Verknüpfungen und was
-sich öffnen lässt – alle zweiundzwanzig ohne Oberfläche. `grammatik.dhtest`
+sich öffnen lässt – alle dreiundzwanzig ohne Oberfläche. `grammatik.dhtest`
 prüft, was vom Modul `grammar` auf das Blatt kommt, was LanguageTool gefragt
 wird und was von seiner Antwort gilt; es braucht kein LanguageTool, ein kleiner Ersatz (`_sprachdienst.dh`) antwortet an
 seiner Stelle. `programm.dhtest` prüft das ganze Programm mit GTK:
@@ -540,12 +575,13 @@ seiner Stelle. `programm.dhtest` prüft das ganze Programm mit GTK:
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
 dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
-`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-suche` mit der Suche im
+`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-suche` mit der Suche im
 ganzen Projekt, `--probe-bereiche` mit der Leiste links, `--probe-recherche` mit der
 Recherche (geöffnet wird dabei nichts); `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
 Entwurf in einen anderen Ordner, `RAUCHZEICHEN_RUHE_MS` verkürzt die
-Wartezeit vor dem automatischen Sichern. Die Proben nehmen dem, der gerade
+Wartezeit vor dem automatischen Sichern, `RAUCHZEICHEN_SICHERN_MS` die
+zwischen zwei Sicherungen. Die Proben nehmen dem, der gerade
 etwas anderes tippt, nicht die Tastatur weg; `RAUCHZEICHEN_HINTEN=1` tut das
 auch für einen gewöhnlichen Start.
 
@@ -588,7 +624,8 @@ das Ziehen und Ablegen (`GTK_DRAG_SOURCE`, `GTK_DROP_TARGET`) und
 15. ~~Fassungen einer Szene~~
 16. ~~Startseite~~
 17. ~~Korrektur über das ganze Buch, Berichtigen beim Tippen~~
-18. ~~Grammatik, auf Wunsch auch mit LanguageTool~~ (dieser Stand)
+18. ~~Grammatik, auf Wunsch auch mit LanguageTool~~
+19. ~~Sicherungen; Änderungen von außen~~ (dieser Stand)
 
 ## Lizenz
 

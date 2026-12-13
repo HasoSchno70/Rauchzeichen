@@ -310,6 +310,13 @@ SUB startOeffnen(i AS INTEGER)
     IF i < 0 OR i >= LEN(startRegal) THEN RETURN
     DIM l AS Letztes = startRegal[i]
     IF NOT FILE_EXISTS(l.datei) THEN
+        DIM z AS Sicherung = siLetzteVon(l.datei)
+        IF z <> NIL THEN
+            IF GTK_MESSAGE$(fenster, "„" + l.titel + "“ liegt nicht mehr dort:" + LF + l.datei + LF + LF + "Aus der Sicherung wiederherstellen (" + fassungWann$(z.wann, heute$()) + ")?", "question") = "yes" THEN
+                siWiederherstellen(z, l.datei)
+                RETURN
+            END IF
+        END IF
         IF GTK_MESSAGE$(fenster, "„" + l.titel + "“ liegt nicht mehr dort:" + LF + l.datei + LF + LF + "Aus dem Regal nehmen?", "question") = "yes" THEN startWeg(i)
         RETURN
     END IF

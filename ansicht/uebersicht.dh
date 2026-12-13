@@ -8,7 +8,7 @@
 ' Wer den Text braucht (suchen, Fokus, anspringen), schliesst sie zuerst
 SUB uebersichtSetzen(an AS BOOLEAN, als AS STRING = "tabelle")
     IF an = ueberAn AND (NOT an OR als = ueberAls) THEN RETURN
-    IF an AND NOT projektOffen THEN
+    IF an AND NOT projektOffen AND als <> "fassung" THEN
         uebersichtAnsicht()              ' der Knopf steht schon gedrueckt da
         RETURN
     END IF
@@ -75,7 +75,7 @@ FUNCTION mitteFrei() AS INTEGER
     DIM frei AS INTEGER = GTK_GET_WIDTH(kopf)
     IF NOT fokus THEN frei = frei - GTK_GET_WIDTH(schiene)
     IF navigator AND NOT fokus THEN frei = frei - GTK_GET_PROPERTY_INT(teiler, "position")
-    IF rechts <> "" AND NOT fokus AND (projektOffen OR rechts = "stil" OR rechts = "ausgabe") THEN frei = frei - IIF(rechts = "recherche", rechercheBreite(), FELD_BREITE) - 10
+    IF rechts <> "" AND NOT fokus AND (projektOffen OR ARRAY_INDEXOF(FELDER_OHNE_PROJEKT, rechts) >= 0) THEN frei = frei - IIF(rechts = "recherche", rechercheBreite(), FELD_BREITE) - 10
     RETURN frei
 END FUNCTION
 
@@ -144,11 +144,12 @@ END SUB
 
 ' Nach jeder Aenderung am Buch; baut nur neu, wenn sich die Zeilen aendern
 SUB uebersichtZeigen()
-    IF NOT ueberAn OR offenEintrag = NIL THEN RETURN
+    IF NOT ueberAn THEN RETURN
     IF ueberAls = "fassung" THEN
         vergleichZeigen()
         RETURN
     END IF
+    IF offenEintrag = NIL THEN RETURN
     ueberKartenZeigen()
     ueberZeilen = uebersicht(buch, karten, offenEintrag, letzterText, ueberStand, ueberKarte)
     GTK_SET_TEXT(ueberSumme, uebersichtSumme$(ueberZeilen))

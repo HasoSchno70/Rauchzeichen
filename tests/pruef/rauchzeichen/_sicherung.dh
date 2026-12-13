@@ -1,0 +1,33 @@
+' Gemeinsames der Faelle in sicherung.dhtest
+IMPORT "regex"
+IMPORT "../../../kern/text.dh"
+IMPORT "../../../kern/datei.dh"
+IMPORT "../../../kern/markdown.dh"
+IMPORT "../../../kern/format.dh"
+IMPORT "../../../kern/projekt.dh"
+IMPORT "../../../kern/karten.dh"
+IMPORT "../../../kern/recherche.dh"
+IMPORT "../../../kern/zeitangabe.dh"
+IMPORT "../../../kern/fassungen.dh"
+IMPORT "../../../kern/regeln.dh"
+IMPORT "../../../kern/grammatik.dh"
+IMPORT "../../../kern/rechtschreibung.dh"
+IMPORT "../../../kern/sicherung.dh"
+
+' "Nebel 1a2b3c4d" -> "Nebel #"
+FUNCTION ohneNummer$(ordner AS STRING) AS STRING
+    RETURN REGEX_REPLACE(BASENAME(ordner), " [0-9a-f]{8}$", " #")
+END FUNCTION
+
+SUB zeigen(was AS STRING, s AS Sicherungsplatz)
+    DIM z AS Sicherung
+    PRINT was; ": "; ohneNummer$(s.ordner)
+    FOR EACH z IN sicherungenVon(s)
+        PRINT "  "; z.wann; " | "; BASENAME(z.datei); " |";
+        DIM n AS STRING
+        FOR EACH n IN ZIP_LIST(z.datei)
+            IF n <> PROJEKT_DATEI THEN PRINT " "; n; "="; REPLACE$(REPLACE$(ZIP_READ$(z.datei, n), CR, "~"), LF, "/");
+        NEXT
+        PRINT
+    NEXT
+END SUB

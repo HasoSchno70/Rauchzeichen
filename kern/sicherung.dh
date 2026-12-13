@@ -1,0 +1,256 @@
+' Rauchzeichen -- Sicherungen, die von selbst entstehen: je Stand ein ZIP mit
+' allem, was geschrieben ist. Sie liegen nicht beim Text, sondern im Datenordner
+' (oder wo [datei] sicherungen in der einstellungen.ini hinzeigt): geht der
+' Ordner eines Buchs verloren, sind sie noch da.
+'
+'   sicherungen/Der Nebel 3f2a91bc/        je Buch und je Text ein Ordner
+'     woher.txt                            wo das Buch lag
+'     namen.txt                            welche Szene wann umbenannt wurde
+'     2026-12-13 14.20.05.zip              projekt.rauch, szenen/…, karten/… …
+'
+' Von heute und gestern bleibt jeder Stand, aus den letzten dreissig Tagen der
+' letzte je Tag, davor der letzte je Monat.
+' Nicht darin sind die Fassungen, die Dateien der Recherche und das Titelbild.
+' Ohne Oberflaeche; braucht datei, projekt, karten, recherche, zeitangabe,
+' fassungen und rechtschreibung.
+
+CONST SICHERUNGS_ORDNER = "sicherungen"
+CONST SICHER_ALLE_TAGE = 1          ' so alt, und es bleibt jeder Stand
+CONST SICHER_TAGE = 30              ' so alt, und es bleibt einer je Tag
+
+CLASS Sicherung
+    DIM datei AS STRING             ' das ZIP
+    DIM wann AS STRING              ' "2026-12-13 14:20:05"
+END CLASS
+
+' Wo die Sicherungen eines Buchs oder Textes liegen
+CLASS Sicherungsplatz
+    DIM ordner AS STRING
+    DIM quelle AS STRING            ' die Datei des Textes oder projekt.rauch
+    DIM buch AS BOOLEAN
+    DIM kennung AS STRING           ' was in der letzten steht, "" = noch nicht gelesen
+END CLASS
+
+FUNCTION sicherungsplatz(wurzel AS STRING, quelle AS STRING, buch AS BOOLEAN) AS Sicherungsplatz
+    DIM s AS Sicherungsplatz = NEW Sicherungsplatz()
+    s.quelle = REPLACE$(quelle, "\", "/")
+    s.buch = buch
+    DIM name AS STRING = BASENAME(IIF(buch, PATH_DIR(s.quelle), s.quelle))
+    IF NOT buch AND INSTRREV(name, ".") > 0 THEN name = LEFT$(name, INSTRREV(name, "."))
+    ' zwei Texte duerfen gleich heissen
+    s.ordner = wurzel + "/" + dateiStamm$(name) + " " + LEFT$(SHA256$(LOWER$(s.quelle)), 8)
+    RETURN s
+END FUNCTION
+
+' --- Anlegen ---------------------------------------------------------------------------
+
+' Was zu einem Buch geschrieben ist
+FUNCTION buchDateien(ordner AS STRING) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING = []
+    DIM n AS STRING
+    FOR EACH n IN [PROJEKT_DATEI, WOERTER_DATEI, UEBERGANGEN_DATEI]
+        IF FILE_EXISTS(ordner + "/" + n) THEN ARRAY_PUSH(aus, n)
+    NEXT
+    DIM o AS STRING
+    FOR EACH o IN [SZENEN_ORDNER, KARTEN_ORDNER, RECHERCHE_ORDNER]
+        IF DIR_EXISTS(ordner + "/" + o) THEN
+            FOR EACH n IN DIR_LIST(ordner + "/" + o, "*.md")
+                ARRAY_PUSH(aus, o + "/" + BASENAME(n))
+            NEXT
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION inhaltKennung$(namen AS ARRAY OF STRING, inhalte AS ARRAY OF BUFFER) AS STRING
+    DIM t AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(namen) - 1
+        t = t + namen[i] + LF + SHA256$(inhalte[i]) + LF
+    NEXT
+    RETURN SHA256$(t)
+END FUNCTION
+
+' Sichert den Stand. `datei` ist die offene (wie sie im ZIP heisst): von ihr gilt
+' `text`, der auf dem Blatt steht, von allen anderen die Platte. "" = auch von
+' ihr die Platte. FALSE = es hat sich nichts geaendert.
+FUNCTION sicherungAnlegen(s AS Sicherungsplatz, datei AS STRING, text AS STRING, wann AS STRING) AS BOOLEAN
+    DIM wo AS STRING = PATH_DIR(s.quelle)
+    DIM namen AS ARRAY OF STRING = []
+    IF s.buch THEN
+        namen = buchDateien(wo)
+    ELSEIF FILE_EXISTS(s.quelle) THEN
+        namen = [BASENAME(s.quelle)]
+    END IF
+    IF datei <> "" AND ARRAY_INDEXOF(namen, datei) < 0 THEN ARRAY_PUSH(namen, datei)
+    ' ein leeres Blatt ist kein Stand, zu dem man zurueck will
+    IF NOT s.buch AND datei <> "" AND text = "" THEN RETURN FALSE
+    IF LEN(namen) = 0 THEN RETURN FALSE
+    DIM inhalte AS ARRAY OF BUFFER
+    DIM n AS STRING
+    FOR EACH n IN namen
+        IF n = datei THEN
+            ARRAY_PUSH(inhalte, BUFFER_FROM_STRING(text))
+        ELSE
+            ARRAY_PUSH(inhalte, FILE_READ_BYTES(wo + "/" + n))
+        END IF
+    NEXT
+    DIM kennung AS STRING = inhaltKennung$(namen, inhalte)
+    IF s.kennung = "" THEN s.kennung = letzteKennung$(s)
+    IF kennung = s.kennung THEN RETURN FALSE
+    IF NOT DIR_EXISTS(s.ordner) THEN DIR_CREATE(s.ordner)
+    IF NOT FILE_EXISTS(s.ordner + "/woher.txt") THEN sicherSchreiben(s.ordner + "/woher.txt", s.quelle + LF)
+    ' erst daneben: ein halbes ZIP soll nie wie ein ganzes heissen
+    DIM ziel AS STRING = s.ordner + "/" + freierName$(s.ordner, REPLACE$(wann, ":", "."), "", ".zip")
+    ZIP_WRITE(ziel + ".rauchzeichen-tmp", namen, inhalte)
+    FILE_RENAME(ziel + ".rauchzeichen-tmp", ziel)
+    s.kennung = kennung
+    DIM z AS Sicherung
+    FOR EACH z IN sicherungenZuviel(sicherungenVon(s), LEFT$(wann, 10))
+        FILE_DELETE(z.datei)
+    NEXT
+    RETURN TRUE
+END FUNCTION
+
+' Die Kennung der neuesten, die auf der Platte liegt; "-" = keine
+FUNCTION letzteKennung$(s AS Sicherungsplatz) AS STRING
+    DIM da AS ARRAY OF Sicherung = sicherungenVon(s)
+    IF LEN(da) = 0 THEN RETURN "-"
+    TRY
+        DIM namen AS ARRAY OF STRING = ZIP_LIST(da[0].datei)
+        RETURN inhaltKennung$(namen, [ZIP_READ(da[0].datei, n) FOR n IN namen])
+    CATCH e
+        RETURN "-"                  ' nicht zu lesen: dann lieber eine neue
+    END TRY
+END FUNCTION
+
+' --- Finden und ausduennen -----------------------------------------------------------------
+
+FUNCTION sicherungVor(a AS Sicherung, b AS Sicherung) AS BOOLEAN
+    IF a.wann <> b.wann THEN RETURN a.wann > b.wann
+    ' in derselben Sekunde: "… 2.zip" kam nach "….zip"
+    IF LEN(a.datei) <> LEN(b.datei) THEN RETURN LEN(a.datei) > LEN(b.datei)
+    RETURN a.datei > b.datei
+END FUNCTION
+
+' Alle, die neueste zuerst
+FUNCTION sicherungenVon(s AS Sicherungsplatz) AS ARRAY OF Sicherung
+    DIM aus AS ARRAY OF Sicherung
+    IF NOT DIR_EXISTS(s.ordner) THEN RETURN aus
+    DIM n AS STRING
+    FOR EACH n IN DIR_LIST(s.ordner, "*.zip")
+        n = BASENAME(n)
+        IF REGEX_TEST(n, "^\d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.\d{2}( \d+)?\.zip$") THEN
+            DIM z AS Sicherung = NEW Sicherung()
+            z.datei = s.ordner + "/" + n
+            z.wann = LEFT$(n, 10) + " " + REPLACE$(MID$(n, 11, 8), ".", ":")
+            DIM i AS INTEGER = 0
+            WHILE i < LEN(aus)
+                IF sicherungVor(z, aus[i]) THEN EXIT WHILE
+                i = i + 1
+            WEND
+            ARRAY_INSERT(aus, i, z)
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION tagVon(datum AS STRING) AS INTEGER
+    RETURN tagNummer(INT(VAL(LEFT$(datum, 4))), INT(VAL(MID$(datum, 5, 2))), INT(VAL(MID$(datum, 8, 2))))
+END FUNCTION
+
+' Welche gehen koennen; `liste` mit der neuesten zuerst
+FUNCTION sicherungenZuviel(liste AS ARRAY OF Sicherung, heute AS STRING) AS ARRAY OF Sicherung
+    DIM aus AS ARRAY OF Sicherung
+    DIM da AS MAP OF INTEGER
+    DIM z AS Sicherung
+    FOR EACH z IN liste
+        DIM alt AS INTEGER = tagVon(heute) - tagVon(z.wann)
+        IF alt > SICHER_ALLE_TAGE THEN
+            DIM zeitraum AS STRING = LEFT$(z.wann, IIF(alt <= SICHER_TAGE, 10, 7))
+            IF MAPHAS(da, zeitraum) THEN
+                ARRAY_PUSH(aus, z)
+            ELSE
+                MAPPUT(da, zeitraum, 1)
+            END IF
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' --- Umbenannte Szenen ----------------------------------------------------------------------
+
+SUB sicherungUmbenannt(s AS Sicherungsplatz, alt AS STRING, neu AS STRING, wann AS STRING)
+    IF alt = neu OR NOT DIR_EXISTS(s.ordner) THEN RETURN
+    DIM d AS STRING = s.ordner + "/namen.txt"
+    DIM t AS STRING = ""
+    IF FILE_EXISTS(d) THEN t = READALL(d)
+    sicherSchreiben(d, t + wann + CHR$(9) + alt + CHR$(9) + neu + LF)
+END SUB
+
+' Wie die Datei hiess, als diese Sicherung entstand
+FUNCTION damalsName$(s AS Sicherungsplatz, name AS STRING, wann AS STRING) AS STRING
+    DIM d AS STRING = s.ordner + "/namen.txt"
+    IF NOT FILE_EXISTS(d) THEN RETURN name
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(READALL(d), LF)
+    DIM i AS INTEGER
+    FOR i = LEN(zeilen) - 1 TO 0 STEP -1
+        DIM t AS ARRAY OF STRING = SPLIT$(zeilen[i], CHR$(9))
+        IF LEN(t) = 3 THEN
+            IF t[0] > wann AND t[2] = name THEN name = t[1]
+        END IF
+    NEXT
+    RETURN name
+END FUNCTION
+
+' --- Zurueckholen ----------------------------------------------------------------------------
+
+' Ein Text daraus, als Fassung zum Vergleichen; NIL = darin gibt es ihn nicht
+FUNCTION sicherungText(z AS Sicherung, name AS STRING) AS Szenenfassung
+    DIM f AS Szenenfassung = NEW Szenenfassung()
+    f.datei = z.datei
+    f.wann = z.wann
+    TRY
+        f.text = ZIP_READ$(z.datei, name)
+    CATCH e
+        RETURN NIL
+    END TRY
+    f.anzahl = woerter(f.text)
+    RETURN f
+END FUNCTION
+
+' Legt in den Ordner, was dort fehlt; was da ist, bleibt, wie es ist
+FUNCTION sicherungAuspacken(z AS Sicherung, ordner AS STRING) AS INTEGER
+    DIM zahl AS INTEGER = 0
+    DIM n AS STRING
+    FOR EACH n IN ZIP_LIST(z.datei)
+        ' nichts ausserhalb des Ordners, auch wenn jemand am ZIP war
+        DIM draussen AS BOOLEAN = REGEX_TEST(n, "^([A-Za-z]:|[/\\])") OR REGEX_TEST(n, "(^|[/\\])\.\.([/\\]|$)")
+        DIM ziel AS STRING = ordner + "/" + n
+        IF NOT draussen AND NOT FILE_EXISTS(ziel) THEN
+            IF NOT DIR_EXISTS(PATH_DIR(ziel)) THEN DIR_CREATE(PATH_DIR(ziel))
+            FILE_WRITE_BYTES(ziel, ZIP_READ(z.datei, n))
+            zahl = zahl + 1
+        END IF
+    NEXT
+    RETURN zahl
+END FUNCTION
+
+' Was nicht in der Sicherung ist, vom Buch von heute dazu: Dateien der Recherche
+' und das Titelbild
+SUB buchErgaenzen(von AS STRING, nach AS STRING)
+    DIM namen AS ARRAY OF STRING = [n FOR n IN ["titelbild.jpg", "titelbild.jpeg", "titelbild.png"] WHERE FILE_EXISTS(von + "/" + n)]
+    DIM o AS STRING = ANHANG_ORDNER
+    DIM n AS STRING
+    IF DIR_EXISTS(von + "/" + o) THEN
+        FOR EACH n IN DIR_LIST(von + "/" + o)
+            IF FILE_EXISTS(von + "/" + o + "/" + n) THEN ARRAY_PUSH(namen, o + "/" + n)
+        NEXT
+    END IF
+    FOR EACH n IN namen
+        IF NOT FILE_EXISTS(nach + "/" + n) THEN
+            IF NOT DIR_EXISTS(PATH_DIR(nach + "/" + n)) THEN DIR_CREATE(PATH_DIR(nach + "/" + n))
+            FILE_COPY(von + "/" + n, nach + "/" + n)
+        END IF
+    NEXT
+END SUB

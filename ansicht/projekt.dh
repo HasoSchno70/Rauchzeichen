@@ -22,7 +22,12 @@ END FUNCTION
 FUNCTION projektSichern() AS BOOLEAN
     infoHolen()                          ' was rechts zur Szene steht, gehoert dazu
     TRY
+        ' hat jemand anders die Gliederung geaendert, bleibt sein Stand in den Sicherungen
+        IF FILE_EXISTS(projektDatei$(buch)) THEN
+            IF READALL(projektDatei$(buch)) <> gliederungPlatte THEN siSichern(TRUE)
+        END IF
         projektSpeichern(buch)
+        gliederungPlatte = projektText$(buch)
         rechercheMitziehen()             ' eine Szene kann anders heissen oder weg sein
         RETURN TRUE
     CATCH e
@@ -137,6 +142,7 @@ FUNCTION szeneZeigen(e AS Eintrag) AS BOOLEAN
     offenEintrag = e
     infoZeigen(e)
     pfad = szenenPfad$(buch, e)
+    plattenMerken(inhalt, FILE_EXISTS(pfad))
     einstSetzen("projekt.szene", e.datei)
     fassungenHolen()                     ' ein Vergleich der vorigen endet
     textSetzen(inhalt)
@@ -173,6 +179,7 @@ SUB projektUebernehmen(p AS Projekt, szene AS INTEGER)
     ausErgebnis = ""
     psVergessen()
     buch = p
+    gliederungPlatte = READALL(projektDatei$(p))
     projektOffen = TRUE
     kartenFuerProjekt()
     rechercheFuerProjekt()
@@ -204,6 +211,7 @@ FUNCTION projektOeffnen(datei AS STRING) AS BOOLEAN
     markeHolen()
     letztesFesthalten()
     melden("Projekt geöffnet " + uhrzeit$())
+    siSichern()
     RETURN TRUE
 END FUNCTION
 
@@ -242,7 +250,7 @@ END SUB
 ' Ein neues Projekt in einem neuen Ordner, leer oder aus dem Text auf dem Blatt
 FUNCTION projektNeu(ordner AS STRING, ausText AS BOOLEAN) AS BOOLEAN
     DIM p AS Projekt
-    textHolen()
+    siSichern()                          ' was bisher offen war
     TRY
         IF ausText THEN
             p = projektAusManuskript(ordner, letzterText)
@@ -258,6 +266,7 @@ FUNCTION projektNeu(ordner AS STRING, ausText AS BOOLEAN) AS BOOLEAN
     projektUebernehmen(p, nachbarSzene(p, -1, TRUE))
     letztesFesthalten()
     melden("Projekt angelegt: " + tausender$(szenenAnzahl(p)) + IIF(szenenAnzahl(p) = 1, " Szene", " Szenen"))
+    siSichern()
     RETURN TRUE
 END FUNCTION
 
@@ -406,8 +415,10 @@ SUB titelUebernehmen()
         buch.titel = titelSauber$(neu, buch.titel)
         naviZeigen()
     ELSE
+        DIM bisher AS STRING = titelEintrag.datei
         TRY
             umbenennen(buch, titelEintrag, neu)
+            sicherungUmbenannt(siPlatz, bisher, titelEintrag.datei, jetzt$())
         CATCH e
             GTK_MESSAGE$(fenster, "Umbenennen ging nicht:" + CHR$(10) + e, "error")
             RETURN
@@ -417,6 +428,7 @@ SUB titelUebernehmen()
             einstSetzen("projekt.szene", offenEintrag.datei)
             GTK_SET_TEXT(infoTitel, offenEintrag.titel)
             fassungenNachziehen()
+            siZeigen()
         END IF
         projektListeBauen(stelleVon(titelEintrag))
     END IF
