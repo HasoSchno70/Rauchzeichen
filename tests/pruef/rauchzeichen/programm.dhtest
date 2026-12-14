@@ -1599,7 +1599,7 @@ Finden aus: X----------- Tabelle FALSE, Wand FALSE, Strahl FALSE, rechts ------,
 Fokus: X---------X- Tabelle FALSE, Wand FALSE, Strahl FALSE, rechts ------, Leiste FALSE
 Fokus aus: X----------- Tabelle FALSE, Wand FALSE, Strahl FALSE, rechts ------, Leiste TRUE
 Links 250: Absatz TRUE, Ausrichtung TRUE, Groesse TRUE
-Links 600: Absatz TRUE, Ausrichtung FALSE, Groesse FALSE
+Links 550: Absatz TRUE, Ausrichtung FALSE, Groesse FALSE
 Links 700: Absatz FALSE, Ausrichtung FALSE, Groesse FALSE
 Links 760: Absatz FALSE, Ausrichtung FALSE, Groesse FALSE
 Links 250: Absatz TRUE, Ausrichtung TRUE, Groesse TRUE
