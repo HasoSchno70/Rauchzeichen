@@ -160,3 +160,199 @@ FUNCTION umschliessen(text AS STRING, von AS INTEGER, bis AS INTEGER, zeichen AS
     END IF
     RETURN NEW Ersatz(von, bis, zeichen + sel + zeichen, von + lz, bis + lz)
 END FUNCTION
+
+' --- Farben -------------------------------------------------------------------------
+
+' Die Farbe der Schrift (`dahinter` = des Grunds) fuer das, was markiert ist; "" nimmt
+' sie weg. Ohne Auswahl gilt es dem Wort an der Schreibmarke, beim Wegnehmen der ganzen
+' farbigen Stelle. NIL = da ist nichts.
+'
+' Jede Zeile wird neu geschrieben: erst steht fest, welches Zeichen welche Farben
+' hat, dann kommen die Klammern neu darum. So liegt nie eine Farbe in einer anderen.
+FUNCTION farbeSetzen(text AS STRING, von AS INTEGER, bis AS INTEGER, farbe AS STRING, dahinter AS BOOLEAN) AS Ersatz
+    IF von = bis THEN
+        (von, bis) = farbStelle(text, von, farbe = "", dahinter)
+        IF von = bis THEN RETURN NIL
+    END IF
+    DIM a AS INTEGER = zeilenAnfang(text, von)
+    DIM e AS INTEGER = zeilenEnde(text, bis)
+    DIM aus AS STRING = ""
+    DIM sa AS INTEGER = -1
+    DIM sb AS INTEGER = 0
+    DIM start AS INTEGER = a
+    DIM roh AS STRING
+    FOR EACH roh IN SPLIT$(MID$(text, a, e - a), LF)
+        DIM z AS STRING = ohneCr$(roh)
+        DIM v AS INTEGER = MAX(0, von - start)
+        DIM b AS INTEGER = MIN(LEN(z), bis - start)
+        IF b > v THEN
+            DIM x, y AS INTEGER
+            DIM neu AS STRING
+            (neu, x, y) = zeileMitFarbe(z, v, b, farbe, dahinter)
+            IF y > x THEN
+                IF sa < 0 THEN sa = a + LEN(aus) + x
+                sb = a + LEN(aus) + y
+            END IF
+            aus = aus + neu
+        ELSE
+            aus = aus + z
+        END IF
+        start = start + LEN(roh) + 1
+        aus = aus + MID$(roh, LEN(z)) + LF
+    NEXT
+    IF sa < 0 THEN RETURN NIL
+    RETURN NEW Ersatz(a, e, LEFT$(aus, LEN(aus) - 1), sa, sb)
+END FUNCTION
+
+' Das Wort an der Stelle -- oder, zum Wegnehmen, so weit die Farbe reicht
+FUNCTION farbStelle(text AS STRING, pos AS INTEGER, weg AS BOOLEAN, dahinter AS BOOLEAN) AS TUPLE
+    IF weg THEN
+        DIM a AS INTEGER = zeilenAnfang(text, pos)
+        DIM b AS Bereich
+        FOR EACH b IN auszeichnungen(MID$(text, a, zeilenEnde(text, pos) - a))
+            IF LEFT$(b.tag, 2) = IIF(dahinter, "g_", "f_") AND pos >= a + b.von AND pos <= a + b.bis THEN RETURN (a + b.von, a + b.bis)
+        NEXT
+        RETURN (pos, pos)
+    END IF
+    DIM von AS INTEGER = pos
+    DIM bis AS INTEGER = pos
+    WHILE wortTeil(text, von - 1)
+        von = von - 1
+    WEND
+    WHILE wortTeil(text, bis)
+        bis = bis + 1
+    WEND
+    RETURN (von, bis)
+END FUNCTION
+
+' Eine Zeile, in der [von, bis) diese Farbe bekommt: (neu, Anfang, Ende der Auswahl)
+FUNCTION zeileMitFarbe(z AS STRING, von AS INTEGER, bis AS INTEGER, farbe AS STRING, dahinter AS BOOLEAN) AS TUPLE
+    DIM n AS INTEGER = LEN(z)
+    DIM vorn AS INTEGER = praefixLaenge(z)
+    ' im Buch haben Ueberschriften ihre eigene Gestalt
+    IF zeilenArt$(z) = "szene" OR (farbe <> "" AND REGEX_TEST(zeilenArt$(z), "^h[123]$")) THEN RETURN (z, 0, 0)
+    DIM schrift[n + 1] AS STRING
+    DIM grund[n + 1] AS STRING
+    DIM weg[n + 1] AS BOOLEAN           ' ein Zeichen einer Farbe, es kommt neu
+    DIM fest[n + 1] AS BOOLEAN          ' Notiz, Fussnote, Datei eines Bilds: ohne Farbe
+    DIM i AS INTEGER
+    DIM b AS Bereich
+    FOR EACH b IN auszeichnungen(z)
+        ' wer ganz in einer Fussnote waehlt, meint ihren Text
+        IF b.tag = "fussnote" AND von >= b.von + 2 AND bis <= b.bis - 1 THEN
+            DIM innen AS STRING
+            DIM x, y AS INTEGER
+            (innen, x, y) = zeileMitFarbe(MID$(z, b.von + 2, b.bis - b.von - 3), von - b.von - 2, bis - b.von - 2, farbe, dahinter)
+            RETURN (LEFT$(z, b.von + 2) + innen + MID$(z, b.bis - 1), x + b.von + 2, y + b.von + 2)
+        END IF
+        FOR i = b.von TO b.bis - 1
+            SELECT CASE b.tag
+                CASE "farbzeichen"
+                    weg[i] = TRUE
+                CASE "notiz", "fussnote", "bildweg"
+                    fest[i] = TRUE
+            END SELECT
+            IF LEFT$(b.tag, 2) = "f_" THEN schrift[i] = MID$(b.tag, 2)
+            IF LEFT$(b.tag, 2) = "g_" THEN grund[i] = MID$(b.tag, 2)
+        NEXT
+    NEXT
+    ' die Klammer, mit der eine Farbe anfaengt
+    DIM gedeckt AS STRING = ohneFarben$(gedeckt$(z, NOTIZ_MUSTER + "|" + FUSSNOTE_MUSTER, CHR$(2)), CHR$(1))
+    FOR i = 0 TO n - 1
+        IF MID$(gedeckt, i, 1) = CHR$(1) THEN weg[i] = TRUE
+        IF i < vorn OR (zeilenArt$(z) = "bild" AND i < INSTR(z, "![") + 2) THEN fest[i] = TRUE
+    NEXT
+    ' am Rand bleibt, was keine Farbe braucht
+    von = MAX(von, 0)
+    WHILE von < bis AND (weg[von] OR fest[von] OR MID$(z, von, 1) = " ")
+        von = von + 1
+    WEND
+    WHILE bis > von AND (weg[bis - 1] OR fest[bis - 1] OR MID$(z, bis - 1, 1) = " ")
+        bis = bis - 1
+    WEND
+    FOR i = von TO bis - 1
+        IF dahinter THEN
+            grund[i] = farbe
+        ELSE
+            schrift[i] = farbe
+        END IF
+    NEXT
+    DIM aus AS STRING = ""
+    DIM x AS INTEGER = -1
+    DIM y AS INTEGER = -1
+    i = 0
+    WHILE i < n
+        IF weg[i] THEN
+            i = i + 1
+            CONTINUE
+        END IF
+        IF fest[i] OR (schrift[i] = "" AND grund[i] = "") THEN
+            IF i >= von AND i < bis THEN
+                IF x < 0 THEN x = LEN(aus)
+                y = LEN(aus) + 1
+            END IF
+            aus = aus + MID$(z, i, 1)
+            i = i + 1
+            CONTINUE
+        END IF
+        ' so weit dieselben Farben gehen und die Klammern darin aufgehen
+        DIM stueck AS STRING = ""
+        DIM k AS INTEGER = i
+        DIM gut AS STRING = ""          ' das laengste Stueck, in dem sie aufgehen
+        DIM gutBis AS INTEGER = i
+        DIM tief AS INTEGER = 0
+        DIM gx AS INTEGER = -1
+        DIM gy AS INTEGER = -1
+        WHILE k < n
+            IF NOT weg[k] THEN
+                IF fest[k] OR schrift[k] <> schrift[i] OR grund[k] <> grund[i] THEN EXIT WHILE
+                DIM c AS STRING = MID$(z, k, 1)
+                IF c = "[" THEN tief = tief + 1
+                IF c = "]" THEN tief = tief - 1
+                IF tief < 0 OR tief > 1 THEN EXIT WHILE
+                IF k >= von AND k < bis THEN
+                    IF gx < 0 THEN gx = LEN(stueck)
+                    gy = LEN(stueck) + 1
+                END IF
+                stueck = stueck + c
+                IF tief = 0 THEN
+                    gut = stueck
+                    gutBis = k + 1
+                END IF
+            END IF
+            k = k + 1
+        WEND
+        IF gut = "" THEN
+            ' eine Klammer, die allein bleibt
+            IF i >= von AND i < bis THEN
+                IF x < 0 THEN x = LEN(aus)
+                y = LEN(aus) + 1
+            END IF
+            aus = aus + MID$(z, i, 1)
+            i = i + 1
+        ELSE
+            IF gx >= 0 AND gx < LEN(gut) THEN
+                IF x < 0 THEN x = LEN(aus) + 1 + gx
+                y = LEN(aus) + 1 + MIN(gy, LEN(gut))
+            END IF
+            aus = aus + "[" + gut + farbSchluss$(schrift[i], grund[i])
+            i = gutBis
+        END IF
+    WEND
+    RETURN (aus, MAX(x, 0), MAX(y, 0))
+END FUNCTION
+
+' Welche Farben hat der Text an dieser Stelle? (Schrift, Grund)
+FUNCTION farbenBei(text AS STRING, pos AS INTEGER) AS TUPLE
+    DIM a AS INTEGER = zeilenAnfang(text, pos)
+    DIM schrift AS STRING = ""
+    DIM grund AS STRING = ""
+    DIM b AS Bereich
+    FOR EACH b IN auszeichnungen(MID$(text, a, zeilenEnde(text, pos) - a))
+        IF pos >= a + b.von AND pos < a + b.bis THEN
+            IF LEFT$(b.tag, 2) = "f_" THEN schrift = MID$(b.tag, 2)
+            IF LEFT$(b.tag, 2) = "g_" THEN grund = MID$(b.tag, 2)
+        END IF
+    NEXT
+    RETURN (schrift, grund)
+END FUNCTION

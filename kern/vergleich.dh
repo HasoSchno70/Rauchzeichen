@@ -22,7 +22,7 @@ CLASS Aenderung
 END CLASS
 
 ' Eine Bildzeile ist ein Stueck: halb dieses und halb jenes Bild ist keins
-CONST TEXTSTUECKE = "(?m:^!\[[^\n]*\]\([^\n]+$)|[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*|\n|[^\S\n]+|[^\p{L}\p{N}\s]"
+CONST TEXTSTUECKE = FARB_ZU + "|(?m:^!\[[^\n]*\]\([^\n]+$)|[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*|\n|[^\S\n]+|[^\p{L}\p{N}\s]"
 CONST KLEIN_GENUG = 60000       ' bis zu so vielen Paaren wird jedes geprueft
 
 FUNCTION istWort(t AS STRING) AS BOOLEAN

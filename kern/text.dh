@@ -1,6 +1,7 @@
 ' Rauchzeichen -- Zaehlen und Benennen, ohne Oberflaeche (pruefbar ohne GTK)
 
 IMPORT "regex"
+IMPORT "farbe.dh"
 
 ' Ein Wort: Buchstaben oder Ziffern, innen auch Apostroph und Bindestrich
 ' ("ist's", "E-Mail" = ein Wort; ein Gedankenstrich allein ist keins).
@@ -13,6 +14,7 @@ CONST LESETEMPO = 200
 ' kommen nicht ins Buch, also zaehlen sie nicht.
 FUNCTION woerter(t AS STRING) AS INTEGER
     IF TRIM$(t) = "" THEN RETURN 0
+    t = ohneFarben$(t)
     IF INSTR(t, "<!--") >= 0 THEN t = REGEX_REPLACE(t, "(?s)<!--.*?-->", " ")
     IF INSTR(t, "![") >= 0 THEN t = REGEX_REPLACE(t, "(?m)^([ \t]*!\[.*\])\(.*\)(?:\{[^{}\n]*\})?[ \t\r]*$", "\1")
     RETURN LEN(REGEX_FIND_ALL(t, WORT_MUSTER))
@@ -20,7 +22,7 @@ END FUNCTION
 
 ' Zeichen samt Leerzeichen, ohne Zeilenenden
 FUNCTION zeichen(t AS STRING) AS INTEGER
-    RETURN LEN(REPLACE$(REPLACE$(t, CHR$(13), ""), CHR$(10), ""))
+    RETURN LEN(REPLACE$(REPLACE$(ohneFarben$(t), CHR$(13), ""), CHR$(10), ""))
 END FUNCTION
 
 ' 1234567 -> "1.234.567"
@@ -61,7 +63,7 @@ END FUNCTION
 ' Dateiname fuer "Speichern unter" aus der ersten Zeile mit Text:
 ' "# Der Drache im Nebel" -> "Der Drache im Nebel.md"
 FUNCTION namensvorschlag$(t AS STRING) AS STRING
-    DIM zeilen AS ARRAY OF STRING = SPLIT$(REGEX_REPLACE(REPLACE$(t, CHR$(13), ""), "(?s)<!--.*?-->", ""), CHR$(10))
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(REGEX_REPLACE(REPLACE$(ohneFarben$(t), CHR$(13), ""), "(?s)<!--.*?-->", ""), CHR$(10))
     DIM z AS STRING
     FOR EACH z IN zeilen
         z = REGEX_REPLACE(z, "\^\[[^\[\]]*\]|^\s*!\[.*\]\(.*\).*$", "")      ' Fussnote, Bild: kein Name, und oben schon Notizen

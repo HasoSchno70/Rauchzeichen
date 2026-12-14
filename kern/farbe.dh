@@ -1,0 +1,132 @@
+' Rauchzeichen -- Schriftfarbe und Farbe dahinter
+'
+' Im Text steht sie wie bei Pandoc: "[Wort]{.rot}" ist rot, "[Wort]{.auf-gelb}"
+' hat gelben Grund, "[Wort]{.rot .auf-gelb}" beides. Es gibt nur diese Namen; was
+' sonst in geschweiften Klammern steht, ist Text. Eine Farbe gilt in ihrem Absatz.
+' Alle Stellen zaehlen Zeichen ab 0. Ohne Oberflaeche.
+
+IMPORT "regex"
+
+' Name, Farbe auf Papier, Farbe auf dem dunklen Blatt
+DIM SCHRIFTFARBEN AS ARRAY OF STRING = [
+    "rot|#b3261e|#ff8a7d", "orange|#a8500a|#ffa14f", "braun|#7a4b22|#d9a878", "grün|#2c6e2f|#82cf85",
+    "türkis|#0f6a70|#5ccbd2", "blau|#1f57ad|#86b6ff", "violett|#6f3aa3|#c79cf5", "grau|#666666|#a9b0b3"]
+DIM GRUNDFARBEN AS ARRAY OF STRING = [
+    "gelb|#fff0a3|#574a10", "orange|#ffdcb5|#5f3d17", "rosa|#fbd3df|#5c2c3e", "grün|#d3edc4|#2b4b25",
+    "türkis|#c5ece9|#1a4b4a", "blau|#cfe2fb|#24435f", "violett|#e6d8f8|#44355f", "grau|#e3e3e0|#3b464b"]
+
+CONST FARB_ART = "\.(?:auf-(?:gelb|orange|rosa|grün|türkis|blau|violett|grau)|rot|orange|braun|grün|türkis|blau|violett|grau)"
+CONST FARB_ZU = "\]\{" + FARB_ART + "(?: " + FARB_ART + ")?\}"
+CONST FARB_MUSTER = "\[(?:[^\[\]\n]|\[[^\[\]\n]*\])*" + FARB_ZU
+
+' Die Namen aus einer der Tafeln
+FUNCTION farbNamen(tafel AS ARRAY OF STRING) AS ARRAY OF STRING
+    RETURN [SPLIT$(t, "|")[0] FOR t IN tafel]
+END FUNCTION
+
+' Die Farbe dieses Namens: spalte 1 = auf Papier, 2 = bei Nacht; "" = gibt es nicht
+FUNCTION farbWert$(tafel AS ARRAY OF STRING, name AS STRING, spalte AS INTEGER = 1) AS STRING
+    DIM t AS STRING
+    FOR EACH t IN tafel
+        IF SPLIT$(t, "|")[0] = name THEN RETURN SPLIT$(t, "|")[spalte]
+    NEXT
+    RETURN ""
+END FUNCTION
+
+' "]{.rot .auf-gelb}" -> ("rot", "gelb")
+FUNCTION farbenAus(schluss AS STRING) AS TUPLE
+    DIM schrift AS STRING = ""
+    DIM grund AS STRING = ""
+    DIM a AS STRING
+    FOR EACH a IN REGEX_FIND_ALL(schluss, "\.[\p{L}-]+")
+        IF LEFT$(a, 5) = ".auf-" THEN
+            grund = MID$(a, 5)
+        ELSE
+            schrift = MID$(a, 1)
+        END IF
+    NEXT
+    RETURN (schrift, grund)
+END FUNCTION
+
+FUNCTION farbSchluss$(schrift AS STRING, grund AS STRING) AS STRING
+    RETURN "]{" + IIF(schrift = "", "", "." + schrift) + IIF(schrift <> "" AND grund <> "", " ", "") + IIF(grund = "", "", ".auf-" + grund) + "}"
+END FUNCTION
+
+' Nur der Text, ohne die Zeichen der Farben. Mit `deck` (ein Zeichen) bleibt er
+' gleich lang: ihre Stellen sind zugedeckt.
+FUNCTION ohneFarben$(text AS STRING, deck AS STRING = "") AS STRING
+    IF INSTR(text, "]{.") < 0 THEN RETURN text
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(text, CHR$(10))
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(zeilen) - 1
+        DIM z AS STRING = zeilen[i]
+        DIM ab AS INTEGER = 0
+        WHILE INSTR(z, "]{.", ab) >= 0
+            DIM p, n AS INTEGER
+            (p, n) = REGEX_FIND_POS(z, FARB_MUSTER, ab)
+            IF p < 0 THEN EXIT WHILE
+            DIM zu AS INTEGER = LEN(REGEX_FIND(MID$(z, p, n), FARB_ZU + "$"))
+            z = LEFT$(z, p) + deck + MID$(z, p + 1, n - zu - 1) + REPEAT$(deck, zu) + MID$(z, p + n)
+            ab = p + LEN(deck)
+        WEND
+        zeilen[i] = z
+    NEXT
+    RETURN JOIN$(zeilen, CHR$(10))
+END FUNCTION
+
+' Die Farbe aus der Tafel, die dieser am naechsten kommt ("#rrggbb"); "" = keine:
+' fast schwarz ist die Schrift ohnehin, fast weiss das Papier.
+FUNCTION naechsteFarbe$(tafel AS ARRAY OF STRING, wert AS STRING, schrift AS BOOLEAN) AS STRING
+    IF NOT REGEX_TEST(wert, "^#[0-9a-fA-F]{6}$") THEN RETURN ""
+    DIM r AS INTEGER = VAL("&H" + MID$(wert, 1, 2))
+    DIM g AS INTEGER = VAL("&H" + MID$(wert, 3, 2))
+    DIM b AS INTEGER = VAL("&H" + MID$(wert, 5, 2))
+    DIM hoch AS INTEGER = MAX(r, MAX(g, b))
+    DIM tief AS INTEGER = MIN(r, MIN(g, b))
+    DIM bunt AS INTEGER = hoch - tief
+    IF schrift THEN
+        IF hoch < 70 OR (bunt < 24 AND hoch < 90) OR tief > 235 THEN RETURN ""
+    ELSEIF tief > 244 OR hoch < 40 THEN
+        RETURN ""
+    END IF
+    IF bunt < 24 THEN RETURN "grau"
+    ' der Farbton entscheidet, nicht die Helligkeit
+    DIM ton AS FLOAT = farbTon(r, g, b)
+    IF schrift THEN
+        IF ton < 15 OR ton >= 330 THEN RETURN "rot"
+        IF ton < 50 THEN RETURN IIF(hoch < 165, "braun", "orange")
+        IF ton < 160 THEN RETURN IIF(ton < 66, "braun", "grün")
+        IF ton < 195 THEN RETURN "türkis"
+        IF ton < 250 THEN RETURN "blau"
+        RETURN "violett"
+    END IF
+    IF ton < 10 OR ton >= 310 THEN RETURN "rosa"
+    IF ton < 43 THEN RETURN "orange"
+    IF ton < 68 THEN RETURN "gelb"
+    IF ton < 155 THEN RETURN "grün"
+    IF ton < 198 THEN RETURN "türkis"
+    IF ton < 250 THEN RETURN "blau"
+    RETURN "violett"
+END FUNCTION
+
+' 0 rot, 120 gruen, 240 blau
+FUNCTION farbTon(r AS INTEGER, g AS INTEGER, b AS INTEGER) AS FLOAT
+    DIM hoch AS INTEGER = MAX(r, MAX(g, b))
+    DIM d AS FLOAT = hoch - MIN(r, MIN(g, b))
+    IF d = 0 THEN RETURN 0.0
+    DIM t AS FLOAT
+    IF hoch = r THEN
+        t = (g - b) / d
+    ELSEIF hoch = g THEN
+        t = (b - r) / d + 2
+    ELSE
+        t = (r - g) / d + 4
+    END IF
+    t = t * 60
+    RETURN IIF(t < 0, t + 360, t)
+END FUNCTION
+
+' "#b3261e" fuer PDF
+FUNCTION farbZahl(wert AS STRING) AS INTEGER
+    RETURN RGB(VAL("&H" + MID$(wert, 1, 2)), VAL("&H" + MID$(wert, 3, 2)), VAL("&H" + MID$(wert, 5, 2)))
+END FUNCTION

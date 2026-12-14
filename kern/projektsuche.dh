@@ -117,6 +117,7 @@ END FUNCTION
 ' Die Zeile um einen Treffer: (davor, er selbst, danach), auf einer Zeile
 FUNCTION fundAuszug(text AS STRING, stelle AS INTEGER, laenge AS INTEGER) AS TUPLE
     DIM a AS INTEGER = zeilenAnfang(text, stelle)
+    text = ohneFarben$(text, CHR$(1))
     DIM e AS INTEGER = zeilenEnde(text, stelle + laenge)
     DIM vorn AS STRING = MID$(text, a, stelle - a)
     IF LEN(vorn) > AUSZUG_VORN THEN
@@ -130,7 +131,7 @@ FUNCTION fundAuszug(text AS STRING, stelle AS INTEGER, laenge AS INTEGER) AS TUP
     END IF
     DIM hinten AS STRING = MID$(text, stelle + laenge, MIN(AUSZUG_HINTEN, e - stelle - laenge))
     IF stelle + laenge + LEN(hinten) < e THEN hinten = hinten + "…"
-    RETURN (vorn, MID$(text, stelle, laenge), RTRIM$(hinten))
+    RETURN (REPLACE$(vorn, CHR$(1), ""), MID$(text, stelle, laenge), RTRIM$(REPLACE$(hinten, CHR$(1), "")))
 END FUNCTION
 
 ' "34 Treffer in 5 Szenen", auf einem Treffer "7 von 34 in 5 Szenen"

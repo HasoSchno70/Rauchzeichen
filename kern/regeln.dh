@@ -186,6 +186,10 @@ DIM regelBekannt AS MAP OF Absatzregeln
 ' Derselbe Text, gleich lang, jede Notiz, Fussnote und Bildzeile nur noch
 ' Luecken: der Satz geht ueber sie hinweg
 FUNCTION regelText$(text AS STRING) AS STRING
+    RETURN ohneFarben$(notizFrei$(text), REGEL_LUECKE)
+END FUNCTION
+
+FUNCTION notizFrei$(text AS STRING) AS STRING
     IF INSTR(text, "<!--") < 0 AND INSTR(text, "^[") < 0 AND INSTR(text, "![") < 0 THEN RETURN text
     RETURN gedeckt$(text, NOTIZ_MUSTER + "|" + FUSSNOTE_MUSTER + "|(?m:" + BILD_VORN + REPLACE$(BILD_HINTEN, "[ \t]*$", "[ \t\r]*$") + ")", REGEL_LUECKE)
 END FUNCTION
@@ -234,6 +238,8 @@ SUB regelAnwenden(r AS Regel, z AS STRING, b AS Absatzregeln)
             neu = pfeileAus$(REGEX_REPLACE(da, r.muster, r.ersatz))
         END IF
         IF neu = da OR UPPER$(da) = da AND LOWER$(da) <> da THEN CONTINUE
+        ' mitten darin steht etwas, das kein Text ist: der Vorschlag kennt es nicht
+        IF INSTR(neu, REGEL_LUECKE) >= 0 THEN CONTINUE
         DIM danach AS STRING = MID$(z, a + l, 60)
         IF r.nurNach <> "" THEN
             IF NOT REGEX_TEST(danach, r.nurNach) THEN CONTINUE

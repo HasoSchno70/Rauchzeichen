@@ -256,6 +256,14 @@ FUNCTION absatzPruefen(zeile AS STRING) AS Absatzbefund
     RETURN b
 END FUNCTION
 
+' Eine Auszeichnung mitten im Wort ("[R]{.rot}auk", "Dra**chen**") teilt es nur
+' fuer den, der pruefen will
+FUNCTION halbesWort(text AS STRING, von AS INTEGER, bis AS INTEGER) AS BOOLEAN
+    DIM a AS INTEGER = MAX(0, von - 30)
+    IF REGEX_TEST(MID$(text, a, von - a), "\p{L}(?:\*+|\[|" + FARB_ZU + ")+$") THEN RETURN TRUE
+    RETURN REGEX_TEST(MID$(text, bis, 30), "^(?:\*+|\[|" + FARB_ZU + ")+\p{L}")
+END FUNCTION
+
 ' Alle falschen Woerter des Textes, ohne Notizen und erlaubte. Absaetze, die
 ' schon geprueft sind, kosten nichts; nach `zeitMs` ist Schluss, dann ist
 ' rechtFertig FALSE und der naechste Aufruf macht weiter.
@@ -281,7 +289,7 @@ FUNCTION schreibfehler(text AS STRING, erlaubt AS MAP OF INTEGER, zeitMs AS INTE
             DIM i AS INTEGER
             FOR i = 0 TO LEN(s) - 2 STEP 2
                 DIM w AS STRING = MID$(z, s[i], s[i + 1])
-                IF erlaubtVon$(erlaubt, w) = "" THEN ARRAY_PUSH(aus, NEW Schreibfehler(ab + s[i], ab + s[i] + s[i + 1], w))
+                IF erlaubtVon$(erlaubt, w) = "" AND NOT halbesWort(text, ab + s[i], ab + s[i] + s[i + 1]) THEN ARRAY_PUSH(aus, NEW Schreibfehler(ab + s[i], ab + s[i] + s[i + 1], w))
             NEXT
         END IF
         ab = ab + LEN(z) + 1

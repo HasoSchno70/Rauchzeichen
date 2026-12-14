@@ -5,6 +5,8 @@
 ' kursiv, die Zeichen selbst blass. Alle Stellen zaehlen Zeichen ab 0 --
 ' wie MID$ und wie der Textbereich (GTK_TEXT_TAG_APPLY).
 
+IMPORT "farbe.dh"
+
 CONST LF = CHR$(10)
 CONST CR = CHR$(13)
 
@@ -115,9 +117,11 @@ FUNCTION bildZeile$(text AS STRING, weg AS STRING, breite AS INTEGER) AS STRING
     RETURN "![" + TRIM$(t) + "](" + weg + ")" + IIF(breite > 0, "{width=" + STR$(breite) + "%}", "")
 END FUNCTION
 
-' Gleich lang, aber von jeder Bildzeile bleibt nur die Unterschrift: in einem
-' Dateinamen gibt es nichts zu pruefen, zu finden oder zu ersetzen
+' Gleich lang, aber von jeder Bildzeile bleibt nur die Unterschrift und von einer
+' Farbe nur der Text darin: in einem Dateinamen oder in "{.rot}" gibt es nichts zu
+' pruefen, zu finden oder zu ersetzen
 FUNCTION ohneBildwege$(text AS STRING, deck AS STRING = " ") AS STRING
+    text = ohneFarben$(text, deck)
     IF INSTR(text, "![") < 0 THEN RETURN text
     DIM zeilen AS ARRAY OF STRING = SPLIT$(text, LF)
     DIM i AS INTEGER
@@ -201,7 +205,28 @@ SUB innen(BYREF zeile AS STRING, start AS INTEGER, muster AS STRING, tag AS STRI
     WEND
 END SUB
 
-' Notizen, Fussnoten, fett und kursiv in einem Stueck Text, das bei `start`
+' Farben: "f_rot" fuer die Schrift, "g_gelb" fuer den Grund. Ihre Zeichen werden
+' zugedeckt wie die von fett, was sie einschliessen, bleibt lesbar.
+SUB farbenInnen(BYREF zeile AS STRING, start AS INTEGER, BYREF b AS ARRAY OF Bereich)
+    DIM ab AS INTEGER = 0
+    WHILE INSTR(zeile, "]{.", ab) >= 0
+        DIM p, n AS INTEGER
+        (p, n) = REGEX_FIND_POS(zeile, FARB_MUSTER, ab)
+        IF p < 0 THEN RETURN
+        DIM zu AS STRING = REGEX_FIND(MID$(zeile, p, n), FARB_ZU + "$")
+        DIM schrift, grund AS STRING
+        (schrift, grund) = farbenAus(zu)
+        IF schrift <> "" THEN ARRAY_PUSH(b, NEW Bereich("f_" + schrift, start + p, start + p + n))
+        IF grund <> "" THEN ARRAY_PUSH(b, NEW Bereich("g_" + grund, start + p + 1, start + p + n - LEN(zu)))
+        ARRAY_PUSH(b, NEW Bereich("zeichen", start + p, start + p + 1))
+        ARRAY_PUSH(b, NEW Bereich("zeichen", start + p + n - LEN(zu), start + p + n))
+        ARRAY_PUSH(b, NEW Bereich("farbzeichen", start + p + n - LEN(zu), start + p + n))
+        zeile = LEFT$(zeile, p) + CHR$(1) + MID$(zeile, p + 1, n - LEN(zu) - 1) + REPEAT$(CHR$(1), LEN(zu)) + MID$(zeile, p + n)
+        ab = p + 1
+    WEND
+END SUB
+
+' Notizen, Fussnoten, Farben, fett und kursiv in einem Stueck Text, das bei `start`
 ' anfaengt. Was in einer Fussnote steht, hat seine Auszeichnung fuer sich.
 SUB schriftInnen(text AS STRING, start AS INTEGER, BYREF b AS ARRAY OF Bereich)
     DIM rest AS STRING = text
@@ -220,6 +245,7 @@ SUB schriftInnen(text AS STRING, start AS INTEGER, BYREF b AS ARRAY OF Bereich)
             ab = p + n
         WEND
     END IF
+    farbenInnen(rest, start, b)
     innen(rest, start, "\*\*[^*\s](?:[^*]*[^*\s])?\*\*", "fett", 2, FALSE, b)
     innen(rest, start, "__[^_\s](?:[^_]*[^_\s])?__", "fett", 2, TRUE, b)
     innen(rest, start, "\*[^*\s](?:[^*]*[^*\s])?\*", "kursiv", 1, FALSE, b)
@@ -308,7 +334,7 @@ END FUNCTION
 
 ' Der Titel einer Ueberschrift ohne Zeichen
 FUNCTION kapitelTitel$(zeile AS STRING) AS STRING
-    DIM t AS STRING = TRIM$(MID$(zeile, praefixLaenge(zeile)))
+    DIM t AS STRING = ohneFarben$(TRIM$(MID$(zeile, praefixLaenge(zeile))))
     t = REGEX_REPLACE(t, "\*+|<!--.*?-->|" + FUSSNOTE_MUSTER, "")
     ' ein Unterstrich mitten im Wort gehoert zum Wort
     t = REGEX_REPLACE(t, "\b_+|_+\b", "")

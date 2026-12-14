@@ -1,0 +1,151 @@
+' Rauchzeichen -- welche Schriften dieser Rechner hat
+'
+' Steht alles in den Schriftdateien selbst: der Name der Familie, der Schnitt,
+' ob sie Umlaute hat und ob man sie einbetten darf. Gelesen werden nur der
+' Anfang und drei kleine Tafeln, nicht die ganze Datei. Eine Familie zaehlt, wenn
+' sie normal, fett, kursiv und fett-kursiv da ist -- sonst fehlte im Buch etwas.
+' Ohne Oberflaeche; braucht regex.
+
+IMPORT "regex"
+
+CONST FS_KURSIV = 1                 ' OS/2 fsSelection
+CONST FS_FETT = 32
+CONST EINBETTEN_VERBOTEN = 2        ' OS/2 fsType
+
+CLASS Schriftschnitt
+    DIM familie AS STRING
+    DIM platz AS INTEGER            ' 0 normal, 1 fett, 2 kursiv, 3 fett-kursiv
+    DIM symbole AS BOOLEAN          ' kein Text, nur Bildchen
+END CLASS
+
+CLASS Schriftfamilie
+    DIM name AS STRING
+    DIM dateien AS ARRAY OF STRING  ' normal, fett, kursiv, fett-kursiv; "" = fehlt
+    SUB Init(n AS STRING)
+        name = n
+        dateien = ["", "", "", ""]
+    END SUB
+END CLASS
+
+' Wo Schriften liegen, auch die nur fuer diesen Benutzer eingerichteten
+FUNCTION alleSchriftOrdner() AS ARRAY OF STRING
+    DIM windows AS STRING = ENV_GET$("WINDIR", "")
+    IF windows <> "" THEN RETURN [REPLACE$(windows, "\", "/") + "/Fonts", REPLACE$(ENV_GET$("LOCALAPPDATA", ""), "\", "/") + "/Microsoft/Windows/Fonts"]
+    DIM heim AS STRING = ENV_GET$("HOME", "")
+    RETURN ["/usr/share/fonts", "/usr/local/share/fonts", "/Library/Fonts", "/System/Library/Fonts", heim + "/.local/share/fonts", heim + "/.fonts", heim + "/Library/Fonts"]
+END FUNCTION
+
+FUNCTION stueckLesen(f AS FILE, ab AS INTEGER, n AS INTEGER) AS BUFFER
+    FILE_SEEK(f, ab)
+    RETURN FILE_READ_BLOCK(f, n)
+END FUNCTION
+
+' Text aus der Namenstafel: zwei Bytes je Zeichen, das hohe zuerst
+FUNCTION namenText$(b AS BUFFER, ab AS INTEGER, n AS INTEGER) AS STRING
+    DIM aus AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = ab TO ab + n - 2 STEP 2
+        DIM z AS INTEGER = BUFFER_GET_U16(b, i, "be")
+        IF z > 0 AND (z < &HD800 OR z > &HDFFF) THEN aus = aus + CHR$(z)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Der Name der Familie, auf englisch -- so kennt ihn auch das Blatt; "" = keiner
+FUNCTION familienName$(b AS BUFFER) AS STRING
+    DIM anzahl AS INTEGER = BUFFER_GET_U16(b, 2, "be")
+    DIM texte AS INTEGER = BUFFER_GET_U16(b, 4, "be")
+    DIM sonst AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO anzahl - 1
+        DIM e AS INTEGER = 6 + i * 12
+        IF e + 12 > BUFFER_LEN(b) THEN EXIT FOR
+        ' Windows, Unicode, "Familie"
+        IF BUFFER_GET_U16(b, e, "be") = 3 AND BUFFER_GET_U16(b, e + 2, "be") <= 1 AND BUFFER_GET_U16(b, e + 6, "be") = 1 THEN
+            DIM n AS INTEGER = BUFFER_GET_U16(b, e + 8, "be")
+            DIM ab AS INTEGER = texte + BUFFER_GET_U16(b, e + 10, "be")
+            IF ab + n <= BUFFER_LEN(b) THEN
+                DIM name AS STRING = TRIM$(namenText$(b, ab, n))
+                IF BUFFER_GET_U16(b, e + 4, "be") = &H409 THEN RETURN name
+                IF sonst = "" THEN sonst = name
+            END IF
+        END IF
+    NEXT
+    RETURN sonst
+END FUNCTION
+
+' Was in der Datei steckt; NIL = nichts fuer ein Buch
+FUNCTION schnittLesen(datei AS STRING) AS Schriftschnitt
+    DIM f AS FILE = FILE_OPEN(datei, "r")
+    TRY
+        DIM s AS Schriftschnitt = schnittAus(f)
+        FILE_CLOSE(f)
+        RETURN s
+    CATCH e
+        FILE_CLOSE(f)
+    END TRY
+    RETURN NIL
+END FUNCTION
+
+FUNCTION schnittAus(f AS FILE) AS Schriftschnitt
+    DIM ab AS INTEGER = 0
+    DIM kopf AS BUFFER = stueckLesen(f, 0, 16)
+    IF BUFFER_LEN(kopf) < 16 THEN RETURN NIL
+    ' eine Sammlung: die erste darin ist die, die ein PDF daraus nimmt
+    IF BUFFER_GET_U32(kopf, 0, "be") = &H74746366 THEN
+        ab = BUFFER_GET_U32(kopf, 12, "be")
+        kopf = stueckLesen(f, ab, 16)
+    END IF
+    DIM n AS INTEGER = BUFFER_GET_U16(kopf, 4, "be")
+    IF n < 4 OR n > 100 THEN RETURN NIL
+    DIM tafeln AS BUFFER = stueckLesen(f, ab + 12, n * 16)
+    DIM i AS INTEGER
+    DIM name AS STRING = ""
+    DIM os2 AS BUFFER = BUFFER_NEW(0)
+    FOR i = 0 TO n - 1
+        DIM kennung AS INTEGER = BUFFER_GET_U32(tafeln, i * 16, "be")
+        DIM stelle AS INTEGER = BUFFER_GET_U32(tafeln, i * 16 + 8, "be")
+        DIM lang AS INTEGER = BUFFER_GET_U32(tafeln, i * 16 + 12, "be")
+        SELECT CASE kennung
+            CASE &H6E616D65                 ' "name"
+                name = familienName$(stueckLesen(f, stelle, MIN(lang, 65536)))
+            CASE &H4F532F32                 ' "OS/2"
+                os2 = stueckLesen(f, stelle, MIN(lang, 96))
+            CASE &H66766172                 ' "fvar": eine Datei fuer alle Staerken, fett kaeme nicht heraus
+                RETURN NIL
+        END SELECT
+    NEXT
+    IF name = "" OR LEFT$(name, 1) = "@" OR BUFFER_LEN(os2) < 64 THEN RETURN NIL
+    IF (BUFFER_GET_U16(os2, 8, "be") BAND 15) = EINBETTEN_VERBOTEN THEN RETURN NIL
+    ' ohne die Umlaute (Latin-1) ist sie nichts fuer deutschen Text
+    IF (BUFFER_GET_U32(os2, 42, "be") BAND 2) = 0 THEN RETURN NIL
+    DIM s AS Schriftschnitt = NEW Schriftschnitt()
+    s.familie = name
+    DIM wahl AS INTEGER = BUFFER_GET_U16(os2, 62, "be")
+    s.platz = IIF((wahl BAND FS_FETT) > 0, 1, 0) + IIF((wahl BAND FS_KURSIV) > 0, 2, 0)
+    s.symbole = BUFFER_GET(os2, 32) = 5         ' Panose: Zierrat und Zeichen
+    RETURN s
+END FUNCTION
+
+' Alle Familien dieser Ordner, deren vier Schnitte da sind, nach dem Alphabet
+FUNCTION schriftFamilien(ordner AS ARRAY OF STRING) AS ARRAY OF Schriftfamilie
+    DIM alle AS MAP OF Schriftfamilie
+    DIM o AS STRING
+    DIM d AS STRING
+    FOR EACH o IN ordner
+        IF NOT DIR_EXISTS(o) THEN CONTINUE
+        FOR EACH d IN DIR_LIST(o, "", TRUE, "files")
+            IF NOT REGEX_TEST(LOWER$(d), "\.(ttf|otf|ttc)$") THEN CONTINUE
+            DIM datei AS STRING = o + "/" + REPLACE$(d, "\", "/")
+            DIM s AS Schriftschnitt = schnittLesen(datei)
+            IF s = NIL THEN CONTINUE
+            IF s.symbole THEN CONTINUE
+            DIM k AS STRING = LOWER$(s.familie)
+            IF NOT MAPHAS(alle, k) THEN MAPPUT(alle, k, NEW Schriftfamilie(s.familie))
+            IF alle[k].dateien[s.platz] = "" THEN alle[k].dateien[s.platz] = datei
+        NEXT
+    NEXT
+    DIM namen AS ARRAY OF STRING = MAPKEYS(alle)
+    SORT(namen)
+    RETURN [alle[n] FOR n IN namen WHERE ARRAY_INDEXOF(alle[n].dateien, "") < 0]
+END FUNCTION

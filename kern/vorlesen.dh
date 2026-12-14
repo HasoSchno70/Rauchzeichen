@@ -97,7 +97,7 @@ END FUNCTION
 
 FUNCTION leseabsaetze(text AS STRING, von AS INTEGER, bis AS INTEGER) AS ARRAY OF Leseabsatz
     DIM aus AS ARRAY OF Leseabsatz
-    DIM alles AS STRING = REPLACE$(regelText$(text), REGEL_LUECKE, " ") ' ohne Notizen, gleich lang
+    DIM alles AS STRING = REPLACE$(notizFrei$(text), REGEL_LUECKE, " ") ' ohne Notizen, gleich lang
     IF bis < 0 THEN bis = LEN(alles)
     IF bis <= von THEN RETURN aus
     DIM ab AS INTEGER = von             ' hier beginnt die Zeile
@@ -132,7 +132,7 @@ END FUNCTION
 ' Der Absatz ohne seine Auszeichnung; `weg` merkt, was wo fehlt
 SUB zeichenWeg(a AS Leseabsatz)
     a.text = a.roh
-    IF NOT REGEX_TEST(a.roh, "[*_#>]|(?m)^[ \t]*[-+:]") THEN RETURN
+    IF NOT REGEX_TEST(a.roh, "[*_#>]|\]\{\.|(?m)^[ \t]*[-+:]") THEN RETURN
     DIM t AS STRING = a.roh
     DIM b AS Bereich
     FOR EACH b IN auszeichnungen(a.roh)
