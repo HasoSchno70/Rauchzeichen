@@ -193,8 +193,10 @@ SUB probeBrettSchritt()
             GTK_EVENT_SEND(brFlaeche, "motion-notify-event", 34, 24, 1)
             GTK_EVENT_SEND(brFlaeche, "button-release-event", 34, 24, 1)
             PRINT "Grund gezogen: "; ROUND(brSicht.dx - vorher); " gewaehlt "; brWahl <> NIL
+            ' ein Klick mit unruhiger Hand bleibt ein Klick
             GTK_EVENT_SEND(brFlaeche, "button-press-event", 4, 4, 1)
-            GTK_EVENT_SEND(brFlaeche, "button-release-event", 4, 4, 1)
+            GTK_EVENT_SEND(brFlaeche, "motion-notify-event", 6, 5, 1)
+            GTK_EVENT_SEND(brFlaeche, "button-release-event", 6, 5, 1)
             PRINT "Grund geklickt: "; brWahl = NIL; " rechts ["; rechts; "]"
             ' das Rad zoomt an der Maus: was darunter liegt, bleibt
             vorher = brSicht.brettX(100)
@@ -226,9 +228,10 @@ SUB probeBrettSchritt()
             ' Entf nimmt sie vom Brett, die Karte bleibt
             brettTasteSenden("Delete")
             PRINT "Weg: "; GTK_GET_TEXT$(statusLinks); " "; LEN(karten); " ["; brDazuNamen; "]"
-            brettTasteSenden("<Control>Delete")
             ' die Karte rechts, auf dem Brett und im Text
             brettWaehlen(brettWer("Rauk"), NIL)
+            brettTasteSenden("<Control>Delete")
+            PRINT "Strg+Entf: "; aufDemBrett(brett, brettWer("Rauk"))
             karteBezLesen("Karte auf dem Brett")
             brettKapitelSetzen(0)
             karteBezLesen("Am Anfang")
@@ -253,14 +256,20 @@ SUB probeBrettSchritt()
             GTK_SET_TEXT(karteName, "Mirabel")
             beiSignal("karte_getippt", "changed")
             karteSichern()
+            DIM e AS Eintrag
+            FOR EACH e IN buch.liste
+                IF e.titel = "Heimkehr" THEN umbenennen(buch, e, "Heimweg")
+            NEXT
+            projektSichern()
             PRINT "Umbenannt:"; LF; "  "; brettPlatte$()
             ' als Bild
             DIM art AS STRING
+            DIM sichtX AS FLOAT = brSicht.dx
             FOR EACH art IN ["png", "pdf", "svg"]
                 brettAlsBild(datenOrdner + "/brett." + art)
                 PRINT "  "; art; " "; FILESIZE(datenOrdner + "/brett." + art) > 2000; " "; GTK_GET_TEXT$(statusLinks)
             NEXT
-            PRINT "Danach: "; brBild; " "; brSicht.mass <= 1.0
+            PRINT "Danach: "; brBild; " "; brSicht.dx = sichtX
             ' eine Beziehung und eine Figur entfernen
             brettWaehlen(NIL, brett.beziehungen[1])
             beziehungWeg()
@@ -272,7 +281,13 @@ SUB probeBrettSchritt()
             PRINT "Platte:"; LF; "  "; brettPlatte$()
             brettWaehlen(brettWer("Asche"), NIL)
             brettLinieZiehen("Asche", "Rauk")
-            PRINT "Vor dem Verlassen: ["; rechts; "]"
+            PRINT "Vor dem Verlassen: ["; rechts; "] "; INSTR(brettPlatte$(), "[Asche](karten/Asche.md) – [Rauk]") > 0
+            ' ein Stand, der hinter einen anderen rueckt, steht auch in der Liste dahinter
+            brettKapitelSetzen(1)
+            beiSignal("bz_neu", "clicked")
+            brettWaehlenIn(bzStandWahl, 0, "bz_stand")
+            brettWaehlenIn(bzAb, 2, "bz_ab")
+            PRINT "Umgeordnet: "; GTK_GET_SELECTED(bzStandWahl); " "; bezstandName$(buch, brWahl.staende[0]); " / "; bezstandName$(buch, brWahl.staende[1])
             uebersichtSetzen(FALSE)
             PRINT "Verlassen: ["; rechts; "] "; GTK_GET_PROPERTY_BOOL(bzFeld, "visible"); " "; brWahl = NIL; " "; GTK_GET_PROPERTY_BOOL(brettFeld, "visible")
             beiSignal("beenden", "activate")

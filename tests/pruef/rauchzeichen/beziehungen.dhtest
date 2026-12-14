@@ -89,6 +89,9 @@ SUB gilt()
     NEXT
     PRINT aus
 END SUB
+z.staende[0].her = "kennt ihn"
+PRINT beziehungLeer(z)
+z.staende[0].her = ""
 z.staende[0].art = "Freundschaft"
 gilt()
 ' eine Aenderung faengt an wie der Stand davor
@@ -126,6 +129,7 @@ IMPORT "{sammlung}/_beziehungen.dh"
 1 1 3 -1
 Heimkehr | Heimkehr #2 | TRUE TRUE
 TRUE TRUE 1
+FALSE
 0=Freundschaft 1=Freundschaft 2=Freundschaft 3=Freundschaft 
 Freundschaft [mag sie]
 TRUE 3 FALSE
@@ -271,6 +275,19 @@ FOR i = 0 TO 13
     NEXT
 NEXT
 PRINT "bei 14: "; uebereinander
+' zwei liegen nebeneinander, eine allein am Anfang
+buchAnlegen("b")
+DIM zwei AS Beziehungsbrett = NEW Beziehungsbrett()
+figurenLegen(zwei, [wer("Rauk"), wer("Mira")])
+plaetzeZeigen(zwei)
+zwei = NEW Beziehungsbrett()
+figurenLegen(zwei, [wer("Rauk")])
+plaetzeZeigen(zwei)
+' die eigenen Arten nach dem Alphabet, jede einmal
+beziehungAnlegen(zwei, wer("Rauk"), wer("Mira")).staende[0].art = "Pflicht"
+beziehungAnlegen(zwei, wer("Rauk"), wer("Asche")).staende[0].art = "Alte Schuld"
+beziehungAnlegen(zwei, wer("Mira"), wer("Asche")).staende[0].art = "Pflicht"
+PRINT JOIN$(eigeneArten(zwei), ", ")
 --- datei rz.dh
 IMPORT "{sammlung}/_beziehungen.dh"
 --- erwartet
@@ -283,6 +300,9 @@ Asche FALSE FALSE
 Asche TRUE 5
 Mira 410,220; Neu 630,0; Hütte 300,90; Asche 0,0; Rauk 30,230; 
 bei 14: 0
+Rauk 0,150; Mira 440,150; 
+Rauk 0,0; 
+Alte Schuld, Pflicht
 
 === linien von rand zu rand, das schild weicht aus, der ausschnitt
 IMPORT "rz.dh"

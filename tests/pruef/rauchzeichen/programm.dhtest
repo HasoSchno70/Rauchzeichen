@@ -3059,6 +3059,7 @@ Neue Figur
 Neuer Ort
 Neues Ding
 Figur: Neue Figur]
+Strg+Entf: TRUE
 Karte auf dem Brett: Rauk | BEZIEHUNGEN · KAPITEL 3 2 TRUE
 Am Anfang: Rauk | BEZIEHUNGEN · AM ANFANG 2 TRUE
 Zurueck: FALSE rechts [karten] Rauk geht durch den Nebel. Mira wartet,
@@ -3081,7 +3082,7 @@ Umbenannt:
   Hin: traut ihr,
   Hin: mehr als sich
   Her: hält ihn für einen Träumer, der nie fertig wird
-  Ab: Heimkehr
+  Ab: Heimweg
   Art: Geheimnis
   Hin: verschweigt ihr das Feuer
   Her: hält ihn für einen Träumer, der nie fertig wird
@@ -3110,10 +3111,11 @@ Platte:
   Hin: traut ihr,
   Hin: mehr als sich
   Her: hält ihn für einen Träumer, der nie fertig wird
-  Ab: Heimkehr
+  Ab: Heimweg
   Art: Geheimnis
   Hin: verschweigt ihr das Feuer
   Her: hält ihn für einen Träumer, der nie fertig wird
-Vor dem Verlassen: [beziehung]
+Vor dem Verlassen: [beziehung] TRUE
+Umgeordnet: 1 ab 1 · Ankunft / ab 2 · Glut
 Verlassen: [karten] FALSE TRUE FALSE
 Ende.

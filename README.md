@@ -14,7 +14,7 @@ Grammatik aus dem Modul `grammar`.
 
 **Ein Arbeitsplatz mit eigenen Farben.** Ganz links steht die Leiste mit den
 Bereichen, jeder in seiner Farbe: *Schreiben*, *Übersicht*, *Pinnwand*,
-*Zeitstrahl*, *Szene*, *Karten*, *Recherche*, *Notizen*, *Korrektur*, *Stil*, *Finden* und *Buch*; dieselbe Farbe trägt rechts der Kopf
+*Zeitstrahl*, *Beziehungen*, *Szene*, *Karten*, *Recherche*, *Notizen*, *Korrektur*, *Stil*, *Finden* und *Buch*; dieselbe Farbe trägt rechts der Kopf
 des Feldes, das der Knopf öffnet. Ein zweiter Klick oder das Kreuz im Kopf
 schließt es. Was ein Projekt braucht, ist blass, solange keines offen ist.
 
@@ -27,7 +27,37 @@ hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text. Wird es
 niedrig, zeigt die Leiste links nur noch die Sinnbilder.
 
-## Stand: Stufe 32 – Schrift und Farbe
+## Stand: Stufe 33 – Beziehungsbrett
+
+![Das Brett mit vier Karten, farbigen Linien dazwischen und der gewählten Beziehung rechts](screenshot-beziehungen.png)
+
+**Wer steht zu wem, und wie?** *Beziehungen* in der Leiste links oder
+`Strg+Umschalt+F5` zeigt die Figuren als Karten auf einer freien Fläche. Es sind
+dieselben Karten wie unter *Karten*; die Figuren liegen von selbst da, Orte und Dinge
+holt *Dazuholen …*.
+
+- **Schieben und verbinden:** Karten lassen sich mit der Maus verschieben. Zeigt man
+  auf eine, erscheint an ihrem Rand ein Kreis; von dort zieht man eine Linie zu einer
+  anderen. Das Mausrad zoomt, der leere Grund schiebt das ganze Brett.
+- **Zwei Sichten:** Rechts steht, welcher Art die Beziehung ist – Familie, Liebe,
+  Freundschaft, Feindschaft, Geheimnis oder eine eigene, jede mit ihrer Farbe – und
+  was jeder der beiden über den anderen denkt. Das muss nicht dasselbe sein.
+- **Im Lauf des Buchs:** *Später wird es anders* legt einen neuen Stand an, der ab
+  einem Kapitel gilt. Der Regler unter dem Brett geht durch die Kapitel und zeigt, wie
+  es dann steht; wer noch nicht aufgetreten ist, bleibt blass.
+- **Mit dem Text verbunden:** Unter jeder Beziehung stehen die Szenen, in denen beide
+  vorkommen, und ein Klick öffnet sie. Gepunktete Linien zeigen Figuren, die sich oft
+  begegnen und noch keine Beziehung haben; *Hinweise* schaltet sie ab.
+- **Beim Schreiben** steht in der Karte einer Figur, wie sie zu den anderen steht, und
+  zwar in dem Kapitel, das gerade auf dem Blatt liegt.
+- **Als Bild …** speichert das ganze Brett als PNG, PDF oder SVG.
+
+Mit der Tastatur: Pfeile rücken die gewählte Karte, `+`, `-` und `0` zoomen, `Entf`
+nimmt die Karte vom Brett oder entfernt die Beziehung. Alles steht lesbar in
+`beziehungen.md` neben `projekt.rauch` und ist in den Sicherungen dabei. Heißt eine
+Karte oder ein Kapitel anders, zieht die Datei mit.
+
+Aus Stufe 32 – Schrift und Farbe:
 
 ![Die Leiste Schrift und Farbe über dem Blatt, darunter gefärbte Wörter](screenshot-farben.png)
 
@@ -980,7 +1010,9 @@ mittige und rechtsbündige Absätze vom Blatt bis in jede Ausgabe, `statistik.dh
 das Mitzählen, Wochen, Monate und die Vorhersage, `notizen.dhtest` das Finden
 und Abhaken der Notizen und dass sie nicht ins Buch kommen, `expose.dhtest` den Entwurf des Exposés und was
 das Auffrischen ersetzt und was es stehen lässt, `farbe.dhtest` das Färben und wo die
-Farben ankommen, `schriften.dhtest` welche Schriften eines Rechners taugen – alle sechsunddreißig
+Farben ankommen, `schriften.dhtest` welche Schriften eines Rechners taugen,
+`beziehungen.dhtest` was in welchem Kapitel gilt, wer sich trifft und wohin Karten
+und Schilder auf dem Brett kommen – alle siebenunddreißig
 ohne Oberfläche. `grammatik.dhtest`
 prüft, was vom Modul `grammar` auf das Blatt kommt, was LanguageTool gefragt
 wird und was von seiner Antwort gilt; es braucht kein LanguageTool, ein kleiner Ersatz (`_sprachdienst.dh`) antwortet an
@@ -989,7 +1021,7 @@ seiner Stelle. `programm.dhtest` prüft das ganze Programm mit GTK:
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
 dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
-`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-daneben` mit dem zweiten Text neben dem Blatt, `--probe-blattbilder` mit den Bildern im Text, `--probe-lage` mit der Ausrichtung, `--probe-statistik` mit der Schreibstatistik, `--probe-notizen` mit der Liste aller Notizen, `--probe-titelei` mit Widmung und Impressum, `--probe-expose` mit dem Exposé, `--probe-farben` mit Schrift und Farbe, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-Dateien, `--probe-bilder` mit Bildern und Fußnoten, `--probe-synonyme` mit den anderen Wörtern, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
+`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-daneben` mit dem zweiten Text neben dem Blatt, `--probe-blattbilder` mit den Bildern im Text, `--probe-lage` mit der Ausrichtung, `--probe-statistik` mit der Schreibstatistik, `--probe-notizen` mit der Liste aller Notizen, `--probe-titelei` mit Widmung und Impressum, `--probe-expose` mit dem Exposé, `--probe-farben` mit Schrift und Farbe, `--probe-brett` mit dem Beziehungsbrett, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-Dateien, `--probe-bilder` mit Bildern und Fußnoten, `--probe-synonyme` mit den anderen Wörtern, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
 ganzen Projekt, `--probe-bereiche` mit der Leiste links, `--probe-recherche` mit der
 Recherche (geöffnet wird dabei nichts); `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
@@ -1021,7 +1053,9 @@ Zeichen unter der Maus (`GTK_TEXT_POS_AT`), das Menü der rechten Maustaste
 das Ziehen und Ablegen (`GTK_DRAG_SOURCE`, `GTK_DROP_TARGET`) und
 `GTK_SCROLL_TO`. Für die Bilder im Text zeichnet `GTK_TEXT_IMAGE_SET` über eine
 Zeile, ohne den Text anzufassen; was zu sehen ist, prüfen die Proben mit
-`GTK_SNAPSHOT`.
+`GTK_SNAPSHOT`. Das Beziehungsbrett bekam eine Fläche zum Zeichnen (`GTK_CANVAS`, `GTK_DRAW_LINE`,
+`GTK_DRAW_TEXT` …), dazu Maus und Tasten (`GTK_EVENT_GET_X`, `GTK_EVENT_GET_KEY$`)
+und `GTK_CANVAS_SAVE` für das Bild in einer Datei.
 
 ## Wie es weitergeht
 
@@ -1058,7 +1092,9 @@ Zeile, ohne den Text anzufassen; was zu sehen ist, prüfen die Proben mit
 30. ~~Alle Notizen des Buchs, zum Anklicken und Abhaken~~
 31. ~~Widmung und Impressum auf eigenen Seiten~~
 32. ~~Exposé für Verlag und Agentur~~
-33. ~~Schriften des Rechners, Schriftfarben und Hintergrundfarben~~ (dieser Stand)
+33. ~~Schriften des Rechners, Schriftfarben und Hintergrundfarben~~
+34. ~~Beziehungsbrett: wer zu wem wie steht, Kapitel für Kapitel~~ (dieser Stand)
+35. Tabellen
 
 ## Lizenz
 
