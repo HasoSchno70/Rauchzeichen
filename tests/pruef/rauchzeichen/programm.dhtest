@@ -2461,3 +2461,109 @@ Doppelt: FALSE STATT „gegangen“
 Ohne: TRUE TRUE [Für „schön“] ohne Woerterbuch
  
 Ende.
+
+=== daneben: oeffnen, waehlen, mitlesen, tauschen, datei, kapitel, wiederkommen
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei daten/einstellungen.ini
+[fenster]
+breite=1500
+hoehe=780
+[ansicht]
+navigator=ja
+rechts=
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-daneben
+--- erwartet
+Anfangs: FALSE FALSE FALSE | 0 [Dieser Text] TRUE TRUE TRUE TRUE
+    
+Derselbe: TRUE TRUE TRUE | 0 [Dieser Text] FALSE TRUE TRUE FALSE
+    Eins *zwei*.
+Kursiv: TRUE, aenderbar FALSE
+Geht mit: TRUE TRUE TRUE | 0 [Dieser Text] FALSE TRUE TRUE FALSE
+    Eins *zwei* drei.
+TRUE
+Im Projekt zu: FALSE FALSE FALSE | 0 [Dieser Text] FALSE TRUE TRUE FALSE
+    Eins *zwei* drei.
+  teil Tal
+  kapitel Nebel
+  szene Rauk geht
+  szene Anna sieht Rauk
+  kapitel Berg
+  szene Oben
+  teil Ende
+  kapitel Schluss
+  szene Absatz 1 lang
+Rechts: szene
+Erste Szene, also die danach: TRUE TRUE TRUE | 3 [Anna sieht Rauk] TRUE TRUE TRUE TRUE
+    Anna sieht **Rauk**./
+Zu eng, rechts zu: []
+Halb: TRUE, Platz fuers Blatt TRUE
+Eigener Rand: TRUE TRUE
+Fett: TRUE
+Davor: sie selbst: TRUE TRUE TRUE | 2 [Rauk geht] TRUE FALSE TRUE TRUE
+    Rauk geht./
+Geht mit: TRUE TRUE TRUE | 2 [Rauk geht] TRUE FALSE TRUE TRUE
+    Rauk geht weiter.
+Gezogen: 640
+Mit Feld rechts: TRUE TRUE 640
+Danach: 640
+Breite Gliederung: TRUE 640
+Und zurueck: 640
+Noch nicht gespeichert: TRUE TRUE TRUE | 2 [Rauk geht] TRUE FALSE TRUE TRUE
+    Rauk geht nun.
+Danach zwei: TRUE TRUE TRUE | 5 [Oben] TRUE TRUE TRUE TRUE
+    Oben./
+Teil oder Kapitel: TRUE TRUE TRUE | 0 [Tal] TRUE FALSE TRUE TRUE
+    ~Nebel  ·  Rauk geht~/Rauk geht nun./~Anna sieht Rauk~/Anna sieht **Rauk**.//~Berg  ·  Oben~/Oben./
+Naht: TRUE
+Im Kapitel geht es mit: TRUE TRUE TRUE | 0 [Tal] TRUE FALSE TRUE TRUE
+    ~Nebel  ·  Rauk geht~/Rauk geht heim./~Anna sieht Rauk~/Anna sieht **Rauk**.//~Berg  ·  Oben~/Oben./
+Oben: Absatz 30
+Andere, oben: 0
+Wieder: Absatz 30
+Getauscht: Absatz 1 lang | Absatz 30
+Daneben: TRUE TRUE TRUE | 2 [Rauk geht] TRUE FALSE TRUE TRUE
+    Rauk geht heim.
+Blatt gerollt: TRUE TRUE
+Am Stueck: TRUE 3 Absatz 1 lang, unter der Naht TRUE
+Zurueck: FALSE Absatz 1 lang | teil Tal
+TRUE FALSE
+Datei: TRUE TRUE TRUE | 9 [Notiz.md] FALSE FALSE TRUE FALSE
+    Vom Wetter.//Regen.
+Uebersicht: FALSE FALSE FALSE | 9 [Notiz.md] FALSE FALSE TRUE FALSE
+    Vom Wetter.//Regen.
+Fokus: FALSE
+Danach: TRUE TRUE TRUE | 9 [Notiz.md] FALSE FALSE TRUE FALSE
+    Vom Wetter.//Regen.
+Wieder eine Szene: TRUE TRUE TRUE | 2 [Rauk geht] TRUE FALSE TRUE TRUE
+    Rauk geht heim.
+Umbenannt: TRUE TRUE TRUE | 2 [Auf dem Pfad] TRUE FALSE TRUE TRUE
+    Rauk geht heim.
+Entfernt: TRUE TRUE TRUE | 4 [Oben] TRUE TRUE TRUE TRUE
+    Oben./
+Esc: TRUE TRUE
+Gemerkt: TRUE kapitel:szenen/Oben.md projekt.rauch
+Projekt zu: FALSE FALSE FALSE | 3 [Berg] TRUE TRUE TRUE TRUE
+    ~Oben~/Oben./
+Wieder offen: TRUE TRUE TRUE | 3 [Berg] TRUE TRUE TRUE TRUE
+    ~Oben~/Oben./
+Geschlossen: FALSE FALSE
+Bleibt zu: FALSE FALSE FALSE | 3 [Berg] TRUE TRUE TRUE TRUE
+    ~Oben~/Oben./
+Auf, wie zuletzt: TRUE TRUE TRUE | 3 [Berg] TRUE TRUE TRUE TRUE
+    ~Oben~/Oben./
+TRUE TRUE
+Auf dem Blatt: Notiz.md | Vom Wetter.
+Daneben: TRUE TRUE TRUE | 1 [Brief.md] FALSE TRUE TRUE TRUE
+    Liebe Anna.
+Er selbst: TRUE TRUE TRUE | 0 [Dieser Text] FALSE TRUE TRUE FALSE
+    Vom Wetter.//Regen.
+TRUE
+Anderer Name: TRUE TRUE TRUE | 0 [Dieser Text] FALSE TRUE TRUE FALSE
+    Neu *gelesen*.
+Ende.

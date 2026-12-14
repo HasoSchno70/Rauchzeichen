@@ -26,7 +26,30 @@ ihren Farben, ebenso der Stand jeder Szene.
 hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text.
 
-## Stand: Stufe 25 – Nach dem Probeschreiben
+## Stand: Stufe 26 – Zwei Texte nebeneinander
+
+![Links die nächste Szene zum Nachlesen, rechts das Blatt](screenshot-neben.png)
+
+`Strg+F9`, der Knopf oben rechts oder *Ansicht › Zweiter Text daneben* stellt
+links neben das Blatt einen zweiten Text **zum Lesen**. Geschrieben wird weiter
+rechts.
+
+- **Was dort steht**, wählt man in der Liste im Kopf: eine Szene, ein ganzes
+  Kapitel oder einen Teil. Beim ersten Mal ist es die Szene davor, an die man
+  anschließt. Die Pfeile blättern weiter, der Ordner holt einen Text oder eine
+  Word-Datei von der Platte.
+- **Er liest mit:** Steht auf dem Blatt etwas, das auch links zu sehen ist, geht
+  es beim Tippen dort mit. So lässt sich ein langer Text an zwei Stellen zugleich
+  ansehen, auch ohne Projekt.
+- **Tauschen** legt den linken Text aufs Blatt und das Blatt nach links, jeden an
+  der Stelle, an der man war.
+- **Die Breite** zieht man am Strich dazwischen. Ist das Fenster für zwei Blätter
+  und ein Feld rechts zu schmal, geht das Feld zu; öffnet man es wieder, gibt der
+  linke Text nach. Beim nächsten Mal steht beides wieder so da, und jeder Text
+  ist dort aufgeschlagen, wo man in dieser Sitzung zuletzt las.
+- In der Übersicht, beim Vergleichen, beim Drucken und im Fokus ist er so lange weg.
+
+Aus Stufe 25 – Nach dem Probeschreiben:
 
 Ein Brief und ein Buchkapitel, von der ersten Zeile bis zum fertigen PDF mit
 diesem Programm geschrieben. Was dabei gestört hat, ist behoben:
@@ -763,6 +786,7 @@ dhrt test tests/pruef
 `markdown.dhtest` Auszeichnung, Gliederung, Formatieren und Suche,
 `projekt.dhtest` Anlegen, Umbauen und Zusammensetzen der Projekte,
 `kapitel.dhtest` das Zusammenfügen der Szenen auf einem Blatt und das Zerlegen,
+`daneben.dhtest` was neben dem Blatt stehen kann und wie es wiedergefunden wird,
 `karten.dhtest` die Karten und ihre Namen im Text, `szene.dhtest` die Angaben
 je Szene und das Schreibziel, `stil.dhtest` die Stilprüfung,
 `uebersicht.dhtest` Zeilen, Summen und Filter der Tabelle,
@@ -787,7 +811,7 @@ sich öffnen lässt, `vorlesen.dhtest` welche Sätze die Stimme bekommt und wo
 sie im Text stehen, `drucken.dhtest` Vorlagen, Lücken, den Briefkopf, den Satz
 von Brief und Artikel und welche Seiten gemeint sind, `bilder.dhtest` Bilder und
 Fußnoten vom Text bis in jede Ausgabe und zurück aus Word, `synonyme.dhtest` andere
-Wörter: das Nachschlagen, die Reihenfolge und das Beugen – alle neunundzwanzig
+Wörter: das Nachschlagen, die Reihenfolge und das Beugen – alle dreißig
 ohne Oberfläche. `grammatik.dhtest`
 prüft, was vom Modul `grammar` auf das Blatt kommt, was LanguageTool gefragt
 wird und was von seiner Antwort gilt; es braucht kein LanguageTool, ein kleiner Ersatz (`_sprachdienst.dh`) antwortet an
@@ -796,7 +820,7 @@ seiner Stelle. `programm.dhtest` prüft das ganze Programm mit GTK:
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
 dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
-`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-Dateien, `--probe-bilder` mit Bildern und Fußnoten, `--probe-synonyme` mit den anderen Wörtern, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
+`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-daneben` mit dem zweiten Text neben dem Blatt, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-Dateien, `--probe-bilder` mit Bildern und Fußnoten, `--probe-synonyme` mit den anderen Wörtern, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
 ganzen Projekt, `--probe-bereiche` mit der Leiste links, `--probe-recherche` mit der
 Recherche (geöffnet wird dabei nichts); `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
@@ -856,7 +880,8 @@ das Ziehen und Ablegen (`GTK_DRAG_SOURCE`, `GTK_DROP_TARGET`) und
 23. ~~Drucken mit Seitenansicht; Vorlagen für Brief, Artikel, Manuskript~~
 24. ~~Bilder und Fußnoten~~
 25. ~~Andere Wörter, in der richtigen Form eingesetzt~~
-26. ~~Bilder in den Sicherungen~~ (dieser Stand)
+26. ~~Bilder in den Sicherungen~~
+27. ~~Zwei Texte nebeneinander~~ (dieser Stand)
 
 ## Lizenz
 

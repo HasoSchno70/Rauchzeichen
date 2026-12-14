@@ -74,6 +74,11 @@ END SUB
 ' Wie viel Breite der Mitte bleibt, vom Fenster aus gerechnet: was dort steht,
 ' hat eine Mindestbreite und meldet nie weniger.
 FUNCTION mitteFrei() AS INTEGER
+    RETURN mitteGanz() - IIF(nbSichtbar(), GTK_GET_PROPERTY_INT(nbTeiler, "position") + 10, 0)
+END FUNCTION
+
+' Samt dem zweiten Text neben dem Blatt
+FUNCTION mitteGanz() AS INTEGER
     DIM frei AS INTEGER = GTK_GET_WIDTH(kopf)
     IF NOT fokus THEN frei = frei - GTK_GET_WIDTH(schiene)
     IF navigator AND NOT fokus THEN frei = frei - GTK_GET_PROPERTY_INT(teiler, "position")

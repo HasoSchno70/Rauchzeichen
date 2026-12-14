@@ -1,0 +1,19 @@
+' Gemeinsames der Faelle in daneben.dhtest
+IMPORT "_kapitel.dh"
+IMPORT "../../../kern/daneben.dh"
+
+' Aus "art:Titel", s = Szene; die Datei heisst wie sie
+FUNCTION buchAus(zeilen AS ARRAY OF STRING) AS Projekt
+    DIM p AS Projekt = NEW Projekt("Buch", "Buch")
+    DIM z AS STRING
+    FOR EACH z IN zeilen
+        DIM t AS ARRAY OF STRING = SPLIT$(z, ":")
+        ARRAY_PUSH(p.liste, NEW Eintrag(IIF(t[0] = "s", "szene", t[0]), t[1], IIF(t[0] = "s", t[1] + ".md", "")))
+    NEXT
+    RETURN p
+END FUNCTION
+
+FUNCTION name$(e AS Eintrag) AS STRING
+    IF e = NIL THEN RETURN "-"
+    RETURN e.titel
+END FUNCTION

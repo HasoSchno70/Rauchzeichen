@@ -1,0 +1,187 @@
+' Rauchzeichen -- die Probe fuer den zweiten Text daneben (--probe-daneben):
+' oeffnen, waehlen, blaettern, mitlesen beim Tippen, tauschen, eine Datei, ein
+' Kapitel, Szene weg, zu und wieder auf. Wie probe.dh ohne Dialoge, mit Protokoll.
+
+DIM nbNaviVorher AS INTEGER
+
+SUB nbLesen(was AS STRING)
+    PRINT was; ": "; GTK_GET_PROPERTY_BOOL(nbFeld, "visible"); " "; GTK_GET_CHECKED(kNeben); " "; GTK_GET_CHECKED(pNeben); " | "; GTK_GET_SELECTED(nbWahl); " ["; TRIM$(GTK_GET_TEXT$(nbWahl)); "] "; GTK_GET_PROPERTY_BOOL(nbBlaettern, "visible"); " "; GTK_GET_PROPERTY_BOOL(kNbZurueck, "sensitive"); " "; GTK_GET_PROPERTY_BOOL(kNbVor, "sensitive"); " "; GTK_GET_PROPERTY_BOOL(kNbTausch, "sensitive")
+    PRINT "    "; LEFT$(REPLACE$(REPLACE$(GTK_GET_TEXT$(nbBlatt), NAHT, "~"), LF, "/"), 120)
+END SUB
+
+SUB nbWaehlen(nr AS INTEGER)
+    GTK_SET_SELECTED(nbWahl, nr)
+END SUB
+
+' Wie ein Absatz ihrer Laenge: so oft, dass es etwas zu rollen gibt
+FUNCTION nbLang$(wort AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 1 TO 60
+        aus = aus + "Absatz " + STR$(i) + " " + wort + "." + LF + LF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+SUB probeDanebenSchritt()
+    schritt = schritt + 1
+    SELECT CASE schritt
+        CASE 1
+            nbLesen("Anfangs")
+            ' ohne Projekt: derselbe Text noch einmal, und er geht mit
+            GTK_SET_TEXT(blatt, !"Eins *zwei*.")
+            GTK_SET_CHECKED(kNeben, TRUE)
+            beiSignal("nb_knopf", "toggled")
+            nbLesen("Derselbe")
+            PRINT "Kursiv: "; GTK_TEXT_HAS_TAG(nbBlatt, "kursiv", 6); ", aenderbar "; GTK_GET_PROPERTY_BOOL(nbBlatt, "editable")
+            GTK_SET_TEXT(blatt, !"Eins *zwei* drei.")
+        CASE 2
+            nbLesen("Geht mit")
+            GTK_SET_TEXT(blatt, !"# Tal\n## Nebel\nRauk geht.\n\n* * *\n\nAnna sieht **Rauk**.\n## Berg\nOben.\n# Ende\n## Schluss\n" + nbLang$("lang"))
+            PRINT projektNeu(datenOrdner + "/Buch", TRUE)
+            nbLesen("Im Projekt zu")
+            DIM e AS Eintrag
+            FOR EACH e IN buch.liste
+                PRINT "  "; e.art; " "; e.titel
+            NEXT
+            rechtsSetzen("szene", TRUE)
+        CASE 3
+            PRINT "Rechts: "; rechts
+            GTK_SET_CHECKED(pNeben, TRUE)
+            beiSignal("nb_menue", "toggled")
+            nbLesen("Erste Szene, also die danach")
+            PRINT "Zu eng, rechts zu: ["; rechts; "]"
+        CASE 4
+            DIM w AS INTEGER = GTK_GET_PROPERTY_INT(nbTeiler, "position")
+            PRINT "Halb: "; ABS(w - mitteGanz() \ 2) < 20; ", Platz fuers Blatt "; mitteFrei() = mitteGanz() - w - 10
+            ' am Teiler gezogen; ein Feld rechts drueckt es nur, solange es da ist
+            GTK_SET_PROPERTY(nbTeiler, "position", 640)
+            PRINT "Eigener Rand: "; GTK_GET_PROPERTY_INT(nbBlatt, "left-margin") = spaltenRand(GTK_GET_WIDTH(nbBlatt), groesse, spalte); " "; GTK_GET_PROPERTY_INT(blatt, "left-margin") = spaltenRand(GTK_GET_WIDTH(blatt), groesse, spalte)
+            PRINT "Fett: "; GTK_TEXT_HAS_TAG(nbBlatt, "fett", 14)
+            beiSignal("nb_zurueck", "clicked")
+            nbLesen("Davor: sie selbst")
+            GTK_SET_TEXT(blatt, "Rauk geht weiter.")
+        CASE 5
+            nbLesen("Geht mit")
+            PRINT "Gezogen: "; nbBreite
+            rechtsSetzen("szene", TRUE)
+        CASE 6
+            PRINT "Mit Feld rechts: "; GTK_GET_PROPERTY_INT(nbTeiler, "position") < 640; " "; GTK_GET_WIDTH(flaeche) >= NB_BLATT_ENG - 10; " "; nbBreite
+            rechtsSetzen("szene", FALSE)
+        CASE 7
+            PRINT "Danach: "; GTK_GET_PROPERTY_INT(nbTeiler, "position")
+            ' auch wenn GTK es selbst zusammenschiebt: hier macht sich die Gliederung breit
+            nbNaviVorher = GTK_GET_PROPERTY_INT(teiler, "position")
+            GTK_SET_PROPERTY(teiler, "position", 700)
+        CASE 8
+            PRINT "Breite Gliederung: "; GTK_GET_PROPERTY_INT(nbTeiler, "position") < 640; " "; nbBreite
+            GTK_SET_PROPERTY(teiler, "position", nbNaviVorher)
+        CASE 9
+            PRINT "Und zurueck: "; GTK_GET_PROPERTY_INT(nbTeiler, "position")
+            ' eben getippt und noch nicht gespeichert: das Blatt gilt, nicht die Datei
+            GTK_SET_TEXT(blatt, "Rauk geht nun.")
+            textHolen()
+            beiSignal("nb_vor", "clicked")
+            beiSignal("nb_zurueck", "clicked")
+            nbLesen("Noch nicht gespeichert")
+            beiSignal("nb_vor", "clicked")
+            beiSignal("nb_vor", "clicked")
+            nbLesen("Danach zwei")
+            ' eine Ueberschrift: alle Szenen darunter
+            nbWaehlen(0)
+            nbLesen("Teil oder Kapitel")
+            PRINT "Naht: "; GTK_TEXT_HAS_TAG(nbBlatt, "naht", 2)
+            GTK_SET_TEXT(blatt, "Rauk geht heim.")
+        CASE 10
+            nbLesen("Im Kapitel geht es mit")
+            ' das lange: nach unten rollen, weg und wieder hin
+            nbWaehlen(LEN(buch.liste) - 1)
+        CASE 11
+            GTK_TEXT_SCROLL_TO(nbBlatt, INSTR(GTK_GET_TEXT$(nbBlatt), "Absatz 30"), 0.0)
+        CASE 12
+            PRINT "Oben: "; MID$(GTK_GET_TEXT$(nbBlatt), nbOben(), 9)
+            nbWaehlen(2)
+            PRINT "Andere, oben: "; nbOben()
+            nbWaehlen(LEN(buch.liste) - 1)
+        CASE 13
+            PRINT "Wieder: "; MID$(GTK_GET_TEXT$(nbBlatt), nbOben(), 9)
+            ' tauschen: wo man las, schreibt man
+            beiSignal("nb_tauschen", "clicked")
+            PRINT "Getauscht: "; offenEintrag.titel; " | "; MID$(GTK_GET_TEXT$(blatt), GTK_TEXT_GET_CURSOR(blatt), 9)
+            nbLesen("Daneben")
+        CASE 14
+            ' dort ist das Blatt jetzt auch zu sehen, nicht am Anfang
+            DIM z, y AS INTEGER
+            z = -1
+            FOR y = 100 TO 300 STEP 12
+                z = MAX(z, GTK_TEXT_POS_AT(blatt, GTK_GET_PROPERTY_INT(blatt, "left-margin") + 4, y))
+            NEXT
+            PRINT "Blatt gerollt: "; INSTR(GTK_GET_TEXT$(blatt), "Absatz 20") < z; " "; z < INSTR(GTK_GET_TEXT$(blatt), "Absatz 40")
+            ' ein Kapitel aufs Blatt, und wieder zurueck
+            nbWaehlen(0)
+            beiSignal("nb_tauschen", "clicked")
+            PRINT "Am Stueck: "; amStueck(); " "; LEN(stuecke); " "; nbEintrag.titel; ", unter der Naht "; GTK_TEXT_GET_CURSOR(blatt) = stuecke[0].ab
+            beiSignal("nb_tauschen", "clicked")
+            PRINT "Zurueck: "; amStueck(); " "; offenEintrag.titel; " | "; nbEintrag.art; " "; nbEintrag.titel
+        CASE 15
+            ' eine Datei von der Platte
+            WRITEALL(datenOrdner + "/Notiz.md", !"Vom Wetter.\n\nRegen.")
+            PRINT nbDateiSetzen(datenOrdner + "/Notiz.md"); " "; nbDateiSetzen(datenOrdner + "/gibt es nicht.md", TRUE)
+            nbNeu()
+            nbLesen("Datei")
+            ' die andere Ansicht: daneben ist weg, der Knopf aus, danach wieder da
+            uebersichtSetzen(TRUE)
+            nbLesen("Uebersicht")
+            uebersichtSetzen(FALSE)
+            fokusSetzen(TRUE)
+            PRINT "Fokus: "; GTK_GET_PROPERTY_BOOL(nbFeld, "visible")
+            fokusSetzen(FALSE)
+            nbLesen("Danach")
+            nbWaehlen(2)
+            nbLesen("Wieder eine Szene")
+            ' umbenannt: die Auswahl zieht mit
+            umbenennen(buch, buch.liste[2], "Auf dem Pfad")
+            projektListeBauen(stelleVon(offenEintrag))
+            nbLesen("Umbenannt")
+        CASE 16
+            ' die Szene daneben in den Papierkorb
+            eintragEntfernen(2)
+            nbLesen("Entfernt")
+            ' Esc fuehrt zurueck aufs Blatt
+            GTK_SET_PROPERTY(nbBlatt, "has-focus", TRUE)
+            beiSignal("esc", "activate")
+            PRINT "Esc: "; GTK_GET_PROPERTY_BOOL(nbFeld, "visible"); " "; GTK_GET_PROPERTY_BOOL(blatt, "is-focus")
+            nbWaehlen(3)
+            PRINT "Gemerkt: "; einstJa("daneben.an", FALSE); " "; einstText$("daneben.was", ""); " "; BASENAME(einstText$("daneben.bei", ""))
+        CASE 17
+            projektSchliessen()
+            nbLesen("Projekt zu")
+            projektOeffnen(datenOrdner + "/Buch/projekt.rauch")
+            nbLesen("Wieder offen")
+            beiSignal("nb_zu", "clicked")
+            PRINT "Geschlossen: "; GTK_GET_PROPERTY_BOOL(nbFeld, "visible"); " "; einstJa("daneben.an", TRUE)
+            projektSchliessen()
+            projektOeffnen(datenOrdner + "/Buch/projekt.rauch")
+            nbLesen("Bleibt zu")
+            GTK_SET_CHECKED(pNeben, TRUE)
+            beiSignal("nb_menue", "toggled")
+            nbLesen("Auf, wie zuletzt")
+            ' ohne Projekt: Datei und Text tauschen
+            projektSchliessen()
+            WRITEALL(datenOrdner + "/Brief.md", "Liebe Anna.")
+            PRINT ladenAus(datenOrdner + "/Brief.md"); " "; nbDateiSetzen(datenOrdner + "/Notiz.md")
+            nbNeu()
+            beiSignal("nb_tauschen", "clicked")
+            PRINT "Auf dem Blatt: "; BASENAME(pfad); " | "; LEFT$(GTK_GET_TEXT$(blatt), 11)
+            nbLesen("Daneben")
+            nbWaehlen(0)
+            nbLesen("Er selbst")
+            ' unter anderem Namen gespeichert bleibt es daneben
+            PRINT speichernNach(datenOrdner + "/Wetter.md", FALSE)
+            textSetzen(!"Neu *gelesen*.")
+            nbLesen("Anderer Name")
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(ruheMs + 2 * TAKT_MS, "probe")
+END SUB

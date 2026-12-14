@@ -116,6 +116,7 @@ SUB projektListeBauen(wahl AS INTEGER)
     uebersichtZeigen()
     ausgabeZeigen()
     psAktualisieren()
+    nbZeigen()
 END SUB
 
 ' Der Kreis neben der Wortzahl
@@ -202,6 +203,7 @@ END FUNCTION
 
 SUB projektUebernehmen(p AS Projekt, szene AS INTEGER)
     startSetzen(FALSE)                   ' solange noch das Vorige gilt
+    nbVergessen()
     druckZu()
     zielleisteSetzen(FALSE)
     karteZu()                            ' die Karte eines vorigen Projekts
@@ -253,6 +255,7 @@ END FUNCTION
 SUB projektSchliessen()
     druckZu()
     IF NOT projektOffen THEN RETURN
+    nbVergessen()
     uebersichtSetzen(FALSE)
     ueberStand = JEDER_STAND
     ueberKarte = NIL

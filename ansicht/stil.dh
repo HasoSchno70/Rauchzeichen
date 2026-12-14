@@ -246,7 +246,7 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .filterleiste.f_strang { background-color: " + kopfGrund$(t, "strang") + "; }" + nl
     c = c + k + " .filterleiste.f_strang label.bandtitel, " + k + " .filterleiste.f_strang label.summe { color: " + kopfSchrift$(t, "strang") + "; }" + nl
     ' die Schalter in einem Band, auf dem Zeitstrahl und im Vergleich
-    FOR EACH bereich IN ["strang", "szene", "buch"]
+    FOR EACH bereich IN ["strang", "szene", "buch", "schreiben"]
         DIM fb AS STRING = k + " .filterleiste.f_" + bereich
         c = c + fb + " .reihung button, " + fb + " .bandknopf { background-image: none; box-shadow: none; text-shadow: none; border-color: " + farbe$(t, "linie") + "; background-color: " + misch$(kopfGrund$(t, bereich), farbe$(t, "seite"), 0.16) + "; }" + nl
         c = c + fb + " .reihung button label, " + fb + " .bandknopf label, " + fb + " button image { color: " + kopfSchrift$(t, bereich) + "; }" + nl
@@ -254,6 +254,8 @@ FUNCTION themaCss$(t AS STRING) AS STRING
         c = c + fb + " .reihung button:checked label { color: " + kopfGrund$(t, bereich) + "; }" + nl
         c = c + fb + " .bandknopf:hover { background-color: " + misch$(kopfGrund$(t, bereich), farbe$(t, "seite"), 0.28) + "; }" + nl
     NEXT
+    c = c + k + " .filterleiste.f_schreiben { background-color: " + kopfGrund$(t, "schreiben") + "; }" + nl
+    c = c + k + " .filterleiste.f_schreiben button:disabled image { opacity: 0.35; }" + nl
     c = c + k + " .filterleiste.f_szene { background-color: " + kopfGrund$(t, "szene") + "; }" + nl
     c = c + k + " .filterleiste.f_szene label.summe { color: " + kopfSchrift$(t, "szene") + "; }" + nl
     c = c + k + " .filterleiste.f_buch { background-color: " + kopfGrund$(t, "buch") + "; }" + nl
@@ -607,7 +609,9 @@ END FUNCTION
 
 ' Die Seite unter der Schreibspalte: ein Verlauf mit harten Kanten und
 ' einem weichen Schatten, quer ueber den Text (rollt also nicht weg).
-FUNCTION seitenCss$(t AS STRING, breite AS INTEGER, rand AS INTEGER) AS STRING
+' Das zweite Blatt ist anders breit und bekommt sein eigenes: die Regeln duerfen
+' nicht beide gelten, sonst gewinnt die spaeter gesetzte.
+FUNCTION seitenCss$(t AS STRING, breite AS INTEGER, rand AS INTEGER, welche AS STRING = ".schreibtisch:not(.neben)") AS STRING
     DIM links AS INTEGER = MAX(0, rand - SEITEN_POLSTER)
     DIM rechts AS INTEGER = MIN(breite, breite - rand + SEITEN_POLSTER)
     DIM tisch AS STRING = farbe$(t, "tisch")
@@ -620,7 +624,7 @@ FUNCTION seitenCss$(t AS STRING, breite AS INTEGER, rand AS INTEGER) AS STRING
         DIM a AS INTEGER = MAX(0, links - 14)
         verlauf = tisch + " 0px, " + tisch + " " + STR$(a) + "px, " + schatten + " " + STR$(links) + "px, " + seite + " " + STR$(links) + "px, " + seite + " " + STR$(rechts) + "px, " + schatten + " " + STR$(rechts) + "px, " + tisch + " " + STR$(rechts + 14) + "px, " + tisch + " 100%"
     END IF
-    RETURN "window." + t + " .schreibtisch textview text { background-image: linear-gradient(to right, " + verlauf + "); }"
+    RETURN "window." + t + " " + welche + " textview text { background-image: linear-gradient(to right, " + verlauf + "); }"
 END FUNCTION
 
 FUNCTION schriftGueltig(s AS STRING) AS BOOLEAN

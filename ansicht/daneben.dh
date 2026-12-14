@@ -1,0 +1,453 @@
+' Rauchzeichen -- ein zweiter Text neben dem Blatt (Strg+F9), nur zum Lesen:
+' eine andere Szene, ein ganzes Kapitel, eine Datei von der Platte oder derselbe
+' Text noch einmal, um an zwei Stellen zugleich zu sein. Was davon auch auf dem
+' Blatt steht, folgt beim Tippen. Tauschen legt ihn aufs Blatt und das Blatt daneben.
+'
+' Gemerkt wird, was zuletzt bei welchem Buch oder Text daneben stand.
+
+CONST FILTER_NEBEN = "Texte und Word|*.md;*.txt;*.markdown;*.text;*.docx"
+CONST NB_BLATT_MIN = 480             ' so viel behaelt das Blatt, sonst weicht das Feld rechts
+CONST NB_BLATT_ENG = 400             ' und so viel, wenn es doch offen ist
+
+FUNCTION nbGewaehlt() AS BOOLEAN
+    RETURN nbEintrag <> NIL OR nbDatei <> "" OR nbSelbst
+END FUNCTION
+
+FUNCTION nbSichtbar() AS BOOLEAN
+    RETURN nbGewaehlt() AND NOT fokus AND NOT ueberAn AND NOT startAn AND NOT druckSichtbar()
+END FUNCTION
+
+FUNCTION nbFokus() AS BOOLEAN
+    RETURN nbSichtbar() AND GTK_GET_PROPERTY_BOOL(nbBlatt, "is-focus")
+END FUNCTION
+
+' --- Was daneben steht ---------------------------------------------------------------
+
+' Woran es wiederzuerkennen ist; "" = nichts
+FUNCTION nbAdresse$() AS STRING
+    IF nbEintrag <> NIL THEN RETURN danebenAdresse$(buch, nbEintrag)
+    IF nbDatei <> "" THEN RETURN "datei:" + nbDatei
+    RETURN IIF(nbSelbst, "selbst:", "")
+END FUNCTION
+
+SUB nbLeeren()
+    nbStelleMerken()
+    nbEintrag = NIL
+    nbDatei = ""
+    nbDateiText = ""
+    nbSelbst = FALSE
+    nbStuecke = []
+    nbKennung = ""
+END SUB
+
+' Ein anderes Buch oder ein anderer Text kommt aufs Blatt
+SUB nbVergessen()
+    nbLeeren()
+    DIM leer AS MAP OF INTEGER
+    nbStellen = leer
+    nbBei = "-"
+    nbAnsicht()
+END SUB
+
+' FALSE = in dieser Ueberschrift steht noch keine Szene
+FUNCTION nbEintragSetzen(e AS Eintrag) AS BOOLEAN
+    IF LEN(danebenSzenen(buch, e)) = 0 THEN
+        melden("In „" + e.titel + "“ steht noch keine Szene")
+        RETURN FALSE
+    END IF
+    nbLeeren()
+    nbEintrag = e
+    RETURN TRUE
+END FUNCTION
+
+' Eine Datei von der Platte; leise = beim Wiederkommen, ohne zu fragen
+FUNCTION nbDateiSetzen(p AS STRING, leise AS BOOLEAN = FALSE) AS BOOLEAN
+    DIM t AS STRING
+    TRY
+        IF istWord(p) THEN
+            t = wordText$(wordLesen(p))
+        ELSE
+            t = READALL(p)
+        END IF
+    CATCH e
+        IF NOT leise THEN GTK_MESSAGE$(fenster, "„" + BASENAME(p) + "“ ließ sich nicht öffnen:" + LF + e, "error")
+        RETURN FALSE
+    END TRY
+    nbLeeren()
+    nbDatei = p
+    nbDateiText = t
+    RETURN TRUE
+END FUNCTION
+
+' Was zuletzt bei diesem Buch oder Text daneben stand
+FUNCTION nbWieder() AS BOOLEAN
+    IF zuletzt$() = "" OR einstText$("daneben.bei", "") <> zuletzt$() THEN RETURN FALSE
+    DIM was AS STRING = einstText$("daneben.was", "")
+    IF LEFT$(was, 6) = "datei:" THEN RETURN nbDateiSetzen(MID$(was, 6), TRUE)
+    IF was = "selbst:" AND NOT projektOffen THEN
+        nbSelbst = TRUE
+        RETURN TRUE
+    END IF
+    IF NOT projektOffen THEN RETURN FALSE
+    DIM e AS Eintrag = danebenFinde(buch, was)
+    IF e = NIL THEN RETURN FALSE
+    RETURN nbEintragSetzen(e)
+END FUNCTION
+
+SUB nbMerken()
+    IF zuletzt$() = "" THEN RETURN
+    IF nbGewaehlt() THEN
+        einstSetzen("daneben.bei", zuletzt$())
+        einstSetzen("daneben.was", nbAdresse$())
+        einstSetzenJa("daneben.an", TRUE)
+    ELSEIF einstText$("daneben.bei", "") = zuletzt$() THEN
+        einstSetzenJa("daneben.an", FALSE)
+    END IF
+END SUB
+
+' Nach jedem neuen Text auf dem Blatt: ist es auch ein anderes Dokument?
+SUB nbDokument()
+    IF zuletzt$() <> nbBei THEN
+        nbLeeren()
+        nbBei = zuletzt$()
+        IF einstJa("daneben.an", FALSE) THEN nbWieder()
+    END IF
+    nbAnsicht()
+END SUB
+
+' --- Zeigen ------------------------------------------------------------------------------
+
+FUNCTION nbAufBlatt(e AS Eintrag) AS BOOLEAN
+    RETURN ARRAY_INDEXOF(blattSzenen(), e) >= 0
+END FUNCTION
+
+' Holt die Texte der Szenen. Was auf dem Blatt steht, gilt, wie es dort steht.
+SUB nbHolen()
+    nbStuecke = []
+    IF nbEintrag = NIL THEN RETURN
+    DIM e AS Eintrag
+    FOR EACH e IN danebenSzenen(buch, nbEintrag)
+        DIM t AS STRING = ""
+        TRY
+            IF nbAufBlatt(e) THEN
+                t = blattSzeneText$(e)
+            ELSE
+                t = szenenPlatte$(buch, e)
+            END IF
+        CATCH f
+            melden("„" + e.titel + "“ ließ sich nicht lesen")
+        END TRY
+        ARRAY_PUSH(nbStuecke, NEW Blattstueck(e, IIF(nbEintrag.art = "teil", kapitelAnfang$(buch, e), ""), t))
+    NEXT
+END SUB
+
+FUNCTION nbText$() AS STRING
+    IF nbSelbst THEN RETURN letzterText
+    IF nbEintrag = NIL THEN RETURN nbDateiText
+    IF nbEintrag.art = "szene" THEN RETURN nbStuecke[0].text
+    RETURN blattAus$(nbStuecke)
+END FUNCTION
+
+' Bringt den Text aufs zweite Blatt; gerollt wird nur, wenn es ein anderer ist
+SUB nbTextZeigen()
+    DIM neu AS STRING = nbText$()
+    DIM adresse AS STRING = nbAdresse$()
+    IF adresse = nbKennung THEN
+        DIM alt AS STRING = GTK_GET_TEXT$(nbBlatt)
+        IF neu = alt THEN RETURN
+        DIM von, bis AS INTEGER
+        DIM stueck AS STRING
+        (von, bis, stueck) = textUnterschied(alt, neu)
+        GTK_TEXT_REPLACE(nbBlatt, von, bis, stueck)
+    ELSE
+        nbStelleMerken()
+        nbKennung = adresse
+        GTK_SET_TEXT(nbBlatt, neu)
+        GTK_TEXT_SET_CURSOR(nbBlatt, 0)
+        nbZiel = 0
+        IF MAPHAS(nbStellen, adresse) THEN nbZiel = MAPGET(nbStellen, adresse)
+        ' erst wenn das Blatt seine Breite hat: sonst rollt GTK es auch zur Seite
+        IF nbZiel > 0 THEN GTK_TIMEOUT(60, "nb_rollen")
+    END IF
+    GTK_TEXT_TAG_REMOVE(nbBlatt)
+    DIM b AS Bereich
+    FOR EACH b IN auszeichnungen(maskiert$(neu))
+        GTK_TEXT_TAG_APPLY(nbBlatt, b.tag, b.von, b.bis)
+    NEXT
+    IF nbEintrag <> NIL THEN
+        IF nbEintrag.art <> "szene" THEN naehteAuszeichnen(nbBlatt, nbStuecke)
+    END IF
+END SUB
+
+' Nach dem Tippen: steht davon etwas auch daneben?
+SUB nbFolgen()
+    IF NOT nbSichtbar() THEN RETURN
+    DIM s AS Blattstueck
+    FOR EACH s IN nbStuecke
+        IF nbAufBlatt(s.eintrag) THEN s.text = ohneNaht$(blattSzeneText$(s.eintrag))
+    NEXT
+    nbTextZeigen()
+END SUB
+
+' Die oberste Zeile, die zu sehen ist
+FUNCTION nbOben() AS INTEGER
+    DIM x AS INTEGER = GTK_GET_PROPERTY_INT(nbBlatt, "left-margin") + 4
+    DIM y AS INTEGER
+    FOR y = 4 TO 100 STEP 16
+        DIM p AS INTEGER = GTK_TEXT_POS_AT(nbBlatt, x, y)
+        IF p >= 0 THEN RETURN zeilenAnfang(GTK_GET_TEXT$(nbBlatt), p)
+    NEXT
+    RETURN 0
+END FUNCTION
+
+SUB nbStelleMerken()
+    IF nbKennung = "" OR GTK_GET_WIDTH(nbBlatt) <= 1 THEN RETURN
+    MAPPUT(nbStellen, nbKennung, nbOben())
+END SUB
+
+' Die Auswahl im Kopf: die Gliederung, darunter die Datei, wenn eine daneben steht
+SUB nbWahlZeigen()
+    DIM zeilen AS ARRAY OF STRING = ["Dieser Text"]
+    DIM wahl AS INTEGER = 0
+    IF projektOffen THEN
+        zeilen = danebenZeilen(buch)
+        wahl = IIF(nbEintrag = NIL, -1, stelleVon(nbEintrag))
+    END IF
+    IF nbDatei <> "" THEN
+        ARRAY_PUSH(zeilen, danebenKurz$(BASENAME(nbDatei)))
+        wahl = LEN(zeilen) - 1
+    END IF
+    nbSetzt = TRUE
+    DIM kennung AS STRING = JOIN$(zeilen, LF)
+    IF kennung <> nbWahlKennung THEN
+        nbWahlKennung = kennung
+        GTK_DROPDOWN_CLEAR(nbWahl)
+        DIM z AS STRING
+        FOR EACH z IN zeilen
+            GTK_DROPDOWN_ADD(nbWahl, z)
+        NEXT
+    END IF
+    IF GTK_GET_SELECTED(nbWahl) <> wahl THEN GTK_SET_SELECTED(nbWahl, wahl)
+    nbSetzt = FALSE
+    GTK_SET_PROPERTY(nbBlaettern, "visible", projektOffen AND nbEintrag <> NIL)
+    IF nbEintrag <> NIL THEN
+        GTK_SET_PROPERTY(kNbZurueck, "sensitive", danebenNachbar(buch, nbEintrag, FALSE) <> NIL)
+        GTK_SET_PROPERTY(kNbVor, "sensitive", danebenNachbar(buch, nbEintrag, TRUE) <> NIL)
+    END IF
+    GTK_SET_PROPERTY(kNbTausch, "sensitive", nbTauschbar())
+END SUB
+
+SUB nbZeigen()
+    IF NOT nbSichtbar() THEN RETURN
+    ' die Szene ist inzwischen im Papierkorb
+    IF nbEintrag <> NIL THEN
+        IF nbAdresse$() = "" OR stelleVon(nbEintrag) < 0 THEN
+            nbKennung = ""
+            nbEintrag = danebenVorschlag(buch, offenEintrag)
+        END IF
+    END IF
+    nbHolen()
+    nbTextZeigen()
+    nbWahlZeigen()
+END SUB
+
+SUB nbAnsicht()
+    GTK_SET_PROPERTY(nbFeld, "visible", nbSichtbar())
+    GTK_SET_CHECKED(kNeben, nbSichtbar())
+    GTK_SET_CHECKED(pNeben, nbSichtbar())
+    nbZeigen()
+END SUB
+
+SUB nbFaerben()
+    tagsFaerben(nbBlatt)
+    GTK_SET_PROPERTY(nbBlatt, "wrap-mode", IIF(umbruch, "word-char", "none"))
+    nbRandKennung = ""
+    nbSpalteAnpassen()
+END SUB
+
+' So breit, wie man es zog, sonst die Haelfte. Wird es enger, gibt das Lesen
+' nach und nicht das Schreiben, und danach ist es wieder so breit.
+SUB nbBreiteStellen()
+    IF GTK_GET_WIDTH(kopf) <= 1 THEN RETURN
+    DIM frei AS INTEGER = mitteGanz()
+    DIM jetzt AS INTEGER = GTK_GET_PROPERTY_INT(nbTeiler, "position")
+    IF nbGestellt < 0 THEN
+        nbBreite = einstZahl("daneben.breite", 0)
+    ELSEIF jetzt <> nbGestellt THEN
+        nbBreite = jetzt                 ' am Teiler gezogen
+    END IF
+    DIM soll AS INTEGER = IIF(nbBreite > 0, nbBreite, frei \ 2)
+    soll = MAX(GTK_GET_PROPERTY_INT(nbTeiler, "min-position"), MIN(soll, frei - 10 - NB_BLATT_ENG))
+    IF soll <> jetzt THEN GTK_SET_PROPERTY(nbTeiler, "position", soll)
+    nbGestellt = soll
+END SUB
+
+' Seine Schreibspalte, wie die des Blatts, nur in seiner Breite
+SUB nbSpalteAnpassen()
+    IF NOT nbSichtbar() THEN RETURN
+    nbBreiteStellen()
+    DIM b AS INTEGER = GTK_GET_WIDTH(nbBlatt)
+    IF b <= 1 THEN RETURN
+    DIM r AS INTEGER = spaltenRand(b, groesse, spalte)
+    DIM kennung AS STRING = STR$(b) + " " + STR$(r)
+    IF kennung = nbRandKennung THEN RETURN
+    nbRandKennung = kennung
+    GTK_SET_PROPERTY(nbBlatt, "left-margin", r)
+    GTK_SET_PROPERTY(nbBlatt, "right-margin", r)
+    GTK_TEXT_TAG_SET(nbBlatt, "zitat", "left-margin", r + groesse * 2)
+    GTK_TEXT_TAG_SET(nbBlatt, "zitat", "right-margin", r + groesse * 2)
+    GTK_CSS(seitenCss$(thema, b, r, ".schreibtisch.neben"), "seite2")
+END SUB
+
+' --- Auf und zu -----------------------------------------------------------------------------
+
+' Ist es fuer zwei Blaetter zu eng, geht rechts das Feld zu.
+SUB nbPlatz()
+    IF rechts <> "" AND mitteGanz() < 2 * NB_BLATT_MIN THEN rechtsSetzen(rechts, FALSE)
+END SUB
+
+SUB nbUmschalten(an AS BOOLEAN)
+    IF an = nbSichtbar() THEN RETURN
+    IF an THEN
+        druckZu()
+        fokusSetzen(FALSE)
+        uebersichtSetzen(FALSE)
+        textHolen()
+        stueckFolgen()
+        IF NOT nbGewaehlt() THEN
+            IF NOT nbWieder() THEN
+                IF projektOffen THEN
+                    nbEintragSetzen(danebenVorschlag(buch, offenEintrag))
+                ELSE
+                    nbSelbst = TRUE
+                END IF
+            END IF
+        END IF
+        nbPlatz()
+    ELSE
+        nbBreiteMerken()
+        nbLeeren()
+    END IF
+    nbMerken()
+    ansichtAnwenden()
+    arbeitsfeldFokus()
+END SUB
+
+SUB nbBreiteMerken()
+    IF nbSichtbar() THEN nbBreiteStellen()
+    IF nbGestellt >= 0 THEN einstSetzen("daneben.breite", STR$(nbBreite))
+END SUB
+
+' Ein anderer Text daneben, gewaehlt, geblaettert oder von der Platte
+SUB nbNeu()
+    nbMerken()
+    nbAnsicht()
+END SUB
+
+FUNCTION nbGewaehltNeu(w AS GTKWIDGET) AS BOOLEAN
+    IF nbSetzt THEN RETURN FALSE
+    DIM i AS INTEGER = GTK_GET_SELECTED(w)
+    IF i < 0 THEN RETURN FALSE
+    IF projektOffen THEN
+        IF i < LEN(buch.liste) THEN nbEintragSetzen(buch.liste[i])
+    ELSEIF i = 0 THEN
+        nbLeeren()
+        nbSelbst = TRUE
+    END IF
+    nbNeu()
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(nbWahl, "changed", nbGewaehltNeu)
+
+SUB nbBlaettere(vorwaerts AS BOOLEAN)
+    IF nbEintrag = NIL THEN RETURN
+    DIM e AS Eintrag = danebenNachbar(buch, nbEintrag, vorwaerts)
+    IF e = NIL THEN RETURN
+    nbEintragSetzen(e)
+    nbNeu()
+END SUB
+
+' --- Tauschen --------------------------------------------------------------------------------
+
+' Eine fremde Datei kann nicht aufs Blatt, solange dort ein Buch offen ist
+FUNCTION nbTauschbar() AS BOOLEAN
+    IF projektOffen THEN RETURN nbEintrag <> NIL
+    RETURN nbDatei <> "" AND NOT istWord(nbDatei)
+END FUNCTION
+
+' Was auf dem Blatt steht, als ein Eintrag: die Szene oder ihre Ueberschrift
+FUNCTION blattEintrag() AS Eintrag
+    IF NOT amStueck() THEN RETURN offenEintrag
+    DIM i AS INTEGER = stelleVon(stuecke[0].eintrag)
+    WHILE i >= 0
+        IF buch.liste[i].art = blattArt THEN RETURN buch.liste[i]
+        i = i - 1
+    WEND
+    RETURN offenEintrag
+END FUNCTION
+
+SUB nbTauschen()
+    IF NOT nbSichtbar() OR NOT nbTauschbar() THEN RETURN
+    textHolen()
+    DIM oben AS INTEGER = nbOben()       ' wo man liest, schreibt man gleich
+    DIM marke AS INTEGER = zeilenAnfang(GTK_GET_TEXT$(blatt), GTK_TEXT_GET_CURSOR(blatt))
+    IF projektOffen THEN
+        DIM hin AS Eintrag = nbEintrag
+        DIM her AS Eintrag = blattEintrag()
+        IF hin = her THEN
+            melden("„" + hin.titel + "“ steht schon auf dem Blatt")
+            RETURN
+        END IF
+        IF hin.art = "szene" THEN
+            IF NOT szeneAllein(hin) THEN RETURN
+        ELSE
+            IF NOT umfangOeffnen(stelleVon(hin)) THEN RETURN
+        END IF
+        nbEintragSetzen(her)
+    ELSE
+        DIM datei AS STRING = nbDatei
+        IF NOT dokumentVerlassen() THEN RETURN
+        DIM alt AS STRING = pfad
+        IF NOT ladenAus(datei) THEN RETURN
+        nbLeeren()
+        IF alt = "" THEN
+            nbSelbst = TRUE
+        ELSE
+            nbDateiSetzen(alt)
+        END IF
+    END IF
+    MAPPUT(nbStellen, nbAdresse$(), marke)
+    nbNeu()
+    ' ueber einer Naht liesse sich nichts schreiben
+    IF amStueck() THEN oben = MAX(oben, stuecke[stueckBei(stuecke, oben)].ab)
+    GTK_TEXT_SET_CURSOR(blatt, MIN(oben, LEN(GTK_GET_TEXT$(blatt))))
+    stueckFolgen()
+    startRollen = IIF(oben > 0, 2, 0)   ' im naechsten Takt, wenn das Blatt seine Breite hat
+    arbeitsfeldFokus()
+END SUB
+
+FUNCTION nbBefehl(tag AS STRING) AS BOOLEAN
+    SELECT CASE tag
+        CASE "nb_menue", "nb_knopf"
+            nbUmschalten(GTK_GET_CHECKED(IIF(tag = "nb_menue", pNeben, kNeben)))
+        CASE "nb_zu"
+            nbUmschalten(FALSE)
+        CASE "nb_vor", "nb_zurueck"
+            nbBlaettere(tag = "nb_vor")
+        CASE "nb_datei"
+            DIM wahl AS STRING = oeffnenWahl$("Daneben lesen", FILTER_NEBEN, "text", offenOrdner$())
+            IF wahl <> "" THEN
+                IF nbDateiSetzen(wahl) THEN nbNeu()
+            END IF
+        CASE "nb_tauschen"
+            nbTauschen()
+        CASE "nb_rollen"
+            IF nbSichtbar() AND nbZiel > 0 THEN GTK_TEXT_SCROLL_TO(nbBlatt, MIN(nbZiel, LEN(GTK_GET_TEXT$(nbBlatt))), 0.0)
+        CASE "esc"
+            IF NOT nbFokus() THEN RETURN FALSE
+            arbeitsfeldFokus()
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    RETURN TRUE
+END FUNCTION

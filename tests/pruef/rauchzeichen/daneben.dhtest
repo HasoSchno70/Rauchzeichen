@@ -1,0 +1,53 @@
+' Was neben dem Blatt stehen kann, ohne Oberflaeche: die Zeilen der Auswahl, die
+' Szenen darunter, wie es beim naechsten Mal wiedergefunden wird, der Nachbar.
+
+=== mit teilen: einzug, szenen, adresse und zurueck
+IMPORT "rz.dh"
+DIM p AS Projekt = buchAus(["s:Vorweg", "teil:Tal", "s:Rast", "kapitel:Nebel", "s:Pfad", "s:Fels", "kapitel:Leer", "teil:Ende", "s:Furt", "kapitel:Berg", "s:Oben"])
+PRINT JOIN$([REPLACE$(z, NEBEN_EINZUG, ">") FOR z IN danebenZeilen(p)], "|")
+DIM e AS Eintrag
+FOR EACH e IN p.liste
+    DIM a AS STRING = danebenAdresse$(p, e)
+    DIM f AS Eintrag = danebenFinde(p, a)
+    PRINT e.titel; ": "; JOIN$([s.titel FOR s IN danebenSzenen(p, e)], "+"); " ["; a; "] "; f = e; " "; name$(danebenNachbar(p, e, FALSE)); "<>"; name$(danebenNachbar(p, e, TRUE))
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/_daneben.dh"
+--- erwartet
+Vorweg|Tal|>Rast|>Nebel|>>Pfad|>>Fels|>Leer|Ende|>Furt|>Berg|>>Oben
+Vorweg: Vorweg [szene:Vorweg.md] TRUE -<>Rast
+Tal: Rast+Pfad+Fels [teil:Rast.md] TRUE -<>Ende
+Rast: Rast [szene:Rast.md] TRUE Vorweg<>Pfad
+Nebel: Pfad+Fels [kapitel:Pfad.md] TRUE -<>Berg
+Pfad: Pfad [szene:Pfad.md] TRUE Rast<>Fels
+Fels: Fels [szene:Fels.md] TRUE Pfad<>Furt
+Leer:  [] FALSE Nebel<>Berg
+Ende: Furt+Oben [teil:Furt.md] TRUE Tal<>-
+Furt: Furt [szene:Furt.md] TRUE Fels<>Oben
+Berg: Oben [kapitel:Oben.md] TRUE Nebel<>-
+Oben: Oben [szene:Oben.md] TRUE Furt<>-
+
+=== ohne teile rueckt es eine stufe weniger ein
+IMPORT "rz.dh"
+DIM p AS Projekt = buchAus(["kapitel:Nebel", "s:Pfad", "kapitel:Berg", "s:Oben"])
+PRINT JOIN$([REPLACE$(z, NEBEN_EINZUG, ">") FOR z IN danebenZeilen(p)], "|")
+--- datei rz.dh
+IMPORT "{sammlung}/_daneben.dh"
+--- erwartet
+Nebel|>Pfad|Berg|>Oben
+
+=== was es nicht mehr gibt, und der erste vorschlag
+IMPORT "rz.dh"
+DIM p AS Projekt = buchAus(["s:Eins", "s:Zwei", "s:Drei"])
+PRINT danebenFinde(p, "szene:Weg.md") = NIL; " "; danebenFinde(p, "kapitel:Eins.md") = NIL; " "; danebenFinde(p, "") = NIL; " "; danebenFinde(p, "szene") = NIL
+PRINT danebenVorschlag(p, p.liste[2]).titel; " "; danebenVorschlag(p, p.liste[0]).titel
+DIM q AS Projekt = buchAus(["kapitel:Leer", "s:Allein"])
+PRINT danebenVorschlag(q, q.liste[1]).titel
+PRINT danebenKurz$("Nass bis zu den Flügeln und we"); "|"; danebenKurz$("Nass bis zu den Flügeln und weiter"); "|"; danebenKurz$("Donaudampfschifffahrtsgesellschaft")
+--- datei rz.dh
+IMPORT "{sammlung}/_daneben.dh"
+--- erwartet
+TRUE TRUE TRUE TRUE
+Zwei Zwei
+Allein
+Nass bis zu den Flügeln und we|Nass bis zu den Flügeln und …|Donaudampfschifffahrtsgesells …

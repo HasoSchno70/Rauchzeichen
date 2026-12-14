@@ -47,7 +47,7 @@ SUB probeStartSchritt()
             GTK_BUTTON_CLICK(startWeiter)
         CASE 2
             startLesen("Weiter")
-            PRINT "  Marke "; GTK_TEXT_GET_CURSOR(blatt); " "; startRollen
+            PRINT "  Marke "; GTK_TEXT_GET_CURSOR(blatt); " "; startRollen > 0
             GTK_TEXT_SET_CURSOR(blatt, 5)
             beiSignal("startseite", "activate")
         CASE 3

@@ -1,0 +1,84 @@
+' Rauchzeichen -- was neben dem Blatt zum Lesen stehen kann: eine Szene, ein
+' ganzes Kapitel, ein Teil. Ohne Oberflaeche; braucht projekt und kapitel.
+
+CONST NEBEN_EINZUG = !"\u2003"        ' ein breites Leerzeichen je Stufe
+
+CONST NEBEN_ZEICHEN = 30              ' der laengste Titel macht die Auswahl breit
+
+' Ein Titel fuer die Auswahl, gekuerzt an einem Wort
+FUNCTION danebenKurz$(t AS STRING) AS STRING
+    IF LEN(t) <= NEBEN_ZEICHEN THEN RETURN t
+    DIM s AS STRING = LEFT$(t, NEBEN_ZEICHEN - 1)
+    DIM p AS INTEGER = INSTRREV(s, " ")
+    IF p > NEBEN_ZEICHEN \ 2 THEN s = LEFT$(s, p)
+    RETURN s + " …"
+END FUNCTION
+
+' Die Zeilen der Auswahl, eine je Eintrag, eingerueckt wie die Gliederung
+FUNCTION danebenZeilen(p AS Projekt) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM teile AS INTEGER = 0             ' erst wenn ein Teil da war, rueckt alles ein
+    DIM kapitel AS INTEGER = 0
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        SELECT CASE e.art
+            CASE "teil"
+                teile = 1
+                kapitel = 0
+                ARRAY_PUSH(aus, danebenKurz$(e.titel))
+            CASE "kapitel"
+                kapitel = 1
+                ARRAY_PUSH(aus, REPEAT$(NEBEN_EINZUG, teile) + danebenKurz$(e.titel))
+            CASE ELSE
+                ARRAY_PUSH(aus, REPEAT$(NEBEN_EINZUG, teile + kapitel) + danebenKurz$(e.titel))
+        END SELECT
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Die Szenen, die zu sehen sind: diese eine oder alle unter der Ueberschrift
+FUNCTION danebenSzenen(p AS Projekt, e AS Eintrag) AS ARRAY OF Eintrag
+    IF e.art = "szene" THEN RETURN [e]
+    RETURN szenenUmfang(p, eintragStelle(p, e), e.art)
+END FUNCTION
+
+' Woran er beim naechsten Mal wiederzuerkennen ist: eine Ueberschrift hat keine
+' Datei, aber ihre erste Szene hat eine. "" = eine Ueberschrift ohne Szenen
+FUNCTION danebenAdresse$(p AS Projekt, e AS Eintrag) AS STRING
+    DIM s AS ARRAY OF Eintrag = danebenSzenen(p, e)
+    IF LEN(s) = 0 THEN RETURN ""
+    RETURN e.art + ":" + s[0].datei
+END FUNCTION
+
+' Und zurueck; NIL = gibt es nicht mehr
+FUNCTION danebenFinde(p AS Projekt, adresse AS STRING) AS Eintrag
+    DIM d AS INTEGER = INSTR(adresse, ":")
+    IF d < 0 THEN RETURN NIL
+    DIM art AS STRING = LEFT$(adresse, d)
+    DIM i AS INTEGER = szeneMitDatei(p, MID$(adresse, d + 1))
+    WHILE i >= 0
+        IF p.liste[i].art = art THEN RETURN p.liste[i]
+        i = i - 1
+    WEND
+    RETURN NIL
+END FUNCTION
+
+' Der naechste oder vorige derselben Art, in dem etwas steht; NIL = keiner mehr
+FUNCTION danebenNachbar(p AS Projekt, e AS Eintrag, vorwaerts AS BOOLEAN) AS Eintrag
+    DIM um AS INTEGER = IIF(vorwaerts, 1, -1)
+    DIM i AS INTEGER = eintragStelle(p, e) + um
+    WHILE i >= 0 AND i < LEN(p.liste)
+        IF p.liste[i].art = e.art THEN
+            IF LEN(danebenSzenen(p, p.liste[i])) > 0 THEN RETURN p.liste[i]
+        END IF
+        i = i + um
+    WEND
+    RETURN NIL
+END FUNCTION
+
+' Beim ersten Mal: die Szene davor, an die man anschliesst, sonst die danach
+FUNCTION danebenVorschlag(p AS Projekt, offen AS Eintrag) AS Eintrag
+    DIM v AS Eintrag = danebenNachbar(p, offen, FALSE)
+    IF v = NIL THEN v = danebenNachbar(p, offen, TRUE)
+    RETURN IIF(v = NIL, offen, v)
+END FUNCTION

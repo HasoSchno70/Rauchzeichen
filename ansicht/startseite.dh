@@ -36,14 +36,15 @@ SUB startSetzen(an AS BOOLEAN)
         GTK_SET_PROPERTY(startWeiter, "has-focus", TRUE)      ' Enter genuegt
     ELSE
         arbeitsfeldFokus()
-        startRollen = TRUE
+        startRollen = 2
     END IF
 END SUB
 
-' Auf dem eben aufgedeckten Blatt stehen die Zeilen erst nach einem Takt fest
+' Auf dem eben aufgedeckten Blatt stehen die Zeilen erst nach einem Takt fest,
+' und das Auszeichnen setzt sie danach noch einmal anders: darum zweimal.
 SUB startNachrollen()
-    IF NOT startRollen OR startAn THEN RETURN
-    startRollen = FALSE
+    IF startRollen = 0 OR startAn THEN RETURN
+    startRollen = startRollen - 1
     IF NOT ueberAn THEN GTK_TEXT_SCROLL_TO(blatt, GTK_TEXT_GET_CURSOR(blatt), 0.45)
 END SUB
 
@@ -51,7 +52,7 @@ SUB startAnsicht()
     GTK_SET_PROPERTY(startFeld, "visible", startAn)
     GTK_SET_PROPERTY(mitte, "visible", NOT startAn)
     DIM w AS GTKWIDGET
-    FOR EACH w IN [kNavi, kSpeichern, kDrucken, verlauf, kSuche]
+    FOR EACH w IN [kNavi, kSpeichern, kDrucken, verlauf, kSuche, kNeben]
         GTK_SET_PROPERTY(w, "visible", NOT startAn)
     NEXT
     FOR EACH w IN nurAmDokument
@@ -105,7 +106,7 @@ SUB markeHolen()
     END IF
     IF letzte[i].stelle = 0 OR letzte[i].stelle > LEN(letzterText) THEN RETURN
     GTK_TEXT_SET_CURSOR(blatt, letzte[i].stelle)
-    startRollen = TRUE
+    startRollen = 2
 END SUB
 
 ' --- Zeigen -------------------------------------------------------------------

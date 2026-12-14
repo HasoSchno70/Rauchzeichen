@@ -13,6 +13,7 @@
 '   dhrt run main.dh -- --probe-pinnwand    dasselbe fuer die Pinnwand
 '   dhrt run main.dh -- --probe-zeitstrahl  dasselbe fuer Handlungsstraenge und Zeitstrahl
 '   dhrt run main.dh -- --probe-fassungen   dasselbe fuer die Fassungen einer Szene
+'   dhrt run main.dh -- --probe-daneben     dasselbe fuer den zweiten Text neben dem Blatt
 '   dhrt run main.dh -- --probe-sicherungen dasselbe fuer Sicherungen und Aenderungen von aussen
 '   dhrt run main.dh -- --probe-start       dasselbe fuer die Startseite
 '   dhrt run main.dh -- --probe-recht     dasselbe fuer die Rechtschreibung
@@ -80,6 +81,7 @@ IMPORT "kern/format.dh"
 IMPORT "kern/suche.dh"
 IMPORT "kern/projekt.dh"
 IMPORT "kern/kapitel.dh"
+IMPORT "kern/daneben.dh"
 IMPORT "kern/projektsuche.dh"
 IMPORT "kern/karten.dh"
 IMPORT "kern/recherche.dh"
@@ -134,6 +136,7 @@ DIM probePinn AS BOOLEAN = FALSE
 DIM probeBereiche AS BOOLEAN = FALSE
 DIM probeStrang AS BOOLEAN = FALSE
 DIM probeFassung AS BOOLEAN = FALSE
+DIM probeDaneben AS BOOLEAN = FALSE
 DIM probeSicher AS BOOLEAN = FALSE
 DIM probeRecht AS BOOLEAN = FALSE
 DIM probeGram AS BOOLEAN = FALSE
@@ -183,6 +186,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-fassungen" THEN
         probe = TRUE
         probeFassung = TRUE
+    ELSEIF ARG$(ai) = "--probe-daneben" THEN
+        probe = TRUE
+        probeDaneben = TRUE
     ELSEIF ARG$(ai) = "--probe-sicherungen" THEN
         probe = TRUE
         probeSicher = TRUE
@@ -265,7 +271,7 @@ DIM startRegal AS ARRAY OF Letztes  ' was im Regal steht, Platz fuer Platz
 DIM startJe AS INTEGER = 0          ' Buecher nebeneinander
 DIM startBreite AS INTEGER = 0
 DIM startSymbolDa AS BOOLEAN = FALSE
-DIM startRollen AS BOOLEAN = FALSE  ' das Blatt muss noch zur Schreibmarke rollen
+DIM startRollen AS INTEGER = 0      ' so viele Takte lang rollt das Blatt noch zur Schreibmarke
 DIM startBilder AS MAP OF STRING    ' je Titelbild seine kleine Fassung, "" = nicht zu lesen
 
 ' --- Zustand des Dokuments ------------------------------------------------
@@ -336,6 +342,23 @@ DIM fsKennung AS STRING = ""        ' was in der Mitte steht
 DIM fsListenKennung AS STRING = ""  ' und was rechts in der Liste
 DIM fsGeholt AS ARRAY OF ARRAY OF STRING ' [davor, danach] je Zurueckholen auf diesem Blatt
 DIM fsNennt AS BOOLEAN = FALSE      ' das Feld zum Benennen ist offen
+
+' --- Zustand des zweiten Texts daneben (ansicht/daneben.dh) -----------------------
+' hoechstens eines davon; keines = es ist zu
+DIM nbEintrag AS Eintrag            ' eine Szene oder eine Ueberschrift, NIL = keine
+DIM nbDatei AS STRING = ""          ' oder eine Datei von der Platte
+DIM nbSelbst AS BOOLEAN = FALSE     ' oder derselbe Text noch einmal (nur ohne Projekt)
+DIM nbDateiText AS STRING = ""
+DIM nbStuecke AS ARRAY OF Blattstueck ' die Szenen dazu
+DIM nbBei AS STRING = "-"           ' bei welchem Buch oder Text
+DIM nbKennung AS STRING = ""        ' was gerade auf dem zweiten Blatt steht
+DIM nbWahlKennung AS STRING = ""    ' und was in der Auswahl
+DIM nbRandKennung AS STRING = ""
+DIM nbStellen AS MAP OF INTEGER     ' je Text, wo man zuletzt las
+DIM nbZiel AS INTEGER = 0           ' dorthin rollt es gleich
+DIM nbBreite AS INTEGER = 0         ' so breit zog man es, 0 = Haelfte und Haelfte
+DIM nbGestellt AS INTEGER = -1      ' und so breit stellte es das Programm
+DIM nbSetzt AS BOOLEAN = FALSE      ' das Programm stellt gerade die Auswahl
 
 ' --- Zustand der Sicherungen (ansicht/sicherung.dh) ------------------------------
 DIM siPlatz AS Sicherungsplatz      ' wohin, was offen ist, gesichert wird
@@ -744,6 +767,8 @@ SUB ansichtAnwenden()
     siAnsicht()
     tagsFaerben(blatt)
     fassungFaerben()
+    nbAnsicht()
+    nbFaerben()
     karteFaerben()
     kartenMarkieren()
     stilAktualisieren()
@@ -843,6 +868,7 @@ SUB textSetzen(t AS STRING, mehrere AS BOOLEAN = FALSE)
     siZeigen()
     stueckAnsicht()
     druckNeu()
+    nbDokument()
 END SUB
 
 ' Markdown ausgezeichnet zeigen, die Gliederung nachfuehren
@@ -853,7 +879,7 @@ SUB auszeichnen()
     FOR EACH b IN auszeichnungen(letzterText)
         GTK_TEXT_TAG_APPLY(blatt, b.tag, b.von, b.bis)
     NEXT
-    naehteAuszeichnen()
+    naehteAuszeichnen(blatt, stuecke)
     gliederungAktualisieren()
     kartenMarkieren()
     stilAktualisieren()
@@ -861,6 +887,7 @@ SUB auszeichnen()
     IF suchOffen THEN fundeMarkieren()
     psAktualisieren()
     fassungStand()
+    nbFolgen()
     synFolgen()
     satzFaerben()
     fokusAuszeichnen()
@@ -1156,6 +1183,7 @@ FUNCTION dateiSchreiben(ziel AS STRING, text AS STRING, trotzdem AS BOOLEAN) AS 
     END TRY
     IF pfad = "" THEN entwurfWeg()
     pfad = ziel
+    nbBei = zuletzt$()                   ' derselbe Text unter anderem Namen
     plattenMerken(text, TRUE)
     RETURN TRUE
 END FUNCTION
@@ -1320,6 +1348,8 @@ SUB einstellungenSichern()
     einstSetzen("schreiben.tag", schreibtag.tag)
     einstSetzen("schreiben.woerter", STR$(schreibtag.woerter))
     einstSetzen("schreiben.ziel", STR$(schreibtag.ziel))
+    nbBreiteMerken()
+    nbMerken()
     einstSetzen("ansicht.navibreite", STR$(GTK_GET_PROPERTY_INT(teiler, "position")))
     einstSetzenJa("datei.automatisch", autoSichern)
     einstSetzenJa("ansicht.startseite", startBeiStart)
@@ -1415,7 +1445,7 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
         absatzSetzen(MID$(tag, 7))
         RETURN FALSE
     END IF
-    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR sicherungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR gramBefehl(tag) OR kkBefehl(tag) OR ausgabeBefehl(tag) OR druckBefehl(tag) OR vorlagenBefehl(tag) OR psBefehl(tag) OR vorleseBefehl(tag) OR bildBefehl(tag) OR synBefehl(tag) THEN RETURN FALSE
+    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR nbBefehl(tag) OR sicherungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR gramBefehl(tag) OR kkBefehl(tag) OR ausgabeBefehl(tag) OR druckBefehl(tag) OR vorlagenBefehl(tag) OR psBefehl(tag) OR vorleseBefehl(tag) OR bildBefehl(tag) OR synBefehl(tag) THEN RETURN FALSE
     SELECT CASE tag
         CASE "takt"
             IF textNeu THEN textHolen()
@@ -1430,6 +1460,7 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
             ausgabeSumme()
             rechercheBreiteAnpassen()
             spalteAnpassen()
+            nbSpalteAnpassen()
             ueberSpalten()
             druckAnpassen()
             leisteAnpassen()
@@ -1630,6 +1661,8 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
                 probeSicherSchritt()
             ELSEIF probeFassung THEN
                 probeFassungSchritt()
+            ELSEIF probeDaneben THEN
+                probeDanebenSchritt()
             ELSEIF probePinn THEN
                 probePinnSchritt()
             ELSEIF probeStil THEN
@@ -1655,6 +1688,7 @@ IMPORT "ansicht/kapitel.dh"
 IMPORT "ansicht/karten.dh"
 IMPORT "ansicht/szene.dh"
 IMPORT "ansicht/fassungen.dh"
+IMPORT "ansicht/daneben.dh"
 IMPORT "ansicht/sicherung.dh"
 IMPORT "ansicht/recherche.dh"
 IMPORT "ansicht/stilpruefung.dh"
@@ -1682,7 +1716,7 @@ END IF
 ' GTK_SHOW zeigt alles auf einmal -- diese draengten dabei ein schmales Fenster
 ' auseinander und die Gliederung auf null
 DIM ruhend AS GTKWIDGET
-FOR EACH ruhend IN [startFeld, kartenFeld, szenenFeld, rechercheFeld, rechercheBild, szenenRechercheHuelle, siFeld, siBuchHuelle, konfliktHuelle, stilFeld, kkFeld, kkKarte, kkRest, ausgabeFeld, ausMassZeile, druckFeld, druckRoll, druckBand, druckSeiten[0], druckSeiten[1], psSuchteil, ueberFeld, pinnFeld, strangFeld, strangWahl, ueberFilter, fsFeld, fsRoll, fsBand]
+FOR EACH ruhend IN [startFeld, kartenFeld, szenenFeld, rechercheFeld, rechercheBild, szenenRechercheHuelle, siFeld, siBuchHuelle, konfliktHuelle, stilFeld, kkFeld, kkKarte, kkRest, ausgabeFeld, ausMassZeile, druckFeld, druckRoll, druckBand, druckSeiten[0], druckSeiten[1], psSuchteil, ueberFeld, pinnFeld, strangFeld, strangWahl, ueberFilter, fsFeld, fsRoll, fsBand, nbFeld]
     GTK_SHOW(ruhend)
     GTK_SET_PROPERTY(ruhend, "visible", FALSE)
     GTK_SET_PROPERTY(ruhend, "no-show-all", TRUE)
@@ -1733,6 +1767,7 @@ IMPORT "probe_uebersicht.dh"
 IMPORT "probe_pinnwand.dh"
 IMPORT "probe_zeitstrahl.dh"
 IMPORT "probe_fassungen.dh"
+IMPORT "probe_daneben.dh"
 IMPORT "probe_sicherungen.dh"
 IMPORT "probe_bereiche.dh"
 IMPORT "probe_recht.dh"
