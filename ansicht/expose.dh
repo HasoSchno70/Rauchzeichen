@@ -1,0 +1,130 @@
+' Rauchzeichen -- das Expose in der Oberflaeche: aus dem Projekt dorthin, unten
+' die Leiste mit dem Weg zurueck und dem Auffrischen. Was im Entwurf steht,
+' sagt kern/expose.dh.
+'
+' Es ist ein Text fuer sich: solange er auf dem Blatt ist, ist das Projekt zu.
+
+' Passt Leiste und Ausgabe dem an, was auf dem Blatt steht. Ein Expose geht als
+' Word-Datei ohne Titelseite hinaus; was fuer Buecher gewaehlt war, kommt wieder.
+SUB exposeFolgen()
+    DIM an AS BOOLEAN = NOT projektOffen AND exposeBuch$(pfad) <> ""
+    IF an <> exAn THEN
+        exAn = an
+        exKarten = []
+        IF an THEN exposeNamen()
+        woerterHolen()
+        IF an THEN
+            exVorher = (ausJetzt.art, ausJetzt.titelei, ausJetzt.alsNorm)
+            ausJetzt.art = "docx"
+            ausJetzt.titelei = FALSE
+            ausJetzt.alsNorm = FALSE
+        ELSE
+            (ausJetzt.art, ausJetzt.titelei, ausJetzt.alsNorm) = exVorher
+        END IF
+        ausgabeZeigen()
+    END IF
+    GTK_SET_PROPERTY(exLeiste, "visible", an AND NOT startAn AND NOT fokus)
+END SUB
+
+SUB exposeNamen()
+    TRY
+        DIM p AS Projekt = projektLaden(exposeBuch$(pfad))
+        exKarten = kartenLaden(p)
+        ARRAY_PUSH(exKarten, NEW Karte("ding", p.titel))
+        IF p.autor <> "" THEN ARRAY_PUSH(exKarten, NEW Karte("figur", p.autor))
+    CATCH e
+        ' dann ist mehr angestrichen als noetig
+    END TRY
+END SUB
+
+' Der Entwurf nach dem, was auf der Platte steht
+FUNCTION exposeEntwurf(p AS Projekt, k AS ARRAY OF Karte) AS Expose
+    DIM autor AS STRING = IIF(p.autor = "", einstText$("ausgabe.autor", ""), p.autor)
+    ' wie viele Normseiten es sind, weiss nur der Satz
+    DIM s AS Satz = setzen(buchAusProjekt(p, autor, p.sprache), normseite(), ausSchriften)
+    DIM seiten AS INTEGER = IIF(projektWoerter(p) = 0, 0, LEN(s.seiten))
+    PDF_FREE(s.p)
+    RETURN exposeAnlegen(p, k, autor, REPLACE$(einstText$("vorlage.absender", ""), "|", LF), seiten)
+END FUNCTION
+
+SUB exposeOeffnen()
+    IF NOT projektOffen THEN RETURN
+    karteSichern()
+    infoSichern()
+    ausgabeSichern()
+    IF NOT dokumentVerlassen() THEN RETURN
+    DIM ziel AS STRING = exposePfad$(buch)
+    DIM e AS Expose = NIL
+    IF NOT FILE_EXISTS(ziel) THEN
+        TRY
+            e = exposeEntwurf(buch, karten)
+            sicherSchreiben(ziel, e.text)
+        CATCH f
+            GTK_MESSAGE$(fenster, "Das Exposé ließ sich nicht anlegen:" + LF + f, "error")
+            RETURN
+        END TRY
+    END IF
+    IF NOT ladenAus(ziel) THEN RETURN
+    GTK_SET_PROPERTY(blatt, "has-focus", TRUE)      ' der Knopf im Feld rechts ist weg
+    IF e = NIL THEN RETURN
+    lueckeZeigen(0)
+    melden("Entwurf " + exposeWoraus$(e) + ". Strg+J führt zur nächsten Lücke.")
+END SUB
+
+FUNCTION exposeWoraus$(e AS Expose) AS STRING
+    IF e.mit = 0 THEN RETURN "ohne Handlung: Noch hat keine Szene eine Zusammenfassung (F7)"
+    IF e.mit = e.szenen THEN RETURN "aus den Zusammenfassungen aller Szenen"
+    RETURN "aus den Zusammenfassungen von " + tausender$(e.mit) + " der " + tausender$(e.szenen) + " Szenen"
+END FUNCTION
+
+SUB exposeZumBuch()
+    DIM datei AS STRING = exposeBuch$(pfad)
+    IF datei = "" THEN RETURN
+    IF dokumentVerlassen() THEN ladenAus(datei)
+END SUB
+
+' Was aus dem Buch kam, noch einmal holen
+SUB exposeNeuHolen()
+    DIM datei AS STRING = exposeBuch$(pfad)
+    IF datei = "" THEN RETURN
+    textHolen()
+    DIM e AS Expose
+    DIM neu AS STRING
+    TRY
+        DIM p AS Projekt = projektLaden(datei)
+        e = exposeEntwurf(p, kartenLaden(p))
+        neu = exposeAuffrischen$(letzterText, e.text)
+    CATCH f
+        GTK_MESSAGE$(fenster, "Das Buch ließ sich nicht lesen:" + LF + f, "error")
+        RETURN
+    END TRY
+    IF neu = letzterText THEN
+        melden("Das Exposé ist auf dem Stand des Buchs")
+        RETURN
+    END IF
+    IF NOT hinten THEN
+        IF GTK_MESSAGE$(fenster, "Umfang, Stand, Figuren und Handlung noch einmal aus dem Buch holen?" + LF + LF + "Was du in diesen Abschnitten geändert hast, wird ersetzt. Alles andere bleibt, und Strg+Z nimmt es zurück.", "question") <> "yes" THEN RETURN
+    END IF
+    GTK_TEXT_REPLACE(blatt, 0, LEN(letzterText), neu)
+    GTK_TEXT_SET_CURSOR(blatt, 0)
+    auszeichnen()
+    melden("Aufgefrischt " + exposeWoraus$(e) + ". Strg+Z nimmt es zurück.")
+    GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+END SUB
+
+FUNCTION exposeBefehl(tag AS STRING) AS BOOLEAN
+    SELECT CASE tag
+        CASE "expose"
+            exposeOeffnen()
+        CASE "expose_aus"
+            IF NOT ausgabeSichtbar() THEN ausgabeBefehl("ausgabe_auf")
+            GTK_SET_PROPERTY(ausSpeichern, "has-focus", TRUE)
+        CASE "expose_buch"
+            exposeZumBuch()
+        CASE "expose_frisch"
+            exposeNeuHolen()
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    RETURN TRUE
+END FUNCTION

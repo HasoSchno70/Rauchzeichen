@@ -1,0 +1,86 @@
+' Rauchzeichen -- die Probe fuer das Expose (--probe-expose): entwerfen, Luecken,
+' auffrischen und zuruecknehmen, ausgeben, zurueck zum Buch. Wie probe.dh ohne
+' Dialoge, mit Protokoll.
+
+SUB exZeile(was AS STRING)
+    PRINT was; ": "; BASENAME(pfad); " | "; textTitel$(); " | Leiste "; GTK_GET_PROPERTY_BOOL(exLeiste, "visible"); " | "; ausJetzt.art; " "; ausJetzt.titelei; " "; ausJetzt.alsNorm; " | "; REGEX_REPLACE(GTK_GET_TEXT$(statusLinks), "\d+:\d\d", "hh:mm")
+END SUB
+
+SUB exWahl()
+    DIM a AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
+    PRINT "  gewaehlt: "; MID$(GTK_GET_TEXT$(blatt), a, GTK_TEXT_GET_SELECTION_END(blatt) - a); " "; GTK_GET_PROPERTY_BOOL(blatt, "is-focus")
+    PRINT "  bekannt: "; JOIN$(woerterBuch, ","); " "; JOIN$([k.name FOR k IN exKarten], ","); " "; MAPHAS(rechtErlaubt, "Rauk")
+END SUB
+
+SUB exMerken(p AS Projekt, i AS INTEGER, t AS STRING)
+    p.liste[i].kurz = t
+    projektSpeichern(p)
+END SUB
+
+SUB probeExposeSchritt()
+    schritt = schritt + 1
+    DIM warten AS INTEGER = ruheMs + 4 * TAKT_MS
+    SELECT CASE schritt
+        CASE 1
+            DIM p AS Projekt = projektAusManuskript(datenOrdner + "/Rauk", "# Rauk" + LF + "## Eins" + LF + "Rauk geht." + LF + "## Zwei" + LF + "Rauk kommt.")
+            p.autor = "Elanda"
+            DIM k AS Karte = karteAnlegen(p, [], "figur", "Rauk")
+            k.text = "## Ziel" + LF + "Feuer spucken"
+            karteSpeichern(p, k)
+            sicherSchreiben(p.ordner + "/" + WOERTER_DATEI, "Kringelrauch" + LF)
+            projektUebernehmen(p, 1)
+            beiSignal("ausgabe_auf", "activate")
+            PRINT GTK_GET_PROPERTY_BOOL(ausExposeTeil, "visible"); " "; GTK_GET_TEXT$(ausExpose)
+            ausWaehlen(ausArt, 1)
+            ' eben getippt, noch nicht gesichert: es gehoert schon hinein
+            GTK_SET_TEXT(infoKurz, "Er bricht auf")
+            exZeile("Im Buch")
+            GTK_SET_PROPERTY(ausExpose, "has-focus", TRUE)
+            beiSignal("expose", "clicked")
+            exZeile("Entwurf")
+            exWahl()
+            PRINT GTK_GET_TEXT$(blatt)
+            PRINT GTK_GET_PROPERTY_BOOL(ausExposeTeil, "visible"); " "; GTK_GET_PROPERTY_BOOL(ausUmfangTeil, "visible"); " "; GTK_GET_CHECKED(ausTitelei)
+            beiSignal("expose_frisch", "clicked")
+            exZeile("Nichts Neues")
+        CASE 2
+            ' Strg+J, tippen, und im Buch aendert sich etwas
+            GTK_TEXT_SELECT(blatt, 0, 0)
+            beiSignal("luecke", "activate")
+            GTK_TEXT_REPLACE(blatt, GTK_TEXT_GET_SELECTION_START(blatt), GTK_TEXT_GET_SELECTION_END(blatt), "Märchen")
+            exMerken(projektLaden(datenOrdner + "/Rauk/projekt.rauch"), 3, "Er kehrt heim")
+            beiSignal("expose_frisch", "clicked")
+            exZeile("Aufgefrischt")
+            DIM t AS STRING = GTK_GET_TEXT$(blatt)
+            PRINT "  "; INSTR(t, "Er kehrt heim.") > 0; " "; INSTR(t, "Märchen") > 0; " "; INSTR(t, "ausgeht") > 0
+            beiSignal("rueckgaengig", "activate")
+            t = GTK_GET_TEXT$(blatt)
+            PRINT "  "; INSTR(t, "Er kehrt heim.") > 0; " "; INSTR(t, "Märchen") > 0; " "; INSTR(t, "ausgeht") > 0
+            beiSignal("expose_frisch", "clicked")
+            PRINT "  "; ausgabeSpeichernNach(datenOrdner + "/aus"); " "; FILE_EXISTS(datenOrdner + "/aus.docx"); " "; ausgabeTitel$(); " "; druckArtVorgabe$(); " "; ausErgebnis
+            einstellungenSichern()
+            PRINT "  gemerkt: "; einstText$("ausgabe.art", "?"); " "; einstJa("ausgabe.titelei", FALSE)
+        CASE 3
+            fokusSetzen(TRUE)
+            exZeile("Im Fokus")
+            fokusSetzen(FALSE)
+            ' das Feld ist schon offen und bleibt es
+            beiSignal("expose_aus", "clicked")
+            PRINT "  Ausgabe: "; ausgabeSichtbar()
+            beiSignal("expose_buch", "clicked")
+            exZeile("Zum Buch")
+            PRINT "  "; LEN(exKarten); " "; JOIN$(woerterBuch, ",")
+            PRINT "  "; projektOffen; " "; buch.liste[3].kurz; " "; GTK_GET_TEXT$(ausExpose); " "; GTK_GET_PROPERTY_BOOL(ausExposeTeil, "visible")
+            ' es ist kein Teil des Buchs, aber es wird mit ihm gesichert
+            PRINT "  "; LEN(buch.liste); " "; ARRAY_INDEXOF(buchDateien(buch.ordner), EXPOSE_DATEI) >= 0
+            beiSignal("expose", "activate")
+            exZeile("Noch einmal")
+            PRINT "  "; INSTR(GTK_GET_TEXT$(blatt), "Märchen") > 0
+            ' eine Kopie anderswo ist ein gewoehnlicher Text
+            speichernNach(datenOrdner + "/Kopie.md", FALSE)
+            exZeile("Kopie")
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(warten, "probe")
+END SUB

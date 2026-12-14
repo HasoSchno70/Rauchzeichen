@@ -73,6 +73,7 @@ SUB ausgabeZeigen()
     GTK_SET_SELECTED(ausArt, nr)
     GTK_SET_TEXT(ausHinweis, AUS_HINWEISE[nr])
     GTK_SET_PROPERTY(ausUmfangTeil, "visible", projektOffen)
+    GTK_SET_PROPERTY(ausExposeTeil, "visible", projektOffen)
     GTK_SET_PROPERTY(ausSeitenTeil, "visible", w.art = "pdf")
     GTK_SET_PROPERTY(ausBildTeil, "visible", w.art = "epub")
     GTK_SET_PROPERTY(ausTitelei, "visible", w.art = "pdf" OR w.art = "html" OR w.art = "docx")
@@ -104,6 +105,7 @@ SUB ausgabeZeigen()
         feldSetzen(ausTitelFeld, buch.titel)
         feldSetzen(ausAutorFeld, ausgabeAutor$())
         umfangZeigen()                   ' danach gilt ausAb
+        GTK_SET_TEXT(ausExpose, IIF(FILE_EXISTS(exposePfad$(buch)), "Exposé öffnen", "Exposé entwerfen"))
     ELSE
         feldSetzen(ausTitelFeld, ausTitel)
         feldSetzen(ausAutorFeld, ausgabeAutor$())
@@ -191,6 +193,13 @@ FUNCTION textTitel$() AS STRING
     DIM zeilen AS ARRAY OF STRING = SPLIT$(langeNotizenGedeckt$(letzterText), LF)
     DIM bau AS Aufbau = manuskriptAufbau(zeilen)
     IF bau.titelZeile >= 0 THEN RETURN kapitelTitel$(zeilen[bau.titelZeile])
+    ' seine einzige # ist kein Titel ueber Kapiteln (manuskriptAufbau)
+    IF exposeBuch$(pfad) <> "" THEN
+        DIM z AS STRING
+        FOR EACH z IN zeilen
+            IF zeilenArt$(z) = "h1" THEN RETURN kapitelTitel$(z)
+        NEXT
+    END IF
     IF pfad = "" AND briefName$(letzterText) <> "" THEN RETURN briefName$(letzterText)
     IF pfad <> "" THEN RETURN REGEX_REPLACE(BASENAME(pfad), "\.[^.]*$", "")
     RETURN dateiStamm$(letzterText)
@@ -290,7 +299,12 @@ SUB ausgabeSichern()
 END SUB
 
 SUB ausgabeMerken()
-    einstSetzen("ausgabe.art", ausJetzt.art)
+    DIM art AS STRING = ausJetzt.art
+    DIM titelei AS BOOLEAN = ausJetzt.titelei
+    DIM alsNorm AS BOOLEAN = ausJetzt.alsNorm
+    ' was fuer ein Expose gilt, gilt nicht fuer das naechste Buch
+    IF exAn THEN (art, titelei, alsNorm) = exVorher
+    einstSetzen("ausgabe.art", art)
     einstSetzen("ausgabe.papier", ausJetzt.papier)
     einstSetzen("ausgabe.breite", STR$(ausJetzt.breite))
     einstSetzen("ausgabe.hoehe", STR$(ausJetzt.hoehe))
@@ -298,8 +312,8 @@ SUB ausgabeMerken()
     einstSetzen("ausgabe.punkt", STR$(ausJetzt.punkt))
     einstSetzenJa("ausgabe.blocksatz", ausJetzt.blocksatz)
     einstSetzenJa("ausgabe.trennen", ausJetzt.trennen)
-    einstSetzenJa("ausgabe.titelei", ausJetzt.titelei)
-    einstSetzenJa("ausgabe.wordnorm", ausJetzt.alsNorm)
+    einstSetzenJa("ausgabe.titelei", titelei)
+    einstSetzenJa("ausgabe.wordnorm", alsNorm)
     einstSetzenJa("ausgabe.wordnotizen", ausJetzt.notizen)
 END SUB
 
@@ -338,6 +352,7 @@ FUNCTION ausgabeNach$(ziel AS STRING) AS STRING
         ausErgebnis = IIF(e.seiten = 0, "", tausender$(e.seiten) + IIF(e.seiten = 1, " Seite", " Seiten"))
         IF e.fehlend <> "" THEN ausErgebnis = ausErgebnis + " · Diese Zeichen hat keine Schrift, im Buch steht ein Kästchen: " + LEFT$(e.fehlend, 20)
         IF LEN(e.bilder) > 0 THEN ausErgebnis = ausErgebnis + IIF(ausErgebnis = "", "", " · ") + bilderFehlen$(e.bilder)
+        IF NOT projektOffen AND lueckenZeile$(letzterText) <> "" THEN ausErgebnis = ausErgebnis + IIF(ausErgebnis = "", "", " · ") + lueckenZeile$(letzterText)
         IF e.offen <> "" THEN ausErgebnis = ausErgebnis + IIF(ausErgebnis = "", "", " · ") + "Noch auszufüllen: " + e.offen
     CATCH f
         RETURN f

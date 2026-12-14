@@ -54,6 +54,7 @@ END SUB
 FUNCTION druckArtVorgabe$() AS STRING
     IF projektOffen THEN RETURN druckArtGueltig$(einstText$("drucken.projekt", "buch"), "buch")
     IF briefAus(letzterText) <> NIL THEN RETURN "brief"
+    IF exAn THEN RETURN "artikel"
     RETURN druckArtGueltig$(einstText$("drucken.text", "artikel"), "artikel")
 END FUNCTION
 

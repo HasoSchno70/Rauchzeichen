@@ -24,6 +24,7 @@
 '   dhrt run main.dh -- --probe-korrektur dasselbe fuer die Korrektur und das Berichtigen beim Tippen
 '   dhrt run main.dh -- --probe-grammatik dasselbe fuer die Grammatik (braucht LanguageTool oder einen Ersatz)
 '   dhrt run main.dh -- --probe-ausgabe   dasselbe fuer das Ausgeben als Buch
+'   dhrt run main.dh -- --probe-expose    dasselbe fuer das Expose
 '   dhrt run main.dh -- --probe-titelei   dasselbe fuer Widmung und Impressum
 '   dhrt run main.dh -- --probe-drucken   dasselbe fuer Vorlagen und Drucken (druckt nur in Dateien)
 '   dhrt run main.dh -- --probe-word   dasselbe fuer Word-Dateien
@@ -69,6 +70,7 @@
 ' Stufe 28: Absaetze links, mittig und rechts; Schreibstatistik.
 ' Stufe 29: alle Notizen des Buchs in einer Liste, zum Abhaken.
 ' Stufe 30: Widmung und Impressum auf eigenen Seiten vorn im Buch.
+' Stufe 31: ein Expose fuer den Verlag, entworfen aus Zusammenfassungen und Karten.
 '
 ' RAUCHZEICHEN_DATEN    anderer Ordner fuer Einstellungen und Entwurf (Pruefungen)
 ' RAUCHZEICHEN_HINTEN   1 = das Fenster nimmt dem, der gerade tippt, nicht die Tastatur (wie die Proben)
@@ -123,6 +125,7 @@ IMPORT "kern/synonyme.dh"
 IMPORT "kern/satz.dh"
 IMPORT "kern/ausgeben.dh"
 IMPORT "kern/vorlagen.dh"
+IMPORT "kern/expose.dh"
 IMPORT "kern/drucken.dh"
 IMPORT "kern/zuletzt.dh"
 IMPORT "ansicht/stil.dh"
@@ -160,6 +163,7 @@ DIM probeGram AS BOOLEAN = FALSE
 DIM probeKorr AS BOOLEAN = FALSE
 DIM probeAusgabe AS BOOLEAN = FALSE
 DIM probeTitelei AS BOOLEAN = FALSE
+DIM probeExpose AS BOOLEAN = FALSE
 DIM probeDruck AS BOOLEAN = FALSE
 DIM probeWord AS BOOLEAN = FALSE
 DIM probeBilder AS BOOLEAN = FALSE
@@ -210,6 +214,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-titelei" THEN
         probe = TRUE
         probeTitelei = TRUE
+    ELSEIF ARG$(ai) = "--probe-expose" THEN
+        probe = TRUE
+        probeExpose = TRUE
     ELSEIF ARG$(ai) = "--probe-statistik" THEN
         probe = TRUE
         probeStatistik = TRUE
@@ -587,6 +594,9 @@ ausJetzt.trennen = einstJa("ausgabe.trennen", TRUE)
 ausJetzt.titelei = einstJa("ausgabe.titelei", TRUE)
 ausJetzt.alsNorm = einstJa("ausgabe.wordnorm", FALSE)
 ausJetzt.notizen = einstJa("ausgabe.wordnotizen", FALSE)
+DIM exAn AS BOOLEAN = FALSE         ' auf dem Blatt steht ein Expose (ansicht/expose.dh)
+DIM exKarten AS ARRAY OF Karte       ' die Karten seines Buchs und wer es schreibt: deren Namen sind keine Tippfehler
+DIM exVorher AS TUPLE = ("pdf", TRUE, FALSE) ' so waren Format, Titelseite und Normseite davor
 DIM ausTitel AS STRING = ""         ' eines Textes ohne Projekt, "" = von selbst
 DIM ausBild AS STRING = ""          ' und sein Titelbild
 DIM ausAb AS Eintrag                ' nur dieser Teil oder dieses Kapitel, NIL = alles
@@ -685,6 +695,7 @@ FUNCTION dokumentName$() AS STRING
 END FUNCTION
 
 SUB titelAktualisieren()
+    exposeFolgen()
     IF startAn THEN
         GTK_SET_TEXT(fenster, PROGRAMM)
         RETURN
@@ -808,6 +819,7 @@ SUB ansichtAnwenden()
     GTK_SET_PROPERTY(fuss, "visible", NOT fokus AND NOT startAn)
     GTK_SET_PROPERTY(schiene, "visible", NOT fokus AND NOT startAn)
     startAnsicht()
+    exposeFolgen()
     naviZeigen()
     kartenAnsicht()
     infoAnsicht()
@@ -1564,7 +1576,7 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
         absatzSetzen(MID$(tag, 7))
         RETURN FALSE
     END IF
-    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR nbBefehl(tag) OR sicherungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR gramBefehl(tag) OR kkBefehl(tag) OR ausgabeBefehl(tag) OR druckBefehl(tag) OR vorlagenBefehl(tag) OR psBefehl(tag) OR vorleseBefehl(tag) OR bildBefehl(tag) OR synBefehl(tag) OR statBefehl(tag) OR noBefehl(tag) THEN RETURN FALSE
+    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR nbBefehl(tag) OR sicherungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR gramBefehl(tag) OR kkBefehl(tag) OR ausgabeBefehl(tag) OR druckBefehl(tag) OR vorlagenBefehl(tag) OR psBefehl(tag) OR vorleseBefehl(tag) OR bildBefehl(tag) OR synBefehl(tag) OR statBefehl(tag) OR noBefehl(tag) OR exposeBefehl(tag) THEN RETURN FALSE
     SELECT CASE tag
         CASE "takt"
             IF textNeu THEN textHolen()
@@ -1784,6 +1796,8 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
                 probeFassungSchritt()
             ELSEIF probeTitelei THEN
                 probeTiteleiSchritt()
+            ELSEIF probeExpose THEN
+                probeExposeSchritt()
             ELSEIF probeNotizen THEN
                 probeNotizenSchritt()
             ELSEIF probeStatistik THEN
@@ -1834,6 +1848,7 @@ IMPORT "ansicht/zeitstrahl.dh"
 IMPORT "ansicht/ausgabe.dh"
 IMPORT "ansicht/drucken.dh"
 IMPORT "ansicht/vorlagen.dh"
+IMPORT "ansicht/expose.dh"
 IMPORT "ansicht/word.dh"
 IMPORT "ansicht/projektsuche.dh"
 IMPORT "ansicht/startseite.dh"
@@ -1850,7 +1865,7 @@ END IF
 ' GTK_SHOW zeigt alles auf einmal -- diese draengten dabei ein schmales Fenster
 ' auseinander und die Gliederung auf null
 DIM ruhend AS GTKWIDGET
-FOR EACH ruhend IN [startFeld, kartenFeld, szenenFeld, rechercheFeld, rechercheBild, szenenRechercheHuelle, siFeld, siBuchHuelle, statFeld, statNur, statLinie, statBuch, noFeld, noRest, konfliktHuelle, stilFeld, kkFeld, kkKarte, kkRest, ausgabeFeld, ausMassZeile, druckFeld, druckRoll, druckBand, druckSeiten[0], druckSeiten[1], psSuchteil, ueberFeld, pinnFeld, strangFeld, strangWahl, ueberFilter, fsFeld, fsRoll, fsBand, nbFeld]
+FOR EACH ruhend IN [startFeld, kartenFeld, szenenFeld, rechercheFeld, rechercheBild, szenenRechercheHuelle, siFeld, siBuchHuelle, statFeld, statNur, statLinie, statBuch, noFeld, noRest, konfliktHuelle, exLeiste, stilFeld, kkFeld, kkKarte, kkRest, ausgabeFeld, ausMassZeile, druckFeld, druckRoll, druckBand, druckSeiten[0], druckSeiten[1], psSuchteil, ueberFeld, pinnFeld, strangFeld, strangWahl, ueberFilter, fsFeld, fsRoll, fsBand, nbFeld]
     GTK_SHOW(ruhend)
     GTK_SET_PROPERTY(ruhend, "visible", FALSE)
     GTK_SET_PROPERTY(ruhend, "no-show-all", TRUE)
@@ -1907,6 +1922,7 @@ IMPORT "probe_lage.dh"
 IMPORT "probe_statistik.dh"
 IMPORT "probe_notizen.dh"
 IMPORT "probe_titelei.dh"
+IMPORT "probe_expose.dh"
 IMPORT "probe_sicherungen.dh"
 IMPORT "probe_bereiche.dh"
 IMPORT "probe_recht.dh"

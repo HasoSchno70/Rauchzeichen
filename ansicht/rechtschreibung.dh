@@ -48,7 +48,7 @@ SUB rechtAktualisieren()
     rechtGramFehlt = []
     IF NOT rechtSichtbar() THEN RETURN
     gramSpracheSetzen()
-    rechtErlaubt = erlaubteWoerter(woerterAlle, woerterBuch, karten)
+    rechtErlaubt = erlaubteWoerter(woerterAlle, woerterBuch, IIF(exAn, exKarten, karten))
     rechtFunde = textFehler(letzterText, rechtErlaubt, rechtUebergangen, rechtGruppen, RECHT_FRIST_MS)
     rechtGramFehlt = gramFehlt
     DIM marke AS INTEGER = GTK_TEXT_GET_CURSOR(blatt)
@@ -168,7 +168,11 @@ END FUNCTION
 SUB woerterHolen()
     woerterAlle = eigeneLaden(woerterDatei$(FALSE))
     woerterBuch = []
-    IF projektOffen THEN woerterBuch = eigeneLaden(woerterDatei$(TRUE))
+    IF projektOffen THEN
+        woerterBuch = eigeneLaden(woerterDatei$(TRUE))
+    ELSEIF exAn THEN
+        woerterBuch = eigeneLaden(PATH_DIR(pfad) + "/" + WOERTER_DATEI)
+    END IF
     DIM leer AS MAP OF INTEGER
     rechtUebergangen = leer
     DIM z AS STRING

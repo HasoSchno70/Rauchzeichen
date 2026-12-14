@@ -2853,3 +2853,66 @@ Zweites: TRUE [] [] Vorschlag einsetzen
 Wieder das erste: TRUE [Für alle] [© Elanda] -
 Keines: FALSE [Für alle] [© Elanda] -
 Ende.
+
+=== expose: entwerfen, auffrischen, ausgeben und zurueck zum buch
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei daten/einstellungen.ini
+[ansicht]
+navigator=ja
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-expose
+--- erwartet
+TRUE Exposé entwerfen
+Im Buch: Rauk geht.md | Rauk geht | Leiste FALSE | norm TRUE FALSE | Bereit
+Entwurf: Exposé.md | Rauk – Exposé | Leiste TRUE | docx FALSE FALSE | Entwurf aus den Zusammenfassungen von 1 der 2 Szenen. Strg+J führt zur nächsten Lücke.
+  gewaehlt: [Genre, etwa Fantasyroman] TRUE
+  bekannt: Kringelrauch Rauk,Rauk,Elanda TRUE
+# Rauk – Exposé
+
+- **Von:** Elanda
+- **Genre:** [Genre, etwa Fantasyroman]
+- **Für:** [Wer das lesen soll, etwa Kinder ab 10]
+- **Umfang:** 2 Normseiten, 4 Wörter
+- **Stand:** Das Manuskript ist in Arbeit.
+- **Kontakt:** [Straße und Hausnummer, PLZ Ort], [E-Mail und Telefon]
+
+### Worum es geht
+
+[In zwei, drei Sätzen: wer will was, und was steht im Weg]
+
+### Die Figuren
+
+- **Rauk:** Feuer spucken.
+
+### Was geschieht
+
+Er bricht auf.
+
+[Zwei: was geschieht und wie es ausgeht]
+
+### Über mich
+
+[In zwei, drei Sätzen: wer du bist und was du schon geschrieben hast]
+
+FALSE FALSE FALSE
+Nichts Neues: Exposé.md | Rauk – Exposé | Leiste TRUE | docx FALSE FALSE | Das Exposé ist auf dem Stand des Buchs
+Aufgefrischt: Exposé.md | Rauk – Exposé | Leiste TRUE | docx FALSE FALSE | Aufgefrischt aus den Zusammenfassungen aller Szenen. Strg+Z nimmt es zurück.
+  TRUE TRUE FALSE
+  FALSE TRUE TRUE
+  TRUE TRUE Rauk – Exposé artikel Noch auszufüllen: [Wer das lesen soll, etwa Kinder ab 10], [Straße und Hausnummer, PLZ Ort] und 4 weitere
+  gemerkt: norm TRUE
+Im Fokus: Exposé.md | Rauk – Exposé | Leiste FALSE | docx FALSE FALSE | Automatisch gesichert hh:mm
+  Ausgabe: TRUE
+Zum Buch: Rauk geht.md | Rauk geht | Leiste FALSE | norm TRUE FALSE | Projekt geöffnet hh:mm
+  0 Kringelrauch
+  TRUE Er kehrt heim Exposé öffnen TRUE
+  4 TRUE
+Noch einmal: Exposé.md | Rauk – Exposé | Leiste TRUE | docx FALSE FALSE | Geöffnet hh:mm
+  TRUE
+Kopie: Kopie.md | Kopie | Leiste FALSE | norm TRUE FALSE | Gespeichert hh:mm
+Ende.

@@ -198,6 +198,7 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .konfliktleiste { border-bottom: none; border-top: 2px solid " + farbe$(t, "akzent") + "; background-color: " + farbe$(t, "notiz") + "; }" + nl
     c = c + k + " .konfliktleiste label { color: " + farbe$(t, "tinte") + "; }" + nl
     c = c + k + " .konfliktleiste button { background-image: none; box-shadow: none; text-shadow: none; background-color: " + farbe$(t, "seite") + "; border: 1px solid " + farbe$(t, "linie") + "; padding: 4px 12px; }" + nl
+    c = c + k + " .exposeleiste { border-top: 1px solid " + farbe$(t, "linie") + "; background-color: " + farbe$(t, "leiste") + "; }" + nl
     c = c + k + " .zielleiste { border-bottom: none; border-top: 1px solid " + farbe$(t, "linie") + "; }" + nl
     c = c + k + " .zielleiste spinbutton { background-image: none; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; border: 1px solid " + farbe$(t, "linie") + "; box-shadow: none; }" + nl
     c = c + k + " .zielleiste spinbutton:focus { border-color: " + farbe$(t, "akzent") + "; }" + nl
