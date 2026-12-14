@@ -62,7 +62,7 @@ END FUNCTION
 ' er einen hat: auf Papier gibt es keine andere Stelle fuer ihn.
 FUNCTION druckText(text AS STRING, vorgabe AS STRING, autor AS STRING, sprache AS STRING) AS Buchtext
     DIM b AS Buchtext = buchAusText(text, vorgabe, autor, sprache, FALSE, TRUE)
-    IF manuskriptAufbau(SPLIT$(REPLACE$(text, CR + LF, LF), LF)).titelZeile >= 0 THEN ARRAY_INSERT(b.bloecke, 0, ueberschriftBlock("titel", b.titel))
+    IF manuskriptAufbau(SPLIT$(langeNotizenGedeckt$(REPLACE$(text, CR + LF, LF)), LF)).titelZeile >= 0 THEN ARRAY_INSERT(b.bloecke, 0, ueberschriftBlock("titel", b.titel))
     RETURN b
 END FUNCTION
 

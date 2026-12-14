@@ -764,7 +764,9 @@ END FUNCTION
 ' Aus einem Text ein Projekt: * * * trennt Szenen, ### bleibt im Text
 FUNCTION projektAusManuskript(ordner AS STRING, text AS STRING) AS Projekt
     DIM zeilen AS ARRAY OF STRING = SPLIT$(REPLACE$(text, CR + LF, LF), LF)
-    DIM bau AS Aufbau = manuskriptAufbau(zeilen)
+    ' was in einer langen Notiz steht, teilt nichts auf
+    DIM gedeckt AS ARRAY OF STRING = SPLIT$(langeNotizenGedeckt$(REPLACE$(text, CR + LF, LF)), LF)
+    DIM bau AS Aufbau = manuskriptAufbau(gedeckt)
     DIM titelZeile AS INTEGER = bau.titelZeile
     DIM mitTeilen AS BOOLEAN = bau.mitTeilen
     DIM i AS INTEGER
@@ -774,7 +776,7 @@ FUNCTION projektAusManuskript(ordner AS STRING, text AS STRING) AS Projekt
     IF titelZeile >= 0 THEN p.titel = kapitelTitel$(zeilen[titelZeile])
     DIM sammeln AS ARRAY OF STRING
     FOR i = 0 TO LEN(zeilen) - 1
-        DIM art AS STRING = zeilenArt$(zeilen[i])
+        DIM art AS STRING = zeilenArt$(gedeckt[i])
         IF i = titelZeile THEN
             ' schon der Titel
         ELSEIF art = "h1" OR art = "h2" THEN

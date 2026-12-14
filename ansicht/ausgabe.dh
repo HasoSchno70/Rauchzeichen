@@ -141,7 +141,7 @@ END SUB
 ' Der Titel eines einzelnen Textes: seine eine Ueberschrift ganz vorn, sonst
 ' der Name der Datei oder sein Anfang
 FUNCTION textTitel$() AS STRING
-    DIM zeilen AS ARRAY OF STRING = SPLIT$(letzterText, LF)
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(langeNotizenGedeckt$(letzterText), LF)
     DIM bau AS Aufbau = manuskriptAufbau(zeilen)
     IF bau.titelZeile >= 0 THEN RETURN kapitelTitel$(zeilen[bau.titelZeile])
     IF pfad = "" AND briefName$(letzterText) <> "" THEN RETURN briefName$(letzterText)

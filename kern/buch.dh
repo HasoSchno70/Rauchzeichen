@@ -302,7 +302,7 @@ FUNCTION buchAusProjekt(p AS Projekt, autor AS STRING, sprache AS STRING, ab AS 
         IF dazu THEN
             blockAnfuegen(b, NEW Block("wechsel", []))
             DIM roh AS STRING
-            FOR EACH roh IN SPLIT$(szenenText$(p, e), LF)
+            FOR EACH roh IN SPLIT$(notizenEinzeilig$(szenenText$(p, e)), LF)
                 blockAnfuegen(b, zeilenBlock(ohneCr$(roh), mitNotizen, mitLuft))
             NEXT
         END IF
@@ -316,7 +316,7 @@ END FUNCTION
 ' # ganz vorn steht -- sonst gilt die Vorgabe.
 FUNCTION buchAusText(text AS STRING, vorgabe AS STRING, autor AS STRING, sprache AS STRING, mitNotizen AS BOOLEAN = FALSE, mitLuft AS BOOLEAN = FALSE) AS Buchtext
     DIM b AS Buchtext = NEW Buchtext(vorgabe, autor, sprache)
-    DIM zeilen AS ARRAY OF STRING = SPLIT$(REPLACE$(text, CR + LF, LF), LF)
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(notizenEinzeilig$(REPLACE$(text, CR + LF, LF)), LF)
     DIM bau AS Aufbau = manuskriptAufbau(zeilen)
     DIM i AS INTEGER
     FOR i = 0 TO LEN(zeilen) - 1

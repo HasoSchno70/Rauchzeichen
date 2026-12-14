@@ -18,6 +18,10 @@ CONST BILD_HINTEN = "\((?:[^()\n]|\([^()\n]*\))+\)(?:\{[^{}\n]*\})?[ \t]*$"
 ' Markdown: ":-: Text" = mittig, "-: Text" = rechts, ohne = links.
 CONST LAGE_MUSTER = "^((?:>[ \t]?)*)(:-:|-:)(?:[ \t]+|$)"
 CONST NOTIZ_MUSTER = "(?s:<!--.*?(?:-->|\z))"
+CONST GANZE_NOTIZ = "(?s:<!--.*?-->)"
+' Eine erledigte Notiz faengt mit einem Haken an (kern/notizen.dh)
+CONST HAKEN = "✓"
+CONST HAKEN_MUSTER = "(?:[✓✔]|\[[xX]\])[ \t]*"
 
 ' Eine Zeile ohne das CR eines Windows-Zeilenendes (die Datei behaelt es)
 FUNCTION ohneCr$(zeile AS STRING) AS STRING
@@ -222,10 +226,33 @@ SUB schriftInnen(text AS STRING, start AS INTEGER, BYREF b AS ARRAY OF Bereich)
     innen(rest, start, "_[^_\s](?:[^_]*[^_\s])?_", "kursiv", 1, TRUE, b)
 END SUB
 
+' Notizen ueber mehrere Zeilen: gleich lang zugedeckt, die Zeilen bleiben
+FUNCTION langeNotizenGedeckt$(text AS STRING) AS STRING
+    IF INSTR(text, "<!--") < 0 THEN RETURN text
+    DIM aus AS STRING = text
+    DIM t AS STRING
+    FOR EACH t IN REGEX_FIND_ALL(text, GANZE_NOTIZ)
+        IF INSTR(t, LF) >= 0 THEN aus = REPLACE$(aus, t, REGEX_REPLACE(t, "[^\n]", CHR$(1)))
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Dieselben auf einer Zeile: so faellt aus dem Buch, was in ihnen steht, und
+' nicht nur ihr Anfang
+FUNCTION notizenEinzeilig$(text AS STRING) AS STRING
+    IF INSTR(text, "<!--") < 0 THEN RETURN text
+    DIM aus AS STRING = text
+    DIM t AS STRING
+    FOR EACH t IN REGEX_FIND_ALL(text, GANZE_NOTIZ)
+        IF INSTR(t, LF) >= 0 THEN aus = REPLACE$(aus, t, REGEX_REPLACE(t, "\s*\n\s*", " "))
+    NEXT
+    RETURN aus
+END FUNCTION
+
 ' Alle Auszeichnungen des Textes, Zeile fuer Zeile
 FUNCTION auszeichnungen(text AS STRING) AS ARRAY OF Bereich
     DIM b AS ARRAY OF Bereich
-    DIM zeilen AS ARRAY OF STRING = SPLIT$(text, LF)
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(langeNotizenGedeckt$(text), LF)
     DIM start AS INTEGER = 0
     DIM roh AS STRING
     FOR EACH roh IN zeilen
@@ -264,6 +291,18 @@ FUNCTION auszeichnungen(text AS STRING) AS ARRAY OF Bereich
         END IF
         start = start + LEN(roh) + 1
     NEXT
+    ' was ueber mehrere Zeilen geht und was erledigt ist
+    IF INSTR(text, "<!--") >= 0 THEN
+        DIM ab AS INTEGER = 0
+        WHILE TRUE
+            DIM p, n AS INTEGER
+            (p, n) = REGEX_FIND_POS(text, GANZE_NOTIZ, ab)
+            IF p < 0 THEN EXIT WHILE
+            IF INSTR(MID$(text, p, n), LF) >= 0 THEN ARRAY_PUSH(b, NEW Bereich("notiz", p, p + n))
+            IF REGEX_TEST(MID$(text, p, n), "^<!--\s*" + HAKEN_MUSTER) THEN ARRAY_PUSH(b, NEW Bereich("erledigt", p, p + n))
+            ab = p + n
+        WEND
+    END IF
     RETURN b
 END FUNCTION
 
@@ -283,7 +322,7 @@ FUNCTION kapitelListe(text AS STRING) AS ARRAY OF Kapitel
     DIM k AS ARRAY OF Kapitel
     DIM start AS INTEGER = 0
     DIM roh AS STRING
-    FOR EACH roh IN SPLIT$(text, LF)
+    FOR EACH roh IN SPLIT$(langeNotizenGedeckt$(text), LF)
         DIM z AS STRING = ohneCr$(roh)
         DIM art AS STRING = zeilenArt$(z)
         IF LEFT$(art, 1) = "h" THEN ARRAY_PUSH(k, NEW Kapitel(INT(VAL(MID$(art, 1))), kapitelTitel$(z), start))

@@ -57,17 +57,17 @@ DIM eins AS Eintrag = p.liste[2]
 DIM karten AS ARRAY OF Karte = [NEW Karte("figur", "Anna"), NEW Karte("figur", "Rauk"), NEW Karte("ort", "Tal"), NEW Karte("ding", "Wetter")]
 --- erwartet
 s Null 2/0 [Anna] [Anna (1)]
-t A 12/3 [] []
+t A 9/3 [] []
 s Eins 1/0 [Rauk, Anna, Tal] [Rauk (2), Anna (1), Tal (3)]
-k A1 11/2 [] []
-s Zwei 9/0 [Anna, Rauk, Tal] [Anna (2), Rauk (1), Tal (1)]
+k A1 8/2 [] []
+s Zwei 6/0 [Anna, Rauk, Tal] [Anna (2), Rauk (1), Tal (1)]
 s Drei 2/0 [Wetter] [Wetter (1)]
 t B 2/1 [] []
 s Vier 2/0 [Rauk] [Rauk (1)]
 k B1 0/0 [] []
-5 Szenen · 16 Wörter · ○ 1 Idee · ◔ 1 Entwurf · ● 2 Fertig · 1 ohne Stand
+5 Szenen · 13 Wörter · ○ 1 Idee · ◔ 1 Entwurf · ● 2 Fertig · 1 ohne Stand
 Keine Szene passt.
-5 Szenen · 16 Wörter
+5 Szenen · 13 Wörter
 1 Szene · 1 Wort
 
 === filtern
@@ -130,9 +130,9 @@ t A 2/1 [] []
 k A1 2/1 [] []
 s Drei 2/0 [Wetter] [Wetter (1)]
 -- Rauk
-t A 9/1 [] []
-k A1 9/1 [] []
-s Zwei 9/0 [Anna, Rauk, Tal] [Anna (2), Rauk (1), Tal (1)]
+t A 6/1 [] []
+k A1 6/1 [] []
+s Zwei 6/0 [Anna, Rauk, Tal] [Anna (2), Rauk (1), Tal (1)]
 t B 2/1 [] []
 s Vier 2/0 [Rauk] [Rauk (1)]
 -- Rauk, fertig
