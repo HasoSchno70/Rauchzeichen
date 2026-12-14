@@ -1,0 +1,69 @@
+' Rauchzeichen -- die Bilder im Text auf dem Blatt
+'
+' Im Text bleibt ein Bild eine Zeile mit seiner Unterschrift und dem Namen der
+' Datei (kern/markdown.dh); das Blatt zeigt es darueber. Gezeichnet wird es nur:
+' Stellen, Rueckgaengig und Sichern wissen davon nichts. Jedes Blatt geht hier
+' durch -- das grosse, der Vergleich und das zweite daneben.
+
+' Eine Datei, die GTK richtig herum zeigt: ein Foto, das erst gedreht werden
+' muss, bekommt dafuer eine Fassung im Ordner der Vorschau
+FUNCTION blattBildDatei$(datei AS STRING, breit AS INTEGER, hoch AS INTEGER) AS STRING
+    IF bildGedreht(datei) <= 1 THEN RETURN datei
+    DIM ziel AS STRING = vorschauOrdner$() + "/blattbild-" + LEFT$(MD5$(bildKennung$(datei) + STR$(breit)), 16) + ".png"
+    IF FILE_EXISTS(ziel) THEN RETURN ziel
+    IF NOT DIR_EXISTS(vorschauOrdner$()) THEN DIR_CREATE(vorschauOrdner$())
+    DIM b AS IMAGE = LOADIMAGE(datei)
+    ' doppelt so fein, fuer Bildschirme mit 200 %
+    DIM k AS IMAGE = IMAGE_SCALE(b, breit * 2, hoch * 2)
+    IMAGE_FREE(b)
+    IMAGE_SAVE(k, ziel, TRUE)
+    IMAGE_FREE(k)
+    RETURN ziel
+END FUNCTION
+
+' Nach dem Auszeichnen: ueber jede Bildzeile von `text` ihr Bild
+SUB blattBilderZeigen(ziel AS GTKWIDGET, text AS STRING, ordner AS STRING)
+    GTK_TEXT_IMAGE_CLEAR(ziel)
+    ' im Fokus ist alles blass ausser dem Absatz; ein Bild zoege den Blick auf sich
+    IF NOT blattBilderAn OR fokus OR ordner = "" OR INSTR(text, "![") < 0 THEN RETURN
+    DIM spalteBreit AS INTEGER = GTK_GET_WIDTH(ziel) - GTK_GET_PROPERTY_INT(ziel, "left-margin") - GTK_GET_PROPERTY_INT(ziel, "right-margin")
+    IF spalteBreit < 40 THEN RETURN             ' noch nicht zu sehen; spalteAnpassen kommt, sobald es eine Breite hat
+    DIM ab AS INTEGER = 0
+    DIM zeile AS STRING
+    FOR EACH zeile IN SPLIT$(text, LF)
+        DIM z AS STRING = ohneCr$(zeile)
+        IF LEFT$(z, 2) = "![" THEN
+            IF zeilenArt$(z) = "bild" THEN blattBildZeigen(ziel, ab, bildDatei$(ordner, bildWeg$(z)), bildBreite(z), spalteBreit)
+        END IF
+        ab = ab + LEN(zeile) + 1
+    NEXT
+END SUB
+
+SUB blattBildZeigen(ziel AS GTKWIDGET, pos AS INTEGER, datei AS STRING, prozent AS INTEGER, spalteBreit AS INTEGER)
+    IF datei = "" THEN RETURN
+    DIM k AS STRING = bildKennung$(datei)
+    IF MAPHAS(blattBildFehl, k) THEN RETURN
+    TRY
+        DIM w, h, breit, hoch AS INTEGER
+        (w, h) = bildMass(datei)
+        (breit, hoch) = bildBlattMass(w, h, prozent, spalteBreit)
+        GTK_TEXT_IMAGE_SET(ziel, pos, blattBildDatei$(datei, breit, hoch), breit, hoch)
+    CATCH e
+        MAPPUT(blattBildFehl, k, TRUE)          ' die Leiste unter dem Blatt sagt, was damit ist
+    END TRY
+END SUB
+
+' Alle Blaetter neu: andere Breite, ein- oder ausgeschaltet, eine andere Datei
+SUB blattBilderNeu()
+    blattBilderZeigen(blatt, letzterText, blattOrdner$())
+    IF vergleichAn() THEN blattBilderZeigen(fsBlatt, fsSchau.text, blattOrdner$())
+    IF nbSichtbar() THEN nbBilderZeigen()
+END SUB
+
+SUB blattBilderSetzen(an AS BOOLEAN)
+    IF an = blattBilderAn THEN RETURN
+    blattBilderAn = an
+    blattBilderNeu()
+    einstSetzenJa("ansicht.bilder", an)
+    einstellungenSichern()
+END SUB

@@ -263,6 +263,8 @@ DIM pKarten AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "_Karten", "karten_menue", "
 ARRAY_PUSH(nurImProjekt, pKarten)
 DIM pRecherche AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "_Recherche", "recherche_menue", "F12", FALSE)
 ARRAY_PUSH(nurImProjekt, pRecherche)
+DIM pBilder AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "Bil_der im Text zeigen", "blattbilder", "", blattBilderAn)
+ARRAY_PUSH(nurAmDokument, pBilder)
 DIM pFokus AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "_Fokus", "fokus_menue", "F11", FALSE)
 DIM pNacht AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "_Nacht", "nacht_menue", "<Control><Shift>n", thema = "nacht")
 GTK_MENU_ITEM(mAnsicht, "-")

@@ -44,6 +44,7 @@ Umbruch: none, Haken: TRUE TRUE / TRUE FALSE, Groesse 15 pt
 Rand ohne Spalte: 28
 Rand mit Spalte: TRUE
 Gliederung sichtbar: FALSE FALSE
+Menue offen: TRUE TRUE
 Fokus: TRUE TRUE, Leisten FALSE FALSE FALSE, verblasst TRUE FALSE
 Fokus aus: FALSE FALSE, Leisten TRUE TRUE, verblasst FALSE
 Neu: Unbenannt | 0 Wörter · 0 Zeichen | Neues Blatt
@@ -2365,8 +2366,10 @@ Aus Word: Rauk^[Ein Drache.]//![Das Tal](bilder/Bild-1.png){width=50%}/ <0-0>
 TRUE
 Nichts von frueher: FALSE
 Ueberschrieben: TRUE [Das Tal] Breite von selbst | Das-Tal-1.png · 120 × 80 Punkte | TRUE
+    auf dem Blatt: 13 % 0.7 mitte
 Von frueher: TRUE [Heute, hh:mm · 300 × 200 Punkte]
 Geholt: TRUE [Das Tal] Breite von selbst | Das-Tal-1.png · 300 × 200 Punkte | TRUE
+    auf dem Blatt: 33 % 0.7 mitte
 Getauscht: TRUE [Heute, hh:mm · 120 × 80 Punkte]
     der alte Punkt ist aus dem Menue
     Bild zurückgeholt, Stand heute, hh:mm – das von eben liegt in den Sicherungen
@@ -2377,6 +2380,7 @@ TRUE
 Staende: 3 Wörter / 10 Wörter · Text wie davor · andere Bilder / 10 Wörter · Text wie davor · andere Bilder / 10 Wörter
 Im Vergleich: TRUE
 TRUE TRUE
+    auf dem Blatt: TRUE 13 % 0.7 mitte
     Zurückgeholt: Heute, hh:mm – mit einem Bild – der Text davor liegt in den Sicherungen
 TRUE TRUE
     Stelle zurückgeholt – mit einem Bild – rückgängig mit Strg+Z
@@ -2569,4 +2573,54 @@ Er selbst: TRUE TRUE TRUE | 0 [Dieser Text] FALSE TRUE TRUE FALSE
 TRUE
 Anderer Name: TRUE TRUE TRUE | 0 [Dieser Text] FALSE TRUE TRUE FALSE
     Neu *gelesen*.
+Ende.
+
+=== bilder im text: breite, tippen davor, aus und ein, gedreht, daneben, kapitel, vergleich
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei daten/einstellungen.ini
+[fenster]
+breite=1500
+hoehe=780
+[ansicht]
+navigator=ja
+rechts=
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-blattbilder
+--- erwartet
+Aus der Datei: TRUE
+Rot: 50 % 0.7 mitte
+Text: TRUE, geaendert FALSE, Rueckgaengig FALSE
+Es gehoert zu: ![Rot]
+Von selbst: 100 % 0.7 mitte
+Ein Viertel: 25 % 0.7 mitte
+Nach dem Tippen: 25 % 0.7 mitte, tiefer TRUE
+Zeile weg: -
+Zurueck: 25 % 0.7 mitte
+Ausgeschaltet: -, gemerkt bilder=nein
+Und bleibt es: -
+Wieder an: 25 % 0.7 mitte
+Im Fokus: -
+Und beim Schreiben: -
+Danach zu sehen: TRUE
+Hochkant: 20 % 4.0 mitte
+Gedreht: 30 % 1.0 mitte
+Daneben: 20 % 4.0 mitte, hier 20 % 4.0 mitte
+Aus, auch daneben: -
+Und an: 20 % 4.0 mitte
+TRUE
+Eigener Ordner: 50 % 1.0 mitte | -
+Darueber: 100 % 0.7 mitte
+Getippt: 100 % 0.7 mitte, steht still TRUE
+TRUE
+Am Stueck: 2 25 % 0.7 mitte | 5 % 4.0 mitte
+Eine Szene: 25 % 0.7 mitte | -
+TRUE
+Im Vergleich: 25 % 0.7 mitte | 5 % 4.0 mitte
+Der von damals: TRUE 25 % 0.7 mitte | -
+Zurueck am Blatt: - | 5 % 4.0 mitte
 Ende.

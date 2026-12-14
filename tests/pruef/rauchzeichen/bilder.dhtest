@@ -61,6 +61,71 @@ FALSE TRUE -1 TRUE
 ![a](b.png) > a
 Noch auszufüllen: [Ort], [Quelle]
 
+=== wie gross ein bild ist, sagt der kopf der datei
+IMPORT "rz.dh"
+malen("a.png", 70, 50)
+malen("b.jpg", 90, 40)
+malen("c.jpg", 90, 40)
+drehen("c.jpg", 6)
+malen("d.jpg", 90, 40)
+drehen("d.jpg", 3)
+WRITEALL("e.png", "kein Bild, aber lang genug fuer einen Kopf")
+WRITEALL("f.jpg", "kurz")
+malen("g.bmp", 33, 22)
+DIM n AS STRING
+DIM w, h, kw, kh AS INTEGER
+FOR EACH n IN ["a.png", "b.jpg", "c.jpg", "d.jpg", "g.bmp"]
+    (kw, kh) = bildKopfMass(n)
+    (w, h) = bildMass(n)
+    ' dasselbe wie das ganze Bild, so herum, wie es zu sehen ist
+    DIM b AS IMAGE = LOADIMAGE(n)
+    PRINT n; " "; kw; " x "; kh; ", "; w; " x "; h; " "; w = IMAGE_WIDTH(b) AND h = IMAGE_HEIGHT(b); ", gedreht "; bildGedreht(n)
+NEXT
+FOR EACH n IN ["e.png", "f.jpg"]
+    (kw, kh) = bildKopfMass(n)
+    TRY
+        (w, h) = bildMass(n)
+        PRINT n; " doch"
+    CATCH m
+        PRINT n; " "; kw; " x "; kh; ", keins"
+    END TRY
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/_bilder.dh"
+--- erwartet
+a.png 70 x 50, 70 x 50 TRUE, gedreht 1
+b.jpg 90 x 40, 90 x 40 TRUE, gedreht 1
+c.jpg 40 x 90, 40 x 90 TRUE, gedreht 6
+d.jpg 90 x 40, 90 x 40 TRUE, gedreht 3
+g.bmp 0 x 0, 33 x 22 TRUE, gedreht 1
+e.png 0 x 0, keins
+f.jpg 0 x 0, keins
+
+=== auf dem blatt: so breit wie in word, nie zu hoch
+IMPORT "rz.dh"
+SUB mass(was AS STRING, w AS INTEGER, h AS INTEGER, prozent AS INTEGER)
+    DIM b, k AS INTEGER
+    (b, k) = bildBlattMass(w, h, prozent, 600)
+    PRINT was; ": "; b; " x "; k
+END SUB
+mass("Foto", 2400, 1600, 0)
+mass("Foto, halb", 2400, 1600, 50)
+mass("klein, von selbst", 300, 200, 0)
+mass("klein, volle Breite", 300, 200, 100)
+mass("hochkant, volle Breite", 1600, 2400, 100)
+mass("hochkant, ein Viertel", 1600, 2400, 25)
+mass("ein Strich", 5000, 2, 10)
+--- datei rz.dh
+IMPORT "{sammlung}/_bilder.dh"
+--- erwartet
+Foto: 600 x 400
+Foto, halb: 300 x 200
+klein, von selbst: 199 x 133
+klein, volle Breite: 600 x 400
+hochkant, volle Breite: 320 x 480
+hochkant, ein Viertel: 150 x 225
+ein Strich: 60 x 1
+
 === im buch: gezaehlt in der folge des textes, nicht in ueberschriften
 IMPORT "rz.dh"
 DIM b AS Buchtext = buchAusText(JOIN$(["# Salz", "## Eins^[weg]", "a^[erste *schief*] b^[zweite]", "![Das Tal^[dritte]](bilder/tal.png){width=50%}", "> zitat^[vierte]", "## Zwei", "c^[] d^[ ] e^[fuenfte]", "![](../geheim.png)", "![](https://example.org/a.png)", "![](bilder/tal.png)", "![](bilder/tal.gif)"], LF), "", "", "de")

@@ -223,6 +223,7 @@ SUB bildFrueherHolen(nr AS INTEGER)
         GTK_MESSAGE$(fenster, "Das Bild ließ sich nicht zurückholen:" + LF + e, "error")
         RETURN
     END TRY
+    blattBilderNeu()
     bildleisteZeigen()
     melden("Bild zurückgeholt, Stand " + fassungWann$(b.wann, heute$()) + IIF(da = "", "", " – das von eben liegt in den Sicherungen"))
 END SUB
@@ -239,6 +240,7 @@ FUNCTION bilderMitText$(wann AS STRING) AS STRING
         RETURN " – ein Bild darin ließ sich nicht zurückholen"
     END TRY
     IF n = 0 THEN RETURN ""
+    blattBilderNeu()
     bildleisteZeigen()
     RETURN IIF(n = 1, " – mit einem Bild", " – mit " + STR$(n) + " Bildern")
 END FUNCTION

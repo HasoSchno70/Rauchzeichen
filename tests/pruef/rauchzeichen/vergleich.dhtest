@@ -86,6 +86,29 @@ IMPORT "{sammlung}/_fassungen.dh"
 [-Es war einmal ein kleiner Drache der nicht Feuer spucken konnte|Früher lebte ein Riese mit großen Füßen im Wald+]
     1 Stelle · 9 Wörter neu, 11 weg
 
+=== eine bildzeile bleibt ganz
+IMPORT "rz.dh"
+DIM vorn AS STRING = "Rauk." + LF
+DIM hinten AS STRING = LF + "Ende."
+vergleichen(vorn + "![Rot](bilder/rot.png)" + hinten, vorn + "![Gruen](bilder/gruen.png)" + hinten)
+vergleichen(vorn + "![Rot](bilder/rot.png){width=25%}" + hinten, vorn + "![Rot](bilder/rot.png){width=50%}" + hinten)
+vergleichen(vorn + "Hier stand etwas anderes" + hinten, vorn + "![Rot](bilder/rot.png)" + hinten)
+vergleichen(vorn + "![Rot](bilder/rot.png)" + hinten, vorn + "Jetzt steht hier Text" + hinten)
+vergleichen(vorn + "Im Satz ![x](y.png) bleibt" + hinten, vorn + "Im Satz ![x](z.png) bleibt" + hinten)
+--- datei rz.dh
+IMPORT "{sammlung}/_fassungen.dh"
+--- erwartet
+Rauk./[-![Rot](bilder/rot.png)|/![Gruen](bilder/gruen.png)+]/Ende.
+    1 Stelle · 1 Wort neu, 1 weg
+Rauk./[-![Rot](bilder/rot.png){width=25%}|/![Rot](bilder/rot.png){width=50%}+]/Ende.
+    1 Stelle · 1 Wort neu, 1 weg
+Rauk./[-Hier stand etwas anderes|/![Rot](bilder/rot.png)+]/Ende.
+    1 Stelle · 1 Wort neu, 4 weg
+Rauk./[-![Rot](bilder/rot.png)|/Jetzt steht hier Text+]/Ende.
+    1 Stelle · 4 Wörter neu, 1 weg
+Rauk./Im Satz ![x]([-y|z+].png) bleibt/Ende.
+    1 Stelle · 1 Wort neu, 1 weg
+
 === stelle unter dem zeiger
 IMPORT "rz.dh"
 DIM l AS ARRAY OF Aenderung = textVergleich("ein Drache lacht über den Berg", "kein Drache lacht über einen Berg")

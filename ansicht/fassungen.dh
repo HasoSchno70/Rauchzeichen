@@ -225,6 +225,7 @@ SUB vergleichZeigen()
         IF s.mitte > s.von THEN GTK_TEXT_TAG_APPLY(fsBlatt, "weg", s.von, s.mitte)
         IF s.bis > s.mitte THEN GTK_TEXT_TAG_APPLY(fsBlatt, "neu", s.mitte, s.bis)
     NEXT
+    blattBilderZeigen(fsBlatt, fsSchau.text, blattOrdner$())
     GTK_SET_CHECKED(kFsVergleich, NOT fsGanz)
     GTK_SET_CHECKED(kFsGanz, fsGanz)
     GTK_SET_PROPERTY(fsStellenWahl, "sensitive", LEN(fsStellen) > 0)

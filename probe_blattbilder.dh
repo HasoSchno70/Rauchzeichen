@@ -1,0 +1,189 @@
+' Rauchzeichen -- die Probe fuer die Bilder im Text (--probe-blattbilder): Breite,
+' Schreiben davor, Zeile weg und zurueck, aus und ein, zweites Blatt, Vergleich,
+' Kapitel am Stueck. Was zu sehen ist, sagt die Aufnahme des Blatts: jede Farbe
+' der Probe gehoert zu einem Bild.
+
+DIM bbRot AS INTEGER = RGB(200, 30, 30)
+DIM bbGruen AS INTEGER = RGB(30, 160, 60)
+DIM bbOben AS INTEGER
+DIM bbVorher AS INTEGER
+
+' Wo eine Farbe auf einem Blatt steht: "90 x 60 mitte", "-" = nirgends. Breite in
+' Hundertsteln der Schreibspalte, die Hoehe im Verhaeltnis dazu.
+FUNCTION bbSehen$(w AS GTKWIDGET, farbe AS INTEGER) AS STRING
+    DIM datei AS STRING = datenOrdner + "/blick.png"
+    GTK_SNAPSHOT(w, datei)
+    DIM b AS IMAGE = LOADIMAGE(datei)
+    DIM soll AS INTEGER = farbe BAND 16777215
+    DIM x, y AS INTEGER
+    DIM x0 AS INTEGER = -1
+    DIM y0, x1, y1 AS INTEGER
+    FOR y = 0 TO IMAGE_HEIGHT(b) - 1
+        FOR x = 0 TO IMAGE_WIDTH(b) - 1
+            ' ein JPG trifft die Farbe nicht ganz genau
+            DIM c AS INTEGER = GETPIXEL(b, x, y) BAND 16777215
+            IF ABS(c \ 65536 - soll \ 65536) < 6 AND ABS((c \ 256) MOD 256 - (soll \ 256) MOD 256) < 6 AND ABS(c MOD 256 - soll MOD 256) < 6 THEN
+                IF x0 < 0 THEN y0 = y
+                x0 = IIF(x0 < 0, x, MIN(x0, x))
+                x1 = MAX(x1, x)
+                y1 = y
+            END IF
+        NEXT
+    NEXT
+    DIM links AS INTEGER = GTK_GET_PROPERTY_INT(w, "left-margin")
+    DIM rechtsFrei AS INTEGER = GTK_GET_PROPERTY_INT(w, "right-margin")
+    DIM ganz AS INTEGER = IMAGE_WIDTH(b)
+    IMAGE_FREE(b)
+    bbOben = IIF(x0 < 0, -1, y0)
+    IF x0 < 0 THEN RETURN "-"
+    DIM breit AS INTEGER = x1 - x0 + 1
+    DIM mitte AS INTEGER = (x0 + x1) \ 2 - (links + ganz - rechtsFrei) \ 2
+    RETURN STR$(INT(100.0 * breit / (ganz - links - rechtsFrei) + 0.5)) + " % " + STR$(INT(10.0 * (y1 - y0 + 1) / breit + 0.5) / 10) + IIF(ABS(mitte) <= 1, " mitte", " daneben")
+END FUNCTION
+
+SUB bbMalen(datei AS STRING, w AS INTEGER, h AS INTEGER, farbe AS INTEGER)
+    DIM b AS IMAGE = IMAGE_NEW(w, h, farbe)
+    IMAGE_SAVE(b, datei, FALSE)
+    IMAGE_FREE(b)
+END SUB
+
+' Links rot, rechts gruen -- und die Kamera lag auf der Seite: zu sehen ist es
+' hochkant, oben rot
+SUB bbGedreht(datei AS STRING)
+    DIM b AS IMAGE = IMAGE_NEW(600, 300, bbGruen)
+    IMAGE_FILL_RECT(b, 0, 0, 300, 300, bbRot)
+    IMAGE_SAVE(b, datei, FALSE)
+    IMAGE_FREE(b)
+    DIM r AS BUFFER = FILE_READ_BYTES(datei)
+    DIM e AS BUFFER = BUFFER_FROM_HEX("FFE100224578696600004D4D002A000000080001011200030000000100060000" + "00000000")
+    FILE_WRITE_BYTES(datei, BUFFER_CONCAT(BUFFER_CONCAT(BUFFER_SLICE(r, 0, 2), e), BUFFER_SLICE(r, 2, BUFFER_LEN(r))))
+END SUB
+
+SUB probeBlattbilderSchritt()
+    DIM o AS STRING = datenOrdner + "/buch"
+    schritt = schritt + 1
+    SELECT CASE schritt
+        CASE 1
+            DIR_CREATE(o + "/bilder")
+            bbMalen(o + "/bilder/rot.png", 1200, 800, bbRot)
+            bbMalen(o + "/bilder/gruen.png", 400, 1600, bbGruen)
+            WRITEALL(o + "/bilder/kaputt.png", "kein Bild")
+            WRITEALL(o + "/salz.md", !"Salz.\n\n![Rot](bilder/rot.png){width=50%}\n\n![Kaputt](bilder/kaputt.png)\n\n![Weg](bilder/fehlt.png)\n\nEnde.\n")
+            PRINT "Aus der Datei: "; ladenAus(o + "/salz.md")
+        CASE 2
+            PRINT "Rot: "; bbSehen$(blatt, bbRot)
+            PRINT "Text: "; GTK_GET_TEXT$(blatt) = READALL$(o + "/salz.md"); ", geaendert "; geaendert; ", Rueckgaengig "; GTK_TEXT_CAN_UNDO(blatt)
+            DIM p AS INTEGER = GTK_TEXT_IMAGE_AT(blatt, GTK_GET_WIDTH(blatt) \ 2, bbOben + 4)
+            PRINT "Es gehoert zu: "; MID$(letzterText, p, 6)
+            markeNach(INSTR(letzterText, "!["))
+            leisteWaehlen(0)
+        CASE 3
+            PRINT "Von selbst: "; bbSehen$(blatt, bbRot)
+            leisteWaehlen(1)
+        CASE 4
+            PRINT "Ein Viertel: "; bbSehen$(blatt, bbRot)
+            bbVorher = bbOben
+            ' davor getippt: es rueckt mit
+            GTK_TEXT_REPLACE(blatt, 0, 0, !"Noch\nzwei Zeilen.\n")
+        CASE 5
+            PRINT "Nach dem Tippen: "; bbSehen$(blatt, bbRot); ", tiefer "; bbOben - bbVorher > 30
+            ' die Zeile weg und zurueck
+            DIM a AS INTEGER = INSTR(letzterText, "![")
+            GTK_TEXT_REPLACE(blatt, a, zeilenEnde(letzterText, a) + 1, "")
+        CASE 6
+            PRINT "Zeile weg: "; bbSehen$(blatt, bbRot)
+            beiSignal("rueckgaengig", "activate")
+        CASE 7
+            PRINT "Zurueck: "; bbSehen$(blatt, bbRot)
+            GTK_SET_CHECKED(pBilder, FALSE)
+            beiSignal("blattbilder", "toggled")
+        CASE 8
+            PRINT "Ausgeschaltet: "; bbSehen$(blatt, bbRot); ", gemerkt "; REGEX_FIND$(READALL$(datenOrdner + "/einstellungen.ini"), "bilder\s*=\s*\w+")
+            GTK_TEXT_REPLACE(blatt, 0, 0, "X")
+        CASE 9
+            PRINT "Und bleibt es: "; bbSehen$(blatt, bbRot)
+            GTK_SET_CHECKED(pBilder, TRUE)
+            beiSignal("blattbilder", "toggled")
+        CASE 10
+            PRINT "Wieder an: "; bbSehen$(blatt, bbRot)
+            fokusSetzen(TRUE)
+            PRINT "Im Fokus: "; bbSehen$(blatt, bbRot)
+            auszeichnen()
+            PRINT "Und beim Schreiben: "; bbSehen$(blatt, bbRot)
+            fokusSetzen(FALSE)
+            PRINT "Danach zu sehen: "; bbSehen$(blatt, bbRot) <> "-"
+            ' hochkant: nie hoeher als vier Fuenftel der Spalte
+            GTK_SET_TEXT(blatt, REPLACE$(letzterText, "rot.png){width=25%}", "gruen.png){width=100%}"))
+        CASE 11
+            PRINT "Hochkant: "; bbSehen$(blatt, bbGruen)
+            bbGedreht(o + "/bilder/gedreht.jpg")
+            GTK_SET_TEXT(blatt, !"![](bilder/gedreht.jpg){width=30%}\n\n" + letzterText)
+            textHolen()
+            auszeichnen()
+            PRINT "Gedreht: "; bbSehen$(blatt, bbRot)
+            GTK_TEXT_UNDO(blatt)
+            GTK_SET_TEXT(blatt, !"![](bilder/gruen.png)\n")
+            ' daneben derselbe Text, dann eine Datei mit eigenen Bildern
+            GTK_SET_CHECKED(kNeben, TRUE)
+            beiSignal("nb_knopf", "toggled")
+        CASE 12
+            PRINT "Daneben: "; bbSehen$(nbBlatt, bbGruen); ", hier "; bbSehen$(blatt, bbGruen)
+            GTK_SET_CHECKED(pBilder, FALSE)
+            beiSignal("blattbilder", "toggled")
+            PRINT "Aus, auch daneben: "; bbSehen$(nbBlatt, bbGruen)
+            GTK_SET_CHECKED(pBilder, TRUE)
+            beiSignal("blattbilder", "toggled")
+            PRINT "Und an: "; bbSehen$(nbBlatt, bbGruen)
+            DIR_CREATE(datenOrdner + "/andere/bilder")
+            bbMalen(datenOrdner + "/andere/bilder/gruen.png", 300, 300, bbRot)
+            WRITEALL(datenOrdner + "/andere/meer.md", !"Meer.\n\n![](bilder/gruen.png){width=50%}\n")
+            PRINT nbDateiSetzen(datenOrdner + "/andere/meer.md")
+            nbNeu()
+        CASE 13
+            PRINT "Eigener Ordner: "; bbSehen$(nbBlatt, bbRot); " | "; bbSehen$(nbBlatt, bbGruen)
+            GTK_SET_CHECKED(kNeben, FALSE)
+            beiSignal("nb_knopf", "toggled")
+            ' unter einem Bild getippt: das Blatt springt nicht
+            DIM lang AS STRING = nbLang$("lang")
+            GTK_SET_TEXT(blatt, lang + !"![Rot](bilder/rot.png)\n\nHier.\n\n" + lang)
+        CASE 14
+            GTK_TEXT_SET_CURSOR(blatt, INSTR(letzterText, "Hier.") + 5)
+            GTK_TEXT_SCROLL_TO(blatt, INSTR(letzterText, "Hier."), 0.9)
+        CASE 15
+            PRINT "Darueber: "; bbSehen$(blatt, bbRot)
+            bbVorher = bbOben
+            GTK_TEXT_INSERT(blatt, "x")
+        CASE 16
+            PRINT "Getippt: "; bbSehen$(blatt, bbRot); ", steht still "; ABS(bbOben - bbVorher) <= 1
+            ' als Projekt, das Kapitel am Stueck: in jeder Szene ihres
+            GTK_SET_TEXT(blatt, !"# Tal\n## Nebel\nRauk.\n\n![Rot](bilder/rot.png){width=25%}\n\n* * *\n\nAnna.\n\n![Gruen](bilder/gruen.png){width=5%}\n")
+            textHolen()
+            PRINT projektNeu(datenOrdner + "/Salzbuch", TRUE)
+            GTK_SET_CHECKED(pStueck, TRUE)
+            beiSignal("stueck_menue", "toggled")
+        CASE 17
+            PRINT "Am Stueck: "; LEN(stuecke); " "; bbSehen$(blatt, bbRot); " | "; bbSehen$(blatt, bbGruen)
+            GTK_SET_CHECKED(pStueck, FALSE)
+            beiSignal("stueck_menue", "toggled")
+        CASE 18
+            PRINT "Eine Szene: "; bbSehen$(blatt, bbRot); " | "; bbSehen$(blatt, bbGruen)
+            PRINT fassungAblegen("Mit Rot")
+            fassungenNachziehen()
+            GTK_SET_TEXT(blatt, !"Rauk.\n\n![Gruen](bilder/gruen.png){width=5%}\n")
+            textHolen()
+            fassungVergleichen(fsListe[0])
+        CASE 19
+            PRINT "Im Vergleich: "; bbSehen$(fsBlatt, bbRot); " | "; bbSehen$(fsBlatt, bbGruen)
+            ' nicht mehr nebeneinander, sondern ganz der Stand von damals
+            GTK_SET_CHECKED(kFsGanz, TRUE)
+            beiSignal("fs_ganz", "toggled")
+            PRINT "Der von damals: "; fsGanz; " "; bbSehen$(fsBlatt, bbRot); " | "; bbSehen$(fsBlatt, bbGruen)
+            uebersichtSetzen(FALSE)
+        CASE 20
+            PRINT "Zurueck am Blatt: "; bbSehen$(blatt, bbRot); " | "; bbSehen$(blatt, bbGruen)
+            geaendert = FALSE
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(ruheMs + 4 * TAKT_MS, "probe")
+END SUB

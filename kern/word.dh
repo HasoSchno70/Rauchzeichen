@@ -17,7 +17,7 @@ CONST WORD_XMLNS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main
 CONST WORD_BEZUG = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 CONST WORD_ART = "application/vnd.openxmlformats-officedocument.wordprocessingml."
 CONST WORD_BILD = "http://schemas.openxmlformats.org/drawingml/2006/"
-CONST WORD_SPALTE = 153.0           ' so breit ist eine Zeile, in mm
+CONST WORD_SPALTE = BILD_WORD_SPALTE ' so breit ist eine Zeile, in mm
 CONST XML_KOPF = "<?xml version='1.0' encoding='UTF-8' standalone='yes'?>"
 
 ' Im Geruest stehen einfache Anfuehrungen; hier werden doppelte daraus. Text

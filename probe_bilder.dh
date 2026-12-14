@@ -39,6 +39,14 @@ SUB frueherMeldung()
     PRINT "    "; REGEX_REPLACE(GTK_GET_TEXT$(statusLinks), "\d+:\d\d", "hh:mm")
 END SUB
 
+' Wie gross das Tal auf dem Blatt steht. Mitten im Schritt steht die neue Breite
+' des Blattes noch aus; im Betrieb holt sie der naechste Takt nach.
+FUNCTION bildAufBlatt$() AS STRING
+    DIM vorher AS STRING = bbSehen$(blatt, RGB(120, 60, 30))
+    spalteAnpassen()
+    RETURN bbSehen$(blatt, RGB(120, 60, 30))
+END FUNCTION
+
 SUB probeBild(datei AS STRING, w AS INTEGER, h AS INTEGER)
     DIM b AS IMAGE = IMAGE_NEW(w, h, RGB(120, 60, 30))
     IMAGE_SAVE(b, datei, FALSE)
@@ -142,10 +150,13 @@ SUB probeBilderSchritt()
             probeBild(meins, 120, 80)
             markeNach(INSTR(letzterText, "!["))
             leisteNennen("Ueberschrieben")
+            auszeichnen()
+            PRINT "    auf dem Blatt: "; bildAufBlatt$()
             frueherNennen("Von frueher")
             DIM alter AS GTKWIDGET = bildFrueherPunkte[0]
             beiSignal("bild_frueher:0", "activate")
             leisteNennen("Geholt")
+            PRINT "    auf dem Blatt: "; bildAufBlatt$()
             frueherNennen("Getauscht")
             TRY
                 PRINT "    noch im Menue: "; GTK_GET_TEXT$(alter)
@@ -175,6 +186,8 @@ SUB probeBilderSchritt()
             PRINT "Im Vergleich: "; siTexte[1].text = mit
             beiSignal("fs_alles", "clicked")
             PRINT letzterText = mit; " "; FILE_EXISTS(blattOrdner$() + "/bilder/Das-Tal-1.png")
+            ' gleich, nicht erst, wenn das Blatt eine andere Breite bekommt
+            PRINT "    auf dem Blatt: "; bbSehen$(blatt, RGB(120, 60, 30)) <> "-"; " "; bildAufBlatt$()
             frueherMeldung()
             ' dasselbe Stelle fuer Stelle
             FILE_DELETE(blattOrdner$() + "/bilder/Das-Tal-1.png")

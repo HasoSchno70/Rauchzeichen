@@ -21,7 +21,8 @@ CLASS Aenderung
     END SUB
 END CLASS
 
-CONST TEXTSTUECKE = "[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*|\n|[^\S\n]+|[^\p{L}\p{N}\s]"
+' Eine Bildzeile ist ein Stueck: halb dieses und halb jenes Bild ist keins
+CONST TEXTSTUECKE = "(?m:^!\[[^\n]*\]\([^\n]+$)|[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*|\n|[^\S\n]+|[^\p{L}\p{N}\s]"
 CONST KLEIN_GENUG = 60000       ' bis zu so vielen Paaren wird jedes geprueft
 
 FUNCTION istWort(t AS STRING) AS BOOLEAN
@@ -293,6 +294,12 @@ FUNCTION sichtbar$(t AS STRING, umbruch AS BOOLEAN) AS STRING
     RETURN REPLACE$(t, LF, "¶" + IIF(umbruch, LF, ""))
 END FUNCTION
 
+' Stuende ein Bild mit anderem in einer Zeile, waere es keines mehr
+FUNCTION klebtAnBild(weg AS STRING, dazu AS STRING) AS BOOLEAN
+    IF weg = "" OR dazu = "" OR RIGHT$(weg, 1) = LF OR LEFT$(dazu, 1) = LF THEN RETURN FALSE
+    RETURN LEFT$(dazu, 2) = "![" OR MID$(weg, INSTRREV(weg, LF) + 1, 2) = "!["
+END FUNCTION
+
 FUNCTION schaublatt(liste AS ARRAY OF Aenderung, alt AS STRING, neu AS STRING) AS Schaublatt
     DIM b AS Schaublatt = NEW Schaublatt()
     DIM teile AS ARRAY OF STRING
@@ -303,6 +310,7 @@ FUNCTION schaublatt(liste AS ARRAY OF Aenderung, alt AS STRING, neu AS STRING) A
         DIM gleich AS STRING = MID$(neu, p, a.neuVon - p)
         DIM weg AS STRING = sichtbar$(altesStueck$(a, alt), FALSE)
         DIM dazu AS STRING = sichtbar$(neuesStueck$(a, neu), TRUE)
+        IF klebtAnBild(weg, dazu) THEN dazu = LF + dazu
         DIM s AS Schaustelle = NEW Schaustelle()
         s.von = n + LEN(gleich)
         s.mitte = s.von + LEN(weg)

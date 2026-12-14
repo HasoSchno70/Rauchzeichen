@@ -99,6 +99,10 @@ SUB probeSchritt()
             probeHaken(pNavi, "navi_menue")
             PRINT "Gliederung sichtbar: "; GTK_GET_PROPERTY_BOOL(navi, "visible"); " "; GTK_GET_CHECKED(kNavi)
             probeHaken(pNavi, "navi_menue")
+            ' das grosse Menue: alle Punkte haben Platz (es war lange leer)
+            GTK_SET_CHECKED(kMenue, TRUE)
+            PRINT "Menue offen: "; GTK_GET_PROPERTY_BOOL(menue, "visible"); " "; GTK_GET_HEIGHT(menue) > 300
+            GTK_SET_CHECKED(kMenue, FALSE)
             ' Fokus: nur die Seite, alles ausser der Zeile mit der Marke verblasst
             GTK_TEXT_SET_CURSOR(blatt, INSTR(letzterText, "Drache"))
             probeHaken(pFokus, "fokus_menue")

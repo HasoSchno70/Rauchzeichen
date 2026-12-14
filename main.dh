@@ -14,6 +14,7 @@
 '   dhrt run main.dh -- --probe-zeitstrahl  dasselbe fuer Handlungsstraenge und Zeitstrahl
 '   dhrt run main.dh -- --probe-fassungen   dasselbe fuer die Fassungen einer Szene
 '   dhrt run main.dh -- --probe-daneben     dasselbe fuer den zweiten Text neben dem Blatt
+'   dhrt run main.dh -- --probe-blattbilder dasselbe fuer die Bilder im Text auf dem Blatt
 '   dhrt run main.dh -- --probe-sicherungen dasselbe fuer Sicherungen und Aenderungen von aussen
 '   dhrt run main.dh -- --probe-start       dasselbe fuer die Startseite
 '   dhrt run main.dh -- --probe-recht     dasselbe fuer die Rechtschreibung
@@ -58,6 +59,9 @@
 ' Stufe 22: Bilder und Fussnoten.
 ' Stufe 23: andere Woerter (Synonyme), gebeugt eingesetzt.
 ' Stufe 24: Bilder in den Sicherungen.
+' Stufe 25: Probeschreiben.
+' Stufe 26: ein zweiter Text neben dem Blatt.
+' Stufe 27: die Bilder stehen im Text auf dem Blatt.
 '
 ' RAUCHZEICHEN_DATEN    anderer Ordner fuer Einstellungen und Entwurf (Pruefungen)
 ' RAUCHZEICHEN_HINTEN   1 = das Fenster nimmt dem, der gerade tippt, nicht die Tastatur (wie die Proben)
@@ -137,6 +141,7 @@ DIM probeBereiche AS BOOLEAN = FALSE
 DIM probeStrang AS BOOLEAN = FALSE
 DIM probeFassung AS BOOLEAN = FALSE
 DIM probeDaneben AS BOOLEAN = FALSE
+DIM probeBlattbilder AS BOOLEAN = FALSE
 DIM probeSicher AS BOOLEAN = FALSE
 DIM probeRecht AS BOOLEAN = FALSE
 DIM probeGram AS BOOLEAN = FALSE
@@ -186,6 +191,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-fassungen" THEN
         probe = TRUE
         probeFassung = TRUE
+    ELSEIF ARG$(ai) = "--probe-blattbilder" THEN
+        probe = TRUE
+        probeBlattbilder = TRUE
     ELSEIF ARG$(ai) = "--probe-daneben" THEN
         probe = TRUE
         probeDaneben = TRUE
@@ -256,6 +264,8 @@ DIM groesse AS INTEGER = CLAMP(einstZahl("ansicht.groesse", GROESSE_VORGABE), GR
 DIM umbruch AS BOOLEAN = einstJa("ansicht.umbruch", TRUE)
 DIM spalte AS BOOLEAN = einstJa("ansicht.spalte", TRUE)
 DIM navigator AS BOOLEAN = einstJa("ansicht.navigator", TRUE)
+DIM blattBilderAn AS BOOLEAN = einstJa("ansicht.bilder", TRUE)  ' Bilder im Text (ansicht/blattbilder.dh)
+DIM blattBildFehl AS MAP OF BOOLEAN ' was sich nicht lesen liess, damit es nicht jedes Mal neu versucht wird
 DIM autoSichern AS BOOLEAN = einstJa("datei.automatisch", TRUE)
 DIM rechts AS STRING = einstText$("ansicht.rechts", "szene")   ' was rechts steht: "", "karten", "szene", "fassungen", "recherche", "korrektur", "stil", "synonyme", "sicherungen", "ausgabe", "drucken" oder "suche"
 IF ARRAY_INDEXOF(["ausgabe", "suche", "korrektur", "sicherungen", "drucken"], rechts) >= 0 THEN rechts = ""     ' das geht erst auf Zuruf auf
@@ -813,6 +823,7 @@ SUB spalteAnpassen()
         GTK_TEXT_TAG_SET(w, "zitat", "right-margin", r + groesse * 2)
     NEXT
     GTK_CSS(seitenCss$(thema, b, r), "seite")
+    blattBilderNeu()
 END SUB
 
 ' --- Text und Auszeichnung ------------------------------------------------
@@ -880,6 +891,7 @@ SUB auszeichnen()
         GTK_TEXT_TAG_APPLY(blatt, b.tag, b.von, b.bis)
     NEXT
     naehteAuszeichnen(blatt, stuecke)
+    blattBilderZeigen(blatt, letzterText, blattOrdner$())
     gliederungAktualisieren()
     kartenMarkieren()
     stilAktualisieren()
@@ -1513,6 +1525,8 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
             speichern()
         CASE "speichern_unter"
             speichernUnter()
+        CASE "blattbilder"
+            blattBilderSetzen(GTK_GET_CHECKED(pBilder))
         CASE "automatisch"
             autoSichern = GTK_GET_CHECKED(pAuto)
         CASE "rueckgaengig", "wiederholen"
@@ -1661,6 +1675,8 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
                 probeSicherSchritt()
             ELSEIF probeFassung THEN
                 probeFassungSchritt()
+            ELSEIF probeBlattbilder THEN
+                probeBlattbilderSchritt()
             ELSEIF probeDaneben THEN
                 probeDanebenSchritt()
             ELSEIF probePinn THEN
@@ -1706,6 +1722,7 @@ IMPORT "ansicht/projektsuche.dh"
 IMPORT "ansicht/startseite.dh"
 IMPORT "ansicht/vorlesen.dh"
 IMPORT "ansicht/bilder.dh"
+IMPORT "ansicht/blattbilder.dh"
 IMPORT "ansicht/synonyme.dh"
 
 ' --- Start -----------------------------------------------------------------
@@ -1768,6 +1785,7 @@ IMPORT "probe_pinnwand.dh"
 IMPORT "probe_zeitstrahl.dh"
 IMPORT "probe_fassungen.dh"
 IMPORT "probe_daneben.dh"
+IMPORT "probe_blattbilder.dh"
 IMPORT "probe_sicherungen.dh"
 IMPORT "probe_bereiche.dh"
 IMPORT "probe_recht.dh"

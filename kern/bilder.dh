@@ -12,7 +12,10 @@ IMPORT "imgfx"
 CONST BILD_PUNKTE_MAX = 2400        ' 20 cm in 300 dpi
 CONST BILD_DPI = 150.0              ' so gross steht ein Bild ohne Angabe da
 CONST BILD_DRUCK_DPI = 300.0
+CONST BILD_WORD_SPALTE = 153.0      ' so breit ist dort eine Zeile, in mm
 CONST BILD_WORD_HOCH = 150.0        ' hoeher wird ein Bild in Word nicht, in mm
+CONST BILD_KOPF = 262144            ' so weit vorn steht in einer Datei, wie gross das Bild ist
+CONST BILD_BLATT_HOCH = 0.8         ' hoeher als das mal die Spalte wird ein Bild auf dem Blatt nicht
 CONST BILD_LAGER = 24               ' so viele liegen zum Setzen bereit
 ' was sich aufnehmen laesst; im Text stehen danach nur JPG und PNG
 CONST BILD_FILTER = "*.jpg;*.jpeg;*.png;*.webp;*.bmp;*.gif;*.tif;*.tiff;*.svg;*.heic"
@@ -24,13 +27,54 @@ FUNCTION bildKennung$(datei AS STRING) AS STRING
     RETURN datei + "|" + STR$(FILE_SIZE(datei)) + "|" + STR$(FILE_TIME(datei))
 END FUNCTION
 
+' Was der Kopf der Datei sagt, (0, 0) = nichts Brauchbares. Ein Foto ganz zu
+' lesen dauert, und ein Text kann viele haben.
+FUNCTION bildKopfMass(datei AS STRING) AS TUPLE
+    DIM f AS FILE = FILE_OPEN(datei, "r")
+    DIM b AS BUFFER = READ_BYTES(f, BILD_KOPF)
+    FILE_CLOSE(f)
+    DIM n AS INTEGER = BUFFER_LEN(b)
+    IF n < 26 THEN RETURN (0, 0)
+    IF BUFFER_GET_U32(b, 0, "be") = 0x89504E47 AND BUFFER_GET_U32(b, 12, "be") = 0x49484452 THEN RETURN (BUFFER_GET_U32(b, 16, "be"), BUFFER_GET_U32(b, 20, "be"))
+    IF BUFFER_GET_U16(b, 0, "be") <> 0xFFD8 THEN RETURN (0, 0)
+    ' JPG: Abschnitt fuer Abschnitt bis zu dem mit dem Mass
+    DIM i AS INTEGER = 2
+    WHILE i + 9 <= n
+        IF BUFFER_GET(b, i) <> 0xFF THEN RETURN (0, 0)
+        DIM art AS INTEGER = BUFFER_GET(b, i + 1)
+        IF art = 0xFF THEN
+            i = i + 1
+        ELSEIF art >= 0xC0 AND art <= 0xCF AND art <> 0xC4 AND art <> 0xC8 AND art <> 0xCC THEN
+            DIM h AS INTEGER = BUFFER_GET_U16(b, i + 5, "be")
+            DIM w AS INTEGER = BUFFER_GET_U16(b, i + 7, "be")
+            RETURN IIF(bildGedreht(datei) >= 5, (h, w), (w, h))
+        ELSE
+            i = i + 2 + BUFFER_GET_U16(b, i + 2, "be")
+        END IF
+    WEND
+    RETURN (0, 0)
+END FUNCTION
+
+' Wie die Kamera gehalten war: 1 = gerade, ab 5 liegt das Bild auf der Seite
+FUNCTION bildGedreht(datei AS STRING) AS INTEGER
+    IF NOT REGEX_TEST(datei, "(?i)\.jpe?g$") THEN RETURN 1
+    DIM o AS STRING = IMAGE_EXIF$(datei, "orientation")
+    RETURN IIF(o = "", 1, INT(VAL(o)))
+END FUNCTION
+
 ' Breite und Hoehe in Punkten
 FUNCTION bildMass(datei AS STRING) AS TUPLE
     DIM k AS STRING = bildKennung$(datei)
     IF NOT MAPHAS(bildMasse, k) THEN
-        DIM b AS IMAGE = LOADIMAGE(datei)
-        MAPPUT(bildMasse, k, [IMAGE_WIDTH(b), IMAGE_HEIGHT(b)])
-        IMAGE_FREE(b)
+        DIM w, h AS INTEGER
+        (w, h) = bildKopfMass(datei)
+        IF w < 1 OR h < 1 THEN
+            DIM b AS IMAGE = LOADIMAGE(datei)
+            w = IMAGE_WIDTH(b)
+            h = IMAGE_HEIGHT(b)
+            IMAGE_FREE(b)
+        END IF
+        MAPPUT(bildMasse, k, [w, h])
     END IF
     DIM m AS ARRAY OF INTEGER = MAPGET(bildMasse, k)
     RETURN (m[0], m[1])
@@ -41,6 +85,14 @@ FUNCTION bildWordBreite(w AS INTEGER, h AS INTEGER, prozent AS INTEGER, spalte A
     DIM breit AS FLOAT = IIF(prozent > 0, spalte * prozent / 100.0, MIN(spalte, w * 25.4 / BILD_DPI))
     IF breit * h / w > BILD_WORD_HOCH THEN breit = BILD_WORD_HOCH * w / h
     RETURN breit
+END FUNCTION
+
+' Und wie gross auf dem Blatt, dessen Schreibspalte `spalte` Punkte breit ist:
+' so breit wie in Word, aber nie hoeher, als sich daneben noch schreiben laesst
+FUNCTION bildBlattMass(w AS INTEGER, h AS INTEGER, prozent AS INTEGER, spalte AS INTEGER) AS TUPLE
+    DIM breit AS FLOAT = spalte * bildWordBreite(w, h, prozent, BILD_WORD_SPALTE) / BILD_WORD_SPALTE
+    breit = MIN(breit, spalte * BILD_BLATT_HOCH * w / h)
+    RETURN (MAX(1, INT(breit + 0.5)), MAX(1, INT(breit * h / w + 0.5)))
 END FUNCTION
 
 SUB bildLagerLeeren()

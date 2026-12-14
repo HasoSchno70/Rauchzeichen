@@ -177,6 +177,12 @@ SUB nbTextZeigen()
     IF nbEintrag <> NIL THEN
         IF nbEintrag.art <> "szene" THEN naehteAuszeichnen(nbBlatt, nbStuecke)
     END IF
+    nbBilderZeigen()
+END SUB
+
+' Von wo aus seine Bilder gelten: eine Datei von woanders hat ihre eigenen
+SUB nbBilderZeigen()
+    blattBilderZeigen(nbBlatt, GTK_GET_TEXT$(nbBlatt), IIF(nbDatei = "", blattOrdner$(), PATH_DIR(nbDatei)))
 END SUB
 
 ' Nach dem Tippen: steht davon etwas auch daneben?
@@ -297,6 +303,7 @@ SUB nbSpalteAnpassen()
     GTK_TEXT_TAG_SET(nbBlatt, "zitat", "left-margin", r + groesse * 2)
     GTK_TEXT_TAG_SET(nbBlatt, "zitat", "right-margin", r + groesse * 2)
     GTK_CSS(seitenCss$(thema, b, r, ".schreibtisch.neben"), "seite2")
+    nbBilderZeigen()
 END SUB
 
 ' --- Auf und zu -----------------------------------------------------------------------------

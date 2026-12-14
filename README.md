@@ -26,7 +26,27 @@ ihren Farben, ebenso der Stand jeder Szene.
 hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text.
 
-## Stand: Stufe 26 – Zwei Texte nebeneinander
+## Stand: Stufe 27 – Bilder auf dem Blatt
+
+![Ein Bild steht im Text, dort, wo es im Buch erscheint](screenshot-blattbilder.png)
+
+Ein Bild steht jetzt **im Text selbst**, über seiner Unterschrift, und nicht
+mehr nur in der Leiste und der Seitenansicht.
+
+- **So breit wie angegeben:** halbe Breite in der Leiste unter dem Blatt ist auch
+  hier die halbe Zeile. Ein hohes Bild wird etwas kleiner gezeigt, damit daneben
+  noch Text zu sehen bleibt; gedruckt wird es davon nicht kleiner.
+- **Am Text ändert es nichts:** Die Zeile mit Unterschrift und Dateiname bleibt,
+  wie sie ist. Rückgängig, Suchen und Sichern merken von den Bildern nichts.
+- **Überall, wo Text steht:** auch im zweiten Text daneben, im Kapitel am Stück
+  und im Vergleich. Dort bleibt eine Bildzeile jetzt ganz: Man sieht das alte und
+  das neue Bild untereinander.
+- Wer lieber nur Text sieht, schaltet sie mit *Ansicht › Bilder im Text zeigen*
+  aus; im Fokus sind sie ohnehin weg. Fehlt die Datei, steht nur die Zeile da.
+
+Dabei behoben: Das **Menü** oben rechts klappte nur als leerer Streifen auf.
+
+Aus Stufe 26 – Zwei Texte nebeneinander:
 
 ![Links die nächste Szene zum Nachlesen, rechts das Blatt](screenshot-neben.png)
 
@@ -146,8 +166,6 @@ dem Blatt das Bild, seine Unterschrift und wie breit es wird.
   lassen. Eine feste Breite gilt immer.
 - **Fehlt die Datei**, steht an ihrer Stelle ihr Name, und *Buch* und *Drucken*
   sagen es vorher.
-- Das Bild selbst erscheint in der Leiste und in der Seitenansicht, nicht zwischen
-  den Zeilen auf dem Blatt.
 
 Beides ist gewöhnliches Markdown, wie auch Pandoc es liest:
 `![Das Tal](bilder/tal.jpg){width=50%}`.
@@ -740,7 +758,7 @@ Voraussetzungen:
 - **Drachenhauch 2026.62** oder neuer (`dhrt`). Mit 2026.62 gehen nur
   Wörterbücher in UTF-8 und die von Windows; die deutschen von LibreOffice und
   Debian liest erst die Fassung danach.
-- Das **Modul `gtk`** ab `modul-gtk-6`; `dhrt paket hole` holt es für Windows,
+- Das **Modul `gtk`** ab `modul-gtk-7`; `dhrt paket hole` holt es für Windows,
   Linux und macOS. Wer schon ein älteres in `pakete/` hat: `dhrt paket hole --erneuern`.
 - Das **Modul `grammar`**, geholt auf demselben Weg.
 - **GTK 3**: unter Linux fast immer da (`libgtk-3-0`), unter macOS
@@ -765,7 +783,7 @@ und öffnet auf Wunsch Projekte (`.rauch`) per Doppelklick; bei `.md` und
 `.txt` steht Rauchzeichen unter „Öffnen mit“. Beim Entfernen bleiben Texte
 und Einstellungen liegen.
 
-Gebraucht werden Inno Setup 6, das Modul `gtk` ab `modul-gtk-6` und GTK 3 von MSYS2
+Gebraucht werden Inno Setup 6, das Modul `gtk` ab `modul-gtk-7` und GTK 3 von MSYS2
 (`mingw-w64-ucrt-x86_64-gtk3` und `mingw-w64-ucrt-x86_64-librsvg`; ein anderer
 Ort mit `--gtk`). Mit `--zum-probieren` geht auch das GTK von Inkscape. So ein
 Installer ist nur für den eigenen Rechner: Inkscape liefert die Lizenztexte
@@ -820,7 +838,7 @@ seiner Stelle. `programm.dhtest` prüft das ganze Programm mit GTK:
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
 dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
-`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-daneben` mit dem zweiten Text neben dem Blatt, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-Dateien, `--probe-bilder` mit Bildern und Fußnoten, `--probe-synonyme` mit den anderen Wörtern, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
+`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-daneben` mit dem zweiten Text neben dem Blatt, `--probe-blattbilder` mit den Bildern im Text, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-Dateien, `--probe-bilder` mit Bildern und Fußnoten, `--probe-synonyme` mit den anderen Wörtern, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
 ganzen Projekt, `--probe-bereiche` mit der Leiste links, `--probe-recherche` mit der
 Recherche (geöffnet wird dabei nichts); `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
@@ -850,7 +868,9 @@ Umschaltknöpfe mit Sinnbild, Liste, Vollbild, das dunkle Thema zur Laufzeit
 Zeichen unter der Maus (`GTK_TEXT_POS_AT`), das Menü der rechten Maustaste
 (`GTK_TEXT_GET_MENU`) und Farben als Eigenschaft dazu, für die Pinnwand
 das Ziehen und Ablegen (`GTK_DRAG_SOURCE`, `GTK_DROP_TARGET`) und
-`GTK_SCROLL_TO`.
+`GTK_SCROLL_TO`. Für die Bilder im Text zeichnet `GTK_TEXT_IMAGE_SET` über eine
+Zeile, ohne den Text anzufassen; was zu sehen ist, prüfen die Proben mit
+`GTK_SNAPSHOT`.
 
 ## Wie es weitergeht
 
@@ -881,7 +901,8 @@ das Ziehen und Ablegen (`GTK_DRAG_SOURCE`, `GTK_DROP_TARGET`) und
 24. ~~Bilder und Fußnoten~~
 25. ~~Andere Wörter, in der richtigen Form eingesetzt~~
 26. ~~Bilder in den Sicherungen~~
-27. ~~Zwei Texte nebeneinander~~ (dieser Stand)
+27. ~~Zwei Texte nebeneinander~~
+28. ~~Bilder auf dem Blatt~~ (dieser Stand)
 
 ## Lizenz
 

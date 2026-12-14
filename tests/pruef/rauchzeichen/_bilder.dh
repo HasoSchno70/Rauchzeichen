@@ -27,6 +27,13 @@ IMPORT "../../../kern/word.dh"
 IMPORT "../../../kern/wordlesen.dh"
 IMPORT "../../../kern/ausgeben.dh"
 
+' Ein JPG, zu dem die Kamera sagt, dass es gedreht gehoert (6 = nach rechts)
+SUB drehen(datei AS STRING, wie AS INTEGER)
+    DIM b AS BUFFER = FILE_READ_BYTES(datei)
+    DIM e AS BUFFER = BUFFER_FROM_HEX("FFE10022457869660000" + "4D4D002A00000008" + "0001" + "0112000300000001" + "000" + STR$(wie) + "0000" + "00000000")
+    FILE_WRITE_BYTES(datei, BUFFER_CONCAT(BUFFER_CONCAT(BUFFER_SLICE(b, 0, 2), e), BUFFER_SLICE(b, 2, BUFFER_LEN(b))))
+END SUB
+
 ' Ein Bild auf die Platte, einfarbig
 SUB malen(datei AS STRING, w AS INTEGER, h AS INTEGER)
     IF NOT DIR_EXISTS(PATH_DIR(datei)) AND PATH_DIR(datei) <> "" THEN DIR_CREATE(PATH_DIR(datei))
