@@ -157,7 +157,7 @@ PRINT spaltenRand(500, 13, TRUE)
 PRINT spaltenRand(1000, 13, FALSE)
 ' groessere Schrift, breitere Spalte
 PRINT spaltenRand(1000, 18, TRUE)
-PRINT schriftGueltig("mono"); schriftGueltig("comic"); themaGueltig("nacht"); themaGueltig("")
+PRINT eigeneSchrift("mono"); eigeneSchrift("comic"); themaGueltig("nacht"); themaGueltig("")
 --- datei rz.dh
 IMPORT "{sammlung}/../../../kern/text.dh"
 IMPORT "{sammlung}/../../../kern/datei.dh"
@@ -168,7 +168,7 @@ IMPORT "{sammlung}/../../../ansicht/stil.dh"
 28
 28
 86
-TRUEFALSETRUEFALSE
+FALSETRUETRUEFALSE
 
 === wo eine dateiwahl aufgeht: zuletzt, beim text, sonst dokumente oder bilder
 IMPORT "rz.dh"

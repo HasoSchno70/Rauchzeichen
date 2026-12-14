@@ -156,6 +156,7 @@ SUB druckAnsicht()
     NEXT
     GTK_SET_VALUE(drPunkt, w.punkt)
     GTK_SET_CHECKED(drBlocksatz, w.blocksatz)
+    GTK_SET_CHECKED(drFarben, w.farben)
     GTK_SET_CHECKED(drTrennen, druckTrennen)
     GTK_SET_PROPERTY(drDrucker, "visible", LEN(druckDrucker) > 0)
     druckSummeZeigen()
@@ -187,7 +188,7 @@ END SUB
 
 FUNCTION druckKennung$() AS STRING
     DIM w AS Druckwahl = druckWahlJetzt
-    RETURN JOIN$([druckWas, w.art, w.schrift, STR$(w.punkt), STR$(w.blocksatz), STR$(druckTrennen)], "|")
+    RETURN JOIN$([druckWas, w.art, w.schrift, STR$(w.punkt), STR$(w.blocksatz), STR$(w.farben), STR$(druckTrennen)], "|")
 END FUNCTION
 
 ' Liest die Felder; nur nachgefuehrte aendern nichts
@@ -201,6 +202,7 @@ SUB druckLesen()
     IF GTK_GET_SELECTED(drSchrift) >= 0 THEN w.schrift = druckSchriftenJetzt[GTK_GET_SELECTED(drSchrift)].kennung
     w.punkt = GTK_GET_VALUE(drPunkt)
     w.blocksatz = GTK_GET_CHECKED(drBlocksatz)
+    w.farben = GTK_GET_CHECKED(drFarben)
     druckTrennen = GTK_GET_CHECKED(drTrennen)
     nr = GTK_GET_SELECTED(drDrucker)
     IF nr >= 0 AND nr < LEN(druckDrucker) THEN einstSetzen("drucken.drucker", druckDrucker[nr])
@@ -214,6 +216,7 @@ SUB druckLesen()
     einstSetzen("drucken.schrift", w.schrift)
     einstSetzen("drucken.punkt", STR$(w.punkt))
     einstSetzenJa("drucken.blocksatz", w.blocksatz)
+    einstSetzenJa("drucken.farben", w.farben)
     einstSetzenJa("drucken.trennen", druckTrennen)
     druckErgebnis = ""
     druckNeu()

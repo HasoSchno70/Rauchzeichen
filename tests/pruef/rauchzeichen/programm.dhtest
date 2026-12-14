@@ -146,6 +146,7 @@ trennen=ja
 titelei=ja
 wordnorm=nein
 wordnotizen=nein
+farben=ja
 
 [recht]
 an=ja
@@ -1524,7 +1525,7 @@ PDF: TRUE PDF – gesetztes Buch [Pfeffer] [ Elanda  Asche ] Deutsch | Umfang FA
   7 Seiten | TRUE
 Danach: TRUE PDF – gesetztes Buch [Pfeffer] [ Elanda  Asche ] Deutsch | Umfang FALSE , Seite TRUE, Bild FALSE, Titelei TRUE
   6 Wörter | TRUE
-TRUE pdf|a6|serif|9.0|FALSE|TRUE|TRUE|FALSE|FALSE|de|-1|FALSE
+TRUE pdf|a6|serif|9.0|FALSE|TRUE|TRUE|FALSE|FALSE|TRUE|de|-1|FALSE
 Bild: bild.png TRUE
 Vorschau: Pfeffer.epub TRUE mimetype META-INF/container.xml buch/stil.css buch/umschlag.png buch/umschlag.xhtml buch/titel.xhtml buch/text001.xhtml buch/text002.xhtml buch/text003.xhtml buch/verzeichnis.xhtml buch/verzeichnis.ncx buch/inhalt.opf
 Neues Blatt: TRUE EPUB – für Lesegeräte [] [ Elanda  Asche ] Deutsch | Umfang FALSE , Seite FALSE, Bild TRUE, Titelei FALSE

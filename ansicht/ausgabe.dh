@@ -75,6 +75,12 @@ SUB ausgabeZeigen()
     GTK_SET_PROPERTY(ausUmfangTeil, "visible", projektOffen)
     GTK_SET_PROPERTY(ausExposeTeil, "visible", projektOffen)
     GTK_SET_PROPERTY(ausSeitenTeil, "visible", w.art = "pdf")
+    ' eine Normseite hat ihre Schrift, und sie ist schwarz; im E-Book und im Browser waehlt, wer liest
+    GTK_SET_PROPERTY(ausSchriftTeil, "visible", w.art <> "norm" AND NOT (w.art = "docx" AND w.alsNorm))
+    GTK_SET_PROPERTY(ausSchriftZeile, "visible", w.art = "pdf" OR w.art = "docx")
+    GTK_SET_PROPERTY(ausPunkt, "visible", w.art = "pdf")
+    IF w.art = "pdf" OR w.art = "docx" THEN schriftenHolen()
+    GTK_SET_CHECKED(ausFarben, w.farben)
     GTK_SET_PROPERTY(ausBildTeil, "visible", w.art = "epub")
     GTK_SET_PROPERTY(ausTitelei, "visible", w.art = "pdf" OR w.art = "html" OR w.art = "docx")
     GTK_SET_PROPERTY(ausWordTeil, "visible", w.art = "docx")
@@ -230,6 +236,7 @@ SUB ausgabeLesen()
     w.titelei = GTK_GET_CHECKED(ausTitelei)
     w.alsNorm = GTK_GET_CHECKED(ausNorm)
     w.notizen = GTK_GET_CHECKED(ausNotizen)
+    w.farben = GTK_GET_CHECKED(ausFarben)
     ausNur = GTK_GET_CHECKED(ausFertig)
     DIM sprache AS STRING = ausgabeSprache$()
     IF GTK_GET_SELECTED(ausSprache) >= 0 THEN sprache = BUCH_SPRACHEN[GTK_GET_SELECTED(ausSprache)]
@@ -252,7 +259,7 @@ FUNCTION wahlKennung$() AS STRING
     DIM w AS Ausgabewahl = ausJetzt
     DIM ab AS INTEGER = -1
     IF projektOffen AND ausAb <> NIL THEN ab = stelleVon(ausAb)
-    RETURN JOIN$([w.art, papierMass$(w), w.schrift, STR$(w.punkt), STR$(w.blocksatz), STR$(w.trennen), STR$(w.titelei), STR$(w.alsNorm), STR$(w.notizen), ausgabeSprache$(), STR$(ab), STR$(ausNur)], "|")
+    RETURN JOIN$([w.art, papierMass$(w), w.schrift, STR$(w.punkt), STR$(w.blocksatz), STR$(w.trennen), STR$(w.titelei), STR$(w.alsNorm), STR$(w.notizen), STR$(w.farben), ausgabeSprache$(), STR$(ab), STR$(ausNur)], "|")
 END FUNCTION
 
 SUB ausgabeGetippt()
@@ -315,6 +322,7 @@ SUB ausgabeMerken()
     einstSetzenJa("ausgabe.titelei", titelei)
     einstSetzenJa("ausgabe.wordnorm", alsNorm)
     einstSetzenJa("ausgabe.wordnotizen", ausJetzt.notizen)
+    einstSetzenJa("ausgabe.farben", ausJetzt.farben)
 END SUB
 
 ' --- Ausgeben ---------------------------------------------------------------------------

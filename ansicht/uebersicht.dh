@@ -99,12 +99,20 @@ SUB leisteAnpassen()
         END IF
     END IF
     DIM frei AS INTEGER = mitteFrei()
-    GTK_SET_PROPERTY(leisteLesen, "visible", frei >= 805)
+    GTK_SET_PROPERTY(leisteLesen, "visible", frei >= 856)
     GTK_SET_PROPERTY(leseWahl, "visible", frei >= 560)
     GTK_SET_PROPERTY(leseStand, "visible", frei >= 400)
-    GTK_SET_PROPERTY(leisteGroesse, "visible", frei >= 755)
-    GTK_SET_PROPERTY(leisteLage, "visible", frei >= 605)
-    GTK_SET_PROPERTY(leisteAbsatz, "visible", frei >= 490)
+    GTK_SET_PROPERTY(leisteGroesse, "visible", frei >= 800)
+    GTK_SET_PROPERTY(leisteLage, "visible", frei >= 648)
+    GTK_SET_PROPERTY(leisteAbsatz, "visible", frei >= 533)
+    GTK_SET_PROPERTY(blattSchriftWahl, "visible", frei >= 752)
+    GTK_SET_PROPERTY(farbTrenner, "visible", frei >= 752)
+    DIM w AS GTKWIDGET
+    FOR EACH w IN farbWorte
+        GTK_SET_PROPERTY(w, "visible", frei >= 850 OR frei < 570)
+    NEXT
+    ' ganz eng stehen die beiden Reihen untereinander
+    GTK_SET_PROPERTY(farbGruppen, "orientation", IIF(frei < 570, "vertical", "horizontal"))
     GTK_SET_PROPERTY(bildKlein, "visible", frei >= 540)
     GTK_SET_PROPERTY(fsSumme, "visible", frei >= 640)
     GTK_SET_PROPERTY(fsBandWahl, "visible", frei >= 560)

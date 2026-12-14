@@ -291,7 +291,19 @@ einstLaden(datenOrdner + "/einstellungen.ini")
 DIM thema AS STRING = einstText$("ansicht.thema", "papier")
 IF NOT themaGueltig(thema) THEN thema = "papier"
 DIM schrift AS STRING = einstText$("ansicht.schrift", "serif")
-IF NOT schriftGueltig(schrift) THEN schrift = "serif"
+' Die Schriften des Rechners werden gelesen, wenn jemand waehlen will -- oder wenn
+' das Blatt oder das Buch schon eine davon hat
+DIM familien AS ARRAY OF Schriftfamilie
+DIM familienDa AS BOOLEAN = FALSE
+SUB familienHolen()
+    IF familienDa THEN RETURN
+    familienDa = TRUE
+    familien = schriftFamilien(alleSchriftOrdner())
+END SUB
+IF eigeneSchrift(schrift) THEN
+    familienHolen()
+    IF LEN([f FOR f IN familien WHERE f.name = schrift]) = 0 THEN schrift = "serif"
+END IF
 DIM groesse AS INTEGER = CLAMP(einstZahl("ansicht.groesse", GROESSE_VORGABE), GROESSE_MIN, GROESSE_MAX)
 DIM umbruch AS BOOLEAN = einstJa("ansicht.umbruch", TRUE)
 DIM spalte AS BOOLEAN = einstJa("ansicht.spalte", TRUE)
@@ -587,6 +599,10 @@ DIM synZeit AS INTEGER = 0
 
 ' --- Zustand des Ausgebens (ansicht/ausgabe.dh) --------------------------------
 DIM ausSchriften AS ARRAY OF Buchschrift = buchSchriften(schriftOrdner())
+IF einstText$("ausgabe.schrift", "") <> "" AND schriftWahl$(einstText$("ausgabe.schrift", ""), ausSchriften) <> einstText$("ausgabe.schrift", "") THEN
+    familienHolen()
+    ausSchriften = alleSchriften(schriftOrdner(), familien)
+END IF
 DIM ausJetzt AS Ausgabewahl = ausgabewahl(einstText$("ausgabe.art", "pdf"), einstText$("ausgabe.papier", "a5"), einstText$("ausgabe.schrift", ""), VAL(einstText$("ausgabe.punkt", "10.5")), ausSchriften)
 eigenesMass(ausJetzt, VAL(einstText$("ausgabe.breite", "135")), VAL(einstText$("ausgabe.hoehe", "215")))
 ausJetzt.blocksatz = einstJa("ausgabe.blocksatz", TRUE)
@@ -594,6 +610,7 @@ ausJetzt.trennen = einstJa("ausgabe.trennen", TRUE)
 ausJetzt.titelei = einstJa("ausgabe.titelei", TRUE)
 ausJetzt.alsNorm = einstJa("ausgabe.wordnorm", FALSE)
 ausJetzt.notizen = einstJa("ausgabe.wordnotizen", FALSE)
+ausJetzt.farben = einstJa("ausgabe.farben", TRUE)
 DIM exAn AS BOOLEAN = FALSE         ' auf dem Blatt steht ein Expose (ansicht/expose.dh)
 DIM exKarten AS ARRAY OF Karte       ' die Karten seines Buchs und wer es schreibt: deren Namen sind keine Tippfehler
 DIM exVorher AS TUPLE = ("pdf", TRUE, FALSE) ' so waren Format, Titelseite und Normseite davor
@@ -617,6 +634,7 @@ druckWahlJetzt.art = "artikel"
 druckWahlJetzt.schrift = schriftWahl$(einstText$("drucken.schrift", ""), druckSchriftenJetzt)
 druckWahlJetzt.punkt = CLAMP(VAL(einstText$("drucken.punkt", "11.5")), BUCH_PUNKT_MIN, BUCH_PUNKT_MAX)
 druckWahlJetzt.blocksatz = einstJa("drucken.blocksatz", FALSE)
+druckWahlJetzt.farben = einstJa("drucken.farben", TRUE)
 DIM druckTrennen AS BOOLEAN = einstJa("drucken.trennen", TRUE)
 DIM druckNach AS STRING = ENV_GET$("RAUCHZEICHEN_DRUCKEN_NACH", "")
 DIM druckWas AS STRING = "alles"    ' "szene", "kapitel", "teil", "alles" oder "markiert"
@@ -760,6 +778,15 @@ SUB tagsFaerben(ziel AS GTKWIDGET)
     NEXT
     GTK_TEXT_TAG_SET(ziel, "aufzaehlung", "foreground", farbe$(t, "akzent"))
     GTK_TEXT_TAG_SET(ziel, "aufzaehlung", "weight", 700)
+    ' was jemand selbst gefaerbt hat; die Merkmale der Pruefungen liegen darueber
+    DIM eine AS STRING
+    FOR EACH eine IN farbNamen(SCHRIFTFARBEN)
+        GTK_TEXT_TAG_SET(ziel, "f_" + eine, "foreground", farbWert$(SCHRIFTFARBEN, eine, IIF(t = "nacht", 2, 1)))
+    NEXT
+    FOR EACH eine IN farbNamen(GRUNDFARBEN)
+        GTK_TEXT_TAG_SET(ziel, "g_" + eine, "background", farbWert$(GRUNDFARBEN, eine, IIF(t = "nacht", 2, 1)))
+    NEXT
+    GTK_TEXT_TAG_SET(ziel, "farbzeichen", "scale", 0.6)
     GTK_TEXT_TAG_SET(ziel, "zeichen", "foreground", farbe$(t, "zeichen"))
     GTK_TEXT_TAG_SET(ziel, "zeichen", "weight", 400)
     DIM art AS STRING
@@ -793,7 +820,8 @@ SUB ansichtAnwenden()
     FOR EACH k IN klassen
         GTK_REMOVE_CLASS(fenster, k)
     NEXT
-    klassen = [thema, "schrift-" + schrift, "g" + STR$(groesse)]
+    klassen = [thema, "schrift-" + IIF(eigeneSchrift(schrift), "eigen", schrift), "g" + STR$(groesse)]
+    IF eigeneSchrift(schrift) THEN GTK_CSS(eigeneSchriftCss$(schrift), "blattschrift")
     FOR EACH k IN klassen
         GTK_ADD_CLASS(fenster, k)
     NEXT
@@ -832,6 +860,7 @@ SUB ansichtAnwenden()
     uebersichtAnsicht()
     ausgabeZeigen()
     druckAnsicht()
+    farbAnsicht()
     zielZeigen()
     GTK_SET_PROPERTY(zielHuelle, "visible", NOT fokus AND NOT startAn)
     siAnsicht()
@@ -1081,9 +1110,14 @@ END SUB
 ' aenderte sich etwas, ohne dass er hinsieht. Widmung und Impressum kennen fett
 ' und kursiv, die anderen Felder nichts davon.
 FUNCTION imFeldAmRand(tag AS STRING) AS BOOLEAN
-    IF ARRAY_INDEXOF(["fett", "kursiv", "notiz", "szene", "fussnote"], tag) < 0 AND LEFT$(tag, 5) <> "lage:" AND LEFT$(tag, 7) <> "absatz:" THEN RETURN FALSE
+    DIM bunt AS BOOLEAN = LEFT$(tag, 6) = "farbe:" OR LEFT$(tag, 6) = "grund:"
+    IF ARRAY_INDEXOF(["fett", "kursiv", "notiz", "szene", "fussnote"], tag) < 0 AND LEFT$(tag, 5) <> "lage:" AND LEFT$(tag, 7) <> "absatz:" AND NOT bunt THEN RETURN FALSE
     DIM feld AS GTKWIDGET = schreibFeldJetzt()
     IF feld = blatt THEN RETURN FALSE
+    IF bunt AND (feld = ausWidmung OR feld = ausImpressum) THEN
+        feldFaerben(feld, MID$(tag, 6), LEFT$(tag, 1) = "g")
+        RETURN TRUE
+    END IF
     IF (tag = "fett" OR tag = "kursiv") AND (feld = ausWidmung OR feld = ausImpressum) THEN
         DIM e AS Ersatz = umschliessen(GTK_GET_TEXT$(feld), GTK_TEXT_GET_SELECTION_START(feld), GTK_TEXT_GET_SELECTION_END(feld), IIF(tag = "fett", "**", "_"))
         GTK_TEXT_REPLACE(feld, e.von, e.bis, e.text)
@@ -1576,7 +1610,7 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
         absatzSetzen(MID$(tag, 7))
         RETURN FALSE
     END IF
-    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR nbBefehl(tag) OR sicherungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR gramBefehl(tag) OR kkBefehl(tag) OR ausgabeBefehl(tag) OR druckBefehl(tag) OR vorlagenBefehl(tag) OR psBefehl(tag) OR vorleseBefehl(tag) OR bildBefehl(tag) OR synBefehl(tag) OR statBefehl(tag) OR noBefehl(tag) OR exposeBefehl(tag) THEN RETURN FALSE
+    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR nbBefehl(tag) OR sicherungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR gramBefehl(tag) OR kkBefehl(tag) OR ausgabeBefehl(tag) OR druckBefehl(tag) OR vorlagenBefehl(tag) OR psBefehl(tag) OR vorleseBefehl(tag) OR bildBefehl(tag) OR synBefehl(tag) OR statBefehl(tag) OR noBefehl(tag) OR exposeBefehl(tag) OR farbBefehl(tag) THEN RETURN FALSE
     SELECT CASE tag
         CASE "takt"
             IF textNeu THEN textHolen()
@@ -1621,6 +1655,7 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
             IF textNeu THEN auszeichnen()
             stueckFolgen()
             absatzWahlZeigen()
+            farbeHierZeigen()
             kapitelZeigen()
             fokusAuszeichnen()
             verlaufKnoepfe()
@@ -1700,6 +1735,8 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
                 zielleisteSetzen(FALSE)
             ELSEIF suchOffen THEN
                 sucheSchliessen()
+            ELSEIF farbOffen AND NOT fokus AND NOT ueberAn THEN
+                farbSetzen(FALSE)
             ELSEIF fokus THEN
                 fokusSetzen(FALSE)
             ELSEIF psSichtbar() THEN
@@ -1856,6 +1893,7 @@ IMPORT "ansicht/vorlesen.dh"
 IMPORT "ansicht/bilder.dh"
 IMPORT "ansicht/blattbilder.dh"
 IMPORT "ansicht/synonyme.dh"
+IMPORT "ansicht/schrift.dh"
 
 ' --- Start -----------------------------------------------------------------
 IF hinten THEN

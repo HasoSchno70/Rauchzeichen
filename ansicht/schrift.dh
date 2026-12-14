@@ -1,0 +1,150 @@
+' Rauchzeichen -- Schrift und Farbe (Strg+D): eine schmale Leiste unter dem
+' Formatband. Links die Schrift des ganzen Blatts, daneben die Farben fuer das
+' Markierte oder das Wort an der Schreibmarke -- die der Schrift und die dahinter.
+'
+' Welche Schriften es gibt, steht in den Dateien des Rechners (kern/schriften.dh);
+' gelesen werden sie beim ersten Mal, dass jemand danach fragt.
+
+DIM farbOffen AS BOOLEAN = FALSE
+DIM schriftenDa AS BOOLEAN = FALSE
+DIM farbGezeigt AS STRING = "-"         ' welche Felder gerade als gewaehlt dastehen
+DIM blattSchriften AS ARRAY OF STRING   ' zu jeder Zeile der Klappliste ihr Wort oder ihr Name
+
+' --- Die Schriften des Rechners ----------------------------------------------------
+
+SUB schriftenHolen()
+    IF schriftenDa THEN RETURN
+    schriftenDa = TRUE
+    familienHolen()
+    ausSchriften = alleSchriften(schriftOrdner(), familien)
+    DIM s AS Buchschrift
+    setzend = TRUE
+    GTK_DROPDOWN_CLEAR(ausSchrift)
+    FOR EACH s IN ausSchriften
+        GTK_DROPDOWN_ADD(ausSchrift, s.name)
+    NEXT
+    setzend = FALSE
+END SUB
+
+' Die drei Schriften von Rauchzeichen, dann alle anderen
+SUB blattSchriftZeigen()
+    schriftenHolen()
+    DIM i AS INTEGER
+    setzend = TRUE
+    IF LEN(blattSchriften) = 0 THEN
+        blattSchriften = ["serif", "sans", "mono"]
+        DIM name AS STRING
+        FOR EACH name IN ["Buchschrift", "Ohne Serifen", "Schreibmaschine"]
+            GTK_DROPDOWN_ADD(blattSchriftWahl, name)
+        NEXT
+        DIM f AS Schriftfamilie
+        FOR EACH f IN familien
+            ARRAY_PUSH(blattSchriften, f.name)
+            GTK_DROPDOWN_ADD(blattSchriftWahl, f.name)
+        NEXT
+    END IF
+    i = ARRAY_INDEXOF(blattSchriften, schrift)
+    IF GTK_GET_SELECTED(blattSchriftWahl) <> i THEN GTK_SET_SELECTED(blattSchriftWahl, i)
+    setzend = FALSE
+END SUB
+
+SUB schriftGewaehlt()
+    DIM i AS INTEGER = GTK_GET_SELECTED(blattSchriftWahl)
+    IF setzend OR i < 0 OR i >= LEN(blattSchriften) THEN RETURN
+    IF blattSchriften[i] = schrift THEN RETURN
+    schrift = blattSchriften[i]
+    ansichtAnwenden()
+    GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+END SUB
+
+' --- Die Leiste --------------------------------------------------------------------
+
+SUB farbAnsicht()
+    DIM an AS BOOLEAN = farbOffen AND NOT fokus AND NOT ueberAn AND NOT druckSichtbar() AND NOT startAn
+    GTK_SET_CHECKED(kFarbe, farbOffen)
+    GTK_SET_PROPERTY(farbHuelle, "visible", an)
+    GTK_SET_PROPERTY(farbHuelle, "reveal-child", an)
+    IF NOT an THEN RETURN
+    blattSchriftZeigen()
+    farbeHierZeigen()
+END SUB
+
+SUB farbSetzen(an AS BOOLEAN)
+    IF an = farbOffen THEN RETURN
+    farbOffen = an
+    farbAnsicht()
+    GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+END SUB
+
+' Die Farben an der Schreibmarke bekommen einen Rand
+SUB farbeHierZeigen()
+    IF NOT farbOffen THEN RETURN
+    DIM f, g AS STRING
+    (f, g) = farbenBei(letzterText, MIN(GTK_TEXT_GET_SELECTION_START(blatt), LEN(letzterText)))
+    IF f + "|" + g = farbGezeigt THEN RETURN
+    farbGezeigt = f + "|" + g
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(farbKnoepfe) - 1
+        IF farbTags[i] = "farbe:" + f OR farbTags[i] = "grund:" + g THEN
+            GTK_ADD_CLASS(farbKnoepfe[i], "gewaehlt")
+        ELSE
+            GTK_REMOVE_CLASS(farbKnoepfe[i], "gewaehlt")
+        END IF
+    NEXT
+END SUB
+
+' --- Faerben -------------------------------------------------------------------------
+
+SUB einfaerben(farbe AS STRING, dahinter AS BOOLEAN)
+    textHolen()
+    DIM von AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
+    DIM bis AS INTEGER = GTK_TEXT_GET_SELECTION_END(blatt)
+    DIM e AS Ersatz = farbeSetzen(letzterText, von, bis, farbe, dahinter)
+    IF e = NIL THEN
+        DIM a AS INTEGER = zeilenAnfang(letzterText, von)
+        IF farbe = "" THEN
+            melden("Hier ist keine Farbe")
+        ELSEIF REGEX_TEST(zeilenArt$(MID$(letzterText, a, zeilenEnde(letzterText, von) - a)), "^h[123]$") THEN
+            melden("Überschriften haben im Buch ihre eigene Gestalt und bleiben ohne Farbe")
+        ELSE
+            melden("Markiere, was die Farbe bekommen soll, oder stell die Schreibmarke in ein Wort")
+        END IF
+        GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+        RETURN
+    END IF
+    IF e.text = MID$(letzterText, e.von, e.bis - e.von) THEN
+        GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+        RETURN
+    END IF
+    ersetzenDurch(e)
+    farbeHierZeigen()
+END SUB
+
+' In der Widmung und im Impressum
+SUB feldFaerben(feld AS GTKWIDGET, farbe AS STRING, dahinter AS BOOLEAN)
+    DIM t AS STRING = GTK_GET_TEXT$(feld)
+    DIM e AS Ersatz = farbeSetzen(t, GTK_TEXT_GET_SELECTION_START(feld), GTK_TEXT_GET_SELECTION_END(feld), farbe, dahinter)
+    IF e = NIL THEN RETURN
+    GTK_TEXT_REPLACE(feld, e.von, e.bis, e.text)
+    GTK_TEXT_SELECT(feld, e.selVon, e.selBis)
+END SUB
+
+FUNCTION farbBefehl(tag AS STRING) AS BOOLEAN
+    IF LEFT$(tag, 6) = "farbe:" OR LEFT$(tag, 6) = "grund:" THEN
+        einfaerben(MID$(tag, 6), LEFT$(tag, 1) = "g")
+        RETURN TRUE
+    END IF
+    SELECT CASE tag
+        CASE "farb_menue"
+            farbSetzen(NOT farbOffen)
+        CASE "farb_knopf"
+            farbSetzen(GTK_GET_CHECKED(kFarbe))
+        CASE "farb_zu"
+            farbSetzen(FALSE)
+        CASE "schrift_wahl"
+            schriftGewaehlt()
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    RETURN TRUE
+END FUNCTION

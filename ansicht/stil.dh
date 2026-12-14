@@ -69,6 +69,22 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .filterleiste label.bandtitel, " + k + " .filterleiste label.summe { color: " + kopfSchrift$(t, "ueber") + "; }" + nl
     c = c + k + " .formatleiste combobox button { border-color: " + farbe$(t, "linie") + "; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; }" + nl
     c = c + k + " .szenenfeld combobox button { background-image: none; box-shadow: none; text-shadow: none; border-color: " + farbe$(t, "linie") + "; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; }" + nl
+    ' Schrift und Farbe: jedes Feld zeigt, was es tut
+    c = c + k + " .farbknopf label { border-bottom: 3px solid " + farbWert$(SCHRIFTFARBEN, "rot", IIF(t = "nacht", 2, 1)) + "; }" + nl
+    c = c + k + " .farbleiste label { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + k + " .farbleiste .farbfeld { border: 1px solid " + farbe$(t, "linie") + "; background-image: none; background-color: " + farbe$(t, "seite") + "; }" + nl
+    c = c + k + " .farbleiste .farbfeld:hover { border-color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + k + " .farbleiste .farbfeld.gewaehlt { border-color: " + farbe$(t, "akzent") + "; box-shadow: 0 0 0 1px " + farbe$(t, "akzent") + "; }" + nl
+    c = c + k + " .farbleiste .farbfeld.f_ohne label { color: " + farbe$(t, "tinte") + "; }" + nl
+    DIM eine AS STRING
+    FOR EACH eine IN SCHRIFTFARBEN
+        DIM fs AS ARRAY OF STRING = SPLIT$(REPLACE$(eine, "ü", "ue"), "|")
+        c = c + k + " .farbleiste .farbfeld.f_" + fs[0] + " label { color: " + fs[IIF(t = "nacht", 2, 1)] + "; }" + nl
+    NEXT
+    FOR EACH eine IN GRUNDFARBEN
+        DIM fg AS ARRAY OF STRING = SPLIT$(REPLACE$(eine, "ü", "ue"), "|")
+        c = c + k + " .farbleiste .farbfeld.g_" + fg[0] + " { background-color: " + fg[IIF(t = "nacht", 2, 1)] + "; }" + nl
+    NEXT
     c = c + k + " .formatleiste separator, " + k + " .suchleiste separator { background-color: " + farbe$(t, "linie") + "; }" + nl
     c = c + k + " .suchleiste entry { background-image: none; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; border-color: " + farbe$(t, "linie") + "; box-shadow: none; }" + nl
     c = c + k + " .suchleiste entry:focus { border-color: " + farbe$(t, "akzent") + "; }" + nl
@@ -447,6 +463,13 @@ FUNCTION stilCss$() AS STRING
     c = c + ".fettknopf label, .kursivknopf label { font-family: " + SERIF + "; font-size: 12pt; min-width: 14px; }" + nl
     c = c + ".fettknopf label { font-weight: bold; }" + nl
     c = c + ".kursivknopf label { font-style: italic; }" + nl
+    c = c + ".farbknopf label { font-family: " + SERIF + "; font-size: 11pt; min-width: 14px; margin: -1px 0 -2px 0; }" + nl
+    c = c + ".farbleiste { margin: -4px 12px 12px 12px; padding: 6px 8px 6px 12px; }" + nl
+    ' eine lange Liste klappt nach unten auf und rollt
+    c = c + ".farbleiste combobox, .langeliste { -GtkComboBox-appears-as-list: true; }" + nl
+    c = c + ".farbleiste label { font-size: 9pt; margin: 0 5px 0 0; }" + nl
+    c = c + ".formatleiste .farbfeld { min-width: 22px; min-height: 22px; padding: 0; border-radius: 4px; }" + nl
+    c = c + ".farbleiste .farbfeld label { font-family: " + SERIF + "; font-size: 12pt; font-weight: bold; margin: 0; }" + nl
     c = c + ".formatleiste separator { margin: 4px 6px; min-width: 1px; }" + nl
     c = c + ".suchleiste { padding: 5px 10px; }" + nl
     c = c + ".suchleiste entry { min-height: 26px; }" + nl
@@ -668,8 +691,14 @@ FUNCTION seitenCss$(t AS STRING, breite AS INTEGER, rand AS INTEGER, welche AS S
     RETURN "window." + t + " " + welche + " textview text { background-image: linear-gradient(to right, " + verlauf + "); }"
 END FUNCTION
 
-FUNCTION schriftGueltig(s AS STRING) AS BOOLEAN
-    RETURN s = "serif" OR s = "sans" OR s = "mono"
+' Nicht eine von den dreien, sondern der Name einer Schrift des Rechners
+FUNCTION eigeneSchrift(s AS STRING) AS BOOLEAN
+    RETURN s <> "serif" AND s <> "sans" AND s <> "mono"
+END FUNCTION
+
+' Fehlt sie inzwischen, gilt wieder die Buchschrift
+FUNCTION eigeneSchriftCss$(s AS STRING) AS STRING
+    RETURN ".schrift-eigen .schreibtisch textview { font-family: " + CHR$(34) + REGEX_REPLACE(s, "[\x22\\]", "") + CHR$(34) + ", " + SERIF + "; }"
 END FUNCTION
 
 FUNCTION themaGueltig(t AS STRING) AS BOOLEAN
