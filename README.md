@@ -27,7 +27,32 @@ hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text. Wird es
 niedrig, zeigt die Leiste links nur noch die Sinnbilder.
 
-## Stand: Stufe 30 – Widmung und Impressum
+## Stand: Stufe 31 – Exposé
+
+![Das Exposé auf dem Blatt, unten die Leiste mit Auffrischen, Ausgeben und Zum Buch](screenshot-expose.png)
+
+**Das Buch auf ein, zwei Seiten, für Verlag und Agentur.** *Exposé entwerfen* im Feld
+*Buch* (`Strg+E`, ganz unten) oder *Projekt → Exposé für den Verlag* schreibt einen
+Entwurf aus dem, was im Projekt schon steht. Danach ist er ein Text wie jeder andere.
+
+- **Was es weiß, trägt es ein:** Titel und Autor, den Umfang in Normseiten, den Stand
+  der Arbeit, die wichtigsten Figuren aus den Karten und die Handlung aus den
+  Zusammenfassungen der Szenen (`F7`), je Kapitel ein Absatz.
+- **Was es nicht weiß, steht in eckigen Klammern:** Genre, für wen, worum es geht, wer
+  du bist. `Strg+J` springt von Lücke zu Lücke, und fehlt einem Kapitel jede
+  Zusammenfassung, steht auch dort eine.
+- **Auffrischen …** holt Umfang, Stand, Figuren und Handlung neu, wenn am Buch
+  weitergeschrieben wurde. Alles andere bleibt, und `Strg+Z` nimmt es zurück.
+- **Ausgeben …** stellt auf Word, ohne Titelseite und Inhalt; PDF und Drucken gehen
+  genauso. Die Einstellungen für das Buch bleiben, wie sie waren.
+- **Zum Buch** führt zurück ins Projekt.
+
+Viele Verlage möchten ein bis drei Seiten in der Gegenwart, und sie möchten wissen, wie
+es ausgeht. Je genauer die Zusammenfassungen, desto weniger bleibt zu tun; erfinden
+oder kürzen tut das Programm nichts. Das Exposé liegt als `Exposé.md` neben
+`projekt.rauch`, kommt nicht ins Buch und ist in den Sicherungen dabei.
+
+Aus Stufe 30 – Widmung und Impressum:
 
 ![Titelseite, Impressum, Widmung und Inhalt, wie sie im PDF aufeinander folgen](screenshot-titelei.png)
 
@@ -770,6 +795,7 @@ Projekt geht beim nächsten Start mit derselben Szene wieder auf.
 Das Rauchzeichen/
   projekt.rauch       Titel, Autor, Sprache, Widmung und Impressum, dann die Gliederung samt
                       Stand, Zeit, Strängen, Zusammenfassung und Notiz
+  Exposé.md           das Exposé für den Verlag, wenn es eines gibt
   szenen/*.md         je Szene eine Datei
   fassungen/…/*.md    je Szene ein Ordner, je Fassung eine Datei
   karten/*.md         je Figur, Ort und Ding eine Datei
@@ -924,7 +950,8 @@ Fußnoten vom Text bis in jede Ausgabe und zurück aus Word, `synonyme.dhtest` a
 Wörter: das Nachschlagen, die Reihenfolge und das Beugen, `ausrichtung.dhtest`
 mittige und rechtsbündige Absätze vom Blatt bis in jede Ausgabe, `statistik.dhtest`
 das Mitzählen, Wochen, Monate und die Vorhersage, `notizen.dhtest` das Finden
-und Abhaken der Notizen und dass sie nicht ins Buch kommen – alle dreiunddreißig
+und Abhaken der Notizen und dass sie nicht ins Buch kommen, `expose.dhtest` den Entwurf des Exposés und was
+das Auffrischen ersetzt und was es stehen lässt – alle vierunddreißig
 ohne Oberfläche. `grammatik.dhtest`
 prüft, was vom Modul `grammar` auf das Blatt kommt, was LanguageTool gefragt
 wird und was von seiner Antwort gilt; es braucht kein LanguageTool, ein kleiner Ersatz (`_sprachdienst.dh`) antwortet an
@@ -933,7 +960,7 @@ seiner Stelle. `programm.dhtest` prüft das ganze Programm mit GTK:
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
 dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
-`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-daneben` mit dem zweiten Text neben dem Blatt, `--probe-blattbilder` mit den Bildern im Text, `--probe-lage` mit der Ausrichtung, `--probe-statistik` mit der Schreibstatistik, `--probe-notizen` mit der Liste aller Notizen, `--probe-titelei` mit Widmung und Impressum, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-Dateien, `--probe-bilder` mit Bildern und Fußnoten, `--probe-synonyme` mit den anderen Wörtern, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
+`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-daneben` mit dem zweiten Text neben dem Blatt, `--probe-blattbilder` mit den Bildern im Text, `--probe-lage` mit der Ausrichtung, `--probe-statistik` mit der Schreibstatistik, `--probe-notizen` mit der Liste aller Notizen, `--probe-titelei` mit Widmung und Impressum, `--probe-expose` mit dem Exposé, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-Dateien, `--probe-bilder` mit Bildern und Fußnoten, `--probe-synonyme` mit den anderen Wörtern, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
 ganzen Projekt, `--probe-bereiche` mit der Leiste links, `--probe-recherche` mit der
 Recherche (geöffnet wird dabei nichts); `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
@@ -1000,7 +1027,8 @@ Zeile, ohne den Text anzufassen; was zu sehen ist, prüfen die Proben mit
 28. ~~Bilder auf dem Blatt~~
 29. ~~Absätze links, mittig und rechts; Schreibstatistik~~
 30. ~~Alle Notizen des Buchs, zum Anklicken und Abhaken~~
-31. ~~Widmung und Impressum auf eigenen Seiten~~ (dieser Stand)
+31. ~~Widmung und Impressum auf eigenen Seiten~~
+32. ~~Exposé für Verlag und Agentur~~ (dieser Stand)
 
 ## Lizenz
 
