@@ -1,0 +1,282 @@
+' Rauchzeichen -- die Probe fuer das Beziehungsbrett (--probe-brett): Karten
+' schieben, Linien ziehen, beide Sichten schreiben, der Regler durch die
+' Kapitel, Hinweise, Tasten, die Karte rechts und das Brett als Bild. Maus
+' und Tasten schickt GTK_EVENT_SEND durch GTK. Wie probe.dh ohne Dialoge.
+
+' Was gezeichnet wird: die Karten, dann die Linien mit ihren Schildern
+SUB brettLesen(was AS STRING)
+    brettRechnen()
+    PRINT was; ": "; GTK_GET_TEXT$(brSumme); " | "; GTK_GET_TEXT$(brWann)
+    DIM aus AS STRING = ""
+    DIM l AS Brettplatz
+    FOR EACH l IN brett.plaetze
+        IF NOT l.weg THEN aus = aus + IIF(l.karte = brWahlKarte, ">", "") + l.karte.name + " " + STR$(l.x) + "," + STR$(l.y) + " (" + karteUnterzeile$(l.karte) + ", " + karteWann$(l.karte) + "); "
+    NEXT
+    PRINT "  "; aus
+    DIM b AS Brettlinie
+    FOR EACH b IN brLinien
+        IF b.bez <> NIL THEN
+            PRINT IIF(b.bez = brWahl, "  > ", "  - "); b.bez.von.name; "/"; b.bez.zu.name; " ["; b.titel; "] "; JOIN$(b.texte, " | "); " "; b.farbe
+        ELSE
+            PRINT "  ? "; b.hinweis.von.name; "/"; b.hinweis.zu.name; " "; b.titel
+        END IF
+    NEXT
+END SUB
+
+SUB bzLesen(was AS STRING)
+    PRINT was; ": "; GTK_GET_PROPERTY_BOOL(bzFeld, "visible"); " "; GTK_GET_TEXT$(bzTitel); " | Stand "; GTK_GET_SELECTED(bzStandWahl); " "; GTK_GET_PROPERTY_BOOL(bzStandReihe, "visible"); " | "; GTK_GET_TEXT$(bzArt); " | "; GTK_GET_TEXT$(bzAb); " | "; GTK_GET_TEXT$(bzHinTitel); ": "; GTK_GET_TEXT$(bzHin); " | "; GTK_GET_TEXT$(bzHerTitel); ": "; GTK_GET_TEXT$(bzHer); " | "; GTK_GET_TEXT$(bzSzenenTitel); " | spaeter "; GTK_GET_PROPERTY_BOOL(bzNeuStand, "sensitive")
+END SUB
+
+SUB karteBezLesen(was AS STRING)
+    PRINT was; ": "; GTK_GET_TEXT$(karteName); " | "; GTK_GET_TEXT$(karteBezTitel); " "; LEN(karteBez); " "; GTK_GET_PROPERTY_BOOL(karteBezRoll, "visible")
+END SUB
+
+' Die Karte mit diesem Namen
+FUNCTION brettWer(name AS STRING) AS Karte
+    DIM k AS Karte
+    FOR EACH k IN karten
+        IF k.name = name THEN RETURN k
+    NEXT
+    RETURN NIL
+END FUNCTION
+
+' Maus auf eine Stelle des Bretts
+SUB brettMaus(signal AS STRING, x AS FLOAT, y AS FLOAT, taste AS INTEGER)
+    GTK_EVENT_SEND(brFlaeche, signal, x * brSicht.mass + brSicht.dx, y * brSicht.mass + brSicht.dy, taste)
+END SUB
+
+SUB brettKlick(x AS FLOAT, y AS FLOAT)
+    brettMaus("motion-notify-event", x, y, 0)
+    brettMaus("button-press-event", x, y, 1)
+    brettMaus("button-release-event", x, y, 1)
+END SUB
+
+SUB brettZiehen(x1 AS FLOAT, y1 AS FLOAT, x2 AS FLOAT, y2 AS FLOAT)
+    brettMaus("motion-notify-event", x1, y1, 0)
+    brettMaus("button-press-event", x1, y1, 1)
+    brettMaus("motion-notify-event", (x1 + x2) / 2, (y1 + y2) / 2, 1)
+    brettMaus("motion-notify-event", x2, y2, 1)
+    brettMaus("button-release-event", x2, y2, 1)
+END SUB
+
+' Vom Kreis am Rand der einen auf die andere
+SUB brettLinieZiehen(von AS STRING, zu AS STRING)
+    DIM a AS Brettplatz = platzVon(brett, brettWer(von))
+    DIM b AS Brettplatz = platzVon(brett, brettWer(zu))
+    brettMaus("motion-notify-event", a.x + 80, a.y + 30, 0)
+    brettZiehen(a.x + KARTE_B, a.y + KARTE_H / 2, b.x + 60, b.y + 30)
+END SUB
+
+SUB brettPlatzNeu()
+    platzVon(brett, brWahlKarte).x = 690
+    platzVon(brett, brWahlKarte).y = 0
+END SUB
+
+SUB brettTasteSenden(t AS STRING)
+    GTK_EVENT_SEND(brFlaeche, "key-press-event", 0, 0, 1, 1, t)
+END SUB
+
+SUB brettWaehlenIn(liste AS GTKWIDGET, nr AS INTEGER, tag AS STRING)
+    GTK_SET_SELECTED(liste, nr)
+    beiSignal(tag, "changed")
+END SUB
+
+FUNCTION brettPlatte$() AS STRING
+    brettSichern()
+    DIM d AS STRING = buch.ordner + "/" + BEZIEHUNGS_DATEI
+    IF NOT FILE_EXISTS(d) THEN RETURN "(keine)"
+    RETURN REPLACE$(TRIM$(READALL(d)), LF, LF + "  ")
+END FUNCTION
+
+SUB probeBrettSchritt()
+    schritt = schritt + 1
+    DIM l AS Brettplatz
+    DIM b AS Brettlinie
+    SELECT CASE schritt
+        CASE 1
+            GTK_SET_CHECKED(kBrett, TRUE)
+        CASE 2
+            PRINT "Ohne Projekt: "; brettAn(); " "; GTK_GET_PROPERTY_BOOL(brettFeld, "visible"); " "; GTK_GET_CHECKED(kBrett)
+            GTK_SET_TEXT(blatt, !"# Ankunft\nRauk geht durch den Nebel. Mira wartet, Asche auch.\n\n* * *\n\nRauk und Mira am Feuer. Asche singt.\n\n# Glut\nRauk sucht Asche.\n\n# Heimkehr\nMira ruft Rauk.\n\nTorvald kommt.\n")
+            projektNeu(datenOrdner + "/Buch", TRUE)
+            beiSignal("brett_knopf", "toggled")
+            GTK_SET_CHECKED(kBrett, TRUE)
+        CASE 3
+            PRINT "Leer: "; brettAn(); " "; GTK_GET_PROPERTY_BOOL(brettFeld, "visible"); " "; GTK_GET_PROPERTY_BOOL(brBand, "visible"); " "; GTK_GET_PROPERTY_BOOL(roll, "visible"); " "; GTK_GET_CHECKED(pBrett); " "; GTK_GET_CHECKED(kSchreiben)
+            brettLesen("Leer")
+            karteAnlegen(buch, karten, "figur", "Asche")
+            karteAnlegen(buch, karten, "figur", "Mira")
+            DIM rauk AS Karte = karteAnlegen(buch, karten, "figur", "Rauk")
+            rauk.text = "Ein **kleiner** Drache, der raucht."
+            karteSpeichern(buch, rauk)
+            karteAnlegen(buch, karten, "figur", "Torvald")
+            karteAnlegen(buch, karten, "ort", "Hütte")
+            kartenWahlZeigen()
+            brettZeigen()
+        CASE 4
+            ' die Figuren liegen von selbst da, der Ort wartet unter "Dazuholen"
+            brettLesen("Vier Figuren")
+            PRINT "Dazuholen: "; REPLACE$(brDazuNamen, LF, ", ")
+            ' eine Karte schieben: sie rastet ein; ein Klick waehlt
+            l = platzVon(brett, brettWer("Rauk"))
+            brettZiehen(l.x + 40, l.y + 20, l.x + 84, l.y - 37)
+            PRINT "Geschoben: "; l.x; ","; l.y; " rechts ["; rechts; "]"
+            brettKlick(l.x + 40, l.y + 20)
+            PRINT "Gewaehlt: "; brWahlKarte.name; " rechts ["; rechts; "] "; GTK_GET_TEXT$(karteName)
+            brettTasteSenden("Right")
+            brettTasteSenden("<Shift>Down")
+            PRINT "Mit Tasten: "; l.x; ","; l.y
+            ' eine Linie vom Kreis zur anderen
+            brettLinieZiehen("Rauk", "Mira")
+        CASE 5
+            brettLesen("Verknuepft")
+            bzLesen("Feld")
+            PRINT "Schreibmarke: "; GTK_GET_PROPERTY_BOOL(bzHin, "is-focus")
+            brettWaehlenIn(bzArt, 3, "bz_art")
+            GTK_SET_TEXT(bzHin, !"traut ihr,\nmehr als sich")
+            beiSignal("bz_getippt", "changed")
+            GTK_SET_TEXT(bzHer, "hält ihn für einen Träumer, der nie fertig wird")
+            beiSignal("bz_getippt", "changed")
+            brettLesen("Beschrieben")
+            ' dieselben noch einmal: es bleibt eine
+            brettLinieZiehen("Mira", "Rauk")
+            PRINT "Andersherum: "; LEN(brett.beziehungen); " "; GTK_GET_TEXT$(bzTitel)
+            ' im Lauf des Buchs: ab dem zweiten Kapitel
+            brettKapitelSetzen(2)
+            PRINT "Regler: "; GTK_GET_TEXT$(brWann); " "; brKapitel
+            beiSignal("bz_neu", "clicked")
+        CASE 6
+            bzLesen("Neuer Stand")
+            brettWaehlenIn(bzArt, 5, "bz_art")
+            GTK_SET_TEXT(bzHin, "verschweigt ihr das Feuer")
+            beiSignal("bz_getippt", "changed")
+            brettLesen("Kapitel 2")
+            GTK_SET_VALUE(brRegler, 1)
+            beiSignal("br_regler", "value-changed")
+            brettLesen("Kapitel 1")
+            bzLesen("Feld geht mit")
+            GTK_SET_VALUE(brRegler, 3)
+            beiSignal("br_regler", "value-changed")
+            PRINT "Am Ende: "; brKapitel; " "; GTK_GET_TEXT$(brWann)
+            bzLesen("Feld geht mit")
+            PRINT "Szenen: "; bzSzenen[0].titel; " / "; bzSzenen[LEN(bzSzenen) - 1].titel
+            PRINT "Platte:"; LF; "  "; brettPlatte$()
+            ' zwei Staende duerfen nicht am selben Kapitel gelten
+            brettWaehlenIn(bzAb, 0, "bz_ab")
+            PRINT "Schon da: "; GTK_GET_TEXT$(statusLinks); " "; GTK_GET_SELECTED(bzAb)
+            brettWaehlenIn(bzAb, 3, "bz_ab")
+            bzLesen("Spaeter")
+        CASE 7
+            ' ein Hinweis wird zur Linie; vorher aus und an
+            GTK_SET_CHECKED(brWinkeWahl, FALSE)
+            beiSignal("br_winke", "toggled")
+            brettLesen("Ohne Hinweise")
+            GTK_SET_CHECKED(brWinkeWahl, TRUE)
+            beiSignal("br_winke", "toggled")
+            brettWaehlen(NIL, NIL)
+            brettRechnen()
+            b = brLinien[LEN(brLinien) - 1]
+            PRINT "Hinweis: "; b.hinweis.von.name; "/"; b.hinweis.zu.name
+            brettKlick(b.schild.x + 10, b.schild.y + 10)
+        CASE 8
+            ' eine eigene Art; danach steht sie in der Liste
+            brettWaehlenIn(bzArt, LEN(bzArten), "bz_art")
+            PRINT "Eigene: "; GTK_GET_PROPERTY_BOOL(bzEigen, "visible")
+            GTK_SET_TEXT(bzEigen, "Alte Schuld")
+            beiSignal("bz_eigen", "changed")
+            beiSignal("bz_eigen_fertig", "activate")
+            bzLesen("Eigene Art")
+            brettLesen("Aus dem Hinweis")
+            ' der Grund: ziehen schiebt, ein Klick hebt die Wahl auf
+            DIM vorher AS FLOAT = brSicht.dx
+            GTK_EVENT_SEND(brFlaeche, "button-press-event", 4, 4, 1)
+            GTK_EVENT_SEND(brFlaeche, "motion-notify-event", 34, 24, 1)
+            GTK_EVENT_SEND(brFlaeche, "button-release-event", 34, 24, 1)
+            PRINT "Grund gezogen: "; ROUND(brSicht.dx - vorher); " gewaehlt "; brWahl <> NIL
+            GTK_EVENT_SEND(brFlaeche, "button-press-event", 4, 4, 1)
+            GTK_EVENT_SEND(brFlaeche, "button-release-event", 4, 4, 1)
+            PRINT "Grund geklickt: "; brWahl = NIL; " rechts ["; rechts; "]"
+            ' das Rad zoomt an der Maus: was darunter liegt, bleibt
+            vorher = brSicht.brettX(100)
+            DIM massVorher AS FLOAT = brSicht.mass
+            GTK_EVENT_SEND(brFlaeche, "scroll-event", 100, 80, -1)
+            PRINT "Rad: "; brSicht.mass > massVorher; " "; ABS(brSicht.brettX(100) - vorher) < 0.01
+            brettTasteSenden("0")
+        CASE 9
+            PRINT "Alles: "; brSicht.mass <= 1.0
+            ' eine neue Figur und ein Ort
+            brettWaehlenIn(brDazuWahl, 4, "br_dazu")
+            PRINT "Ort: "; brWahlKarte.name; " rechts ["; rechts; "]"
+            brettWaehlenIn(brDazuWahl, 1, "br_dazu")
+        CASE 10
+            PRINT "Neu: "; brWahlKarte.name; " "; GTK_GET_TEXT$(karteName)
+            ' wo genau, haengt an der Schrift; frei muss es sein
+            DIM frei AS BOOLEAN = TRUE
+            DIM neben AS Brettplatz
+            FOR EACH l IN brett.plaetze
+                FOR EACH neben IN brett.plaetze
+                    IF l <> neben AND platzKasten(l).beruehrt(platzKasten(neben), 0) THEN frei = FALSE
+                NEXT
+            NEXT
+            PRINT "Liegt frei: "; frei
+            platzVon(brett, brettWer("Hütte")).x = 230
+            platzVon(brett, brettWer("Hütte")).y = 150
+            brettPlatzNeu()
+            brettLesen("Sechs")
+            ' Entf nimmt sie vom Brett, die Karte bleibt
+            brettTasteSenden("Delete")
+            PRINT "Weg: "; GTK_GET_TEXT$(statusLinks); " "; LEN(karten); " ["; brDazuNamen; "]"
+            brettTasteSenden("<Control>Delete")
+            ' die Karte rechts, auf dem Brett und im Text
+            brettWaehlen(brettWer("Rauk"), NIL)
+            karteBezLesen("Karte auf dem Brett")
+            brettKapitelSetzen(0)
+            karteBezLesen("Am Anfang")
+            brettKapitelSetzen(3)
+            beiSignal("karte_brett", "clicked")
+            uebersichtSetzen(FALSE)
+        CASE 11
+            PRINT "Zurueck: "; brettAn(); " rechts ["; rechts; "] "; offenEintrag.titel
+            karteBezLesen("Karte neben dem Text")
+            szeneOeffnen(buch.liste[LEN(buch.liste) - 1])
+        CASE 12
+            karteBezLesen("Im letzten Kapitel")
+            szeneOeffnen(buch.liste[1])
+            karteZeigen(brettWer("Mira"))
+            karteBezLesen("Im Text, Kapitel 1")
+            GTK_SET_SELECTED(karteBezListe, 0)
+            beiSignal("karte_bez", "row-activated")
+        CASE 13
+            PRINT "Aufs Brett: "; brettAn(); " "; GTK_GET_TEXT$(brWann); " "; GTK_GET_TEXT$(bzTitel); " rechts ["; rechts; "]"
+            ' umbenennen und ein Kapitel anders nennen: die Datei zieht mit
+            brettWaehlen(brettWer("Mira"), NIL)
+            GTK_SET_TEXT(karteName, "Mirabel")
+            beiSignal("karte_getippt", "changed")
+            karteSichern()
+            PRINT "Umbenannt:"; LF; "  "; brettPlatte$()
+            ' als Bild
+            DIM art AS STRING
+            FOR EACH art IN ["png", "pdf", "svg"]
+                brettAlsBild(datenOrdner + "/brett." + art)
+                PRINT "  "; art; " "; FILESIZE(datenOrdner + "/brett." + art) > 2000; " "; GTK_GET_TEXT$(statusLinks)
+            NEXT
+            PRINT "Danach: "; brBild; " "; brSicht.mass <= 1.0
+            ' eine Beziehung und eine Figur entfernen
+            brettWaehlen(NIL, brett.beziehungen[1])
+            beziehungWeg()
+            PRINT "Beziehung weg: "; LEN(brett.beziehungen); " rechts ["; rechts; "]"
+            brettWaehlen(brettWer("Mirabel"), NIL)
+            karteWegwerfen()
+            brettLesen("Figur weg")
+        CASE 14
+            PRINT "Platte:"; LF; "  "; brettPlatte$()
+            brettWaehlen(brettWer("Asche"), NIL)
+            brettLinieZiehen("Asche", "Rauk")
+            PRINT "Vor dem Verlassen: ["; rechts; "]"
+            uebersichtSetzen(FALSE)
+            PRINT "Verlassen: ["; rechts; "] "; GTK_GET_PROPERTY_BOOL(bzFeld, "visible"); " "; brWahl = NIL; " "; GTK_GET_PROPERTY_BOOL(brettFeld, "visible")
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(ruheMs + 4 * TAKT_MS, "probe")
+END SUB

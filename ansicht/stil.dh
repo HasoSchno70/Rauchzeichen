@@ -277,7 +277,7 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .filterleiste.f_strang { background-color: " + kopfGrund$(t, "strang") + "; }" + nl
     c = c + k + " .filterleiste.f_strang label.bandtitel, " + k + " .filterleiste.f_strang label.summe { color: " + kopfSchrift$(t, "strang") + "; }" + nl
     ' die Schalter in einem Band, auf dem Zeitstrahl und im Vergleich
-    FOR EACH bereich IN ["strang", "szene", "buch", "schreiben"]
+    FOR EACH bereich IN ["strang", "szene", "buch", "schreiben", "brett"]
         DIM fb AS STRING = k + " .filterleiste.f_" + bereich
         c = c + fb + " .reihung button, " + fb + " .bandknopf { background-image: none; box-shadow: none; text-shadow: none; border-color: " + farbe$(t, "linie") + "; background-color: " + misch$(kopfGrund$(t, bereich), farbe$(t, "seite"), 0.16) + "; }" + nl
         c = c + fb + " .reihung button label, " + fb + " .bandknopf label, " + fb + " button image { color: " + kopfSchrift$(t, bereich) + "; }" + nl
@@ -287,6 +287,19 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     NEXT
     c = c + k + " .filterleiste.f_schreiben { background-color: " + kopfGrund$(t, "schreiben") + "; }" + nl
     c = c + k + " .filterleiste.f_schreiben button:disabled image { opacity: 0.35; }" + nl
+    ' das Beziehungsbrett: die Flaeche malt sich selbst (ansicht/brett.dh)
+    DIM brettBand AS STRING = k + " .filterleiste.f_brett"
+    c = c + brettBand + " { background-color: " + kopfGrund$(t, "brett") + "; }" + nl
+    c = c + brettBand + " label.bandtitel, " + brettBand + " label.summe, " + brettBand + " checkbutton label { color: " + kopfSchrift$(t, "brett") + "; }" + nl
+    c = c + k + " .zeitleiste { background-color: " + farbe$(t, "leiste") + "; border-top: 1px solid " + farbe$(t, "linie") + "; }" + nl
+    c = c + k + " .zeitleiste label { color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + k + " .zeitleiste scale trough { background-image: none; background-color: " + farbe$(t, "linie") + "; border: none; }" + nl
+    c = c + k + " .zeitleiste scale highlight { background-image: none; background-color: " + farbe$(t, "b_brett") + "; border: none; }" + nl
+    c = c + k + " .karte .bztitel, " + k + " .karte .bzname { color: " + farbe$(t, "b_brett") + "; }" + nl
+    c = c + k + " .karte .bztext { color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + k + " .karte .bzliste, " + k + " .karte .bzliste list, " + k + " .karte .bzliste viewport { background-color: " + farbe$(t, "seite") + "; border: none; }" + nl
+    c = c + k + " .karte .bzliste row { background-color: transparent; border-left: 3px solid " + misch$(farbe$(t, "seite"), farbe$(t, "b_brett"), 0.5) + "; }" + nl
+    c = c + k + " .karte .bzliste row:hover { background-color: " + farbe$(t, "schweben") + "; }" + nl
     c = c + k + " .filterleiste.f_szene { background-color: " + kopfGrund$(t, "szene") + "; }" + nl
     c = c + k + " .filterleiste.f_szene label.summe { color: " + kopfSchrift$(t, "szene") + "; }" + nl
     c = c + k + " .filterleiste.f_buch { background-color: " + kopfGrund$(t, "buch") + "; }" + nl
@@ -639,6 +652,21 @@ FUNCTION stilCss$() AS STRING
     c = c + ".strangkarte .pinntext.anfang { font-style: italic; }" + nl
     c = c + ".strangkarte .strangwo { font-family: " + SANS + "; font-size: 9pt; }" + nl
     c = c + ".strangkarte .stand { font-family: " + q$("Segoe UI Symbol") + ", " + q$("DejaVu Sans") + ", sans-serif; font-size: 9pt; }" + nl
+    c = c + ".bztafel combobox { margin: 0 14px 8px 14px; }" + nl
+    c = c + ".bztafel .bzstand { margin: 0 14px 8px 0; }" + nl
+    c = c + ".bztafel .bzstand combobox { margin: 0 4px 0 14px; font-weight: bold; }" + nl
+    c = c + ".bztafel > entry { margin: 0 14px 8px 14px; min-height: 28px; }" + nl
+    c = c + ".bztafel > .ausknoepfe { margin: 12px 14px 0 14px; }" + nl
+    c = c + ".bztafel .leer { padding: 0 18px 14px 18px; }" + nl
+    c = c + ".bztafel row { padding: 4px 14px; }" + nl
+    c = c + ".zeitleiste { padding: 4px 16px; }" + nl
+    c = c + ".zeitleiste label { font-family: " + SERIF + "; font-size: 11pt; }" + nl
+    c = c + ".filterleiste.f_brett button { min-height: 24px; padding: 2px 8px; }" + nl
+    c = c + ".karte .bztitel { font-size: 8pt; font-weight: bold; letter-spacing: 1px; padding-left: 6px; }" + nl
+    c = c + ".karte .bzliste { margin: 0 4px 8px 6px; }" + nl
+    c = c + ".karte .bzliste row { padding: 3px 4px 3px 8px; margin-bottom: 4px; }" + nl
+    c = c + ".karte .bzname { font-size: 9pt; font-weight: bold; }" + nl
+    c = c + ".karte .bztext { font-family: " + SERIF + "; font-size: 9.5pt; }" + nl
     c = c + ".szenentafel > entry { margin: 8px 14px 0 14px; min-height: 28px; }" + nl
     c = c + ".szenenfeld .deutung { font-size: 9pt; padding: 4px 18px 0 18px; }" + nl
     c = c + ".szenenfeld .strangwahl { padding: 0 14px; }" + nl

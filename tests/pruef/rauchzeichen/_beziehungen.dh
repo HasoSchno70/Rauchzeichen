@@ -1,0 +1,59 @@
+' Gemeinsames der Faelle in beziehungen.dhtest
+IMPORT "regex"
+IMPORT "../../../kern/text.dh"
+IMPORT "../../../kern/datei.dh"
+IMPORT "../../../kern/markdown.dh"
+IMPORT "../../../kern/format.dh"
+IMPORT "../../../kern/projekt.dh"
+IMPORT "../../../kern/karten.dh"
+IMPORT "../../../kern/recherche.dh"
+IMPORT "../../../kern/pinnwand.dh"
+IMPORT "../../../kern/uebersicht.dh"
+IMPORT "../../../kern/beziehungen.dh"
+IMPORT "../../../kern/brettlage.dh"
+
+' Drei Kapitel, die beiden letzten heissen gleich; Rauk, Mira, Asche, die Huette
+DIM p AS Projekt
+DIM k AS ARRAY OF Karte
+SUB buchAnlegen(name AS STRING)
+    p = projektAnlegen(name, "Ein Buch")
+    p.liste = []
+    DIM t AS STRING
+    FOR EACH t IN ["## Ankunft", "- Der Nebel", "- Die Glut", "## Heimkehr", "- Am Tor", "## Heimkehr", "- Das Fest"]
+        IF LEFT$(t, 1) = "#" THEN
+            ARRAY_PUSH(p.liste, NEW Eintrag("kapitel", MID$(t, 3), ""))
+        ELSE
+            ARRAY_PUSH(p.liste, NEW Eintrag("szene", MID$(t, 2), "szenen/" + MID$(t, 2) + ".md"))
+        END IF
+    NEXT
+    k = []
+    karteAnlegen(p, k, "figur", "Asche")
+    karteAnlegen(p, k, "figur", "Mira")
+    karteAnlegen(p, k, "figur", "Rauk")
+    karteAnlegen(p, k, "ort", "Hütte")
+END SUB
+' Die Karte mit diesem Namen
+FUNCTION wer(name AS STRING) AS Karte
+    DIM x AS Karte
+    FOR EACH x IN k
+        IF x.name = name THEN RETURN x
+    NEXT
+    RETURN NIL
+END FUNCTION
+SUB staendeZeigen(z AS Beziehung)
+    DIM s AS Bezstand
+    FOR EACH s IN z.staende
+        PRINT "  "; bezstandName$(p, s); " | "; s.art; " | "; REPLACE$(s.hin, LF, "/"); " | "; REPLACE$(s.her, LF, "/")
+    NEXT
+END SUB
+SUB plaetzeZeigen(b AS Beziehungsbrett)
+    DIM l AS Brettplatz
+    DIM aus AS STRING
+    FOR EACH l IN b.plaetze
+        aus = aus + l.karte.name + " " + IIF(l.weg, "weg", STR$(l.x) + "," + STR$(l.y)) + "; "
+    NEXT
+    PRINT aus
+END SUB
+SUB kastenZeigen(x AS Kasten)
+    PRINT ROUND(x.x); " "; ROUND(x.y); " "; ROUND(x.b); " "; ROUND(x.h)
+END SUB

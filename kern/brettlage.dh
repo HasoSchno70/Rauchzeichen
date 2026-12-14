@@ -1,0 +1,253 @@
+' Rauchzeichen -- die Geometrie des Beziehungsbretts: wo eine neue Karte
+' hinkommt, wo eine Linie an ihrem Rand ansetzt, wo das Schild steht und was
+' unter der Maus liegt. Ohne Oberflaeche; braucht beziehungen.
+
+CONST KARTE_B = 170                 ' so gross ist eine Karte bei 100 %
+CONST KARTE_H = 62
+CONST BRETT_RASTER = 10             ' darauf rastet sie beim Loslassen ein
+CONST BRETT_NAH = 0.25              ' so weit geht es hinaus
+CONST BRETT_GROSS = 2.5             ' und so weit hinein
+CONST SCHILD_WEG = 240              ' so weit neben seiner Linie steht ein Schild hoechstens
+
+CLASS Kasten
+    DIM x AS FLOAT
+    DIM y AS FLOAT
+    DIM b AS FLOAT
+    DIM h AS FLOAT
+    SUB Init(links AS FLOAT, oben AS FLOAT, breit AS FLOAT, hoch AS FLOAT)
+        x = links
+        y = oben
+        b = breit
+        h = hoch
+    END SUB
+    FUNCTION trifft(px AS FLOAT, py AS FLOAT) AS BOOLEAN
+        RETURN px >= x AND px <= x + b AND py >= y AND py <= y + h
+    END FUNCTION
+    ' Liegen beide uebereinander? `luft` = so viel soll dazwischen bleiben
+    FUNCTION beruehrt(k AS Kasten, luft AS FLOAT) AS BOOLEAN
+        RETURN x < k.x + k.b + luft AND k.x < x + b + luft AND y < k.y + k.h + luft AND k.y < y + h + luft
+    END FUNCTION
+END CLASS
+
+FUNCTION platzKasten(l AS Brettplatz) AS Kasten
+    RETURN NEW Kasten(l.x, l.y, KARTE_B, KARTE_H)
+END FUNCTION
+
+' Alles, was zu sehen ist; NIL = das Brett ist leer
+FUNCTION brettKasten(b AS Beziehungsbrett) AS Kasten
+    DIM aus AS Kasten = NIL
+    DIM l AS Brettplatz
+    FOR EACH l IN b.plaetze
+        IF NOT l.weg THEN
+            IF aus = NIL THEN
+                aus = platzKasten(l)
+            ELSE
+                DIM rechtsAn AS FLOAT = MAX(aus.x + aus.b, l.x + KARTE_B)
+                DIM untenAn AS FLOAT = MAX(aus.y + aus.h, l.y + KARTE_H)
+                aus.x = MIN(aus.x, l.x)
+                aus.y = MIN(aus.y, l.y)
+                aus.b = rechtsAn - aus.x
+                aus.h = untenAn - aus.y
+            END IF
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION raster(z AS FLOAT) AS INTEGER
+    RETURN FLOOR(z / BRETT_RASTER + 0.5) * BRETT_RASTER
+END FUNCTION
+
+' --- Wohin mit einer neuen Karte ------------------------------------------------------
+
+FUNCTION platzFrei(b AS Beziehungsbrett, x AS FLOAT, y AS FLOAT) AS BOOLEAN
+    DIM k AS Kasten = NEW Kasten(x, y, KARTE_B, KARTE_H)
+    DIM l AS Brettplatz
+    FOR EACH l IN b.plaetze
+        IF NOT l.weg THEN
+            IF k.beruehrt(platzKasten(l), 20) THEN RETURN FALSE
+        END IF
+    NEXT
+    RETURN TRUE
+END FUNCTION
+
+' So nah an (x, y) wie moeglich, aber auf keine andere: in Ringen darum herum
+SUB platzSuchen(b AS Beziehungsbrett, l AS Brettplatz, x AS FLOAT, y AS FLOAT)
+    DIM ring AS INTEGER
+    DIM i AS INTEGER
+    FOR ring = 0 TO 60
+        FOR i = 0 TO MAX(1, ring * 8) - 1
+            DIM w AS FLOAT = 2 * PI * i / MAX(1, ring * 8)
+            DIM px AS INTEGER = raster(x + COS(w) * ring * 50)
+            DIM py AS INTEGER = raster(y + SIN(w) * ring * 35)
+            IF platzFrei(b, px, py) THEN
+                l.x = px
+                l.y = py
+                RETURN
+            END IF
+        NEXT
+    NEXT
+    l.x = raster(x)
+    l.y = raster(y)
+END SUB
+
+' Die Figuren, die noch keinen Platz haben. Die ersten kommen in einen Kreis:
+' dann laeuft keine Linie durch eine dritte Karte. Spaetere suchen sich einen
+' freien Platz neben dem, was schon liegt. TRUE = es kam eine dazu
+FUNCTION figurenLegen(b AS Beziehungsbrett, karten AS ARRAY OF Karte) AS BOOLEAN
+    DIM neue AS ARRAY OF Karte
+    DIM k AS Karte
+    FOR EACH k IN karten
+        IF k.art = "figur" AND platzVon(b, k) = NIL THEN ARRAY_PUSH(neue, k)
+    NEXT
+    IF LEN(neue) = 0 THEN RETURN FALSE
+    DIM schon AS Kasten = brettKasten(b)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(neue) - 1
+        DIM l AS Brettplatz = NEW Brettplatz(neue[i], 0, 0)
+        IF schon = NIL THEN
+            ' oben beginnt die erste, dann im Uhrzeigersinn
+            DIM w AS FLOAT = 2 * PI * i / LEN(neue) - PI / 2
+            DIM rx AS FLOAT = MAX(220.0, LEN(neue) * 58.0)
+            DIM ry AS FLOAT = MAX(150.0, LEN(neue) * 36.0)
+            IF LEN(neue) = 2 THEN w = PI * (i + 1)
+            IF LEN(neue) = 1 THEN rx = 0.0
+            IF LEN(neue) = 1 THEN ry = 0.0
+            platzSuchen(b, l, rx + COS(w) * rx, ry + SIN(w) * ry)
+        ELSE
+            platzSuchen(b, l, schon.x + schon.b + 50, schon.y)
+        END IF
+        ARRAY_PUSH(b.plaetze, l)
+    NEXT
+    RETURN TRUE
+END FUNCTION
+
+' Eine Karte, die nicht liegt, an diese Stelle holen (ihre Mitte)
+FUNCTION karteLegen(b AS Beziehungsbrett, k AS Karte, mx AS FLOAT, my AS FLOAT) AS Brettplatz
+    DIM l AS Brettplatz = platzVon(b, k)
+    IF l = NIL THEN
+        l = NEW Brettplatz(k, 0, 0)
+    ELSE
+        IF NOT l.weg THEN RETURN l
+        ARRAY_REMOVE_AT(b.plaetze, ARRAY_INDEXOF(b.plaetze, l))
+    END IF
+    l.weg = FALSE
+    platzSuchen(b, l, mx - KARTE_B / 2, my - KARTE_H / 2)
+    ARRAY_PUSH(b.plaetze, l)
+    RETURN l
+END FUNCTION
+
+' Die zuletzt angefasste liegt ueber den anderen
+SUB nachOben(b AS Beziehungsbrett, l AS Brettplatz)
+    ARRAY_REMOVE_AT(b.plaetze, ARRAY_INDEXOF(b.plaetze, l))
+    ARRAY_PUSH(b.plaetze, l)
+END SUB
+
+' --- Linien --------------------------------------------------------------------------------
+
+' Welcher Anteil der Strecke von der Mitte einer Karte nach (dx, dy) noch in
+' ihr liegt
+FUNCTION anteilInDerKarte(dx AS FLOAT, dy AS FLOAT) AS FLOAT
+    DIM a AS FLOAT = 1.0
+    IF dx <> 0 THEN a = MIN(a, KARTE_B / 2 / ABS(dx))
+    IF dy <> 0 THEN a = MIN(a, KARTE_H / 2 / ABS(dy))
+    RETURN a
+END FUNCTION
+
+' [x1, y1, x2, y2] von Rand zu Rand; leer, wenn die Karten aufeinander liegen
+FUNCTION linieZwischen(a AS Brettplatz, b AS Brettplatz) AS ARRAY OF FLOAT
+    DIM ax AS FLOAT = a.x + KARTE_B / 2
+    DIM ay AS FLOAT = a.y + KARTE_H / 2
+    DIM dx AS FLOAT = b.x - a.x
+    DIM dy AS FLOAT = b.y - a.y
+    DIM t AS FLOAT = anteilInDerKarte(dx, dy)
+    DIM leer AS ARRAY OF FLOAT
+    IF t >= 0.5 THEN RETURN leer
+    RETURN [ax + dx * t, ay + dy * t, ax + dx * (1 - t), ay + dy * (1 - t)]
+END FUNCTION
+
+FUNCTION abstandZurLinie(l AS ARRAY OF FLOAT, x AS FLOAT, y AS FLOAT) AS FLOAT
+    DIM dx AS FLOAT = l[2] - l[0]
+    DIM dy AS FLOAT = l[3] - l[1]
+    DIM q AS FLOAT = dx * dx + dy * dy
+    DIM t AS FLOAT = 0.0
+    IF q > 0 THEN t = CLAMP(((x - l[0]) * dx + (y - l[1]) * dy) / q, 0.0, 1.0)
+    RETURN SQR(POW(x - l[0] - dx * t, 2) + POW(y - l[1] - dy * t, 2))
+END FUNCTION
+
+' Wo das Schild einer Linie steht: in ihrer Mitte -- liegt dort schon etwas,
+' weiter zum einen oder anderen Ende, und wenn die Linie zu kurz ist, daneben:
+' so nah wie moeglich darueber, darunter, links oder rechts. Geht es nirgends,
+' bleibt es die Mitte.
+FUNCTION schildKasten(l AS ARRAY OF FLOAT, breit AS FLOAT, hoch AS FLOAT, belegt AS ARRAY OF Kasten) AS Kasten
+    DIM t AS FLOAT
+    DIM k AS Kasten
+    FOR EACH t IN [0.5, 0.42, 0.58, 0.34, 0.66, 0.27, 0.73, 0.2, 0.8]
+        k = NEW Kasten(l[0] + (l[2] - l[0]) * t - breit / 2, l[1] + (l[3] - l[1]) * t - hoch / 2, breit, hoch)
+        IF kastenFrei(k, belegt) THEN RETURN k
+    NEXT
+    DIM mx AS FLOAT = (l[0] + l[2]) / 2 - breit / 2
+    DIM my AS FLOAT = (l[1] + l[3]) / 2 - hoch / 2
+    DIM weg AS INTEGER
+    FOR weg = BRETT_RASTER TO SCHILD_WEG STEP BRETT_RASTER
+        FOR EACH k IN [NEW Kasten(mx, my - weg, breit, hoch), NEW Kasten(mx, my + weg, breit, hoch), NEW Kasten(mx - weg, my, breit, hoch), NEW Kasten(mx + weg, my, breit, hoch)]
+            IF kastenFrei(k, belegt) THEN RETURN k
+        NEXT
+    NEXT
+    RETURN NEW Kasten(mx, my, breit, hoch)
+END FUNCTION
+
+FUNCTION kastenFrei(k AS Kasten, belegt AS ARRAY OF Kasten) AS BOOLEAN
+    DIM b AS Kasten
+    FOR EACH b IN belegt
+        IF k.beruehrt(b, 4) THEN RETURN FALSE
+    NEXT
+    RETURN TRUE
+END FUNCTION
+
+' Der Kasten um beide
+FUNCTION kastenUm(a AS Kasten, b AS Kasten) AS Kasten
+    DIM x AS FLOAT = MIN(a.x, b.x)
+    DIM y AS FLOAT = MIN(a.y, b.y)
+    RETURN NEW Kasten(x, y, MAX(a.x + a.b, b.x + b.b) - x, MAX(a.y + a.h, b.y + b.h) - y)
+END FUNCTION
+
+' --- Der Ausschnitt ----------------------------------------------------------------------------
+
+' Was zu sehen ist: ein Punkt (x, y) des Bretts liegt auf dem Schirm bei
+' x * mass + dx, y * mass + dy
+CLASS Ausschnitt
+    DIM mass AS FLOAT
+    DIM dx AS FLOAT
+    DIM dy AS FLOAT
+    SUB Init()
+        mass = 1.0
+    END SUB
+    FUNCTION brettX(sx AS FLOAT) AS FLOAT
+        RETURN (sx - dx) / mass
+    END FUNCTION
+    FUNCTION brettY(sy AS FLOAT) AS FLOAT
+        RETURN (sy - dy) / mass
+    END FUNCTION
+    ' Groesser oder kleiner; was bei (sx, sy) liegt, bleibt dort
+    SUB zoomen(auf AS FLOAT, sx AS FLOAT, sy AS FLOAT)
+        DIM neu AS FLOAT = CLAMP(auf, BRETT_NAH, BRETT_GROSS)
+        dx = sx - (sx - dx) / mass * neu
+        dy = sy - (sy - dy) / mass * neu
+        mass = neu
+    END SUB
+    ' Alles in die Flaeche, mit Rand, hoechstens in voller Groesse
+    SUB einpassen(k AS Kasten, breit AS FLOAT, hoch AS FLOAT, rand AS FLOAT)
+        IF k = NIL OR breit <= 1 OR hoch <= 1 THEN RETURN
+        mass = CLAMP(MIN((breit - 2 * rand) / k.b, (hoch - 2 * rand) / k.h), BRETT_NAH, 1.0)
+        dx = breit / 2 - (k.x + k.b / 2) * mass
+        dy = hoch / 2 - (k.y + k.h / 2) * mass
+    END SUB
+    ' Nur so weit schieben, dass der Kasten ganz zu sehen ist
+    SUB inSicht(k AS Kasten, breit AS FLOAT, hoch AS FLOAT, rand AS FLOAT)
+        IF k.x * mass + dx + k.b * mass > breit - rand THEN dx = breit - rand - (k.x + k.b) * mass
+        IF k.x * mass + dx < rand THEN dx = rand - k.x * mass
+        IF k.y * mass + dy + k.h * mass > hoch - rand THEN dy = hoch - rand - (k.y + k.h) * mass
+        IF k.y * mass + dy < rand THEN dy = rand - k.y * mass
+    END SUB
+END CLASS

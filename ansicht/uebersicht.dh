@@ -1,7 +1,8 @@
 ' Rauchzeichen -- die Uebersicht (F5): das ganze Buch als Tabelle, dort, wo
 ' sonst das Blatt liegt -- oder als Pinnwand (ansicht/pinnwand.dh) oder als
 ' Zeitstrahl (ansicht/zeitstrahl.dh), die mit ihr Zeilen, Filter und Summe
-' teilen; oder statt ihrer eine Fassung der Szene (ansicht/fassungen.dh). Die gewaehlte Zeile ist die offene Szene: ein Klick
+' teilen; oder statt ihrer eine Fassung der Szene (ansicht/fassungen.dh) oder
+' das Beziehungsbrett (ansicht/brett.dh). Die gewaehlte Zeile ist die offene Szene: ein Klick
 ' waehlt sie (rechts stehen dann ihre Angaben), ein Doppelklick oder Enter
 ' geht zu ihrem Text, Esc ebenso.
 
@@ -12,6 +13,7 @@ SUB uebersichtSetzen(an AS BOOLEAN, als AS STRING = "tabelle")
         uebersichtAnsicht()              ' der Knopf steht schon gedrueckt da
         RETURN
     END IF
+    IF brettAn() THEN brettVerlassen()
     IF an THEN
         druckZu()
         ueberAls = als
@@ -22,6 +24,8 @@ SUB uebersichtSetzen(an AS BOOLEAN, als AS STRING = "tabelle")
     ueberAn = an
     ansichtAnwenden()
     uebersichtZeigen()
+    ' auf dem Brett gilt ein anderes Kapitel als auf dem Blatt
+    IF karteOffen <> NIL THEN karteBeziehungenZeigen()
     arbeitsfeldFokus()
 END SUB
 
@@ -35,6 +39,8 @@ SUB arbeitsfeldFokus()
         strangFokus()
     ELSEIF ueberAls = "fassung" THEN
         GTK_SET_PROPERTY(fsBlatt, "has-focus", TRUE)
+    ELSEIF ueberAls = "brett" THEN
+        GTK_SET_PROPERTY(brFlaeche, "has-focus", TRUE)
     ELSEIF GTK_GET_SELECTED(ueberListe) >= 0 THEN
         GTK_SET_PROPERTY(ueberListe, "has-focus", TRUE)
     END IF
@@ -45,18 +51,22 @@ SUB uebersichtAnsicht()
     GTK_SET_PROPERTY(ueberFeld, "visible", ueberAn AND ueberAls = "tabelle")
     GTK_SET_PROPERTY(pinnFeld, "visible", ueberAn AND ueberAls = "pinn")
     GTK_SET_PROPERTY(strangFeld, "visible", ueberAn AND ueberAls = "strang")
+    GTK_SET_PROPERTY(brettFeld, "visible", brettAn())
+    GTK_SET_PROPERTY(brBand, "visible", brettAn())
     GTK_SET_PROPERTY(fsRoll, "visible", vergleichAn())
     GTK_SET_PROPERTY(fsBand, "visible", vergleichAn())
     GTK_SET_PROPERTY(strangWahl, "visible", ueberAls = "strang")
     strangWahlZeigen()
     GTK_SET_PROPERTY(formatleiste, "visible", NOT fokus AND NOT ueberAn AND NOT druckSichtbar())
-    GTK_SET_PROPERTY(ueberFilter, "visible", ueberAn AND NOT vergleichAn())
+    GTK_SET_PROPERTY(ueberFilter, "visible", ueberAn AND NOT vergleichAn() AND NOT brettAn())
     GTK_REMOVE_CLASS(ueberFilter, "f_pinn")
     GTK_REMOVE_CLASS(ueberFilter, "f_strang")
     GTK_ADD_CLASS(ueberFilter, "f_" + ueberAls)
     GTK_SET_CHECKED(kUeber, ueberAn AND ueberAls = "tabelle")
     GTK_SET_CHECKED(kPinn, ueberAn AND ueberAls = "pinn")
     GTK_SET_CHECKED(kStrang, ueberAn AND ueberAls = "strang")
+    GTK_SET_CHECKED(kBrett, brettAn())
+    GTK_SET_CHECKED(pBrett, brettAn())
     GTK_SET_CHECKED(kSchreiben, NOT ueberAn)
     GTK_SET_CHECKED(pUeber, ueberAn AND ueberAls = "tabelle")
     GTK_SET_CHECKED(pPinn, ueberAn AND ueberAls = "pinn")
@@ -116,6 +126,9 @@ SUB leisteAnpassen()
     GTK_SET_PROPERTY(bildKlein, "visible", frei >= 540)
     GTK_SET_PROPERTY(fsSumme, "visible", frei >= 640)
     GTK_SET_PROPERTY(fsBandWahl, "visible", frei >= 560)
+    GTK_SET_PROPERTY(brTitel, "visible", frei >= 640)
+    GTK_SET_PROPERTY(brSumme, "visible", frei >= 560)
+    GTK_SET_PROPERTY(brWann, "width-chars", IIF(frei >= 620, 30, 16))
     GTK_SET_PROPERTY(ueberTitel, "visible", frei >= IIF(ueberAls = "strang", 720, 560))
 END SUB
 
@@ -131,7 +144,7 @@ SUB ueberSpalten()
     ELSEIF ueberAls = "strang" THEN
         strangBreiteAnpassen()
         RETURN
-    ELSEIF ueberAls = "fassung" THEN
+    ELSEIF ueberAls = "fassung" OR ueberAls = "brett" THEN
         RETURN
     END IF
     DIM weg AS INTEGER = IIF(frei >= 700, 0, IIF(frei >= 540, 1, 2))
@@ -174,6 +187,9 @@ SUB uebersichtZeigen()
     IF NOT ueberAn THEN RETURN
     IF ueberAls = "fassung" THEN
         vergleichZeigen()
+        RETURN
+    ELSEIF ueberAls = "brett" THEN
+        brettZeigen()
         RETURN
     END IF
     IF offenEintrag = NIL THEN RETURN
@@ -264,6 +280,8 @@ SUB ueberWahlZeigen()
         RETURN
     ELSEIF ueberAls = "strang" THEN
         strangWahlMarkieren()
+        RETURN
+    ELSEIF ueberAls = "brett" THEN
         RETURN
     END IF
     DIM wahl AS INTEGER = -1

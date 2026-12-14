@@ -2957,3 +2957,163 @@ Beim Drucken: FALSE Knopf TRUE Schrift Rauchfeder
 Widmung: Für [Mira]{.rot} Für [Mira]{.rot .auf-gelb} Für [Mira]{.auf-gelb}
 Wieder zu: FALSE Knopf FALSE Schrift Rauchfeder
 Ende.
+
+=== beziehungsbrett: schieben, verknuepfen, stand im lauf des buchs, karte, bild
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei daten/einstellungen.ini
+[fenster]
+breite=1280
+hoehe=820
+[ansicht]
+navigator=ja
+rechts=
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-brett
+--- erwartet
+Ohne Projekt: FALSE FALSE FALSE
+Leer: TRUE TRUE TRUE FALSE TRUE FALSE
+Leer: 0 Karten · 0 Beziehungen | Am Ende des Buchs
+  
+Vier Figuren: 4 Karten · 0 Beziehungen | Am Ende des Buchs
+  Asche 230,0 (Figur, in 3 Szenen); Mira 460,150 (Figur, in 3 Szenen); Rauk 230,300 (Ein kleiner Drache, der raucht., in 4 Szenen); Torvald 0,150 (Figur, in 1 Szene); 
+  ? Asche/Rauk 3 Szenen gemeinsam
+  ? Mira/Rauk 3 Szenen gemeinsam
+Dazuholen: Dazuholen …, Neue Figur, Neuer Ort, Neues Ding, Ort: Hütte
+Geschoben: 270,240 rechts []
+Gewaehlt: Rauk rechts [karten] Rauk
+Mit Tasten: 280,290
+Verknuepft: 4 Karten · 1 Beziehung | Am Ende des Buchs
+  Asche 230,0 (Figur, in 3 Szenen); Mira 460,150 (Figur, in 3 Szenen); Torvald 0,150 (Figur, in 1 Szene); Rauk 280,290 (Ein kleiner Drache, der raucht., in 4 Szenen); 
+  > Rauk/Mira [noch offen]  r_ohne
+  ? Asche/Rauk 3 Szenen gemeinsam
+Feld: TRUE Rauk und Mira | Stand 0 FALSE | Welcher Art? | gilt von Anfang an | RAUK ÜBER MIRA:  | MIRA ÜBER RAUK:  | GEMEINSAME SZENEN · 3 | spaeter TRUE
+Schreibmarke: TRUE
+Beschrieben: 4 Karten · 1 Beziehung | Am Ende des Buchs
+  Asche 230,0 (Figur, in 3 Szenen); Mira 460,150 (Figur, in 3 Szenen); Torvald 0,150 (Figur, in 1 Szene); Rauk 280,290 (Ein kleiner Drache, der raucht., in 4 Szenen); 
+  > Rauk/Mira [Freundschaft] Rauk: traut ihr, mehr als sich | Mira: hält ihn für einen Träumer, der nie fertig wird r_freundschaft
+  ? Asche/Rauk 3 Szenen gemeinsam
+Andersherum: 1 Rauk und Mira
+Regler: Nach Kapitel 2 · Glut 2
+Neuer Stand: TRUE Rauk und Mira | Stand 1 TRUE | Freundschaft | gilt ab 2 · Glut | RAUK ÜBER MIRA: traut ihr,
+mehr als sich | MIRA ÜBER RAUK: hält ihn für einen Träumer, der nie fertig wird | GEMEINSAME SZENEN · 3 | spaeter TRUE
+Kapitel 2: 4 Karten · 1 Beziehung | Nach Kapitel 2 · Glut
+  Asche 230,0 (Figur, in 3 Szenen); Mira 460,150 (Figur, in 3 Szenen); Torvald 0,150 (Figur, erst in Kapitel 3); Rauk 280,290 (Ein kleiner Drache, der raucht., in 4 Szenen); 
+  > Rauk/Mira [Geheimnis] Rauk: verschweigt ihr das Feuer | Mira: hält ihn für einen Träumer, der nie fertig wird r_geheimnis
+  ? Asche/Rauk 3 Szenen gemeinsam
+Kapitel 1: 4 Karten · 1 Beziehung | Nach Kapitel 1 · Ankunft
+  Asche 230,0 (Figur, in 3 Szenen); Mira 460,150 (Figur, in 3 Szenen); Torvald 0,150 (Figur, erst in Kapitel 3); Rauk 280,290 (Ein kleiner Drache, der raucht., in 4 Szenen); 
+  > Rauk/Mira [Freundschaft] Rauk: traut ihr, mehr als sich | Mira: hält ihn für einen Träumer, der nie fertig wird r_freundschaft
+  ? Asche/Rauk 3 Szenen gemeinsam
+Feld geht mit: TRUE Rauk und Mira | Stand 0 TRUE | Freundschaft | gilt von Anfang an | RAUK ÜBER MIRA: traut ihr,
+mehr als sich | MIRA ÜBER RAUK: hält ihn für einen Träumer, der nie fertig wird | GEMEINSAME SZENEN · 3 | spaeter TRUE
+Am Ende: -1 Am Ende des Buchs
+Feld geht mit: TRUE Rauk und Mira | Stand 1 TRUE | Geheimnis | gilt ab 2 · Glut | RAUK ÜBER MIRA: verschweigt ihr das Feuer | MIRA ÜBER RAUK: hält ihn für einen Träumer, der nie fertig wird | GEMEINSAME SZENEN · 3 | spaeter TRUE
+Szenen: Rauk geht durch den Nebel. Mira wartet, / Mira ruft Rauk
+Platte:
+  # Beziehungen
+  
+  - [Asche](karten/Asche.md) 230 0
+  - [Mira](karten/Mira.md) 460 150
+  - [Torvald](karten/Torvald.md) 0 150
+  - [Rauk](karten/Rauk.md) 280 290
+  
+  ## [Rauk](karten/Rauk.md) – [Mira](karten/Mira.md)
+  Art: Freundschaft
+  Hin: traut ihr,
+  Hin: mehr als sich
+  Her: hält ihn für einen Träumer, der nie fertig wird
+  Ab: Glut
+  Art: Geheimnis
+  Hin: verschweigt ihr das Feuer
+  Her: hält ihn für einen Träumer, der nie fertig wird
+Schon da: Dafür gibt es schon einen Stand 2
+Spaeter: TRUE Rauk und Mira | Stand 1 TRUE | Geheimnis | gilt ab 3 · Heimkehr | RAUK ÜBER MIRA: verschweigt ihr das Feuer | MIRA ÜBER RAUK: hält ihn für einen Träumer, der nie fertig wird | GEMEINSAME SZENEN · 3 | spaeter TRUE
+Ohne Hinweise: 4 Karten · 1 Beziehung | Am Ende des Buchs
+  Asche 230,0 (Figur, in 3 Szenen); Mira 460,150 (Figur, in 3 Szenen); Torvald 0,150 (Figur, in 1 Szene); Rauk 280,290 (Ein kleiner Drache, der raucht., in 4 Szenen); 
+  > Rauk/Mira [Geheimnis] Rauk: verschweigt ihr das Feuer | Mira: hält ihn für einen Träumer, der nie fertig wird r_geheimnis
+Hinweis: Asche/Rauk
+Eigene: TRUE
+Eigene Art: TRUE Asche und Rauk | Stand 0 FALSE | Alte Schuld | gilt von Anfang an | ASCHE ÜBER RAUK:  | RAUK ÜBER ASCHE:  | GEMEINSAME SZENEN · 3 | spaeter TRUE
+Aus dem Hinweis: 4 Karten · 2 Beziehungen | Am Ende des Buchs
+  Asche 230,0 (Figur, in 3 Szenen); Mira 460,150 (Figur, in 3 Szenen); Torvald 0,150 (Figur, in 1 Szene); Rauk 280,290 (Ein kleiner Drache, der raucht., in 4 Szenen); 
+  - Rauk/Mira [Geheimnis] Rauk: verschweigt ihr das Feuer | Mira: hält ihn für einen Träumer, der nie fertig wird r_geheimnis
+  > Asche/Rauk [Alte Schuld]  r_eigen
+Grund gezogen: 30 gewaehlt TRUE
+Grund geklickt: TRUE rechts []
+Rad: TRUE TRUE
+Alles: TRUE
+Ort: Hütte rechts [karten]
+Neu: Neue Figur Neue Figur
+Liegt frei: TRUE
+Sechs: 6 Karten · 2 Beziehungen | Am Ende des Buchs
+  Asche 230,0 (Figur, in 3 Szenen); Mira 460,150 (Figur, in 3 Szenen); Torvald 0,150 (Figur, in 1 Szene); Rauk 280,290 (Ein kleiner Drache, der raucht., in 4 Szenen); Hütte 230,150 (Ort, noch in keiner Szene); >Neue Figur 690,0 (Figur, noch in keiner Szene); 
+  - Rauk/Mira [Geheimnis] Rauk: verschweigt ihr das Feuer | Mira: hält ihn für einen Träumer, der nie fertig wird r_geheimnis
+  - Asche/Rauk [Alte Schuld]  r_eigen
+Weg: „Neue Figur“ liegt nicht mehr auf dem Brett; Karte und Beziehungen bleiben 6 [Dazuholen …
+Neue Figur
+Neuer Ort
+Neues Ding
+Figur: Neue Figur]
+Karte auf dem Brett: Rauk | BEZIEHUNGEN · KAPITEL 3 2 TRUE
+Am Anfang: Rauk | BEZIEHUNGEN · AM ANFANG 2 TRUE
+Zurueck: FALSE rechts [karten] Rauk geht durch den Nebel. Mira wartet,
+Karte neben dem Text: Rauk | BEZIEHUNGEN · KAPITEL 1 2 TRUE
+Im letzten Kapitel: Mira | BEZIEHUNGEN · KAPITEL 3 1 TRUE
+Im Text, Kapitel 1: Mira | BEZIEHUNGEN · KAPITEL 1 1 TRUE
+Aufs Brett: TRUE Nach Kapitel 1 · Ankunft Rauk und Mira rechts [beziehung]
+Umbenannt:
+  # Beziehungen
+  
+  - [Asche](karten/Asche.md) 230 0
+  - [Mirabel](karten/Mirabel.md) 460 150
+  - [Torvald](karten/Torvald.md) 0 150
+  - [Rauk](karten/Rauk.md) 280 290
+  - [Hütte](karten/Hütte.md) 230 150
+  - [Neue Figur](karten/Neue Figur.md) weg
+  
+  ## [Rauk](karten/Rauk.md) – [Mirabel](karten/Mirabel.md)
+  Art: Freundschaft
+  Hin: traut ihr,
+  Hin: mehr als sich
+  Her: hält ihn für einen Träumer, der nie fertig wird
+  Ab: Heimkehr
+  Art: Geheimnis
+  Hin: verschweigt ihr das Feuer
+  Her: hält ihn für einen Träumer, der nie fertig wird
+  
+  ## [Asche](karten/Asche.md) – [Rauk](karten/Rauk.md)
+  Art: Alte Schuld
+  png TRUE Gespeichert: brett.png
+  pdf TRUE Gespeichert: brett.pdf
+  svg TRUE Gespeichert: brett.svg
+Danach: FALSE TRUE
+Beziehung weg: 1 rechts []
+Figur weg: 4 Karten · 0 Beziehungen | Nach Kapitel 1 · Ankunft
+  Asche 230,0 (Figur, in 3 Szenen); Torvald 0,150 (Figur, erst in Kapitel 3); Rauk 280,290 (Ein kleiner Drache, der raucht., in 4 Szenen); Hütte 230,150 (Ort, noch in keiner Szene); 
+  ? Asche/Rauk 3 Szenen gemeinsam
+Platte:
+  # Beziehungen
+  
+  - [Asche](karten/Asche.md) 230 0
+  - [Torvald](karten/Torvald.md) 0 150
+  - [Rauk](karten/Rauk.md) 280 290
+  - [Hütte](karten/Hütte.md) 230 150
+  - [Neue Figur](karten/Neue Figur.md) weg
+  
+  ## [Rauk](karten/Rauk.md) – [Mirabel](karten/Mirabel.md)
+  Art: Freundschaft
+  Hin: traut ihr,
+  Hin: mehr als sich
+  Her: hält ihn für einen Träumer, der nie fertig wird
+  Ab: Heimkehr
+  Art: Geheimnis
+  Hin: verschweigt ihr das Feuer
+  Her: hält ihn für einen Träumer, der nie fertig wird
+Vor dem Verlassen: [beziehung]
+Verlassen: [karten] FALSE TRUE FALSE
+Ende.

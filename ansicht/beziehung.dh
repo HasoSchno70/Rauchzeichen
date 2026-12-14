@@ -1,0 +1,266 @@
+' Rauchzeichen -- eine Beziehung zum Lesen und Schreiben: das Feld rechts neben
+' dem Brett (ansicht/brett.dh) und der Abschnitt in der Karte einer Figur.
+' Jede Richtung hat ihr eigenes Feld, jeder Stand gilt ab einem Kapitel;
+' darunter stehen die Szenen, in denen beide vorkommen.
+
+' --- Das Feld --------------------------------------------------------------------------
+
+SUB beziehungAnsicht()
+    GTK_SET_PROPERTY(bzFeld, "visible", projektOffen AND rechts = "beziehung" AND brettAn() AND NOT fokus)
+END SUB
+
+SUB beziehungZeigen()
+    IF brWahl = NIL OR bzStand = NIL THEN RETURN
+    bzFuellt = TRUE
+    GTK_SET_TEXT(bzTitel, brWahl.von.name + " und " + brWahl.zu.name)
+    ' die Staende; der gezeigte ist gewaehlt
+    GTK_DROPDOWN_CLEAR(bzStandWahl)
+    DIM s AS Bezstand
+    FOR EACH s IN brWahl.staende
+        GTK_DROPDOWN_ADD(bzStandWahl, "Stand: " + bezstandName$(buch, s))
+    NEXT
+    GTK_SET_SELECTED(bzStandWahl, ARRAY_INDEXOF(brWahl.staende, bzStand))
+    DIM alleKapitel AS ARRAY OF Eintrag = kapitelAlle(buch)
+    GTK_SET_PROPERTY(bzStandReihe, "visible", LEN(brWahl.staende) > 1)
+    GTK_SET_PROPERTY(bzAb, "visible", LEN(alleKapitel) > 0)
+    GTK_SET_PROPERTY(bzNeuHuelle, "visible", LEN(alleKapitel) > 0)
+    GTK_SET_PROPERTY(bzNeuStand, "sensitive", kapitelFuerAenderung(buch, brWahl, brettStandNr()) <> NIL)
+    GTK_DROPDOWN_CLEAR(bzAb)
+    GTK_DROPDOWN_ADD(bzAb, "gilt von Anfang an")
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(alleKapitel) - 1
+        GTK_DROPDOWN_ADD(bzAb, "gilt ab " + STR$(i + 1) + " · " + alleKapitel[i].titel)
+    NEXT
+    GTK_SET_SELECTED(bzAb, standAb(buch, bzStand))
+    ' die Arten, dahinter die eigenen, die es schon gibt
+    bzArten = [""] + BEZIEHUNGS_ARTEN + eigeneArten(brett)
+    GTK_DROPDOWN_CLEAR(bzArt)
+    GTK_DROPDOWN_ADD(bzArt, "Welcher Art?")
+    FOR i = 1 TO LEN(bzArten) - 1
+        GTK_DROPDOWN_ADD(bzArt, bzArten[i])
+    NEXT
+    GTK_DROPDOWN_ADD(bzArt, "Eine eigene …")
+    GTK_SET_SELECTED(bzArt, MAX(0, ARRAY_INDEXOF(bzArten, bzStand.art)))
+    GTK_SET_PROPERTY(bzEigen, "visible", FALSE)
+    GTK_SET_TEXT(bzEigen, "")
+    GTK_SET_TEXT(bzHinTitel, UPPER$(brWahl.von.name + " über " + brWahl.zu.name))
+    GTK_SET_TEXT(bzHerTitel, UPPER$(brWahl.zu.name + " über " + brWahl.von.name))
+    GTK_SET_TEXT(bzHin, bzStand.hin)
+    GTK_SET_TEXT(bzHer, bzStand.her)
+    bzFuellt = FALSE
+    beziehungSzenenZeigen()
+END SUB
+
+' Der Regler hat sich bewegt: rechts steht der Stand, der jetzt gilt
+SUB beziehungStandFolgen()
+    IF brWahl = NIL THEN RETURN
+    DIM s AS Bezstand = standIm(buch, brWahl, brettStandNr())
+    IF s = NIL OR s = bzStand THEN RETURN
+    bzStand = s
+    beziehungZeigen()
+END SUB
+
+SUB beziehungSzenenZeigen()
+    bzSzenen = gemeinsameSzenen(buch, stelleDerKarte(brWahl.von), stelleDerKarte(brWahl.zu))
+    GTK_LISTBOX_CLEAR(bzListe)
+    GTK_SET_TEXT(bzSzenenTitel, "GEMEINSAME SZENEN" + IIF(LEN(bzSzenen) = 0, "", " · " + STR$(LEN(bzSzenen))))
+    GTK_SET_PROPERTY(bzSzenenLeer, "visible", LEN(bzSzenen) = 0)
+    DIM e AS Eintrag
+    FOR EACH e IN bzSzenen
+        DIM zeile AS GTKWIDGET = GTK_BOX(FALSE, 8)
+        GTK_ADD_CLASS(zeile, "bzszene")
+        DIM nr AS GTKWIDGET = GTK_LABEL(STR$(kapitelNummer(buch, e)))
+        GTK_ADD_CLASS(nr, "zahl")
+        GTK_SET_PROPERTY(nr, "width-chars", 3)
+        GTK_SET_PROPERTY(nr, "tooltip-text", "Kapitel")
+        DIM titel AS GTKWIDGET = GTK_LABEL(e.titel)
+        GTK_SET_PROPERTY(titel, "xalign", 0.0)
+        GTK_SET_PROPERTY(titel, "ellipsize", "end")
+        GTK_ADD(zeile, nr)
+        GTK_ADD(zeile, titel, expand: TRUE)
+        GTK_ADD(bzListe, zeile)
+        GTK_SHOW(zeile)
+    NEXT
+END SUB
+
+' Was in den Feldern steht, gilt sofort; geschrieben wird nach einer Pause
+SUB beziehungHolen()
+    IF bzFuellt OR bzStand = NIL THEN RETURN
+    DIM hin AS STRING = TRIM$(GTK_GET_TEXT$(bzHin))
+    DIM her AS STRING = TRIM$(GTK_GET_TEXT$(bzHer))
+    IF hin = bzStand.hin AND her = bzStand.her THEN RETURN
+    bzStand.hin = hin
+    bzStand.her = her
+    brettGeaendert()
+END SUB
+
+SUB beziehungArtSetzen(art AS STRING)
+    IF bzStand = NIL THEN RETURN
+    IF art = bzStand.art THEN RETURN
+    bzStand.art = art
+    brettGeaendert()
+END SUB
+
+' Der Regler geht mit: das Brett soll zeigen, was rechts steht
+SUB beziehungStandWaehlen(s AS Bezstand)
+    bzStand = s
+    DIM nr AS INTEGER = standAb(buch, s)
+    IF nr >= 0 AND standIm(buch, brWahl, brettStandNr()) <> s THEN
+        brKapitel = IIF(nr >= LEN(kapitelAlle(buch)), -1, nr)
+        brettReglerZeigen()
+    END IF
+    beziehungZeigen()
+    brettNeu()
+END SUB
+
+SUB beziehungAenderung()
+    DIM k AS Eintrag = kapitelFuerAenderung(buch, brWahl, brettStandNr())
+    IF k = NIL THEN RETURN
+    DIM s AS Bezstand = standDazu(buch, brWahl, k)
+    brettGeaendert()
+    beziehungStandWaehlen(s)
+    ' markiert: wer lostippt, schreibt es neu
+    GTK_SET_PROPERTY(bzHin, "has-focus", TRUE)
+    GTK_TEXT_SELECT(bzHin, 0, LEN(s.hin))
+END SUB
+
+SUB beziehungAbSetzen(nr AS INTEGER)
+    IF bzStand = NIL OR nr < 0 THEN RETURN
+    IF nr = standAb(buch, bzStand) THEN RETURN
+    DIM s AS Bezstand
+    FOR EACH s IN brWahl.staende
+        IF s <> bzStand AND standAb(buch, s) = nr THEN
+            melden("Dafür gibt es schon einen Stand")
+            beziehungZeigen()
+            RETURN
+        END IF
+    NEXT
+    bzStand.abFehlt = ""
+    bzStand.ab = NIL
+    IF nr > 0 THEN bzStand.ab = kapitelAlle(buch)[nr - 1]
+    staendeOrdnen(buch, brWahl)
+    brettGeaendert()
+    beziehungStandWaehlen(bzStand)
+END SUB
+
+SUB beziehungStandWeg()
+    IF LEN(brWahl.staende) < 2 THEN RETURN
+    ARRAY_REMOVE_AT(brWahl.staende, ARRAY_INDEXOF(brWahl.staende, bzStand))
+    brettGeaendert()
+    DIM s AS Bezstand = standIm(buch, brWahl, brettStandNr())
+    beziehungStandWaehlen(IIF(s = NIL, brWahl.staende[0], s))
+END SUB
+
+SUB beziehungWeg()
+    beziehungEntfernen(brett, brWahl)
+    brettWaehlen(NIL, NIL)
+    brettGeaendert()
+    brettZeigen()
+    melden("Beziehung entfernt")
+END SUB
+
+SUB beziehungWegFragen()
+    IF brWahl = NIL THEN RETURN
+    IF NOT beziehungLeer(brWahl) THEN
+        IF GTK_MESSAGE$(fenster, "Die Beziehung zwischen „" + brWahl.von.name + "“ und „" + brWahl.zu.name + "“ entfernen? Was dazu geschrieben ist, geht mit.", "question") <> "yes" THEN RETURN
+    END IF
+    beziehungWeg()
+END SUB
+
+' --- In der Karte einer Figur --------------------------------------------------------------
+
+' Welches Kapitel gilt: das der Szene auf dem Blatt, auf dem Brett das des Reglers
+FUNCTION karteKapitelNr() AS INTEGER
+    IF brettAn() THEN RETURN brettStandNr()
+    RETURN MAX(0, kapitelNummer(buch, offenEintrag))
+END FUNCTION
+
+SUB karteBeziehungenZeigen()
+    GTK_LISTBOX_CLEAR(karteBezListe)
+    karteBez = []
+    DIM nr AS INTEGER = karteKapitelNr()
+    DIM z AS Beziehung
+    FOR EACH z IN beziehungenVon(brett, karteOffen)
+        DIM s AS Bezstand = standIm(buch, z, nr)
+        IF s <> NIL THEN
+            DIM wen AS Karte = dieAndere(z, karteOffen)
+            DIM zeile AS GTKWIDGET = GTK_BOX(TRUE, 0)
+            karteBezText(zeile, wen.name + IIF(s.art = "", "", " · " + s.art), "bzname")
+            IF sichtVon$(z, s, karteOffen) <> "" THEN karteBezText(zeile, sichtVon$(z, s, karteOffen), "bztext")
+            IF sichtVon$(z, s, wen) <> "" THEN karteBezText(zeile, wen.name + ": " + sichtVon$(z, s, wen), "bztext")
+            GTK_ADD(karteBezListe, zeile)
+            GTK_SHOW(zeile)
+            ARRAY_PUSH(karteBez, z)
+        END IF
+    NEXT
+    DIM wo AS STRING = ""
+    IF LEN(karteBez) > 0 AND LEN(kapitelAlle(buch)) > 0 THEN wo = IIF(nr = 0, " · AM ANFANG", " · KAPITEL " + STR$(nr))
+    GTK_SET_TEXT(karteBezTitel, "BEZIEHUNGEN" + wo)
+    GTK_SET_PROPERTY(karteBezRoll, "visible", LEN(karteBez) > 0)
+END SUB
+
+SUB karteBezText(zeile AS GTKWIDGET, t AS STRING, klasse AS STRING)
+    DIM l AS GTKWIDGET = GTK_LABEL(t)
+    GTK_ADD_CLASS(l, klasse)
+    GTK_SET_PROPERTY(l, "xalign", 0.0)
+    GTK_SET_PROPERTY(l, "wrap", TRUE)
+    GTK_SET_PROPERTY(l, "max-width-chars", 30)
+    GTK_ADD(zeile, l)
+END SUB
+
+' --- Signale -----------------------------------------------------------------------------------
+
+FUNCTION beziehungBefehl(tag AS STRING) AS BOOLEAN
+    DIM i AS INTEGER
+    SELECT CASE tag
+        CASE "brett_knopf", "brett_menue"
+            ueberSchalter(GTK_GET_CHECKED(IIF(tag = "brett_menue", pBrett, kBrett)), "brett")
+        CASE "karte_brett"
+            IF karteOffen <> NIL THEN brettAufMit(karteOffen, NIL)
+        CASE "karte_bez"
+            i = GTK_GET_SELECTED(karteBezListe)
+            IF i < 0 OR i >= LEN(karteBez) THEN RETURN TRUE
+            ' das Brett zeigt denselben Stand wie die Karte
+            IF NOT brettAn() THEN brKapitel = IIF(karteKapitelNr() >= LEN(kapitelAlle(buch)), -1, karteKapitelNr())
+            brettAufMit(karteOffen, karteBez[i])
+        CASE "bz_zu"
+            brettWaehlen(NIL, NIL)
+        CASE "bz_getippt"
+            beziehungHolen()
+        CASE "bz_stand"
+            i = GTK_GET_SELECTED(bzStandWahl)
+            IF bzFuellt OR brWahl = NIL OR i < 0 THEN RETURN TRUE
+            IF i < LEN(brWahl.staende) THEN
+                IF brWahl.staende[i] <> bzStand THEN beziehungStandWaehlen(brWahl.staende[i])
+            END IF
+        CASE "bz_ab"
+            IF NOT bzFuellt THEN beziehungAbSetzen(GTK_GET_SELECTED(bzAb))
+        CASE "bz_art"
+            i = GTK_GET_SELECTED(bzArt)
+            IF bzFuellt OR bzStand = NIL OR i < 0 THEN RETURN TRUE
+            GTK_SET_PROPERTY(bzEigen, "visible", i >= LEN(bzArten))
+            IF i >= LEN(bzArten) THEN
+                GTK_SET_PROPERTY(bzEigen, "has-focus", TRUE)
+            ELSE
+                beziehungArtSetzen(bzArten[i])
+            END IF
+        CASE "bz_eigen"
+            IF NOT bzFuellt AND GTK_GET_SELECTED(bzArt) >= LEN(bzArten) THEN beziehungArtSetzen(artSauber$(GTK_GET_TEXT$(bzEigen)))
+        CASE "bz_eigen_fertig"
+            beziehungZeigen()
+            GTK_SET_PROPERTY(bzHin, "has-focus", TRUE)
+        CASE "bz_neu"
+            IF brWahl <> NIL THEN beziehungAenderung()
+        CASE "bz_stand_weg"
+            IF brWahl <> NIL THEN beziehungStandWeg()
+        CASE "bz_weg"
+            beziehungWegFragen()
+        CASE "bz_szene"
+            i = GTK_GET_SELECTED(bzListe)
+            IF i < 0 OR i >= LEN(bzSzenen) THEN RETURN TRUE
+            IF szeneOeffnen(bzSzenen[i]) THEN uebersichtSetzen(FALSE)
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    RETURN TRUE
+END FUNCTION

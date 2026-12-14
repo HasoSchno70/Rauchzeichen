@@ -1,0 +1,863 @@
+' Rauchzeichen -- das Beziehungsbrett (Strg+Umschalt+F5): die Figuren als
+' Karten auf einer freien Flaeche, dazwischen Linien mit dem, was sie
+' verbindet. Karten lassen sich schieben; aus dem Kreis am Rand einer Karte
+' zieht man eine Linie zur anderen. Das Rad zoomt, der leere Grund schiebt
+' alles. Unten laeuft ein Regler durch die Kapitel: das Brett zeigt, wie es
+' dann steht. Rechts steht das Gewaehlte -- die Karte (ansicht/karten.dh) oder
+' die Beziehung (ansicht/beziehung.dh).
+'
+' Gezeichnet wird alles hier, in eine GTK_CANVAS. Was unter der Maus liegt,
+' kommt aus denselben Kaesten, die gezeichnet werden.
+
+CONST BRETT_GRIFF = 8               ' der Kreis, aus dem eine Linie kommt
+CONST BRETT_WINK_AB = 3             ' so viele gemeinsame Szenen sind ein Hinweis
+CONST BRETT_WINKE = 5
+CONST SCHILD_TEXT = 190.0           ' breiter wird der Text an einer Linie nicht
+CONST BRETT_SERIF = "Georgia,Noto Serif,DejaVu Serif,serif "
+CONST BRETT_SANS = "Segoe UI,Noto Sans,Cantarell,sans-serif "
+
+' Eine Linie, wie sie gerade dasteht
+CLASS Brettlinie
+    DIM bez AS Beziehung            ' NIL = nur ein Hinweis
+    DIM hinweis AS Wink
+    DIM linie AS ARRAY OF FLOAT
+    DIM schild AS Kasten
+    DIM titel AS STRING
+    DIM texte AS ARRAY OF STRING    ' je Richtung einer: "Rauk: vertraut ihr"
+    DIM reihen AS ARRAY OF INTEGER  ' und wie viele Zeilen er braucht
+    DIM farbe AS STRING             ' aus farbPaar$
+END CLASS
+
+DIM brLinien AS ARRAY OF Brettlinie
+
+FUNCTION brettAn() AS BOOLEAN
+    RETURN ueberAn AND ueberAls = "brett"
+END FUNCTION
+
+' Ein Bild fuer die Mappe ist immer hell
+FUNCTION brettThema$() AS STRING
+    RETURN IIF(brBild, "papier", thema)
+END FUNCTION
+
+FUNCTION brettGrund$() AS STRING
+    RETURN misch$(farbe$(brettThema$(), "tisch"), farbe$(brettThema$(), "seite"), 0.35)
+END FUNCTION
+
+SUB brettNeu()
+    GTK_REDRAW(brFlaeche)
+END SUB
+
+' --- Stand und Inhalt ------------------------------------------------------------------
+
+SUB brettFuerProjekt()
+    brett = brettLaden(buch, karten)
+    brWahlKarte = NIL
+    brUeber = NIL
+    brWahl = NIL
+    bzStand = NIL
+    brKapitel = -1
+    brAlles = TRUE
+    brGeaendert = FALSE
+END SUB
+
+SUB brettSichern()
+    IF NOT projektOffen OR NOT brGeaendert THEN RETURN
+    brGeaendert = FALSE
+    TRY
+        IF brettSpeichern(buch, brett) THEN melden("Beziehungen gesichert")
+    CATCH e
+        GTK_MESSAGE$(fenster, "Die Beziehungen ließen sich nicht speichern:" + LF + e, "error")
+    END TRY
+END SUB
+
+SUB brettGeaendert()
+    brGeaendert = TRUE
+    brZeit = MILLIS()
+    brettNeu()
+END SUB
+
+' Karten oder Kapitel haben sich geaendert: Verweise nachziehen und schreiben
+SUB brettMitziehen()
+    IF NOT projektOffen THEN RETURN
+    brettNachziehen(buch, brett, karten)
+    IF brWahl <> NIL THEN
+        IF ARRAY_INDEXOF(brett.beziehungen, brWahl) < 0 THEN brettWaehlen(NIL, NIL)
+    END IF
+    IF brWahlKarte <> NIL THEN
+        IF stelleDerKarte(brWahlKarte) < 0 THEN brWahlKarte = NIL
+    END IF
+    brUeber = NIL
+    brGeaendert = TRUE
+    brettSichern()
+    IF brettAn() THEN brettZeigen()
+END SUB
+
+' Das wievielte Kapitel das Brett zeigt
+FUNCTION brettStandNr() AS INTEGER
+    DIM alle AS INTEGER = LEN(kapitelAlle(buch))
+    IF brKapitel < 0 THEN RETURN alle
+    RETURN MIN(brKapitel, alle)
+END FUNCTION
+
+' Was im Buch steht, neu holen: wer sich trifft, wer wann auftritt
+SUB brettZeigen()
+    IF NOT projektOffen OR offenEintrag = NIL THEN RETURN
+    uebersicht(buch, karten, offenEintrag, offenText$(), JEDER_STAND, NIL)
+    IF figurenLegen(brett, karten) THEN brGeaendert = TRUE
+    brWinke = ohneLinie(brett, buch, karten, BRETT_WINK_AB, BRETT_WINKE)
+    brAuftritt = []
+    brSzenen = []
+    DIM i AS INTEGER
+    DIM e AS Eintrag
+    FOR i = 0 TO LEN(karten) - 1
+        DIM n AS INTEGER = 0
+        FOR EACH e IN buch.liste
+            IF e.art = "szene" AND LEN(e.genannt) > i THEN
+                IF e.genannt[i] > 0 THEN n = n + 1
+            END IF
+        NEXT
+        ARRAY_PUSH(brSzenen, n)
+        ARRAY_PUSH(brAuftritt, ersterAuftritt(buch, i))
+    NEXT
+    brettDazuZeigen()
+    brettReglerZeigen()
+    brettSummeZeigen()
+    brettNeu()
+END SUB
+
+SUB brettSummeZeigen()
+    DIM n AS INTEGER = 0
+    DIM l AS Brettplatz
+    FOR EACH l IN brett.plaetze
+        IF NOT l.weg THEN n = n + 1
+    NEXT
+    DIM b AS INTEGER = LEN(brett.beziehungen)
+    GTK_SET_TEXT(brSumme, STR$(n) + IIF(n = 1, " Karte · ", " Karten · ") + STR$(b) + IIF(b = 1, " Beziehung", " Beziehungen"))
+END SUB
+
+' "Dazuholen": anlegen, darunter was noch nicht liegt
+SUB brettDazuZeigen()
+    DIM namen AS ARRAY OF STRING = ["Dazuholen …", "Neue Figur", "Neuer Ort", "Neues Ding"]
+    brDazu = []
+    DIM k AS Karte
+    FOR EACH k IN karten
+        IF NOT aufDemBrett(brett, k) THEN
+            ARRAY_PUSH(brDazu, k)
+            ARRAY_PUSH(namen, artName$(k.art) + ": " + k.name)
+        END IF
+    NEXT
+    IF JOIN$(namen, LF) <> brDazuNamen THEN
+        brDazuNamen = JOIN$(namen, LF)
+        GTK_DROPDOWN_CLEAR(brDazuWahl)
+        DIM n AS STRING
+        FOR EACH n IN namen
+            GTK_DROPDOWN_ADD(brDazuWahl, n)
+        NEXT
+    END IF
+    IF GTK_GET_SELECTED(brDazuWahl) <> 0 THEN GTK_SET_SELECTED(brDazuWahl, 0)
+END SUB
+
+' Der Regler hat je Kapitel einen Schritt; aendert sich ihre Zahl, kommt ein neuer
+SUB brettReglerZeigen()
+    DIM alle AS INTEGER = LEN(kapitelAlle(buch))
+    GTK_SET_PROPERTY(brZeitleiste, "visible", alle > 0)
+    IF alle <> brReglerBis THEN
+        brReglerBis = alle
+        IF brRegler <> NIL THEN GTK_FREE(brRegler)
+        brRegler = NIL
+        IF alle > 0 THEN
+            brRegler = GTK_SLIDER(0, alle, 1)
+            GTK_SET_PROPERTY(brRegler, "draw-value", FALSE)
+            GTK_SET_PROPERTY(brRegler, "tooltip-text", "Wie es nach diesem Kapitel steht")
+            GTK_SET_VALUE(brRegler, brettStandNr())
+            GTK_CONNECT(brRegler, "value-changed", "br_regler")
+            GTK_ADD(brReglerPlatz, brRegler, expand: TRUE)
+            GTK_SHOW(brRegler)
+        END IF
+    END IF
+    IF brRegler <> NIL THEN
+        IF INT(ROUND(GTK_GET_VALUE(brRegler))) <> brettStandNr() THEN GTK_SET_VALUE(brRegler, brettStandNr())
+    END IF
+    GTK_SET_TEXT(brWann, brettWann$())
+END SUB
+
+' "Am Ende des Buchs" / "Nach Kapitel 3 · Heimkehr"
+FUNCTION brettWann$() AS STRING
+    DIM nr AS INTEGER = brettStandNr()
+    DIM alleKapitel AS ARRAY OF Eintrag = kapitelAlle(buch)
+    IF nr >= LEN(alleKapitel) THEN RETURN "Am Ende des Buchs"
+    IF nr = 0 THEN RETURN "Vor dem ersten Kapitel"
+    RETURN "Nach Kapitel " + STR$(nr) + " · " + alleKapitel[nr - 1].titel
+END FUNCTION
+
+' Ganz rechts bleibt der Regler dort, auch wenn das Buch waechst
+SUB brettKapitelSetzen(nr AS INTEGER)
+    DIM neu AS INTEGER = IIF(nr >= LEN(kapitelAlle(buch)), -1, MAX(0, nr))
+    IF neu = brKapitel THEN RETURN
+    brKapitel = neu
+    brettReglerZeigen()
+    beziehungStandFolgen()
+    IF karteOffen <> NIL THEN karteBeziehungenZeigen()
+    brettNeu()
+END SUB
+
+' --- Waehlen -------------------------------------------------------------------------------
+
+' Eine Karte, eine Beziehung oder nichts; rechts geht das passende Feld auf
+SUB brettWaehlen(k AS Karte, z AS Beziehung)
+    brWahlKarte = k
+    brWahl = z
+    IF z <> NIL THEN
+        bzStand = standIm(buch, z, brettStandNr())
+        IF bzStand = NIL THEN bzStand = z.staende[0]
+        IF rechts <> "beziehung" THEN brRechtsVorher = rechts
+        beziehungZeigen()
+        rechtsSetzen("beziehung", TRUE)
+        brSehen = TRUE
+    ELSE
+        bzStand = NIL
+        IF k <> NIL THEN
+            rechtsSetzen("karten", TRUE)
+            karteZeigen(k)
+            brSehen = TRUE
+        ELSEIF rechts = "beziehung" THEN
+            rechtsSetzen("beziehung", FALSE)
+        END IF
+    END IF
+    brettNeu()
+END SUB
+
+' Wer das Brett verlaesst, hat rechts wieder, was vorher da war
+SUB brettVerlassen()
+    brettSichern()
+    brZieht = ""
+    brWahl = NIL
+    bzStand = NIL
+    IF rechts = "beziehung" THEN rechts = brRechtsVorher
+END SUB
+
+SUB brettVerbinden(von AS Karte, zu AS Karte)
+    IF von = zu THEN RETURN
+    DIM neu AS BOOLEAN = beziehungZwischen(brett, von, zu) = NIL
+    DIM z AS Beziehung = beziehungAnlegen(brett, von, zu)
+    IF neu THEN
+        brettGeaendert()
+        brettZeigen()
+    END IF
+    brettWaehlen(NIL, z)
+    GTK_SET_PROPERTY(bzHin, "has-focus", TRUE)
+END SUB
+
+' Aus der Karte rechts: aufs Brett, und dort ist sie gewaehlt
+SUB brettAufMit(k AS Karte, z AS Beziehung)
+    uebersichtSetzen(TRUE, "brett")
+    IF z <> NIL THEN
+        brettWaehlen(NIL, z)
+        RETURN
+    END IF
+    IF NOT aufDemBrett(brett, k) THEN brettHolen(k)
+    brettWaehlen(k, NIL)
+END SUB
+
+' In die Mitte dessen, was zu sehen ist
+SUB brettHolen(k AS Karte)
+    karteLegen(brett, k, brSicht.brettX(GTK_GET_WIDTH(brFlaeche) / 2), brSicht.brettY(GTK_GET_HEIGHT(brFlaeche) / 2))
+    brettGeaendert()
+    brettZeigen()
+END SUB
+
+SUB brettWegnehmen(k AS Karte)
+    DIM l AS Brettplatz = platzVon(brett, k)
+    IF l = NIL THEN RETURN
+    l.weg = TRUE
+    brettWaehlen(NIL, NIL)
+    brettGeaendert()
+    brettZeigen()
+    melden("„" + k.name + "“ liegt nicht mehr auf dem Brett; Karte und Beziehungen bleiben")
+END SUB
+
+' --- Ausrechnen ---------------------------------------------------------------------------------
+
+' Alle Linien, wie sie jetzt stehen, mit den Kaesten ihrer Schilder
+SUB brettRechnen()
+    brLinien = []
+    DIM belegt AS ARRAY OF Kasten
+    DIM l AS Brettplatz
+    FOR EACH l IN brett.plaetze
+        IF NOT l.weg THEN ARRAY_PUSH(belegt, platzKasten(l))
+    NEXT
+    DIM nr AS INTEGER = brettStandNr()
+    DIM b AS Brettlinie
+    DIM z AS Beziehung
+    FOR EACH z IN brett.beziehungen
+        DIM s AS Bezstand = standIm(buch, z, nr)
+        IF s <> NIL AND aufDemBrett(brett, z.von) AND aufDemBrett(brett, z.zu) THEN
+            b = NEW Brettlinie()
+            b.bez = z
+            b.titel = IIF(s.art = "" AND s.hin + s.her = "", "noch offen", s.art)
+            b.farbe = artFarbe$(s.art)
+            IF s.hin <> "" THEN ARRAY_PUSH(b.texte, z.von.name + ": " + titelSauber$(s.hin, ""))
+            IF s.her <> "" THEN ARRAY_PUSH(b.texte, z.zu.name + ": " + titelSauber$(s.her, ""))
+            brettLinieLegen(b, platzVon(brett, z.von), platzVon(brett, z.zu), belegt)
+        END IF
+    NEXT
+    IF NOT brWinkeAn OR brBild THEN RETURN
+    DIM w AS Wink
+    FOR EACH w IN brWinke
+        IF aufDemBrett(brett, w.von) AND aufDemBrett(brett, w.zu) AND beziehungZwischen(brett, w.von, w.zu) = NIL THEN
+            b = NEW Brettlinie()
+            b.hinweis = w
+            b.titel = STR$(w.szenen) + " Szenen gemeinsam"
+            b.farbe = "r_ohne"
+            brettLinieLegen(b, platzVon(brett, w.von), platzVon(brett, w.zu), belegt)
+        END IF
+    NEXT
+END SUB
+
+SUB brettLinieLegen(b AS Brettlinie, von AS Brettplatz, zu AS Brettplatz, belegt AS ARRAY OF Kasten)
+    b.linie = linieZwischen(von, zu)
+    IF LEN(b.linie) = 0 THEN RETURN          ' die Karten liegen aufeinander
+    DIM breit AS FLOAT = brettTextBreite(b.titel, BRETT_SANS + "Bold 12px")
+    DIM hoch AS FLOAT = IIF(b.titel = "", 8.0, 24.0)
+    DIM t AS STRING
+    FOR EACH t IN b.texte
+        DIM w AS FLOAT = brettTextBreite(t, BRETT_SERIF + "12px")
+        ' was nur knapp zu breit ist, bekommt den Platz; sonst zwei Zeilen
+        DIM r AS INTEGER = IIF(w > SCHILD_TEXT + 16, 2, 1)
+        ARRAY_PUSH(b.reihen, r)
+        breit = MAX(breit, IIF(r = 1, w, SCHILD_TEXT))
+        hoch = hoch + r * 16
+    NEXT
+    b.schild = schildKasten(b.linie, breit + 24, hoch + IIF(LEN(b.texte) > 0, 4, 0), belegt)
+    ARRAY_PUSH(belegt, b.schild)
+    ARRAY_PUSH(brLinien, b)
+END SUB
+
+' Dieselben Woerter in jedem Bild: gemessen wird einmal
+FUNCTION brettTextBreite(t AS STRING, schriftart AS STRING) AS FLOAT
+    DIM name AS STRING = schriftart + LF + t
+    IF NOT MAPHAS(brBreiten, name) THEN MAPPUT(brBreiten, name, GTK_DRAW_TEXT_WIDTH(t, schriftart) + 2)
+    RETURN MAPGET(brBreiten, name)
+END FUNCTION
+
+' Alles zusammen, auch die Schilder am Rand
+FUNCTION brettGanz() AS Kasten
+    DIM k AS Kasten = brettKasten(brett)
+    IF k = NIL THEN RETURN NIL
+    DIM b AS Brettlinie
+    FOR EACH b IN brLinien
+        k = kastenUm(k, b.schild)
+    NEXT
+    RETURN k
+END FUNCTION
+
+' Haengt die Linie an dem, was gewaehlt ist? Ohne Wahl gilt jede
+FUNCTION brettGemeint(b AS Brettlinie) AS BOOLEAN
+    IF brBild THEN RETURN TRUE
+    IF brWahl <> NIL THEN RETURN b.bez = brWahl
+    IF brWahlKarte = NIL THEN RETURN TRUE
+    IF b.bez = NIL THEN RETURN b.hinweis.von = brWahlKarte OR b.hinweis.zu = brWahlKarte
+    RETURN b.bez.von = brWahlKarte OR b.bez.zu = brWahlKarte
+END FUNCTION
+
+' --- Zeichnen ----------------------------------------------------------------------------------------
+
+SUB brettMalen()
+    DIM breit AS FLOAT = IIF(brBild, brBildBreit, GTK_GET_WIDTH(brFlaeche) * 1.0)
+    DIM hoch AS FLOAT = IIF(brBild, brBildHoch, GTK_GET_HEIGHT(brFlaeche) * 1.0)
+    DIM t AS STRING = brettThema$()
+    GTK_DRAW_RECT(0, 0, breit, hoch, brettGrund$())
+    IF NOT projektOffen THEN RETURN
+    brettRechnen()
+    IF NOT brBild THEN
+        IF brAlles THEN
+            brSicht.einpassen(brettGanz(), breit, hoch, 50)
+            brAlles = FALSE
+            brSehen = FALSE
+        END IF
+        IF brSehen THEN brettInSicht(breit, hoch)
+    END IF
+    DIM unten AS STRING = ""
+    IF brBild THEN
+        unten = buch.titel + " · " + IIF(LEN(kapitelAlle(buch)) = 0, "Beziehungen", brettWann$())
+    ELSEIF brettKasten(brett) = NIL THEN
+        unten = "Noch keine Figuren. Über „Dazuholen“ legst du die erste an."
+    ELSEIF LEN(brett.beziehungen) = 0 THEN
+        unten = "Zeig auf eine Karte: Aus dem Kreis an ihrem Rand ziehst du eine Linie zu einer anderen."
+    END IF
+    IF unten <> "" THEN GTK_DRAW_TEXT(unten, 16, hoch - 30, farbe$(t, "leise"), BRETT_SERIF + "Italic 14px", breit - 32)
+    GTK_DRAW_SCALE(brSicht.mass, brSicht.dx, brSicht.dy)
+    DIM b AS Brettlinie
+    DIM runde AS INTEGER
+    ' was nicht gemeint ist, liegt darunter
+    FOR runde = 0 TO 1
+        FOR EACH b IN brLinien
+            IF brettGemeint(b) = (runde = 1) THEN brettLinieMalen(b, runde = 0)
+        NEXT
+    NEXT
+    FOR runde = 0 TO 1
+        FOR EACH b IN brLinien
+            IF brettGemeint(b) = (runde = 1) THEN brettSchildMalen(b, runde = 0)
+        NEXT
+    NEXT
+    DIM l AS Brettplatz
+    FOR EACH l IN brett.plaetze
+        IF NOT l.weg THEN brettKarteMalen(l)
+    NEXT
+    IF brZieht = "linie" THEN
+        DIM von AS Brettplatz = platzVon(brett, brVon)
+        GTK_DRAW_LINE(von.x + KARTE_B, von.y + KARTE_H / 2, brX, brY, farbe$(t, "b_brett"), 2.5)
+        GTK_DRAW_CIRCLE(brX, brY, 5, farbe$(t, "b_brett"))
+    END IF
+END SUB
+
+' Das Gewaehlte verschwindet sonst unter dem Feld, das rechts aufgeht
+SUB brettInSicht(breit AS FLOAT, hoch AS FLOAT)
+    brSehen = FALSE
+    DIM b AS Brettlinie
+    FOR EACH b IN brLinien
+        IF brWahl <> NIL AND b.bez = brWahl THEN
+            ' beide Karten, wenn sie nebeneinander Platz haben, sonst das Schild
+            DIM k AS Kasten = kastenUm(b.schild, kastenUm(platzKasten(platzVon(brett, brWahl.von)), platzKasten(platzVon(brett, brWahl.zu))))
+            IF k.b * brSicht.mass + 40 > breit OR k.h * brSicht.mass + 40 > hoch THEN k = b.schild
+            brSicht.inSicht(k, breit, hoch, 20)
+        END IF
+    NEXT
+    IF brWahlKarte = NIL THEN RETURN
+    IF aufDemBrett(brett, brWahlKarte) THEN brSicht.inSicht(platzKasten(platzVon(brett, brWahlKarte)), breit, hoch, 20)
+END SUB
+
+FUNCTION brettTon$(name AS STRING, blass AS BOOLEAN) AS STRING
+    DIM f AS STRING = farbe$(brettThema$(), name)
+    RETURN IIF(blass, misch$(f, brettGrund$(), 0.72), f)
+END FUNCTION
+
+SUB brettLinieMalen(b AS Brettlinie, blass AS BOOLEAN)
+    DIM strich AS FLOAT = 0.0
+    DIM dick AS FLOAT = 2.5
+    IF b.farbe = "r_geheimnis" THEN strich = 9.0
+    IF b.bez = NIL THEN
+        strich = 3.0
+        dick = 1.5
+    ELSEIF b.bez = brWahl AND NOT brBild THEN
+        dick = 4.0
+    END IF
+    DIM f AS STRING = brettTon$(b.farbe, blass)
+    GTK_DRAW_LINE(b.linie[0], b.linie[1], b.linie[2], b.linie[3], f, dick, strich)
+    ' steht das Schild daneben, fuehrt ein duenner Strich hin
+    DIM mx AS FLOAT = (b.linie[0] + b.linie[2]) / 2
+    DIM my AS FLOAT = (b.linie[1] + b.linie[3]) / 2
+    DIM sx AS FLOAT = b.schild.x + b.schild.b / 2
+    DIM sy AS FLOAT = b.schild.y + b.schild.h / 2
+    IF abstandZurLinie(b.linie, sx, sy) > 2 THEN GTK_DRAW_LINE(mx, my, sx, sy, f, 1)
+END SUB
+
+SUB brettSchildMalen(b AS Brettlinie, blass AS BOOLEAN)
+    DIM k AS Kasten = b.schild
+    DIM f AS STRING = brettTon$(b.farbe, blass)
+    IF b.bez = NIL THEN
+        GTK_DRAW_RECT(k.x, k.y, k.b, k.h, brettGrund$(), 10)
+        GTK_DRAW_RECT(k.x, k.y, k.b, k.h, misch$(f, brettGrund$(), 0.5), 10, 1)
+        GTK_DRAW_TEXT(b.titel, k.x, k.y + 4, brettTon$("leise", blass), BRETT_SANS + "Italic 12px", k.b, "center")
+        RETURN
+    END IF
+    GTK_DRAW_RECT(k.x, k.y, k.b, k.h, brettTon$("seite", blass), 8)
+    GTK_DRAW_RECT(k.x, k.y, k.b, k.h, f, 8, IIF(b.bez = brWahl AND NOT brBild, 2.5, 1.2))
+    DIM y AS FLOAT = k.y + 4
+    IF b.titel <> "" THEN
+        GTK_DRAW_TEXT(b.titel, k.x, y, brettTon$(IIF(b.titel = "noch offen", "leise", "tinte"), blass), BRETT_SANS + "Bold 12px", k.b, "center")
+        y = y + 18
+    END IF
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(b.texte) - 1
+        GTK_DRAW_TEXT(b.texte[i], k.x + 12, y, brettTon$("tinte", blass), BRETT_SERIF + "12px", k.b - 20, "left", b.reihen[i])
+        y = y + b.reihen[i] * 16
+    NEXT
+END SUB
+
+' Was unter dem Namen steht: die ersten Worte der Karte, sonst ihre Art
+FUNCTION karteUnterzeile$(k AS Karte) AS STRING
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(k.text, LF)
+        z = TRIM$(z)
+        IF z <> "" AND LEFT$(z, 1) <> "#" THEN RETURN titelSauber$(REGEX_REPLACE(REGEX_REPLACE(z, "^([-*>]|\d+\.) ", ""), "\*\*|_", ""), artName$(k.art))
+    NEXT
+    RETURN artName$(k.art)
+END FUNCTION
+
+' "in 5 Szenen" -- oder dass sie an dieser Stelle des Buchs noch nicht da war
+FUNCTION karteWann$(k AS Karte) AS STRING
+    DIM i AS INTEGER = stelleDerKarte(k)
+    IF i < 0 OR i >= LEN(brSzenen) THEN RETURN ""
+    IF brSzenen[i] = 0 THEN RETURN "noch in keiner Szene"
+    IF brAuftritt[i] > brettStandNr() THEN RETURN "erst in Kapitel " + STR$(brAuftritt[i])
+    RETURN "in " + STR$(brSzenen[i]) + IIF(brSzenen[i] = 1, " Szene", " Szenen")
+END FUNCTION
+
+SUB brettKarteMalen(l AS Brettplatz)
+    DIM k AS Karte = l.karte
+    DIM wann AS STRING = karteWann$(k)
+    DIM blass AS BOOLEAN = LEFT$(wann, 4) = "erst"
+    IF brWahl <> NIL AND NOT brBild THEN blass = blass OR (k <> brWahl.von AND k <> brWahl.zu)
+    GTK_DRAW_RECT(l.x + 1, l.y + 3, KARTE_B, KARTE_H, brettTon$("schatten", blass), 7)
+    GTK_DRAW_RECT(l.x, l.y, KARTE_B, KARTE_H, brettTon$("k_" + k.art, blass), 7)
+    GTK_DRAW_RECT(l.x + 5, l.y, KARTE_B - 5, KARTE_H, brettTon$("seite", blass), 6)
+    GTK_DRAW_TEXT(k.name, l.x + 14, l.y + 5, brettTon$("tinte", blass), BRETT_SERIF + "Bold 15px", KARTE_B - 24)
+    GTK_DRAW_TEXT(karteUnterzeile$(k), l.x + 14, l.y + 25, brettTon$("tinte", blass), BRETT_SERIF + "12px", KARTE_B - 24)
+    GTK_DRAW_TEXT(wann, l.x + 14, l.y + 42, brettTon$("leise", blass), BRETT_SANS + "10px", KARTE_B - 24)
+    IF brBild THEN RETURN
+    DIM ziel AS BOOLEAN = brZieht = "linie" AND k = brUeber AND k <> brVon
+    IF k = brWahlKarte OR ziel THEN GTK_DRAW_RECT(l.x - 2, l.y - 2, KARTE_B + 4, KARTE_H + 4, farbe$(thema, "b_brett"), 9, 2.5)
+    ' der Kreis, aus dem die Linie kommt
+    IF brZieht = "" AND (k = brUeber OR k = brWahlKarte) THEN
+        GTK_DRAW_CIRCLE(l.x + KARTE_B, l.y + KARTE_H / 2, BRETT_GRIFF, farbe$(thema, "seite"))
+        GTK_DRAW_CIRCLE(l.x + KARTE_B, l.y + KARTE_H / 2, BRETT_GRIFF, farbe$(thema, "b_brett"), 2.5)
+        GTK_DRAW_CIRCLE(l.x + KARTE_B, l.y + KARTE_H / 2, 3, farbe$(thema, "b_brett"))
+    END IF
+END SUB
+
+' --- Unter der Maus -------------------------------------------------------------------------------------
+
+' Die oberste Karte; NIL = keine
+FUNCTION brettKarteBei(x AS FLOAT, y AS FLOAT) AS Brettplatz
+    DIM i AS INTEGER
+    FOR i = LEN(brett.plaetze) - 1 TO 0 STEP -1
+        IF NOT brett.plaetze[i].weg THEN
+            IF platzKasten(brett.plaetze[i]).trifft(x, y) THEN RETURN brett.plaetze[i]
+        END IF
+    NEXT
+    RETURN NIL
+END FUNCTION
+
+' Wessen Kreis; er ragt aus der Karte heraus
+FUNCTION brettGriffBei(x AS FLOAT, y AS FLOAT) AS Brettplatz
+    DIM k AS Karte
+    FOR EACH k IN [brUeber, brWahlKarte]
+        IF k <> NIL THEN
+            IF aufDemBrett(brett, k) THEN
+                DIM l AS Brettplatz = platzVon(brett, k)
+                IF ABS(x - l.x - KARTE_B) <= BRETT_GRIFF + 4 AND ABS(y - l.y - KARTE_H / 2) <= BRETT_GRIFF + 4 THEN RETURN l
+            END IF
+        END IF
+    NEXT
+    RETURN NIL
+END FUNCTION
+
+' Erst die Schilder, dann die Linien selbst
+FUNCTION brettLinieBei(x AS FLOAT, y AS FLOAT) AS Brettlinie
+    DIM b AS Brettlinie
+    FOR EACH b IN brLinien
+        IF b.schild.trifft(x, y) THEN RETURN b
+    NEXT
+    FOR EACH b IN brLinien
+        IF abstandZurLinie(b.linie, x, y) <= 7 / brSicht.mass THEN RETURN b
+    NEXT
+    RETURN NIL
+END FUNCTION
+
+SUB brettGedrueckt()
+    IF GTK_EVENT_GET_BUTTON() <> 1 OR GTK_EVENT_GET_CLICKS() > 1 THEN RETURN
+    brStartX = GTK_EVENT_GET_X()
+    brStartY = GTK_EVENT_GET_Y()
+    brX = brSicht.brettX(brStartX)
+    brY = brSicht.brettY(brStartY)
+    brGezogen = FALSE
+    DIM l AS Brettplatz = brettGriffBei(brX, brY)
+    IF l <> NIL THEN
+        brZieht = "linie"
+        brVon = l.karte
+        brettNeu()
+        RETURN
+    END IF
+    l = brettKarteBei(brX, brY)
+    IF l <> NIL THEN
+        brZieht = "karte"
+        brVon = l.karte
+        brGriffX = brX - l.x
+        brGriffY = brY - l.y
+        nachOben(brett, l)
+        brettNeu()
+        RETURN
+    END IF
+    DIM b AS Brettlinie = brettLinieBei(brX, brY)
+    IF b = NIL THEN
+        brZieht = "grund"
+        brZeiger = "grabbing"
+        GTK_SET_CURSOR(brFlaeche, brZeiger)
+    ELSEIF b.bez <> NIL THEN
+        brettWaehlen(NIL, b.bez)
+    ELSE
+        brettVerbinden(b.hinweis.von, b.hinweis.zu)
+    END IF
+END SUB
+
+SUB brettBewegt()
+    DIM sx AS FLOAT = GTK_EVENT_GET_X()
+    DIM sy AS FLOAT = GTK_EVENT_GET_Y()
+    ' losgelassen, ohne dass es hier ankam
+    IF brZieht <> "" AND GTK_EVENT_GET_BUTTON() = 0 THEN brZieht = ""
+    IF brZieht <> "" AND ABS(sx - brStartX) + ABS(sy - brStartY) >= 5 THEN brGezogen = TRUE
+    DIM l AS Brettplatz
+    IF brZieht = "grund" THEN
+        IF brGezogen THEN
+            ' was angefasst ist, bleibt unter der Maus
+            brSicht.dx = sx - brX * brSicht.mass
+            brSicht.dy = sy - brY * brSicht.mass
+            brettNeu()
+        END IF
+        RETURN
+    END IF
+    brX = brSicht.brettX(sx)
+    brY = brSicht.brettY(sy)
+    IF brZieht = "karte" THEN
+        IF brGezogen THEN
+            l = platzVon(brett, brVon)
+            l.x = INT(brX - brGriffX)
+            l.y = INT(brY - brGriffY)
+            brettNeu()
+        END IF
+        RETURN
+    END IF
+    DIM griff AS Brettplatz = brettGriffBei(brX, brY)
+    l = brettKarteBei(brX, brY)
+    IF l = NIL AND brZieht = "" THEN l = griff
+    DIM ueber AS Karte = NIL
+    IF l <> NIL THEN ueber = l.karte
+    IF ueber <> brUeber OR brZieht = "linie" THEN
+        brUeber = ueber
+        brettNeu()
+    END IF
+    IF brZieht <> "" THEN RETURN
+    DIM zeiger AS STRING = ""
+    IF griff <> NIL THEN
+        zeiger = "crosshair"
+    ELSEIF l <> NIL THEN
+        zeiger = "grab"
+    ELSEIF brettLinieBei(brX, brY) <> NIL THEN
+        zeiger = "pointer"
+    END IF
+    IF zeiger <> brZeiger THEN
+        brZeiger = zeiger
+        GTK_SET_CURSOR(brFlaeche, zeiger)
+    END IF
+END SUB
+
+SUB brettLosgelassen()
+    DIM war AS STRING = brZieht
+    brZieht = ""
+    IF war = "grund" THEN
+        brZeiger = ""
+        GTK_SET_CURSOR(brFlaeche, "")
+        IF NOT brGezogen THEN brettWaehlen(NIL, NIL)
+    ELSEIF war = "karte" THEN
+        IF brGezogen THEN
+            DIM l AS Brettplatz = platzVon(brett, brVon)
+            l.x = raster(l.x)
+            l.y = raster(l.y)
+            brettGeaendert()
+        ELSE
+            brettWaehlen(brVon, NIL)
+        END IF
+    ELSEIF war = "linie" THEN
+        DIM ziel AS Brettplatz = brettKarteBei(brSicht.brettX(GTK_EVENT_GET_X()), brSicht.brettY(GTK_EVENT_GET_Y()))
+        IF ziel <> NIL THEN brettVerbinden(brVon, ziel.karte)
+        brettNeu()
+    END IF
+END SUB
+
+SUB brettZoomen(mal AS FLOAT, sx AS FLOAT, sy AS FLOAT)
+    brSicht.zoomen(brSicht.mass * mal, sx, sy)
+    brettNeu()
+END SUB
+
+SUB brettZoomMitte(mal AS FLOAT)
+    brettZoomen(mal, GTK_GET_WIDTH(brFlaeche) / 2, GTK_GET_HEIGHT(brFlaeche) / 2)
+END SUB
+
+' TRUE = die Taste ist verbraucht
+FUNCTION brettTaste() AS BOOLEAN
+    IF GTK_EVENT_HAS("ctrl") OR GTK_EVENT_HAS("alt") THEN RETURN FALSE
+    DIM weit AS INTEGER = IIF(GTK_EVENT_HAS("shift"), 5, 1) * BRETT_RASTER
+    DIM dx AS INTEGER = 0
+    DIM dy AS INTEGER = 0
+    SELECT CASE GTK_EVENT_GET_KEY$()
+        CASE "Left"
+            dx = -weit
+        CASE "Right"
+            dx = weit
+        CASE "Up"
+            dy = -weit
+        CASE "Down"
+            dy = weit
+        CASE "plus", "KP_Add"
+            brettZoomMitte(1.25)
+            RETURN TRUE
+        CASE "minus", "KP_Subtract"
+            brettZoomMitte(0.8)
+            RETURN TRUE
+        CASE "0", "KP_0"
+            brAlles = TRUE
+            brettNeu()
+            RETURN TRUE
+        CASE "Delete", "BackSpace"
+            IF brWahl <> NIL THEN
+                beziehungWegFragen()
+            ELSEIF brWahlKarte <> NIL THEN
+                brettWegnehmen(brWahlKarte)
+            END IF
+            RETURN TRUE
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    IF brWahlKarte <> NIL THEN
+        DIM l AS Brettplatz = platzVon(brett, brWahlKarte)
+        l.x = l.x + dx
+        l.y = l.y + dy
+        brSehen = TRUE
+        brettGeaendert()
+    ELSE
+        ' ohne Karte wandert der Ausschnitt
+        brSicht.dx = brSicht.dx - dx * 4
+        brSicht.dy = brSicht.dy - dy * 4
+        brettNeu()
+    END IF
+    RETURN TRUE
+END FUNCTION
+
+' --- Als Bild ------------------------------------------------------------------------------------------------
+
+' Das ganze Brett, wie es der Regler zeigt: .png, .pdf oder .svg
+SUB brettAlsBild(ziel AS STRING)
+    DIM vorher AS Ausschnitt = brSicht
+    DIM panne AS STRING = ""
+    brBild = TRUE
+    TRY
+        brettRechnen()
+        DIM k AS Kasten = brettGanz()
+        brBildBreit = MAX(420.0, k.b + 80)
+        brBildHoch = k.h + 110
+        brSicht = NEW Ausschnitt()
+        brSicht.dx = (brBildBreit - k.b) / 2 - k.x
+        brSicht.dy = 40 - k.y
+        DIM fein AS FLOAT = IIF(endungVon$(ziel) = "png", MIN(2.0, 16000 / MAX(brBildBreit, brBildHoch)), 1.0)
+        GTK_CANVAS_SAVE(brFlaeche, ziel, INT(brBildBreit), INT(brBildHoch), fein)
+        melden("Gespeichert: " + BASENAME(ziel))
+    CATCH e
+        panne = e
+    END TRY
+    brBild = FALSE
+    brSicht = vorher
+    brettNeu()
+    IF panne <> "" THEN GTK_MESSAGE$(fenster, "Das Bild ließ sich nicht speichern:" + LF + panne, "error")
+END SUB
+
+SUB brettBildFragen()
+    IF brettKasten(brett) = NIL THEN
+        melden("Auf dem Brett liegt noch nichts")
+        RETURN
+    END IF
+    DIM ziel AS STRING = ablageWahl$("Das Brett als Bild speichern", dateiStamm$(buch.titel) + " – Beziehungen.png", "Bild, PDF oder SVG|*.png;*.pdf;*.svg", "brett", offenOrdner$())
+    IF ziel = "" THEN RETURN
+    IF ARRAY_INDEXOF(["png", "pdf", "svg"], endungVon$(ziel)) < 0 THEN ziel = ziel + ".png"
+    brettAlsBild(ziel)
+END SUB
+
+' --- Signale -------------------------------------------------------------------------------------------------------
+
+SUB brettDazu(i AS INTEGER)
+    IF i <= 3 THEN
+        karteNeu(KARTEN_ARTEN[i - 1], ["Neue Figur", "Neuer Ort", "Neues Ding"][i - 1])
+        IF karteOffen = NIL THEN RETURN
+        IF NOT aufDemBrett(brett, karteOffen) THEN brettHolen(karteOffen)
+        brWahl = NIL
+        brWahlKarte = karteOffen
+        brSehen = TRUE
+        brettNeu()
+    ELSEIF i - 4 < LEN(brDazu) THEN
+        DIM k AS Karte = brDazu[i - 4]
+        brettHolen(k)
+        brettWaehlen(k, NIL)
+    END IF
+END SUB
+
+' Die Flaeche ruft Funktionen; ein Fehler beim Malen meldet sich erst im Takt,
+' denn mitten im Malen geht kein Dialog auf.
+FUNCTION brettEreignis(tag AS STRING) AS BOOLEAN
+    IF beendet THEN RETURN FALSE
+    IF probe THEN RETURN brettSignal(tag)
+    TRY
+        RETURN brettSignal(tag)
+    CATCH e
+        IF tag = "br_malen" THEN
+            brPanne = e
+        ELSE
+            panne(tag, e)
+        END IF
+    END TRY
+    RETURN TRUE
+END FUNCTION
+
+FUNCTION brMalen(w AS GTKWIDGET) AS BOOLEAN
+    RETURN brettEreignis("br_malen")
+END FUNCTION
+
+FUNCTION brDruck(w AS GTKWIDGET) AS BOOLEAN
+    RETURN brettEreignis("br_druck")
+END FUNCTION
+
+FUNCTION brLos(w AS GTKWIDGET) AS BOOLEAN
+    RETURN brettEreignis("br_los")
+END FUNCTION
+
+FUNCTION brZug(w AS GTKWIDGET) AS BOOLEAN
+    RETURN brettEreignis("br_zug")
+END FUNCTION
+
+FUNCTION brRad(w AS GTKWIDGET) AS BOOLEAN
+    RETURN brettEreignis("br_rad")
+END FUNCTION
+
+FUNCTION brTaste(w AS GTKWIDGET) AS BOOLEAN
+    RETURN brettEreignis("br_taste")
+END FUNCTION
+
+' Alles, was an Flaeche und Band haengt; TRUE = das Ereignis ist verbraucht
+FUNCTION brettSignal(tag AS STRING) AS BOOLEAN
+    IF tag = "br_malen" THEN
+        brettMalen()
+        RETURN TRUE
+    END IF
+    IF NOT brettAn() THEN RETURN FALSE
+    SELECT CASE tag
+        CASE "br_druck"
+            brettGedrueckt()
+        CASE "br_zug"
+            brettBewegt()
+        CASE "br_los"
+            brettLosgelassen()
+        CASE "br_rad"
+            brettZoomen(POW(1.12, -GTK_EVENT_GET_SCROLL()), GTK_EVENT_GET_X(), GTK_EVENT_GET_Y())
+        CASE "br_taste"
+            RETURN brettTaste()
+        CASE "br_raus"
+            brettZoomMitte(0.8)
+        CASE "br_rein"
+            brettZoomMitte(1.25)
+        CASE "br_alles"
+            brAlles = TRUE
+            brettNeu()
+        CASE "br_winke"
+            brWinkeAn = GTK_GET_CHECKED(brWinkeWahl)
+            brettNeu()
+        CASE "br_bild"
+            brettBildFragen()
+        CASE "br_regler"
+            brettKapitelSetzen(INT(ROUND(GTK_GET_VALUE(brRegler))))
+        CASE "br_dazu"
+            DIM i AS INTEGER = GTK_GET_SELECTED(brDazuWahl)
+            IF i <= 0 THEN RETURN TRUE
+            GTK_SET_SELECTED(brDazuWahl, 0)
+            brettDazu(i)
+    END SELECT
+    RETURN TRUE
+END FUNCTION

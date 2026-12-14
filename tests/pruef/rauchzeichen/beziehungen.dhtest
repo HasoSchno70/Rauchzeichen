@@ -1,0 +1,361 @@
+' Beziehungen und das Brett ohne Oberflaeche: die Datei, was von welchem
+' Kapitel an gilt, wer sich trifft, und die Geometrie der Karten und Linien.
+
+=== die datei lesen und schreiben
+IMPORT "rz.dh"
+buchAnlegen("a")
+DIM t AS STRING = !"# Beziehungen\r\n\r\n- [Wie auch immer](karten/rauk.md) 120 -80\r\n- [Asche](karten/Asche.md) weg\r\n- [Fort](karten/Fort.md) 1 2\r\n- [Rauk](karten/Rauk.md) 5 5\r\n\r\n## [Rauk](karten/Rauk.md) – [Mira](karten/Mira.md)\r\nArt: freundschaft\r\nHin: vertraut ihr: blind\r\nHin: und gern\r\nHer: traut ihm nicht\r\nAb: Heimkehr #2\r\nArt: Alte Schuld\r\nAb: Nirgends\r\nHin: verloren\r\nAb: Heimkehr\r\nArt: Feindschaft\r\n\r\n## [Mira](karten/Mira.md) – [Rauk](karten/Rauk.md)\r\nArt: Liebe\r\n\r\n## [Rauk](karten/Rauk.md) – [Rauk](karten/Rauk.md)\r\n\r\n## [Mira](karten/Mira.md) – [Asche](karten/Asche.md)\r\n"
+DIM b AS Beziehungsbrett = brettAusText(p, k, t)
+plaetzeZeigen(b)
+PRINT LEN(b.beziehungen); " "; b.beziehungen[0].von.name; " "; b.beziehungen[0].zu.name
+staendeZeigen(b.beziehungen[0])
+staendeZeigen(b.beziehungen[1])
+PRINT brettText$(p, b)
+PRINT brettText$(p, brettAusText(p, k, brettText$(p, b))) = brettText$(p, b)
+PRINT JOIN$(eigeneArten(b), ", "); " "; artFarbe$("Alte Schuld"); " "; artFarbe$("Familie"); " "; artFarbe$("")
+--- datei rz.dh
+IMPORT "{sammlung}/_beziehungen.dh"
+--- erwartet
+Rauk 120,-80; Asche weg; 
+2 Rauk Mira
+  von Anfang an | Freundschaft | vertraut ihr: blind/und gern | traut ihm nicht
+  ab 2 · Heimkehr | Feindschaft |  | 
+  ab 3 · Heimkehr | Alte Schuld |  | 
+  ab „Nirgends“ – das Kapitel fehlt |  | verloren | 
+  von Anfang an |  |  | 
+# Beziehungen
+
+- [Rauk](karten/Rauk.md) 120 -80
+- [Asche](karten/Asche.md) weg
+
+## [Rauk](karten/Rauk.md) – [Mira](karten/Mira.md)
+Art: Freundschaft
+Hin: vertraut ihr: blind
+Hin: und gern
+Her: traut ihm nicht
+Ab: Heimkehr
+Art: Feindschaft
+Ab: Heimkehr #2
+Art: Alte Schuld
+Ab: Nirgends
+Hin: verloren
+
+## [Mira](karten/Mira.md) – [Asche](karten/Asche.md)
+
+TRUE
+Alte Schuld r_eigen r_familie r_ohne
+
+=== auf der platte: erst, wenn es etwas zu sagen gibt, und nur geaendert
+IMPORT "rz.dh"
+buchAnlegen("a")
+DIM b AS Beziehungsbrett = brettLaden(p, k)
+PRINT brettSpeichern(p, b); " "; FILE_EXISTS("a/beziehungen.md")
+beziehungAnlegen(b, wer("Rauk"), wer("Mira")).staende[0].hin = "ja"
+PRINT brettSpeichern(p, b); " "; brettSpeichern(p, b)
+b = brettLaden(p, k)
+PRINT b.beziehungen[0].staende[0].hin; " "; brettSpeichern(p, b)
+' das letzte weggenommen: die Datei bleibt, aber leer
+beziehungEntfernen(b, b.beziehungen[0])
+PRINT brettSpeichern(p, b); " "; REPLACE$(READALL("a/beziehungen.md"), LF, "/")
+' von Hand geschrieben wird beim Ansehen nichts umgeschrieben
+WRITEALL("a/beziehungen.md", !"- [Rauk](karten/Rauk.md) 10 20\n")
+b = brettLaden(p, k)
+PRINT b.plaetze[0].x; " "; b.geschrieben = READALL("a/beziehungen.md")
+--- datei rz.dh
+IMPORT "{sammlung}/_beziehungen.dh"
+--- erwartet
+FALSE FALSE
+TRUE FALSE
+ja FALSE
+TRUE # Beziehungen//
+10 TRUE
+
+=== was in welchem kapitel gilt
+IMPORT "rz.dh"
+buchAnlegen("a")
+PRINT kapitelNummer(p, p.liste[0]); " "; kapitelNummer(p, p.liste[2]); " "; kapitelNummer(p, p.liste[6]); " "; kapitelNummer(p, NEW Eintrag("szene", "x", "x"))
+PRINT kapitelKennung$(p, p.liste[3]); " | "; kapitelKennung$(p, p.liste[5]); " | "; kapitelAusKennung(p, "Heimkehr #2") = p.liste[5]; " "; kapitelAusKennung(p, "Heimkehr #3") = NIL
+DIM b AS Beziehungsbrett = NEW Beziehungsbrett()
+DIM z AS Beziehung = beziehungAnlegen(b, wer("Rauk"), wer("Mira"))
+PRINT beziehungLeer(z); " "; beziehungAnlegen(b, wer("Mira"), wer("Rauk")) = z; " "; LEN(b.beziehungen)
+SUB gilt()
+    DIM i AS INTEGER
+    DIM aus AS STRING = ""
+    FOR i = 0 TO 3
+        DIM s AS Bezstand = standIm(p, z, i)
+        aus = aus + STR$(i) + "="
+        IF s <> NIL THEN aus = aus + s.art
+        aus = aus + " "
+    NEXT
+    PRINT aus
+END SUB
+z.staende[0].art = "Freundschaft"
+gilt()
+' eine Aenderung faengt an wie der Stand davor
+z.staende[0].hin = "mag sie"
+DIM s AS Bezstand = standDazu(p, z, p.liste[5])
+PRINT s.art; " ["; s.hin; "]"
+s.art = "Feindschaft"
+standDazu(p, z, p.liste[3]).art = "Geheimnis"
+PRINT standDazu(p, z, p.liste[5]) = s; " "; LEN(z.staende); " "; beziehungLeer(z)
+staendeZeigen(z)
+gilt()
+' sie beginnt erst spaeter
+z.staende[0].ab = p.liste[0]
+gilt()
+' ein Kapitel wandert, eins geht
+p.liste = [p.liste[5], p.liste[6], p.liste[0], p.liste[1], p.liste[2], p.liste[4]]
+brettNachziehen(p, b, k)
+staendeZeigen(z)
+gilt()
+' wohin eine Aenderung kommt
+PRINT kapitelFuerAenderung(p, z, 0) = NIL
+z.staende = [NEW Bezstand()]
+buchAnlegen("a2")
+DIM i AS INTEGER
+FOR i = 0 TO 3
+    PRINT kapitelNummer(p, kapitelFuerAenderung(p, z, i)); " ";
+NEXT
+standDazu(p, z, p.liste[3])
+PRINT kapitelNummer(p, kapitelFuerAenderung(p, z, 2)); " ";
+standDazu(p, z, p.liste[5])
+PRINT kapitelNummer(p, kapitelFuerAenderung(p, z, 3))
+--- datei rz.dh
+IMPORT "{sammlung}/_beziehungen.dh"
+--- erwartet
+1 1 3 -1
+Heimkehr | Heimkehr #2 | TRUE TRUE
+TRUE TRUE 1
+0=Freundschaft 1=Freundschaft 2=Freundschaft 3=Freundschaft 
+Freundschaft [mag sie]
+TRUE 3 FALSE
+  von Anfang an | Freundschaft | mag sie | 
+  ab 2 · Heimkehr | Geheimnis | mag sie | 
+  ab 3 · Heimkehr | Feindschaft | mag sie | 
+0=Freundschaft 1=Freundschaft 2=Geheimnis 3=Feindschaft 
+0= 1=Freundschaft 2=Geheimnis 3=Feindschaft 
+  ab 1 · Heimkehr | Feindschaft | mag sie | 
+  ab 2 · Ankunft | Freundschaft | mag sie | 
+  ab „Heimkehr“ – das Kapitel fehlt | Geheimnis | mag sie | 
+0= 1=Feindschaft 2=Freundschaft 3=Freundschaft 
+TRUE
+1 1 2 3 3 1
+
+=== eine karte heisst um, geht in den papierkorb und kommt wieder
+IMPORT "rz.dh"
+buchAnlegen("a")
+DIM b AS Beziehungsbrett = NEW Beziehungsbrett()
+figurenLegen(b, k)
+beziehungAnlegen(b, wer("Rauk"), wer("Mira")).staende[0].her = "kennt ihn"
+beziehungAnlegen(b, wer("Asche"), wer("Rauk")).staende[0].art = "Familie"
+DIM rauk AS Karte = wer("Rauk")
+rauk.name = "Rauk der Alte"
+karteSpeichern(p, rauk)
+brettNachziehen(p, b, k)
+brettSpeichern(p, b)
+PRINT LEN(b.ruhend); " "; INSTR(READALL("a/beziehungen.md"), "[Rauk der Alte](karten/Rauk der Alte.md) – [Mira]") > 0
+PRINT sichtVon$(b.beziehungen[0], b.beziehungen[0].staende[0], wer("Mira")); " "; dieAndere(b.beziehungen[1], rauk).name; " "; LEN(beziehungenVon(b, rauk)); LEN(beziehungenVon(b, wer("Mira")))
+karteEntfernen(p, k, ARRAY_INDEXOF(k, rauk))
+brettNachziehen(p, b, k)
+PRINT LEN(b.beziehungen); " "; LEN(b.plaetze); " "; LEN(b.ruhend)
+brettSpeichern(p, b)
+PRINT MID$(READALL("a/beziehungen.md"), INSTR(READALL("a/beziehungen.md"), "## "))
+' zweimal gelesen und geschrieben bleibt es dasselbe
+b = brettLaden(p, k)
+PRINT brettSpeichern(p, b)
+karteAnlegen(p, k, "figur", "Rauk der Alte")
+b = brettLaden(p, k)
+PRINT LEN(b.beziehungen); " "; LEN(b.ruhend); " "; aufDemBrett(b, wer("Rauk der Alte")); aufDemBrett(b, wer("Mira"))
+--- datei rz.dh
+IMPORT "{sammlung}/_beziehungen.dh"
+--- erwartet
+0 TRUE
+kennt ihn Asche 21
+0 2 2
+## [Asche](karten/Asche.md) – [Rauk der Alte](karten/Rauk der Alte.md)
+Art: Familie
+
+## [Rauk der Alte](karten/Rauk der Alte.md) – [Mira](karten/Mira.md)
+Her: kennt ihn
+
+FALSE
+2 0 FALSETRUE
+
+=== wer sich trifft, und wer noch keine linie hat
+IMPORT "rz.dh"
+buchAnlegen("a")
+DIM texte AS ARRAY OF STRING = ["", "Rauk und Mira in der Hütte.", "Rauk, Mira, Asche.", "", "Mira sieht Asche.", "", "Rauk, Asche, Mira."]
+DIM i AS INTEGER
+FOR i = 0 TO LEN(p.liste) - 1
+    IF p.liste[i].art = "szene" THEN WRITEALL(p.ordner + "/" + p.liste[i].datei, texte[i])
+NEXT
+PRINT LEN(gemeinsameSzenen(p, 0, 1)); " "; ersterAuftritt(p, 0)
+uebersicht(p, k, NIL, "", JEDER_STAND, NIL)
+FOR i = 0 TO LEN(k) - 1
+    PRINT k[i].name; " "; ersterAuftritt(p, i); "; ";
+NEXT
+PRINT ""
+DIM e AS Eintrag
+FOR EACH e IN gemeinsameSzenen(p, 0, 2)
+    PRINT e.titel; "; ";
+NEXT
+PRINT ""
+DIM b AS Beziehungsbrett = NEW Beziehungsbrett()
+SUB winke(ab AS INTEGER, hoechstens AS INTEGER)
+    DIM w AS Wink
+    FOR EACH w IN ohneLinie(b, p, k, ab, hoechstens)
+        PRINT w.von.name; "-"; w.zu.name; " "; w.szenen; "; ";
+    NEXT
+    PRINT "."
+END SUB
+winke(1, 5)
+figurenLegen(b, k)
+karteLegen(b, wer("Hütte"), 0, 0)
+winke(1, 5)
+winke(3, 5)
+winke(1, 1)
+beziehungAnlegen(b, wer("Mira"), wer("Asche"))
+winke(1, 5)
+platzVon(b, wer("Asche")).weg = TRUE
+winke(1, 5)
+--- datei rz.dh
+IMPORT "{sammlung}/_beziehungen.dh"
+--- erwartet
+0 -1
+Asche 1; Mira 1; Rauk 1; Hütte 1; 
+Die Glut; Das Fest; 
+.
+Asche-Mira 3; Mira-Rauk 3; Asche-Rauk 2; .
+Asche-Mira 3; Mira-Rauk 3; .
+Asche-Mira 3; .
+Mira-Rauk 3; Asche-Rauk 2; .
+Mira-Rauk 3; .
+
+=== karten legen: die ersten im kreis, spaetere auf einen freien platz
+IMPORT "rz.dh"
+buchAnlegen("a")
+DIM b AS Beziehungsbrett = NEW Beziehungsbrett()
+PRINT brettKasten(b) = NIL; " "; figurenLegen(b, k); " "; figurenLegen(b, k)
+plaetzeZeigen(b)
+karteAnlegen(p, k, "figur", "Neu")
+figurenLegen(b, k)
+plaetzeZeigen(b)
+' ein Ort kommt nur auf Zuruf, nie auf eine andere Karte, immer auf das Raster
+DIM l AS Brettplatz = karteLegen(b, wer("Hütte"), b.plaetze[0].x + 85, b.plaetze[0].y + 31)
+PRINT l.x MOD 10; l.y MOD 10; " "; karteLegen(b, wer("Hütte"), 0, 0) = l
+DIM i, j, uebereinander AS INTEGER
+FOR i = 0 TO LEN(b.plaetze) - 1
+    FOR j = i + 1 TO LEN(b.plaetze) - 1
+        IF platzKasten(b.plaetze[i]).beruehrt(platzKasten(b.plaetze[j]), 19) THEN uebereinander = uebereinander + 1
+    NEXT
+NEXT
+PRINT "uebereinander "; uebereinander
+' weggenommen und wiedergeholt
+b.plaetze[0].weg = TRUE
+PRINT b.plaetze[0].karte.name; " "; aufDemBrett(b, b.plaetze[0].karte); " "; figurenLegen(b, k)
+karteLegen(b, b.plaetze[0].karte, 85, 31)
+PRINT b.plaetze[4].karte.name; " "; aufDemBrett(b, b.plaetze[4].karte); " "; LEN(b.plaetze)
+nachOben(b, b.plaetze[1])
+plaetzeZeigen(b)
+' viele: keine liegt auf einer anderen, und der Kreis bleibt frei
+k = []
+FOR i = 1 TO 14
+    ARRAY_PUSH(k, NEW Karte("figur", "F" + STR$(i)))
+NEXT
+b = NEW Beziehungsbrett()
+figurenLegen(b, k)
+uebereinander = 0
+FOR i = 0 TO 13
+    FOR j = i + 1 TO 13
+        IF platzKasten(b.plaetze[i]).beruehrt(platzKasten(b.plaetze[j]), 19) THEN uebereinander = uebereinander + 1
+    NEXT
+NEXT
+PRINT "bei 14: "; uebereinander
+--- datei rz.dh
+IMPORT "{sammlung}/_beziehungen.dh"
+--- erwartet
+TRUE TRUE FALSE
+Asche 220,0; Mira 410,220; Rauk 30,230; 
+Asche 220,0; Mira 410,220; Rauk 30,230; Neu 630,0; 
+00 TRUE
+uebereinander 0
+Asche FALSE FALSE
+Asche TRUE 5
+Mira 410,220; Neu 630,0; Hütte 300,90; Asche 0,0; Rauk 30,230; 
+bei 14: 0
+
+=== linien von rand zu rand, das schild weicht aus, der ausschnitt
+IMPORT "rz.dh"
+DIM a AS Brettplatz = NEW Brettplatz(NEW Karte("figur", "a"), 0, 0)
+DIM c AS Brettplatz = NEW Brettplatz(NEW Karte("figur", "c"), 400, 0)
+SUB linie(x AS Brettplatz, y AS Brettplatz)
+    DIM l AS ARRAY OF FLOAT = linieZwischen(x, y)
+    DIM f AS FLOAT
+    FOR EACH f IN l
+        PRINT ROUND(f); " ";
+    NEXT
+    PRINT "("; LEN(l); ")"
+END SUB
+linie(a, c)
+linie(c, a)
+linie(a, NEW Brettplatz(a.karte, 0, 200))
+linie(a, NEW Brettplatz(a.karte, 400, 400))
+linie(a, NEW Brettplatz(a.karte, 100, 20))
+linie(a, a)
+DIM l AS ARRAY OF FLOAT = linieZwischen(a, c)
+PRINT ROUND(abstandZurLinie(l, 285, 41)); " "; ROUND(abstandZurLinie(l, 160, 31)); " "; ROUND(abstandZurLinie(l, 0, 31)); " "; ROUND(abstandZurLinie([5.0, 5, 5, 5], 8, 9))
+DIM belegt AS ARRAY OF Kasten
+kastenZeigen(schildKasten(l, 40, 20, belegt))
+ARRAY_PUSH(belegt, schildKasten(l, 40, 20, belegt))
+kastenZeigen(schildKasten(l, 40, 20, belegt))
+' die Linie ist zu kurz: daneben, so nah es geht
+kastenZeigen(schildKasten(l, 400, 20, [NEW Kasten(0, 0, 170, 62), NEW Kasten(400, 0, 170, 62)]))
+kastenZeigen(schildKasten([85.0, 62, 85, 100], 20, 60, [NEW Kasten(0, 0, 170, 62), NEW Kasten(0, 100, 170, 62)]))
+' nirgends Platz: dann doch die Mitte
+kastenZeigen(schildKasten(l, 40, 20, [NEW Kasten(-1000, -1000, 5000, 5000)]))
+PRINT belegt[0].trifft(285, 31); belegt[0].trifft(285, 52); belegt[0].beruehrt(NEW Kasten(310, 21, 5, 5), 4); belegt[0].beruehrt(NEW Kasten(310, 21, 5, 5), 6)
+DIM s AS Ausschnitt = NEW Ausschnitt()
+s.zoomen(2, 100, 50)
+PRINT s.mass; " "; s.brettX(100); " "; s.brettY(50); " "; s.brettX(0); " "; s.brettY(0)
+s.zoomen(99, 100, 50)
+PRINT s.mass; " "; s.brettX(100)
+s.zoomen(0, 100, 50)
+PRINT s.mass; " "; ROUND(s.brettX(100))
+' klein passt in voller Groesse, gross wird verkleinert, beides in der Mitte
+s.einpassen(NEW Kasten(100, 100, 200, 100), 800, 600, 40)
+PRINT s.mass; " "; s.brettX(400); " "; s.brettY(300)
+s.einpassen(NEW Kasten(0, 0, 1440, 100), 800, 600, 40)
+PRINT s.mass; " "; s.brettX(40); " "; s.brettX(760)
+s.einpassen(NIL, 800, 600, 40)
+PRINT s.mass
+s.einpassen(NEW Kasten(100, 100, 200, 100), 800, 600, 40)
+s.inSicht(NEW Kasten(100, 100, 200, 100), 450, 600, 40)
+PRINT s.brettX(410); " "; s.brettY(300)
+s.inSicht(NEW Kasten(-100, 900, 50, 50), 450, 600, 40)
+PRINT s.brettX(40); " "; s.brettY(560)
+PRINT raster(14); " "; raster(15); " "; raster(-14); " "; raster(-16)
+--- datei rz.dh
+IMPORT "{sammlung}/_beziehungen.dh"
+--- erwartet
+170 31 400 31 (4)
+400 31 170 31 (4)
+85 62 85 200 (4)
+116 62 454 400 (4)
+(0)
+(0)
+10 10 170 5
+265 21 40 20
+212 21 40 20
+85 -29 400 20
+-25 51 20 60
+265 21 40 20
+TRUEFALSEFALSETRUE
+2.0 100.0 50.0 50.0 25.0
+2.5 100.0
+0.25 100
+1.0 200.0 150.0
+0.5 0.0 1440.0
+0.5
+300.0 150.0
+-100.0 950.0
+10 20 -10 -20

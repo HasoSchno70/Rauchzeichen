@@ -1,0 +1,535 @@
+' Rauchzeichen -- Beziehungen zwischen den Karten, und wo sie auf dem Brett liegen
+'
+' Alles in einer Datei neben projekt.rauch, beziehungen.md:
+'
+'   # Beziehungen
+'
+'   - [Rauk](karten/Rauk.md) 120 80
+'   - [Asche](karten/Asche.md) weg
+'
+'   ## [Rauk](karten/Rauk.md) – [Mira](karten/Mira.md)
+'   Art: Freundschaft
+'   Hin: vertraut ihr blind
+'   Her: traut ihm nicht
+'   Ab: Heimkehr
+'   Art: Feindschaft
+'
+' Jede Richtung hat ihren eigenen Text: "Hin" ist, was der erste ueber den
+' zweiten denkt, "Her" das Umgekehrte. Mit "Ab:" beginnt ein neuer Stand, der
+' von diesem Kapitel an gilt; ohne gilt er von Anfang an.
+'
+' Im Speicher haengt alles an der Karte und am Kapitel selbst, nicht an ihren
+' Namen. Wessen Karte fehlt, der ruht: er bleibt in der Datei stehen und ist
+' wieder da, wenn es die Karte wieder gibt.
+'
+' Ohne Oberflaeche; braucht projekt, karten und recherche (karteMitDatei).
+
+DIM BEZIEHUNGS_ARTEN AS ARRAY OF STRING = ["Familie", "Liebe", "Freundschaft", "Feindschaft", "Geheimnis"]
+
+' Wie es von einem Kapitel an steht
+CLASS Bezstand
+    DIM ab AS Eintrag               ' das Kapitel, NIL = von Anfang an
+    DIM abFehlt AS STRING           ' oder wie es hiess, wenn es das nicht mehr gibt
+    DIM art AS STRING               ' eine aus BEZIEHUNGS_ARTEN, eine eigene oder ""
+    DIM hin AS STRING
+    DIM her AS STRING
+END CLASS
+
+CLASS Beziehung
+    DIM von AS Karte
+    DIM zu AS Karte
+    DIM staende AS ARRAY OF Bezstand    ' nie leer, nach Kapiteln
+    SUB Init(a AS Karte, b AS Karte)
+        von = a
+        zu = b
+    END SUB
+END CLASS
+
+' Wo eine Karte liegt: ihre linke obere Ecke
+CLASS Brettplatz
+    DIM karte AS Karte
+    DIM x AS INTEGER
+    DIM y AS INTEGER
+    DIM weg AS BOOLEAN              ' mit Absicht nicht auf dem Brett
+    SUB Init(k AS Karte, links AS INTEGER, oben AS INTEGER)
+        karte = k
+        x = links
+        y = oben
+    END SUB
+END CLASS
+
+CLASS Beziehungsbrett
+    DIM plaetze AS ARRAY OF Brettplatz  ' der letzte liegt obenauf
+    DIM beziehungen AS ARRAY OF Beziehung
+    DIM ruhend AS ARRAY OF STRING       ' Zeilen der Datei, deren Karte fehlt
+    DIM geschrieben AS STRING           ' so steht es auf der Platte
+END CLASS
+
+' --- Kapitel ----------------------------------------------------------------------
+
+FUNCTION kapitelAlle(p AS Projekt) AS ARRAY OF Eintrag
+    DIM aus AS ARRAY OF Eintrag
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        IF e.art = "kapitel" THEN ARRAY_PUSH(aus, e)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Das wievielte Kapitel ist es, oder in welchem steht die Szene? Ab 1; 0 = vor
+' dem ersten, -1 = der Eintrag ist nicht im Buch
+FUNCTION kapitelNummer(p AS Projekt, wen AS Eintrag) AS INTEGER
+    DIM n AS INTEGER = 0
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        IF e.art = "kapitel" THEN n = n + 1
+        IF e = wen THEN RETURN n
+    NEXT
+    RETURN -1
+END FUNCTION
+
+' Zwei Kapitel koennen gleich heissen: das zweite ist dann "Heimkehr #2"
+FUNCTION kapitelKennung$(p AS Projekt, kapitel AS Eintrag) AS STRING
+    DIM n AS INTEGER = 0
+    DIM e AS Eintrag
+    FOR EACH e IN kapitelAlle(p)
+        IF e.titel = kapitel.titel THEN n = n + 1
+        IF e = kapitel THEN EXIT FOR
+    NEXT
+    RETURN kapitel.titel + IIF(n > 1, " #" + STR$(n), "")
+END FUNCTION
+
+FUNCTION kapitelAusKennung(p AS Projekt, kennung AS STRING) AS Eintrag
+    DIM e AS Eintrag
+    FOR EACH e IN kapitelAlle(p)
+        IF kapitelKennung$(p, e) = kennung THEN RETURN e
+    NEXT
+    RETURN NIL
+END FUNCTION
+
+' --- Was gilt wann --------------------------------------------------------------------
+
+' Ab dem wievielten Kapitel ein Stand gilt; -1 = sein Kapitel fehlt
+FUNCTION standAb(p AS Projekt, s AS Bezstand) AS INTEGER
+    IF s.abFehlt <> "" THEN RETURN -1
+    IF s.ab = NIL THEN RETURN 0
+    RETURN kapitelNummer(p, s.ab)
+END FUNCTION
+
+' Der Stand im Kapitel `nr`; NIL = da gibt es die Beziehung noch nicht
+FUNCTION standIm(p AS Projekt, b AS Beziehung, nr AS INTEGER) AS Bezstand
+    DIM aus AS Bezstand = NIL
+    DIM beste AS INTEGER = -1
+    DIM s AS Bezstand
+    FOR EACH s IN b.staende
+        DIM n AS INTEGER = standAb(p, s)
+        IF n >= 0 AND n <= nr AND n >= beste THEN
+            aus = s
+            beste = n
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Nach Kapiteln; was sein Kapitel verloren hat, steht hinten
+SUB staendeOrdnen(p AS Projekt, b AS Beziehung)
+    DIM neu AS ARRAY OF Bezstand
+    DIM lagen AS ARRAY OF INTEGER
+    DIM s AS Bezstand
+    FOR EACH s IN b.staende
+        DIM n AS INTEGER = standAb(p, s)
+        IF n < 0 THEN n = LEN(p.liste) + 1
+        DIM i AS INTEGER = LEN(neu)
+        WHILE i > 0
+            IF lagen[i - 1] <= n THEN EXIT WHILE
+            i = i - 1
+        WEND
+        ARRAY_INSERT(neu, i, s)
+        ARRAY_INSERT(lagen, i, n)
+    NEXT
+    b.staende = neu
+END SUB
+
+' Ein neuer Stand ab diesem Kapitel. Er faengt an wie der vorige: was sich nicht
+' aendert, soll niemand noch einmal schreiben muessen.
+' Gibt es dort schon einen, ist es der.
+FUNCTION standDazu(p AS Projekt, b AS Beziehung, kapitel AS Eintrag) AS Bezstand
+    DIM s AS Bezstand
+    FOR EACH s IN b.staende
+        IF s.ab = kapitel AND s.abFehlt = "" THEN RETURN s
+    NEXT
+    DIM vorher AS Bezstand = standIm(p, b, IIF(kapitel = NIL, 0, kapitelNummer(p, kapitel)))
+    s = NEW Bezstand()
+    s.ab = kapitel
+    IF vorher <> NIL THEN
+        s.art = vorher.art
+        s.hin = vorher.hin
+        s.her = vorher.her
+    END IF
+    ARRAY_PUSH(b.staende, s)
+    staendeOrdnen(p, b)
+    RETURN s
+END FUNCTION
+
+' Wo eine Aenderung am ehesten gemeint ist: im Kapitel `nr`, sonst im naechsten
+' ohne Stand; NIL = es hat schon jedes einen
+FUNCTION kapitelFuerAenderung(p AS Projekt, b AS Beziehung, nr AS INTEGER) AS Eintrag
+    DIM kapitel AS ARRAY OF Eintrag = kapitelAlle(p)
+    DIM frei AS Eintrag = NIL
+    DIM i AS INTEGER
+    FOR i = LEN(kapitel) - 1 TO 0 STEP -1
+        DIM belegt AS BOOLEAN = FALSE
+        DIM s AS Bezstand
+        FOR EACH s IN b.staende
+            IF s.ab = kapitel[i] THEN belegt = TRUE
+        NEXT
+        ' von hinten: es bleibt das erste ab `nr`, oder das letzte davor
+        IF NOT belegt AND (i + 1 >= nr OR frei = NIL) THEN frei = kapitel[i]
+    NEXT
+    RETURN frei
+END FUNCTION
+
+' "von Anfang an" / "ab 3 · Heimkehr"
+FUNCTION bezstandName$(p AS Projekt, s AS Bezstand) AS STRING
+    IF s.abFehlt <> "" THEN RETURN "ab „" + s.abFehlt + "“ – das Kapitel fehlt"
+    IF s.ab = NIL THEN RETURN "von Anfang an"
+    RETURN "ab " + STR$(kapitelNummer(p, s.ab)) + " · " + s.ab.titel
+END FUNCTION
+
+' --- Suchen und Aendern --------------------------------------------------------------------
+
+FUNCTION platzVon(b AS Beziehungsbrett, k AS Karte) AS Brettplatz
+    DIM l AS Brettplatz
+    FOR EACH l IN b.plaetze
+        IF l.karte = k THEN RETURN l
+    NEXT
+    RETURN NIL
+END FUNCTION
+
+FUNCTION aufDemBrett(b AS Beziehungsbrett, k AS Karte) AS BOOLEAN
+    DIM l AS Brettplatz = platzVon(b, k)
+    IF l = NIL THEN RETURN FALSE
+    RETURN NOT l.weg
+END FUNCTION
+
+FUNCTION beziehungZwischen(b AS Beziehungsbrett, x AS Karte, y AS Karte) AS Beziehung
+    DIM z AS Beziehung
+    FOR EACH z IN b.beziehungen
+        IF (z.von = x AND z.zu = y) OR (z.von = y AND z.zu = x) THEN RETURN z
+    NEXT
+    RETURN NIL
+END FUNCTION
+
+' Zwischen zweien gibt es nur eine; eine zweite ist dieselbe
+FUNCTION beziehungAnlegen(b AS Beziehungsbrett, von AS Karte, zu AS Karte) AS Beziehung
+    DIM z AS Beziehung = beziehungZwischen(b, von, zu)
+    IF z <> NIL THEN RETURN z
+    z = NEW Beziehung(von, zu)
+    ARRAY_PUSH(z.staende, NEW Bezstand())
+    ARRAY_PUSH(b.beziehungen, z)
+    RETURN z
+END FUNCTION
+
+SUB beziehungEntfernen(b AS Beziehungsbrett, z AS Beziehung)
+    DIM i AS INTEGER
+    FOR i = LEN(b.beziehungen) - 1 TO 0 STEP -1
+        IF b.beziehungen[i] = z THEN ARRAY_REMOVE_AT(b.beziehungen, i)
+    NEXT
+END SUB
+
+' Steht in ihr etwas, das verloren ginge?
+FUNCTION beziehungLeer(z AS Beziehung) AS BOOLEAN
+    DIM s AS Bezstand
+    FOR EACH s IN z.staende
+        IF s.art <> "" OR s.hin <> "" OR s.her <> "" THEN RETURN FALSE
+    NEXT
+    RETURN TRUE
+END FUNCTION
+
+FUNCTION beziehungenVon(b AS Beziehungsbrett, k AS Karte) AS ARRAY OF Beziehung
+    DIM aus AS ARRAY OF Beziehung
+    DIM z AS Beziehung
+    FOR EACH z IN b.beziehungen
+        IF z.von = k OR z.zu = k THEN ARRAY_PUSH(aus, z)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION dieAndere(z AS Beziehung, k AS Karte) AS Karte
+    RETURN IIF(z.von = k, z.zu, z.von)
+END FUNCTION
+
+' Was k ueber den anderen denkt
+FUNCTION sichtVon$(z AS Beziehung, s AS Bezstand, k AS Karte) AS STRING
+    RETURN IIF(z.von = k, s.hin, s.her)
+END FUNCTION
+
+' Die eigenen Arten, die schon vorkommen, nach dem Alphabet
+FUNCTION eigeneArten(b AS Beziehungsbrett) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM z AS Beziehung
+    DIM s AS Bezstand
+    FOR EACH z IN b.beziehungen
+        FOR EACH s IN z.staende
+            IF s.art <> "" AND ARRAY_INDEXOF(BEZIEHUNGS_ARTEN, s.art) < 0 AND ARRAY_INDEXOF(aus, s.art) < 0 THEN ARRAY_PUSH(aus, s.art)
+        NEXT
+    NEXT
+    SORT(aus)
+    RETURN aus
+END FUNCTION
+
+' "familie" -> "Familie"; eine eigene bleibt, wie sie ist
+FUNCTION artSauber$(t AS STRING) AS STRING
+    DIM s AS STRING = titelSauber$(t, "")
+    DIM a AS STRING
+    FOR EACH a IN BEZIEHUNGS_ARTEN
+        IF LOWER$(a) = LOWER$(s) THEN RETURN a
+    NEXT
+    RETURN s
+END FUNCTION
+
+' Die Farbe einer Art (ansicht/farben.dh)
+FUNCTION artFarbe$(art AS STRING) AS STRING
+    IF art = "" THEN RETURN "r_ohne"
+    IF ARRAY_INDEXOF(BEZIEHUNGS_ARTEN, art) < 0 THEN RETURN "r_eigen"
+    RETURN "r_" + LOWER$(art)
+END FUNCTION
+
+' --- Wer sich trifft ---------------------------------------------------------------------
+
+' Die Szenen, in denen beide vorkommen. Gezaehlt ist es schon: e.genannt
+' traegt uebersicht() ein (kern/uebersicht.dh), je Karte in `karten`.
+FUNCTION gemeinsameSzenen(p AS Projekt, x AS INTEGER, y AS INTEGER) AS ARRAY OF Eintrag
+    DIM aus AS ARRAY OF Eintrag
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        IF e.art = "szene" AND LEN(e.genannt) > MAX(x, y) THEN
+            IF e.genannt[x] > 0 AND e.genannt[y] > 0 THEN ARRAY_PUSH(aus, e)
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' In welchem Kapitel die Karte zum ersten Mal vorkommt; -1 = in keiner Szene
+FUNCTION ersterAuftritt(p AS Projekt, k AS INTEGER) AS INTEGER
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        IF e.art = "szene" AND LEN(e.genannt) > k THEN
+            IF e.genannt[k] > 0 THEN RETURN kapitelNummer(p, e)
+        END IF
+    NEXT
+    RETURN -1
+END FUNCTION
+
+CLASS Wink
+    DIM von AS Karte
+    DIM zu AS Karte
+    DIM szenen AS INTEGER
+    SUB Init(a AS Karte, b AS Karte, n AS INTEGER)
+        von = a
+        zu = b
+        szenen = n
+    END SUB
+END CLASS
+
+' Figuren auf dem Brett, die sich oft begegnen und noch keine Linie haben --
+' die haeufigsten zuerst, hoechstens `hoechstens`
+FUNCTION ohneLinie(b AS Beziehungsbrett, p AS Projekt, karten AS ARRAY OF Karte, abSzenen AS INTEGER, hoechstens AS INTEGER) AS ARRAY OF Wink
+    DIM aus AS ARRAY OF Wink
+    DIM i AS INTEGER
+    DIM j AS INTEGER
+    FOR i = 0 TO LEN(karten) - 1
+        IF karten[i].art = "figur" AND aufDemBrett(b, karten[i]) THEN
+            FOR j = i + 1 TO LEN(karten) - 1
+                IF karten[j].art = "figur" AND aufDemBrett(b, karten[j]) THEN
+                    DIM n AS INTEGER = LEN(gemeinsameSzenen(p, i, j))
+                    IF n >= abSzenen AND beziehungZwischen(b, karten[i], karten[j]) = NIL THEN
+                        DIM s AS INTEGER = LEN(aus)
+                        WHILE s > 0
+                            IF aus[s - 1].szenen >= n THEN EXIT WHILE
+                            s = s - 1
+                        WEND
+                        ARRAY_INSERT(aus, s, NEW Wink(karten[i], karten[j], n))
+                    END IF
+                END IF
+            NEXT
+        END IF
+    NEXT
+    WHILE LEN(aus) > hoechstens
+        ARRAY_REMOVE_AT(aus, LEN(aus) - 1)
+    WEND
+    RETURN aus
+END FUNCTION
+
+' --- Lesen und Schreiben ----------------------------------------------------------------------
+
+FUNCTION kartenVerweis$(k AS Karte) AS STRING
+    RETURN "[" + k.name + "](" + k.datei + ")"
+END FUNCTION
+
+FUNCTION beziehungText$(p AS Projekt, z AS Beziehung) AS STRING
+    DIM aus AS STRING = "## " + kartenVerweis$(z.von) + " – " + kartenVerweis$(z.zu) + LF
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(z.staende) - 1
+        DIM s AS Bezstand = z.staende[i]
+        IF s.abFehlt <> "" THEN
+            aus = aus + "Ab: " + s.abFehlt + LF
+        ELSEIF s.ab <> NIL THEN
+            aus = aus + "Ab: " + kapitelKennung$(p, s.ab) + LF
+        END IF
+        IF s.art <> "" THEN aus = aus + "Art: " + s.art + LF
+        aus = aus + mitVorsatz$(s.hin, "Hin: ") + mitVorsatz$(s.her, "Her: ")
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION brettText$(p AS Projekt, b AS Beziehungsbrett) AS STRING
+    DIM aus AS STRING = "# Beziehungen" + LF + LF
+    DIM l AS Brettplatz
+    FOR EACH l IN b.plaetze
+        aus = aus + "- " + kartenVerweis$(l.karte) + " " + IIF(l.weg, "weg", STR$(l.x) + " " + STR$(l.y)) + LF
+    NEXT
+    DIM z AS Beziehung
+    FOR EACH z IN b.beziehungen
+        aus = aus + LF + beziehungText$(p, z)
+    NEXT
+    DIM t AS STRING
+    FOR EACH t IN b.ruhend
+        aus = aus + LF + t
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Die Dateien in den Verweisen einer Zeile: "[Rauk](karten/Rauk.md) – ..."
+FUNCTION verweiseIn(z AS STRING) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM ab AS INTEGER = 0
+    WHILE TRUE
+        DIM a, l AS INTEGER
+        (a, l) = REGEX_FIND_POS(z, "\]\(" + KARTEN_ORDNER + "/.*?\.md\)", ab)
+        IF a < 0 THEN RETURN aus
+        ARRAY_PUSH(aus, MID$(z, a + 2, l - 3))
+        ab = a + l
+    WEND
+    RETURN aus
+END FUNCTION
+
+FUNCTION brettAusText(p AS Projekt, karten AS ARRAY OF Karte, text AS STRING) AS Beziehungsbrett
+    DIM b AS Beziehungsbrett = NEW Beziehungsbrett()
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(REPLACE$(text, CR + LF, LF), LF)
+    DIM jetzt AS Beziehung = NIL
+    DIM s AS Bezstand = NIL
+    DIM ruht AS BOOLEAN = FALSE         ' wir sind in einem Abschnitt, dessen Karte fehlt
+    DIM roh AS STRING
+    FOR EACH roh IN zeilen
+        DIM z AS STRING = TRIM$(roh)
+        DIM wer AS ARRAY OF STRING
+        IF LEFT$(z, 3) = "## " THEN
+            jetzt = NIL
+            s = NIL
+            ruht = FALSE
+            wer = verweiseIn(z)
+            IF LEN(wer) = 2 THEN
+                DIM i AS INTEGER = karteMitDatei(karten, wer[0])
+                DIM j AS INTEGER = karteMitDatei(karten, wer[1])
+                IF i < 0 OR j < 0 THEN
+                    ruht = TRUE
+                    ARRAY_PUSH(b.ruhend, z + LF)
+                ELSEIF i <> j THEN
+                    IF beziehungZwischen(b, karten[i], karten[j]) = NIL THEN
+                        jetzt = NEW Beziehung(karten[i], karten[j])
+                        ARRAY_PUSH(b.beziehungen, jetzt)
+                    END IF
+                END IF
+            END IF
+        ELSEIF ruht THEN
+            IF z <> "" THEN b.ruhend[LEN(b.ruhend) - 1] = b.ruhend[LEN(b.ruhend) - 1] + z + LF
+        ELSEIF LEFT$(z, 3) = "- [" THEN
+            wer = verweiseIn(z)
+            IF LEN(wer) = 1 THEN
+                DIM k AS INTEGER = karteMitDatei(karten, wer[0])
+                DIM lage AS ARRAY OF STRING = SPLIT$(TRIM$(MID$(z, INSTRREV(z, ")") + 1)), " ")
+                IF k < 0 THEN
+                    ' eine verlorene Lage ist zu verschmerzen
+                ELSEIF platzVon(b, karten[k]) = NIL THEN
+                    DIM l AS Brettplatz = NEW Brettplatz(karten[k], 0, 0)
+                    l.weg = lage[0] = "weg"
+                    IF LEN(lage) = 2 THEN
+                        l.x = INT(VAL(lage[0]))
+                        l.y = INT(VAL(lage[1]))
+                    END IF
+                    ARRAY_PUSH(b.plaetze, l)
+                END IF
+            END IF
+        ELSEIF jetzt <> NIL AND REGEX_TEST(z, "^(Ab|Art|Hin|Her):") THEN
+            DIM was AS STRING = LEFT$(z, INSTR(z, ":"))
+            DIM wert AS STRING = TRIM$(MID$(z, LEN(was) + 1))
+            IF was = "Ab" OR s = NIL THEN
+                s = NEW Bezstand()
+                ARRAY_PUSH(jetzt.staende, s)
+            END IF
+            SELECT CASE was
+                CASE "Ab"
+                    s.ab = kapitelAusKennung(p, wert)
+                    IF s.ab = NIL THEN s.abFehlt = wert
+                CASE "Art"
+                    s.art = artSauber$(wert)
+                CASE "Hin"
+                    s.hin = s.hin + IIF(s.hin = "", "", LF) + wert
+                CASE "Her"
+                    s.her = s.her + IIF(s.her = "", "", LF) + wert
+            END SELECT
+        END IF
+    NEXT
+    FOR EACH jetzt IN b.beziehungen
+        IF LEN(jetzt.staende) = 0 THEN ARRAY_PUSH(jetzt.staende, NEW Bezstand())
+        staendeOrdnen(p, jetzt)
+    NEXT
+    RETURN b
+END FUNCTION
+
+FUNCTION brettLaden(p AS Projekt, karten AS ARRAY OF Karte) AS Beziehungsbrett
+    DIM datei AS STRING = p.ordner + "/" + BEZIEHUNGS_DATEI
+    IF NOT FILE_EXISTS(datei) THEN RETURN NEW Beziehungsbrett()
+    DIM text AS STRING = REPLACE$(READALL(datei), CR + LF, LF)
+    DIM b AS Beziehungsbrett = brettAusText(p, karten, text)
+    b.geschrieben = text
+    RETURN b
+END FUNCTION
+
+' Schreibt, wenn sich etwas geaendert hat; TRUE = es wurde geschrieben
+FUNCTION brettSpeichern(p AS Projekt, b AS Beziehungsbrett) AS BOOLEAN
+    DIM t AS STRING = brettText$(p, b)
+    IF t = b.geschrieben THEN RETURN FALSE
+    ' wer es nie angefasst hat, bekommt auch keine Datei
+    IF b.geschrieben = "" AND LEN(b.plaetze) = 0 AND LEN(b.beziehungen) = 0 THEN RETURN FALSE
+    sicherSchreiben(p.ordner + "/" + BEZIEHUNGS_DATEI, t)
+    b.geschrieben = t
+    RETURN TRUE
+END FUNCTION
+
+' Nach jeder Aenderung an den Karten oder der Gliederung: was seine Karte
+' verloren hat, ruht; wessen Kapitel weg ist, merkt sich, wie es hiess
+SUB brettNachziehen(p AS Projekt, b AS Beziehungsbrett, karten AS ARRAY OF Karte)
+    DIM i AS INTEGER
+    FOR i = LEN(b.plaetze) - 1 TO 0 STEP -1
+        IF karteMitDatei(karten, b.plaetze[i].karte.datei) < 0 THEN ARRAY_REMOVE_AT(b.plaetze, i)
+    NEXT
+    FOR i = LEN(b.beziehungen) - 1 TO 0 STEP -1
+        DIM z AS Beziehung = b.beziehungen[i]
+        DIM s AS Bezstand
+        FOR EACH s IN z.staende
+            IF s.ab <> NIL THEN
+                IF kapitelNummer(p, s.ab) < 0 THEN
+                    s.abFehlt = s.ab.titel
+                    s.ab = NIL
+                END IF
+            END IF
+        NEXT
+        staendeOrdnen(p, z)
+        IF karteMitDatei(karten, z.von.datei) < 0 OR karteMitDatei(karten, z.zu.datei) < 0 THEN
+            ARRAY_PUSH(b.ruhend, beziehungText$(p, z))
+            ARRAY_REMOVE_AT(b.beziehungen, i)
+        END IF
+    NEXT
+END SUB

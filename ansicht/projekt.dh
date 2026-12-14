@@ -29,6 +29,7 @@ FUNCTION projektSichern() AS BOOLEAN
         projektSpeichern(buch)
         gliederungPlatte = projektText$(buch)
         rechercheMitziehen()             ' eine Szene kann anders heissen oder weg sein
+        brettMitziehen()                 ' ein Kapitel auch
         RETURN TRUE
     CATCH e
         GTK_MESSAGE$(fenster, "Die Gliederung ließ sich nicht speichern:" + CHR$(10) + e, "error")
@@ -207,6 +208,8 @@ SUB projektUebernehmen(p AS Projekt, szene AS INTEGER)
     nbVergessen()
     druckZu()
     zielleisteSetzen(FALSE)
+    IF brettAn() THEN uebersichtSetzen(FALSE)
+    brettSichern()
     karteZu()                            ' die Karte eines vorigen Projekts
     rechercheSchliessen()
     infoSichern()
@@ -222,6 +225,7 @@ SUB projektUebernehmen(p AS Projekt, szene AS INTEGER)
     projektOffen = TRUE
     kartenFuerProjekt()
     rechercheFuerProjekt()
+    brettFuerProjekt()
     einstSetzen("datei.zuletzt", projektDatei$(p))
     ansichtAnwenden()
     szeneZeigen(p.liste[szene])

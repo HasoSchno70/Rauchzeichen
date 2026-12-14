@@ -150,6 +150,7 @@ SUB karteSichern()
         RETURN
     END TRY
     rechercheMitziehen()                 ' was an ihr haengt, kennt ihre Datei
+    brettMitziehen()
     melden("Karte gesichert: " + name)
     IF andersGenannt THEN
         ARRAY_REMOVE_AT(karten, stelleDerKarte(karteOffen))
@@ -171,6 +172,7 @@ SUB karteVorkommenZeigen()
     karteWoStand = woStand$()
     DIM v AS STRING = vorkommen$(buch, karteOffen, offenEintrag, offenText$())
     GTK_SET_TEXT(karteWo, IIF(v = "", "Noch in keiner Szene genannt.", "Kommt vor in: " + v))
+    karteBeziehungenZeigen()
 END SUB
 
 SUB karteZeigen(k AS Karte)
@@ -192,6 +194,12 @@ SUB karteZeigen(k AS Karte)
     karteVorkommenZeigen()
     kartenWahlZeigen()
     kartenAnsicht()
+    ' auf dem Brett ist dieselbe gewaehlt
+    IF brettAn() THEN
+        brWahl = NIL
+        brWahlKarte = IIF(aufDemBrett(brett, k), k, NIL)
+        brettNeu()
+    END IF
 END SUB
 
 SUB karteZu()
@@ -258,6 +266,7 @@ SUB karteWegwerfen()
     END TRY
     karteOffen = NIL
     rechercheMitziehen()
+    brettMitziehen()
     kartenMarkieren()
     kartenListeBauen()
     kartenAnsicht()

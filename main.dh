@@ -26,6 +26,7 @@
 '   dhrt run main.dh -- --probe-ausgabe   dasselbe fuer das Ausgeben als Buch
 '   dhrt run main.dh -- --probe-expose    dasselbe fuer das Expose
 '   dhrt run main.dh -- --probe-farben    dasselbe fuer Schrift und Farbe
+'   dhrt run main.dh -- --probe-brett     dasselbe fuer das Beziehungsbrett
 '   dhrt run main.dh -- --probe-titelei   dasselbe fuer Widmung und Impressum
 '   dhrt run main.dh -- --probe-drucken   dasselbe fuer Vorlagen und Drucken (druckt nur in Dateien)
 '   dhrt run main.dh -- --probe-word   dasselbe fuer Word-Dateien
@@ -101,6 +102,8 @@ IMPORT "kern/projektsuche.dh"
 IMPORT "kern/karten.dh"
 IMPORT "kern/recherche.dh"
 IMPORT "kern/uebersicht.dh"
+IMPORT "kern/beziehungen.dh"
+IMPORT "kern/brettlage.dh"
 IMPORT "kern/pinnwand.dh"
 IMPORT "kern/zeitangabe.dh"
 IMPORT "kern/zeitstrahl.dh"
@@ -167,6 +170,7 @@ DIM probeAusgabe AS BOOLEAN = FALSE
 DIM probeTitelei AS BOOLEAN = FALSE
 DIM probeExpose AS BOOLEAN = FALSE
 DIM probeFarben AS BOOLEAN = FALSE
+DIM probeBrett AS BOOLEAN = FALSE
 DIM probeDruck AS BOOLEAN = FALSE
 DIM probeWord AS BOOLEAN = FALSE
 DIM probeBilder AS BOOLEAN = FALSE
@@ -223,6 +227,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-farben" THEN
         probe = TRUE
         probeFarben = TRUE
+    ELSEIF ARG$(ai) = "--probe-brett" THEN
+        probe = TRUE
+        probeBrett = TRUE
     ELSEIF ARG$(ai) = "--probe-statistik" THEN
         probe = TRUE
         probeStatistik = TRUE
@@ -318,7 +325,7 @@ DIM blattBilderAn AS BOOLEAN = einstJa("ansicht.bilder", TRUE)  ' Bilder im Text
 DIM blattBildFehl AS MAP OF BOOLEAN ' was sich nicht lesen liess, damit es nicht jedes Mal neu versucht wird
 DIM autoSichern AS BOOLEAN = einstJa("datei.automatisch", TRUE)
 DIM rechts AS STRING = einstText$("ansicht.rechts", "szene")   ' was rechts steht: "", "karten", "szene", "fassungen", "recherche", "korrektur", "stil", "synonyme", "sicherungen", "ausgabe", "drucken", "statistik", "notizen" oder "suche"
-IF ARRAY_INDEXOF(["ausgabe", "suche", "korrektur", "sicherungen", "drucken"], rechts) >= 0 THEN rechts = ""     ' das geht erst auf Zuruf auf
+IF ARRAY_INDEXOF(["ausgabe", "suche", "korrektur", "sicherungen", "drucken", "beziehung"], rechts) >= 0 THEN rechts = ""     ' das geht erst auf Zuruf auf
 DIM fokus AS BOOLEAN = FALSE
 DIM suchOffen AS BOOLEAN = FALSE
 
@@ -500,7 +507,7 @@ DIM hinten AS BOOLEAN = probe OR ENV_GET$("RAUCHZEICHEN_HINTEN", "") <> ""
 
 ' --- Zustand der Uebersicht (ansicht/uebersicht.dh) ---------------------------
 DIM ueberAn AS BOOLEAN = FALSE
-DIM ueberAls AS STRING = "tabelle" ' oder "pinn", "strang", "fassung": was dann dasteht
+DIM ueberAls AS STRING = "tabelle" ' oder "pinn", "strang", "fassung", "brett": was dann dasteht
 DIM ueberZeilen AS ARRAY OF Tabellenzeile
 DIM ueberFelder AS ARRAY OF GTKWIDGET   ' ihre Zellen, Zeile fuer Zeile
 DIM ueberArten AS STRING = ""       ' ihre Arten, wie sie gebaut sind: "tkss"
@@ -530,6 +537,41 @@ DIM strangKennung AS STRING = ""            ' wie Koepfe und Reihen gebaut sind
 DIM strangBreite AS INTEGER = 0
 DIM infoStrangKnoepfe AS ARRAY OF GTKWIDGET ' die Straenge im Feld der Szene
 DIM infoStrangNamen AS STRING = "-"
+
+' --- und dem Beziehungsbrett (ansicht/brett.dh, ansicht/beziehung.dh) ----------------
+DIM brett AS Beziehungsbrett = NEW Beziehungsbrett()
+DIM brGeaendert AS BOOLEAN = FALSE          ' noch nicht auf der Platte
+DIM brZeit AS INTEGER = 0
+DIM brSicht AS Ausschnitt = NEW Ausschnitt()
+DIM brAlles AS BOOLEAN = TRUE               ' beim naechsten Zeichnen einpassen
+DIM brSehen AS BOOLEAN = FALSE              ' ... oder das Gewaehlte in Sicht holen
+DIM brKapitel AS INTEGER = -1               ' der Stand nach diesem, -1 = am Ende des Buchs
+DIM brRegler AS GTKWIDGET = NIL
+DIM brReglerBis AS INTEGER = -1
+DIM brWahlKarte AS Karte                    ' gewaehlt ist eine Karte ...
+DIM brWahl AS Beziehung                     ' ... oder eine Beziehung
+DIM brUeber AS Karte                        ' unter der Maus
+DIM brZeiger AS STRING = ""
+DIM brZieht AS STRING = ""                  ' "karte", "linie" oder "grund"
+DIM brVon AS Karte
+DIM brGezogen AS BOOLEAN = FALSE            ' weit genug, dass es kein Klick mehr ist
+DIM brX, brY, brStartX, brStartY, brGriffX, brGriffY AS FLOAT
+DIM brWinkeAn AS BOOLEAN = TRUE
+DIM brWinke AS ARRAY OF Wink
+DIM brSzenen AS ARRAY OF INTEGER            ' je Karte: in wie vielen Szenen
+DIM brAuftritt AS ARRAY OF INTEGER          ' und in welchem Kapitel zuerst
+DIM brDazu AS ARRAY OF Karte                ' was "Dazuholen" anbietet
+DIM brDazuNamen AS STRING = ""
+DIM brBreiten AS MAP OF FLOAT               ' wie breit ein Text gezeichnet ist
+DIM brBild AS BOOLEAN = FALSE               ' gezeichnet wird gerade in eine Datei
+DIM brBildBreit, brBildHoch AS FLOAT
+DIM brPanne AS STRING = ""                  ' beim Malen schiefgegangen
+DIM brRechtsVorher AS STRING = ""           ' was rechts stand, bevor die Beziehung aufging
+DIM bzStand AS Bezstand                     ' der Stand im Feld rechts
+DIM bzFuellt AS BOOLEAN = FALSE
+DIM bzArten AS ARRAY OF STRING
+DIM bzSzenen AS ARRAY OF Eintrag
+DIM karteBez AS ARRAY OF Beziehung          ' je Zeile in der Karte einer Figur
 
 ' --- Zustand der Rechtschreibung (ansicht/rechtschreibung.dh) ------------------
 DIM rechtAn AS BOOLEAN = einstJa("recht.an", TRUE)
@@ -856,6 +898,7 @@ SUB ansichtAnwenden()
     exposeFolgen()
     naviZeigen()
     kartenAnsicht()
+    beziehungAnsicht()
     infoAnsicht()
     fassungAnsicht()
     rechercheAnsicht()
@@ -894,6 +937,7 @@ SUB rechtsSetzen(was AS STRING, an AS BOOLEAN)
     IF an = (rechts = was) THEN RETURN
     IF ARRAY_INDEXOF(FELDER_OHNE_PROJEKT, was) < 0 AND NOT projektOffen THEN RETURN
     karteSichern()
+    brettSichern()
     infoSichern()
     rechercheSichern()
     ausgabeSichern()
@@ -1473,6 +1517,7 @@ SUB beenden()
     lesenHalt(FALSE)
     letztesFesthalten()
     karteSichern()
+    brettSichern()
     rechercheSichern()
     infoSichern()
     siSichern()
@@ -1496,7 +1541,7 @@ SUB einstellungenSichern()
     einstSetzenJa("ansicht.nachzeit", strangNachZeit)
     ausgabeSichern()
     ausgabeMerken()
-    einstSetzen("ansicht.rechts", IIF(ARRAY_INDEXOF(["ausgabe", "suche", "korrektur", "sicherungen", "drucken"], rechts) >= 0, "", rechts))
+    einstSetzen("ansicht.rechts", IIF(ARRAY_INDEXOF(["ausgabe", "suche", "korrektur", "sicherungen", "drucken", "beziehung"], rechts) >= 0, "", rechts))
     einstSetzen("ansicht.stil", JOIN$(stilWahl, " "))
     einstSetzenJa("recht.an", rechtAn)
     einstSetzen("recht.woerterbuch", rechtWahl)
@@ -1607,6 +1652,7 @@ END FUNCTION
 
 FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
     IF tag = "probe_panne" THEN THROW "wie bestellt"
+    IF LEFT$(tag, 3) = "br_" THEN RETURN brettSignal(tag)
     IF imFeldAmRand(tag) THEN RETURN FALSE
     IF LEFT$(tag, 5) = "lage:" THEN
         lageSetzen(MID$(tag, 5))
@@ -1616,12 +1662,18 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
         absatzSetzen(MID$(tag, 7))
         RETURN FALSE
     END IF
-    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR nbBefehl(tag) OR sicherungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR gramBefehl(tag) OR kkBefehl(tag) OR ausgabeBefehl(tag) OR druckBefehl(tag) OR vorlagenBefehl(tag) OR psBefehl(tag) OR vorleseBefehl(tag) OR bildBefehl(tag) OR synBefehl(tag) OR statBefehl(tag) OR noBefehl(tag) OR exposeBefehl(tag) OR farbBefehl(tag) THEN RETURN FALSE
+    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR nbBefehl(tag) OR sicherungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR gramBefehl(tag) OR kkBefehl(tag) OR ausgabeBefehl(tag) OR druckBefehl(tag) OR vorlagenBefehl(tag) OR psBefehl(tag) OR vorleseBefehl(tag) OR bildBefehl(tag) OR synBefehl(tag) OR statBefehl(tag) OR noBefehl(tag) OR exposeBefehl(tag) OR farbBefehl(tag) OR beziehungBefehl(tag) THEN RETURN FALSE
     SELECT CASE tag
         CASE "takt"
             IF textNeu THEN textHolen()
             IF offen AND MILLIS() - zuletztGetippt >= ruheMs THEN automatischSichern()
             IF karteGetippt AND MILLIS() - karteZeit >= ruheMs THEN karteSichern()
+            IF brGeaendert AND MILLIS() - brZeit >= ruheMs THEN brettSichern()
+            IF brPanne <> "" THEN
+                DIM brWas AS STRING = brPanne
+                brPanne = ""
+                panne("br_malen", brWas)
+            END IF
             IF infoGetippt AND MILLIS() - infoZeit >= ruheMs THEN infoSichern()
             IF rechercheGetippt AND MILLIS() - rechercheZeit >= ruheMs THEN rechercheSichern()
             IF ausGetippt AND MILLIS() - ausZeit >= ruheMs THEN ausgabeSichern()
@@ -1843,6 +1895,8 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
                 probeExposeSchritt()
             ELSEIF probeFarben THEN
                 probeFarbenSchritt()
+            ELSEIF probeBrett THEN
+                probeBrettSchritt()
             ELSEIF probeNotizen THEN
                 probeNotizenSchritt()
             ELSEIF probeStatistik THEN
@@ -1890,6 +1944,8 @@ IMPORT "ansicht/korrektur.dh"
 IMPORT "ansicht/uebersicht.dh"
 IMPORT "ansicht/pinnwand.dh"
 IMPORT "ansicht/zeitstrahl.dh"
+IMPORT "ansicht/brett.dh"
+IMPORT "ansicht/beziehung.dh"
 IMPORT "ansicht/ausgabe.dh"
 IMPORT "ansicht/drucken.dh"
 IMPORT "ansicht/vorlagen.dh"
@@ -1911,7 +1967,7 @@ END IF
 ' GTK_SHOW zeigt alles auf einmal -- diese draengten dabei ein schmales Fenster
 ' auseinander und die Gliederung auf null
 DIM ruhend AS GTKWIDGET
-FOR EACH ruhend IN [startFeld, kartenFeld, szenenFeld, rechercheFeld, rechercheBild, szenenRechercheHuelle, siFeld, siBuchHuelle, statFeld, statNur, statLinie, statBuch, noFeld, noRest, konfliktHuelle, exLeiste, stilFeld, kkFeld, kkKarte, kkRest, ausgabeFeld, ausMassZeile, druckFeld, druckRoll, druckBand, druckSeiten[0], druckSeiten[1], psSuchteil, ueberFeld, pinnFeld, strangFeld, strangWahl, ueberFilter, fsFeld, fsRoll, fsBand, nbFeld]
+FOR EACH ruhend IN [startFeld, kartenFeld, szenenFeld, rechercheFeld, rechercheBild, szenenRechercheHuelle, siFeld, siBuchHuelle, statFeld, statNur, statLinie, statBuch, noFeld, noRest, konfliktHuelle, exLeiste, stilFeld, kkFeld, kkKarte, kkRest, ausgabeFeld, ausMassZeile, druckFeld, druckRoll, druckBand, druckSeiten[0], druckSeiten[1], psSuchteil, ueberFeld, pinnFeld, strangFeld, strangWahl, ueberFilter, fsFeld, fsRoll, fsBand, nbFeld, brettFeld, brBand, bzFeld, bzEigen, karteBezRoll]
     GTK_SHOW(ruhend)
     GTK_SET_PROPERTY(ruhend, "visible", FALSE)
     GTK_SET_PROPERTY(ruhend, "no-show-all", TRUE)
@@ -1970,6 +2026,7 @@ IMPORT "probe_notizen.dh"
 IMPORT "probe_titelei.dh"
 IMPORT "probe_expose.dh"
 IMPORT "probe_farben.dh"
+IMPORT "probe_brett.dh"
 IMPORT "probe_sicherungen.dh"
 IMPORT "probe_bereiche.dh"
 IMPORT "probe_recht.dh"

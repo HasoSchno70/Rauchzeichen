@@ -13,6 +13,7 @@ PRINT sicherungAnlegen(s, "", "Auf dem Blatt.", "2026-12-13 09:20:00")
 DIR_CREATE("Nebel/karten")
 sicherSchreiben("Nebel/karten/Rauk.md", "Drache")
 sicherSchreiben("Nebel/woerterbuch.txt", "Rauk")
+sicherSchreiben("Nebel/beziehungen.md", "Rauk – Mira")
 PRINT sicherungAnlegen(s, "", "", "2026-12-13 09:30:00")
 zeigen("Buch", s)
 ' ein neuer Start liest nach, was in der letzten steht
@@ -28,7 +29,7 @@ TRUE
 TRUE
 TRUE
 Buch: Nebel #
-  2026-12-13 09:30:00 | 2026-12-13 09.30.00.zip | woerterbuch.txt=Rauk szenen/Szene 1.md=Eins.~/ karten/Rauk.md=Drache
+  2026-12-13 09:30:00 | 2026-12-13 09.30.00.zip | woerterbuch.txt=Rauk beziehungen.md=Rauk – Mira szenen/Szene 1.md=Eins.~/ karten/Rauk.md=Drache
   2026-12-13 09:20:00 | 2026-12-13 09.20.00 2.zip | szenen/Szene 1.md=Eins.~/
   2026-12-13 09:20:00 | 2026-12-13 09.20.00.zip | szenen/Szene 1.md=Auf dem Blatt.
   2026-12-13 09:00:00 | 2026-12-13 09.00.00.zip | szenen/Szene 1.md=Eins.~/

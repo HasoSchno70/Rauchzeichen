@@ -5,6 +5,7 @@
 '     szenen/*.md       je Szene eine Datei
 '     fassungen/Die Brücke/*.md  festgehaltene Staende einer Szene
 '     papierkorb/*.md   entfernte Szenen (nichts geht verloren)
+'     beziehungen.md    wer zu wem wie steht, und das Brett dazu
 '     titelbild.jpg     fuer das EPUB, wenn es eins gibt (oder .png)
 '
 '   projekt.rauch:      Titel: Der Drache im Nebel
@@ -32,6 +33,7 @@
 
 CONST PROJEKT_DATEI = "projekt.rauch"
 CONST EXPOSE_DATEI = "Exposé.md"   ' neben ihr (kern/expose.dh)
+CONST BEZIEHUNGS_DATEI = "beziehungen.md"  ' ebenso (kern/beziehungen.dh)
 CONST SZENEN_ORDNER = "szenen"
 CONST BILD_ORDNER = "bilder"               ' die im Text stehen (kern/bilder.dh), auch neben einem einzelnen
 CONST PAPIERKORB = "papierkorb"
