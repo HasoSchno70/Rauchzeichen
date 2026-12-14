@@ -2561,6 +2561,9 @@ TRUE TRUE
 Auf dem Blatt: Notiz.md | Vom Wetter.
 Daneben: TRUE TRUE TRUE | 1 [Brief.md] FALSE TRUE TRUE TRUE
     Liebe Anna.
+TRUE
+Word: TRUE TRUE TRUE | 1 [kurz.docx] FALSE TRUE TRUE FALSE
+    Nur *so*.//Und so./
 Er selbst: TRUE TRUE TRUE | 0 [Dieser Text] FALSE TRUE TRUE FALSE
     Vom Wetter.//Regen.
 TRUE

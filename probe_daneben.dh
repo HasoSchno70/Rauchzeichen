@@ -175,6 +175,12 @@ SUB probeDanebenSchritt()
             PRINT "Auf dem Blatt: "; BASENAME(pfad); " | "; LEFT$(GTK_GET_TEXT$(blatt), 11)
             nbLesen("Daneben")
             nbWaehlen(0)
+            ' eine Word-Datei nur zum Lesen: aufs Blatt kaeme sie ueber Oeffnen
+            FILE_WRITE_BYTES(datenOrdner + "/kurz.docx", buchDocx(buchAusText("Nur *so*." + LF + "Und so.", "", "", "de"), FALSE, FALSE, weltzeit$()))
+            PRINT nbDateiSetzen(datenOrdner + "/kurz.docx")
+            nbNeu()
+            nbLesen("Word")
+            nbWaehlen(0)
             nbLesen("Er selbst")
             ' unter anderem Namen gespeichert bleibt es daneben
             PRINT speichernNach(datenOrdner + "/Wetter.md", FALSE)
