@@ -1,0 +1,66 @@
+' Gemeinsames der Faelle in ausrichtung.dhtest
+IMPORT "_word.dh"
+IMPORT "../../../kern/format.dh"
+IMPORT "../../../kern/suche.dh"
+IMPORT "../../../kern/projektsuche.dh"
+IMPORT "../../../kern/kapitel.dh"
+IMPORT "../../../kern/stilpruefung.dh"
+IMPORT "../../../kern/vorlesen.dh"
+IMPORT "../../../kern/trennung.dh"
+IMPORT "../../../kern/satz.dh"
+IMPORT "../../../kern/vorlagen.dh"
+IMPORT "../../../kern/drucken.dh"
+
+FUNCTION eineZeile$(t AS STRING) AS STRING
+    RETURN REPLACE$(REPLACE$(t, CHR$(13), "<CR>"), LF, "|")
+END FUNCTION
+
+' Was aus dem Text wird und was danach markiert ist
+SUB zeigErsatz(t AS STRING, e AS Ersatz)
+    IF e = NIL THEN
+        PRINT "nichts"
+        RETURN
+    END IF
+    DIM neu AS STRING = LEFT$(t, e.von) + e.text + MID$(t, e.bis)
+    PRINT "["; eineZeile$(neu); "] "; e.selVon; "-"; e.selBis
+END SUB
+
+' Seite fuer Seite: Text, Abstand vom linken und vom rechten Rand in mm, und
+' wie viele Zeilen seit der letzten vergingen
+SUB zeigSeiten(s AS Satz)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(s.seiten) - 1
+        DIM u AS Stueck
+        DIM zeile AS FLOAT = -1.0
+        DIM t AS STRING = ""
+        DIM x AS FLOAT
+        DIM ende AS FLOAT
+        FOR EACH u IN s.seiten[i].stuecke
+            IF u.zeile <> zeile THEN
+                IF t <> "" THEN PRINT RTRIM$(t); " <"; INT(x - s.art.links + 0.5); " >"; INT(s.art.links + s.breite - ende + 0.5)
+                IF zeile >= 0.0 AND u.zeile > zeile + 1.01 THEN PRINT "   +"; INT(u.zeile - zeile - 0.99)
+                t = ""
+                x = u.x
+                zeile = u.zeile
+            END IF
+            t = t + u.text
+            ende = u.x + textBreite(s, u)
+        NEXT
+        IF t <> "" THEN PRINT RTRIM$(t); " <"; INT(x - s.art.links + 0.5); " >"; INT(s.art.links + s.breite - ende + 0.5)
+    NEXT
+END SUB
+
+FUNCTION textBreite(s AS Satz, u AS Stueck) AS FLOAT
+    PDF_SET_FONT(s.p, u.schrift, u.groesse)
+    RETURN PDF_TEXT_WIDTH(s.p, RTRIM$(u.text))
+END FUNCTION
+
+FUNCTION druckWahl(art AS STRING, blocksatz AS BOOLEAN = FALSE) AS Druckwahl
+    DIM w AS Druckwahl = NEW Druckwahl()
+    w.art = art
+    w.schrift = "serif"
+    w.punkt = 11.0
+    w.blocksatz = blocksatz
+    RETURN w
+END FUNCTION
+DIM sch AS ARRAY OF Buchschrift = [NEW Buchschrift("serif", "DejaVu Serif", [])]

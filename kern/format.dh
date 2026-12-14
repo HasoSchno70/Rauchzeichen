@@ -37,16 +37,46 @@ FUNCTION artPraefix$(art AS STRING) AS STRING
     RETURN ""
 END FUNCTION
 
-' Eine Zeile in ein anderes Absatzformat: das alte Zeichen weg, das neue davor
+' Eine Zeile in ein anderes Absatzformat: das alte Zeichen weg, das neue davor.
+' Fliesstext und Zitat stehen danach, wie sie standen.
 FUNCTION zeileMitArt$(zeile AS STRING, art AS STRING) AS STRING
     IF zeilenArt$(zeile) = "szene" OR zeilenArt$(zeile) = "bild" THEN RETURN zeile
     DIM kern AS STRING = MID$(zeile, praefixLaenge(zeile))
     IF praefixLaenge(zeile) = 0 THEN kern = LTRIM$(zeile)
-    RETURN artPraefix$(art) + kern
+    RETURN artPraefix$(art) + IIF(art = "" OR art = "zitat", lagePraefix$(zeilenLage$(zeile)), "") + kern
+END FUNCTION
+
+' Hat diese Zeile eine Lage, die man waehlen kann?
+FUNCTION lageMoeglich(zeile AS STRING) AS BOOLEAN
+    DIM art AS STRING = zeilenArt$(zeile)
+    RETURN art = "" OR art = "zitat"
+END FUNCTION
+
+' Dieselbe Zeile links, in der Mitte oder rechts
+FUNCTION zeileMitLage$(zeile AS STRING, lage AS STRING) AS STRING
+    IF NOT lageMoeglich(zeile) THEN RETURN zeile
+    DIM vorn AS STRING = LEFT$(zeile, praefixLaenge(zeile))
+    DIM kern AS STRING = MID$(zeile, LEN(vorn))
+    IF zeilenLage$(zeile) <> "" THEN vorn = REGEX_REPLACE(vorn, LAGE_MUSTER, "\1")
+    ' was eingerueckt war, stuende sonst nicht in der Mitte
+    IF lage <> "" AND vorn = "" THEN kern = LTRIM$(kern)
+    RETURN vorn + lagePraefix$(lage) + kern
 END FUNCTION
 
 ' Alle Zeilen, die die Auswahl beruehrt, in das Absatzformat `art`
 FUNCTION absatzFormat(text AS STRING, von AS INTEGER, bis AS INTEGER, art AS STRING) AS Ersatz
+    RETURN zeilenNeu(text, von, bis, FUNCTION(z) zeileMitArt$(z, art))
+END FUNCTION
+
+' Ebenso in die Lage `lage`. Leerzeilen zwischen Absaetzen bleiben leer, eine
+' einzelne bekommt sie: dort faengt man gleich an zu schreiben.
+FUNCTION absatzLage(text AS STRING, von AS INTEGER, bis AS INTEGER, lage AS STRING) AS Ersatz
+    DIM mehrere AS BOOLEAN = INSTR(MID$(text, von, bis - von), LF) >= 0
+    RETURN zeilenNeu(text, von, bis, FUNCTION(z) IIF(mehrere AND TRIM$(z) = "", z, zeileMitLage$(z, lage)))
+END FUNCTION
+
+' Jede Zeile der Auswahl so, wie `wie` sie macht
+FUNCTION zeilenNeu(text AS STRING, von AS INTEGER, bis AS INTEGER, wie AS FUNCREF) AS Ersatz
     DIM a AS INTEGER = zeilenAnfang(text, von)
     DIM e AS INTEGER = zeilenEnde(text, MAX(von, bis))
     DIM alt AS ARRAY OF STRING = SPLIT$(MID$(text, a, e - a), LF)
@@ -55,7 +85,7 @@ FUNCTION absatzFormat(text AS STRING, von AS INTEGER, bis AS INTEGER, art AS STR
     FOR EACH z IN alt
         ' das CR eines Windows-Zeilenendes bleibt, wo es war
         DIM schluss AS STRING = IIF(RIGHT$(z, 1) = CR, CR, "")
-        ARRAY_PUSH(neu, zeileMitArt$(ohneCr$(z), art) + schluss)
+        ARRAY_PUSH(neu, wie(ohneCr$(z)) + schluss)
     NEXT
     DIM ersatz AS STRING = JOIN$(neu, LF)
     ' Die Schreibmarke wandert mit dem Text ihrer Zeile
@@ -71,6 +101,24 @@ END FUNCTION
 FUNCTION absatzArtBei$(text AS STRING, pos AS INTEGER) AS STRING
     DIM a AS INTEGER = zeilenAnfang(text, pos)
     RETURN zeilenArt$(MID$(text, a, zeilenEnde(text, pos) - a))
+END FUNCTION
+
+FUNCTION absatzLageBei$(text AS STRING, pos AS INTEGER) AS STRING
+    DIM a AS INTEGER = zeilenAnfang(text, pos)
+    RETURN zeilenLage$(MID$(text, a, zeilenEnde(text, pos) - a))
+END FUNCTION
+
+' Eingabe in einem ausgerichteten Absatz: der naechste steht ebenso. `pos` ist
+' die Stelle hinter dem neuen Zeilenende. In einer leeren Zeile hoert es auf.
+' NIL = hier ist nichts zu tun.
+FUNCTION lageWeiter(text AS STRING, pos AS INTEGER) AS Ersatz
+    DIM a AS INTEGER = zeilenAnfang(text, pos - 1)
+    DIM z AS STRING = ohneCr$(MID$(text, a, pos - 1 - a))
+    IF zeilenLage$(z) = "" OR NOT lageMoeglich(z) THEN RETURN NIL
+    DIM vorn AS STRING = LEFT$(z, praefixLaenge(z))
+    IF TRIM$(vorn) = TRIM$(z) AND zeilenEnde(text, pos) = pos THEN RETURN NEW Ersatz(a, pos, "", a, a)
+    IF RIGHT$(vorn, 1) <> " " THEN vorn = vorn + " "
+    RETURN NEW Ersatz(pos, pos, vorn, pos + LEN(vorn), pos + LEN(vorn))
 END FUNCTION
 
 ' Gehoert das Zeichen zu einem Wort (auch Bindestrich und Apostroph darin)?

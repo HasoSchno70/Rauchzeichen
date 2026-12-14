@@ -27,6 +27,7 @@ END CLASS
 CLASS Block
     DIM art AS STRING               ' "teil" "kapitel" "zwischen" "absatz" "zitat" "punkt" "nummer" "wechsel" "bild" "notiz", zum Drucken auch "titel" und "luft" (eine Leerzeile)
     DIM laeufe AS ARRAY OF Lauf
+    DIM lage AS STRING              ' nur "absatz" und "zitat": "mitte", "rechts", sonst ""
     DIM marke AS STRING             ' nur "nummer": "3."
     DIM bild AS STRING              ' nur "bild": die Datei, wie sie im Text steht
     DIM breite AS INTEGER           ' und wie breit, in Prozent der Zeile; 0 = von selbst
@@ -162,16 +163,24 @@ FUNCTION zeilenBlock(zeile AS STRING, mitNotizen AS BOOLEAN = FALSE, mitLuft AS 
         bild.breite = bildBreite(zeile)
         RETURN bild
     END IF
-    IF LEN(l) = 0 THEN RETURN NIL
+    IF LEN(l) = 0 THEN RETURN IIF(mitLuft AND zeilenLage$(zeile) <> "", NEW Block("luft", []), NIL)
     IF LEN([x FOR x IN l WHERE x.stil <> "notiz"]) = 0 THEN RETURN NEW Block("notiz", [NEW Lauf(JOIN$([x.text FOR x IN l], " / "), "notiz")])
-    IF art = "zitat" THEN RETURN NEW Block("zitat", l)
     IF art = "liste" THEN
         DIM marke AS STRING = REGEX_FIND(zeile, "^[ \t]*[0-9]+[.)]")
         DIM b AS Block = NEW Block(IIF(marke = "", "punkt", "nummer"), l)
         b.marke = TRIM$(marke)
         RETURN b
     END IF
-    RETURN NEW Block("absatz", l)
+    DIM satz AS Block = NEW Block(IIF(art = "zitat", "zitat", "absatz"), l)
+    satz.lage = zeilenLage$(zeile)
+    RETURN satz
+END FUNCTION
+
+' Womit ein Block beisammen steht: vor und hinter Zitaten, Listen und
+' ausgerichteten Absaetzen ist eine Zeile Luft. Im Zitat nicht: "-: Goethe"
+' gehoert dazu.
+FUNCTION blockSorte$(b AS Block) AS STRING
+    RETURN b.art + IIF(b.art = "absatz", b.lage, "")
 END FUNCTION
 
 ' Hinter dem letzten Block, der nicht bloss eine Notiz oder Luft ist

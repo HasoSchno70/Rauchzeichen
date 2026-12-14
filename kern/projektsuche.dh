@@ -126,7 +126,7 @@ FUNCTION fundAuszug(text AS STRING, stelle AS INTEGER, laenge AS INTEGER) AS TUP
         IF luecke >= 0 AND luecke < LEN(vorn) - 1 THEN vorn = MID$(vorn, luecke + 1)
         vorn = "…" + vorn
     ELSE
-        vorn = REGEX_REPLACE(vorn, "^(#{1,3}|>|-) ", "")
+        vorn = REGEX_REPLACE(vorn, "^(?:#{1,3} |(?:> ?)?(?::-:|-:) |> |- )", "")
     END IF
     DIM hinten AS STRING = MID$(text, stelle + laenge, MIN(AUSZUG_HINTEN, e - stelle - laenge))
     IF stelle + laenge + LEN(hinten) < e THEN hinten = hinten + "…"

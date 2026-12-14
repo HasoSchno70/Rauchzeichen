@@ -50,7 +50,7 @@ CLASS Wordstil
     DIM ebene AS INTEGER            ' 0 = oberste Ueberschrift, -1 = keine Angabe, 9 = Text
     DIM fett AS INTEGER             ' 1 ja, 0 nein, -1 keine Angabe
     DIM kursiv AS INTEGER
-    DIM mitte AS INTEGER
+    DIM mitte AS INTEGER            ' 1 = mittig, 2 = rechts
     DIM umbruch AS INTEGER
     DIM gross AS INTEGER            ' halbe Punkt, 0 = keine Angabe
     DIM liste AS STRING             ' numId, "" = keine Angabe
@@ -78,6 +78,7 @@ CLASS Wordabsatz
     DIM ebene AS INTEGER            ' nur "kopf"
     DIM text AS STRING              ' fertiges Markdown ohne Zeichen vorn
     DIM roh AS STRING               ' ohne Auszeichnung und Notizen
+    DIM lage AS STRING              ' "absatz" und "zitat": "mitte", "rechts", sonst ""
     DIM marke AS STRING             ' "liste": "- " oder "3. "; "bild": seine Nummer; sonst die Notizen
     DIM umbruch AS BOOLEAN          ' faengt auf einer neuen Seite an
     DIM auffaellig AS BOOLEAN       ' ganz fett, mittig oder groesser
@@ -189,7 +190,7 @@ FUNCTION stilAus(k AS XML_HANDLE) AS Wordstil
     s.kursiv = wordSchalter(k, "w:rPr/w:i")
     s.umbruch = wordSchalter(k, "w:pPr/w:pageBreakBefore")
     s.mitte = -1
-    IF XML_HAS(k, "w:pPr/w:jc") THEN s.mitte = IIF(wordWert$(k, "w:pPr/w:jc") = "center", 1, 0)
+    IF XML_HAS(k, "w:pPr/w:jc") THEN s.mitte = MAX(0, ARRAY_INDEXOF(["", "center", "right", "end"], wordWert$(k, "w:pPr/w:jc")))
     s.gross = INT(VAL(wordWert$(k, "w:rPr/w:sz")))
     s.liste = wordWert$(k, "w:pPr/w:numPr/w:numId")
     s.stufe = INT(VAL(wordWert$(k, "w:pPr/w:numPr/w:ilvl")))
@@ -638,6 +639,7 @@ SUB absatzAblegen(z AS Wordleser, s AS Wordstil, a AS Wordabsatz)
     a.auffaellig = LEN(texte) > 0 AND (s.mitte = 1 OR s.gross > z.groesse + 3 OR LEN([l FOR l IN texte WHERE NOT l.fett]) = 0)
 
     a.art = "absatz"
+    a.lage = IIF(s.mitte = 1, "mitte", IIF(s.mitte > 1, "rechts", ""))
     a.ebene = s.ebene
     IF s.name = "title" OR s.name = "titel" THEN
         a.art = "titel"
@@ -909,11 +911,13 @@ SUB wordOrdnen(z AS Wordleser)
             CASE "wechsel"
                 zeile = "* * *"
             CASE "zitat"
-                zeile = "> " + REPLACE$(TRIM$(a.text), LF, LF + "> ")
+                DIM vorn AS STRING = "> " + lagePraefix$(a.lage)
+                zeile = vorn + REPLACE$(TRIM$(a.text), LF, LF + vorn)
             CASE "liste"
                 zeile = a.marke + REGEX_REPLACE(TRIM$(a.text), "\s*\n\s*", " ")
             CASE ELSE
                 zeile = absatzZeilen$(a.text)
+                IF a.lage <> "" AND zeile <> "" THEN zeile = lagePraefix$(a.lage) + REPLACE$(zeile, LF, LF + lagePraefix$(a.lage))
         END SELECT
         ' Listen und Zitate bleiben beisammen, sonst steht eine Leerzeile dazwischen
         IF vorher <> "" AND NOT (a.art = vorher AND (a.art = "liste" OR a.art = "zitat" OR a.art = "tabelle")) THEN ARRAY_PUSH(zeilen, "")
@@ -932,7 +936,7 @@ FUNCTION absatzZeilen$(text AS STRING) AS STRING
         zeile = TRIM$(REGEX_REPLACE(zeile, "[ \t]+", " "))
         ' ein Strich am Anfang ist woertliche Rede, kein Listenpunkt
         IF REGEX_TEST(zeile, "^[-+] ") THEN zeile = "–" + MID$(zeile, 1)
-        IF REGEX_TEST(zeile, "^(#{1,6}( |$)|>)") THEN zeile = CHR$(8203) + zeile
+        IF REGEX_TEST(zeile, "^(#{1,6}( |$)|>|:?-:( |$))") THEN zeile = CHR$(8203) + zeile
         IF zeile <> "" THEN ARRAY_PUSH(aus, zeile)
     NEXT
     RETURN JOIN$(aus, LF)

@@ -89,6 +89,7 @@ FUNCTION bloeckeHtml$(b AS Buchtext, von AS INTEGER, bis AS INTEGER, stufe AS IN
     DIM zeilen AS ARRAY OF STRING
     DIM offen AS STRING = ""            ' "blockquote", "ul" oder "ol"
     DIM frisch AS BOOLEAN = TRUE        ' der erste Absatz nach einer Ueberschrift oder Luecke
+    DIM vorher AS STRING = ""           ' die Sorte des Absatzes davor, sonst ""
     DIM nr AS INTEGER = 0
     DIM i AS INTEGER
     FOR i = 0 TO bis - 1
@@ -127,12 +128,16 @@ FUNCTION bloeckeHtml$(b AS Buchtext, von AS INTEGER, bis AS INTEGER, stufe AS IN
                 ARRAY_PUSH(zeilen, "<li>" + innen + "</li>")
                 frisch = TRUE
             CASE "zitat"
-                ARRAY_PUSH(zeilen, "<p>" + innen + "</p>")
+                ARRAY_PUSH(zeilen, "<p" + IIF(k.lage = "", "", " class=" + q$(k.lage)) + ">" + innen + "</p>")
                 frisch = TRUE
             CASE ELSE
-                ARRAY_PUSH(zeilen, "<p" + IIF(frisch, " class=" + q$("erster"), "") + ">" + innen + "</p>")
+                ' wo sich die Ausrichtung aendert, ist Luft und kein Einzug
+                DIM luft AS BOOLEAN = vorher <> "" AND vorher <> blockSorte$(k)
+                DIM klassen AS STRING = IIF(k.lage <> "", k.lage, IIF(frisch OR luft, "erster", "")) + IIF(luft, " luft", "")
+                ARRAY_PUSH(zeilen, "<p" + IIF(klassen = "", "", " class=" + q$(klassen)) + ">" + innen + "</p>")
                 frisch = FALSE
         END SELECT
+        vorher = IIF(k.art = "absatz", blockSorte$(k), "")
     NEXT
     IF offen <> "" THEN ARRAY_PUSH(zeilen, "</" + offen + ">")
     RETURN JOIN$(zeilen, LF) + LF + notenHtml$(b, von, bis, NOT anker)
@@ -161,6 +166,9 @@ FUNCTION htmlStil$() AS STRING
     ARRAY_PUSH(c, ".zwischen { font-size: 1.1rem; margin: 2rem 0 .5rem; }")
     ARRAY_PUSH(c, "p { margin: 0; text-indent: 1.5em; }")
     ARRAY_PUSH(c, "p.erster, blockquote p, header p { text-indent: 0; }")
+    ARRAY_PUSH(c, "p.mitte { text-align: center; text-indent: 0; }")
+    ARRAY_PUSH(c, "p.rechts { text-align: right; text-indent: 0; }")
+    ARRAY_PUSH(c, "p.luft { margin-top: 1.2rem; }")
     ARRAY_PUSH(c, ".wechsel { text-align: center; text-indent: 0; color: var(--leise); margin: 1.5rem 0; }")
     ARRAY_PUSH(c, "blockquote { font-style: italic; margin: 1.2rem 2em; }")
     ARRAY_PUSH(c, "ul, ol { margin: 1.2rem 0; }")
@@ -261,6 +269,9 @@ FUNCTION epubStil$() AS STRING
     ARRAY_PUSH(c, "h2.zwischen, h3.zwischen { text-align: left; font-size: 1.1em; margin: 1.5em 0 .5em; }")
     ARRAY_PUSH(c, "p { margin: 0; text-indent: 1.5em; text-align: justify; }")
     ARRAY_PUSH(c, "p.erster, blockquote p { text-indent: 0; }")
+    ARRAY_PUSH(c, "p.mitte, blockquote p.mitte { text-align: center; text-indent: 0; }")
+    ARRAY_PUSH(c, "p.rechts, blockquote p.rechts { text-align: right; text-indent: 0; }")
+    ARRAY_PUSH(c, "p.luft { margin-top: 1em; }")
     ARRAY_PUSH(c, "p.wechsel { text-align: center; text-indent: 0; margin: 1.2em 0; }")
     ARRAY_PUSH(c, "blockquote { font-style: italic; margin: 1em 2em; }")
     ARRAY_PUSH(c, "figure { margin: 1.5em auto; text-align: center; page-break-inside: avoid; }")

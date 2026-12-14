@@ -14,6 +14,7 @@
 '   dhrt run main.dh -- --probe-zeitstrahl  dasselbe fuer Handlungsstraenge und Zeitstrahl
 '   dhrt run main.dh -- --probe-fassungen   dasselbe fuer die Fassungen einer Szene
 '   dhrt run main.dh -- --probe-daneben     dasselbe fuer den zweiten Text neben dem Blatt
+'   dhrt run main.dh -- --probe-lage        dasselbe fuer die Ausrichtung der Absaetze
 '   dhrt run main.dh -- --probe-blattbilder dasselbe fuer die Bilder im Text auf dem Blatt
 '   dhrt run main.dh -- --probe-sicherungen dasselbe fuer Sicherungen und Aenderungen von aussen
 '   dhrt run main.dh -- --probe-start       dasselbe fuer die Startseite
@@ -142,6 +143,7 @@ DIM probeStrang AS BOOLEAN = FALSE
 DIM probeFassung AS BOOLEAN = FALSE
 DIM probeDaneben AS BOOLEAN = FALSE
 DIM probeBlattbilder AS BOOLEAN = FALSE
+DIM probeLage AS BOOLEAN = FALSE
 DIM probeSicher AS BOOLEAN = FALSE
 DIM probeRecht AS BOOLEAN = FALSE
 DIM probeGram AS BOOLEAN = FALSE
@@ -191,6 +193,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-fassungen" THEN
         probe = TRUE
         probeFassung = TRUE
+    ELSEIF ARG$(ai) = "--probe-lage" THEN
+        probe = TRUE
+        probeLage = TRUE
     ELSEIF ARG$(ai) = "--probe-blattbilder" THEN
         probe = TRUE
         probeBlattbilder = TRUE
@@ -683,6 +688,9 @@ SUB tagsFaerben(ziel AS GTKWIDGET)
     GTK_TEXT_TAG_SET(ziel, "notiz", "style", "italic")
     GTK_TEXT_TAG_SET(ziel, "notiz", "foreground", farbe$(t, "notiztext"))
     GTK_TEXT_TAG_SET(ziel, "notiz", "background", farbe$(t, "notiz"))
+    GTK_TEXT_TAG_SET(ziel, "mitte", "justification", "center")
+    GTK_TEXT_TAG_SET(ziel, "rechts", "justification", "right")
+    GTK_TEXT_TAG_SET(ziel, "lagezeichen", "scale", 0.66)
     GTK_TEXT_TAG_SET(ziel, "fussnote", "scale", 0.88)
     GTK_TEXT_TAG_SET(ziel, "fussnote", "foreground", farbe$(t, "fussnotentext"))
     GTK_TEXT_TAG_SET(ziel, "fussnote", "background", farbe$(t, "fussnote"))
@@ -976,6 +984,7 @@ SUB ersetzenDurch(e AS Ersatz)
     END IF
     GTK_TEXT_REPLACE(blatt, e.von, e.bis, e.text)
     GTK_TEXT_SELECT(blatt, e.selVon, e.selBis)
+    tippStand = GTK_GET_TEXT$(blatt)
     textHolen()
     auszeichnen()
     absatzWahlZeigen()
@@ -990,6 +999,22 @@ SUB absatzSetzen(art AS STRING)
         RETURN
     END IF
     ersetzenDurch(e)
+END SUB
+
+' Links (""), mittig oder rechts
+SUB lageSetzen(lage AS STRING)
+    textHolen()
+    DIM von AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
+    DIM bis AS INTEGER = GTK_TEXT_GET_SELECTION_END(blatt)
+    DIM e AS Ersatz = absatzLage(letzterText, von, bis, lage)
+    IF e.text <> MID$(letzterText, e.von, e.bis - e.von) THEN
+        ersetzenDurch(e)
+        RETURN
+    END IF
+    DIM a AS INTEGER = zeilenAnfang(letzterText, von)
+    IF lage <> "" AND NOT lageMoeglich(MID$(letzterText, a, zeilenEnde(letzterText, von) - a)) THEN melden("Überschriften, Listen und Bilder haben ihren festen Platz")
+    absatzWahlZeigen()
+    GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
 END SUB
 
 SUB umschliessenMit(zeichen AS STRING)
@@ -1034,7 +1059,22 @@ SUB absatzWahlZeigen()
         GTK_SET_SELECTED(absatzWahl, wahl)
         setzend = FALSE
     END IF
+    DIM lage AS STRING = absatzLageBei$(letzterText, MIN(GTK_TEXT_GET_CURSOR(blatt), LEN(letzterText)))
+    setzend = TRUE
+    GTK_SET_CHECKED(kLinks, lage = "" AND (art = "" OR art = "zitat"))
+    GTK_SET_CHECKED(kMitte, lage = "mitte")
+    GTK_SET_CHECKED(kRechts, lage = "rechts")
+    setzend = FALSE
 END SUB
+
+' Derselbe Knopf noch einmal stellt den Absatz wieder nach links.
+FUNCTION lageGewaehlt(w AS GTKWIDGET, lage AS STRING) AS BOOLEAN
+    IF NOT setzend THEN lageSetzen(IIF(GTK_GET_CHECKED(w), lage, ""))
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(kLinks, "toggled", FUNCTION(w) lageGewaehlt(w, ""))
+GTK_CONNECT(kMitte, "toggled", FUNCTION(w) lageGewaehlt(w, "mitte"))
+GTK_CONNECT(kRechts, "toggled", FUNCTION(w) lageGewaehlt(w, "rechts"))
 
 ' Die Absatzwahl ruft sofort (eine Funktion statt eines Kennworts) -- so
 ' unterscheidet `setzend` die Bedienung vom Nachfuehren.
@@ -1453,6 +1493,10 @@ END FUNCTION
 
 FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
     IF tag = "probe_panne" THEN THROW "wie bestellt"
+    IF LEFT$(tag, 5) = "lage:" THEN
+        lageSetzen(MID$(tag, 5))
+        RETURN FALSE
+    END IF
     IF LEFT$(tag, 7) = "absatz:" THEN
         absatzSetzen(MID$(tag, 7))
         RETURN FALSE
@@ -1675,6 +1719,8 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
                 probeSicherSchritt()
             ELSEIF probeFassung THEN
                 probeFassungSchritt()
+            ELSEIF probeLage THEN
+                probeLageSchritt()
             ELSEIF probeBlattbilder THEN
                 probeBlattbilderSchritt()
             ELSEIF probeDaneben THEN
@@ -1786,6 +1832,7 @@ IMPORT "probe_zeitstrahl.dh"
 IMPORT "probe_fassungen.dh"
 IMPORT "probe_daneben.dh"
 IMPORT "probe_blattbilder.dh"
+IMPORT "probe_lage.dh"
 IMPORT "probe_sicherungen.dh"
 IMPORT "probe_bereiche.dh"
 IMPORT "probe_recht.dh"

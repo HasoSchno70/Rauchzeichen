@@ -2624,3 +2624,32 @@ Im Vergleich: 25 % 0.7 mitte | 5 % 4.0 mitte
 Der von damals: TRUE 25 % 0.7 mitte | -
 Zurueck am Blatt: - | 5 % 4.0 mitte
 Ende.
+
+=== ausrichten: knoepfe, menue, eingabetaste, strg+z
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei daten/einstellungen.ini
+[ansicht]
+rechts=
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-lage
+--- erwartet
+Anfang: [Titel|Ein Absatz|## Kopf] @2 links, Knoepfe L--
+Mittig: [:-: Titel|Ein Absatz|## Kopf] @6 mitte, Knoepfe -M-
+Rechts: [-: Titel|Ein Absatz|## Kopf] @5 rechts, Knoepfe --R
+Derselbe Knopf noch einmal: [Titel|Ein Absatz|## Kopf] @2 links, Knoepfe L--
+Eingabe: [:-: Titel|:-: |Ein Absatz|## Kopf] @14 mitte, Knoepfe -M-
+Und weiter: [:-: Titel|:-: x|:-: |Ein Absatz|## Kopf] @20 mitte, Knoepfe -M-
+In der leeren hoert es auf: [:-: Titel|:-: x||Ein Absatz|## Kopf] @16 links, Knoepfe L--
+Zurueck: [:-: Titel|:-: x|:-: ||Ein Absatz|## Kopf] @21 links, Knoepfe L--
+Mitten im Absatz: [:-: Ti|:-: tel|:-: x|:-: ||Ein Absatz|## Kopf] @11 mitte, Knoepfe -M-
+Alles rechts: [-: Ti|-: tel|-: x|-: ||-: Ein Absatz|## Kopf] @44 links, Knoepfe ---
+Alles links: [Ti|tel|x|||Ein Absatz|## Kopf] @29 links, Knoepfe ---
+Auf dem Kopf: [Ti|tel|x|||Ein Absatz|## Kopf] @29 links, Knoepfe ---
+Meldung: Überschriften, Listen und Bilder haben ihren festen Platz
+Im Zitat, ohne Berichtigen: [> -: Goethe|> -: ] @17 rechts, Knoepfe --R
+Ende.

@@ -238,6 +238,10 @@ ARRAY_PUSH(nurAmBlatt, GTK_MENU_ITEM(mAbsatz, "Überschrift _2", "absatz:h2", "<
 ARRAY_PUSH(nurAmBlatt, GTK_MENU_ITEM(mAbsatz, "Überschrift _3", "absatz:h3", "<Control>3"))
 ARRAY_PUSH(nurAmBlatt, GTK_MENU_ITEM(mAbsatz, "_Zitat", "absatz:zitat", "<Control>4"))
 ARRAY_PUSH(nurAmBlatt, GTK_MENU_ITEM(mAbsatz, "_Liste", "absatz:liste", "<Control>5"))
+GTK_MENU_ITEM(mAbsatz, "-")
+ARRAY_PUSH(nurAmBlatt, GTK_MENU_ITEM(mAbsatz, "L_inksbündig", "lage:", "<Control><Shift>l"))
+ARRAY_PUSH(nurAmBlatt, GTK_MENU_ITEM(mAbsatz, "_Mittig", "lage:mitte", "<Control><Shift>e"))
+ARRAY_PUSH(nurAmBlatt, GTK_MENU_ITEM(mAbsatz, "_Rechtsbündig", "lage:rechts", "<Control><Shift>r"))
 
 DIM mAnsicht AS GTKWIDGET = GTK_MENU(menue, "A_nsicht")
 DIM pNavi AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "_Gliederung", "navi_menue", "F9", navigator)
@@ -337,7 +341,23 @@ GTK_SET_TEXT(kKursiv, "K")
 GTK_ADD_CLASS(kKursiv, "kursivknopf")
 GTK_ADD(formatleiste, kFett)
 GTK_ADD(formatleiste, kKursiv)
-' zwei Gruppen, die weichen, wenn es eng wird (leisteAnpassen)
+' Links, mittig, rechts: gedrueckt ist, wie der Absatz mit der Schreibmarke
+' steht. Verbunden werden sie in main.dh, sie rufen sofort.
+DIM leisteLage AS GTKWIDGET = GTK_BOX(FALSE, 2)
+GTK_ADD(formatleiste, leisteLage)
+GTK_ADD(leisteLage, trenner())
+FUNCTION lageKnopf(sinnbild AS STRING, hinweis AS STRING) AS GTKWIDGET
+    DIM k AS GTKWIDGET = GTK_TOGGLE_BUTTON("", sinnbild, FALSE)
+    GTK_SET_PROPERTY(k, "tooltip-text", hinweis)
+    GTK_SET_PROPERTY(k, "focus-on-click", FALSE)
+    GTK_SET_PROPERTY(k, "relief", "none")
+    GTK_ADD(leisteLage, k)
+    RETURN k
+END FUNCTION
+DIM kLinks AS GTKWIDGET = lageKnopf("format-justify-left-symbolic", "Linksbündig (Strg+Umschalt+L)")
+DIM kMitte AS GTKWIDGET = lageKnopf("format-justify-center-symbolic", "Mittig (Strg+Umschalt+E)")
+DIM kRechts AS GTKWIDGET = lageKnopf("format-justify-right-symbolic", "Rechtsbündig (Strg+Umschalt+R)")
+' Gruppen, die weichen, wenn es eng wird (leisteAnpassen)
 DIM leisteAbsatz AS GTKWIDGET = GTK_BOX(FALSE, 2)
 GTK_ADD(formatleiste, leisteAbsatz)
 DIM leisteGroesse AS GTKWIDGET = GTK_BOX(FALSE, 2)

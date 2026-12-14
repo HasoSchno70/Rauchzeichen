@@ -555,13 +555,14 @@ FUNCTION letzteSeite(s AS Satz) AS Seite
     RETURN s.seiten[LEN(s.seiten) - 1]
 END FUNCTION
 
-' Eine fertige Zeile auf die letzte Seite. `wie`: "block", "links" oder "mitte"
+' Eine fertige Zeile auf die letzte Seite. `wie`: "block", "links", "mitte" oder "rechts"
 SUB zeileSetzen(s AS Satz, z AS Zeile, ab AS FLOAT, breite AS FLOAT, wie AS STRING, hoehe AS FLOAT, groesse AS FLOAT, raum AS FLOAT, wohin AS Seite = NIL)
     IF wohin = NIL THEN wohin = letzteSeite(s)
     DIM x AS FLOAT = ab
     DIM luft AS FLOAT = raum
     IF wie = "block" AND z.luecken > 0 THEN luft = raum + (breite - z.breite) / z.luecken
     IF wie = "mitte" THEN x = x + (breite - z.breite) / 2.0
+    IF wie = "rechts" THEN x = x + breite - z.breite
     DIM i AS INTEGER
     FOR i = 0 TO LEN(z.worte) - 1
         DIM w AS Wort = z.worte[i]
@@ -596,7 +597,9 @@ FUNCTION umgekehrt(b AS Block) AS Block
         IF l.stil = "fett-kursiv" THEN stil = "fett"
         ARRAY_PUSH(neu, NEW Lauf(l.text, stil))
     NEXT
-    RETURN NEW Block(b.art, neu)
+    DIM aus AS Block = NEW Block(b.art, neu)
+    aus.lage = b.lage
+    RETURN aus
 END FUNCTION
 
 ' Absatz, Zitat, Listenpunkt. Bliebe unten nur eine Zeile oder kaeme oben nur
@@ -613,7 +616,7 @@ SUB blockSetzen(s AS Satz, b AS Block, frisch AS BOOLEAN)
     DIM einzug AS FLOAT = 0.0
     DIM k AS Block = b
     DIM punkt AS BOOLEAN = b.art = "punkt" OR b.art = "nummer"
-    IF b.art = "absatz" AND NOT frisch THEN einzug = IIF(s.art.normseite, raum * 3.0, s.art.einzug)
+    IF b.art = "absatz" AND b.lage = "" AND NOT frisch THEN einzug = IIF(s.art.normseite, raum * 3.0, s.art.einzug)
     IF b.art = "zitat" THEN
         links = s.art.zeile * 1.6
         schmal = s.art.zeile * 3.2
@@ -623,7 +626,11 @@ SUB blockSetzen(s AS Satz, b AS Block, frisch AS BOOLEAN)
         schmal = links
     END IF
     DIM breite AS FLOAT = s.breite - schmal
+    ' getrennt wird, um Zeilen zu fuellen -- mittig und rechts bleibt ihr Rand ohnehin frei
+    DIM muster AS Trennmuster = s.art.muster
+    IF b.lage <> "" THEN s.art.muster = NIL
     DIM zeilen AS ARRAY OF Zeile = zeilenAus(s, worteAus(s, k, s.art.schrift, g), breite, einzug, g, raum)
+    s.art.muster = muster
     notenSetzen(s, zeilen)
     DIM n AS INTEGER = LEN(zeilen)
     DIM hier AS INTEGER = 0             ' Zeilen dieses Absatzes auf dieser Seite
@@ -643,7 +650,7 @@ SUB blockSetzen(s AS Satz, b AS Block, frisch AS BOOLEAN)
             DIM marke AS Wort = wortVon(s, IIF(b.art = "punkt", "•", b.marke), s.art.schrift, g, FALSE)
             ARRAY_PUSH(letzteSeite(s).stuecke, NEW Stueck(s.art.links + MAX(0.0, links - marke.breite - raum * 2.0), s.voll, marke.text + " ", marke.schrift, g))
         END IF
-        zeileSetzen(s, zeilen[i], s.art.links + links + ab, breite - ab, IIF(s.art.blocksatz AND i < n - 1, "block", "links"), s.voll, g, raum)
+        zeileSetzen(s, zeilen[i], s.art.links + links + ab, breite - ab, IIF(b.lage <> "", b.lage, IIF(s.art.blocksatz AND i < n - 1, "block", "links")), s.voll, g, raum)
         s.voll = s.voll + 1
         hier = hier + 1
         notenAblegen(s, zeilen[i].noten, s.voll)
@@ -797,7 +804,7 @@ FUNCTION setzen(b AS Buchtext, art AS Satzart, schriften AS ARRAY OF Buchschrift
     DIM s AS Satz = satzAnlegen(b, art, schriften)
     DIM g AS FLOAT = art.groesse
     DIM frisch AS BOOLEAN = TRUE        ' nach einer Ueberschrift oder Luecke: kein Einzug
-    DIM vorher AS STRING = ""           ' "absatz", "zitat", "punkt", "nummer", sonst ""
+    DIM vorher AS STRING = ""           ' die Sorte des Blocks davor (blockSorte$), "" nach einer Ueberschrift oder Luecke
     DIM k AS Block
     FOR EACH k IN b.bloecke
         SELECT CASE k.art
@@ -833,8 +840,8 @@ FUNCTION setzen(b AS Buchtext, art AS Satzart, schriften AS ARRAY OF Buchschrift
                 frisch = TRUE
                 vorher = ""
             CASE ELSE
-                DIM sorte AS STRING = k.art
-                ' um Zitate, Listen und jedes Bild ist eine Zeile Luft
+                DIM sorte AS STRING = blockSorte$(k)
+                ' um Zitate, Listen, Ausgerichtetes und jedes Bild ist eine Zeile Luft
                 IF vorher <> "" AND (sorte <> vorher OR sorte = "bild") THEN
                     IF s.voll > 0 AND s.voll < unten(s) THEN s.voll = s.voll + 1
                     frisch = TRUE

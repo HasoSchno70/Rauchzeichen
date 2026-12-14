@@ -145,12 +145,12 @@ SUB fliessSetzen(s AS Satz, b AS Buchtext, jede AS BOOLEAN)
                 luft = 0
                 vorher = "kopf"
             CASE ELSE
-                IF luft = 0 AND vorher <> "kopf" AND (NOT jede OR k.art = "bild" OR vorher = "bild") AND (vorher <> k.art OR k.art = "bild") THEN luft = 1
+                IF luft = 0 AND vorher <> "kopf" AND (NOT jede OR k.art = "bild" OR vorher = "bild") AND (vorher <> blockSorte$(k) OR k.art = "bild") THEN luft = 1
                 DIM frisch AS BOOLEAN = jede OR luft > 0 OR vorher = "kopf"
                 IF s.voll > 0 THEN s.voll = MIN(s.voll + luft, unten(s))
                 luft = 0
                 blockSetzen(s, k, frisch)
-                vorher = k.art
+                vorher = blockSorte$(k)
         END SELECT
     NEXT
 END SUB

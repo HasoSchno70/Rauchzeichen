@@ -58,6 +58,12 @@ FUNCTION absatzDocx$(vorlage AS STRING, dazu AS STRING, innen AS STRING) AS STRI
     RETURN "<w:p>" + wie + innen + "</w:p>" + LF
 END FUNCTION
 
+' Was ein mittiger oder rechter Absatz dazu braucht
+FUNCTION lageDocx$(lage AS STRING) AS STRING
+    IF lage = "" THEN RETURN ""
+    RETURN "<w:jc w:val='" + IIF(lage = "mitte", "center", "right") + "'/>"
+END FUNCTION
+
 FUNCTION notenZahlDocx$(zeichen AS STRING) AS STRING
     RETURN w$("<w:r><w:rPr><w:rStyle w:val='FootnoteReference'/></w:rPr>" + zeichen + "</w:r>")
 END FUNCTION
@@ -176,17 +182,19 @@ FUNCTION dokumentDocx$(b AS Buchtext, bau AS Wordbau, norm AS BOOLEAN, titelei A
             CASE "bild"
                 ARRAY_PUSH(zeilen, bildDocx$(b, bau, k, umbruch))
             CASE "zitat"
-                ARRAY_PUSH(zeilen, absatzDocx$("Quote", umbruch, innen))
+                ARRAY_PUSH(zeilen, absatzDocx$("Quote", umbruch + lageDocx$(k.lage), innen))
             CASE "punkt"
                 ARRAY_PUSH(zeilen, absatzDocx$("ListBullet", umbruch, innen))
             CASE "nummer"
                 IF vorher <> "nummer" THEN ARRAY_PUSH(bau.listen, INT(VAL(k.marke)))
                 ARRAY_PUSH(zeilen, absatzDocx$("ListNumber", umbruch + "<w:numPr><w:ilvl w:val='0'/><w:numId w:val='" + STR$(LEN(bau.listen) + 1) + "'/></w:numPr>", innen))
             CASE ELSE
-                ARRAY_PUSH(zeilen, absatzDocx$(IIF(frisch, "ErsterAbsatz", ""), umbruch, innen))
+                ' wo sich die Ausrichtung aendert, ist eine Zeile Luft und kein Einzug
+                DIM luft AS BOOLEAN = LEFT$(vorher, 6) = "absatz" AND vorher <> blockSorte$(k)
+                ARRAY_PUSH(zeilen, absatzDocx$(IIF(frisch OR luft OR k.lage <> "", "ErsterAbsatz", ""), umbruch + IIF(luft, "<w:spacing w:before='" + IIF(norm, "465", "240") + "'/>", "") + lageDocx$(k.lage), innen))
         END SELECT
         frisch = k.art <> "absatz"
-        vorher = k.art
+        vorher = blockSorte$(k)
     NEXT
     IF LEN(bau.offen) > 0 THEN ARRAY_PUSH(zeilen, absatzDocx$("", "", laeufeDocx$(bau, NEW Block("absatz", []))))
     ' eine Normseite: 60 Zeichen zu 7,2 Punkt, 30 Zeilen zu 8,2 mm

@@ -1,0 +1,279 @@
+' Links, mittig, rechts: das Zeichen vorn in der Zeile, was das Formatieren und
+' die Eingabetaste daraus machen, und dass es in jeder Ausgabe ankommt.
+
+=== das zeichen vorn in der zeile
+IMPORT "rz.dh"
+DIM z AS STRING
+FOR EACH z IN [":-: Mitte", "-: Rechts", "> -: Goethe", "> > :-: tief", ":-:", "-:ohne", ":-", "- : Punkt", "- -: Punkt", "# :-: Kopf", "Text -: hier", " :-: gerueckt"]
+    PRINT "["; z; "] "; zeilenArt$(z); "/"; zeilenLage$(z); " "; praefixLaenge(z)
+NEXT
+DIM t AS STRING = ":-: Eins **zwei**" + CHR$(13) + LF + "> -: Drei" + LF + "Vier"
+DIM b AS Bereich
+FOR EACH b IN auszeichnungen(t)
+    PRINT b.tag; " ["; eineZeile$(MID$(t, b.von, b.bis - b.von)); "]"
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/_ausrichtung.dh"
+--- erwartet
+[:-: Mitte] /mitte 4
+[-: Rechts] /rechts 3
+[> -: Goethe] zitat/rechts 5
+[> > :-: tief] zitat/mitte 8
+[:-:] /mitte 3
+[-:ohne] / 0
+[:-] / 0
+[- : Punkt] liste/ 2
+[- -: Punkt] liste/ 2
+[# :-: Kopf] h1/ 2
+[Text -: hier] / 0
+[ :-: gerueckt] / 0
+zeichen [:-: ]
+mitte [:-: Eins **zwei**]
+lagezeichen [:-: ]
+fett [**zwei**]
+zeichen [**]
+zeichen [**]
+zitat [> -: Drei]
+zeichen [> -: ]
+rechts [> -: Drei]
+lagezeichen [> -: ]
+
+=== ausrichten
+IMPORT "rz.dh"
+DIM t AS STRING = "Eins" + LF + LF + "> Zwei" + CHR$(13) + LF + "# Kopf" + LF + "- Punkt" + LF + "   drei"
+DIM m AS Ersatz = absatzLage(t, 0, LEN(t), "mitte")
+zeigErsatz(t, m)
+DIM u AS STRING = m.text
+zeigErsatz(u, absatzLage(u, 0, LEN(u), "rechts"))
+zeigErsatz(u, absatzLage(u, 0, LEN(u), ""))
+' die Schreibmarke bleibt im Wort; eine einzelne leere Zeile bekommt es
+zeigErsatz("Eins", absatzLage("Eins", 2, 2, "mitte"))
+zeigErsatz(":-: Eins", absatzLage(":-: Eins", 6, 6, ""))
+zeigErsatz("", absatzLage("", 0, 0, "rechts"))
+PRINT absatzLageBei$(u, 5); "/"; absatzLageBei$(u, 9); "/"; absatzLageBei$("Text", 2)
+--- datei rz.dh
+IMPORT "{sammlung}/_ausrichtung.dh"
+--- erwartet
+[:-: Eins||> :-: Zwei<CR>|# Kopf|- Punkt|:-: drei] 4-45
+[-: Eins||> -: Zwei<CR>|# Kopf|- Punkt|-: drei] 3-42
+[Eins||> Zwei<CR>|# Kopf|- Punkt|drei] 0-33
+[:-: Eins] 6-6
+[Eins] 2-2
+[-: ] 3-3
+mitte//
+
+=== ein anderes format behaelt die lage, wo es eine gibt
+IMPORT "rz.dh"
+DIM z, a AS STRING
+FOR EACH z IN [":-: Text", "> -: Text"]
+    FOR EACH a IN ["", "zitat", "h2", "liste"]
+        PRINT a; " ["; zeileMitArt$(z, a); "]"
+    NEXT
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/_ausrichtung.dh"
+--- erwartet
+ [:-: Text]
+zitat [> :-: Text]
+h2 [## Text]
+liste [- Text]
+ [-: Text]
+zitat [> -: Text]
+h2 [## Text]
+liste [- Text]
+
+=== die eingabetaste
+IMPORT "rz.dh"
+SUB eingabe(t AS STRING, pos AS INTEGER)
+    DIM neu AS STRING = LEFT$(t, pos) + LF + MID$(t, pos)
+    zeigErsatz(neu, lageWeiter(neu, pos + 1))
+END SUB
+eingabe(":-: Eins", 8)
+eingabe("Vor" + LF + "> -: Eins zwei", 13)
+eingabe(":-: " + LF + "Danach", 4)
+' zwischen Zeichen und Text: darueber wird eine leere Zeile frei
+eingabe(":-: Eins", 4)
+eingabe(":-: Eins", 0)
+eingabe("Eins", 4)
+eingabe("- Eins", 6)
+--- datei rz.dh
+IMPORT "{sammlung}/_ausrichtung.dh"
+--- erwartet
+[:-: Eins|:-: ] 13-13
+[Vor|> -: Eins|> -:  zwei] 19-19
+[|Danach] 0-0
+[:-: |:-: Eins] 9-9
+nichts
+nichts
+nichts
+
+=== auf der seite: mittig, rechts, ohne einzug, mit luft
+IMPORT "rz.dh"
+DIM lang AS STRING = REPEAT$("Sommerabend ", 11)
+DIM t AS STRING = JOIN$(["# Titel", "Vorn.", "Mit Einzug.", ":-: Mittig", ":-: noch einer", "-: Berlin, im Mai", "Danach.", "Mit Einzug.", "> Zitat", "> -: Goethe", "-: " + lang], LF)
+PRINT "-- Artikel"
+zeigSeiten(druckSatz(druckText(t, "X", "", "de"), NIL, druckWahl("artikel", TRUE), sch))
+PRINT "-- Buch"
+DIM a AS Satzart = buchseite("a5", "serif", 10.0, TRUE, FALSE, NIL)
+DIM b AS Buchtext = buchAusText(REPLACE$(t, "# Titel", "## Eins"), "", "", "de")
+zeigSeiten(satzPdf(b, a, buchSchriften([])))
+--- datei rz.dh
+IMPORT "{sammlung}/_ausrichtung.dh"
+--- erwartet
+-- Artikel
+Titel <0 >143
+   +1
+Vorn. <0 >146
+Mit Einzug. <5 >128
+   +1
+Mittig <72 >72
+noch einer <68 >68
+   +1
+Berlin, im Mai <128 >0
+   +1
+Danach. <0 >140
+Mit Einzug. <5 >128
+   +1
+Zitat <8 >139
+Goethe <134 >8
+   +1
+Sommerabend Sommerabend Sommerabend Sommerabend Sommerabend <8 >0
+Sommerabend Sommerabend Sommerabend Sommerabend Sommerabend <8 >0
+Sommerabend <128 >0
+-- Buch
+Eins <49 >49
+   +3
+Vorn. <0 >100
+Mit Einzug. <5 >84
+   +1
+Mittig <49 >49
+noch einer <45 >45
+   +1
+Berlin, im Mai <84 >0
+   +1
+Danach. <0 >95
+Mit Einzug. <5 >84
+   +1
+Zitat <8 >93
+Goethe <89 >8
+   +1
+Sommerabend Sommerabend Sommerabend Sommerabend <2 >0
+Sommerabend Sommerabend Sommerabend Sommerabend <2 >0
+Sommerabend Sommerabend Sommerabend <29 >0
+
+=== getrennt wird nur, wo zeilen voll werden sollen
+IMPORT "rz.dh"
+DIM m AS Trennmuster = musterAus("UTF-8" + LF + "u1f" + LF)
+DIM t AS STRING = "Sie laufen und laufen und laufen und laufen."
+DIM z AS STRING
+FOR EACH z IN ["", "-: ", ":-: "]
+    DIM a AS Satzart = buchseite("a6", "serif", 10.0, FALSE, FALSE, m)
+    a.rechts = 105.0 - a.links - 37.0
+    DIM s AS Satz = setzen(buchAusText(z + t, "", "", "de"), a, buchSchriften([]))
+    zeigSeiten(s)
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/_ausrichtung.dh"
+--- erwartet
+Sie laufen und lau- <0 >3
+fen und laufen und <0 >3
+laufen. <0 >25
+Sie laufen und <11 >0
+laufen und laufen <6 >0
+und laufen. <17 >0
+Sie laufen und <6 >6
+laufen und laufen <3 >3
+und laufen. <8 >8
+
+=== html und epub
+IMPORT "rz.dh"
+DIM b AS Buchtext = buchAusText(JOIN$(["## Eins", "Vorn.", ":-: Mittig", ":-: noch **einer**", "-: Berlin", "Danach.", "Weiter.", "> Zitat", "> -: Goethe", ":-:", "Ende."], LF), "", "", "de")
+PRINT bloeckeHtml$(b, 0, LEN(b.bloecke), 2, TRUE)
+DIM z AS STRING
+FOR EACH z IN REGEX_FIND_ALL(htmlStil$() + LF + "-- EPUB" + LF + epubStil$(), "(?m)^(?:-- EPUB|.*p\.(?:mitte|rechts|luft).*)$")
+    PRINT z
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/_ausrichtung.dh"
+--- erwartet
+<h2 class="kapitel" id="a1">Eins</h2>
+<p class="erster">Vorn.</p>
+<p class="mitte luft">Mittig</p>
+<p class="mitte">noch <strong>einer</strong></p>
+<p class="rechts luft">Berlin</p>
+<p class="erster luft">Danach.</p>
+<p>Weiter.</p>
+<blockquote>
+<p>Zitat</p>
+<p class="rechts">Goethe</p>
+</blockquote>
+<p class="erster">Ende.</p>
+
+p.mitte { text-align: center; text-indent: 0; }
+p.rechts { text-align: right; text-indent: 0; }
+p.luft { margin-top: 1.2rem; }
+-- EPUB
+p.mitte, blockquote p.mitte { text-align: center; text-indent: 0; }
+p.rechts, blockquote p.rechts { text-align: right; text-indent: 0; }
+p.luft { margin-top: 1em; }
+
+=== word: hin und zurueck, und aus fremden dateien
+IMPORT "rz.dh"
+DIM t AS STRING = JOIN$(["## Eins", "", "Vorn.", "", ":-: Mittig", "", ":-: noch **einer**", "", "-: Berlin", "", "Danach.", "", "> Zitat", "> -: Goethe", "", "Ende."], LF)
+DIM b AS Buchtext = buchAusText(t, "", "", "de")
+DIM z AS STRING
+FOR EACH z IN REGEX_FIND_ALL(dokumentDocx$(b, NEW Wordbau(), FALSE, FALSE), "<w:p>.*")
+    IF INSTR(z, "w:jc") >= 0 OR INSTR(z, "w:spacing") >= 0 THEN PRINT REGEX_REPLACE(z, "</w:pPr>.*", "")
+NEXT
+FILE_WRITE_BYTES("a.docx", buchDocx(b, FALSE, TRUE, "2026-12-12T10:00:00Z"))
+PRINT TRIM$(wordText$(wordLesen("a.docx"))) = t
+' ein fremdes Programm: die Lage steht am Absatz oder in der Vorlage
+fremd("b.docx", p$("", "Mitte", "<w:jc w:val='center'/>") + p$("", "Links.") + p$("Gruss", "Ort") + p$("", "Ende", "<w:jc w:val='end'/>") + p$("", "Block.", "<w:jc w:val='both'/>") + p$("", "-: kein Zeichen") + p$("", ":-: auch nicht", "<w:jc w:val='center'/>"), ["styles|<w:style w:type='paragraph' w:styleId='Gruss'><w:name w:val='gruss'/><w:pPr><w:jc w:val='right'/></w:pPr></w:style>"])
+PRINT REPLACE$(wordText$(wordLesen("b.docx")), CHR$(8203), "<0>")
+--- datei rz.dh
+IMPORT "{sammlung}/_ausrichtung.dh"
+--- erwartet
+<w:p><w:pPr><w:pStyle w:val="ErsterAbsatz"/><w:spacing w:before="240"/><w:jc w:val="center"/>
+<w:p><w:pPr><w:pStyle w:val="ErsterAbsatz"/><w:jc w:val="center"/>
+<w:p><w:pPr><w:pStyle w:val="ErsterAbsatz"/><w:spacing w:before="240"/><w:jc w:val="right"/>
+<w:p><w:pPr><w:pStyle w:val="ErsterAbsatz"/><w:spacing w:before="240"/>
+<w:p><w:pPr><w:pStyle w:val="Quote"/><w:jc w:val="right"/>
+TRUE
+:-: Mitte
+
+Links.
+
+-: Ort
+
+-: Ende
+
+Block.
+
+<0>-: kein Zeichen
+
+:-: <0>:-: auch nicht
+
+=== suche, vorlesen, stil und regeln uebergehen es
+IMPORT "rz.dh"
+PRINT fundAuszug(":-: Der Drache", 8, 6); " "; fundAuszug("> -: Der Drache", 9, 6); " "; fundAuszug("> Der Drache", 6, 6); " "; fundAuszug("- Der Drache", 6, 6)
+DIM s AS Lesesatz
+FOR EACH s IN lesesaetze(":-: Er kam." + LF + LF + "> -: Er ging.")
+    PRINT s.von; "-"; s.bis; " ["; s.text; "]"
+NEXT
+PRINT woerter(":-: Er kam."); " "; namensvorschlag$(":-: Der Drache")
+DIM f AS Schreibfehler
+DIM aus AS ARRAY OF Schreibfehler
+regelfunde(":-: er kam nicht." + LF + "-: Der Ort, im Mai" + LF + "> -: Goethe" + LF + ":-:", "de", MILLIS() + 60000, aus)
+FOR EACH f IN aus
+    PRINT f.art; " "; f.von; " ["; f.wort; "]"
+NEXT
+DIM r AS Stilbericht = stilPruefen(":-: Der Drache kam." + LF + "-: Er ging.", [])
+PRINT stilZeile$(r)
+--- datei rz.dh
+IMPORT "{sammlung}/_ausrichtung.dh"
+--- erwartet
+(Der , Drache, ) (Der , Drache, ) (Der , Drache, ) (Der , Drache, )
+4-11 [Er kam.]
+18-26 [Er ging.]
+2 Der Drache.md
+Lesbarkeit 2 – leicht · 2 Wörter je Satz

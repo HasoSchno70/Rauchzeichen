@@ -216,7 +216,6 @@ END SUB
 ' hinter der Marke dazukam, wird angesehen -- nie etwas Eingefuegtes oder
 ' Zurueckgeholtes. Strg+Z nimmt erst die Berichtigung zurueck.
 SUB tippen()
-    IF NOT tippAn THEN RETURN
     DIM t AS STRING = GTK_GET_TEXT$(blatt)
     DIM n AS INTEGER = LEN(t) - LEN(tippStand)
     DIM pos AS INTEGER = GTK_TEXT_GET_CURSOR(blatt)
@@ -225,6 +224,17 @@ SUB tippen()
     IF n < 1 OR n > 3 OR pos < n THEN RETURN
     IF LEFT$(t, pos - n) <> LEFT$(vorher, pos - n) OR MID$(t, pos) <> MID$(vorher, pos - n) THEN RETURN
     DIM i AS INTEGER = pos - n
+    IF n = 1 AND MID$(t, i, 1) = LF THEN
+        ' der naechste Absatz steht wie dieser
+        DIM e AS Ersatz = lageWeiter(t, pos)
+        IF e <> NIL THEN
+            GTK_TEXT_REPLACE(blatt, e.von, e.bis, e.text)
+            GTK_TEXT_SET_CURSOR(blatt, e.selVon)
+            tippStand = LEFT$(t, e.von) + e.text + MID$(t, e.bis)
+            RETURN
+        END IF
+    END IF
+    IF NOT tippAn THEN RETURN
     WHILE i < pos
         i = i + 1
         DIM h AS Tipphilfe = tippHilfe(t, i, tippStil, rechtSprache$() = "de")

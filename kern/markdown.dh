@@ -14,6 +14,9 @@ CONST CR = CHR$(13)
 CONST FUSSNOTE_MUSTER = "\^\[(?:[^\[\]\n]|\[[^\[\]\n]*\])*\]"
 CONST BILD_VORN = "^[ \t]*!\[(?:[^\[\]\n]|\[[^\[\]\n]*\])*\]"
 CONST BILD_HINTEN = "\((?:[^()\n]|\([^()\n]*\))+\)(?:\{[^{}\n]*\})?[ \t]*$"
+' Wie ein Absatz oder Zitat steht, sagt sein Anfang, so wie in den Tabellen von
+' Markdown: ":-: Text" = mittig, "-: Text" = rechts, ohne = links.
+CONST LAGE_MUSTER = "^((?:>[ \t]?)*)(:-:|-:)(?:[ \t]+|$)"
 CONST NOTIZ_MUSTER = "(?s:<!--.*?(?:-->|\z))"
 
 ' Eine Zeile ohne das CR eines Windows-Zeilenendes (die Datei behaelt es)
@@ -57,6 +60,21 @@ FUNCTION zeilenArt$(zeile AS STRING) AS STRING
         IF REGEX_TEST(zeile, BILD_VORN + BILD_HINTEN) THEN RETURN "bild"
     END IF
     RETURN ""
+END FUNCTION
+
+' Wie steht der Absatz? "mitte", "rechts" oder "" = links. Ueberschriften,
+' Listen, Bilder und Szenenwechsel haben ihre Lage fuer sich.
+FUNCTION zeilenLage$(zeile AS STRING) AS STRING
+    IF INSTR(zeile, "-:") < 0 THEN RETURN ""
+    DIM vorn AS STRING = TRIM$(REGEX_FIND(zeile, LAGE_MUSTER))
+    IF vorn = "" THEN RETURN ""
+    RETURN IIF(RIGHT$(vorn, 3) = ":-:", "mitte", "rechts")
+END FUNCTION
+
+' Und das Zeichen dafuer
+FUNCTION lagePraefix$(lage AS STRING) AS STRING
+    IF lage = "mitte" THEN RETURN ":-: "
+    RETURN IIF(lage = "rechts", "-: ", "")
 END FUNCTION
 
 ' --- Bilder -------------------------------------------------------------------------
@@ -134,9 +152,11 @@ FUNCTION praefixLaenge(zeile AS STRING) AS INTEGER
         CASE "h1", "h2", "h3"
             RETURN LEN(REGEX_FIND(zeile, "^#+[ \t]*"))
         CASE "zitat"
-            RETURN LEN(REGEX_FIND(zeile, "^(>[ \t]?)+"))
+            RETURN LEN(REGEX_FIND(zeile, IIF(zeilenLage$(zeile) = "", "^(>[ \t]?)+", LAGE_MUSTER)))
         CASE "liste"
             RETURN LEN(REGEX_FIND(zeile, "^[ \t]*([-*+]|[0-9]+[.)])[ \t]+"))
+        CASE ""
+            IF zeilenLage$(zeile) <> "" THEN RETURN LEN(REGEX_FIND(zeile, LAGE_MUSTER))
     END SELECT
     RETURN 0
 END FUNCTION
@@ -221,7 +241,16 @@ FUNCTION auszeichnungen(text AS STRING) AS ARRAY OF Bereich
                 ARRAY_PUSH(b, NEW Bereich("aufzaehlung", start, start + vorn))
             CASE "szene"
                 ARRAY_PUSH(b, NEW Bereich("szene", start, ende))
+            CASE ""
+                IF vorn > 0 THEN ARRAY_PUSH(b, NEW Bereich("zeichen", start, start + vorn))
         END SELECT
+        IF vorn > 0 AND (art = "" OR art = "zitat") THEN
+            DIM lage AS STRING = zeilenLage$(z)
+            IF lage <> "" THEN
+                ARRAY_PUSH(b, NEW Bereich(lage, start, ende))
+                ARRAY_PUSH(b, NEW Bereich("lagezeichen", start, start + vorn))
+            END IF
+        END IF
         IF art = "bild" THEN
             DIM ab, n AS INTEGER
             (ab, n) = bildTextPos(z)

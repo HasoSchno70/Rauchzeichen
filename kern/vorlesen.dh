@@ -132,7 +132,7 @@ END FUNCTION
 ' Der Absatz ohne seine Auszeichnung; `weg` merkt, was wo fehlt
 SUB zeichenWeg(a AS Leseabsatz)
     a.text = a.roh
-    IF NOT REGEX_TEST(a.roh, "[*_#>]|(?m)^[ \t]*[-+]") THEN RETURN
+    IF NOT REGEX_TEST(a.roh, "[*_#>]|(?m)^[ \t]*[-+:]") THEN RETURN
     DIM t AS STRING = a.roh
     DIM b AS Bereich
     FOR EACH b IN auszeichnungen(a.roh)

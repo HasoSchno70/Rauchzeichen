@@ -60,7 +60,7 @@ FUNCTION namensvorschlag$(t AS STRING) AS STRING
     FOR EACH z IN zeilen
         z = REGEX_REPLACE(z, "<!--.*?-->|\^\[[^\[\]]*\]|^\s*!\[.*\]\(.*\).*$", "")      ' Notiz, Fussnote, Bild: kein Name
         ' Markdown-Zeichen vorn weg, Verbotenes in Dateinamen ersetzen
-        DIM name AS STRING = TRIM$(REGEX_REPLACE(z, "^[#>*\-\s]+", ""))
+        DIM name AS STRING = TRIM$(REGEX_REPLACE(z, "^[#>*:\-\s]+", ""))
         name = TRIM$(REGEX_REPLACE(name, "[\\/:*?" + CHR$(34) + "<>|]+", " "))
         name = REGEX_REPLACE(name, "\s+", " ")
         IF woerter(name) > 0 THEN
