@@ -13,6 +13,8 @@ DIM BILD_BREITEN AS ARRAY OF INTEGER = [0, 25, 50, 75, 100]
 DIM bildStelle AS INTEGER = -1      ' wo die gezeigte Bildzeile anfaengt, -1 = keine
 DIM bildSchau AS STRING = ""        ' welche Datei die Leiste zeigt
 DIM bildSchauNr AS INTEGER = 0
+DIM bildFrueher AS ARRAY OF Bildstand       ' wie es frueher war, das neueste zuerst
+DIM bildFrueherPunkte AS ARRAY OF GTKWIDGET ' dieselben im Menue der Leiste
 DIM bildBreiteFremd AS INTEGER = 0  ' eine Breite, die nicht in der Liste steht
 
 ' Von wo aus die Dateien der Bilder gelten; "" = der Text liegt noch nirgends
@@ -164,11 +166,84 @@ SUB bildleisteZeigen()
     bildBreiteZeigen(bildBreite(z))
     setzend = FALSE
     DIM datei AS STRING = bildDatei$(blattOrdner$(), bildWeg$(z))
-    DIM was AS STRING = IIF(datei = "", "fehlt: " + bildWeg$(z), datei)
+    DIM was AS STRING = IIF(datei = "", "fehlt: " + bildWeg$(z), bildKennung$(datei))
     IF was = bildSchau THEN RETURN
     bildSchau = was
     bildKleinZeigen(datei, bildWeg$(z))
+    bildFrueherZeigen(bildWeg$(z))
 END SUB
+
+' --- Wie ein Bild frueher war ----------------------------------------------------------------
+
+SUB bildFrueherZeigen(weg AS STRING)
+    DIM p AS GTKWIDGET
+    FOR EACH p IN bildFrueherPunkte
+        GTK_FREE(p)
+    NEXT
+    bildFrueherPunkte = []
+    bildFrueher = []
+    IF bildErlaubt(weg) AND blattOrdner$() <> "" THEN
+        siPlatzHolen()
+        bildFrueher = bildStaende(siPlatz, weg)
+    END IF
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(bildFrueher) - 1
+        DIM t AS STRING = fassungWann$(bildFrueher[i].wann, heute$())
+        t = UPPER$(LEFT$(t, 1)) + MID$(t, 1)
+        TRY
+            DIM w, h AS INTEGER
+            (w, h) = bildMass(bildFrueher[i].datei)
+            t = t + " · " + tausender$(w) + " × " + tausender$(h) + " Punkte"
+        CATCH e
+            t = t + " · lässt sich nicht lesen"
+        END TRY
+        p = GTK_MENU_ITEM(mBildFrueher, t, "bild_frueher:" + STR$(i))
+        GTK_SHOW(p)
+        ARRAY_PUSH(bildFrueherPunkte, p)
+    NEXT
+    GTK_SET_PROPERTY(kBildFrueher, "visible", LEN(bildFrueher) > 0)
+END SUB
+
+' Die Datei zurueck an ihren Platz; was dort liegt, kommt vorher in die Sicherungen
+SUB bildFrueherHolen(nr AS INTEGER)
+    DIM a AS INTEGER
+    DIM z AS STRING
+    (a, z) = bildHier()
+    IF a < 0 OR nr < 0 OR nr >= LEN(bildFrueher) THEN RETURN
+    DIM b AS Bildstand = bildFrueher[nr]
+    DIM da AS STRING = bildDatei$(blattOrdner$(), bildWeg$(z))
+    IF NOT siSichern() THEN RETURN
+    IF da <> "" AND ARRAY_INDEXOF(siPlatz.ohne, bildWeg$(z)) >= 0 THEN
+        melden("Nicht geholt: das Bild von jetzt ließ sich nicht sichern")
+        RETURN
+    END IF
+    TRY
+        bildZurueck(b.datei, IIF(da <> "", da, blattOrdner$() + "/" + REPLACE$(bildWeg$(z), "%20", " ")))
+    CATCH e
+        GTK_MESSAGE$(fenster, "Das Bild ließ sich nicht zurückholen:" + LF + e, "error")
+        RETURN
+    END TRY
+    bildleisteZeigen()
+    melden("Bild zurückgeholt, Stand " + fassungWann$(b.wann, heute$()) + IIF(da = "", "", " – das von eben liegt in den Sicherungen"))
+END SUB
+
+' Der Text kam von damals zurueck: was er an Bildern nennt und was es nicht mehr
+' gibt, kommt mit. Liefert, was dazu zu sagen ist.
+FUNCTION bilderMitText$(wann AS STRING) AS STRING
+    IF blattOrdner$() = "" THEN RETURN ""
+    DIM n AS INTEGER = 0
+    TRY
+        siPlatzHolen()
+        n = bilderNachholen(siPlatz, offenText$(), wann)
+    CATCH e
+        RETURN " – ein Bild darin ließ sich nicht zurückholen"
+    END TRY
+    IF n = 0 THEN RETURN ""
+    bildleisteZeigen()
+    RETURN IIF(n = 1, " – mit einem Bild", " – mit " + STR$(n) + " Bildern")
+END FUNCTION
+
+' --- Das kleine Bild und die Breite ----------------------------------------------------------
 
 SUB bildBreiteZeigen(breite AS INTEGER)
     DIM i AS INTEGER = ARRAY_INDEXOF(BILD_BREITEN, breite)
@@ -252,6 +327,10 @@ END SUB
 
 FUNCTION bildBefehl(tag AS STRING) AS BOOLEAN
     IF LEFT$(tag, 4) <> "bild" AND tag <> "fussnote" THEN RETURN FALSE
+    IF LEFT$(tag, 13) = "bild_frueher:" THEN
+        bildFrueherHolen(INT(VAL(MID$(tag, 13))))
+        RETURN TRUE
+    END IF
     DIM a AS INTEGER
     DIM z AS STRING
     SELECT CASE tag

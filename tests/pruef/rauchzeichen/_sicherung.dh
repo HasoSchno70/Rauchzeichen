@@ -12,6 +12,7 @@ IMPORT "../../../kern/fassungen.dh"
 IMPORT "../../../kern/regeln.dh"
 IMPORT "../../../kern/grammatik.dh"
 IMPORT "../../../kern/rechtschreibung.dh"
+IMPORT "../../../kern/buch.dh"
 IMPORT "../../../kern/sicherung.dh"
 
 ' "Nebel 1a2b3c4d" -> "Nebel #"
@@ -30,4 +31,26 @@ SUB zeigen(was AS STRING, s AS Sicherungsplatz)
         NEXT
         PRINT
     NEXT
+END SUB
+
+' Schreibt eine Datei samt ihrem Ordner
+SUB datei(pfad AS STRING, inhalt AS STRING)
+    IF PATH_DIR(pfad) <> "" AND NOT DIR_EXISTS(PATH_DIR(pfad)) THEN DIR_CREATE(PATH_DIR(pfad))
+    WRITEALL(pfad, inhalt)
+END SUB
+
+' Je Stand seine Bilder mit dem, was in der Kopie steht, und was im Ordner liegt
+SUB bilderZeigen(s AS Sicherungsplatz)
+    DIM z AS Sicherung
+    DIM b AS ARRAY OF STRING
+    FOR EACH z IN sicherungenVon(s)
+        PRINT "  "; MID$(z.wann, 8); " |";
+        FOR EACH b IN bilderIn(z)
+            PRINT " "; b[0]; "="; IIF(FILE_EXISTS(b[1]), READALL(b[1]), "weg");
+        NEXT
+        PRINT
+    NEXT
+    DIM da AS ARRAY OF STRING = [REGEX_REPLACE(BASENAME(n), " [0-9a-f]{16}", " #") FOR n IN DIR_LIST(s.ordner + "/bilder")]
+    SORT(da)
+    PRINT "  Kopien: "; JOIN$(da, ", ")
 END SUB

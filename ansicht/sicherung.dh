@@ -92,6 +92,8 @@ SUB siZeigen()
     END IF
     IF siFehler <> "" THEN
         GTK_SET_TEXT(siStand, "Die letzte Sicherung misslang: " + siFehler)
+    ELSEIF LEN(siPlatz.ohne) > 0 THEN
+        GTK_SET_TEXT(siStand, "Der Text ist gesichert, aber nicht: " + JOIN$([BASENAME(n) FOR n IN siPlatz.ohne], ", "))
     ELSEIF LEN(siListe) = 0 THEN
         GTK_SET_TEXT(siStand, "Noch keine Sicherung. Sie entstehen von selbst, sobald hier etwas steht.")
     ELSE
@@ -119,9 +121,11 @@ FUNCTION siDazu$(i AS INTEGER) AS STRING
     IF siTexte[i] = NIL THEN RETURN "ohne diese Szene"
     DIM t AS STRING = woerterText$(siTexte[i].anzahl)
     IF i + 1 < LEN(siTexte) THEN
+        DIM bilder AS BOOLEAN = bilderAnders(siListe[i], siListe[i + 1])
         IF siTexte[i + 1] <> NIL THEN
-            IF siTexte[i + 1].text = siTexte[i].text THEN RETURN t + " · hier wie davor"
+            IF siTexte[i + 1].text = siTexte[i].text THEN t = t + IIF(bilder, " · Text wie davor", " · hier wie davor")
         END IF
+        IF bilder THEN t = t + " · andere Bilder"
     END IF
     RETURN t
 END FUNCTION
@@ -166,14 +170,23 @@ FUNCTION siBuchNach(z AS Sicherung, ordner AS STRING) AS BOOLEAN
         END IF
     END IF
     IF NOT dokumentVerlassen() THEN RETURN FALSE
+    DIM fehlen AS INTEGER = 0
     TRY
         sicherungAuspacken(z, ordner)
         buchErgaenzen(buch.ordner, ordner)
+        fehlen = bilderFehlen(z, ordner)
     CATCH e
         GTK_MESSAGE$(fenster, "Das Buch ließ sich nicht zurückholen:" + LF + e, "error")
         RETURN FALSE
     END TRY
-    RETURN ladenAus(ordner + "/" + PROJEKT_DATEI)
+    IF NOT ladenAus(ordner + "/" + PROJEKT_DATEI) THEN RETURN FALSE
+    IF fehlen > 0 THEN melden("Das Buch von damals" + siFehlen$(fehlen))
+    RETURN TRUE
+END FUNCTION
+
+FUNCTION siFehlen$(n AS INTEGER) AS STRING
+    IF n = 0 THEN RETURN ""
+    RETURN IIF(n = 1, " – ein Bild fehlt", " – " + STR$(n) + " Bilder fehlen") + " auch in den Sicherungen"
 END FUNCTION
 
 SUB siBuchFragen()
@@ -193,14 +206,16 @@ END FUNCTION
 
 FUNCTION siWiederherstellen(z AS Sicherung, datei AS STRING) AS BOOLEAN
     IF NOT dokumentVerlassen() THEN RETURN FALSE
+    DIM fehlen AS INTEGER = 0
     TRY
         sicherungAuspacken(z, PATH_DIR(datei))
+        fehlen = bilderFehlen(z, PATH_DIR(datei))
     CATCH e
         GTK_MESSAGE$(fenster, "Das Wiederherstellen ging nicht:" + LF + e, "error")
         RETURN FALSE
     END TRY
     IF NOT ladenAus(datei) THEN RETURN FALSE
-    melden("Wiederhergestellt, Stand " + fassungWann$(z.wann, heute$()))
+    melden("Wiederhergestellt, Stand " + fassungWann$(z.wann, heute$()) + siFehlen$(fehlen))
     RETURN TRUE
 END FUNCTION
 

@@ -26,7 +26,29 @@ ihren Farben, ebenso der Stand jeder Szene.
 hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text.
 
-## Stand: Stufe 23 – Andere Wörter
+## Stand: Stufe 24 – Bilder in den Sicherungen
+
+![Die Bildleiste mit der Uhr, rechts die Sicherungen](screenshot-bildsicherung.png)
+
+**Die Sicherungen nehmen jetzt auch die Bilder mit**: die im Text, das
+Titelbild und die der Recherche. Ein gelöschtes oder überschriebenes Bild ist
+damit nicht mehr verloren.
+
+- **Ein Bild von früher:** Steht die Schreibmarke in einem Bild, erscheint in
+  seiner Leiste eine Uhr, sobald davon ein früheres Aussehen gesichert ist. Sie
+  nennt Zeitpunkt und Größe; ein Klick holt das Bild zurück. Das von eben kommt
+  vorher selbst in die Sicherungen, und geht das nicht, bleibt alles, wie es ist.
+- **Text und Bild zusammen:** Holt man eine Stelle oder einen ganzen Stand
+  zurück, kommen fehlende Bilder mit, so wie sie damals waren. Ein Bild, das noch
+  da ist, wird dabei nie überschrieben.
+- **Es braucht wenig Platz:** Jedes Bild liegt nur einmal da, egal wie viele
+  Stände es nennen, und geht mit dem letzten davon.
+- **Ließ sich ein Bild nicht sichern**, ist der Text trotzdem gesichert, und das
+  Feld *Sicherungen* nennt das Bild.
+
+Titelbild und Bilder der Recherche kommen mit *Ganzes Buch von damals …* zurück.
+
+Aus Stufe 23 – Andere Wörter:
 
 ![Andere Wörter für „ging“, schon in der richtigen Form](screenshot-synonyme.png)
 
@@ -212,12 +234,12 @@ dreißig Tagen der letzte je Tag, davor der letzte je Monat.
 - **Ist der Ordner eines Buchs verschwunden**, bietet die Startseite an, es aus
   der letzten Sicherung wiederherzustellen.
 - **Wo sie liegen:** je Buch ein Ordner mit gewöhnlichen ZIP-Dateien im
-  Datenordner, nicht beim Buch. Einen anderen Platz, zum Beispiel auf einer
+  Datenordner, nicht beim Buch; die Bilder daneben unter `bilder`. Einen anderen Platz, zum Beispiel auf einer
   zweiten Platte, nennt in der `einstellungen.ini` die Zeile
   `sicherungen=E:/Sicherungen` unter `[datei]`.
-- **Was nicht darin ist:** die Fassungen, die Bilder im Text, die Bilder und
-  Dokumente der Recherche, das Titelbild und der Papierkorb. Und solange sie auf derselben
-  Platte liegen, helfen sie nicht, wenn die Platte kaputtgeht.
+- **Was nicht darin ist:** die Fassungen, die Dokumente der Recherche (PDF und
+  andere) und der Papierkorb. Und solange sie auf derselben Platte liegen,
+  helfen sie nicht, wenn die Platte kaputtgeht.
 
 **Ändert ein anderes Programm die Datei** – OneDrive, ein anderer Editor, ein
 zweites Rauchzeichen –, überschreibt Rauchzeichen das nicht mehr still. Steht
@@ -810,7 +832,8 @@ das Ziehen und Ablegen (`GTK_DRAG_SOURCE`, `GTK_DROP_TARGET`) und
 22. ~~Vorlesen~~
 23. ~~Drucken mit Seitenansicht; Vorlagen für Brief, Artikel, Manuskript~~
 24. ~~Bilder und Fußnoten~~
-25. ~~Andere Wörter, in der richtigen Form eingesetzt~~ (dieser Stand)
+25. ~~Andere Wörter, in der richtigen Form eingesetzt~~
+26. ~~Bilder in den Sicherungen~~ (dieser Stand)
 
 ## Lizenz
 

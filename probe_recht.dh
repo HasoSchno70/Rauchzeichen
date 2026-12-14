@@ -15,7 +15,7 @@ SUB rechtLesen(was AS STRING)
             aus = aus + ","
         END IF
     NEXT
-    PRINT was; ": <"; aus; "> "; REPLACE$(LEFT$(t, 80), LF, "/"); " | "; REGEX_REPLACE(GTK_GET_TEXT$(statusLinks), "\d\d:\d\d", "hh:mm")
+    PRINT was; ": <"; aus; "> "; REPLACE$(LEFT$(t, 80), LF, "/"); " | "; REGEX_REPLACE(GTK_GET_TEXT$(statusLinks), "\d+:\d\d", "hh:mm")
 END SUB
 
 SUB rechtKlick(wort AS STRING)

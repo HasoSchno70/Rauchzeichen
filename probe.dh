@@ -9,7 +9,7 @@ DIM schritt AS INTEGER = 0
 DIM probeDatei AS STRING = datenOrdner + "/geschichte.md"
 
 SUB probeZeigen(was AS STRING)
-    PRINT was; ": "; GTK_GET_TEXT$(fenster); " | "; GTK_GET_TEXT$(statusRechts); " | "; REGEX_REPLACE(GTK_GET_TEXT$(statusLinks), "\d\d:\d\d", "hh:mm")
+    PRINT was; ": "; GTK_GET_TEXT$(fenster); " | "; GTK_GET_TEXT$(statusRechts); " | "; REGEX_REPLACE(GTK_GET_TEXT$(statusLinks), "\d+:\d\d", "hh:mm")
 END SUB
 
 SUB probeText(was AS STRING)

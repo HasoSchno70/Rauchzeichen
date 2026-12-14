@@ -25,6 +25,20 @@ SUB leisteWaehlen(i AS INTEGER)
     beiSignal("bild_breite", "changed")
 END SUB
 
+' Was die Leiste von frueher anbietet
+SUB frueherNennen(was AS STRING)
+    DIM p AS GTKWIDGET
+    PRINT was; ": "; GTK_GET_PROPERTY_BOOL(kBildFrueher, "visible");
+    FOR EACH p IN bildFrueherPunkte
+        PRINT " ["; REGEX_REPLACE(GTK_GET_TEXT$(p), "\d+:\d\d", "hh:mm"); "]";
+    NEXT
+    PRINT
+END SUB
+
+SUB frueherMeldung()
+    PRINT "    "; REGEX_REPLACE(GTK_GET_TEXT$(statusLinks), "\d+:\d\d", "hh:mm")
+END SUB
+
 SUB probeBild(datei AS STRING, w AS INTEGER, h AS INTEGER)
     DIM b AS IMAGE = IMAGE_NEW(w, h, RGB(120, 60, 30))
     IMAGE_SAVE(b, datei, FALSE)
@@ -118,6 +132,68 @@ SUB probeBilderSchritt()
             FILE_WRITE_BYTES(datenOrdner + "/w.docx", buchDocx(t, FALSE, TRUE, "2026-12-13T10:00:00Z"))
             PRINT wordAlsBuch(wordLesen(datenOrdner + "/w.docx"), datenOrdner + "/w.docx", datenOrdner + "/Wortbuch"); " "; buch.titel; " "; FILE_EXISTS(buch.ordner + "/bilder/Bild-1.png"); " "; LEN(fehlendeBilder(ausgabeBuch()))
             blattNennen("Aus Word")
+        CASE 7
+            ' ein Bild, wie es frueher war: ueberschrieben, dann geloescht
+            PRINT ladenAus(datenOrdner + "/buch/salz.md")
+            DIM meins AS STRING = blattOrdner$() + "/bilder/Das-Tal-1.png"
+            markeNach(INSTR(letzterText, "!["))
+            frueherNennen("Nichts von frueher")
+            SLEEP(1100)                  ' Uhrzeiten zaehlen in Sekunden
+            probeBild(meins, 120, 80)
+            markeNach(INSTR(letzterText, "!["))
+            leisteNennen("Ueberschrieben")
+            frueherNennen("Von frueher")
+            DIM alter AS GTKWIDGET = bildFrueherPunkte[0]
+            beiSignal("bild_frueher:0", "activate")
+            leisteNennen("Geholt")
+            frueherNennen("Getauscht")
+            TRY
+                PRINT "    noch im Menue: "; GTK_GET_TEXT$(alter)
+            CATCH weg
+                PRINT "    der alte Punkt ist aus dem Menue"
+            END TRY
+            frueherMeldung()
+            FILE_DELETE(meins)
+            markeNach(INSTR(letzterText, "!["))
+            frueherNennen("Geloescht")
+            beiSignal("bild_frueher:1", "activate")
+            leisteNennen("Wieder da")
+            frueherMeldung()
+        CASE 8
+            ' Bildzeile und Datei sind weg; der Text von damals bringt beides mit
+            SLEEP(1100)
+            DIM mit AS STRING = letzterText
+            GTK_SET_TEXT(blatt, "# Salz" + LF + "Nichts mehr.")
+            textHolen()
+            PRINT speichern()
+            FILE_DELETE(blattOrdner$() + "/bilder/Das-Tal-1.png")
+            GTK_SET_CHECKED(pSicherungen, TRUE)
+            beiSignal("si_menue", "toggled")
+            beiSignal("si_jetzt", "clicked")
+            PRINT "Staende: "; JOIN$([siDazu$(i) FOR i IN RANGE(0, LEN(siListe))], " / ")
+            siWaehlen(2)
+            PRINT "Im Vergleich: "; siTexte[1].text = mit
+            beiSignal("fs_alles", "clicked")
+            PRINT letzterText = mit; " "; FILE_EXISTS(blattOrdner$() + "/bilder/Das-Tal-1.png")
+            frueherMeldung()
+            ' dasselbe Stelle fuer Stelle
+            FILE_DELETE(blattOrdner$() + "/bilder/Das-Tal-1.png")
+            GTK_SET_TEXT(blatt, REPLACE$(mit, "![Das Tal](bilder/Das-Tal-1.png)" + LF, ""))
+            siWaehlen(2)
+            beiSignal("fs_stelle", "clicked")
+            PRINT letzterText = mit; " "; FILE_EXISTS(blattOrdner$() + "/bilder/Das-Tal-1.png")
+            frueherMeldung()
+            ' ein Bild laesst sich nicht sichern: gesagt, und das von heute bleibt
+            uebersichtSetzen(FALSE)
+            markeNach(INSTR(letzterText, "!["))
+            DIM hier AS STRING = blattOrdner$() + "/bilder/Das-Tal-1.png"
+            probeBild(hier, 90, 90)
+            markeNach(INSTR(letzterText, "!["))
+            DIR_CREATE(siPlatz.ordner + "/bilder/" + kopieName$(hier, SHA256_FILE$(hier)))
+            beiSignal("bild_frueher:0", "activate")
+            leisteNennen("Nicht gesichert")
+            frueherMeldung()
+            PRINT GTK_GET_TEXT$(siStand)
             beiSignal("beenden", "activate")
             RETURN
     END SELECT

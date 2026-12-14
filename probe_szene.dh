@@ -41,7 +41,7 @@ SUB probeSzeneSchritt()
             GTK_SET_TEXT(blatt, !"# Ankunft\nRauk geht. Anna sieht Rauk.\n\n* * *\n\nAnna bleibt.\n")
         CASE 2
             zielLesen("Geschrieben")
-            PRINT "Meldung: "; REGEX_REPLACE(GTK_GET_TEXT$(statusLinks), "\d\d:\d\d", "hh:mm")
+            PRINT "Meldung: "; REGEX_REPLACE(GTK_GET_TEXT$(statusLinks), "\d+:\d\d", "hh:mm")
             PRINT projektNeu(szenenBuch, TRUE)
             ' Oeffnen zaehlt nicht als Schreiben
             zielLesen("Projekt")

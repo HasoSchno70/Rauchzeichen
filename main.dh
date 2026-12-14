@@ -56,6 +56,7 @@
 ' Stufe 21: Drucken mit Seitenansicht; Vorlagen fuer Brief, Artikel, Manuskript.
 ' Stufe 22: Bilder und Fussnoten.
 ' Stufe 23: andere Woerter (Synonyme), gebeugt eingesetzt.
+' Stufe 24: Bilder in den Sicherungen.
 '
 ' RAUCHZEICHEN_DATEN    anderer Ordner fuer Einstellungen und Entwurf (Pruefungen)
 ' RAUCHZEICHEN_HINTEN   1 = das Fenster nimmt dem, der gerade tippt, nicht die Tastatur (wie die Proben)

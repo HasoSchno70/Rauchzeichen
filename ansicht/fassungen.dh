@@ -293,7 +293,7 @@ SUB stelleHolen()
     IF NOT vergleichAn() OR fsStelle < 0 OR fsStelle >= LEN(fsStellen) THEN RETURN
     DIM a AS Aenderung = fsStellen[fsStelle]
     blattUmschreiben(offenAb() + a.neuVon, offenAb() + a.neuBis, altesStueck$(a, fsOffen.text))
-    melden("Stelle zurückgeholt – rückgängig mit Strg+Z")
+    melden("Stelle zurückgeholt" + bilderMitText$(fsOffen.wann) + " – rückgängig mit Strg+Z")
 END SUB
 
 SUB fassungHolen()
@@ -313,7 +313,7 @@ SUB fassungHolen()
     blattUmschreiben(offenAb(), offenAb() + LEN(offenText$()), f.text)
     GTK_TEXT_SET_CURSOR(blatt, offenAb())
     fassungenZeigen()
-    melden("Zurückgeholt: " + fassungTitel$(f, heute$()) + IIF(neu, " – der Text davor ist festgehalten", IIF(projektOffen, "", " – der Text davor liegt in den Sicherungen")))
+    melden("Zurückgeholt: " + fassungTitel$(f, heute$()) + bilderMitText$(f.wann) + IIF(neu, " – der Text davor ist festgehalten", IIF(projektOffen, "", " – der Text davor liegt in den Sicherungen")))
 END SUB
 
 FUNCTION fassungBefehl(tag AS STRING) AS BOOLEAN

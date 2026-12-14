@@ -161,14 +161,14 @@ PRINT sicherungAnlegen(s, "szenen/Szene 1.md", !"Alt\r\nund gut", "2026-12-13 11
 --- datei rz.dh
 IMPORT "{sammlung}/_sicherung.dh"
 --- erwartet
-1 bleibt TRUE
+2 bleibt TRUE
 Plan Bild
 3 2026-12-13 09:00:00 TRUE
 1 FALSE Und dann ...md
 TRUE
 TRUE
 
-=== die bilder im text kommen beim zurueckholen vom buch von heute
+=== was der stand nicht hat, kommt beim zurueckholen vom buch von heute
 IMPORT "rz.dh"
 DIR_CREATE("Nebel")
 DIR_CREATE("Nebel/bilder")
@@ -184,3 +184,175 @@ PRINT READALL("Zurueck/bilder/tal.png"); " "; READALL("Zurueck/bilder/hoch.png")
 IMPORT "{sammlung}/_sicherung.dh"
 --- erwartet
 heute von damals 2
+
+=== bilder: jedes liegt einmal da, jeder stand weiss, welche seine sind
+IMPORT "rz.dh"
+DIM p AS Projekt = projektAnlegen("Nebel", "Nebel")
+DIM s AS Sicherungsplatz = sicherungsplatz("weg", "Nebel/projekt.rauch", TRUE)
+datei("Nebel/bilder/Das Tal.PNG", "eins")
+datei("Nebel/bilder/notiz.txt", "kein Bild")
+datei("Nebel/titelbild.jpg", "Titel")
+datei("Nebel/recherche/dateien/foto.jpeg", "Foto")
+datei("Nebel/recherche/dateien/plan.pdf", "Dokument")
+datei("Nebel/skizzen/a.png", "Skizze")
+datei("Nebel/skizzen/b.png", "nennt niemand")
+DIM t AS STRING = !"![Tal](bilder/Das%20Tal.PNG)\r\n![](skizzen/a.png)\nim Satz ![b](skizzen/b.png)\n![](bilder/fehlt.png)\n![](../Nebel/skizzen/b.png)"
+PRINT sicherungAnlegen(s, "szenen/Szene 1.md", t, "2026-12-13 09:00:00"); " "; sicherungAnlegen(s, "szenen/Szene 1.md", t, "2026-12-13 09:10:00")
+' ein neuer Text braucht keine neuen Kopien, ein neues Bild einen neuen Stand
+PRINT sicherungAnlegen(s, "szenen/Szene 1.md", "Neu", "2026-12-13 09:20:00")
+datei("Nebel/bilder/Das Tal.PNG", "zwei")
+PRINT sicherungAnlegen(s, "szenen/Szene 1.md", "Neu", "2026-12-13 09:30:00")
+FILE_DELETE("Nebel/bilder/Das Tal.PNG")
+PRINT sicherungAnlegen(s, "szenen/Szene 1.md", "Neu", "2026-12-13 09:40:00"); " "; sicherungAnlegen(s, "szenen/Szene 1.md", "Neuer", "2026-12-13 09:50:00")
+bilderZeigen(s)
+PRINT "Anders: "; JOIN$([STR$(bilderAnders(sicherungenVon(s)[i], sicherungenVon(s)[i + 1])) FOR i IN [0, 1, 2, 3]], " ")
+' ein neuer Start liest nach, was in der letzten steht
+PRINT sicherungAnlegen(sicherungsplatz("weg", "Nebel/projekt.rauch", TRUE), "szenen/Szene 1.md", "Neuer", "2026-12-13 10:00:00")
+--- datei rz.dh
+IMPORT "{sammlung}/_sicherung.dh"
+--- erwartet
+TRUE FALSE
+TRUE
+TRUE
+TRUE TRUE
+  13 09:50:00 | titelbild.jpg=Titel recherche/dateien/foto.jpeg=Foto
+  13 09:40:00 | titelbild.jpg=Titel recherche/dateien/foto.jpeg=Foto
+  13 09:30:00 | titelbild.jpg=Titel bilder/Das Tal.PNG=zwei recherche/dateien/foto.jpeg=Foto
+  13 09:20:00 | titelbild.jpg=Titel bilder/Das Tal.PNG=eins recherche/dateien/foto.jpeg=Foto
+  13 09:00:00 | titelbild.jpg=Titel bilder/Das Tal.PNG=eins recherche/dateien/foto.jpeg=Foto skizzen/a.png=Skizze
+  Kopien: Das Tal #.png, Das Tal #.png, a #.png, foto #.jpeg, titelbild #.jpg
+Anders: FALSE TRUE TRUE TRUE
+FALSE
+
+=== bilder eines einzelnen textes: nur seine
+IMPORT "rz.dh"
+datei("hier/Brief.md", "x")
+datei("hier/bilder/meins.png", "meins")
+datei("hier/bilder/fremd.png", "von einem anderen Text")
+datei("hier/titelbild.png", "auch nicht")
+DIM s AS Sicherungsplatz = sicherungsplatz("weg", "hier/Brief.md", FALSE)
+PRINT sicherungAnlegen(s, "Brief.md", "![](bilder/meins.png)", "2026-12-13 09:00:00")
+bilderZeigen(s)
+' eine Kopie ist verschwunden: beim naechsten Mal liegt sie wieder da
+FILE_DELETE(bilderIn(sicherungenVon(s)[0])[0][1])
+PRINT sicherungAnlegen(s, "Brief.md", "![](bilder/meins.png)", "2026-12-13 09:10:00"); " "; FILE_EXISTS(bilderIn(sicherungenVon(s)[0])[0][1])
+--- datei rz.dh
+IMPORT "{sammlung}/_sicherung.dh"
+--- erwartet
+TRUE
+  13 09:00:00 | bilder/meins.png=meins
+  Kopien: meins #.png
+FALSE TRUE
+
+=== geht ein bild nicht, ist der text trotzdem gesichert
+IMPORT "rz.dh"
+datei("hier/bilder/meins.png", "meins")
+datei("hier/Brief.md", "x")
+DIM s AS Sicherungsplatz = sicherungsplatz("weg", "hier/Brief.md", FALSE)
+datei(s.ordner + "/bilder", "hier kann kein Ordner hin")
+PRINT sicherungAnlegen(s, "Brief.md", "![](bilder/meins.png)", "2026-12-13 09:00:00"); " "; JOIN$(s.ohne, ",")
+zeigen("Text", s)
+FILE_DELETE(s.ordner + "/bilder")
+PRINT sicherungAnlegen(s, "Brief.md", "![](bilder/meins.png)", "2026-12-13 09:10:00"); " "; LEN(s.ohne)
+bilderZeigen(s)
+--- datei rz.dh
+IMPORT "{sammlung}/_sicherung.dh"
+--- erwartet
+TRUE bilder/meins.png
+Text: Brief #
+  2026-12-13 09:00:00 | 2026-12-13 09.00.00.zip | Brief.md=![](bilder/meins.png)
+TRUE 0
+  13 09:10:00 | bilder/meins.png=meins
+  13 09:00:00 |
+  Kopien: meins #.png
+
+=== mit dem letzten stand geht auch das bild
+IMPORT "rz.dh"
+datei("hier/Brief.md", "x")
+DIM s AS Sicherungsplatz = sicherungsplatz("weg", "hier/Brief.md", FALSE)
+DIM i AS INTEGER
+FOR i = 1 TO 4
+    datei("hier/bilder/b.png", "Bild " + STR$(i))
+    sicherungAnlegen(s, "Brief.md", "![](bilder/b.png)", "2026-12-0" + STR$(1 + (i - 1) \ 2) + " 0" + STR$(i) + ":00:00")
+NEXT
+datei(s.ordner + "/bilder/neu.rauchzeichen-tmp", "halb")
+bilderZeigen(s)
+' ein Stand, der sich nicht lesen laesst: dann bleibt alles
+datei(s.ordner + "/2026-12-04 10.00.00.zip", "kaputt")
+sicherungAnlegen(s, "Brief.md", "eins", "2026-12-03 09:00:00")
+PRINT LEN(sicherungenVon(s)); " "; LEN(DIR_LIST(s.ordner + "/bilder"))
+FILE_DELETE(s.ordner + "/2026-12-04 10.00.00.zip")
+sicherungAnlegen(s, "Brief.md", "zwei", "2026-12-05 09:00:00")
+bilderZeigen(s)
+--- datei rz.dh
+IMPORT "{sammlung}/_sicherung.dh"
+--- erwartet
+  02 04:00:00 | bilder/b.png=Bild 4
+  02 03:00:00 | bilder/b.png=Bild 3
+  01 02:00:00 | bilder/b.png=Bild 2
+  01 01:00:00 | bilder/b.png=Bild 1
+  Kopien: b #.png, b #.png, b #.png, b #.png, neu.rauchzeichen-tmp
+5 5
+  05 09:00:00 |
+  03 09:00:00 |
+  02 04:00:00 | bilder/b.png=Bild 4
+  01 02:00:00 | bilder/b.png=Bild 2
+  Kopien: b #.png, b #.png
+
+=== bilder zurueckholen: wie sie damals waren
+IMPORT "rz.dh"
+DIM p AS Projekt = projektAnlegen("Nebel", "Nebel")
+DIM s AS Sicherungsplatz = sicherungsplatz("weg", "Nebel/projekt.rauch", TRUE)
+DIM t AS STRING = "![](bilder/das%20tal.png)"
+DIM i AS INTEGER
+' 1 am Ersten, 2 am Zweiten und Dritten, 3 am Vierten; dazwischen einmal keins
+FOR EACH i IN [1, 2, 2, 3]
+    datei("Nebel/bilder/das tal.png", "Bild " + STR$(i))
+    sicherungAnlegen(s, "szenen/Szene 1.md", t + STR$(LEN(sicherungenVon(s))) + LF + t, "2026-12-1" + STR$(LEN(sicherungenVon(s)) + 1) + " 09:00:00")
+NEXT
+DIM b AS Bildstand
+PRINT "Frueher: "; JOIN$([b.wann + " " + READALL(b.datei) FOR b IN bildStaende(s, "bilder/das%20tal.png")], ", ")
+datei("Nebel/bilder/das tal.png", "Bild 2")
+PRINT "Ohne das von heute: "; JOIN$([READALL(b.datei) FOR b IN bildStaende(s, "bilder/das tal.png")], ", "); " | "; LEN(bildStaende(s, "bilder/nie.png"))
+' der Text kommt zurueck: was da ist, bleibt; was fehlt, kommt aus seiner Zeit
+PRINT bilderNachholen(s, t, "2026-12-11 08:00:00"); " "; READALL("Nebel/bilder/das tal.png")
+DIM w AS STRING
+FOR EACH w IN ["2026-12-01 00:00:00", "2026-12-12 09:00:00", "2026-12-13 10:00:00", "2026-12-20 00:00:00"]
+    DIR_DELETE("Nebel/bilder", TRUE)
+    PRINT w; ": "; bilderNachholen(s, t + LF + "![](bilder/nie.png)" + LF + "![](../x.png)", w); " "; READALL("Nebel/bilder/das tal.png"); " "; LEN(DIR_LIST("Nebel/bilder"))
+NEXT
+' der ganze Stand in einen Ordner; was es von heute gibt, draengt sich nicht vor
+DIM z AS Sicherung = sicherungenVon(s)[3]
+datei("Nebel/bilder/neuer.png", "von heute")
+PRINT sicherungAuspacken(z, "Neu"); " "; READALL("Neu/bilder/das tal.png"); " "; FILE_EXISTS("Neu/bilder/inhalt.txt")
+buchErgaenzen("Nebel", "Neu")
+PRINT READALL("Neu/bilder/das tal.png"); " "; READALL("Neu/bilder/neuer.png"); " "; bilderFehlen(z, "Neu")
+FILE_DELETE(bilderIn(z)[0][1])
+PRINT sicherungAuspacken(z, "Neu2"); " "; bilderFehlen(z, "Neu2")
+--- datei rz.dh
+IMPORT "{sammlung}/_sicherung.dh"
+--- erwartet
+Frueher: 2026-12-13 09:00:00 Bild 2, 2026-12-11 09:00:00 Bild 1
+Ohne das von heute: Bild 3, Bild 1 | 0
+0 Bild 2
+2026-12-01 00:00:00: 1 Bild 1 1
+2026-12-12 09:00:00: 1 Bild 2 1
+2026-12-13 10:00:00: 1 Bild 3 1
+2026-12-20 00:00:00: 1 Bild 3 1
+3 Bild 1 FALSE
+Bild 1 von heute 0
+2 1
+
+=== eine liste von fremder hand: nichts ausserhalb, nur bilder
+IMPORT "rz.dh"
+DIR_CREATE("weg")
+datei("weg/bilder/a.png", "Bild")
+datei("weg/geheim.png", "nicht von hier")
+ZIP_WRITE("weg/x.zip", [BILDER_LISTE], [JOIN$(["../raus.png" + CHR$(9) + "a.png", "C:/raus.png" + CHR$(9) + "a.png", "start.bat" + CHR$(9) + "a.png", "b.png" + CHR$(9) + "../geheim.png", "ohne Kopie.png", "gut.png" + CHR$(9) + "a.png"], LF)])
+DIM z AS Sicherung = NEW Sicherung()
+z.datei = "weg/x.zip"
+PRINT sicherungAuspacken(z, "Ort/hier"); " "; JOIN$([BASENAME(n) FOR n IN DIR_LIST("Ort/hier")], ","); " "; LEN(DIR_LIST("Ort"))
+--- datei rz.dh
+IMPORT "{sammlung}/_sicherung.dh"
+--- erwartet
+1 gut.png 1

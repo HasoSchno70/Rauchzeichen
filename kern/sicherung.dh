@@ -7,16 +7,27 @@
 '     woher.txt                            wo das Buch lag
 '     namen.txt                            welche Szene wann umbenannt wurde
 '     2026-12-13 14.20.05.zip              projekt.rauch, szenen/…, karten/… …
+'     bilder/tal 5f1c0a9b7e2d4c33.jpg      jedes Bild einmal, gleich fuer alle
+'
+' Bilder sind gross und aendern sich selten: im ZIP steht nur, welche zu diesem
+' Stand gehoeren ("bilder/inhalt.txt": wie sie beim Text heissen, wie hier).
 '
 ' Von heute und gestern bleibt jeder Stand, aus den letzten dreissig Tagen der
 ' letzte je Tag, davor der letzte je Monat.
-' Nicht darin sind die Fassungen, die Dateien der Recherche und das Titelbild.
-' Ohne Oberflaeche; braucht datei, projekt, karten, recherche, zeitangabe,
-' fassungen und rechtschreibung.
+' Ein Bild geht, wenn kein Stand es mehr nennt.
+' Nicht darin sind die Fassungen und die Dokumente der Recherche.
+' Ohne Oberflaeche; braucht datei, markdown, projekt, karten, recherche,
+' zeitangabe, fassungen, rechtschreibung und buch.
+
+IMPORT "zeit"
 
 CONST SICHERUNGS_ORDNER = "sicherungen"
+CONST BILDER_LISTE = "bilder/inhalt.txt"
 CONST SICHER_ALLE_TAGE = 1          ' so alt, und es bleibt jeder Stand
 CONST SICHER_TAGE = 30              ' so alt, und es bleibt einer je Tag
+
+DIM bildSummen AS MAP OF STRING     ' Datei samt Groesse und Zeit -> wie ihre Kopie heisst
+DIM bildListen AS MAP OF STRING     ' ZIP -> seine Liste der Bilder
 
 CLASS Sicherung
     DIM datei AS STRING             ' das ZIP
@@ -29,6 +40,13 @@ CLASS Sicherungsplatz
     DIM quelle AS STRING            ' die Datei des Textes oder projekt.rauch
     DIM buch AS BOOLEAN
     DIM kennung AS STRING           ' was in der letzten steht, "" = noch nicht gelesen
+    DIM ohne AS ARRAY OF STRING     ' Bilder, die sich beim letzten Mal nicht sichern liessen
+END CLASS
+
+' Ein Bild, wie es einmal war
+CLASS Bildstand
+    DIM datei AS STRING             ' seine Kopie bei den Sicherungen
+    DIM wann AS STRING              ' der neueste Stand, zu dem sie gehoert
 END CLASS
 
 FUNCTION sicherungsplatz(wurzel AS STRING, quelle AS STRING, buch AS BOOLEAN) AS Sicherungsplatz
@@ -71,6 +89,96 @@ FUNCTION inhaltKennung$(namen AS ARRAY OF STRING, inhalte AS ARRAY OF BUFFER) AS
     RETURN SHA256$(t)
 END FUNCTION
 
+' Die Namen der Bilder, wie sie im Text stehen
+FUNCTION bilderImText(text AS STRING) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING = []
+    IF INSTR(text, "![") < 0 THEN RETURN aus
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(text, LF)
+        IF INSTR(z, "![") < 0 THEN CONTINUE
+        z = ohneCr$(z)
+        IF zeilenArt$(z) = "bild" THEN ARRAY_PUSH(aus, bildWeg$(z))
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Was zu diesem Stand an Bildern gehoert, so wie es beim Text heisst: im Buch der
+' ganze Ordner, das Titelbild und die Recherche, sonst nur, was der Text nennt
+FUNCTION bilderDazu(s AS Sicherungsplatz, inhalte AS ARRAY OF BUFFER) AS ARRAY OF STRING
+    DIM wo AS STRING = PATH_DIR(s.quelle)
+    DIM aus AS ARRAY OF STRING = []
+    DIM n AS STRING
+    IF s.buch THEN
+        aus = [t FOR t IN ["titelbild.jpg", "titelbild.jpeg", "titelbild.png"] WHERE FILE_EXISTS(wo + "/" + t)]
+        DIM o AS STRING
+        FOR EACH o IN [BILD_ORDNER, ANHANG_ORDNER]
+            IF NOT DIR_EXISTS(wo + "/" + o) THEN CONTINUE
+            FOR EACH n IN DIR_LIST(wo + "/" + o)
+                n = o + "/" + BASENAME(n)
+                IF istBild(n) AND FILE_EXISTS(wo + "/" + n) THEN ARRAY_PUSH(aus, n)
+            NEXT
+        NEXT
+    END IF
+    DIM b AS BUFFER
+    FOR EACH b IN inhalte
+        FOR EACH n IN bilderImText(BUFFER_TO_STRING(b))
+            DIM datei AS STRING = bildDatei$(wo, n)
+            IF datei <> "" THEN
+                n = MID$(datei, LEN(wo) + 1)
+                IF ARRAY_INDEXOF(aus, n) < 0 THEN ARRAY_PUSH(aus, n)
+            END IF
+        NEXT
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' "Das Tal.JPG" -> "Das Tal 5f1c0a9b7e2d4c33.jpg"
+FUNCTION kopieName$(datei AS STRING, summe AS STRING) AS STRING
+    DIM n AS STRING = BASENAME(datei)
+    DIM punkt AS INTEGER = INSTRREV(n, ".")
+    RETURN dateiStamm$(LEFT$(n, MIN(punkt, 40))) + " " + LEFT$(LOWER$(summe), 16) + LOWER$(MID$(n, punkt))
+END FUNCTION
+
+' Legt eine Kopie zu den Sicherungen, wenn dort noch keine liegt; liefert, wie
+' sie dort heisst. Der Name nennt den Inhalt: gleicher Name, gleiches Bild.
+FUNCTION bildAblegen$(s AS Sicherungsplatz, datei AS STRING) AS STRING
+    DIM ordner AS STRING = s.ordner + "/" + BILD_ORDNER
+    DIM k AS STRING = datei + "|" + STR$(FILE_SIZE(datei)) + "|" + STR$(FILE_TIME(datei))
+    DIM name AS STRING = ""
+    IF MAPHAS(bildSummen, k) THEN
+        name = MAPGET(bildSummen, k)
+    ELSE
+        name = kopieName$(datei, SHA256_FILE$(datei))
+        ' eben erst geschrieben: in derselben Sekunde koennte noch etwas folgen
+        IF TIME_UNIX() - FILE_TIME(datei) > 2 THEN MAPPUT(bildSummen, k, name)
+    END IF
+    IF FILE_EXISTS(ordner + "/" + name) THEN RETURN name
+    IF NOT DIR_EXISTS(ordner) THEN DIR_CREATE(ordner)
+    ' erst daneben: eine halbe Kopie soll nie wie eine ganze heissen
+    DIM zwischen AS STRING = ordner + "/neu.rauchzeichen-tmp"
+    FILE_COPY(datei, zwischen)
+    ' es gilt, was kopiert ist: jemand koennte das Bild gerade aendern
+    name = kopieName$(datei, SHA256_FILE$(zwischen))
+    FILE_RENAME(zwischen, ordner + "/" + name)
+    RETURN name
+END FUNCTION
+
+' Alle Bilder ablegen; liefert die Liste fuers ZIP. Geht eines nicht, soll der
+' Text trotzdem gesichert sein: es steht dann in s.ohne.
+FUNCTION bilderAblegen$(s AS Sicherungsplatz, inhalte AS ARRAY OF BUFFER) AS STRING
+    DIM liste AS STRING = ""
+    DIM n AS STRING
+    s.ohne = []
+    FOR EACH n IN bilderDazu(s, inhalte)
+        TRY
+            liste = liste + n + CHR$(9) + bildAblegen$(s, PATH_DIR(s.quelle) + "/" + n) + LF
+        CATCH e
+            ARRAY_PUSH(s.ohne, n)
+        END TRY
+    NEXT
+    RETURN liste
+END FUNCTION
+
 ' Sichert den Stand. `datei` ist die offene (wie sie im ZIP heisst): von ihr gilt
 ' `text`, der auf dem Blatt steht, von allen anderen die Platte. "" = auch von
 ' ihr die Platte. `mehr`: [Name, Text] weiterer Szenen auf dem Blatt.
@@ -99,6 +207,11 @@ FUNCTION sicherungAnlegen(s AS Sicherungsplatz, datei AS STRING, text AS STRING,
             ARRAY_PUSH(inhalte, FILE_READ_BYTES(wo + "/" + n))
         END IF
     NEXT
+    DIM liste AS STRING = bilderAblegen$(s, inhalte)
+    IF liste <> "" THEN
+        ARRAY_PUSH(namen, BILDER_LISTE)
+        ARRAY_PUSH(inhalte, BUFFER_FROM_STRING(liste))
+    END IF
     DIM kennung AS STRING = inhaltKennung$(namen, inhalte)
     IF s.kennung = "" THEN s.kennung = letzteKennung$(s)
     IF kennung = s.kennung THEN RETURN FALSE
@@ -109,10 +222,12 @@ FUNCTION sicherungAnlegen(s AS Sicherungsplatz, datei AS STRING, text AS STRING,
     ZIP_WRITE(ziel + ".rauchzeichen-tmp", namen, inhalte)
     FILE_RENAME(ziel + ".rauchzeichen-tmp", ziel)
     s.kennung = kennung
+    DIM zuviel AS ARRAY OF Sicherung = sicherungenZuviel(sicherungenVon(s), LEFT$(wann, 10))
     DIM z AS Sicherung
-    FOR EACH z IN sicherungenZuviel(sicherungenVon(s), LEFT$(wann, 10))
+    FOR EACH z IN zuviel
         FILE_DELETE(z.datei)
     NEXT
+    IF LEN(zuviel) > 0 THEN bilderAusduennen(s)
     RETURN TRUE
 END FUNCTION
 
@@ -182,6 +297,123 @@ FUNCTION sicherungenZuviel(liste AS ARRAY OF Sicherung, heute AS STRING) AS ARRA
     RETURN aus
 END FUNCTION
 
+' Bilder, die kein Stand mehr nennt. Laesst sich einer nicht lesen, bleiben alle:
+' er koennte sie brauchen.
+SUB bilderAusduennen(s AS Sicherungsplatz)
+    DIM ordner AS STRING = s.ordner + "/" + BILD_ORDNER
+    IF NOT DIR_EXISTS(ordner) THEN RETURN
+    DIM da AS MAP OF INTEGER
+    DIM z AS Sicherung
+    DIM b AS ARRAY OF STRING
+    TRY
+        FOR EACH z IN sicherungenVon(s)
+            FOR EACH b IN bilderIn(z)
+                MAPPUT(da, BASENAME(b[1]), 1)
+            NEXT
+        NEXT
+    CATCH e
+        RETURN
+    END TRY
+    DIM n AS STRING
+    FOR EACH n IN DIR_LIST(ordner)
+        IF NOT MAPHAS(da, BASENAME(n)) THEN FILE_DELETE(ordner + "/" + BASENAME(n))
+    NEXT
+END SUB
+
+' --- Die Bilder eines Standes ---------------------------------------------------------------
+
+' [wie es beim Text heisst, seine Kopie] je Bild; ein Fehler, wenn das ZIP kaputt ist
+FUNCTION bilderIn(z AS Sicherung) AS ARRAY OF ARRAY OF STRING
+    IF NOT MAPHAS(bildListen, z.datei) THEN
+        DIM t AS STRING = ""
+        IF ARRAY_INDEXOF(ZIP_LIST(z.datei), BILDER_LISTE) >= 0 THEN t = ZIP_READ$(z.datei, BILDER_LISTE)
+        MAPPUT(bildListen, z.datei, t)
+    END IF
+    DIM aus AS ARRAY OF ARRAY OF STRING
+    DIM zeile AS STRING
+    FOR EACH zeile IN SPLIT$(MAPGET(bildListen, z.datei), LF)
+        DIM f AS ARRAY OF STRING = SPLIT$(zeile, CHR$(9))
+        IF LEN(f) <> 2 THEN CONTINUE
+        ' nichts ausserhalb des Ordners und nur Bilder, auch wenn jemand am ZIP war
+        IF dateiErlaubt(f[0]) AND istBild(f[0]) AND istBild(f[1]) AND dateiErlaubt(f[1]) THEN
+            ARRAY_PUSH(aus, [f[0], PATH_DIR(z.datei) + "/" + BILD_ORDNER + "/" + f[1]])
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Gehoeren zu zwei Staenden verschiedene Bilder?
+FUNCTION bilderAnders(a AS Sicherung, b AS Sicherung) AS BOOLEAN
+    TRY
+        RETURN JOIN$([x[1] FOR x IN bilderIn(a)], LF) <> JOIN$([x[1] FOR x IN bilderIn(b)], LF)
+    CATCH e
+        RETURN FALSE
+    END TRY
+END FUNCTION
+
+' Die Kopie des Bildes, das der Text `weg` nennt; "" = in diesem Stand gibt es keine
+FUNCTION bildDamals$(z AS Sicherung, weg AS STRING) AS STRING
+    TRY
+        DIM b AS ARRAY OF STRING
+        FOR EACH b IN bilderIn(z)
+            IF (b[0] = weg OR b[0] = REPLACE$(weg, "%20", " ")) AND FILE_EXISTS(b[1]) THEN RETURN b[1]
+        NEXT
+    CATCH e
+        RETURN ""                   ' ein kaputtes ZIP
+    END TRY
+    RETURN ""
+END FUNCTION
+
+' Wie ein Bild des Textes frueher aussah, jedes Aussehen einmal, das neueste
+' zuerst. `weg` wie im Text; was heute dort liegt, ist nicht dabei.
+FUNCTION bildStaende(s AS Sicherungsplatz, weg AS STRING) AS ARRAY OF Bildstand
+    DIM aus AS ARRAY OF Bildstand
+    DIM da AS ARRAY OF STRING = []
+    DIM heute AS STRING = bildDatei$(PATH_DIR(s.quelle), weg)
+    IF heute <> "" THEN da = [kopieName$(heute, SHA256_FILE$(heute))]
+    DIM z AS Sicherung
+    FOR EACH z IN sicherungenVon(s)
+        DIM kopie AS STRING = bildDamals$(z, weg)
+        IF kopie <> "" AND ARRAY_INDEXOF(da, BASENAME(kopie)) < 0 THEN
+            ARRAY_PUSH(da, BASENAME(kopie))
+            DIM n AS Bildstand = NEW Bildstand()
+            n.datei = kopie
+            n.wann = z.wann
+            ARRAY_PUSH(aus, n)
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Eine Kopie zurueck an ihren Platz, auch ueber das, was dort liegt
+SUB bildZurueck(kopie AS STRING, ziel AS STRING)
+    IF NOT DIR_EXISTS(PATH_DIR(ziel)) THEN DIR_CREATE(PATH_DIR(ziel))
+    FILE_COPY(kopie, ziel + ".rauchzeichen-tmp")
+    FILE_RENAME(ziel + ".rauchzeichen-tmp", ziel)
+END SUB
+
+' Der Text kam von damals zurueck: Bilder, die er nennt und die es nicht mehr
+' gibt, kommen mit, so wie sie damals waren. Liefert, wie viele.
+FUNCTION bilderNachholen(s AS Sicherungsplatz, text AS STRING, wann AS STRING) AS INTEGER
+    DIM zahl AS INTEGER = 0
+    DIM weg AS STRING
+    FOR EACH weg IN bilderImText(text)
+        IF NOT bildErlaubt(weg) OR bildDatei$(PATH_DIR(s.quelle), weg) <> "" THEN CONTINUE
+        ' aus dem ersten Stand danach; gibt es keinen, aus dem letzten davor
+        DIM kopie AS STRING = ""
+        DIM z AS Sicherung
+        FOR EACH z IN sicherungenVon(s)
+            IF z.wann < wann AND kopie <> "" THEN EXIT FOR
+            DIM k AS STRING = bildDamals$(z, weg)
+            IF k <> "" THEN kopie = k
+        NEXT
+        IF kopie = "" THEN CONTINUE
+        bildZurueck(kopie, PATH_DIR(s.quelle) + "/" + REPLACE$(weg, "%20", " "))
+        zahl = zahl + 1
+    NEXT
+    RETURN zahl
+END FUNCTION
+
 ' --- Umbenannte Szenen ----------------------------------------------------------------------
 
 SUB sicherungUmbenannt(s AS Sicherungsplatz, alt AS STRING, neu AS STRING, wann AS STRING)
@@ -227,7 +459,15 @@ END FUNCTION
 FUNCTION sicherungAuspacken(z AS Sicherung, ordner AS STRING) AS INTEGER
     DIM zahl AS INTEGER = 0
     DIM n AS STRING
+    DIM b AS ARRAY OF STRING
+    FOR EACH b IN bilderIn(z)
+        IF FILE_EXISTS(b[1]) AND NOT FILE_EXISTS(ordner + "/" + b[0]) THEN
+            bildZurueck(b[1], ordner + "/" + b[0])
+            zahl = zahl + 1
+        END IF
+    NEXT
     FOR EACH n IN ZIP_LIST(z.datei)
+        IF n = BILDER_LISTE THEN CONTINUE
         ' nichts ausserhalb des Ordners, auch wenn jemand am ZIP war
         DIM draussen AS BOOLEAN = REGEX_TEST(n, "^([A-Za-z]:|[/\\])") OR REGEX_TEST(n, "(^|[/\\])\.\.([/\\]|$)")
         DIM ziel AS STRING = ordner + "/" + n
@@ -240,8 +480,13 @@ FUNCTION sicherungAuspacken(z AS Sicherung, ordner AS STRING) AS INTEGER
     RETURN zahl
 END FUNCTION
 
-' Was nicht in der Sicherung ist, vom Buch von heute dazu: die Bilder im Text,
-' Dateien der Recherche und das Titelbild
+' Wie viele Bilder dieses Standes dort nicht liegen
+FUNCTION bilderFehlen(z AS Sicherung, ordner AS STRING) AS INTEGER
+    RETURN LEN([b FOR b IN bilderIn(z) WHERE NOT FILE_EXISTS(ordner + "/" + b[0])])
+END FUNCTION
+
+' Was nicht in der Sicherung ist, vom Buch von heute dazu: die Dokumente der
+' Recherche; und Bilder, wenn der Stand aelter ist als Stufe 24 oder eines fehlt
 SUB buchErgaenzen(von AS STRING, nach AS STRING)
     DIM namen AS ARRAY OF STRING = [n FOR n IN ["titelbild.jpg", "titelbild.jpeg", "titelbild.png"] WHERE FILE_EXISTS(von + "/" + n)]
     DIM o AS STRING

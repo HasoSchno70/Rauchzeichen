@@ -2338,6 +2338,27 @@ In der Zwischenablage ist kein Bild
 Ablage: Nebel./![](bilder/Bild-vom.png)/
 TRUE Salz TRUE 0
 Aus Word: Rauk^[Ein Drache.]//![Das Tal](bilder/Bild-1.png){width=50%}/ <0-0>
+TRUE
+Nichts von frueher: FALSE
+Ueberschrieben: TRUE [Das Tal] Breite von selbst | Das-Tal-1.png · 120 × 80 Punkte | TRUE
+Von frueher: TRUE [Heute, hh:mm · 300 × 200 Punkte]
+Geholt: TRUE [Das Tal] Breite von selbst | Das-Tal-1.png · 300 × 200 Punkte | TRUE
+Getauscht: TRUE [Heute, hh:mm · 120 × 80 Punkte]
+    der alte Punkt ist aus dem Menue
+    Bild zurückgeholt, Stand heute, hh:mm – das von eben liegt in den Sicherungen
+Geloescht: TRUE [Heute, hh:mm · 120 × 80 Punkte] [Heute, hh:mm · 300 × 200 Punkte]
+Wieder da: TRUE [Das Tal] Breite von selbst | Das-Tal-1.png · 300 × 200 Punkte | TRUE
+    Bild zurückgeholt, Stand heute, hh:mm
+TRUE
+Staende: 3 Wörter / 10 Wörter · Text wie davor · andere Bilder / 10 Wörter · Text wie davor · andere Bilder / 10 Wörter
+Im Vergleich: TRUE
+TRUE TRUE
+    Zurückgeholt: Heute, hh:mm – mit einem Bild – der Text davor liegt in den Sicherungen
+TRUE TRUE
+    Stelle zurückgeholt – mit einem Bild – rückgängig mit Strg+Z
+Nicht gesichert: TRUE [Das Tal] Breite von selbst | Das-Tal-1.png · 90 × 90 Punkte | TRUE
+    Nicht geholt: das Bild von jetzt ließ sich nicht sichern
+Der Text ist gesichert, aber nicht: Das-Tal-1.png
 Ende.
 
 === andere woerter: rechte maustaste, feld, stilpruefung

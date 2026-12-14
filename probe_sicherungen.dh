@@ -21,7 +21,7 @@ END SUB
 
 ' Blatt, Datei, Leiste
 SUB siStreit(was AS STRING)
-    PRINT was; ": "; GTK_GET_PROPERTY_BOOL(konfliktHuelle, "reveal-child"); " | "; GTK_GET_TEXT$(fenster); " | "; REGEX_REPLACE(GTK_GET_TEXT$(statusLinks), "\d\d:\d\d", "hh:mm")
+    PRINT was; ": "; GTK_GET_PROPERTY_BOOL(konfliktHuelle, "reveal-child"); " | "; GTK_GET_TEXT$(fenster); " | "; REGEX_REPLACE(GTK_GET_TEXT$(statusLinks), "\d+:\d\d", "hh:mm")
     PRINT "    Blatt ["; REPLACE$(GTK_GET_TEXT$(blatt), LF, "/"); "]"
     PRINT "    Datei ["; IIF(FILE_EXISTS(pfad), REPLACE$(READALL(pfad), LF, "/"), "fehlt"); "]"
 END SUB

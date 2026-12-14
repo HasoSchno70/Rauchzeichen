@@ -20,7 +20,7 @@ SUB projektZeigen(was AS STRING)
 END SUB
 
 SUB projektMeldung()
-    PRINT "Meldung: "; REGEX_REPLACE(GTK_GET_TEXT$(statusLinks), "\d\d:\d\d", "hh:mm"); " | "; GTK_GET_TEXT$(statusRechts)
+    PRINT "Meldung: "; REGEX_REPLACE(GTK_GET_TEXT$(statusLinks), "\d+:\d\d", "hh:mm"); " | "; GTK_GET_TEXT$(statusRechts)
 END SUB
 
 ' Ein Eintrag der Liste, wie angeklickt
