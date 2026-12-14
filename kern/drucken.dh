@@ -22,6 +22,7 @@ CLASS Druckwahl
     DIM schrift AS STRING           ' eine aus druckSchriften
     DIM punkt AS FLOAT
     DIM blocksatz AS BOOLEAN
+    DIM farben AS BOOLEAN           ' Schriftfarben drucken; eine Normseite bleibt schwarz
     DIM muster AS Trennmuster       ' NIL = nicht trennen
 END CLASS
 
@@ -100,6 +101,7 @@ END FUNCTION
 ' Der Text gesetzt und gezeichnet; `brief` = NIL, wenn es keiner ist
 FUNCTION druckSatz(b AS Buchtext, brief AS Brief, w AS Druckwahl, schriften AS ARRAY OF Buchschrift) AS Satz
     DIM art AS Satzart = druckSeite(w)
+    IF w.art = "norm" OR NOT w.farben THEN buchSchwarz(b)
     IF w.art = "norm" OR w.art = "buch" THEN RETURN satzPdf(b, art, schriften)
     DIM s AS Satz = satzAnlegen(b, art, schriften)
     IF w.art = "brief" AND brief <> NIL THEN briefKopf(s, brief)

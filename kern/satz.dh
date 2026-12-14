@@ -16,6 +16,7 @@
 
 IMPORT "pdf"
 IMPORT "bilder.dh"
+IMPORT "schriften.dh"
 
 CLASS Satzart
     DIM papier AS STRING            ' "a4", "a5", "a6" oder Breite x Hoehe in mm: "125x190"
@@ -153,6 +154,23 @@ FUNCTION schriftenAus(liste AS ARRAY OF STRING, ordner AS ARRAY OF STRING) AS AR
     RETURN aus
 END FUNCTION
 
+' Die bewaehrten Schriften und dahinter alle anderen des Rechners, nach dem
+' Alphabet. Deren Kennung ist ihr Name.
+FUNCTION alleSchriften(ordner AS ARRAY OF STRING, familien AS ARRAY OF Schriftfamilie) AS ARRAY OF Buchschrift
+    DIM aus AS ARRAY OF Buchschrift = buchSchriften(ordner)
+    DIM da AS ARRAY OF STRING
+    DIM b AS Buchschrift
+    FOR EACH b IN aus
+        ARRAY_PUSH(da, LOWER$(b.name))
+        IF LEN(b.dateien) > 0 THEN ARRAY_PUSH(da, LOWER$(BASENAME(b.dateien[0])))
+    NEXT
+    DIM f AS Schriftfamilie
+    FOR EACH f IN familien
+        IF ARRAY_INDEXOF(da, LOWER$(f.name)) < 0 AND ARRAY_INDEXOF(da, LOWER$(BASENAME(f.dateien[0]))) < 0 THEN ARRAY_PUSH(aus, NEW Buchschrift(f.name, f.name, f.dateien))
+    NEXT
+    RETURN aus
+END FUNCTION
+
 FUNCTION buchSchriften(ordner AS ARRAY OF STRING) AS ARRAY OF Buchschrift
     RETURN schriftenAus(SCHRIFT_DATEIEN, ordner) + [NEW Buchschrift("serif", "DejaVu Serif", [])]
 END FUNCTION
@@ -166,6 +184,7 @@ CLASS Stueck
     DIM text AS STRING
     DIM schrift AS STRING           ' der Name fuer PDF_SET_FONT
     DIM groesse AS FLOAT
+    DIM farbe AS STRING             ' "" = schwarz
     SUB Init(xx AS FLOAT, z AS FLOAT, t AS STRING, s AS STRING, g AS FLOAT)
         x = xx
         zeile = z
@@ -173,6 +192,15 @@ CLASS Stueck
         schrift = s
         groesse = g
     END SUB
+END CLASS
+
+' Farbe hinter einem Stueck Text
+CLASS Grundstelle
+    DIM x AS FLOAT                  ' mm vom linken Rand des Papiers
+    DIM zeile AS FLOAT              ' wie beim Stueck
+    DIM breite AS FLOAT
+    DIM groesse AS FLOAT            ' der Schrift darin, in Punkt
+    DIM farbe AS STRING
 END CLASS
 
 ' Eine feine Linie, in mm vom Rand des Papiers
@@ -205,6 +233,8 @@ CLASS Wort
     DIM breite AS FLOAT
     DIM klebt AS BOOLEAN            ' kein Zwischenraum davor
     DIM note AS Lauf                ' nur die Zahl einer Fussnote: klein, oben, und wozu sie gehoert
+    DIM farbe AS STRING
+    DIM grund AS STRING
     SUB Init(t AS STRING, s AS STRING, b AS FLOAT, k AS BOOLEAN)
         text = t
         schrift = s
@@ -223,6 +253,7 @@ END CLASS
 
 CLASS Seite
     DIM stuecke AS ARRAY OF Stueck
+    DIM gruende AS ARRAY OF Grundstelle
     DIM striche AS ARRAY OF Strich
     DIM bilder AS ARRAY OF Bildstelle
     DIM noten AS ARRAY OF Zeile     ' die Zeilen unten
@@ -323,6 +354,12 @@ FUNCTION notenZahl(s AS Satz, l AS Lauf, familie AS STRING, groesse AS FLOAT) AS
     RETURN w
 END FUNCTION
 
+FUNCTION gefaerbt(w AS Wort, farbe AS STRING, grund AS STRING) AS Wort
+    w.farbe = farbe
+    w.grund = grund
+    RETURN w
+END FUNCTION
+
 FUNCTION worteAus(s AS Satz, b AS Block, familie AS STRING, groesse AS FLOAT) AS ARRAY OF Wort
     DIM aus AS ARRAY OF Wort
     DIM luecke AS BOOLEAN = TRUE
@@ -338,7 +375,7 @@ FUNCTION worteAus(s AS Satz, b AS Block, familie AS STRING, groesse AS FLOAT) AS
         FOR i = 0 TO LEN(teile) - 1
             IF i > 0 THEN luecke = TRUE
             IF teile[i] <> "" THEN
-                ARRAY_PUSH(aus, wortVon(s, teile[i], schnitt$(familie, l.stil), groesse, NOT luecke))
+                ARRAY_PUSH(aus, gefaerbt(wortVon(s, teile[i], schnitt$(familie, l.stil), groesse, NOT luecke), l.farbe, l.grund))
                 luecke = FALSE
             END IF
         NEXT
@@ -434,11 +471,11 @@ FUNCTION zeilenAus(s AS Satz, worte AS ARRAY OF Wort, breite AS FLOAT, einzug AS
             END IF
         END IF
         IF vorn <> "" THEN
-            zeileDazu(z, wortVon(s, vorn, w.schrift, groesse, w.klebt), raum)
+            zeileDazu(z, gefaerbt(wortVon(s, vorn, w.schrift, groesse, w.klebt), w.farbe, w.grund), raum)
             IF rest = "" THEN
                 i = i + 1
             ELSE
-                worte[i] = wortVon(s, rest, w.schrift, groesse, FALSE)
+                worte[i] = gefaerbt(wortVon(s, rest, w.schrift, groesse, FALSE), w.farbe, w.grund)
             END IF
         END IF
         ARRAY_PUSH(aus, z)
@@ -573,9 +610,32 @@ SUB zeileSetzen(s AS Satz, z AS Zeile, ab AS FLOAT, breite AS FLOAT, wie AS STRI
         IF i < LEN(z.worte) - 1 THEN
             IF z.worte[i + 1].klebt THEN hinten = ""
         END IF
-        ARRAY_PUSH(wohin.stuecke, NEW Stueck(x, hoehe, w.text + hinten, w.schrift, IIF(w.note = NIL, groesse, groesse * NOTE_KLEIN)))
+        DIM st AS Stueck = NEW Stueck(x, hoehe, w.text + hinten, w.schrift, IIF(w.note = NIL, groesse, groesse * NOTE_KLEIN))
+        st.farbe = w.farbe
+        ARRAY_PUSH(wohin.stuecke, st)
+        IF w.grund <> "" THEN grundSetzen(wohin, w, x, hoehe, groesse, i > 0)
         x = x + w.breite
     NEXT
+END SUB
+
+' Gleicher Grund geht ueber den Zwischenraum hinweg
+SUB grundSetzen(seite AS Seite, w AS Wort, x AS FLOAT, hoehe AS FLOAT, groesse AS FLOAT, weiter AS BOOLEAN)
+    DIM n AS INTEGER = LEN(seite.gruende)
+    IF weiter AND n > 0 AND LEN(seite.stuecke) > 1 THEN
+        DIM v AS Grundstelle = seite.gruende[n - 1]
+        ' das Wort davor hatte ihn auch
+        IF v.farbe = w.grund AND v.zeile = hoehe AND v.x + v.breite > seite.stuecke[LEN(seite.stuecke) - 2].x THEN
+            v.breite = x + w.breite - v.x
+            RETURN
+        END IF
+    END IF
+    DIM g AS Grundstelle = NEW Grundstelle()
+    g.x = x
+    g.zeile = hoehe
+    g.breite = w.breite
+    g.groesse = groesse
+    g.farbe = w.grund
+    ARRAY_PUSH(seite.gruende, g)
 END SUB
 
 FUNCTION raumVon(s AS Satz, groesse AS FLOAT) AS FLOAT
@@ -595,7 +655,7 @@ FUNCTION umgekehrt(b AS Block) AS Block
         IF l.stil = "kursiv" THEN stil = ""
         IF l.stil = "fett" THEN stil = "fett-kursiv"
         IF l.stil = "fett-kursiv" THEN stil = "fett"
-        ARRAY_PUSH(neu, NEW Lauf(l.text, stil))
+        ARRAY_PUSH(neu, laufWie(l.text, stil, l))
     NEXT
     DIM aus AS Block = NEW Block(b.art, neu)
     aus.lage = b.lage
@@ -1007,20 +1067,33 @@ SUB seiteZeichnen(s AS Satz, b AS Buchtext, i AS INTEGER)
     FOR EACH bild IN seite.bilder
         PDF_IMAGE(s.p, bildZumDruck(bild.datei, bild.breite), bild.x, bild.y, bild.breite, bild.hoehe)
     NEXT
+    DIM gr AS Grundstelle
+    FOR EACH gr IN seite.gruende
+        DIM zoll AS FLOAT = gr.groesse * 25.4 / 72.0        ' so hoch ist die Schrift, in mm
+        PDF_SET_COLOR(s.p, farbZahl(farbWert$(GRUNDFARBEN, gr.farbe)))
+        PDF_RECT_FILL(s.p, gr.x - zoll * 0.08, s.art.oben + gr.zeile * s.art.zeile - zoll * 0.06, gr.breite + zoll * 0.16, zoll * 1.22)
+    NEXT
+    IF LEN(seite.gruende) > 0 THEN PDF_SET_COLOR(s.p, 0)
     DIM st AS Strich
     FOR EACH st IN seite.striche
         PDF_LINE_WIDTH(s.p, 0.12)
         PDF_LINE(s.p, st.x1, st.y1, st.x2, st.y2)
     NEXT
     DIM jetzt AS STRING = s.art.schrift + STR$(g)
+    DIM farbe AS STRING = ""
     DIM t AS Stueck
     FOR EACH t IN seite.stuecke
+        IF t.farbe <> farbe THEN
+            farbe = t.farbe
+            PDF_SET_COLOR(s.p, IIF(farbe = "", 0, farbZahl(farbWert$(SCHRIFTFARBEN, farbe))))
+        END IF
         IF t.schrift + STR$(t.groesse) <> jetzt THEN
             PDF_SET_FONT(s.p, t.schrift, t.groesse)
             jetzt = t.schrift + STR$(t.groesse)
         END IF
         PDF_TEXT(s.p, t.x, s.art.oben + t.zeile * s.art.zeile, t.text)
     NEXT
+    IF farbe <> "" THEN PDF_SET_COLOR(s.p, 0)
     IF seite.ohneZahl THEN RETURN
     IF s.art.normseite THEN
         DIM kopf AS STRING = IIF(b.autor = "", b.titel, b.autor + " · " + b.titel)

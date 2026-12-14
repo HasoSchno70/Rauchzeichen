@@ -73,6 +73,8 @@ CLASS Wordlauf
     DIM kursiv AS BOOLEAN
     DIM notiz AS BOOLEAN
     DIM fussnote AS BOOLEAN         ' eine Notiz, die mit ins Buch soll
+    DIM farbe AS STRING             ' eine aus SCHRIFTFARBEN, "" = keine
+    DIM grund AS STRING             ' eine aus GRUNDFARBEN
 END CLASS
 
 CLASS Wordabsatz
@@ -102,6 +104,8 @@ CLASS Wordleser
     DIM laeufe AS ARRAY OF Wordlauf ' des Absatzes, der gerade entsteht
     DIM felder AS ARRAY OF STRING   ' offene Felder: "befehl", "ergebnis", "verzeichnis"
     DIM umbruch AS BOOLEAN
+    DIM farbe AS STRING             ' des Laufs, der gerade gelesen wird
+    DIM grund AS STRING
     DIM groesse AS INTEGER          ' des gewoehnlichen Textes
 END CLASS
 
@@ -424,7 +428,7 @@ SUB laufDazu(z AS Wordleser, text AS STRING, fett AS BOOLEAN, kursiv AS BOOLEAN,
     IF n > 0 AND NOT notiz THEN
         DIM l AS Wordlauf = z.laeufe[n - 1]
         ' Word zerlegt Saetze in viele Stuecke; Leerzeichen gehoeren dem vorigen
-        IF NOT l.notiz AND ((l.fett = fett AND l.kursiv = kursiv) OR TRIM$(text) = "") THEN
+        IF NOT l.notiz AND ((l.fett = fett AND l.kursiv = kursiv AND l.farbe = z.farbe AND l.grund = z.grund) OR (TRIM$(text) = "" AND z.grund = "" AND l.grund = "")) THEN
             l.text = l.text + text
             RETURN
         END IF
@@ -435,6 +439,10 @@ SUB laufDazu(z AS Wordleser, text AS STRING, fett AS BOOLEAN, kursiv AS BOOLEAN,
     neu.kursiv = kursiv
     neu.notiz = notiz
     neu.fussnote = fussnote
+    IF NOT notiz THEN
+        neu.farbe = z.farbe
+        neu.grund = z.grund
+    END IF
     ARRAY_PUSH(z.laeufe, neu)
 END SUB
 
@@ -458,6 +466,27 @@ SUB laeufeLesen(z AS Wordleser, k AS XML_HANDLE, s AS Wordstil)
     NEXT
 END SUB
 
+' Die Textmarker von Word haben Namen statt Farben
+FUNCTION wordMarker$(name AS STRING) AS STRING
+    SELECT CASE name
+        CASE "yellow", "darkYellow"
+            RETURN "gelb"
+        CASE "green", "darkGreen"
+            RETURN "grün"
+        CASE "cyan", "darkCyan"
+            RETURN "türkis"
+        CASE "blue", "darkBlue"
+            RETURN "blau"
+        CASE "magenta", "red", "darkRed"
+            RETURN "rosa"
+        CASE "darkMagenta"
+            RETURN "violett"
+        CASE "lightGray", "darkGray"
+            RETURN "grau"
+    END SELECT
+    RETURN ""
+END FUNCTION
+
 SUB laufLesen(z AS Wordleser, r AS XML_HANDLE, s AS Wordstil)
     IF wordSchalter(r, "w:rPr/w:vanish") = 1 THEN RETURN
     DIM fett AS INTEGER = wordSchalter(r, "w:rPr/w:b")
@@ -470,6 +499,10 @@ SUB laufLesen(z AS Wordleser, r AS XML_HANDLE, s AS Wordstil)
     END IF
     IF fett < 0 THEN fett = s.fett
     IF kursiv < 0 THEN kursiv = s.kursiv
+    ' nur was am Wort selbst steht: die Farbe einer Vorlage gehoert zum Dokument
+    z.farbe = naechsteFarbe$(SCHRIFTFARBEN, "#" + wordWert$(r, "w:rPr/w:color"), TRUE)
+    z.grund = wordMarker$(wordWert$(r, "w:rPr/w:highlight"))
+    IF z.grund = "" AND XML_HAS(r, "w:rPr/w:shd") THEN z.grund = naechsteFarbe$(GRUNDFARBEN, "#" + XML_ATTR$(XML_FIND(r, "w:rPr/w:shd"), "w:fill", ""), FALSE)
     DIM i AS INTEGER
     FOR i = 0 TO XML_CHILD_COUNT(r) - 1
         DIM c AS XML_HANDLE = XML_CHILD(r, i)
@@ -593,9 +626,40 @@ FUNCTION kopfNotizen$(laeufe AS ARRAY OF Wordlauf) AS STRING
     RETURN JOIN$([notizAus$(IIF(l.fussnote, "Fußnote: ", "") + l.text) FOR l IN laeufe WHERE l.notiz], "")
 END FUNCTION
 
-' Aus den Laeufen wird Markdown: Leerzeichen am Rand bleiben draussen, sonst
-' gaelten die Sterne nicht
+' Was in einer Farbe steht, kommt in eine Klammer; jede Zeile bekommt ihre
 FUNCTION laeufeMarkdown$(laeufe AS ARRAY OF Wordlauf, schlicht AS BOOLEAN) AS STRING
+    IF schlicht THEN RETURN stileMarkdown$(laeufe, TRUE)
+    DIM aus AS STRING = ""
+    DIM i AS INTEGER = 0
+    WHILE i < LEN(laeufe)
+        DIM bis AS INTEGER = i + 1
+        WHILE bis < LEN(laeufe)
+            IF laeufe[bis].notiz OR laeufe[i].notiz OR laeufe[bis].farbe <> laeufe[i].farbe OR laeufe[bis].grund <> laeufe[i].grund THEN EXIT WHILE
+            bis = bis + 1
+        WEND
+        DIM t AS STRING = stileMarkdown$([laeufe[k] FOR k IN RANGE(i, bis)], FALSE)
+        IF laeufe[i].farbe <> "" OR laeufe[i].grund <> "" THEN
+            DIM schluss AS STRING = farbSchluss$(laeufe[i].farbe, laeufe[i].grund)
+            t = JOIN$([farbKlammer$(x, schluss) FOR x IN SPLIT$(t, LF)], LF)
+        END IF
+        aus = aus + t
+        i = bis
+    WEND
+    RETURN aus
+END FUNCTION
+
+' Leerzeichen am Rand bleiben draussen; gehen die Klammern darin nicht auf,
+' bleibt der Text ohne Farbe
+FUNCTION farbKlammer$(t AS STRING, schluss AS STRING) AS STRING
+    DIM kern AS STRING = TRIM$(t)
+    IF kern = "" OR NOT REGEX_TEST("[" + kern + schluss, "^" + FARB_MUSTER + "$") THEN RETURN t
+    DIM vorn AS INTEGER = INSTR(t, LEFT$(kern, 1))
+    RETURN LEFT$(t, vorn) + "[" + kern + schluss + MID$(t, vorn + LEN(kern))
+END FUNCTION
+
+' Fett und kursiv: Leerzeichen am Rand bleiben draussen, sonst gaelten die
+' Sterne nicht
+FUNCTION stileMarkdown$(laeufe AS ARRAY OF Wordlauf, schlicht AS BOOLEAN) AS STRING
     DIM aus AS STRING = ""
     DIM l AS Wordlauf
     FOR EACH l IN laeufe

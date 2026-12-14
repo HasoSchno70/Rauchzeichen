@@ -45,6 +45,7 @@ CLASS Ausgabewahl
     DIM titelei AS BOOLEAN          ' Titelseite und Inhaltsverzeichnis (PDF, HTML, Word)
     DIM alsNorm AS BOOLEAN          ' Word: eingerichtet wie eine Normseite
     DIM notizen AS BOOLEAN          ' Word: Notizen als Kommentare
+    DIM farben AS BOOLEAN           ' Schriftfarben und was dahinter ist
 END CLASS
 
 ' Die Papiere zur Wahl: teil 0 = ihre Kennungen, 1 = ihre Namen
@@ -84,6 +85,7 @@ FUNCTION ausgabewahl(art AS STRING, papier AS STRING, schrift AS STRING, punkt A
     w.blocksatz = TRUE
     w.trennen = TRUE
     w.titelei = TRUE
+    w.farben = TRUE
     RETURN w
 END FUNCTION
 
@@ -119,10 +121,25 @@ FUNCTION mitVorspann(w AS Ausgabewahl) AS BOOLEAN
     RETURN w.titelei
 END FUNCTION
 
+' Eine Normseite ist Schreibmaschine: die kennt nur Schwarz
+FUNCTION farbig(w AS Ausgabewahl) AS BOOLEAN
+    RETURN w.farben AND w.art <> "norm" AND NOT (w.art = "docx" AND w.alsNorm)
+END FUNCTION
+
+' Der Name der Schrift, wie Word sie kennt; die eingebaute hat dort niemand
+FUNCTION wordSchrift$(kennung AS STRING, schriften AS ARRAY OF Buchschrift) AS STRING
+    DIM s AS Buchschrift
+    FOR EACH s IN schriften
+        IF s.kennung = kennung AND LEN(s.dateien) > 0 THEN RETURN IIF(kennung = "palatino", "Palatino Linotype", s.name)
+    NEXT
+    RETURN "Georgia"
+END FUNCTION
+
 ' umschlag: nur EPUB, "" = keiner. muster: NIL = keine da.
 FUNCTION buchAusgeben(b AS Buchtext, w AS Ausgabewahl, umschlag AS STRING, muster AS Trennmuster, schriften AS ARRAY OF Buchschrift, ziel AS STRING) AS Ergebnis
     DIM e AS Ergebnis = NEW Ergebnis()
     e.bilder = fehlendeBilder(b)
+    IF NOT farbig(w) THEN buchSchwarz(b)
     IF mitVorspann(w) THEN
         DIM vorn AS STRING = b.impressum + LF + b.widmung
         DIM luecke, n AS INTEGER
@@ -140,7 +157,7 @@ FUNCTION buchAusgeben(b AS Buchtext, w AS Ausgabewahl, umschlag AS STRING, muste
     IF w.art = "epub" THEN
         FILE_WRITE_BYTES(zwischen, buchEpub(b, umschlag, weltzeit$()))
     ELSEIF w.art = "docx" THEN
-        FILE_WRITE_BYTES(zwischen, buchDocx(b, w.alsNorm, w.titelei, weltzeit$()))
+        FILE_WRITE_BYTES(zwischen, buchDocx(b, w.alsNorm, w.titelei, weltzeit$(), wordSchrift$(w.schrift, schriften)))
     ELSE
         DIM art AS Satzart
         IF w.art = "norm" THEN

@@ -43,10 +43,12 @@ END FUNCTION
 
 ' schraeg = die Vorlage setzt schon alles schraeg: dann steht gerade, was
 ' hervorgehoben ist
-FUNCTION laufDocx$(text AS STRING, stil AS STRING, schraeg AS BOOLEAN = FALSE) AS STRING
+FUNCTION laufDocx$(text AS STRING, stil AS STRING, schraeg AS BOOLEAN = FALSE, farbe AS STRING = "", grund AS STRING = "") AS STRING
     DIM wie AS STRING = ""
     IF INSTR(stil, "fett") >= 0 THEN wie = "<w:b/><w:bCs/>"
     IF INSTR(stil, "kursiv") >= 0 THEN wie = wie + IIF(schraeg, w$("<w:i w:val='0'/><w:iCs w:val='0'/>"), "<w:i/><w:iCs/>")
+    IF farbe <> "" THEN wie = wie + w$("<w:color w:val='" + UPPER$(MID$(farbWert$(SCHRIFTFARBEN, farbe), 1)) + "'/>")
+    IF grund <> "" THEN wie = wie + w$("<w:shd w:val='clear' w:color='auto' w:fill='" + UPPER$(MID$(farbWert$(GRUNDFARBEN, grund), 1)) + "'/>")
     IF wie <> "" THEN wie = "<w:rPr>" + wie + "</w:rPr>"
     RETURN "<w:r>" + wie + w$("<w:t xml:space='preserve'>") + xmlText$(text) + "</w:t></w:r>"
 END FUNCTION
@@ -83,7 +85,7 @@ FUNCTION laeufeDocx$(bau AS Wordbau, b AS Block, schraeg AS BOOLEAN = FALSE) AS 
             ARRAY_PUSH(bau.noten, l)
             aus = aus + notenZahlDocx$("<w:footnoteReference w:id='" + STR$(LEN(bau.noten)) + "'/>")
         ELSE
-            aus = aus + laufDocx$(l.text, l.stil, schraeg)
+            aus = aus + laufDocx$(l.text, l.stil, schraeg, l.farbe, l.grund)
         END IF
     NEXT
     RETURN aus
@@ -156,7 +158,7 @@ FUNCTION vorspannDocx$(bloecke AS ARRAY OF Block, vorlage AS STRING, lage AS STR
         vorn = "<w:spacing w:before='2700'/>"
     END IF
     FOR EACH k IN bloecke
-        DIM innen AS STRING = JOIN$([laufDocx$(l.text, l.stil) FOR l IN k.laeufe], "")
+        DIM innen AS STRING = JOIN$([laufDocx$(l.text, l.stil, FALSE, l.farbe, l.grund) FOR l IN k.laeufe], "")
         aus = aus + absatzDocx$(vorlage, vorn + IIF(k.lage = lage, "", lageDocx$(k.lage)), innen)
         vorn = ""
     NEXT
@@ -237,8 +239,8 @@ FUNCTION vorlageDocx$(id AS STRING, name AS STRING, basis AS STRING, danach AS S
     RETURN s + "</w:style>" + LF
 END FUNCTION
 
-FUNCTION vorlagenDocx$(b AS Buchtext, norm AS BOOLEAN) AS STRING
-    DIM schrift AS STRING = IIF(norm, "Courier New", "Georgia")
+FUNCTION vorlagenDocx$(b AS Buchtext, norm AS BOOLEAN, familie AS STRING) AS STRING
+    DIM schrift AS STRING = IIF(norm, "Courier New", xmlText$(familie))
     DIM s AS STRING = XML_KOPF + LF + "<w:styles xmlns:w='" + WORD_XMLNS + "'><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii='" + schrift + "' w:eastAsia='" + schrift + "' w:hAnsi='" + schrift + "' w:cs='" + schrift + "'/><w:sz w:val='" + IIF(norm, "24", "23") + "'/><w:szCs w:val='" + IIF(norm, "24", "23") + "'/><w:lang w:val='" + IIF(b.sprache = "en", "en-US", "de-DE") + "'/></w:rPr></w:rPrDefault><w:pPrDefault/></w:docDefaults>" + LF
     IF norm THEN
         DIM zeile AS STRING = "<w:spacing w:before='0' w:after='0' w:line='465' w:lineRule='exact'/>"
@@ -324,7 +326,7 @@ END FUNCTION
 ' --- Zusammenbauen ------------------------------------------------------------------
 
 ' zeit = wann die Fassung entstand, "2026-12-12T10:00:00Z"
-FUNCTION buchDocx(b AS Buchtext, norm AS BOOLEAN, titelei AS BOOLEAN, zeit AS STRING) AS BUFFER
+FUNCTION buchDocx(b AS Buchtext, norm AS BOOLEAN, titelei AS BOOLEAN, zeit AS STRING, familie AS STRING = "Georgia") AS BUFFER
     DIM bau AS Wordbau = NEW Wordbau()
     DIM text AS STRING = dokumentDocx$(b, bau, norm, titelei)
     DIM mitKommentaren AS BOOLEAN = LEN(bau.kommentare) > 0
@@ -349,7 +351,7 @@ FUNCTION buchDocx(b AS Buchtext, norm AS BOOLEAN, titelei AS BOOLEAN, zeit AS ST
     a.Text("docProps/core.xml", s + w$("<dcterms:created xsi:type='dcterms:W3CDTF'>" + zeit + "</dcterms:created><dcterms:modified xsi:type='dcterms:W3CDTF'>" + zeit + "</dcterms:modified></cp:coreProperties>") + LF)
 
     a.Text("word/document.xml", text)
-    a.Text("word/styles.xml", vorlagenDocx$(b, norm))
+    a.Text("word/styles.xml", vorlagenDocx$(b, norm, familie))
     a.Text("word/numbering.xml", listenDocx$(bau))
     a.Text("word/settings.xml", w$(XML_KOPF + LF + "<w:settings xmlns:w='" + WORD_XMLNS + "'><w:defaultTabStop w:val='709'/><w:characterSpacingControl w:val='doNotCompress'/>" + IIF(mitNoten, "<w:footnotePr><w:footnote w:id='-1'/><w:footnote w:id='0'/></w:footnotePr>", "") + "<w:compat><w:compatSetting w:name='compatibilityMode' w:uri='http://schemas.microsoft.com/office/word' w:val='15'/></w:compat></w:settings>") + LF)
     a.Text("word/" + rand + ".xml", randDocx$(b, norm))

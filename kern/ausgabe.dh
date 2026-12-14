@@ -45,7 +45,14 @@ END FUNCTION
 FUNCTION laeufeHtml$(laeufe AS ARRAY OF Lauf, epub AS BOOLEAN) AS STRING
     DIM aus AS STRING = ""
     DIM l AS Lauf
+    DIM offen AS STRING = ""            ' die Farbe, in der wir gerade stehen
     FOR EACH l IN laeufe
+        DIM farbe AS STRING = farbKlassen$(l)
+        IF farbe <> offen THEN
+            IF offen <> "" THEN aus = aus + "</span>"
+            IF farbe <> "" THEN aus = aus + "<span class=" + q$(farbe) + ">"
+            offen = farbe
+        END IF
         SELECT CASE l.stil
             CASE "fussnote"
                 DIM n AS STRING = STR$(l.nr)
@@ -60,7 +67,32 @@ FUNCTION laeufeHtml$(laeufe AS ARRAY OF Lauf, epub AS BOOLEAN) AS STRING
                 aus = aus + xmlText$(l.text)
         END SELECT
     NEXT
-    RETURN aus
+    RETURN aus + IIF(offen = "", "", "</span>")
+END FUNCTION
+
+' "farbe-gruen auf-gelb"; nur Buchstaben, die jedes Lesegeraet kennt
+FUNCTION farbKlassen$(l AS Lauf) AS STRING
+    DIM k AS STRING = TRIM$(IIF(l.farbe = "", "", "farbe-" + l.farbe) + IIF(l.grund = "", "", " auf-" + l.grund))
+    RETURN REPLACE$(k, "ü", "ue")
+END FUNCTION
+
+' Die Regeln dazu. Auf farbigem Grund steht die Schrift fest, sonst machte ein
+' Lesegeraet sie bei Nacht hell und liesse ihn, wie er ist.
+FUNCTION farbStil$() AS STRING
+    DIM hell AS ARRAY OF STRING
+    DIM dunkel AS ARRAY OF STRING
+    DIM t AS STRING
+    FOR EACH t IN GRUNDFARBEN
+        DIM g AS ARRAY OF STRING = SPLIT$(REPLACE$(t, "ü", "ue"), "|")
+        ARRAY_PUSH(hell, ".auf-" + g[0] + " { background: " + g[1] + "; color: #2b2824; }")
+        ARRAY_PUSH(dunkel, ".auf-" + g[0] + " { background: " + g[2] + "; color: #eee9e0; }")
+    NEXT
+    FOR EACH t IN SCHRIFTFARBEN
+        DIM f AS ARRAY OF STRING = SPLIT$(REPLACE$(t, "ü", "ue"), "|")
+        ARRAY_PUSH(hell, ".farbe-" + f[0] + " { color: " + f[1] + "; }")
+        ARRAY_PUSH(dunkel, ".farbe-" + f[0] + " { color: " + f[2] + "; }")
+    NEXT
+    RETURN JOIN$(hell, LF) + LF + "@media (prefers-color-scheme: dark) {" + LF + JOIN$(dunkel, LF) + LF + "}" + LF
 END FUNCTION
 
 ' Die Fussnoten der Bloecke [von, bis), mit dem Weg zurueck zu ihrer Zahl
@@ -264,7 +296,7 @@ FUNCTION buchHtml$(b AS Buchtext, mitTitel AS BOOLEAN) AS STRING
     s = s + "<meta charset=" + q$("utf-8") + ">" + LF
     s = s + "<meta name=" + q$("viewport") + " content=" + q$("width=device-width, initial-scale=1") + ">" + LF
     IF b.autor <> "" THEN s = s + "<meta name=" + q$("author") + " content=" + q$(xmlText$(b.autor)) + ">" + LF
-    s = s + "<title>" + xmlText$(b.titel) + "</title>" + LF + "<style>" + LF + htmlStil$() + "</style>" + LF + "</head>" + LF + "<body>" + LF
+    s = s + "<title>" + xmlText$(b.titel) + "</title>" + LF + "<style>" + LF + htmlStil$() + IIF(hatFarben(b), farbStil$(), "") + "</style>" + LF + "</head>" + LF + "<body>" + LF
     IF mitTitel THEN
         s = s + "<header>" + LF + "<h1>" + xmlText$(b.titel) + "</h1>" + LF
         IF b.autor <> "" THEN s = s + "<p>" + xmlText$(b.autor) + "</p>" + LF
@@ -286,7 +318,7 @@ END FUNCTION
 ' --- EPUB ------------------------------------------------------------------------
 
 FUNCTION epubStil$() AS STRING
-    ' keine Farben und keine Schrift: die waehlt, wer liest
+    ' keine Schrift und keine Farben ausser denen im Text: die waehlt, wer liest
     DIM c AS ARRAY OF STRING
     ARRAY_PUSH(c, "body { margin: 0 5%; }")
     ARRAY_PUSH(c, "h1, h2, h3 { text-align: center; hyphens: manual; -epub-hyphens: manual; page-break-after: avoid; }")
@@ -352,7 +384,7 @@ FUNCTION buchEpub(b AS Buchtext, umschlag AS STRING, zeit AS STRING) AS BUFFER
     DIM sp AS STRING = b.sprache
     a.Datei("mimetype", BUFFER_FROM_STRING("application/epub+zip"), FALSE)
     a.Text("META-INF/container.xml", "<?xml version=" + q$("1.0") + " encoding=" + q$("utf-8") + "?>" + LF + "<container version=" + q$("1.0") + " xmlns=" + q$("urn:oasis:names:tc:opendocument:xmlns:container") + "><rootfiles><rootfile full-path=" + q$("buch/inhalt.opf") + " media-type=" + q$("application/oebps-package+xml") + "/></rootfiles></container>" + LF)
-    a.Text("buch/stil.css", epubStil$())
+    a.Text("buch/stil.css", epubStil$() + IIF(hatFarben(b), farbStil$(), ""))
 
     IF umschlag <> "" THEN
         DIM bild AS STRING = "umschlag" + IIF(bildArt$(umschlag) = "image/png", ".png", ".jpg")
