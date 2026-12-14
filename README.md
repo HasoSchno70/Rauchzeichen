@@ -26,7 +26,43 @@ ihren Farben, ebenso der Stand jeder Szene.
 hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text.
 
-## Stand: Stufe 27 – Bilder auf dem Blatt
+## Stand: Stufe 28 – Ausrichten und Schreibstatistik
+
+![Ein Lied steht mittig, seine Unterschrift rechts; daneben die Schreibstatistik](screenshot-statistik.png)
+
+**Links, mittig oder rechts.** Drei Knöpfe in der Formatleiste, *Absatz ›
+Linksbündig*, *Mittig* und *Rechtsbündig* oder `Strg+Umschalt+L`, `E` und `R`
+rücken den Absatz an der Marke oder alle markierten zurecht: eine Widmung, ein
+Gedicht, Ort und Datum über einem Brief.
+
+- **Weiter geht es von selbst:** Die Eingabetaste nimmt die Ausrichtung mit in die
+  nächste Zeile; in einer leeren Zeile beendet sie sie.
+- **Überall gleich:** in der Seitenansicht und im Druck, in PDF, EPUB, HTML und
+  Word. Aus Word-Dateien kommt sie ebenso zurück. Überschriften, Listen und
+  Bilder behalten ihren Platz.
+- **Im Text** steht vorn in der Zeile `:-:` für mittig und `-:` für rechts, blass
+  wie die anderen Zeichen. *Blocksatz* ist keine Sache des einzelnen Absatzes,
+  sondern des ganzen Buchs und steht unter *Buch* und *Drucken*.
+
+**Die Schreibstatistik** öffnet der Kalender unten rechts, `Strg+Umschalt+G`
+oder das Menü. Sie zeigt, wie viel an welchem Tag dazukam.
+
+- **Tage, Wochen oder Monate** als Balken; die Maus darüber nennt Tag und Zahl,
+  die Linie ist das Tagesziel.
+- **In Zahlen:** diese Woche, dieser Monat, alles zusammen, wie viel ein Schreibtag
+  im Schnitt bringt, der beste Tag und wie viele es in Folge sind.
+- **Wann das Buch fertig ist,** wenn es so weitergeht wie in den letzten dreißig
+  Tagen, freie Tage eingerechnet. Dazu braucht das Buch ein Ziel (`Strg+G`).
+- **Nur dieses Buch** lässt alles andere weg, was man sonst noch schreibt.
+- **Als Tabelle** speichert sie alle Tage für Excel oder LibreOffice.
+
+Gezählt wird, was dazukommt, abzüglich dessen, was am selben Tag im selben Text
+wieder verschwindet. Was man streicht, ohne an dem Tag geschrieben zu haben, zählt
+nicht gegen einen. Die Zahlen stehen in `schreibtage.txt` im Datenordner und gehen
+nirgendwohin. Sie fangen mit dieser Fassung an; wie viel früher an einem Tag
+entstand, weiß Rauchzeichen nicht.
+
+Aus Stufe 27 – Bilder auf dem Blatt:
 
 ![Ein Bild steht im Text, dort, wo es im Buch erscheint](screenshot-blattbilder.png)
 
@@ -766,7 +802,8 @@ Voraussetzungen:
   Modul, in `DHRT_GTK_PATH` oder in einem Programm, das es mitbringt
   (**Inkscape**, GIMP, MSYS2).
 
-Einstellungen (`einstellungen.ini`), Entwurf (`entwurf.md`) und Sicherungen liegen im
+Einstellungen (`einstellungen.ini`), Entwurf (`entwurf.md`), die Schreibtage
+(`schreibtage.txt`) und Sicherungen liegen im
 Datenordner des Benutzers (Windows `%APPDATA%\Rauchzeichen`); *Menü → Über
 Rauchzeichen* nennt ihn.
 
@@ -829,7 +866,9 @@ sich öffnen lässt, `vorlesen.dhtest` welche Sätze die Stimme bekommt und wo
 sie im Text stehen, `drucken.dhtest` Vorlagen, Lücken, den Briefkopf, den Satz
 von Brief und Artikel und welche Seiten gemeint sind, `bilder.dhtest` Bilder und
 Fußnoten vom Text bis in jede Ausgabe und zurück aus Word, `synonyme.dhtest` andere
-Wörter: das Nachschlagen, die Reihenfolge und das Beugen – alle dreißig
+Wörter: das Nachschlagen, die Reihenfolge und das Beugen, `ausrichtung.dhtest`
+mittige und rechtsbündige Absätze vom Blatt bis in jede Ausgabe, `statistik.dhtest`
+das Mitzählen, Wochen, Monate und die Vorhersage – alle zweiunddreißig
 ohne Oberfläche. `grammatik.dhtest`
 prüft, was vom Modul `grammar` auf das Blatt kommt, was LanguageTool gefragt
 wird und was von seiner Antwort gilt; es braucht kein LanguageTool, ein kleiner Ersatz (`_sprachdienst.dh`) antwortet an
@@ -838,7 +877,7 @@ seiner Stelle. `programm.dhtest` prüft das ganze Programm mit GTK:
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
 dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
-`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-daneben` mit dem zweiten Text neben dem Blatt, `--probe-blattbilder` mit den Bildern im Text, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-Dateien, `--probe-bilder` mit Bildern und Fußnoten, `--probe-synonyme` mit den anderen Wörtern, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
+`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-daneben` mit dem zweiten Text neben dem Blatt, `--probe-blattbilder` mit den Bildern im Text, `--probe-lage` mit der Ausrichtung, `--probe-statistik` mit der Schreibstatistik, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-Dateien, `--probe-bilder` mit Bildern und Fußnoten, `--probe-synonyme` mit den anderen Wörtern, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
 ganzen Projekt, `--probe-bereiche` mit der Leiste links, `--probe-recherche` mit der
 Recherche (geöffnet wird dabei nichts); `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
@@ -902,7 +941,8 @@ Zeile, ohne den Text anzufassen; was zu sehen ist, prüfen die Proben mit
 25. ~~Andere Wörter, in der richtigen Form eingesetzt~~
 26. ~~Bilder in den Sicherungen~~
 27. ~~Zwei Texte nebeneinander~~
-28. ~~Bilder auf dem Blatt~~ (dieser Stand)
+28. ~~Bilder auf dem Blatt~~
+29. ~~Absätze links, mittig und rechts; Schreibstatistik~~ (dieser Stand)
 
 ## Lizenz
 

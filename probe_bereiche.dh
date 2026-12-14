@@ -80,10 +80,10 @@ SUB probeBereicheSchritt()
             bereichLesen("Fokus aus")
             ' wird es eng, weichen Knoepfe der Formatleiste
             DIM b AS INTEGER
-            FOR EACH b IN [300, 600, 760, 300]
+            FOR EACH b IN [300, 600, 700, 760, 300]
                 GTK_SET_PROPERTY(teiler, "position", b)
                 leisteAnpassen()
-                PRINT "Links "; b; ": Absatz "; GTK_GET_PROPERTY_BOOL(leisteAbsatz, "visible"); ", Groesse "; GTK_GET_PROPERTY_BOOL(leisteGroesse, "visible")
+                PRINT "Links "; b; ": Absatz "; GTK_GET_PROPERTY_BOOL(leisteAbsatz, "visible"); ", Ausrichtung "; GTK_GET_PROPERTY_BOOL(leisteLage, "visible"); ", Groesse "; GTK_GET_PROPERTY_BOOL(leisteGroesse, "visible")
             NEXT
             beiSignal("beenden", "activate")
             RETURN

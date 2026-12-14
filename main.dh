@@ -64,6 +64,7 @@
 ' Stufe 25: Probeschreiben.
 ' Stufe 26: ein zweiter Text neben dem Blatt.
 ' Stufe 27: die Bilder stehen im Text auf dem Blatt.
+' Stufe 28: Absaetze links, mittig und rechts; Schreibstatistik.
 '
 ' RAUCHZEICHEN_DATEN    anderer Ordner fuer Einstellungen und Entwurf (Pruefungen)
 ' RAUCHZEICHEN_HINTEN   1 = das Fenster nimmt dem, der gerade tippt, nicht die Tastatur (wie die Proben)
