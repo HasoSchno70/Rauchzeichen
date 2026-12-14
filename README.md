@@ -27,7 +27,34 @@ hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text. Wird es
 niedrig, zeigt die Leiste links nur noch die Sinnbilder.
 
-## Stand: Stufe 31 – Exposé
+## Stand: Stufe 32 – Schrift und Farbe
+
+![Die Leiste Schrift und Farbe über dem Blatt, darunter gefärbte Wörter](screenshot-farben.png)
+
+**Eigene Schriften und Farben für einzelne Stellen.** Der Knopf **A** über dem Blatt oder
+`Strg+D` öffnet eine zweite Leiste: links die Schrift, daneben die Farben. `Strg+D`
+oder `Esc` schließt sie wieder.
+
+- **Schriftfarbe und Hintergrundfarbe:** markieren und anklicken; ohne Markierung gilt
+  es für das Wort an der Schreibmarke. Beides geht zusammen, und das erste Feld jeder
+  Reihe nimmt die Farbe wieder weg. Es gibt acht Schriftfarben und acht für den
+  Hintergrund, bei Nacht in anderen Tönen, damit alles lesbar bleibt.
+- **Im Text** steht die Farbe klein dahinter, wie bei Pandoc: `[Wort]{.rot}`,
+  `[Wort]{.auf-gelb}`. Gezählt, geprüft, gesucht und vorgelesen wird nur das Wort.
+- **Im Buch** kommen die Farben mit, in PDF, Word, EPUB, Webseite und Druck. *Farben
+  mitnehmen* im Feld *Buch* und *Farben drucken* schalten sie ab – beim gedruckten
+  Buch kosten farbige Seiten extra. Normseiten bleiben schwarz, und Überschriften
+  behalten ihre Gestalt. Aus Word-Dateien liest Rauchzeichen Farben auch wieder ein,
+  jeweils als die nächste, die es hat.
+- **Die Schrift des Blatts** ist eine der Schriften dieses Rechners. Sie gilt für den
+  ganzen Text, nicht für einzelne Wörter, und nur auf dem Bildschirm.
+- **Die Schrift des Buchs** steht im Feld *Buch* (`Strg+E`) unter *Schrift*, für PDF und
+  Word. Zur Wahl stehen nur Schriften, die normal, fett, kursiv und fett-kursiv da
+  sind und sich einbetten lassen; sonst fehlte im Buch etwas. Ob eine Schrift in einem
+  verkauften Buch stehen darf, sagt ihre Lizenz. Zum Drucken (`Strg+P`) gibt es
+  weiter die kurze Auswahl.
+
+Aus Stufe 31 – Exposé:
 
 ![Das Exposé auf dem Blatt, unten die Leiste mit Auffrischen, Ausgeben und Zum Buch](screenshot-expose.png)
 
@@ -379,7 +406,7 @@ werden soll, mit Teilen, Kapiteln, Szenen, Titel und Autor.
 - **Ohne Formatvorlagen** geschrieben? Dann gilt als Kapitel, was so aussieht:
   „Kapitel 3“, „Prolog“, oder eine fette oder mittige Zeile auf einer neuen
   Seite. Seltene Leerzeilen zwischen zwei Absätzen werden Szenenwechsel.
-- **Es fehlen** Textfelder, Zeichnungen und das Aussehen; Tabellen werden einfacher
+- **Es fehlen** Textfelder, Zeichnungen und das Aussehen bis auf die Farben; Tabellen werden einfacher
   Text. Was anders ist als in der Datei, sagt Rauchzeichen nach dem Öffnen.
 - **Alte `.doc` und Dateien mit Kennwort** liest es nicht. Word und
   LibreOffice speichern sie als `.docx` ohne Kennwort.
@@ -856,7 +883,8 @@ Aus Stufe 1:
 - **Automatisch sichern:** zwei Sekunden nach dem letzten Tippen landet der
   Text in seiner Datei (abschaltbar im Menü). Ein unbenannter Text wird als
   **Entwurf** im Datenordner gesichert und ist beim nächsten Start wieder da.
-- **Buchschrift**, **Schrift ohne Serifen** oder **Schreibmaschine**, Größe
+- **Buchschrift**, **Schrift ohne Serifen**, **Schreibmaschine** oder eine andere
+  Schrift des Rechners (`Strg+D`), Größe
   mit `Strg+Plus`/`Strg+Minus`; die Seite in der Mitte ist abschaltbar.
 - Ohne Datei startet es mit dem Entwurf oder der zuletzt offenen Datei, davor
   liegt die Startseite.
@@ -951,7 +979,8 @@ Wörter: das Nachschlagen, die Reihenfolge und das Beugen, `ausrichtung.dhtest`
 mittige und rechtsbündige Absätze vom Blatt bis in jede Ausgabe, `statistik.dhtest`
 das Mitzählen, Wochen, Monate und die Vorhersage, `notizen.dhtest` das Finden
 und Abhaken der Notizen und dass sie nicht ins Buch kommen, `expose.dhtest` den Entwurf des Exposés und was
-das Auffrischen ersetzt und was es stehen lässt – alle vierunddreißig
+das Auffrischen ersetzt und was es stehen lässt, `farbe.dhtest` das Färben und wo die
+Farben ankommen, `schriften.dhtest` welche Schriften eines Rechners taugen – alle sechsunddreißig
 ohne Oberfläche. `grammatik.dhtest`
 prüft, was vom Modul `grammar` auf das Blatt kommt, was LanguageTool gefragt
 wird und was von seiner Antwort gilt; es braucht kein LanguageTool, ein kleiner Ersatz (`_sprachdienst.dh`) antwortet an
@@ -960,7 +989,7 @@ seiner Stelle. `programm.dhtest` prüft das ganze Programm mit GTK:
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
 dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
-`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-daneben` mit dem zweiten Text neben dem Blatt, `--probe-blattbilder` mit den Bildern im Text, `--probe-lage` mit der Ausrichtung, `--probe-statistik` mit der Schreibstatistik, `--probe-notizen` mit der Liste aller Notizen, `--probe-titelei` mit Widmung und Impressum, `--probe-expose` mit dem Exposé, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-Dateien, `--probe-bilder` mit Bildern und Fußnoten, `--probe-synonyme` mit den anderen Wörtern, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
+`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-daneben` mit dem zweiten Text neben dem Blatt, `--probe-blattbilder` mit den Bildern im Text, `--probe-lage` mit der Ausrichtung, `--probe-statistik` mit der Schreibstatistik, `--probe-notizen` mit der Liste aller Notizen, `--probe-titelei` mit Widmung und Impressum, `--probe-expose` mit dem Exposé, `--probe-farben` mit Schrift und Farbe, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-Dateien, `--probe-bilder` mit Bildern und Fußnoten, `--probe-synonyme` mit den anderen Wörtern, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
 ganzen Projekt, `--probe-bereiche` mit der Leiste links, `--probe-recherche` mit der
 Recherche (geöffnet wird dabei nichts); `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
@@ -1028,7 +1057,8 @@ Zeile, ohne den Text anzufassen; was zu sehen ist, prüfen die Proben mit
 29. ~~Absätze links, mittig und rechts; Schreibstatistik~~
 30. ~~Alle Notizen des Buchs, zum Anklicken und Abhaken~~
 31. ~~Widmung und Impressum auf eigenen Seiten~~
-32. ~~Exposé für Verlag und Agentur~~ (dieser Stand)
+32. ~~Exposé für Verlag und Agentur~~
+33. ~~Schriften des Rechners, Schriftfarben und Hintergrundfarben~~ (dieser Stand)
 
 ## Lizenz
 

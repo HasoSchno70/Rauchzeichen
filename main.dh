@@ -72,6 +72,7 @@
 ' Stufe 29: alle Notizen des Buchs in einer Liste, zum Abhaken.
 ' Stufe 30: Widmung und Impressum auf eigenen Seiten vorn im Buch.
 ' Stufe 31: ein Expose fuer den Verlag, entworfen aus Zusammenfassungen und Karten.
+' Stufe 32: Schriften des Rechners, Schriftfarben und Farben dahinter.
 '
 ' RAUCHZEICHEN_DATEN    anderer Ordner fuer Einstellungen und Entwurf (Pruefungen)
 ' RAUCHZEICHEN_HINTEN   1 = das Fenster nimmt dem, der gerade tippt, nicht die Tastatur (wie die Proben)

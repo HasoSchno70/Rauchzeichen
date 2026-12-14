@@ -1598,11 +1598,11 @@ Kreuz: X----------- Tabelle FALSE, Wand FALSE, Strahl FALSE, rechts ------, Leis
 Finden aus: X----------- Tabelle FALSE, Wand FALSE, Strahl FALSE, rechts ------, Leiste TRUE
 Fokus: X---------X- Tabelle FALSE, Wand FALSE, Strahl FALSE, rechts ------, Leiste FALSE
 Fokus aus: X----------- Tabelle FALSE, Wand FALSE, Strahl FALSE, rechts ------, Leiste TRUE
-Links 300: Absatz TRUE, Ausrichtung TRUE, Groesse TRUE
+Links 250: Absatz TRUE, Ausrichtung TRUE, Groesse TRUE
 Links 600: Absatz TRUE, Ausrichtung FALSE, Groesse FALSE
 Links 700: Absatz FALSE, Ausrichtung FALSE, Groesse FALSE
 Links 760: Absatz FALSE, Ausrichtung FALSE, Groesse FALSE
-Links 300: Absatz TRUE, Ausrichtung TRUE, Groesse TRUE
+Links 250: Absatz TRUE, Ausrichtung TRUE, Groesse TRUE
 Ende.
 
 === suche im ganzen projekt
