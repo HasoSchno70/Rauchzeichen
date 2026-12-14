@@ -1,0 +1,153 @@
+' Das Expose: was im Entwurf steht und was beim Auffrischen bleibt -- ohne
+' Oberflaeche. Den Weg dorthin und zurueck prueft programm.dhtest.
+
+=== der ganze entwurf
+IMPORT "rz.dh"
+DIM p AS Projekt = projektAusManuskript("Nebel", !"# Nebel\n## Eins\nRauk geht zu Mira.\n## Zwei\nMira [winkt] Rauk.")
+p.liste[1].kurz = "Rauk bricht auf"
+p.ziel = 70
+projektSpeichern(p)
+p = projektLaden("Nebel/projekt.rauch")
+DIM k AS ARRAY OF Karte = [figur("Mira", "## Ziel"), figur("Rauk", !"## Aussehen\nblau\n\n## Ziel\nFeuer spucken")]
+DIM e AS Expose = exposeAnlegen(p, k, "Elanda Asche", !"Elanda Asche\nAm Feuerberg 7\n12345 Nebeltal", 3)
+PRINT e.text
+PRINT e.mit; "/"; e.szenen; " "; LEN(luecken(e.text))
+' ohne Autor und Anschrift sind das Luecken
+e = exposeAnlegen(p, [], "", "", 1)
+PRINT JOIN$([z FOR z IN SPLIT$(e.text, LF) WHERE REGEX_TEST(z, "Von:|Umfang:|Kontakt:|Figuren: ")], LF)
+--- datei rz.dh
+IMPORT "{sammlung}/_expose.dh"
+--- erwartet
+# Nebel – Exposé
+
+- **Von:** Elanda Asche
+- **Genre:** [Genre, etwa Fantasyroman]
+- **Für:** [Wer das lesen soll, etwa Kinder ab 10]
+- **Umfang:** 3 Normseiten, 7 Wörter
+- **Stand:** Das Manuskript ist in Arbeit, geplant sind 30 Normseiten.
+- **Kontakt:** Am Feuerberg 7, 12345 Nebeltal, [E-Mail und Telefon]
+
+### Worum es geht
+
+[In zwei, drei Sätzen: wer will was, und was steht im Weg]
+
+### Die Figuren
+
+- **Mira:** [Wer das ist und was er oder sie will]
+- **Rauk:** Feuer spucken.
+
+### Was geschieht
+
+Rauk bricht auf.
+
+[Zwei: was geschieht und wie es ausgeht]
+
+### Über mich
+
+[In zwei, drei Sätzen: wer du bist und was du schon geschrieben hast]
+
+1/2 7
+- **Von:** [Name]
+- **Umfang:** 1 Normseite, 7 Wörter
+- **Kontakt:** [Straße und Hausnummer, PLZ Ort], [E-Mail und Telefon]
+[Die wichtigsten Figuren: wer sie sind und was sie wollen]
+
+=== handlung: je kapitel ein absatz, was fehlt wird eine luecke
+IMPORT "rz.dh"
+handlung("## A|=Rauk geht|=Er kommt an.|## B|=Schluss!")
+handlung("## A|=|=Mitte|## B|=Ende")
+handlung("## A|=|## B|=|## C|=|## D|=Ende")
+handlung("## A|=Anfang|## B|=|## C|=|## D|=Ende")
+handlung("## A|=Anfang|## B|=|## C [alt]|=")
+handlung("## A|=Anfang|=")
+handlung("=Ohne Kapitel|=")
+handlung("=|=")
+handlung("# T|=Im Teil|## A|=Im Kapitel|## Leer")
+handlung("# T")
+PRINT alsSatz$(!"- Rauk „fliegt.“\r\n\r\n  * er *lacht*\n## Dann:\nSchluss"); "|"; alsSatz$(!" \n "); "|"; alsSatz$(!"Er kann\n- fliegen\n- rauchen!\n- warten\n- schweigen")
+--- datei rz.dh
+IMPORT "{sammlung}/_expose.dh"
+--- erwartet
+3/3 Rauk geht. Er kommt an. // Schluss!
+2/3 Mitte. // Ende.
+1/4 [A bis C: was geschieht] // Ende.
+2/4 Anfang. // [B und C: was geschieht] // Ende.
+1/3 Anfang. // [B und C alt: was geschieht und wie es ausgeht]
+1/2 Anfang. // [Wie es ausgeht]
+1/2 Ohne Kapitel. // [Wie es ausgeht]
+0/2 [Was geschieht und wie es ausgeht]
+2/2 Im Teil. // Im Kapitel.
+0/0 [Was geschieht, vom Anfang bis zum Ende]
+Rauk „fliegt.“ er *lacht*. Dann: Schluss.||Er kann. fliegen, rauchen! warten, schweigen.
+
+=== figuren: die wichtigsten zuerst, nie mehr als fuenf
+IMPORT "rz.dh"
+DIM k AS ARRAY OF Karte = [figur("Asche", "Alt"), figur("Bo", ""), figur("Cid", ""), figur("Dora", ""), figur("Emil", ""), figur("Mira", ""), NEW Karte("ort", "Dorf")]
+PRINT exposeFiguren$(k, REPEAT$("Mira ", 20) + REPEAT$("Dora ", 2) + "Asche Dorf Dorf Dorf")
+PRINT "--"
+PRINT exposeFiguren$(k, "Mira Bo Cid Dora Emil Asche Mira")
+PRINT "--"
+PRINT LEN(SPLIT$(exposeFiguren$(k, "niemand"), LF)); " "; exposeFiguren$([NEW Karte("ort", "Dorf")], "Dorf")
+PRINT exposeFigur$(figur("Rauk", !"Ein Drache\n\nNoch ein Absatz\n\n## Ziel\n\n- Feuer spucken\n- fliegen\n\nmehr\n\n## AUSSEHEN\nblau\n\n## Hintergrund\n"))
+--- datei rz.dh
+IMPORT "{sammlung}/_expose.dh"
+--- erwartet
+- **Mira:** [Wer das ist und was er oder sie will]
+- **Dora:** [Wer das ist und was er oder sie will]
+--
+- **Mira:** [Wer das ist und was er oder sie will]
+- **Asche:** Alt.
+- **Bo:** [Wer das ist und was er oder sie will]
+- **Cid:** [Wer das ist und was er oder sie will]
+- **Dora:** [Wer das ist und was er oder sie will]
+--
+5 [Die wichtigsten Figuren: wer sie sind und was sie wollen]
+- **Rauk:** Ein Drache. Feuer spucken, fliegen.
+
+=== umfang und stand
+IMPORT "rz.dh"
+DIM p AS Projekt = bau("## A|=|=")
+PRINT exposeUmfang$(p, 0); " "; exposeStand$(p, 0)
+p.liste[1].anzahl = 260
+p.liste[1].stand = "fertig"
+PRINT exposeUmfang$(p, 1); " "; exposeStand$(p, 1)      ' die leere Szene zaehlt nicht
+p.liste[2].anzahl = 57390
+PRINT exposeUmfang$(p, 238); " "; exposeStand$(p, 238)
+p.ziel = 100000
+PRINT exposeStand$(p, 238)
+p.ziel = 1000
+PRINT exposeStand$(p, 238)
+PRINT rund$(99, 10); " "; rund$(104, 10); " "; rund$(105, 10)
+--- datei rz.dh
+IMPORT "{sammlung}/_expose.dh"
+--- erwartet
+- **Umfang:** 0 Normseiten, 0 Wörter - **Stand:** Das Manuskript ist in Arbeit.
+- **Umfang:** 1 Normseite, 260 Wörter - **Stand:** Das Manuskript ist abgeschlossen.
+- **Umfang:** rund 240 Normseiten, rund 57.700 Wörter - **Stand:** Das Manuskript ist in Arbeit.
+- **Stand:** Das Manuskript ist in Arbeit, geplant sind rund 410 Normseiten.
+- **Stand:** Das Manuskript ist in Arbeit.
+99 rund 100 rund 110
+
+=== auffrischen: nur was aus dem buch kommt
+IMPORT "rz.dh"
+DIM neu AS STRING = !"# N\n\n- **Umfang:** 9\n- **Stand:** gut\n\n### Worum es geht\n\n[neu]\n\n### Die Figuren\n\nNEU F\n\n### Was geschieht\n\nNEU H\n\n### Über mich\n\n[neu]\n"
+DIM alt AS STRING = !"# Mein Titel\r\n\r\n- **Genre:** Märchen\r\n- **Umfang:** 7\r\n- **Stand:** naja\r\n\r\n### Worum es geht\r\n\r\nUm Rauch.\r\n\r\n### Die Figuren\r\n\r\nalt\r\n\r\nalt\r\n\r\n## Was geschieht\r\n\r\nalt\r\n\r\n### Über mich\r\n\r\nIch."
+PRINT REPLACE$(exposeAuffrischen$(alt, neu), LF, "/")
+' was jemand geloescht hat, kommt nicht wieder
+PRINT REPLACE$(exposeAuffrischen$(!"# T\n- **Stand:** alt\n### Was geschieht\nalt", neu), LF, "/")
+PRINT exposeAuffrischen$("Nur Text", neu); " "; exposeAuffrischen$(neu, neu) = neu
+--- datei rz.dh
+IMPORT "{sammlung}/_expose.dh"
+--- erwartet
+# Mein Titel//- **Genre:** Märchen/- **Umfang:** 9/- **Stand:** gut//### Worum es geht//Um Rauch.//### Die Figuren//NEU F//## Was geschieht//NEU H//### Über mich//Ich.
+# T/- **Stand:** gut/### Was geschieht//NEU H/
+Nur Text TRUE
+
+=== zu welchem buch ein expose gehoert
+IMPORT "rz.dh"
+DIM p AS Projekt = projektAnlegen("Nebel", "Nebel")
+PRINT BASENAME(exposePfad$(p)); " "; exposeBuch$(exposePfad$(p)); " ["; exposeBuch$("Nebel/Notiz.md"); exposeBuch$("Exposé.md"); exposeBuch$(""); "]"
+--- datei rz.dh
+IMPORT "{sammlung}/_expose.dh"
+--- erwartet
+Exposé.md Nebel/projekt.rauch []

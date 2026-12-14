@@ -31,6 +31,7 @@
 ' Ohne Oberflaeche (pruefbar ohne GTK); braucht text, datei, markdown.
 
 CONST PROJEKT_DATEI = "projekt.rauch"
+CONST EXPOSE_DATEI = "Exposé.md"   ' neben ihr (kern/expose.dh)
 CONST SZENEN_ORDNER = "szenen"
 CONST BILD_ORDNER = "bilder"               ' die im Text stehen (kern/bilder.dh), auch neben einem einzelnen
 CONST PAPIERKORB = "papierkorb"

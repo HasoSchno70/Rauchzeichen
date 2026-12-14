@@ -1,0 +1,42 @@
+' Gemeinsames der Faelle in expose.dhtest
+IMPORT "regex"
+IMPORT "../../../kern/text.dh"
+IMPORT "../../../kern/datei.dh"
+IMPORT "../../../kern/markdown.dh"
+IMPORT "../../../kern/projekt.dh"
+IMPORT "../../../kern/karten.dh"
+IMPORT "../../../kern/uebersicht.dh"
+IMPORT "../../../kern/pinnwand.dh"
+IMPORT "../../../kern/vorlagen.dh"
+IMPORT "../../../kern/expose.dh"
+
+CONST LF = CHR$(10)
+
+' "# Teil|## Kapitel|=Zusammenfassung" -> ein Projekt; "=" ohne etwas ist eine
+' Szene ohne Zusammenfassung
+FUNCTION bau(zeilen AS STRING) AS Projekt
+    DIM p AS Projekt = NEW Projekt("b", "Nebel")
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(zeilen, "|")
+        IF LEFT$(z, 1) = "=" THEN
+            DIM e AS Eintrag = NEW Eintrag("szene", "S", "szenen/S" + STR$(LEN(p.liste)) + ".md")
+            e.kurz = MID$(z, 1)
+            ARRAY_PUSH(p.liste, e)
+        ELSE
+            ARRAY_PUSH(p.liste, NEW Eintrag(IIF(LEFT$(z, 2) = "##", "kapitel", "teil"), TRIM$(REPLACE$(z, "#", "")), ""))
+        END IF
+    NEXT
+    RETURN p
+END FUNCTION
+
+SUB handlung(zeilen AS STRING)
+    DIM e AS Expose = NEW Expose()
+    DIM t AS STRING = REPLACE$(exposeHandlung$(bau(zeilen), e), LF + LF, " // ")
+    PRINT e.mit; "/"; e.szenen; " "; t
+END SUB
+
+FUNCTION figur(name AS STRING, text AS STRING) AS Karte
+    DIM k AS Karte = NEW Karte("figur", name)
+    k.text = text
+    RETURN k
+END FUNCTION

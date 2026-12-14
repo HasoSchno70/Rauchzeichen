@@ -1,0 +1,250 @@
+' Rauchzeichen -- das Expose: womit man ein Buch bei Verlag oder Agentur anbietet
+'
+' Ein gewoehnlicher Text im Ordner des Projekts (EXPOSE_DATEI). Das Programm
+' schreibt einen Entwurf: Umfang und Stand aus dem Manuskript, die Figuren aus
+' ihren Karten, die Handlung aus den Zusammenfassungen der Szenen. Was es nicht
+' weiss, ist eine Luecke in eckigen Klammern (vorlagen.dh).
+'
+' Beim Auffrischen kommt nur neu, was aus dem Buch stammt; alles andere bleibt,
+' wie es jemand geschrieben hat.
+'
+' Ohne Oberflaeche; braucht text, projekt, karten, uebersicht.
+
+CONST EXPOSE_FIGUREN = "Die Figuren"
+CONST EXPOSE_HANDLUNG = "Was geschieht"
+CONST EXPOSE_FIGUREN_MEHR = 5       ' so viele Figuren hoechstens
+
+CLASS Expose
+    DIM text AS STRING
+    DIM mit AS INTEGER              ' Szenen mit Zusammenfassung
+    DIM szenen AS INTEGER           ' und alle
+END CLASS
+
+FUNCTION exposePfad$(p AS Projekt) AS STRING
+    RETURN p.ordner + "/" + EXPOSE_DATEI
+END FUNCTION
+
+' Zu welchem Buch gehoert dieser Text? Seine projekt.rauch; "" = es ist keins
+FUNCTION exposeBuch$(pfad AS STRING) AS STRING
+    IF pfad = "" OR BASENAME(pfad) <> EXPOSE_DATEI THEN RETURN ""
+    DIM datei AS STRING = PATH_DIR(pfad) + "/" + PROJEKT_DATEI
+    RETURN IIF(FILE_EXISTS(datei), datei, "")
+END FUNCTION
+
+' --- Was im Entwurf steht ---------------------------------------------------------
+
+' Eine Luecke darf in ihrem Namen keine Klammern haben
+FUNCTION inKlammern$(t AS STRING) AS STRING
+    RETURN "[" + REGEX_REPLACE(t, "[\[\]]", "") + "]"
+END FUNCTION
+
+' Zeilen werden ein Absatz, aus einer Liste wird eine Aufzaehlung mit Komma, und
+' ein Punkt steht am Ende
+FUNCTION alsSatz$(t AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM liste AS BOOLEAN = FALSE        ' die Zeile davor war aus einer Liste und hat nur unseren Punkt
+    DIM roh AS STRING
+    FOR EACH roh IN SPLIT$(REPLACE$(t, CR, ""), LF)
+        DIM zeile AS STRING = TRIM$(REGEX_REPLACE(TRIM$(roh), "^([-*•]|#+)\s+", ""))
+        IF zeile = "" THEN CONTINUE
+        DIM strich AS BOOLEAN = REGEX_TEST(roh, "^\s*[-*•]\s")
+        IF liste AND strich THEN aus = LEFT$(aus, LEN(aus) - 1) + ","
+        aus = aus + IIF(aus = "", "", " ") + mitPunkt$(zeile)
+        liste = strich AND mitPunkt$(zeile) <> zeile
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION mitPunkt$(zeile AS STRING) AS STRING
+    ' dahinter duerfen Anfuehrung, Klammer und Auszeichnung noch zugehen
+    RETURN zeile + IIF(REGEX_TEST(zeile, "[.!?…:;,–-][“”«»‹›""')\]*_]*$"), "", ".")
+END FUNCTION
+
+' Grosse Zahlen rund: ein Verlag fragt nach dem Umfang, nicht nach der Seite
+FUNCTION rund$(n AS INTEGER, auf AS INTEGER) AS STRING
+    IF n < auf * 10 THEN RETURN tausender$(n)
+    RETURN "rund " + tausender$(INT((n + auf / 2.0) / auf) * auf)
+END FUNCTION
+
+FUNCTION exposeUmfang$(p AS Projekt, seiten AS INTEGER) AS STRING
+    RETURN "- **Umfang:** " + rund$(seiten, 10) + IIF(seiten = 1, " Normseite, ", " Normseiten, ") + rund$(projektWoerter(p), 100) + " Wörter"
+END FUNCTION
+
+' Abgeschlossen ist es, wenn jede Szene mit Text den Stand "fertig" hat
+FUNCTION exposeStand$(p AS Projekt, seiten AS INTEGER) AS STRING
+    DIM fertig AS BOOLEAN = projektWoerter(p) > 0
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        IF e.art = "szene" AND e.anzahl > 0 AND e.stand <> "fertig" THEN fertig = FALSE
+    NEXT
+    IF fertig THEN RETURN "- **Stand:** Das Manuskript ist abgeschlossen."
+    DIM w AS INTEGER = projektWoerter(p)
+    IF w = 0 OR p.ziel <= w THEN RETURN "- **Stand:** Das Manuskript ist in Arbeit."
+    RETURN "- **Stand:** Das Manuskript ist in Arbeit, geplant sind " + rund$(INT(1.0 * seiten * p.ziel / w + 0.5), 10) + " Normseiten."
+END FUNCTION
+
+' Was eine Karte ueber eine Figur sagt: der erste Absatz jedes Abschnitts. Wie
+' sie aussieht, will in einem Expose niemand wissen.
+FUNCTION exposeFigur$(k AS Karte) AS STRING
+    DIM aus AS STRING = ""
+    DIM nimmt AS BOOLEAN = TRUE
+    DIM absatz AS STRING = ""
+    DIM zeile AS STRING
+    FOR EACH zeile IN SPLIT$(REPLACE$(k.text, CR, "") + LF + "#", LF)
+        zeile = TRIM$(zeile)
+        IF LEFT$(zeile, 1) = "#" OR (zeile = "" AND absatz <> "") THEN
+            IF nimmt AND absatz <> "" THEN aus = aus + IIF(aus = "", "", " ") + alsSatz$(absatz)
+            nimmt = LEFT$(zeile, 1) = "#" AND LOWER$(TRIM$(REGEX_REPLACE(zeile, "^#+", ""))) <> "aussehen"
+            absatz = ""
+        ELSEIF zeile <> "" THEN
+            absatz = absatz + zeile + LF
+        END IF
+    NEXT
+    RETURN "- **" + k.name + ":** " + IIF(aus = "", inKlammern$("Wer das ist und was er oder sie will"), aus)
+END FUNCTION
+
+' Die wichtigsten zuerst: die am haeufigsten genannten, und wer viel seltener
+' vorkommt als sie, gar nicht
+FUNCTION exposeFiguren$(karten AS ARRAY OF Karte, text AS STRING) AS STRING
+    DIM zahl AS ARRAY OF INTEGER = nennungenJe(text, karten)
+    DIM folge AS ARRAY OF INTEGER = [i FOR i IN RANGE(0, LEN(karten)) WHERE karten[i].art = "figur"]
+    IF LEN(folge) = 0 THEN RETURN inKlammern$("Die wichtigsten Figuren: wer sie sind und was sie wollen")
+    SORT(folge, FUNCTION(a, b) IIF(zahl[a] = zahl[b], a - b, zahl[b] - zahl[a]))
+    DIM aus AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR EACH i IN folge
+        IF LEN(aus) < EXPOSE_FIGUREN_MEHR AND zahl[i] * 10 >= zahl[folge[0]] THEN ARRAY_PUSH(aus, exposeFigur$(karten[i]))
+    NEXT
+    RETURN JOIN$(aus, LF)
+END FUNCTION
+
+' Je Kapitel ein Absatz. Kapitel ohne Zusammenfassungen werden eine Luecke,
+' mehrere hintereinander eine einzige.
+FUNCTION exposeHandlung$(p AS Projekt, e AS Expose) AS STRING
+    DIM aus AS ARRAY OF STRING
+    DIM leer AS ARRAY OF STRING         ' Kapitel, zu denen nichts da ist
+    DIM titel AS STRING = ""
+    DIM absatz AS STRING = ""
+    DIM szenen AS INTEGER = 0           ' in diesem Kapitel
+    DIM zuletzt AS BOOLEAN = TRUE       ' hat die letzte Szene eine Zusammenfassung?
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(p.liste)
+        IF i = LEN(p.liste) OR p.liste[MIN(i, LEN(p.liste) - 1)].art <> "szene" THEN
+            IF absatz <> "" THEN
+                lueckeDazu(aus, leer, "")
+                ARRAY_PUSH(aus, absatz)
+            ELSEIF szenen > 0 THEN
+                ARRAY_PUSH(leer, titel)
+            END IF
+            absatz = ""
+            szenen = 0
+            IF i < LEN(p.liste) THEN titel = p.liste[i].titel
+        ELSE
+            DIM kurz AS STRING = alsSatz$(p.liste[i].kurz)
+            szenen = szenen + 1
+            e.szenen = e.szenen + 1
+            zuletzt = kurz <> ""
+            IF zuletzt THEN
+                e.mit = e.mit + 1
+                absatz = absatz + IIF(absatz = "", "", " ") + kurz
+            END IF
+        END IF
+    NEXT
+    IF LEN(leer) > 0 THEN
+        lueckeDazu(aus, leer, " und wie es ausgeht")
+    ELSEIF NOT zuletzt THEN
+        ARRAY_PUSH(aus, inKlammern$("Wie es ausgeht"))
+    END IF
+    IF LEN(aus) = 0 THEN RETURN inKlammern$("Was geschieht, vom Anfang bis zum Ende")
+    RETURN JOIN$(aus, LF + LF)
+END FUNCTION
+
+SUB lueckeDazu(aus AS ARRAY OF STRING, leer AS ARRAY OF STRING, dazu AS STRING)
+    DIM n AS INTEGER = LEN(leer)
+    IF n = 0 THEN RETURN
+    DIM wo AS STRING = leer[0]
+    IF n = 2 THEN wo = wo + " und " + leer[1]
+    IF n > 2 THEN wo = wo + " bis " + leer[n - 1]
+    ARRAY_PUSH(aus, inKlammern$(IIF(wo = "", "W", wo + ": w") + "as geschieht" + dazu))
+    WHILE LEN(leer) > 0
+        ARRAY_POP(leer)
+    WEND
+END SUB
+
+' Der ganze Entwurf. `seiten`: Normseiten des Manuskripts. `absender`: Name und
+' Anschrift, eine Zeile je Zeile, "" = noch nicht bekannt.
+FUNCTION exposeAnlegen(p AS Projekt, karten AS ARRAY OF Karte, autor AS STRING, absender AS STRING, seiten AS INTEGER) AS Expose
+    DIM e AS Expose = NEW Expose()
+    DIM alles AS ARRAY OF STRING = [szenenText$(p, s) FOR s IN p.liste WHERE s.art = "szene"]
+    DIM wer AS STRING = IIF(autor = "", inKlammern$("Name"), autor)
+    ' Anschrift ohne den Namen, wenn er schon oben steht
+    DIM anschrift AS ARRAY OF STRING = [TRIM$(z) FOR z IN SPLIT$(absender, LF) WHERE TRIM$(z) <> "" AND TRIM$(z) <> wer]
+    IF LEN(anschrift) = 0 THEN anschrift = [inKlammern$("Straße und Hausnummer, PLZ Ort")]
+    ARRAY_PUSH(anschrift, inKlammern$("E-Mail und Telefon"))
+    e.text = JOIN$(["# " + p.titel + " – Exposé", "",
+        "- **Von:** " + wer,
+        "- **Genre:** " + inKlammern$("Genre, etwa Fantasyroman"),
+        "- **Für:** " + inKlammern$("Wer das lesen soll, etwa Kinder ab 10"),
+        exposeUmfang$(p, seiten),
+        exposeStand$(p, seiten),
+        "- **Kontakt:** " + JOIN$(anschrift, ", "), "",
+        "### Worum es geht", "", inKlammern$("In zwei, drei Sätzen: wer will was, und was steht im Weg"), "",
+        "### " + EXPOSE_FIGUREN, "", exposeFiguren$(karten, JOIN$(alles, LF)), "",
+        "### " + EXPOSE_HANDLUNG, "", exposeHandlung$(p, e), "",
+        "### Über mich", "", inKlammern$("In zwei, drei Sätzen: wer du bist und was du schon geschrieben hast"), ""], LF)
+    RETURN e
+END FUNCTION
+
+' --- Auffrischen --------------------------------------------------------------------
+
+' Wo in den Zeilen steht der Abschnitt? [von, bis) ohne seine Ueberschrift; (-1, -1) = nirgends
+FUNCTION exposeAbschnitt(zeilen AS ARRAY OF STRING, titel AS STRING) AS TUPLE
+    DIM von AS INTEGER = -1
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(zeilen) - 1
+        IF LEFT$(zeilen[i], 1) = "#" THEN
+            IF von >= 0 THEN RETURN (von, i)
+            IF TRIM$(REGEX_REPLACE(zeilen[i], "^#+", "")) = titel THEN von = i + 1
+        END IF
+    NEXT
+    IF von < 0 THEN RETURN (-1, -1)
+    RETURN (von, LEN(zeilen))
+END FUNCTION
+
+' Der alte Text mit Umfang, Stand, Figuren und Handlung des neuen. Wo jemand
+' eine dieser Zeilen oder Ueberschriften geloescht hat, kommt sie nicht wieder.
+FUNCTION exposeAuffrischen$(alt AS STRING, neu AS STRING) AS STRING
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(REPLACE$(alt, CR, ""), LF)
+    DIM frisch AS ARRAY OF STRING = SPLIT$(neu, LF)
+    DIM i AS INTEGER
+    DIM wort, z AS STRING
+    FOR EACH wort IN ["- **Umfang:**", "- **Stand:**"]
+        FOR i = 0 TO LEN(zeilen) - 1
+            IF LEFT$(zeilen[i], LEN(wort)) = wort THEN
+                FOR EACH z IN frisch
+                    IF LEFT$(z, LEN(wort)) = wort THEN zeilen[i] = z
+                NEXT
+                EXIT FOR
+            END IF
+        NEXT
+    NEXT
+    FOR EACH wort IN [EXPOSE_FIGUREN, EXPOSE_HANDLUNG]
+        DIM a, b, c, d AS INTEGER
+        (a, b) = exposeAbschnitt(zeilen, wort)
+        (c, d) = exposeAbschnitt(frisch, wort)
+        IF a >= 0 THEN
+            DIM dann AS ARRAY OF STRING = []
+            FOR i = 0 TO a - 1
+                ARRAY_PUSH(dann, zeilen[i])
+            NEXT
+            FOR i = c TO d - 1
+                ARRAY_PUSH(dann, frisch[i])
+            NEXT
+            FOR i = b TO LEN(zeilen) - 1
+                ARRAY_PUSH(dann, zeilen[i])
+            NEXT
+            zeilen = dann
+        END IF
+    NEXT
+    RETURN JOIN$(zeilen, LF)
+END FUNCTION
