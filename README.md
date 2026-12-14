@@ -27,7 +27,40 @@ hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text. Wird es
 niedrig, zeigt die Leiste links nur noch die Sinnbilder.
 
-## Stand: Stufe 29 – Alle Notizen
+## Stand: Stufe 30 – Widmung und Impressum
+
+![Titelseite, Impressum, Widmung und Inhalt, wie sie im PDF aufeinander folgen](screenshot-titelei.png)
+
+**So fängt ein Buch an.** Im Feld *Buch* (`Strg+E`) stehen unter *Titelseite und
+Inhalt* zwei neue Felder. Was darin steht, bekommt vorn eine eigene Seite; ein
+leeres Feld lässt die Seite weg.
+
+![Rechts die Felder für Widmung und Impressum](screenshot-widmung.png)
+
+- **Die Widmung** steht rechts auf einer Seite für sich, in der Mitte. `Strg+I`
+  macht sie kursiv, `:-:` und `-:` am Zeilenanfang richten aus wie auf dem Blatt.
+- **Das Impressum** steht klein unten auf der Rückseite der Titelseite. *Vorschlag
+  einsetzen* schreibt einen Anfang mit Jahr und Autor; was das Programm nicht weiß,
+  steht in eckigen Klammern. *Nächste Lücke ausfüllen* oder `Strg+J` führt hin, und
+  ist beim Ausgeben noch eine offen, sagt es das Feld unten. Welche Angaben ein
+  Impressum braucht, hängt vom Land und vom Verlag oder Anbieter ab; das prüft das
+  Programm nicht.
+- **In jedem Format:** PDF, EPUB und Word bekommen eigene Seiten, auf der Webseite
+  steht das Impressum ganz unten. Nicht dabei sind beide in Normseiten und wenn nur
+  ein Teil oder Kapitel ausgegeben wird. Aus einer Word-Datei, die Rauchzeichen
+  geschrieben hat, kommen sie wieder zurück.
+- **Ein Nachwort** braucht kein eigenes Feld: Es ist einfach das letzte Kapitel. In
+  einem Buch mit Teilen legt man es als eigenen Teil an, sonst steht es im Inhalt
+  unter dem letzten.
+
+Beides gehört zum Projekt und steht in `projekt.rauch`, also auch in den Sicherungen.
+
+Wer in einem Feld am Rand schrieb und `Strg+I` drückte, änderte bisher unbemerkt den
+Text auf dem Blatt. Das ist vorbei: Fett und kursiv gelten in Widmung und Impressum
+dort, wo die Schreibmarke steht, und in den anderen Feldern sagt das Programm, dass
+es nur auf dem Blatt geht.
+
+Aus Stufe 29 – Alle Notizen:
 
 ![Rechts alle Notizen des Buchs mit Haken, links im Text die Stelle dazu](screenshot-notizen.png)
 
@@ -735,7 +768,7 @@ Projekt geht beim nächsten Start mit derselben Szene wieder auf.
 
 ```
 Das Rauchzeichen/
-  projekt.rauch       Titel, Autor und Sprache, dann die Gliederung samt
+  projekt.rauch       Titel, Autor, Sprache, Widmung und Impressum, dann die Gliederung samt
                       Stand, Zeit, Strängen, Zusammenfassung und Notiz
   szenen/*.md         je Szene eine Datei
   fassungen/…/*.md    je Szene ein Ordner, je Fassung eine Datei
@@ -878,7 +911,7 @@ Zurückholen geschieht, `vergleich.dhtest` was zwischen zwei Texten weg und was 
 `rechtschreibung.dhtest` Wörterbücher und eigene Wörter, `regeln.dhtest` was
 die Regeln anstreichen und was nicht, das Glätten und das Tippen,
 `korrektur.dhtest` den Weg durch alle Szenen und das Übergehen, `ausgabe.dhtest`
-HTML, EPUB, Silbentrennung und den Satz der Seiten, `projektsuche.dhtest`
+HTML, EPUB, Silbentrennung, den Satz der Seiten, Widmung und Impressum, `projektsuche.dhtest`
 Suchen, Ersetzen und Zurücknehmen über alle Szenen, `buchformate.dhtest`
 Maße und Ränder der Seiten, `installer.dhtest` was der Installer von GTK
 mitnimmt, `farben.dhtest` ob jede Schrift auf ihrem Grund zu lesen ist (bei
@@ -900,7 +933,7 @@ seiner Stelle. `programm.dhtest` prüft das ganze Programm mit GTK:
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
 dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
-`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-daneben` mit dem zweiten Text neben dem Blatt, `--probe-blattbilder` mit den Bildern im Text, `--probe-lage` mit der Ausrichtung, `--probe-statistik` mit der Schreibstatistik, `--probe-notizen` mit der Liste aller Notizen, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-Dateien, `--probe-bilder` mit Bildern und Fußnoten, `--probe-synonyme` mit den anderen Wörtern, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
+`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-daneben` mit dem zweiten Text neben dem Blatt, `--probe-blattbilder` mit den Bildern im Text, `--probe-lage` mit der Ausrichtung, `--probe-statistik` mit der Schreibstatistik, `--probe-notizen` mit der Liste aller Notizen, `--probe-titelei` mit Widmung und Impressum, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-Dateien, `--probe-bilder` mit Bildern und Fußnoten, `--probe-synonyme` mit den anderen Wörtern, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
 ganzen Projekt, `--probe-bereiche` mit der Leiste links, `--probe-recherche` mit der
 Recherche (geöffnet wird dabei nichts); `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
@@ -966,7 +999,8 @@ Zeile, ohne den Text anzufassen; was zu sehen ist, prüfen die Proben mit
 27. ~~Zwei Texte nebeneinander~~
 28. ~~Bilder auf dem Blatt~~
 29. ~~Absätze links, mittig und rechts; Schreibstatistik~~
-30. ~~Alle Notizen des Buchs, zum Anklicken und Abhaken~~ (dieser Stand)
+30. ~~Alle Notizen des Buchs, zum Anklicken und Abhaken~~
+31. ~~Widmung und Impressum auf eigenen Seiten~~ (dieser Stand)
 
 ## Lizenz
 
