@@ -54,6 +54,12 @@ SUB probeDruckSchritt()
             PRINT "Leer: "; druckSichtbar(); " "; GTK_GET_TEXT$(statusLinks)
             beiSignal("vorlage:brief", "activate")
             PRINT "Brief: "; LEFT$(letzterText, 21); " | "; druckMarke$(); " | "; GTK_GET_TEXT$(statusLinks)
+            PRINT "Entwurf: "; beendenErlaubt(); " "; FILE_EXISTS(entwurfDatei);
+            GTK_TEXT_INSERT(blatt, "x")
+            PRINT ", angefangen: "; beendenErlaubt(); " "; FILE_EXISTS(entwurfDatei)
+            GTK_SET_TEXT(blatt, vorlageStand)
+            textHolen()
+            lueckeZeigen(0)
             PRINT "Datum heute: "; INSTR(letzterText, "Datum: " + datumLang$(DATE$())) > 0
             beiSignal("luecke", "activate")
             PRINT "Weiter: "; druckMarke$()

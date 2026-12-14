@@ -38,6 +38,7 @@ SUB vorlageNeu(kennung AS STRING)
         RETURN
     END TRY
     IF NOT neuesBlatt(t) THEN RETURN
+    vorlageStand = letzterText
     IF kennung = "manuskript" THEN einstSetzen("drucken.text", "norm")
     IF kennung = "artikel" THEN einstSetzen("drucken.text", "artikel")
     IF lueckeZeigen(0) THEN

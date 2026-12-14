@@ -236,6 +236,7 @@ DIM datenOrdner AS STRING = ENV_GET$("RAUCHZEICHEN_DATEN", "")
 IF datenOrdner = "" THEN datenOrdner = DIR_USER_DATA$(PROGRAMM)
 IF NOT DIR_EXISTS(datenOrdner) THEN DIR_CREATE(datenOrdner)
 DIM entwurfDatei AS STRING = datenOrdner + "/entwurf.md"
+DIM vorlageStand AS STRING = ""     ' die zuletzt geholte Vorlage, wie sie aufs Blatt kam
 DIM ruheMs AS INTEGER = INT(VAL(ENV_GET$("RAUCHZEICHEN_RUHE_MS", "2000")))
 einstLaden(datenOrdner + "/einstellungen.ini")
 
@@ -1254,7 +1255,11 @@ END FUNCTION
 FUNCTION beendenErlaubt() AS BOOLEAN
     textHolen()
     IF pfad = "" THEN
-        entwurfSichern()
+        IF letzterText = vorlageStand THEN
+            entwurfWeg()                 ' eine Vorlage, in der noch nichts steht, ist keiner
+        ELSE
+            entwurfSichern()
+        END IF
         RETURN TRUE
     END IF
     RETURN dokumentVerlassen()

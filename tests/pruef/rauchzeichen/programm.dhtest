@@ -2250,6 +2250,7 @@ RAUCHZEICHEN_EINSTELLEN_MS=300
 Leer: FALSE Da ist noch nichts zu drucken
 Brief: Von: [Name]
 [Straße u | [Name] | Was in eckigen Klammern steht, ist auszufüllen. Strg+J geht zum nächsten.
+Entwurf: TRUE FALSE, angefangen: TRUE TRUE
 Datum heute: TRUE
 Weiter: [Straße und Hausnummer]
 Brief: TRUE TRUE Blatt FALSE | Der ganze Text | Brief | Seite 1 von 1
