@@ -25,6 +25,7 @@
 '   dhrt run main.dh -- --probe-grammatik dasselbe fuer die Grammatik (braucht LanguageTool oder einen Ersatz)
 '   dhrt run main.dh -- --probe-ausgabe   dasselbe fuer das Ausgeben als Buch
 '   dhrt run main.dh -- --probe-expose    dasselbe fuer das Expose
+'   dhrt run main.dh -- --probe-farben    dasselbe fuer Schrift und Farbe
 '   dhrt run main.dh -- --probe-titelei   dasselbe fuer Widmung und Impressum
 '   dhrt run main.dh -- --probe-drucken   dasselbe fuer Vorlagen und Drucken (druckt nur in Dateien)
 '   dhrt run main.dh -- --probe-word   dasselbe fuer Word-Dateien
@@ -164,6 +165,7 @@ DIM probeKorr AS BOOLEAN = FALSE
 DIM probeAusgabe AS BOOLEAN = FALSE
 DIM probeTitelei AS BOOLEAN = FALSE
 DIM probeExpose AS BOOLEAN = FALSE
+DIM probeFarben AS BOOLEAN = FALSE
 DIM probeDruck AS BOOLEAN = FALSE
 DIM probeWord AS BOOLEAN = FALSE
 DIM probeBilder AS BOOLEAN = FALSE
@@ -217,6 +219,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-expose" THEN
         probe = TRUE
         probeExpose = TRUE
+    ELSEIF ARG$(ai) = "--probe-farben" THEN
+        probe = TRUE
+        probeFarben = TRUE
     ELSEIF ARG$(ai) = "--probe-statistik" THEN
         probe = TRUE
         probeStatistik = TRUE
@@ -1835,6 +1840,8 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
                 probeTiteleiSchritt()
             ELSEIF probeExpose THEN
                 probeExposeSchritt()
+            ELSEIF probeFarben THEN
+                probeFarbenSchritt()
             ELSEIF probeNotizen THEN
                 probeNotizenSchritt()
             ELSEIF probeStatistik THEN
@@ -1961,6 +1968,7 @@ IMPORT "probe_statistik.dh"
 IMPORT "probe_notizen.dh"
 IMPORT "probe_titelei.dh"
 IMPORT "probe_expose.dh"
+IMPORT "probe_farben.dh"
 IMPORT "probe_sicherungen.dh"
 IMPORT "probe_bereiche.dh"
 IMPORT "probe_recht.dh"

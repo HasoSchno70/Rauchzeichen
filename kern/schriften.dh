@@ -90,7 +90,6 @@ END FUNCTION
 FUNCTION schnittAus(f AS FILE) AS Schriftschnitt
     DIM ab AS INTEGER = 0
     DIM kopf AS BUFFER = stueckLesen(f, 0, 16)
-    IF BUFFER_LEN(kopf) < 16 THEN RETURN NIL
     ' eine Sammlung: die erste darin ist die, die ein PDF daraus nimmt
     IF BUFFER_GET_U32(kopf, 0, "be") = &H74746366 THEN
         ab = BUFFER_GET_U32(kopf, 12, "be")

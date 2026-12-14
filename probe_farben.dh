@@ -1,0 +1,109 @@
+' Rauchzeichen -- die Probe fuer Schrift und Farbe (--probe-farben): die Leiste,
+' faerben, die Schrift des Blatts, Widmung, Ausgabe und Druck. Wie probe.dh ohne
+' Dialoge, mit Protokoll.
+
+SUB faZeile(was AS STRING)
+    DIM t AS STRING = GTK_GET_TEXT$(blatt)
+    DIM a AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
+    DIM b AS INTEGER = GTK_TEXT_GET_SELECTION_END(blatt)
+    PRINT was; ": "; REPLACE$(LEFT$(t, a) + "|" + MID$(t, a, b - a) + "|" + MID$(t, b), LF, "/"); " <"; farbGezeigt; "> "; REGEX_REPLACE(GTK_GET_TEXT$(statusLinks), "\d+:\d\d", "hh:mm")
+END SUB
+
+FUNCTION faMerkmale$(pos AS INTEGER) AS STRING
+    RETURN JOIN$([x FOR x IN ["f_rot", "f_blau", "g_gelb", "g_rosa", "zeichen", "farbzeichen"] WHERE GTK_TEXT_HAS_TAG(blatt, x, pos)], " ")
+END FUNCTION
+
+SUB faFaerben(wort AS STRING, tag AS STRING)
+    DIM a AS INTEGER = INSTR(GTK_GET_TEXT$(blatt), wort)
+    GTK_TEXT_SELECT(blatt, a, a + LEN(wort))
+    beiSignal(tag, "clicked")
+END SUB
+
+SUB faLeiste(was AS STRING)
+    PRINT was; ": "; GTK_GET_PROPERTY_BOOL(farbHuelle, "visible"); " Knopf "; GTK_GET_CHECKED(kFarbe); " Schrift "; IIF(GTK_GET_SELECTED(blattSchriftWahl) < 0, "-", (blattSchriften + [""])[GTK_GET_SELECTED(blattSchriftWahl)])
+END SUB
+
+SUB probeFarbenSchritt()
+    schritt = schritt + 1
+    DIM warten AS INTEGER = ruheMs + 4 * TAKT_MS
+    DIM i AS INTEGER
+    SELECT CASE schritt
+        CASE 1
+            faLeiste("Zu")
+            GTK_SET_TEXT(blatt, "# Rauk" + LF + "Der kleine Drache flog über das Tal.")
+            beiSignal("farb_menue", "activate")
+            faLeiste("Auf")
+            faFaerben("kleine", "farbe:rot")
+            faZeile("Rot")
+            beiSignal("grund:gelb", "clicked")
+            faZeile("Und gelb")
+            PRINT "  Merkmale: "; faMerkmale$(INSTR(letzterText, "kleine") + 1); " / "; faMerkmale$(INSTR(letzterText, "{.rot") + 1)
+        CASE 2
+            beiSignal("rueckgaengig", "activate")
+            faZeile("Zurueck")
+            faFaerben("Rauk", "farbe:blau")
+            PRINT "  "; GTK_GET_TEXT$(statusLinks)
+            GTK_TEXT_SELECT(blatt, INSTR(letzterText, " flog"), INSTR(letzterText, " flog") + 1)
+            beiSignal("grund:blau", "clicked")
+            PRINT "  "; GTK_GET_TEXT$(statusLinks)
+            faFaerben("Tal", "farbe:")
+            PRINT "  "; GTK_GET_TEXT$(statusLinks)
+            ' nur die Schreibmarke, dann woanders hin
+            GTK_TEXT_SELECT(blatt, INSTR(letzterText, "Tal") + 1, INSTR(letzterText, "Tal") + 1)
+            beiSignal("farbe:grün", "clicked")
+            faZeile("Wort")
+            GTK_TEXT_SELECT(blatt, 8, 8)
+        CASE 3
+            faZeile("Davor")
+            ' die Schrift des Blatts
+            GTK_SET_SELECTED(blattSchriftWahl, 1)
+            schriftGewaehlt()
+            PRINT "Schrift: "; schrift; " "; GTK_GET_CHECKED(pSans); " "; ARRAY_INDEXOF(klassen, "schrift-sans") >= 0
+            ARRAY_PUSH(blattSchriften, "Rauchfeder")
+            GTK_DROPDOWN_ADD(blattSchriftWahl, "Rauchfeder")
+            GTK_SET_SELECTED(blattSchriftWahl, LEN(blattSchriften) - 1)
+            schriftGewaehlt()
+            PRINT "Eigene: "; schrift; " "; GTK_GET_CHECKED(pSans); " "; ARRAY_INDEXOF(klassen, "schrift-eigen") >= 0; " "; LEFT$(eigeneSchriftCss$(!"Rauch\"feder"), 78)
+            einstellungenSichern()
+            PRINT "  gemerkt: "; einstText$("ansicht.schrift", "?")
+        CASE 4
+            ' sie weicht, kommt wieder und geht mit Esc
+            fokusSetzen(TRUE)
+            faLeiste("Im Fokus")
+            fokusSetzen(FALSE)
+            faLeiste("Danach")
+            beiSignal("drucken", "clicked")
+            faLeiste("Beim Drucken")
+            PRINT "  Farben drucken: "; GTK_GET_CHECKED(drFarben)
+            GTK_SET_CHECKED(drFarben, FALSE)
+            beiSignal("druck_wahl", "toggled")
+            einstellungenSichern()
+            PRINT "  "; druckWahlJetzt.farben; " "; einstJa("drucken.farben", TRUE)
+            beiSignal("druck_zu", "clicked")
+            beiSignal("ausgabe_auf", "activate")
+            FOR EACH i IN [0, 1, 2, 3, 4]
+                ausWaehlen(ausArt, i)
+                PRINT "  "; ausJetzt.art; ": "; GTK_GET_PROPERTY_BOOL(ausSchriftTeil, "visible"); " "; GTK_GET_PROPERTY_BOOL(ausSchriftZeile, "visible"); " "; GTK_GET_PROPERTY_BOOL(ausPunkt, "visible"); " "; GTK_GET_CHECKED(ausFarben)
+            NEXT
+            PRINT "  "; ausgabeSpeichernNach(datenOrdner + "/aus"); " "; hatFarben(buchAusText(letzterText, "", "", "de"))
+            ausWaehlen(ausArt, 0)
+            GTK_SET_CHECKED(ausFarben, FALSE)
+            beiSignal("ausgabe_wahl", "toggled")
+            einstellungenSichern()
+            PRINT "  "; ausJetzt.farben; " "; einstJa("ausgabe.farben", TRUE)
+            PRINT "Widmung: "; imWidmungsfeld$("farbe:rot"); " "; imWidmungsfeld$("grund:gelb"); " "; imWidmungsfeld$("farbe:")
+            farbSetzen(FALSE)
+            faLeiste("Wieder zu")
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(warten, "probe")
+END SUB
+
+FUNCTION imWidmungsfeld$(tag AS STRING) AS STRING
+    IF GTK_GET_TEXT$(ausWidmung) = "" THEN GTK_SET_TEXT(ausWidmung, "Für Mira")
+    DIM a AS INTEGER = INSTR(GTK_GET_TEXT$(ausWidmung), "Mira")
+    GTK_TEXT_SELECT(ausWidmung, a, a + 4)
+    feldFaerben(ausWidmung, MID$(tag, 6), LEFT$(tag, 1) = "g")
+    RETURN GTK_GET_TEXT$(ausWidmung)
+END FUNCTION

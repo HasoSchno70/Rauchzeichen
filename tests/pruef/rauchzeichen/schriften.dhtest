@@ -1,0 +1,47 @@
+' Welche Schriften der Rechner hat (kern/schriften.dh): gelesen aus den Dateien,
+' hier selbst gebauten -- so laeuft es auch dort, wo keine liegen.
+
+=== familien: vier schnitte, umlaute, einbetten erlaubt
+IMPORT "rz.dh"
+' eine ganze Familie, der Name auch auf deutsch
+familie("s/Feder", "Feder")
+' eine Sammlung und eine nur fuer diesen Benutzer, in einem Unterordner
+schrift("s/cam.ttc", "Cambra", 0, 0, 2, 2, TRUE)
+schrift("s/camb.ttf", "Cambra", 32)
+schrift("s/cami.ttf", "Cambra", 1)
+schrift("t/mehr/CAMZ.TTF", "cambra", 33)
+' ohne Kursive, ohne Umlaute, nur Zeichen, Einbetten verboten, alle Staerken in einer Datei
+schrift("s/garaR.ttf", "Garamund", 0)
+schrift("s/garaB.ttf", "Garamund", 32)
+schrift("s/garaI.ttf", "Garamund", 1)
+familie("s/Kyrill", "Kyrill", 0, 0)
+familie("s/Dinge", "Dinge", 0, 2, 5)
+familie("s/Geheim", "Geheim", 2)
+familie("s/Wandel", "Wandel", 0, 2, 2, TRUE)
+' gedruckt und angesehen werden darf sie
+familie("s/Zaunkönig", "Zaunkönig", 4)
+' und was keine Schrift ist
+legen("s/kaputt.ttf", "nur Text")
+legen("s/leer.ttf", "")
+legen("s/Feder.txt", "x")
+DIM f AS Schriftfamilie
+FOR EACH f IN schriftFamilien(["s", "t", "fehlt"])
+    PRINT f.name; ": "; JOIN$(f.dateien, " ")
+NEXT
+PRINT LEN(schriftFamilien(["fehlt"])); " "; LEN(schriftFamilien(["s"])); " "; LEN(alleSchriftOrdner()) > 1
+DIM b AS Buchschrift
+DIM alle AS ARRAY OF Buchschrift = alleSchriften(["fehlt"], schriftFamilien(["s", "t"]))
+FOR EACH b IN alle
+    PRINT b.kennung; "="; b.name; "("; LEN(b.dateien); ") ";
+NEXT
+PRINT ""
+PRINT wordSchrift$("Feder", alle); " "; wordSchrift$("serif", alle); " "; wordSchrift$("weg", alle)
+--- datei rz.dh
+IMPORT "{sammlung}/_schriften.dh"
+--- erwartet
+Cambra: s/cam.ttc s/camb.ttf s/cami.ttf t/mehr/CAMZ.TTF
+Feder: s/Feder0.ttf s/Feder32.ttf s/Feder1.ttf s/Feder33.ttf
+Zaunkönig: s/Zaunkönig0.ttf s/Zaunkönig32.ttf s/Zaunkönig1.ttf s/Zaunkönig33.ttf
+0 2 TRUE
+serif=DejaVu Serif(0) Cambra=Cambra(4) Feder=Feder(4) Zaunkönig=Zaunkönig(4) 
+Feder Georgia Georgia

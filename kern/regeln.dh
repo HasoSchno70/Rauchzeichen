@@ -382,7 +382,7 @@ END SUB
 FUNCTION wortVor(z AS STRING, a AS INTEGER) AS INTEGER
     DIM i AS INTEGER = a
     WHILE i > 0
-        IF REGEX_TEST(MID$(z, i - 1, 1), "[\s„“”«»\x22*_]") THEN EXIT WHILE
+        IF REGEX_TEST(MID$(z, i - 1, 1), "[\s„“”«»\x22*_" + REGEL_LUECKE + "]") THEN EXIT WHILE
         i = i - 1
     WEND
     RETURN i
@@ -421,6 +421,8 @@ FUNCTION absatzRegeln(z AS STRING, sprache AS STRING) AS Absatzregeln
         DIM wv AS INTEGER = wortVor(z, a)
         DIM wn AS INTEGER = wortNach(z, a)
         IF TRIM$(MID$(z, a + l, wn - a - l)) = "" THEN wn = a + l + 1
+        ' dahinter faengt eine Farbe an: dann nur das Wort davor
+        IF INSTR(MID$(z, a, wn - a), REGEL_LUECKE) >= 0 THEN wn = a + l
         regelDazu(b, wv, wn, MID$(z, wv, wn - wv), "leer", MID$(z, wv, a - wv) + " " + MID$(z, a + l, wn - a - l), "Ein Leerzeichen reicht.")
         ab = a + l
     WEND

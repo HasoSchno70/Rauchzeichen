@@ -92,6 +92,8 @@ zeig("Das Haus am Baun, der Baum")
 ' Zeichen und Notizen gehoeren nicht dazu, auch ueber Zeilen nicht; die Stellen stimmen
 zeig(!"# Das Hasu\n\nDas <!-- Hasu\nHasu --> _Hasu_ **Hasu** am Baum")
 zeig(!"Das Haus\r\nHasu\r\nBaum")
+' eine Farbe: ihr Name ist kein Wort, und mitten im Wort teilt sie es nicht
+zeig("Das [Hasu]{.rot} am [Baum]{.auf-gelb}, das [H]{.rot}aus, der Ba**um**")
 zeig("")
 ' Namen der Karten, Wort fuer Wort und mit Genitiv
 DIM k AS Karte = NEW Karte("figur", "Elanda Thorne")
@@ -138,6 +140,7 @@ DHRT_DICTIONARIES={fall}/buecher
 - 12:Baun
 - 6:Hasu 36:Hasu 44:Hasu
 - 10:Hasu
+- 5:Hasu
 -
 - 54:Rauken 62:thorne
 - 18:krax 38:Flummi

@@ -1,0 +1,310 @@
+' Schriftfarben und Farben dahinter: "[Wort]{.rot}", "[Wort]{.auf-gelb}".
+' Setzen und wegnehmen, was davon im Buch ankommt, und dass sie sonst nirgends
+' stoeren.
+
+=== die zeichen: was gefaerbt ist und was nur so aussieht
+IMPORT "rz.dh"
+DIM t AS STRING
+DIM b AS Bereich
+FOR EACH t IN ["Der [kleine]{.rot} Drache", "[Ein *sehr* kleiner]{.blau .auf-gelb} Drache", "Das [Genre] und [das]{.pink} und [das]{rot}", "[a [b] c]{.auf-grün}d", "[x]{.rot} [y]{.auf-rosa}", "[ohne Ende]{.rot", "# [Rot]{.rot}er Titel"]
+    PRINT t; " = "; ohneFarben$(t); " "; LEN(ohneFarben$(t, "_")) = LEN(t)
+    FOR EACH b IN auszeichnungen(t)
+        PRINT "  "; b.tag; ": "; MID$(t, b.von, b.bis - b.von)
+    NEXT
+NEXT
+PRINT woerter("Der [kleine Rauk]{.rot .auf-gelb} fliegt"); " "; woerter("Der [kl]{.rot}eine Rauk"); " "; kapitelTitel$("## [Der Wald]{.grün}"); " "; namensvorschlag$("# [Rot]{.rot}er Drache")
+DIM s, g AS STRING
+FOR EACH i IN [2, 4, 12, 14]
+    (s, g) = farbenBei("a" + LF + "[kleine]{.rot .auf-gelb} x", i + 2)
+    PRINT "["; s; " "; g; "]";
+NEXT
+PRINT ""
+--- datei rz.dh
+IMPORT "{sammlung}/_farbe.dh"
+--- erwartet
+Der [kleine]{.rot} Drache = Der kleine Drache TRUE
+  f_rot: [kleine]{.rot}
+  zeichen: [
+  zeichen: ]{.rot}
+  farbzeichen: ]{.rot}
+[Ein *sehr* kleiner]{.blau .auf-gelb} Drache = Ein *sehr* kleiner Drache TRUE
+  f_blau: [Ein *sehr* kleiner]{.blau .auf-gelb}
+  g_gelb: Ein *sehr* kleiner
+  zeichen: [
+  zeichen: ]{.blau .auf-gelb}
+  farbzeichen: ]{.blau .auf-gelb}
+  kursiv: *sehr*
+  zeichen: *
+  zeichen: *
+Das [Genre] und [das]{.pink} und [das]{rot} = Das [Genre] und [das]{.pink} und [das]{rot} TRUE
+[a [b] c]{.auf-grün}d = a [b] cd TRUE
+  g_grün: a [b] c
+  zeichen: [
+  zeichen: ]{.auf-grün}
+  farbzeichen: ]{.auf-grün}
+[x]{.rot} [y]{.auf-rosa} = x y TRUE
+  f_rot: [x]{.rot}
+  zeichen: [
+  zeichen: ]{.rot}
+  farbzeichen: ]{.rot}
+  g_rosa: y
+  zeichen: [
+  zeichen: ]{.auf-rosa}
+  farbzeichen: ]{.auf-rosa}
+[ohne Ende]{.rot = [ohne Ende]{.rot TRUE
+# [Rot]{.rot}er Titel = # Roter Titel TRUE
+  h1: # [Rot]{.rot}er Titel
+  zeichen: # 
+  f_rot: [Rot]{.rot}
+  zeichen: [
+  zeichen: ]{.rot}
+  farbzeichen: ]{.rot}
+4 3 Der Wald Roter Drache.md
+[rot gelb][rot gelb][rot ][rot ]
+
+=== setzen, wechseln, wegnehmen
+IMPORT "rz.dh"
+faerben("Der |kleine| Drache", "rot")
+faerben("Der kl|eine Drache", "rot")
+faerben("Der [|kleine|]{.rot} Drache", "gelb", TRUE)
+faerben("Der [|klei|ne]{.rot} Drache", "blau")
+faerben("Der [|kleine|]{.rot .auf-gelb} Drache", "")
+faerben("Der [|kleine|]{.rot .auf-gelb} Drache", "", TRUE)
+faerben("Der [kle|ine]{.rot} Drache", "")
+faerben("Der |[kleine]{.rot} Drache|", "")
+faerben("|Der [kleine]{.rot} Drache|", "gelb", TRUE)
+faerben("[Der]{.rot}| kleine| Drache", "rot")
+PRINT "== mit anderem zusammen"
+faerben("> |Der **fett** Drache|", "grün")
+faerben("**|fett|**", "rot")
+faerben("Ein **fe|tter Dra|che** x", "rot")
+faerben("- |Punkt" + LF + LF + "  - Te|xt", "grün")
+faerben("|Rauk^[Ein Drache.] flog|", "rot")
+faerben("Rauk^[Ein |Dra|che.] [f]{.blau}log", "rot")
+faerben("Das |[Genre]| fehlt", "rot")
+faerben("Das |x [Gen|re] fehlt", "rot")
+faerben("|[a [b] c] d|", "rot")
+faerben("[a |b] und [c| d]", "rot")
+faerben("Das [x |[Genre]{.rot} y|]", "gelb", TRUE)
+faerben("|a <!-- notiz --> b|", "rot")
+faerben("![|Das Tal|](bilder/a.jpg){width=60%}", "rot")
+PRINT "== nicht hier"
+faerben("# |Titel" + LF + LF + "Te|xt", "grün")
+faerben("### Ein |Wort| hier", "rot")
+faerben("### Ein |[Wort]{.rot}| hier", "")
+faerben("a <!-- |no|tiz --> b", "rot")
+faerben("  | ", "rot")
+faerben("|* * *|", "rot")
+--- datei rz.dh
+IMPORT "{sammlung}/_farbe.dh"
+--- erwartet
+Der |kleine| Drache -> Der [|kleine|]{.rot} Drache
+Der kl|eine Drache -> Der [|kleine|]{.rot} Drache
+Der [|kleine|]{.rot} Drache -> Der [|kleine|]{.rot .auf-gelb} Drache
+Der [|klei|ne]{.rot} Drache -> Der [|klei|]{.blau}[ne]{.rot} Drache
+Der [|kleine|]{.rot .auf-gelb} Drache -> Der [|kleine|]{.auf-gelb} Drache
+Der [|kleine|]{.rot .auf-gelb} Drache -> Der [|kleine|]{.rot} Drache
+Der [kle|ine]{.rot} Drache -> Der |kleine| Drache
+Der |[kleine]{.rot} Drache| -> Der |kleine Drache|
+|Der [kleine]{.rot} Drache| -> [|Der ]{.auf-gelb}[kleine]{.rot .auf-gelb}[ Drache|]{.auf-gelb}
+[Der]{.rot}| kleine| Drache -> [Der]{.rot} [|kleine|]{.rot} Drache
+== mit anderem zusammen
+> |Der **fett** Drache| -> > [|Der **fett** Drache|]{.grün}
+**|fett|** -> **[|fett|]{.rot}**
+Ein **fe|tter Dra|che** x -> Ein **fe[|tter Dra|]{.rot}che** x
+- |Punkt//  - Te|xt -> - [|Punkt]{.grün}//  - [Te|]{.grün}xt
+|Rauk^[Ein Drache.] flog| -> [|Rauk]{.rot}^[Ein Drache.][ flog|]{.rot}
+Rauk^[Ein |Dra|che.] [f]{.blau}log -> Rauk^[Ein [|Dra|]{.rot}che.] [f]{.blau}log
+Das |[Genre]| fehlt -> Das [|[Genre]|]{.rot} fehlt
+Das |x [Gen|re] fehlt -> Das [|x ]{.rot}[[Gen|]{.rot}re] fehlt
+|[a [b] c] d| -> |[[a [b] c]{.rot}][ d|]{.rot}
+[a |b] und [c| d] -> [a [|b]{.rot}][ und ]{.rot}[[c|]{.rot} d]
+Das [x |[Genre]{.rot} y|] -> Das [x [|Genre]{.rot .auf-gelb}[ y|]{.auf-gelb}]
+|a <!-- notiz --> b| -> [|a ]{.rot}<!-- notiz -->[ b|]{.rot}
+![|Das Tal|](bilder/a.jpg){width=60%} -> ![[|Das Tal|]{.rot}](bilder/a.jpg){width=60%}
+== nicht hier
+# |Titel//Te|xt -> # Titel//[|Te|]{.grün}xt
+### Ein |Wort| hier -> nichts
+### Ein |[Wort]{.rot}| hier -> ### Ein |Wort| hier
+a <!-- |no|tiz --> b -> nichts
+  |  -> nichts
+|* * *| -> nichts
+
+=== im buch: laeufe, fussnoten, und schwarz auf wunsch
+IMPORT "rz.dh"
+PRINT laufText$(laeufeAus("Der [kleine *graue* Drache]{.rot} und [er]{.auf-gelb} [**sie**]{.blau .auf-rosa}."))
+PRINT laufText$(laeufeAus("Ein **fe[tter Dra]{.rot}che**^[Im [See]{.blau}.] <!-- [x]{.rot} --> da"))
+DIM t AS STRING = "# Buch" + LF + "## Eins" + LF + "Rauk^[Ein [Drache]{.blau}.] flog." + LF + "### Ein [bunter]{.rot} Titel" + LF + "Ende"
+DIM b AS Buchtext = buchAusText(t, "", "", "de")
+DIM k AS Block
+FOR EACH k IN b.bloecke
+    PRINT k.art; " "; laufText$(k.laeufe)
+NEXT
+b.widmung = "Für [Mira]{.rot}"
+PRINT hatFarben(b);
+buchSchwarz(b)
+PRINT " "; hatFarben(b); " "; b.widmung; " "; laufText$(b.bloecke[1].laeufe)
+b.impressum = "[x]{.auf-blau}"
+PRINT hatFarben(b); " "; hatFarben(buchAusText("# Buch" + LF + "Rauk^[Ein [Drache]{.blau}.]", "", "", "de")); " "; hatFarben(buchAusText("# Buch" + LF + "Ohne [Genre].", "", "", "de"))
+--- datei rz.dh
+IMPORT "{sammlung}/_farbe.dh"
+--- erwartet
+<:Der ><rot:kleine ><kursiv rot:graue><rot: Drache><: und ><auf-gelb:er><: ><fett blau auf-rosa:sie><:.>
+<:Ein ><fett:fe><fett rot:tter Dra><fett:che><fussnote:>(<:Im ><blau:See><:.>)<: da>
+kapitel <:Eins>
+absatz <:Rauk><fussnote:>(<:Ein ><blau:Drache><:.>)<: flog.>
+zwischen <:Ein bunter Titel>
+absatz <:Ende>
+TRUE FALSE Für Mira <:Rauk><fussnote:>(<:Ein ><:Drache><:.>)<: flog.>
+TRUE TRUE FALSE
+
+=== webseite, epub und word
+IMPORT "rz.dh"
+DIM t AS STRING = "# Buch" + LF + "## Eins" + LF + "Der [grüne *Wald*]{.grün .auf-türkis} und [er]{.rot}^[Im [See]{.blau}.]."
+DIM sch AS ARRAY OF Buchschrift = [NEW Buchschrift("serif", "DejaVu Serif", []), NEW Buchschrift("Feder", "Feder", ["a", "b", "c", "d"])]
+DIM w AS Ausgabewahl = ausgabewahl("html", "a5", "serif", 10.5, sch)
+DIM i AS INTEGER
+DIM z AS STRING
+FOR i = 0 TO 3
+    ' mit, ohne, Text ohne Farbe, Normseite
+    w.farben = i <> 1
+    w.alsNorm = i = 3
+    w.schrift = IIF(i = 0, "Feder", "serif")
+    DIM q AS STRING = IIF(i = 2, "# Buch" + LF + "## Eins" + LF + "Der Wald.", t)
+    FOR EACH a IN ["html", "epub", "docx"]
+        w.art = a
+        buchAusgeben(buchAusText(q, "", "", "de"), w, "", NIL, sch, "x." + a)
+    NEXT
+    DIM h AS STRING = READALL("x.html")
+    PRINT i; " html: "; INSTR(h, ".farbe-gruen") > 0; " "; INSTR(h, "prefers-color-scheme: dark") > 0; " "; JOIN$(REGEX_FIND_ALL(h, "(?s)<p[^>]*>\s*(Der .*?)</p>"), "")
+    DIM e AS ARRAY OF STRING = [ZIP_READ$("x.epub", n) FOR n IN ZIP_LIST("x.epub") WHERE REGEX_TEST(n, "stil.css|text001")]
+    PRINT "  epub: "; INSTR(JOIN$(e, ""), ".farbe-gruen") > 0; " "; LEN(REGEX_FIND_ALL(JOIN$(e, ""), "<span class=.(?:farbe|auf)-"))
+    DIM d AS STRING = ZIP_READ$("x.docx", "word/document.xml") + JOIN$([ZIP_READ$("x.docx", n) FOR n IN ZIP_LIST("x.docx") WHERE n = "word/footnotes.xml"], "")
+    PRINT "  word: "; JOIN$(REGEX_FIND_ALL(d, "<w:color [^>]*>|<w:shd [^>]*>"), " "); " "; JOIN$(MAPKEYS({z: 1 FOR z IN REGEX_FIND_ALL(ZIP_READ$("x.docx", "word/styles.xml"), "w:ascii=.([^\x22]*)")}), ",")
+NEXT
+PRINT wordLesenText$("x.docx")
+w.art = "docx"
+w.alsNorm = FALSE
+w.farben = TRUE
+buchAusgeben(buchAusText(t, "", "", "de"), w, "", NIL, sch, "x.docx")
+PRINT wordLesenText$("x.docx")
+
+FUNCTION wordLesenText$(datei AS STRING) AS STRING
+    DIM f AS Wordfund = wordLesen(datei)
+    RETURN REPLACE$(f.text, LF, "/")
+END FUNCTION
+--- datei rz.dh
+IMPORT "{sammlung}/_farbe.dh"
+--- erwartet
+0 html: TRUE TRUE Der <span class="farbe-gruen auf-tuerkis">grüne <em>Wald</em></span> und <span class="farbe-rot">er</span><sup><a class="note" id="z1" href="#n1" role="doc-noteref">1</a></sup>.
+  epub: TRUE 3
+  word: <w:color w:val="2C6E2F"/> <w:shd w:val="clear" w:color="auto" w:fill="C5ECE9"/> <w:color w:val="2C6E2F"/> <w:shd w:val="clear" w:color="auto" w:fill="C5ECE9"/> <w:color w:val="B3261E"/> <w:color w:val="1F57AD"/> Feder
+1 html: FALSE TRUE Der grüne <em>Wald</em> und er<sup><a class="note" id="z1" href="#n1" role="doc-noteref">1</a></sup>.
+  epub: FALSE 0
+  word:  Georgia
+2 html: FALSE TRUE Der Wald.
+  epub: FALSE 0
+  word:  Georgia
+3 html: TRUE TRUE Der <span class="farbe-gruen auf-tuerkis">grüne <em>Wald</em></span> und <span class="farbe-rot">er</span><sup><a class="note" id="z1" href="#n1" role="doc-noteref">1</a></sup>.
+  epub: TRUE 3
+  word:  Courier New
+## Eins//Der grüne *Wald* und er^[Im See.]./
+## Eins//Der [grüne *Wald*]{.grün .auf-türkis} und [er]{.rot}^[Im [See]{.blau}.]./
+
+=== auf dem papier: pdf, normseite und drucker
+IMPORT "rz.dh"
+DIM t AS STRING = "# Buch" + LF + "## Eins" + LF + "Der [grüne Wald]{.grün} und [ein **langer** gelber Streifen]{.auf-gelb} mit [beidem]{.rot .auf-blau}^[Im [See]{.blau}.]." + LF + "### [Bunt]{.rot}" + LF + "Aus"
+DIM sch AS ARRAY OF Buchschrift = [NEW Buchschrift("serif", "DejaVu Serif", [])]
+SUB zeigen(was AS STRING, s AS Satz)
+    PRINT was; ":";
+    DIM i AS INTEGER
+    DIM g AS Grundstelle
+    FOR EACH se IN s.seiten
+        DIM alt AS STRING = ""
+        FOR EACH x IN se.stuecke
+            IF x.farbe <> "" THEN PRINT " "; x.farbe; "="; x.text;
+        NEXT
+        FOR EACH z IN se.noten
+            FOR EACH wo IN z.worte
+                IF wo.farbe <> "" THEN PRINT " unten "; wo.farbe; "="; wo.text;
+            NEXT
+        NEXT
+        FOR EACH g IN se.gruende
+            PRINT " ["; g.farbe; " "; g.breite > 5; " "; g.x > 10; "]";
+        NEXT
+    NEXT
+    PRINT ""
+END SUB
+zeigen("Buch", satzPdf(buchAusText(t, "", "", "de"), buchseite("a5", "serif", 10.0, TRUE, FALSE, NIL), sch))
+DIM w AS Ausgabewahl = ausgabewahl("pdf", "a5", "serif", 10.5, sch)
+w.titelei = FALSE
+DIM n AS ARRAY OF INTEGER
+FOR EACH i IN [0, 1, 2]
+    w.farben = i <> 1
+    w.art = IIF(i = 2, "norm", "pdf")
+    DIM b AS Buchtext = buchAusText(t, "", "", "de")
+    buchAusgeben(b, w, "", NIL, sch, "x.pdf")
+    PRINT w.art; " "; w.farben; " "; hatFarben(b)
+NEXT
+DIM d AS Druckwahl = NEW Druckwahl()
+d.schrift = "serif"
+d.punkt = 11.0
+FOR EACH i IN [0, 1, 2]
+    d.art = IIF(i = 2, "norm", "artikel")
+    d.farben = i <> 1
+    zeigen("Druck " + d.art + " " + STR$(d.farben), druckSatz(buchAusText(t, "", "", "de"), NIL, d, sch))
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/_farbe.dh"
+--- erwartet
+Buch: grün=grüne  grün=Wald  rot=beidem blau=See [gelb TRUE TRUE] [blau TRUE TRUE]
+pdf TRUE TRUE
+pdf FALSE FALSE
+norm TRUE FALSE
+Druck artikel TRUE: grün=grüne  grün=Wald  rot=beidem blau=See [gelb TRUE TRUE] [blau TRUE TRUE]
+Druck artikel FALSE:
+Druck norm TRUE:
+
+=== sonst stoeren sie nicht: regeln, vorlesen, suche, luecken, vergleich
+IMPORT "rz.dh"
+DIM t AS STRING = "Er [ging]{.rot} nach [hause]{.auf-gelb}, und [dann]{.blau} schlief [er]{.blau}."
+DIM f AS ARRAY OF Schreibfehler
+PRINT regelfunde(t, "de", MILLIS() + 5000, f); " "; JOIN$([MID$(t, x.von, x.bis - x.von) + ">" + x.wort FOR x IN f], " | ")
+DIM q AS STRING
+FOR EACH q IN ["[Ein  Wort]{.rot} hier", "Das [x]{.rot}  [y]{.rot} da", "Vom  [y]{.rot} da"]
+    f = []
+    regelfunde(q, "de", MILLIS() + 5000, f)
+    PRINT q; " -> "; JOIN$([LEFT$(q, x.von) + "|" + JOIN$(x.neu, "/") + "|" + MID$(q, x.bis) FOR x IN f], " ; ")
+NEXT
+f = []
+DIM gut AS BOOLEAN = regelfunde("Das [war]{.rot} es , [ja]{.rot}.", "de", MILLIS() + 5000, f)
+PRINT JOIN$([STR$(x.von) + ">" + x.wort FOR x IN f], " | ")
+FOR EACH s IN lesesaetze("[Rauk]{.rot} flog. [Er sah [Genre] unter sich. Dann]{.auf-grün} schlief er.")
+    PRINT "("; s.text; ")";
+NEXT
+PRINT ""
+PRINT JOIN$(luecken("Das [[Genre]]{.rot} und [rot]{.rot} und [Titel]"), ",")
+PRINT halbesWort("[R]{.rot}auk", 1, 2); halbesWort("[R]{.rot}auk", 9, 12); halbesWort("Dra**chen**", 5, 9); halbesWort("[Rauk]{.rot} da", 1, 5); halbesWort("ein [Rauk]{.rot}", 5, 9); halbesWort("ein *Rauk*", 5, 9)
+DIM a AS Aenderung
+FOR EACH a IN textVergleich("Der kleine Drache flog.", "Der [kleine]{.rot} Drache flog.")
+    PRINT "-"; altesStueck$(a, "Der kleine Drache flog."); "+"; neuesStueck$(a, "Der [kleine]{.rot} Drache flog."); " ";
+NEXT
+PRINT ""
+FOR EACH a IN textVergleich("Das [Tal]{.rot} da", "Das [Tal]{.blau} da")
+    PRINT altesStueck$(a, "Das [Tal]{.rot} da"); " > "; neuesStueck$(a, "Das [Tal]{.blau} da")
+NEXT
+PRINT fundAuszug("Der [kleine]{.rot .auf-gelb} Drache flog [über das Tal]{.blau}.", 29, 6)
+--- datei rz.dh
+IMPORT "{sammlung}/_farbe.dh"
+--- erwartet
+TRUE 
+[Ein  Wort]{.rot} hier -> [|Ein Wort|]{.rot} hier
+Das [x]{.rot}  [y]{.rot} da -> Das [x]{.rot}| |[y]{.rot} da
+Vom  [y]{.rot} da -> |Vom |[y]{.rot} da
+16>es ,
+(Rauk flog.)(Er sah [Genre] unter sich.)(Dann schlief er.)
+[Genre],[Titel]
+TRUETRUETRUEFALSEFALSEFALSE
+-+[ -+]{.rot} 
+]{.rot} > ]{.blau}
+(Der kleine , Drache,  flog über das Tal.)

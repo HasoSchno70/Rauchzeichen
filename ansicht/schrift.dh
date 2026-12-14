@@ -102,9 +102,7 @@ SUB einfaerben(farbe AS STRING, dahinter AS BOOLEAN)
     DIM e AS Ersatz = farbeSetzen(letzterText, von, bis, farbe, dahinter)
     IF e = NIL THEN
         DIM a AS INTEGER = zeilenAnfang(letzterText, von)
-        IF farbe = "" THEN
-            melden("Hier ist keine Farbe")
-        ELSEIF REGEX_TEST(zeilenArt$(MID$(letzterText, a, zeilenEnde(letzterText, von) - a)), "^h[123]$") THEN
+        IF farbe <> "" AND REGEX_TEST(zeilenArt$(MID$(letzterText, a, zeilenEnde(letzterText, von) - a)), "^h[123]$") THEN
             melden("Überschriften haben im Buch ihre eigene Gestalt und bleiben ohne Farbe")
         ELSE
             melden("Markiere, was die Farbe bekommen soll, oder stell die Schreibmarke in ein Wort")
@@ -113,6 +111,7 @@ SUB einfaerben(farbe AS STRING, dahinter AS BOOLEAN)
         RETURN
     END IF
     IF e.text = MID$(letzterText, e.von, e.bis - e.von) THEN
+        IF farbe = "" THEN melden("Hier ist keine Farbe")
         GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
         RETURN
     END IF

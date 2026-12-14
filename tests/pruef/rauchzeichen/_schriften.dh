@@ -1,0 +1,64 @@
+' Baut die Koepfe von Schriftdateien; importiert von schriften.dhtest
+IMPORT "_farbe.dh"
+
+SUB u16(b AS BUFFER, stelle AS INTEGER, wert AS INTEGER)
+    BUFFER_SET_U16(b, stelle, wert, "be")
+END SUB
+
+SUB legen(datei AS STRING, text AS STRING)
+    IF NOT DIR_EXISTS(DIRNAME(datei)) THEN MKDIR(DIRNAME(datei))
+    WRITEALL(datei, text)
+END SUB
+
+' wahl: OS/2 fsSelection (1 kursiv, 32 fett), recht: fsType, sprachen: die
+' Zeichenbereiche (2 = Latin-1), art: Panose (5 = nur Zeichen)
+SUB schrift(datei AS STRING, name AS STRING, wahl AS INTEGER, recht AS INTEGER = 0, sprachen AS INTEGER = 2, art AS INTEGER = 2, sammlung AS BOOLEAN = FALSE, wandelbar AS BOOLEAN = FALSE)
+    DIM ab AS INTEGER = IIF(sammlung, 16, 0)
+    DIM namen AS ARRAY OF STRING = ["De " + name, name]
+    DIM stelle AS INTEGER = ab + 12 + 5 * 16
+    DIM b AS BUFFER = BUFFER_NEW(stelle + 96 + 200)
+    IF sammlung THEN
+        BUFFER_SET_U32(b, 0, &H74746366, "be")
+        BUFFER_SET_U32(b, 8, 1, "be")
+        BUFFER_SET_U32(b, 12, ab, "be")
+    END IF
+    u16(b, ab + 4, 5)
+    DIM i AS INTEGER
+    FOR EACH kennung IN [&H4F532F32, &H636D6170, IIF(wandelbar, &H66766172, &H676C7966), &H68656164, &H6E616D65]
+        BUFFER_SET_U32(b, ab + 12 + i * 16, kennung, "be")
+        BUFFER_SET_U32(b, ab + 12 + i * 16 + 8, stelle + IIF(i = 4, 96, 0), "be")
+        BUFFER_SET_U32(b, ab + 12 + i * 16 + 12, IIF(i = 4, 200, 96), "be")
+        i = i + 1
+    NEXT
+    u16(b, stelle + 8, recht)
+    BUFFER_SET(b, stelle + 32, art)
+    BUFFER_SET_U32(b, stelle + 42, sprachen, "be")
+    u16(b, stelle + 62, wahl)
+    ' die Namen: erst auf deutsch, dann auf englisch
+    DIM n AS INTEGER = stelle + 96
+    u16(b, n + 2, 2)
+    u16(b, n + 4, 30)
+    DIM wo AS INTEGER = 0
+    DIM k AS INTEGER
+    FOR i = 0 TO 1
+        u16(b, n + 6 + i * 12, 3)
+        u16(b, n + 8 + i * 12, 1)
+        u16(b, n + 10 + i * 12, IIF(i = 0, &H407, &H409))
+        u16(b, n + 12 + i * 12, 1)
+        u16(b, n + 14 + i * 12, LEN(namen[i]) * 2)
+        u16(b, n + 16 + i * 12, wo)
+        FOR k = 0 TO LEN(namen[i]) - 1
+            u16(b, n + 30 + wo, ASC(MID$(namen[i], k, 1)))
+            wo = wo + 2
+        NEXT
+    NEXT
+    IF NOT DIR_EXISTS(DIRNAME(datei)) THEN MKDIR(DIRNAME(datei))
+    FILE_WRITE_BYTES(datei, b)
+END SUB
+
+SUB familie(vorn AS STRING, name AS STRING, recht AS INTEGER = 0, sprachen AS INTEGER = 2, art AS INTEGER = 2, wandelbar AS BOOLEAN = FALSE)
+    DIM w AS INTEGER
+    FOR EACH w IN [0, 1, 32, 33]
+        schrift(vorn + STR$(w) + ".ttf", name, w, recht, sprachen, art, FALSE, wandelbar)
+    NEXT
+END SUB

@@ -2917,3 +2917,43 @@ Noch einmal: Exposé.md | Rauk – Exposé | Leiste TRUE | docx FALSE FALSE | Ge
   TRUE
 Kopie: Kopie.md | Kopie | Leiste FALSE | norm TRUE FALSE | Gespeichert hh:mm
 Ende.
+
+=== schrift und farbe: leiste, faerben, schrift des blatts, ausgabe, druck
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-farben
+--- erwartet
+Zu: FALSE Knopf FALSE Schrift -
+Auf: TRUE Knopf TRUE Schrift serif
+Rot: # Rauk/Der [|kleine|]{.rot} Drache flog über das Tal. <rot|> Bereit
+Und gelb: # Rauk/Der [|kleine|]{.rot .auf-gelb} Drache flog über das Tal. <rot|gelb> Bereit
+  Merkmale: f_rot g_gelb / f_rot zeichen farbzeichen
+Zurueck: # Rauk/Der [kleine]{.rot} Drache flog über das Tal.|| <rot|gelb> Entwurf gesichert hh:mm
+  Überschriften haben im Buch ihre eigene Gestalt und bleiben ohne Farbe
+  Markiere, was die Farbe bekommen soll, oder stell die Schreibmarke in ein Wort
+  Hier ist keine Farbe
+Wort: # Rauk/Der [kleine]{.rot} Drache flog über das [|Tal|]{.grün}. <grün|> Hier ist keine Farbe
+Davor: # Rauk/D||er [kleine]{.rot} Drache flog über das [Tal]{.grün}. <|> Entwurf gesichert hh:mm
+Schrift: sans TRUE TRUE
+Eigene: Rauchfeder FALSE TRUE .schrift-eigen .schreibtisch textview { font-family: "Rauchfeder", Georgia, "N
+  gemerkt: Rauchfeder
+Im Fokus: FALSE Knopf TRUE Schrift Rauchfeder
+Danach: TRUE Knopf TRUE Schrift Rauchfeder
+Beim Drucken: FALSE Knopf TRUE Schrift Rauchfeder
+  Farben drucken: TRUE
+  FALSE FALSE
+  pdf: TRUE TRUE TRUE TRUE
+  norm: FALSE FALSE FALSE TRUE
+  epub: TRUE FALSE FALSE TRUE
+  html: TRUE FALSE FALSE TRUE
+  docx: TRUE TRUE FALSE TRUE
+  TRUE TRUE
+  FALSE FALSE
+Widmung: Für [Mira]{.rot} Für [Mira]{.rot .auf-gelb} Für [Mira]{.auf-gelb}
+Wieder zu: FALSE Knopf FALSE Schrift Rauchfeder
+Ende.
