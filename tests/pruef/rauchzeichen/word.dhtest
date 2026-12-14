@@ -512,3 +512,46 @@ Im Absatz.
 
 Ende.
 (Eine Endnote ist jetzt eine Fußnote. / Eine Fußnote an einer Überschrift steht als Notiz darunter. / 3 Bilder oder Textfelder fehlen.) 1
+
+=== widmung und impressum: hin und zurueck, und in einem einzelnen text
+IMPORT "rz.dh"
+DIM b AS Buchtext = buchAusText("# T" + LF + "## Eins" + LF + "a" + LF + "## Zwei" + LF + "b", "", "Rauk", "de")
+b.widmung = JOIN$(["_Für Mira_", "", ":-: mittig", "-: rechts", "**fett** <!-- weg -->& mehr"], LF)
+b.impressum = JOIN$(["© 2026 Rauk", "", ":-: Mitte", "# kein Titel", "- Punkt"], LF)
+DIM n AS INTEGER
+FOR n = 0 TO 2
+    FILE_WRITE_BYTES("x.docx", buchDocx(b, n = 1, n < 2, "2026-12-13T10:00:00Z"))
+    DIM f AS Wordfund = wordLesen("x.docx")
+    PRINT n; ": "; REPLACE$(f.widmung, LF, "/"); " | "; REPLACE$(f.impressum, LF, "/"); " | "; REPLACE$(f.text, LF, "/")
+    IF n = 0 THEN PRINT REPLACE$(wordText$(f), LF, "/")
+NEXT
+DIM d AS STRING
+FILE_WRITE_BYTES("x.docx", buchDocx(b, FALSE, TRUE, "2026-12-13T10:00:00Z"))
+d = ZIP_READ$("x.docx", "word/document.xml")
+' jede Seite faengt einmal neu an, das Impressum kommt vor der Widmung
+DIM m AS STRING
+FOR EACH m IN REGEX_FIND_ALL(d, "<w:pStyle w:val=.(?:Title|Impressum|Widmung|TOCHeading|Heading1)./>(?:<w:pageBreakBefore/>)?")
+    PRINT REGEX_REPLACE(m, ".*?val=.([A-Za-z0-9]+)./>(.*)", "\1 \2")
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/_word.dh"
+--- erwartet
+0: *Für Mira*//mittig/-: rechts/**fett** & mehr | © 2026 Rauk//:-: Mitte/kein Titel/– Punkt | ## Eins//a//## Zwei//b/
+# T//© 2026 Rauk//:-: Mitte/kein Titel/– Punkt//:-: *Für Mira*//:-: mittig/-: rechts/:-: **fett** & mehr//## Eins//a//## Zwei//b/
+1: *Für Mira*//mittig/-: rechts/**fett** & mehr | © 2026 Rauk//:-: Mitte/kein Titel/– Punkt | ## Eins//a//## Zwei//b/
+2:  |  | ## Eins//a//## Zwei//b/
+Title 
+Impressum <w:pageBreakBefore/>
+Impressum 
+Impressum 
+Impressum 
+Impressum 
+Widmung <w:pageBreakBefore/>
+Widmung 
+Widmung 
+Widmung 
+Widmung 
+Widmung 
+TOCHeading 
+Heading1 
+Heading1 

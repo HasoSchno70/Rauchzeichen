@@ -88,6 +88,8 @@ FUNCTION wordAlsBuch(f AS Wordfund, datei AS STRING, ordner AS STRING) AS BOOLEA
         END IF
         IF f.titel <> "" THEN p.titel = titelSauber$(f.titel, p.titel)
         p.autor = titelSauber$(f.autor, "")
+        p.widmung = f.widmung
+        p.impressum = f.impressum
         projektSpeichern(p)
     CATCH e
         GTK_MESSAGE$(fenster, "„" + BASENAME(ordner) + "“ ließ sich nicht anlegen:" + LF + e, "error")

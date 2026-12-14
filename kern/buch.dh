@@ -44,6 +44,8 @@ CLASS Buchtext
     DIM sprache AS STRING           ' "de", "en"
     DIM ordner AS STRING            ' von wo aus die Dateien der Bilder gelten
     DIM bloecke AS ARRAY OF Block
+    DIM widmung AS STRING           ' nur ein ganzes Projekt hat sie (vorspann)
+    DIM impressum AS STRING
     SUB Init(t AS STRING, a AS STRING, s AS STRING)
         titel = t
         autor = a
@@ -280,6 +282,9 @@ FUNCTION buchAusProjekt(p AS Projekt, autor AS STRING, sprache AS STRING, ab AS 
     IF ab >= 0 THEN
         von = ab
         bis = blockEnde(p, ab)
+    ELSE
+        b.widmung = p.widmung
+        b.impressum = p.impressum
     END IF
     DIM teil AS Block = NIL             ' warten, ob noch etwas kommt
     DIM kapitel AS Block = NIL
@@ -331,6 +336,57 @@ FUNCTION buchAusText(text AS STRING, vorgabe AS STRING, autor AS STRING, sprache
     NEXT
     buchSchliessen(b)
     RETURN b
+END FUNCTION
+
+' --- Widmung und Impressum -------------------------------------------------------
+
+' Kurze Texte, die vorn im Buch eine Seite fuer sich haben. Jede Zeile bleibt
+' eine, eine leere ist Luft; fett, kursiv und die Ausrichtung gelten wie auf dem
+' Blatt, alles andere wird eine gewoehnliche Zeile. `lage` gilt, wo keine steht.
+FUNCTION vorspann(text AS STRING, lage AS STRING) AS ARRAY OF Block
+    DIM aus AS ARRAY OF Block
+    DIM roh AS STRING
+    FOR EACH roh IN SPLIT$(notizenEinzeilig$(text), LF)
+        DIM zeile AS STRING = ohneCr$(roh)
+        DIM marke AS STRING = REGEX_FIND(zeile, "^[ \t]*(?:[-*+]|[0-9]+[.)])[ \t]")
+        DIM l AS ARRAY OF Lauf = [x FOR x IN laeufeAus(zeile) WHERE x.stil <> "fussnote"]
+        IF marke <> "" AND zeilenArt$(zeile) = "liste" AND LEN(l) > 0 THEN l = [NEW Lauf(IIF(REGEX_TEST(marke, "[0-9]"), TRIM$(marke), "–") + " ", "")] + l
+        DIM b AS Block = NEW Block(IIF(LEN(l) = 0, "luft", "absatz"), l)
+        b.lage = IIF(zeilenLage$(zeile) = "", lage, zeilenLage$(zeile))
+        ' vorn und doppelt ist keine Luft
+        DIM war AS STRING = "luft"
+        IF LEN(aus) > 0 THEN war = aus[LEN(aus) - 1].art
+        IF b.art <> "luft" OR war <> "luft" THEN ARRAY_PUSH(aus, b)
+    NEXT
+    IF LEN(aus) > 0 THEN
+        IF aus[LEN(aus) - 1].art = "luft" THEN ARRAY_REMOVE_AT(aus, LEN(aus) - 1)
+    END IF
+    RETURN aus
+END FUNCTION
+
+' Wie es in der Gliederung steht: ohne leere Zeilen vorn und hinten
+FUNCTION vorspannSauber$(text AS STRING) AS STRING
+    DIM t AS STRING = REGEX_REPLACE(REPLACE$(text, CHR$(13), ""), "[ \t]+(\n|$)", "\1")
+    RETURN REGEX_REPLACE(REGEX_REPLACE(t, "^\n+", ""), "\n+$", "")
+END FUNCTION
+
+FUNCTION widmungBloecke(b AS Buchtext) AS ARRAY OF Block
+    RETURN vorspann(b.widmung, "mitte")
+END FUNCTION
+
+FUNCTION impressumBloecke(b AS Buchtext) AS ARRAY OF Block
+    RETURN vorspann(b.impressum, "")
+END FUNCTION
+
+' Womit ein Impressum anfangen kann. Was das Programm nicht weiss, ist eine
+' Luecke in eckigen Klammern (kern/vorlagen.dh).
+FUNCTION impressumVorschlag$(autor AS STRING, sprache AS STRING, jahr AS STRING) AS STRING
+    IF sprache = "en" THEN
+        DIM name AS STRING = IIF(autor = "", "[Name]", autor)
+        RETURN JOIN$(["Copyright © " + jahr + " " + name, "All rights reserved.", "", name, "[Street and number]", "[Postcode and town]", "[Email]", "", "Printed and distributed by: [Printer or service]", "ISBN: [Number, if there is one]", "", "First edition, " + jahr], LF)
+    END IF
+    DIM wer AS STRING = IIF(autor = "", "[Name]", autor)
+    RETURN JOIN$(["© " + jahr + " " + wer, "Alle Rechte vorbehalten.", "", wer, "[Straße und Hausnummer]", "[Postleitzahl und Ort]", "[E-Mail]", "", "Druck und Vertrieb: [Druckerei oder Anbieter]", "ISBN: [Nummer, falls es eine gibt]", "", "1. Auflage " + jahr], LF)
 END FUNCTION
 
 ' Wie viel das waere: Szenen und Woerter, ohne eine Datei zu lesen

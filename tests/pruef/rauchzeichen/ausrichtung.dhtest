@@ -216,6 +216,8 @@ p.luft { margin-top: 1.2rem; }
 p.mitte, blockquote p.mitte { text-align: center; text-indent: 0; }
 p.rechts, blockquote p.rechts { text-align: right; text-indent: 0; }
 p.luft { margin-top: 1em; }
+.impressum p.mitte { text-align: center; }
+.impressum p.rechts { text-align: right; }
 
 === word: hin und zurueck, und aus fremden dateien
 IMPORT "rz.dh"

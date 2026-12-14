@@ -30,6 +30,8 @@ END CLASS
 CLASS Wordfund
     DIM titel AS STRING             ' "" = keiner zu finden
     DIM autor AS STRING
+    DIM widmung AS STRING           ' aus Absaetzen mit diesen Vorlagen: so gibt Rauchzeichen sie aus
+    DIM impressum AS STRING
     DIM text AS STRING              ' ohne den Titel
     DIM kapitel AS INTEGER
     DIM kommentare AS INTEGER       ' was zu sagen ist
@@ -628,6 +630,19 @@ SUB absatzFertig(z AS Wordleser, s AS Wordstil, a AS Wordabsatz)
     z.danach = []
 END SUB
 
+' Zeile fuer Zeile; mittig ist eine Widmung von selbst
+SUB vorspannMerken(f AS Wordfund, s AS Wordstil, laeufe AS ARRAY OF Wordlauf)
+    DIM t AS STRING = TRIM$(laeufeMarkdown$([l FOR l IN laeufe WHERE NOT l.notiz], FALSE))
+    DIM widmung AS BOOLEAN = s.name = "widmung"
+    DIM lage AS STRING = IIF(s.mitte = 1, "mitte", IIF(s.mitte > 1, "rechts", ""))
+    IF t <> "" AND NOT (widmung AND lage = "mitte") THEN t = lagePraefix$(lage) + t
+    IF widmung THEN
+        f.widmung = f.widmung + IIF(f.widmung = "", "", LF) + t
+    ELSE
+        f.impressum = f.impressum + IIF(f.impressum = "", "", LF) + t
+    END IF
+END SUB
+
 SUB absatzAblegen(z AS Wordleser, s AS Wordstil, a AS Wordabsatz)
     DIM laeufe AS ARRAY OF Wordlauf = z.laeufe
     z.laeufe = []
@@ -638,6 +653,10 @@ SUB absatzAblegen(z AS Wordleser, s AS Wordstil, a AS Wordabsatz)
     DIM texte AS ARRAY OF Wordlauf = [l FOR l IN laeufe WHERE NOT l.notiz AND TRIM$(l.text) <> ""]
     a.auffaellig = LEN(texte) > 0 AND (s.mitte = 1 OR s.gross > z.groesse + 3 OR LEN([l FOR l IN texte WHERE NOT l.fett]) = 0)
 
+    IF s.name = "widmung" OR s.name = "impressum" THEN
+        vorspannMerken(z.fund, s, laeufe)
+        RETURN
+    END IF
     a.art = "absatz"
     a.lage = IIF(s.mitte = 1, "mitte", IIF(s.mitte > 1, "rechts", ""))
     a.ebene = s.ebene
@@ -997,8 +1016,11 @@ END FUNCTION
 
 ' Der ganze Text mit seinem Titel davor
 FUNCTION wordText$(f AS Wordfund) AS STRING
-    IF f.titel = "" THEN RETURN f.text
-    RETURN "# " + f.titel + LF + LF + f.text
+    DIM vorn AS STRING = IIF(f.titel = "", "", "# " + f.titel + LF + LF)
+    ' ein einzelner Text hat keinen anderen Platz dafuer
+    IF f.impressum <> "" THEN vorn = vorn + f.impressum + LF + LF
+    IF f.widmung <> "" THEN vorn = vorn + JOIN$([IIF(z = "" OR zeilenLage$(z) <> "", z, lagePraefix$("mitte") + z) FOR z IN SPLIT$(f.widmung, LF)], LF) + LF + LF
+    RETURN vorn + f.text
 END FUNCTION
 
 FUNCTION wordZahl$(n AS INTEGER, eins AS STRING, viele AS STRING) AS STRING

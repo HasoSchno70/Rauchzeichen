@@ -11,6 +11,8 @@
 '                       Autor: Elanda Asche
 '                       Sprache: en             (ohne die Zeile: Deutsch)
 '                       Ziel: 80000
+'                       Widmung: Für Mira       (je Zeile eine)
+'                       Impressum: © 2026 Elanda Asche
 '                       Strang: Rauks Suche     (je Handlungsstrang eine Zeile)
 '
 '                       # Erster Teil
@@ -73,6 +75,8 @@ CLASS Projekt
     DIM autor AS STRING
     DIM sprache AS STRING           ' "de" oder "en": wonach getrennt wird und wie "Inhalt" heisst
     DIM ziel AS INTEGER             ' so viele Woerter soll es haben, 0 = kein Ziel
+    DIM widmung AS STRING           ' beides mit LF zwischen den Zeilen; "" = keine Seite dafuer
+    DIM impressum AS STRING
     DIM straenge AS ARRAY OF Strang
     DIM liste AS ARRAY OF Eintrag
     SUB Init(o AS STRING, t AS STRING)
@@ -166,6 +170,7 @@ FUNCTION projektText$(p AS Projekt) AS STRING
     IF p.autor <> "" THEN aus = aus + "Autor: " + p.autor + LF
     IF p.sprache <> "de" THEN aus = aus + "Sprache: " + p.sprache + LF
     IF p.ziel > 0 THEN aus = aus + "Ziel: " + STR$(p.ziel) + LF
+    aus = aus + mitVorsatz$(p.widmung, "Widmung: ") + mitVorsatz$(p.impressum, "Impressum: ")
     DIM s AS Strang
     FOR EACH s IN p.straenge
         aus = aus + "Strang: " + s.name + LF
@@ -197,6 +202,8 @@ FUNCTION projektAusText(ordner AS STRING, text AS STRING) AS Projekt
     DIM szene AS Eintrag = NIL      ' zu wem Stand, Kurzfassung und Notiz gehoeren
     DIM kurz AS ARRAY OF STRING
     DIM notiz AS ARRAY OF STRING
+    DIM widmung AS ARRAY OF STRING
+    DIM impressum AS ARRAY OF STRING
     DIM roh AS STRING
     FOR EACH roh IN SPLIT$(text, LF)
         DIM z AS STRING = TRIM$(ohneCr$(roh))
@@ -241,6 +248,10 @@ FUNCTION projektAusText(ordner AS STRING, text AS STRING) AS Projekt
             p.sprache = IIF(LOWER$(TRIM$(MID$(z, 8))) = "en", "en", "de")
         ELSEIF LEFT$(z, 5) = "Ziel:" THEN
             p.ziel = MAX(0, INT(VAL(TRIM$(MID$(z, 5)))))
+        ELSEIF LEFT$(z, 8) = "Widmung:" THEN
+            ARRAY_PUSH(widmung, REGEX_REPLACE(z, "^Widmung: ?", ""))
+        ELSEIF LEFT$(z, 10) = "Impressum:" THEN
+            ARRAY_PUSH(impressum, REGEX_REPLACE(z, "^Impressum: ?", ""))
         ELSEIF LEFT$(z, 3) = "## " THEN
             ARRAY_PUSH(p.liste, NEW Eintrag("kapitel", titelSauber$(MID$(z, 3), "Kapitel"), ""))
         ELSEIF LEFT$(z, 2) = "# " THEN
@@ -257,6 +268,8 @@ FUNCTION projektAusText(ordner AS STRING, text AS STRING) AS Projekt
             END IF
         END IF
     NEXT
+    p.widmung = JOIN$(widmung, LF)
+    p.impressum = JOIN$(impressum, LF)
     RETURN p
 END FUNCTION
 

@@ -3,7 +3,8 @@
 ' Die fuenf Arten teilen sich die Wahl (was im Feld rechts einzustellen ist)
 ' und das Schreiben. Geschrieben wird neben das Ziel und dann umbenannt, wie
 ' bei jeder Datei: eine alte Fassung geht erst, wenn die neue ganz ist.
-' Ohne Oberflaeche; braucht buch, ausgabe, word, satz, trennung, datei.
+' Ohne Oberflaeche; braucht buch, ausgabe, word, satz, trennung,
+' vorlagen (die Luecken), datei.
 
 IMPORT "zeit"
 
@@ -102,6 +103,7 @@ CLASS Ergebnis
     DIM seiten AS INTEGER           ' 0 = das Format hat keine
     DIM fehlend AS STRING           ' Zeichen, fuer die keine Schrift da war
     DIM bilder AS ARRAY OF STRING   ' Bilder, die fehlen: im Buch steht statt ihrer ihr Name
+    DIM offen AS STRING             ' eine Luecke, die in Widmung oder Impressum noch auszufuellen ist
 END CLASS
 
 ' Wann die Fassung entstand, wie EPUB es will: Weltzeit, "2026-12-12T10:00:00Z"
@@ -109,10 +111,27 @@ FUNCTION weltzeit$() AS STRING
     RETURN REPLACE$(TIME_TEXT$(INT(TIME_UNIX())), " ", "T") + "Z"
 END FUNCTION
 
+' Haben Widmung und Impressum hier einen Platz? Normseiten sind ein Manuskript
+' fuer den Verlag, das Impressum ist dort seine Sache.
+FUNCTION mitVorspann(w AS Ausgabewahl) AS BOOLEAN
+    IF w.art = "epub" THEN RETURN TRUE
+    IF w.art = "norm" OR (w.art = "docx" AND w.alsNorm) THEN RETURN FALSE
+    RETURN w.titelei
+END FUNCTION
+
 ' umschlag: nur EPUB, "" = keiner. muster: NIL = keine da.
 FUNCTION buchAusgeben(b AS Buchtext, w AS Ausgabewahl, umschlag AS STRING, muster AS Trennmuster, schriften AS ARRAY OF Buchschrift, ziel AS STRING) AS Ergebnis
     DIM e AS Ergebnis = NEW Ergebnis()
     e.bilder = fehlendeBilder(b)
+    IF mitVorspann(w) THEN
+        DIM vorn AS STRING = b.impressum + LF + b.widmung
+        DIM luecke, n AS INTEGER
+        (luecke, n) = lueckeHinter(vorn, 0)
+        IF luecke >= 0 THEN e.offen = MID$(vorn, luecke, n)
+    ELSE
+        b.widmung = ""
+        b.impressum = ""
+    END IF
     IF w.art = "html" THEN
         sicherSchreiben(ziel, buchHtml$(b, w.titelei))
         RETURN e

@@ -870,12 +870,23 @@ SUB titeleiSetzen(s AS Satz, b AS Buchtext)
         s.voll = s.voll + 2
     END IF
     titelSetzen(s, b.titel, "", g * 2.4, "mitte")
+    ' das Impressum steht unten auf der Rueckseite, die Widmung rechts daneben
+    ' hat ihre Seite fuer sich
     neueSeite(s)
+    vorspannSetzen(s, impressumBloecke(b), g * 0.84, 0.86, TRUE)
+    IF LEN(widmungBloecke(b)) > 0 THEN
+        IF LEN(s.seiten) MOD 2 = 1 THEN neueSeite(s)
+        neueSeite(s)
+        s.voll = s.art.zeilen \ 4
+        vorspannSetzen(s, widmungBloecke(b), g * 1.05, 1.05, FALSE)
+    END IF
+    IF LEN(s.seiten) MOD 2 = 1 THEN neueSeite(s)
+    DIM davorSchon AS INTEGER = LEN(s.seiten)
     IF LEN(s.titelZeilen) > 1 THEN
         ' einmal zur Probe, dann weiss man, um wie viel die Zahlen ruecken
         verzeichnisSetzen(s, b, 0)
         DIM vorn AS INTEGER = LEN(s.seiten) + LEN(s.seiten) MOD 2
-        WHILE LEN(s.seiten) > 2
+        WHILE LEN(s.seiten) > davorSchon
             ARRAY_REMOVE_AT(s.seiten, LEN(s.seiten) - 1)
         WEND
         verzeichnisSetzen(s, b, vorn)
@@ -890,6 +901,39 @@ SUB titeleiSetzen(s AS Satz, b AS Buchtext)
         seite.nummer = seite.nummer + davor
         ARRAY_PUSH(s.seiten, seite)
     NEXT
+END SUB
+
+' Zeilen wie geschrieben, ohne Einzug und ohne zu trennen; `hoch` ist der
+' Zeilenabstand im Raster. Was nicht auf die Seite passt, geht auf der naechsten weiter.
+SUB vorspannSetzen(s AS Satz, bloecke AS ARRAY OF Block, groesse AS FLOAT, hoch AS FLOAT, anDenFuss AS BOOLEAN)
+    DIM muster AS Trennmuster = s.art.muster
+    s.art.muster = NIL
+    DIM raum AS FLOAT = raumVon(s, groesse)
+    DIM zeilen AS ARRAY OF Zeile
+    DIM lagen AS ARRAY OF STRING
+    DIM b AS Block
+    FOR EACH b IN bloecke
+        DIM neu AS ARRAY OF Zeile = [NEW Zeile()]
+        IF b.art <> "luft" THEN neu = zeilenAus(s, worteAus(s, b, s.art.schrift, groesse), s.breite, 0.0, groesse, raum)
+        DIM z AS Zeile
+        FOR EACH z IN neu
+            ARRAY_PUSH(zeilen, z)
+            ARRAY_PUSH(lagen, IIF(b.lage = "", "links", b.lage))
+        NEXT
+    NEXT
+    s.art.muster = muster
+    DIM h AS FLOAT = s.voll
+    DIM i AS INTEGER
+    IF anDenFuss THEN h = MAX(h, s.art.zeilen - LEN(zeilen) * hoch)
+    FOR i = 0 TO LEN(zeilen) - 1
+        IF h + hoch > s.art.zeilen + 0.001 THEN
+            neueSeite(s)
+            h = 0.0
+        END IF
+        zeileSetzen(s, zeilen[i], s.art.links, s.breite, lagen[i], h, groesse, raum)
+        h = h + hoch
+    NEXT
+    s.voll = INT(CEIL(h))
 END SUB
 
 SUB verzeichnisSetzen(s AS Satz, b AS Buchtext, davor AS INTEGER)

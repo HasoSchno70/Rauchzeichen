@@ -351,3 +351,31 @@ c | K:Eins S:A K:Zwei S:B
 d | S:Nur ein Brief
 e | S:Szene 1 TRUE
 
+=== widmung und impressum stehen in der gliederung
+IMPORT "rz.dh"
+DIM p AS Projekt = NEW Projekt("buch", "Das Buch")
+p.widmung = "*Für Mira*"
+p.impressum = JOIN$(["© 2026 Rauk", "", "  eingerückt", "Titel: kein Titel"], LF)
+PRINT projektText$(p);
+DIM q AS Projekt = projektAusText("buch", REPLACE$(projektText$(p), LF, CHR$(13) + LF))
+PRINT q.titel; " "; q.widmung = p.widmung; " "; q.impressum = p.impressum
+' von Hand geschrieben, ohne Leerzeichen und mit anderem dazwischen
+DIM h AS Projekt = projektAusText("buch", JOIN$(["Titel: H", "Widmung:Für dich", "Ziel: 9", "Widmung: und mich", "", "## Eins"], LF))
+PRINT REPLACE$(h.widmung, LF, "/"); "|"; h.impressum; "|"; h.ziel; "|"; h.liste[0].titel
+PRINT INSTR(projektText$(NEW Projekt("buch", "Leer")), "Widmung")
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+--- erwartet
+Titel: Das Buch
+Widmung: *Für Mira*
+Impressum: © 2026 Rauk
+Impressum:
+Impressum:   eingerückt
+Impressum: Titel: kein Titel
+Das Buch TRUE TRUE
+Für dich/und mich||9|Eins
+-1

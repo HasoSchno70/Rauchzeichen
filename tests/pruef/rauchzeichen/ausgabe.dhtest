@@ -839,6 +839,7 @@ IMPORT "{sammlung}/../../../kern/word.dh"
 IMPORT "{sammlung}/../../../kern/trennung.dh"
 IMPORT "{sammlung}/../../../kern/satz.dh"
 IMPORT "{sammlung}/../../../kern/ausgeben.dh"
+IMPORT "{sammlung}/../../../kern/vorlagen.dh"
 --- verzeichnis buch
 --- datei eins.PNG
 1
@@ -860,3 +861,233 @@ titelbild.png TRUE
 titelbild.jpg titelbild.png
 Ein Titelbild ist eine JPG- oder PNG-Datei. titelbild.jpg
 [] 2
+
+=== widmung und impressum: bloecke, seiten, webseite, epub
+IMPORT "rz.dh"
+DIM k AS Block
+FOR EACH k IN vorspann(JOIN$(["", "*Für* Mira^[weg]", "", "<!-- auch", "weg -->", "", "-: rechts", "> Zitat", "- Punkt", "2. zwei", "# Kopf", ""], LF), "mitte")
+    PRINT k.art; " "; k.lage; " ["; blockText$(k); "] "; JOIN$([IIF(l.stil = "", "-", l.stil) FOR l IN k.laeufe], " ")
+NEXT
+PRINT LEN(vorspann("", "")); " "; LEN(vorspann(LF + " " + LF, ""))
+PRINT "["; REPLACE$(vorspannSauber$(LF + "  a  " + CHR$(13) + LF + LF + "b" + LF + LF), LF, "/"); "]"
+DIM p AS Projekt = projektAusManuskript("buch", JOIN$(["# T", "## Eins", "a", "## Zwei", "b"], LF))
+p.widmung = "Für Mira"
+p.impressum = JOIN$(["© Rauk", "", "Alle Rechte & mehr"], LF)
+PRINT buchAusProjekt(p, "", "de").widmung; " ["; buchAusProjekt(p, "", "de", 0).widmung; "] ["; buchAusProjekt(p, "", "de", 0).impressum; "]"
+' was auf welcher Seite steht, und wo: der Inhalt und Eins beginnen rechts
+SUB zeigen(was AS STRING, b AS Buchtext, titelei AS BOOLEAN)
+    DIM a AS Satzart = buchseite("a6", "serif", 10.0, TRUE, titelei, NIL)
+    DIM s AS Satz = satzPdf(b, a, buchSchriften([]))
+    DIM i AS INTEGER
+    PRINT was; ": "; LEN(s.seiten); " Seiten zu "; a.zeilen; " Zeilen"
+    FOR i = 0 TO MIN(LEN(s.seiten), 12) - 1
+        IF LEN(s.seiten[i].stuecke) > 0 THEN
+            DIM letztes AS Stueck = s.seiten[i].stuecke[LEN(s.seiten[i].stuecke) - 1]
+            PRINT "  "; i + 1; IIF(s.seiten[i].ohneZahl, "", " mit Zahl"); " von "; FORMAT$(s.seiten[i].stuecke[0].zeile, "%.2f"); " bis "; FORMAT$(letztes.zeile, "%.2f"); ", "; FORMAT$(s.seiten[i].stuecke[0].groesse, "%.1f"); " pt: "; LEFT$(seitenText$(s.seiten[i], " "), 60)
+        END IF
+    NEXT
+END SUB
+DIM b AS Buchtext = buchAusProjekt(p, "", "de")
+zeigen("Beides", b, TRUE)
+b.impressum = ""
+zeigen("Nur Widmung", b, TRUE)
+b.widmung = ""
+b.impressum = "© Rauk"
+zeigen("Nur Impressum", b, TRUE)
+b.impressum = TRIM$(REPEAT$("Zeile" + LF, 40))
+b.widmung = "Für Mira"
+zeigen("Langes Impressum", b, TRUE)
+zeigen("Ohne Titelei", b, FALSE)
+' die Webseite: Widmung oben, Impressum unten, beides nur mit der Titelseite
+b = buchAusProjekt(p, "", "en")
+b.widmung = "Für **Mira**"
+DIM h AS STRING = REGEX_REPLACE(buchHtml$(b, TRUE), "(?s)<style>.*?</style>", "")
+PRINT INSTR(h, "</header>") < INSTR(h, "class=" + q$("widmung")); " "; INSTR(h, "class=" + q$("widmung")) < INSTR(h, "<nav>"); " "; REPLACE$(MID$(h, INSTR(h, "<footer")), LF, "")
+PRINT REPLACE$(MID$(h, INSTR(h, "<div class=" + q$("widmung")), 70), LF, "")
+PRINT REGEX_TEST(REGEX_REPLACE(buchHtml$(b, FALSE), "(?s)<style>.*?</style>", ""), "widmung|impressum")
+FILE_WRITE_BYTES("x.epub", buchEpub(b, "", "2026-12-12T10:00:00Z"))
+DIM o AS STRING = ZIP_READ$("x.epub", "buch/inhalt.opf")
+PRINT JOIN$(REGEX_FIND_ALL(MID$(o, INSTR(o, "<spine")), "idref=.[a-z0-9]+"), " ")
+DIM n AS STRING
+FOR EACH n IN ["impressum", "widmung"]
+    DIM x AS STRING = ZIP_READ$("x.epub", "buch/" + n + ".xhtml")
+    DIM xm AS XML_HANDLE = XML_PARSE(x)
+    PRINT REGEX_FIND(x, "<title>.*</title>"); " "; REGEX_FIND(x, "epub:type=.[a-z-]+"); " "; REPLACE$(MID$(x, INSTR(x, "<div")), LF, "")
+NEXT
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/regeln.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+IMPORT "{sammlung}/../../../kern/buch.dh"
+IMPORT "{sammlung}/../../../kern/zip.dh"
+IMPORT "{sammlung}/../../../kern/ausgabe.dh"
+IMPORT "{sammlung}/../../../kern/trennung.dh"
+IMPORT "{sammlung}/../../../kern/satz.dh"
+IMPORT "{sammlung}/../../../kern/ausgeben.dh"
+' Zeilen zu n Zeichen einer Schrift, in der alle gleich breit sind
+FUNCTION schmal(n AS INTEGER, m AS Trennmuster) AS Satzart
+    DIM a AS Satzart = buchseite("a5", "mono", 10.0, FALSE, FALSE, m)
+    DIM p AS PDF = PDF_NEW("a5")
+    PDF_SET_FONT(p, "mono", 10.0)
+    a.rechts = PDF_PAGE_WIDTH(p) - a.links - PDF_TEXT_WIDTH(p, REPEAT$("n", n)) - 0.01
+    RETURN a
+END FUNCTION
+FUNCTION seitenZeilen(s AS Seite) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM zuletzt AS FLOAT = -1.0
+    DIM st AS Stueck
+    FOR EACH st IN s.stuecke
+        IF st.zeile <> zuletzt THEN ARRAY_PUSH(aus, "")
+        zuletzt = st.zeile
+        aus[LEN(aus) - 1] = aus[LEN(aus) - 1] + st.text
+    NEXT
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(aus) - 1
+        aus[i] = RTRIM$(aus[i])
+    NEXT
+    RETURN aus
+END FUNCTION
+FUNCTION seitenText$(s AS Seite, zwischen AS STRING) AS STRING
+    RETURN JOIN$(seitenZeilen(s), zwischen)
+END FUNCTION
+SUB seiteZeigen(t AS STRING, a AS Satzart)
+    DIM s AS Satz = setzen(buchAusText(t, "", "", "de"), a, buchSchriften([]))
+    DIM i AS INTEGER
+    DIM z AS ARRAY OF STRING = seitenZeilen(s.seiten[0])
+    FOR i = 0 TO LEN(z) - 1
+        PRINT i; ": "; z[i]
+    NEXT
+END SUB
+--- erwartet
+absatz mitte [Für Mira] kursiv -
+luft mitte [] 
+absatz rechts [rechts] -
+absatz mitte [Zitat] -
+absatz mitte [– Punkt] - -
+absatz mitte [2. zwei] - -
+absatz mitte [Kopf] -
+0 0
+[  a//b]
+Für Mira [] []
+Beides: 8 Seiten zu 23 Zeilen
+  1 von 5.00 bis 5.00, 24.0 pt: T
+  2 von 20.42 bis 22.14, 8.4 pt: © Rauk Alle Rechte & mehr
+  3 von 5.00 bis 5.00, 10.5 pt: Für Mira
+  5 von 2.00 bis 6.00, 16.0 pt: Inhalt Eins ........................7 Zwei .................
+  7 mit Zahl von 3.00 bis 7.00, 16.0 pt: Eins a
+  8 mit Zahl von 3.00 bis 7.00, 16.0 pt: Zwei b
+Nur Widmung: 8 Seiten zu 23 Zeilen
+  1 von 5.00 bis 5.00, 24.0 pt: T
+  3 von 5.00 bis 5.00, 10.5 pt: Für Mira
+  5 von 2.00 bis 6.00, 16.0 pt: Inhalt Eins ........................7 Zwei .................
+  7 mit Zahl von 3.00 bis 7.00, 16.0 pt: Eins a
+  8 mit Zahl von 3.00 bis 7.00, 16.0 pt: Zwei b
+Nur Impressum: 6 Seiten zu 23 Zeilen
+  1 von 5.00 bis 5.00, 24.0 pt: T
+  2 von 22.14 bis 22.14, 8.4 pt: © Rauk
+  3 von 2.00 bis 6.00, 16.0 pt: Inhalt Eins ........................5 Zwei .................
+  5 mit Zahl von 3.00 bis 7.00, 16.0 pt: Eins a
+  6 mit Zahl von 3.00 bis 7.00, 16.0 pt: Zwei b
+Langes Impressum: 10 Seiten zu 23 Zeilen
+  1 von 5.00 bis 5.00, 24.0 pt: T
+  2 von 0.00 bis 21.50, 8.4 pt: Zeile Zeile Zeile Zeile Zeile Zeile Zeile Zeile Zeile Zeile 
+  3 von 0.00 bis 11.18, 8.4 pt: Zeile Zeile Zeile Zeile Zeile Zeile Zeile Zeile Zeile Zeile 
+  5 von 5.00 bis 5.00, 10.5 pt: Für Mira
+  7 von 2.00 bis 6.00, 16.0 pt: Inhalt Eins ........................9 Zwei .................
+  9 mit Zahl von 3.00 bis 7.00, 16.0 pt: Eins a
+  10 mit Zahl von 3.00 bis 7.00, 16.0 pt: Zwei b
+Ohne Titelei: 2 Seiten zu 23 Zeilen
+  1 mit Zahl von 3.00 bis 7.00, 16.0 pt: Eins a
+  2 mit Zahl von 3.00 bis 7.00, 16.0 pt: Zwei b
+TRUE TRUE <footer class="impressum"><p>© Rauk</p><p class="luft">Alle Rechte &amp; mehr</p></footer></body></html>
+<div class="widmung"><p class="mitte">Für <strong>Mira</strong></p><
+FALSE
+idref="titel idref="impressum idref="widmung idref="verzeichnis idref="text001 idref="text002
+<title>Copyright</title> epub:type="copyright-page <div class="impressum"><p>© Rauk</p><p class="luft">Alle Rechte &amp; mehr</p></div></body></html>
+<title>Dedication</title> epub:type="dedication <div class="widmung"><p class="mitte">Für <strong>Mira</strong></p></div></body></html>
+
+=== eine luecke in widmung oder impressum wird genannt, wo beides ausgegeben wird
+IMPORT "rz.dh"
+DIM sch AS ARRAY OF Buchschrift = buchSchriften([])
+DIM a AS STRING
+FOR EACH a IN AUSGABE_ARTEN
+    DIM w AS Ausgabewahl = ausgabewahl(a, "a5", "serif", 10.0, sch)
+    DIM b AS Buchtext = buchAusText("# T" + LF + "## A" + LF + "a" + LF + "## B" + LF + "b", "", "", "de")
+    b.impressum = "© [Name] und [Ort]"
+    PRINT a; " "; mitVorspann(w); " ["; buchAusgeben(b, w, "", NIL, sch, "x" + ausgabeEndung$(a)).offen; "]"
+NEXT
+w.alsNorm = TRUE
+PRINT w.art; " "; mitVorspann(w)
+w.alsNorm = FALSE
+w.titelei = FALSE
+PRINT w.art; " "; mitVorspann(w)
+PRINT REPLACE$(impressumVorschlag$("", "de", "2026"), LF, "/")
+PRINT REPLACE$(impressumVorschlag$("Rauk", "en", "2027"), LF, "/")
+PRINT LEN(luecken(impressumVorschlag$("Rauk", "de", "2026"))); " "; LEN(luecken(impressumVorschlag$("", "en", "2026")))
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/regeln.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+IMPORT "{sammlung}/../../../kern/buch.dh"
+IMPORT "{sammlung}/../../../kern/zip.dh"
+IMPORT "{sammlung}/../../../kern/ausgabe.dh"
+IMPORT "{sammlung}/../../../kern/word.dh"
+IMPORT "{sammlung}/../../../kern/trennung.dh"
+IMPORT "{sammlung}/../../../kern/satz.dh"
+IMPORT "{sammlung}/../../../kern/ausgeben.dh"
+' Zeilen zu n Zeichen einer Schrift, in der alle gleich breit sind
+FUNCTION schmal(n AS INTEGER, m AS Trennmuster) AS Satzart
+    DIM a AS Satzart = buchseite("a5", "mono", 10.0, FALSE, FALSE, m)
+    DIM p AS PDF = PDF_NEW("a5")
+    PDF_SET_FONT(p, "mono", 10.0)
+    a.rechts = PDF_PAGE_WIDTH(p) - a.links - PDF_TEXT_WIDTH(p, REPEAT$("n", n)) - 0.01
+    RETURN a
+END FUNCTION
+FUNCTION seitenZeilen(s AS Seite) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM zuletzt AS FLOAT = -1.0
+    DIM st AS Stueck
+    FOR EACH st IN s.stuecke
+        IF st.zeile <> zuletzt THEN ARRAY_PUSH(aus, "")
+        zuletzt = st.zeile
+        aus[LEN(aus) - 1] = aus[LEN(aus) - 1] + st.text
+    NEXT
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(aus) - 1
+        aus[i] = RTRIM$(aus[i])
+    NEXT
+    RETURN aus
+END FUNCTION
+FUNCTION seitenText$(s AS Seite, zwischen AS STRING) AS STRING
+    RETURN JOIN$(seitenZeilen(s), zwischen)
+END FUNCTION
+SUB seiteZeigen(t AS STRING, a AS Satzart)
+    DIM s AS Satz = setzen(buchAusText(t, "", "", "de"), a, buchSchriften([]))
+    DIM i AS INTEGER
+    DIM z AS ARRAY OF STRING = seitenZeilen(s.seiten[0])
+    FOR i = 0 TO LEN(z) - 1
+        PRINT i; ": "; z[i]
+    NEXT
+END SUB
+IMPORT "{sammlung}/../../../kern/vorlagen.dh"
+--- erwartet
+pdf TRUE [[Name]]
+norm FALSE []
+epub TRUE [[Name]]
+html TRUE [[Name]]
+docx TRUE [[Name]]
+docx FALSE
+docx FALSE
+© 2026 [Name]/Alle Rechte vorbehalten.//[Name]/[Straße und Hausnummer]/[Postleitzahl und Ort]/[E-Mail]//Druck und Vertrieb: [Druckerei oder Anbieter]/ISBN: [Nummer, falls es eine gibt]//1. Auflage 2026
+Copyright © 2027 Rauk/All rights reserved.//Rauk/[Street and number]/[Postcode and town]/[Email]//Printed and distributed by: [Printer or service]/ISBN: [Number, if there is one]//First edition, 2027
+5 7

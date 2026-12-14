@@ -144,6 +144,25 @@ FUNCTION verzeichnisDocx$(b AS Buchtext) AS STRING
     RETURN aus + "<w:p>" + w$("<w:r><w:fldChar w:fldCharType='end'/></w:r>") + "</w:p>" + LF
 END FUNCTION
 
+' Widmung oder Impressum auf einer neuen Seite; `lage` hat die Vorlage schon
+FUNCTION vorspannDocx$(bloecke AS ARRAY OF Block, vorlage AS STRING, lage AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM k AS Block
+    DIM vorn AS STRING = "<w:pageBreakBefore/>"
+    IF vorlage = "Widmung" AND LEN(bloecke) > 0 THEN
+        ' LibreOffice schluckt den Abstand gleich hinter dem Umbruch; hinter
+        ' einem leeren Absatz gilt er ueberall
+        aus = absatzDocx$(vorlage, vorn, "")
+        vorn = "<w:spacing w:before='2700'/>"
+    END IF
+    FOR EACH k IN bloecke
+        DIM innen AS STRING = JOIN$([laufDocx$(l.text, l.stil) FOR l IN k.laeufe], "")
+        aus = aus + absatzDocx$(vorlage, vorn + IIF(k.lage = lage, "", lageDocx$(k.lage)), innen)
+        vorn = ""
+    NEXT
+    RETURN aus
+END FUNCTION
+
 FUNCTION dokumentDocx$(b AS Buchtext, bau AS Wordbau, norm AS BOOLEAN, titelei AS BOOLEAN) AS STRING
     DIM zeilen AS ARRAY OF STRING
     DIM teile AS BOOLEAN = hatTeile(b)
@@ -151,6 +170,8 @@ FUNCTION dokumentDocx$(b AS Buchtext, bau AS Wordbau, norm AS BOOLEAN, titelei A
     IF titelei THEN
         ARRAY_PUSH(zeilen, absatzDocx$("Title", "", laufDocx$(b.titel, "")))
         IF b.autor <> "" THEN ARRAY_PUSH(zeilen, absatzDocx$("Subtitle", "", laufDocx$(b.autor, "")))
+        ARRAY_PUSH(zeilen, vorspannDocx$(impressumBloecke(b), "Impressum", ""))
+        ARRAY_PUSH(zeilen, vorspannDocx$(widmungBloecke(b), "Widmung", "mitte"))
         IF ueberschriftenAnzahl(b) > 1 THEN ARRAY_PUSH(zeilen, verzeichnisDocx$(b))
     END IF
     DIM frisch AS BOOLEAN = TRUE        ' nach einer Ueberschrift oder Luecke: kein Einzug
@@ -207,7 +228,7 @@ END FUNCTION
 
 ' Eine Formatvorlage. Die englischen Namen kennt Word und zeigt sie uebersetzt.
 FUNCTION vorlageDocx$(id AS STRING, name AS STRING, basis AS STRING, danach AS STRING, absatz AS STRING, schrift AS STRING) AS STRING
-    DIM s AS STRING = "<w:style w:type='paragraph'" + IIF(id = "Normal", " w:default='1'", "") + IIF(id = "ErsterAbsatz" OR id = "Szenenwechsel" OR id = "Bild", " w:customStyle='1'", "") + " w:styleId='" + id + "'><w:name w:val='" + name + "'/>"
+    DIM s AS STRING = "<w:style w:type='paragraph'" + IIF(id = "Normal", " w:default='1'", "") + IIF(id = "ErsterAbsatz" OR id = "Szenenwechsel" OR id = "Bild" OR id = "Widmung" OR id = "Impressum", " w:customStyle='1'", "") + " w:styleId='" + id + "'><w:name w:val='" + name + "'/>"
     IF basis <> "" THEN s = s + "<w:basedOn w:val='" + basis + "'/>"
     IF danach <> "" THEN s = s + "<w:next w:val='" + danach + "'/>"
     s = s + "<w:qFormat/>"
@@ -242,6 +263,8 @@ FUNCTION vorlagenDocx$(b AS Buchtext, norm AS BOOLEAN) AS STRING
         s = s + vorlageDocx$("Quote", "Quote", "Normal", "Normal", "<w:spacing w:before='120' w:after='120'/><w:ind w:left='680' w:right='680' w:firstLine='0'/>", "<w:i/><w:iCs/>")
         s = s + vorlageDocx$("Szenenwechsel", "Szenenwechsel", "Normal", "ErsterAbsatz", "<w:keepNext/><w:spacing w:before='240' w:after='240'/><w:ind w:firstLine='0'/><w:jc w:val='center'/>", "")
     END IF
+    s = s + vorlageDocx$("Widmung", "Widmung", "Normal", "Widmung", "<w:ind w:firstLine='0'/><w:jc w:val='center'/>", "")
+    s = s + vorlageDocx$("Impressum", "Impressum", "Normal", "Impressum", "<w:ind w:firstLine='0'/>", IIF(norm, "", "<w:sz w:val='19'/><w:szCs w:val='19'/>"))
     s = s + vorlageDocx$("ListBullet", "List Bullet", "Normal", "", "<w:numPr><w:numId w:val='1'/></w:numPr><w:ind w:left='567' w:hanging='340'/>", "")
     s = s + vorlageDocx$("ListNumber", "List Number", "Normal", "", "<w:ind w:left='680' w:hanging='453'/>", "")
     s = s + vorlageDocx$("TOCHeading", "TOC Heading", "Normal", "Normal", "<w:pageBreakBefore/><w:spacing w:after='300'/><w:ind w:firstLine='0'/>", "<w:b/><w:bCs/>")
