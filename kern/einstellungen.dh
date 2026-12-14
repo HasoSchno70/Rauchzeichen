@@ -9,6 +9,7 @@ IMPORT "ini"
 
 DIM einst AS MAP OF STRING
 DIM einstDatei AS STRING = ""
+DIM einstStand AS STRING = ""       ' was in der Datei steht
 
 SUB einstLaden(pfad AS STRING)
     einstDatei = pfad
@@ -22,8 +23,14 @@ SUB einstLaden(pfad AS STRING)
     END IF
 END SUB
 
+' Schreibt nur, was sich geaendert hat
 SUB einstSpeichern()
-    IF einstDatei <> "" THEN INI_SAVE(einstDatei, einst)
+    IF einstDatei = "" THEN RETURN
+    DIM k AS STRING
+    DIM stand AS STRING = JOIN$([k + "=" + einst[k] FOR k IN MAPKEYS(einst)], CHR$(10))
+    IF stand = einstStand AND FILE_EXISTS(einstDatei) THEN RETURN
+    INI_SAVE(einstDatei, einst)
+    einstStand = stand
 END SUB
 
 FUNCTION einstText$(schluessel AS STRING, vorgabe AS STRING) AS STRING

@@ -378,7 +378,42 @@ END FUNCTION
 ' Was man dafuer einsetzen koennte
 FUNCTION fehlerVorschlaege(f AS Schreibfehler, hoechstens AS INTEGER) AS ARRAY OF STRING
     IF f.art <> "wort" OR rechtGriff < 0 THEN RETURN f.neu
-    RETURN SPELL_SUGGEST(rechtGriff, f.wort, hoechstens)
+    DIM alle AS ARRAY OF STRING = vorschlaegeGeordnet(f.wort, SPELL_SUGGEST(rechtGriff, f.wort, 20))
+    RETURN [alle[i] FOR i IN RANGE(0, MIN(hoechstens, LEN(alle)))]
+END FUNCTION
+
+' "könen" und "können" klingen gleich: doppelte Buchstaben einfach, ß als s
+FUNCTION einfach$(wort AS STRING) AS STRING
+    DIM t AS STRING = REPLACE$(LOWER$(wort), "ß", "s")
+    DIM aus AS STRING = LEFT$(t, 1)
+    DIM i AS INTEGER
+    FOR i = 1 TO LEN(t) - 1
+        IF MID$(t, i, 1) <> MID$(t, i - 1, 1) THEN aus = aus + MID$(t, i, 1)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Die Woerterbuecher nennen gern erst ein seltenes Wort. Vorn steht, was sich nur
+' um eine Verdoppelung oder ein ß unterscheidet; weiter hinten, was anders
+' gross geschrieben ist oder das Wort zerteilt. Sonst bleibt die Folge.
+FUNCTION vorschlaegeGeordnet(wort AS STRING, liste AS ARRAY OF STRING) AS ARRAY OF STRING
+    DIM rang AS MAP OF INTEGER
+    DIM aus AS ARRAY OF STRING
+    DIM v AS STRING
+    FOR EACH v IN liste
+        IF MAPHAS(rang, v) THEN CONTINUE
+        DIM r AS INTEGER = LEN(aus)
+        IF (LEFT$(v, 1) = LOWER$(LEFT$(v, 1))) <> (LEFT$(wort, 1) = LOWER$(LEFT$(wort, 1))) THEN
+            r = r + 100
+        ELSEIF einfach$(v) = einfach$(wort) THEN
+            r = r - 1000
+        END IF
+        IF REGEX_TEST(v, "[ -]") AND NOT REGEX_TEST(wort, "[ -]") THEN r = r + 100
+        MAPPUT(rang, v, r)
+        ARRAY_PUSH(aus, v)
+    NEXT
+    SORT(aus, FUNCTION(a, b) rang[a] - rang[b])
+    RETURN aus
 END FUNCTION
 
 FUNCTION fehlerGrund$(f AS Schreibfehler) AS STRING

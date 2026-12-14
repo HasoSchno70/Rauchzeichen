@@ -249,7 +249,8 @@ SUB stelleZeigen(rollen AS BOOLEAN)
     IF s.bis > s.mitte THEN GTK_TEXT_TAG_APPLY(fsBlatt, "neuhier", s.mitte, s.bis)
     IF rollen THEN
         GTK_TEXT_SET_CURSOR(fsBlatt, s.von)
-        GTK_TEXT_SCROLL_TO(fsBlatt, s.von, 0.35)
+        ' erst wenn das Blatt seine Breite hat: sonst rollt GTK es auch zur Seite
+        GTK_TIMEOUT(60, "fs_rollen")
     END IF
 END SUB
 
@@ -341,6 +342,8 @@ FUNCTION fassungBefehl(tag AS STRING) AS BOOLEAN
             GTK_SET_CHECKED(kFsVergleich, NOT fsGanz)
             GTK_SET_CHECKED(kFsGanz, fsGanz)
             vergleichZeigen()
+        CASE "fs_rollen"
+            IF vergleichAn() THEN GTK_TEXT_SCROLL_TO(fsBlatt, GTK_TEXT_GET_CURSOR(fsBlatt), 0.35)
         CASE "fs_marke"
             DIM s AS INTEGER = stelleAn(fsSchau, GTK_TEXT_GET_CURSOR(fsBlatt))
             IF vergleichAn() AND s >= 0 AND s <> fsStelle THEN

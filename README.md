@@ -26,7 +26,27 @@ ihren Farben, ebenso der Stand jeder Szene.
 hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text.
 
-## Stand: Stufe 24 – Bilder in den Sicherungen
+## Stand: Stufe 25 – Nach dem Probeschreiben
+
+Ein Brief und ein Buchkapitel, von der ersten Zeile bis zum fertigen PDF mit
+diesem Programm geschrieben. Was dabei gestört hat, ist behoben:
+
+- **Kein Text geht mit einem Programmfehler verloren.** Geht im Programm etwas
+  schief, bleibt das Fenster offen, und was auf dem Blatt steht, liegt
+  zusätzlich in `gerettet.md` neben den Einstellungen; was geschah, steht in
+  `fehler.txt`. Die Einstellungen kommen jede Minute auf die Platte.
+- **Umbenannt wird in der Zeile**, in der der Titel steht, nicht mehr ganz unten.
+- **Die Korrektur lässt sich durchklicken:** Der erste Vorschlag steht immer an
+  derselben Stelle, und vorn steht, was gleich klingt – für „könen“ also
+  „können“, für „loslies“ „losließ“.
+- **„DAs“ wird beim Tippen zu „Das“**, auch wenn das Wörterbuch von Windows es
+  durchgehen lässt.
+- **Briefe unterschreiben sich selbst:** Ist nur noch der Name offen, setzt
+  `Strg+J` den des Absenders ein.
+- Der Vergleich mit einer Sicherung steht in der Mitte, und die Druckansicht
+  schließt sich, wenn ein anderes Buch aufgeht.
+
+Aus Stufe 24 – Bilder in den Sicherungen:
 
 ![Die Bildleiste mit der Uhr, rechts die Sicherungen](screenshot-bildsicherung.png)
 

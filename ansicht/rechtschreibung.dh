@@ -231,7 +231,7 @@ SUB tippen()
         IF h.von >= 0 AND h.wort <> "" THEN
             ' ein eigenes Wort oder eines, das es gibt, ist kein Vertipper
             IF erlaubtVon$(rechtErlaubt, h.wort) <> "" THEN h.von = -1
-            IF rechtGriff >= 0 THEN
+            IF rechtGriff >= 0 AND NOT h.sicher THEN
                 IF SPELL_CHECK(rechtGriff, h.wort) THEN h.von = -1
             END IF
             ' "DAs" ist "Das", aber "DVs" ist nicht "Dvs": da muss es das Wort geben

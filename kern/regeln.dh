@@ -600,6 +600,8 @@ FUNCTION vertipperTafel() AS MAP OF STRING
     RETURN m
 END FUNCTION
 DIM vertipper AS MAP OF STRING = vertipperTafel()
+' Windows haelt "DAs" und "AUs" fuer Abkuerzungen in der Mehrzahl; gemeint sind sie nie
+CONST NIE_ABGEKUERZT = " das was aus als des bis ans ins uns "
 
 ' Eine Berichtigung beim Tippen: text[von, bis) wird zu neu; von < 0 = nichts
 CLASS Tipphilfe
@@ -607,6 +609,7 @@ CLASS Tipphilfe
     DIM bis AS INTEGER
     DIM neu AS STRING
     DIM wort AS STRING              ' ein ganzes Wort: erst das Woerterbuch fragen
+    DIM sicher AS BOOLEAN           ' auch wenn das Woerterbuch es kennt
     SUB Init(a AS INTEGER, b AS INTEGER, n AS STRING, w AS STRING = "")
         von = a
         bis = b
@@ -660,7 +663,9 @@ FUNCTION tippHilfe(text AS STRING, pos AS INTEGER, stil AS STRING, deutsch AS BO
         neu = LEFT$(wort, 1) + LOWER$(MID$(wort, 1))
     END IF
     IF neu = "" THEN RETURN h
-    RETURN NEW Tipphilfe(pos - 1 - LEN(wort), pos - 1, neu, wort)
+    h = NEW Tipphilfe(pos - 1 - LEN(wort), pos - 1, neu, wort)
+    h.sicher = deutsch AND LEN(wort) = 3 AND INSTR(NIE_ABGEKUERZT, " " + LOWER$(wort) + " ") >= 0
+    RETURN h
 END FUNCTION
 
 ' Ist in dieser Zeile eine Anfuehrung offen?

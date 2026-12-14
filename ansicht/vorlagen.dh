@@ -62,9 +62,23 @@ SUB lueckeWeiter()
     druckZu()
     uebersichtSetzen(FALSE)
     textHolen()
+    IF unterschreiben() THEN RETURN
     IF NOT lueckeZeigen(GTK_TEXT_GET_SELECTION_END(blatt)) THEN melden("Nichts mehr auszufüllen")
     GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
 END SUB
+
+' Ist unten im Brief nur noch der Name offen, ist es der des Absenders
+FUNCTION unterschreiben() AS BOOLEAN
+    DIM a, n AS INTEGER
+    (a, n) = lueckeAb(letzterText, 0)
+    IF a < 0 OR LEN(luecken(letzterText)) <> 1 THEN RETURN FALSE
+    DIM name AS STRING = SPLIT$(absenderAus$(letzterText) + LF, LF)[0]
+    IF name = "" OR MID$(letzterText, a, n) <> "[Name]" THEN RETURN FALSE
+    GTK_TEXT_REPLACE(blatt, a, a + n, name)
+    melden("Alles ausgefüllt")
+    GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+    RETURN TRUE
+END FUNCTION
 
 ' Der offene Text als Vorlage; das Datum eines Briefs setzt sie spaeter selbst
 SUB vorlageMerken()

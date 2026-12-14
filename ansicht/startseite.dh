@@ -17,6 +17,7 @@ CONST START_SYMBOL = "<svg xmlns='http://www.w3.org/2000/svg' width='256' height
 
 SUB startSetzen(an AS BOOLEAN)
     IF an = startAn THEN RETURN
+    druckZu()                            ' die Seiten gelten dem, was offen war
     IF an THEN
         textHolen()
         IF fokus THEN fokusSetzen(FALSE)

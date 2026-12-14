@@ -219,9 +219,12 @@ SUB kkStandZeigen()
     kkVorschlaege = fehlerVorschlaege(kkFund, LEN(kkKnoepfe))
     GTK_SET_TEXT(kkWort, "„" + REGEX_REPLACE(kkFund.wort, "\s+", " ") + "“")
     GTK_SET_TEXT(kkGrund, fehlerGrund$(kkFund) + IIF(LEN(kkVorschlaege) = 0, " Einen Vorschlag gibt es nicht.", ""))
+    ' Der erste steht immer an derselben Stelle: wer Stelle um Stelle klickt, traefe
+    ' sonst bei mehr Vorschlaegen den letzten. Leere Plaetze bleiben darum frei.
     FOR i = 0 TO LEN(kkKnoepfe) - 1
-        IF i < LEN(kkVorschlaege) THEN GTK_SET_TEXT(kkKnoepfe[i], REPLACE$(kkVorschlaege[i], "_", "__"))
-        GTK_SET_PROPERTY(kkKnoepfe[i], "visible", i < LEN(kkVorschlaege))
+        GTK_SET_TEXT(kkKnoepfe[i], IIF(i < LEN(kkVorschlaege), REPLACE$(kkVorschlaege[MIN(i, MAX(0, LEN(kkVorschlaege) - 1))], "_", "__"), ""))
+        GTK_SET_PROPERTY(kkKnoepfe[i], "sensitive", i < LEN(kkVorschlaege))
+        GTK_SET_PROPERTY(kkKnoepfe[i], "opacity", IIF(i < LEN(kkVorschlaege), 1.0, 0.0))
     NEXT
     GTK_SET_PROPERTY(kkInsBuch, "visible", kkFund.art = "wort")
     GTK_SET_PROPERTY(kkInsBuch, "tooltip-text", IIF(projektOffen, "Gilt in diesem Buch als richtig", "Gilt in allen Texten als richtig"))

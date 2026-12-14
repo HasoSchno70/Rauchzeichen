@@ -246,7 +246,6 @@ SUB ausgabeMerken()
     einstSetzenJa("ausgabe.titelei", ausJetzt.titelei)
     einstSetzenJa("ausgabe.wordnorm", ausJetzt.alsNorm)
     einstSetzenJa("ausgabe.wordnotizen", ausJetzt.notizen)
-    vorschauWeg()
 END SUB
 
 ' --- Ausgeben ---------------------------------------------------------------------------

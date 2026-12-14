@@ -70,10 +70,14 @@ SUB probeProjektSchritt()
             ' neue Szene: hinter der gewaehlten, leer, der Titel gleich zum Tippen
             projektKlick(1)
             beiSignal("szene_neu", "activate")
-            PRINT "Titelfeld: "; titelOffen; " "; GTK_GET_PROPERTY_BOOL(titelHuelle, "reveal-child"); " "; GTK_GET_TEXT$(titelFeld)
+            PRINT "Titelfeld: "; titelOffen; " "; titelZeile; " "; GTK_GET_TEXT$(titelFeld)
+            ' kommt die Liste neu, bleibt das Feld offen und behaelt, was darin steht
+            GTK_SET_TEXT(titelFeld, "Die Br")
+            projektListeBauen(titelZeile)
+            PRINT "Neu gebaut: "; titelOffen; " "; titelZeile; " "; GTK_GET_TEXT$(titelFeld); " "; GTK_GET_PROPERTY_BOOL(nameFelder[2], "visible"); " "; GTK_GET_PROPERTY_BOOL(nameFelder[1], "visible")
             titelTippen("Die Brücke")
             projektZeigen("Neue Szene")
-            PRINT "Titelfeld: "; titelOffen; " "; GTK_GET_PROPERTY_BOOL(titelHuelle, "reveal-child"); ", "; BASENAME(pfad)
+            PRINT "Titelfeld: "; titelOffen; " "; titelZeile; ", "; BASENAME(pfad)
             GTK_TEXT_INSERT(blatt, "Drei kurze Worte")
         CASE 3
             projektZeigen("Getippt und automatisch gesichert")

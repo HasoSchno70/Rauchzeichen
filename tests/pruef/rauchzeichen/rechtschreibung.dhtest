@@ -143,6 +143,30 @@ DHRT_DICTIONARIES={fall}/buecher
 - 18:krax 38:Flummi
 [flumm] [Krax] []
 
+=== vorschlaege: was gleich klingt, steht vorn
+IMPORT "rz.dh"
+' so ungefaehr antworten die Woerterbuecher
+PRINT JOIN$(vorschlaegeGeordnet("könen", ["könne", "köen", "Können", "können"]), " ")
+PRINT JOIN$(vorschlaegeGeordnet("schliesslich", ["schließlich", "schließe ich", "Schließlich"]), " | ")
+PRINT JOIN$(vorschlaegeGeordnet("loslies", ["los lies", "Loslies", "loslief", "losließ", "loslief"]), " | ")
+PRINT JOIN$(vorschlaegeGeordnet("Kamel", ["Kamele", "kamel", "Kammel"]), " ")
+PRINT LEN(vorschlaegeGeordnet("xyz", [])); " "; einfach$(""); einfach$("Fußballl")
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+IMPORT "{sammlung}/../../../kern/regeln.dh"
+IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
+--- erwartet
+können könne köen Können
+schließlich | schließe ich | Schließlich
+losließ | loslief | los lies | Loslies
+Kammel Kamele kamel
+0 fusbal
+
 === je absatz gemerkt, mit frist
 IMPORT "rz.dh"
 rechtOeffnen$("system:de-DE")

@@ -60,7 +60,17 @@ FUNCTION zahlText$(n AS INTEGER) AS STRING
 END FUNCTION
 
 SUB projektListeBauen(wahl AS INTEGER)
+    ' ein Titelfeld geht mit seiner Zeile: unten kommt es wieder, samt Getipptem
+    DIM titelNoch AS Eintrag = NIL
+    DIM getippt AS STRING = ""
+    IF titelOffen AND titelZeile >= 0 THEN
+        titelNoch = titelEintrag
+        getippt = GTK_GET_TEXT$(titelFeld)
+    END IF
     GTK_LISTBOX_CLEAR(projektLeiste)
+    titelZeile = -1
+    titelFeld = titelBuch
+    zeilenKaesten = []
     zahlFelder = []
     standFelder = []
     nameFelder = []
@@ -89,12 +99,20 @@ SUB projektListeBauen(wahl AS INTEGER)
         GTK_ADD(zeile, stand)
         GTK_ADD(zeile, zahl)
         GTK_ADD(projektLeiste, zeile)
+        ARRAY_PUSH(zeilenKaesten, zeile)
         GTK_SHOW(zeile)
         ARRAY_PUSH(zahlFelder, zahl)
         ARRAY_PUSH(standFelder, stand)
         standFeldZeigen(LEN(standFelder) - 1)
     NEXT
     GTK_SET_SELECTED(projektLeiste, wahl)
+    IF titelNoch <> NIL THEN
+        titelOffen = FALSE
+        IF stelleVon(titelNoch) >= 0 THEN
+            titelFeldAuf(titelNoch)
+            GTK_SET_TEXT(titelFeld, getippt)
+        END IF
+    END IF
     uebersichtZeigen()
     ausgabeZeigen()
     psAktualisieren()
@@ -184,6 +202,7 @@ END FUNCTION
 
 SUB projektUebernehmen(p AS Projekt, szene AS INTEGER)
     startSetzen(FALSE)                   ' solange noch das Vorige gilt
+    druckZu()
     zielleisteSetzen(FALSE)
     karteZu()                            ' die Karte eines vorigen Projekts
     rechercheSchliessen()
@@ -232,6 +251,7 @@ FUNCTION projektOeffnen(datei AS STRING) AS BOOLEAN
 END FUNCTION
 
 SUB projektSchliessen()
+    druckZu()
     IF NOT projektOffen THEN RETURN
     uebersichtSetzen(FALSE)
     ueberStand = JEDER_STAND
@@ -412,11 +432,20 @@ SUB eintragEntfernenFragen()
     eintragEntfernen(i)
 END SUB
 
-' --- Umbenennen: ein Feld unter der Liste -------------------------------------------
+' --- Umbenennen: ein Feld in der Zeile, das Buch unter seinem Namen ------------------
+
+' Wo ein Feld steht, weicht, was sonst in der Zeile steht
+SUB titelZeileSetzen(i AS INTEGER, an AS BOOLEAN)
+    DIM w AS GTKWIDGET
+    FOR EACH w IN [nameFelder[i], standFelder[i], zahlFelder[i]]
+        GTK_SET_PROPERTY(w, "visible", NOT an)
+    NEXT
+END SUB
 
 ' NIL = der Titel des Projekts
 SUB titelFeldAuf(e AS Eintrag)
     IF NOT projektOffen THEN RETURN
+    titelFeldWeg()
     IF fokus THEN fokusSetzen(FALSE)
     IF NOT navigator THEN
         navigator = TRUE
@@ -426,18 +455,33 @@ SUB titelFeldAuf(e AS Eintrag)
     titelOffen = TRUE
     IF e = NIL THEN
         GTK_SET_TEXT(titelFeld, buch.titel)
+        GTK_SET_PROPERTY(titelHuelle, "reveal-child", TRUE)
     ELSE
+        titelZeile = stelleVon(e)
+        titelFeld = titelFeldNeu()
         GTK_SET_TEXT(titelFeld, e.titel)
+        titelZeileSetzen(titelZeile, TRUE)
+        GTK_ADD(zeilenKaesten[titelZeile], titelFeld, expand: TRUE)
+        GTK_SHOW(titelFeld)
     END IF
-    GTK_SET_PROPERTY(titelHuelle, "reveal-child", TRUE)
     GTK_SET_PROPERTY(titelFeld, "has-focus", TRUE)
+END SUB
+
+' Das Feld aus der Zeile; ist die Liste inzwischen neu, ging es schon mit ihr
+SUB titelFeldWeg()
+    GTK_SET_PROPERTY(titelHuelle, "reveal-child", FALSE)
+    IF titelZeile < 0 THEN RETURN
+    titelZeileSetzen(titelZeile, FALSE)
+    titelZeile = -1
+    GTK_FREE(titelFeld)
+    titelFeld = titelBuch
 END SUB
 
 SUB titelFeldZu()
     IF NOT titelOffen THEN RETURN
     titelOffen = FALSE
     titelEintrag = NIL
-    GTK_SET_PROPERTY(titelHuelle, "reveal-child", FALSE)
+    titelFeldWeg()
     arbeitsfeldFokus()
 END SUB
 
@@ -464,6 +508,7 @@ SUB titelUebernehmen()
             fassungenNachziehen()
             siZeigen()
         END IF
+        titelFeldWeg()                   ' es soll nicht noch einmal aufgehen
         projektListeBauen(stelleVon(titelEintrag))
     END IF
     projektSichern()

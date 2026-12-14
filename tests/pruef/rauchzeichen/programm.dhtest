@@ -367,10 +367,11 @@ Naechste Szene: Noch ein Blick zurück | Der Drache · Abschied | TRUE
   K:Ankunft S:Der Nebel lag schwer über dem Tal=8 S:Am Morgen war alles still=5 K:Abschied >S:[Noch ein Blick zurück]=4
 Am Ende: Noch ein Blick zurück | Der Drache · Abschied | TRUE
   K:Ankunft S:Der Nebel lag schwer über dem Tal=8 S:Am Morgen war alles still=5 K:Abschied >S:[Noch ein Blick zurück]=4
-Titelfeld: TRUE TRUE Neue Szene
+Titelfeld: TRUE 2 Neue Szene
+Neu gebaut: TRUE 2 Die Br FALSE TRUE
 Neue Szene: Die Brücke | Der Drache · Ankunft | TRUE
   K:Ankunft S:Der Nebel lag schwer über dem Tal=8 >S:[Die Brücke]=– S:Am Morgen war alles still=5 K:Abschied S:Noch ein Blick zurück=4
-Titelfeld: FALSE FALSE, Die Brücke.md
+Titelfeld: FALSE -1, Die Brücke.md
 Getippt und automatisch gesichert: Die Brücke | Der Drache · Ankunft | TRUE
   K:Ankunft S:Der Nebel lag schwer über dem Tal=8 >S:[Die Brücke]=3 S:Am Morgen war alles still=5 K:Abschied S:Noch ein Blick zurück=4
 Meldung: Automatisch gesichert hh:mm | 3 Wörter · 16 Zeichen · ca. 1 Min. Lesezeit · Projekt 20 Wörter
@@ -1155,6 +1156,12 @@ hoehe=780
 [ansicht]
 navigator=ja
 rechts=
+--- datei daten/einstellungen.ini
+[fenster]
+breite=1800
+hoehe=900
+[ansicht]
+rechts=
 --- umgebung
 RAUCHZEICHEN_DATEN={fall}/daten
 RAUCHZEICHEN_RUHE_MS=300
@@ -1177,6 +1184,7 @@ Umgeschrieben: Rauk geht leise durch das Tal | Diesen Stand festhalten TRUE | Hi
   - Erster Entwurf | heute, h:mm · 9 Wörter
 Heute: 16
 Baender: TRUE FALSE FALSE Knoepfe TRUE TRUE, Raender gleich TRUE, aenderbar FALSE
+Links ist Rand: -1
 Verglichen: Rauk geht leise durch das Tal | Diesen Stand festhalten TRUE | Hinweis FALSE | Eine Fassung
   - Auf dem Blatt | jetzt
   > Erster Entwurf | heute, h:mm · 9 Wörter
@@ -1734,7 +1742,8 @@ IMPORT "rz.dh"
 IMPORT "{sammlung}/../../../main.dh"
 --- verzeichnis buecher
 --- datei buecher/de_DE.dic
-43
+44
+DAs
 Haus
 Das
 das
@@ -1801,6 +1810,7 @@ Auf: Feld TRUE TRUE TRUE | 5 Stellen | 1,2,2 | ganz FALSE
 Ohne Wahl: keine Stelle, Zeile -1 | Bereit
 Erste: „in in“ Zeile 0 [in] Woerterbuch FALSE | Das Wort steht zweimal da.
   auf dem Blatt <in in> Unbenannt
+Plätze: 4, leer und blass: TRUE
 Eingesetzt: Sie ging in das Haus. <!-- in in -->//„Komm, sagte er.//Im laufe des Tages sagte er dass Hasu kommt. Nur weil er kam, ihr Seid gut.
 Zweite: „„Komm“ Zeile 0 Woerterbuch FALSE | Die Anführung geht auf, aber nicht wieder zu. Einen Vorschlag gibt es nicht.
   auf dem Blatt <„Komm> Unbenannt
@@ -2233,6 +2243,7 @@ hoehe=900
 RAUCHZEICHEN_DATEN={fall}/daten
 RAUCHZEICHEN_RUHE_MS=300
 RAUCHZEICHEN_DRUCKEN_NACH={fall}/aus.pdf
+RAUCHZEICHEN_EINSTELLEN_MS=300
 --- argumente
 --probe-drucken
 --- erwartet
@@ -2246,6 +2257,8 @@ Brief: TRUE TRUE Blatt FALSE | Der ganze Text | Brief | Seite 1 von 1
 Ruht: FALSE FALSE
 Esc: FALSE FALSE Blatt TRUE | Der ganze Text | Brief | Seite 1 von 1
   1 Seite / Noch auszufüllen: [Name], [Straße und Hausnummer] und 7 weitere | Drucken TRUE | zeigt 1 von 1
+Offen: Noch auszufüllen: [Name]
+Unterschrieben: Erika Muster | Alles ausgefüllt
 Name: Brief – Ihr Angebot | |
 Voll: TRUE TRUE Blatt FALSE | Der ganze Text | Brief | Seite 1 von 1
   1 Seite | Drucken TRUE | zeigt 1 von 1
@@ -2296,7 +2309,17 @@ Andere: TRUE TRUE Blatt FALSE | Szene: Vier | Artikel – fortlaufend | Seite 1 
   1 Seite | Drucken TRUE | zeigt 1 von 1
 Übersicht: TRUE FALSE TRUE FALSE
 Und zurück: FALSE TRUE FALSE
-Ohne Drucker: FALSE FALSE Blatt TRUE | Kapitel: Berg | Artikel – fortlaufend | Seite 1 von 1
+Gespeichert: TRUE TRUE
+Offen: TRUE
+Startseite: FALSE TRUE
+Zurück: FALSE FALSE
+Wieder: TRUE
+Neues Buch: TRUE FALSE
+Darin: TRUE
+Geschlossen: FALSE
+Panne: FALSE Panne: wie bestellt
+Gerettet: Was gerade entsteht. | 1 TRUE
+Ohne Drucker: FALSE FALSE Blatt TRUE | Kapitel: Kapitel 1 | Artikel – fortlaufend | Seite 1 von 1
   1 Seite / Kein Drucker gefunden. Als PDF geht es trotzdem. | Drucken FALSE | zeigt 1 von 1
 Ende.
 

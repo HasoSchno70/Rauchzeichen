@@ -36,7 +36,7 @@ SUB korrKarte(was AS STRING)
     DIM aus AS STRING = ""
     DIM i AS INTEGER
     FOR i = 0 TO LEN(kkKnoepfe) - 1
-        IF GTK_GET_PROPERTY_BOOL(kkKnoepfe[i], "visible") THEN aus = aus + " [" + GTK_GET_TEXT$(kkKnoepfe[i]) + "]"
+        IF GTK_GET_PROPERTY_BOOL(kkKnoepfe[i], "sensitive") THEN aus = aus + " [" + GTK_GET_TEXT$(kkKnoepfe[i]) + "]"
     NEXT
     PRINT was; ": "; GTK_GET_TEXT$(kkWort); " Zeile "; GTK_GET_SELECTED(kkLeiste); aus; " Woerterbuch "; GTK_GET_PROPERTY_BOOL(kkInsBuch, "visible"); " | "; GTK_GET_TEXT$(kkGrund)
     PRINT "  auf dem Blatt <"; MID$(letzterText, GTK_TEXT_GET_SELECTION_START(blatt), GTK_TEXT_GET_SELECTION_END(blatt) - GTK_TEXT_GET_SELECTION_START(blatt)); "> "; dokumentName$()
@@ -75,6 +75,8 @@ SUB probeKorrSchritt()
             korrKarte("Ohne Wahl")
             beiSignal("kk_weiter", "clicked")
             korrKarte("Erste")
+            ' die Plaetze bleiben stehen: der erste rutscht nie unter der Maus weg
+            PRINT "Plätze: "; LEN([b FOR b IN kkKnoepfe WHERE GTK_GET_PROPERTY_BOOL(b, "visible")]); ", leer und blass: "; GTK_GET_TEXT$(kkKnoepfe[3]) = "" AND GTK_GET_PROPERTY_FLOAT(kkKnoepfe[3], "opacity") = 0.0
             beiSignal("kk_nimm:0", "clicked")
             korrText("Eingesetzt")
             korrKarte("Zweite")

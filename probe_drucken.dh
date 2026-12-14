@@ -68,9 +68,14 @@ SUB probeDruckSchritt()
             DIM t AS STRING = letzterText
             t = REPLACE$(REPLACE$(t, "Von: [Name]", "Von: Erika Muster"), "An: [Name]", "An: Lina Glut")
             t = REPLACE$(REPLACE$(t, "[Straße und Hausnummer]", "Weg 7"), "[PLZ Ort]", "12345 Ort")
-            t = REPLACE$(REPLACE$(REPLACE$(t, "[Worum es geht]", "Ihr Angebot"), "[Text]", "ja."), "[Name]", "Erika Muster")
+            t = REPLACE$(REPLACE$(t, "[Worum es geht]", "Ihr Angebot"), "[Text]", "ja.")
             GTK_SET_TEXT(blatt, t)
         CASE 4
+            ' die Unterschrift fehlt noch: sie kennt der Brief schon
+            PRINT "Offen: "; lueckenZeile$(letzterText)
+            beiSignal("luecke", "activate")
+            textHolen()
+            PRINT "Unterschrieben: "; RIGHT$(TRIM$(letzterText), 12); " | "; GTK_GET_TEXT$(statusLinks)
             PRINT "Name: "; textTitel$(); " | "; lueckenZeile$(letzterText); "|"
             beiSignal("drucken", "activate")
             druckErsatz()
@@ -171,6 +176,29 @@ SUB probeDruckSchritt()
             PRINT "Übersicht: "; ueberAn; " "; druckSichtbar(); " "; GTK_GET_PROPERTY_BOOL(ueberFeld, "visible"); " "; GTK_GET_PROPERTY_BOOL(druckRoll, "visible")
             beiSignal("drucken", "activate")
             PRINT "Und zurück: "; ueberAn; " "; druckSichtbar(); " "; GTK_GET_PROPERTY_BOOL(ueberFeld, "visible")
+        CASE 12
+            ' die Druckansicht bleibt nicht stehen, wenn etwas anderes offen ist
+            PRINT "Gespeichert: "; INSTR(READALL(datenOrdner + "/einstellungen.ini"), "absender") > 0; " "; LEN(DIR_LIST(vorschauOrdner$())) > 0
+            IF NOT druckSichtbar() THEN beiSignal("drucken", "activate")
+            PRINT "Offen: "; druckSichtbar()
+            beiSignal("startseite", "activate")
+            PRINT "Startseite: "; druckSichtbar(); " "; startAn
+            beiSignal("startseite", "activate")
+            PRINT "Zurück: "; druckSichtbar(); " "; startAn
+            beiSignal("drucken", "activate")
+            PRINT "Wieder: "; druckSichtbar()
+            PRINT "Neues Buch: "; projektNeu(datenOrdner + "/zweites", FALSE); " "; druckSichtbar()
+            GTK_SET_TEXT(blatt, "Nur ein Satz.")
+            textHolen()
+            beiSignal("drucken", "activate")
+            PRINT "Darin: "; druckSichtbar()
+            projektSchliessen()
+            PRINT "Geschlossen: "; druckSichtbar()
+            ' ein Fehler im Programm: das Fenster bleibt, der Text liegt daneben
+            GTK_SET_TEXT(blatt, "Was gerade entsteht.")
+            PRINT "Panne: "; beiSignal("probe_panne", "activate"); " "; GTK_GET_TEXT$(statusLinks)
+            beiSignal("probe_panne", "activate")
+            PRINT "Gerettet: "; READALL(datenOrdner + "/gerettet.md"); " | "; LEN(SPLIT$(TRIM$(READALL(datenOrdner + "/fehler.txt")), LF)); " "; INSTR(READALL(datenOrdner + "/fehler.txt"), "wie bestellt") > 0
         CASE ELSE
             ' eine Probe druckt nie aufs Papier
             druckNach = ""

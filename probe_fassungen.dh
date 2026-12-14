@@ -94,6 +94,8 @@ SUB probeFassungSchritt()
             fsWaehlen(1)
         CASE 4
             PRINT "Baender: "; GTK_GET_PROPERTY_BOOL(fsBand, "visible"); " "; GTK_GET_PROPERTY_BOOL(ueberFilter, "visible"); " "; GTK_GET_PROPERTY_BOOL(formatleiste, "visible"); " Knoepfe "; GTK_GET_PROPERTY_BOOL(kFsNennen, "sensitive"); " "; GTK_GET_PROPERTY_BOOL(kFsWeg, "sensitive"); ", Raender gleich "; GTK_GET_PROPERTY_INT(fsBlatt, "left-margin") = GTK_GET_PROPERTY_INT(blatt, "left-margin"); ", aenderbar "; GTK_GET_PROPERTY_BOOL(fsBlatt, "editable")
+            ' steht der Text in der Spalte und nicht zur Seite gerollt, ist links davon der Rand
+            PRINT "Links ist Rand: "; GTK_TEXT_POS_AT(fsBlatt, GTK_GET_PROPERTY_INT(fsBlatt, "left-margin") \ 2, 64)
             fsLesen("Verglichen")
             fsMitte("Mitte")
             beiSignal("weiter", "activate")

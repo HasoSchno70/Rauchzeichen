@@ -301,6 +301,8 @@ DIM stueckFest AS BOOLEAN = FALSE   ' das Programm geht gerade selbst hindurch
 DIM blattArt AS STRING = ""         ' "kapitel" oder "teil", "" = eine Szene
 DIM blattRoh AS STRING = ""         ' das Blatt mit den Titeln in den Naehten
 DIM titelOffen AS BOOLEAN = FALSE   ' das Feld zum Umbenennen ist offen
+DIM titelZeile AS INTEGER = -1      ' in dieser Zeile der Liste; -1 = es gilt dem Buch
+DIM zeilenKaesten AS ARRAY OF GTKWIDGET ' die Zeilen der Liste, je Eintrag
 DIM titelEintrag AS Eintrag         ' wen es umbenennt, NIL = das Projekt
 
 ' --- Zustand der Karten (ansicht/karten.dh) ----------------------------------
@@ -335,6 +337,8 @@ DIM fsNennt AS BOOLEAN = FALSE      ' das Feld zum Benennen ist offen
 
 ' --- Zustand der Sicherungen (ansicht/sicherung.dh) ------------------------------
 DIM siPlatz AS Sicherungsplatz      ' wohin, was offen ist, gesichert wird
+DIM einstellAlleMs AS INTEGER = INT(VAL(ENV_GET$("RAUCHZEICHEN_EINSTELLEN_MS", "60000")))
+DIM einstellZeit AS INTEGER = MILLIS()   ' wann die Einstellungen zuletzt auf der Platte waren
 DIM siAlleMs AS INTEGER = INT(VAL(ENV_GET$("RAUCHZEICHEN_SICHERN_MS", "600000")))
 DIM siZeit AS INTEGER = MILLIS()    ' wann zuletzt
 DIM siFehler AS STRING = ""         ' warum es zuletzt nicht ging
@@ -1273,6 +1277,17 @@ SUB beenden()
     rechercheSichern()
     infoSichern()
     siSichern()
+    einstellungenSichern()
+    vorschauWeg()
+    beendet = TRUE
+    gramAnhalten()
+    GTK_FREE(fenster)                ' das letzte Fenster beendet GTK_MAIN
+END SUB
+
+' Am Schluss und zwischendurch jede Minute: faellt der Strom aus, fehlte sonst
+' alles, was seit dem Start eingestellt und geoeffnet war
+SUB einstellungenSichern()
+    einstellZeit = MILLIS()
     einstSetzen("ansicht.thema", thema)
     einstSetzen("ansicht.schrift", schrift)
     einstSetzen("ansicht.groesse", STR$(groesse))
@@ -1314,9 +1329,6 @@ SUB beenden()
     CATCH e
         PRINT "Einstellungen nicht gespeichert: "; e
     END TRY
-    beendet = TRUE
-    gramAnhalten()
-    GTK_FREE(fenster)                ' das letzte Fenster beendet GTK_MAIN
 END SUB
 
 ' Das Feld mit der Schreibmarke: Karte, Szene, Recherche, sonst das Blatt
@@ -1352,8 +1364,47 @@ SUB imVerlauf(zurueck AS BOOLEAN)
 END SUB
 
 ' --- Signale ---------------------------------------------------------------
+' Ein Fehler im Programm nimmt nicht das Fenster mit: was geschrieben ist, wird
+' gesichert, was geschah, steht in fehler.txt, und es geht weiter. Derselbe
+' Fehler meldet sich nur einmal -- er kann in jedem Takt wiederkommen.
+DIM pannen AS MAP OF INTEGER
+
+SUB panne(tag AS STRING, was AS STRING)
+    DIM stelle AS STRING = was + " (Zeile " + STR$(ERROR_LINE()) + ", " + tag + ")"
+    IF MAPHAS(pannen, stelle) THEN RETURN
+    MAPPUT(pannen, stelle, 1)
+    DIM sicher AS STRING = ""
+    TRY
+        sicherSchreiben(datenOrdner + "/gerettet.md", IIF(amStueck(), blattAlsText$(), GTK_GET_TEXT$(blatt)))
+        sicher = LF + LF + "Was auf dem Blatt steht, liegt sicherheitshalber auch hier:" + LF + datenOrdner + "/gerettet.md"
+    CATCH e
+        sicher = ""
+    END TRY
+    TRY
+        FILE_APPEND(datenOrdner + "/fehler.txt", heute$() + " " + uhrzeit$() + "  " + stelle + LF)
+    CATCH e
+    END TRY
+    IF probe THEN
+        melden("Panne: " + was)
+        RETURN
+    END IF
+    GTK_MESSAGE$(fenster, "Da ist im Programm etwas schiefgegangen. Du kannst weiterschreiben." + sicher + LF + LF + stelle, "error")
+END SUB
+
 FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
     IF beendet THEN RETURN FALSE
+    IF probe AND tag <> "probe_panne" THEN RETURN signalTun(tag, signal)      ' eine Probe soll fallen
+    TRY
+        RETURN signalTun(tag, signal)
+    CATCH e
+        panne(tag, e)
+    END TRY
+    IF tag = "takt" THEN GTK_TIMEOUT(TAKT_MS, "takt")
+    RETURN FALSE
+END FUNCTION
+
+FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
+    IF tag = "probe_panne" THEN THROW "wie bestellt"
     IF LEFT$(tag, 7) = "absatz:" THEN
         absatzSetzen(MID$(tag, 7))
         RETURN FALSE
@@ -1369,6 +1420,7 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
             IF ausGetippt AND MILLIS() - ausZeit >= ruheMs THEN ausgabeSichern()
             plattenBlick()
             IF MILLIS() - siZeit >= siAlleMs THEN siSichern()
+            IF MILLIS() - einstellZeit >= einstellAlleMs THEN einstellungenSichern()
             ausgabeSumme()
             rechercheBreiteAnpassen()
             spalteAnpassen()
