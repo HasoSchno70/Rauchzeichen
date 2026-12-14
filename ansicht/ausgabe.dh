@@ -1,7 +1,7 @@
 ' Rauchzeichen -- das Ausgeben als Buch in der Oberflaeche (Strg+E): rechts
 ' Format, Titel, Umfang und Seite, darunter Vorschau und Speichern.
 '
-' Titel, Autor und Sprache eines Projekts stehen in seiner Gliederung; bei
+' Titel, Autor, Sprache, Widmung und Impressum eines Projekts stehen in seiner Gliederung; bei
 ' einem einzelnen Text gilt sein eigener Titel, der Autor wird gemerkt.
 ' Die Vorschau ist eine Datei im Ordner der Einstellungen; sie geht beim
 ' Beenden weg.
@@ -24,6 +24,46 @@ SUB feldSetzen(feld AS GTKWIDGET, t AS STRING)
     IF titelSauber$(GTK_GET_TEXT$(feld), "") <> t THEN GTK_SET_TEXT(feld, t)
 END SUB
 
+SUB vorspannEintragen(feld AS GTKWIDGET, t AS STRING)
+    IF vorspannSauber$(GTK_GET_TEXT$(feld)) <> t THEN GTK_SET_TEXT(feld, t)
+END SUB
+
+' Widmung und Impressum gibt es nur, wo sie auch ausgegeben werden
+FUNCTION vorspannDa() AS BOOLEAN
+    RETURN projektOffen AND ausAb = NIL AND mitVorspann(ausJetzt)
+END FUNCTION
+
+' Der Knopf unter dem Impressum: erst ein Anfang, dann von Luecke zu Luecke
+SUB impressumKnopf()
+    IF NOT projektOffen THEN RETURN
+    DIM a, n AS INTEGER
+    (a, n) = lueckeHinter(buch.impressum, 0)
+    GTK_SET_PROPERTY(ausImprZeile, "visible", buch.impressum = "" OR a >= 0)
+    DIM t AS STRING = IIF(buch.impressum = "", "Vorschlag einsetzen", "Nächste Lücke ausfüllen")
+    IF GTK_GET_TEXT$(ausImprKnopf) <> t THEN GTK_SET_TEXT(ausImprKnopf, t)
+    GTK_SET_PROPERTY(ausImprKnopf, "tooltip-text", IIF(buch.impressum = "", "Ein Anfang zum Ausfüllen. Welche Angaben nötig sind, hängt vom Land und vom Verlag oder Anbieter ab.", "Wählt, was noch in eckigen Klammern steht"))
+END SUB
+
+FUNCTION impressumLuecke(ab AS INTEGER) AS BOOLEAN
+    DIM a, n AS INTEGER
+    (a, n) = lueckeAb(GTK_GET_TEXT$(ausImpressum), ab)
+    GTK_SET_PROPERTY(ausImpressum, "has-focus", TRUE)
+    IF a < 0 THEN RETURN FALSE
+    GTK_TEXT_SELECT(ausImpressum, a, a + n)
+    GTK_TEXT_SCROLL_TO(ausImpressum, a, 0.4)
+    RETURN TRUE
+END FUNCTION
+
+SUB impressumWeiter()
+    IF vorspannSauber$(GTK_GET_TEXT$(ausImpressum)) = "" THEN
+        GTK_SET_TEXT(ausImpressum, impressumVorschlag$(ausgabeAutor$(), buch.sprache, LEFT$(heute$(), 4)))
+        ausgabeGetippt()
+        impressumLuecke(0)
+    ELSE
+        impressumLuecke(GTK_TEXT_GET_CURSOR(ausImpressum))
+    END IF
+END SUB
+
 SUB ausgabeZeigen()
     GTK_SET_PROPERTY(ausgabeFeld, "visible", ausgabeSichtbar())
     GTK_SET_CHECKED(kBuch, ausgabeSichtbar())
@@ -37,6 +77,12 @@ SUB ausgabeZeigen()
     GTK_SET_PROPERTY(ausBildTeil, "visible", w.art = "epub")
     GTK_SET_PROPERTY(ausTitelei, "visible", w.art = "pdf" OR w.art = "html" OR w.art = "docx")
     GTK_SET_PROPERTY(ausWordTeil, "visible", w.art = "docx")
+    IF projektOffen THEN
+        vorspannEintragen(ausWidmung, buch.widmung)
+        vorspannEintragen(ausImpressum, buch.impressum)
+        impressumKnopf()
+        GTK_SET_TEXT(ausImprWo, IIF(w.art = "html", "Klein am Ende der Webseite.", "Klein auf der Seite nach dem Titel."))
+    END IF
     GTK_SET_SELECTED(ausPapier, ARRAY_INDEXOF(BUCH_PAPIERE, w.papier))
     GTK_SET_PROPERTY(ausMassZeile, "visible", w.papier = "eigen")
     GTK_SET_VALUE(ausBreite, w.breite)
@@ -57,7 +103,7 @@ SUB ausgabeZeigen()
     IF projektOffen THEN
         feldSetzen(ausTitelFeld, buch.titel)
         feldSetzen(ausAutorFeld, ausgabeAutor$())
-        umfangZeigen()
+        umfangZeigen()                   ' danach gilt ausAb
     ELSE
         feldSetzen(ausTitelFeld, ausTitel)
         feldSetzen(ausAutorFeld, ausgabeAutor$())
@@ -65,6 +111,7 @@ SUB ausgabeZeigen()
     DIM bild AS STRING = IIF(projektOffen, titelbildJetzt$(), BASENAME(ausBild))
     GTK_SET_TEXT(ausBildName, IIF(bild = "", "Keines", bild))
     GTK_SET_PROPERTY(ausBildWeg, "sensitive", bild <> "")
+    GTK_SET_PROPERTY(ausVornTeil, "visible", vorspannDa())
     ausTitelVon = "-"
     ausgabeSumme()
 END SUB
@@ -209,6 +256,14 @@ SUB ausgabeGetippt()
             buch.titel = titel
             ausGetippt = TRUE
         END IF
+        DIM widmung AS STRING = vorspannSauber$(GTK_GET_TEXT$(ausWidmung))
+        DIM impressum AS STRING = vorspannSauber$(GTK_GET_TEXT$(ausImpressum))
+        IF widmung <> buch.widmung OR impressum <> buch.impressum THEN
+            buch.widmung = widmung
+            buch.impressum = impressum
+            ausGetippt = TRUE
+            impressumKnopf()
+        END IF
     ELSE
         ausTitel = titel
     END IF
@@ -224,7 +279,7 @@ SUB ausgabeGetippt()
     ausZeit = MILLIS()
 END SUB
 
-' Titel und Autor des Projekts auf die Platte
+' Was davon im Projekt steht, auf die Platte
 SUB ausgabeSichern()
     IF NOT ausGetippt THEN RETURN
     ausGetippt = FALSE
@@ -283,6 +338,7 @@ FUNCTION ausgabeNach$(ziel AS STRING) AS STRING
         ausErgebnis = IIF(e.seiten = 0, "", tausender$(e.seiten) + IIF(e.seiten = 1, " Seite", " Seiten"))
         IF e.fehlend <> "" THEN ausErgebnis = ausErgebnis + " · Diese Zeichen hat keine Schrift, im Buch steht ein Kästchen: " + LEFT$(e.fehlend, 20)
         IF LEN(e.bilder) > 0 THEN ausErgebnis = ausErgebnis + IIF(ausErgebnis = "", "", " · ") + bilderFehlen$(e.bilder)
+        IF e.offen <> "" THEN ausErgebnis = ausErgebnis + IIF(ausErgebnis = "", "", " · ") + "Noch auszufüllen: " + e.offen
     CATCH f
         RETURN f
     END TRY
@@ -410,6 +466,8 @@ FUNCTION ausgabeBefehl(tag AS STRING) AS BOOLEAN
             IF ausgabeSichtbar() THEN ausgabeLesen()
         CASE "ausgabe_getippt"
             ausgabeGetippt()
+        CASE "ausgabe_impressum"
+            impressumWeiter()
         CASE "ausgabe_bild"
             DIM bild AS STRING = oeffnenWahl$("Titelbild", "Bilder|*.jpg;*.jpeg;*.png", "bild")
             IF bild <> "" THEN bildWaehlen(bild)

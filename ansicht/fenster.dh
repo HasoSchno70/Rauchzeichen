@@ -1089,7 +1089,7 @@ SUB ueberschrift(t AS STRING, wohin AS GTKWIDGET = NIL)
     GTK_SET_PROPERTY(l, "xalign", 0.0)
     GTK_ADD(IIF(wohin = NIL, szenenTafel, wohin), l)
 END SUB
-FUNCTION schreibfeld() AS GTKWIDGET
+FUNCTION schreibfeld(wohin AS GTKWIDGET = NIL, signal AS STRING = "info_getippt", hoch AS INTEGER = 0) AS GTKWIDGET
     DIM f AS GTKWIDGET = GTK_TEXTAREA()
     GTK_SET_PROPERTY(f, "wrap-mode", "word-char")
     GTK_SET_PROPERTY(f, "accepts-tab", FALSE)
@@ -1098,13 +1098,13 @@ FUNCTION schreibfeld() AS GTKWIDGET
     GTK_SET_PROPERTY(f, "right-margin", 8)
     GTK_SET_PROPERTY(f, "top-margin", 8)
     GTK_SET_PROPERTY(f, "bottom-margin", 8)
-    GTK_CONNECT(f, "changed", "info_getippt")
+    GTK_CONNECT(f, "changed", signal)
     DIM r AS GTKWIDGET = GTK_SCROLLED()
     GTK_ADD_CLASS(r, "papier")
     GTK_SET_PROPERTY(r, "hscrollbar-policy", "never")
     GTK_ADD(r, f)
-    GTK_SET_PROPERTY(r, "min-content-height", 84)
-    GTK_ADD(szenenTafel, r, expand: TRUE)
+    GTK_SET_PROPERTY(r, "min-content-height", IIF(hoch = 0, 84, hoch))
+    GTK_ADD(IIF(wohin = NIL, szenenTafel, wohin), r, expand: hoch = 0)
     RETURN f
 END FUNCTION
 feldKopf("DIE SZENE", szenenFeld, "szene", "szene_zu")
@@ -1942,7 +1942,23 @@ DIM ausWordTeil AS GTKWIDGET = ausAbschnitt("WORD")
 DIM ausNorm AS GTKWIDGET = ausKasten("Als Normseite einrichten", "30 Zeilen zu 60 Zeichen in Schreibmaschinenschrift, Name und Titel oben", ausWordTeil)
 DIM ausNotizen AS GTKWIDGET = ausKasten("Notizen als Kommentare", "Die Notizen aus dem Text stehen in Word am Rand. Ohne Haken gehen sie nicht mit.", ausWordTeil)
 
-DIM ausTitelei AS GTKWIDGET = ausKasten("Titelseite und Inhalt", "Vorn der Titel und ein Inhaltsverzeichnis", ausSaeule)
+DIM ausTitelei AS GTKWIDGET = ausKasten("Titelseite und Inhalt", "Vorn der Titel und ein Inhaltsverzeichnis, bei einem Projekt auch Widmung und Impressum", ausSaeule)
+
+' Nur ein Projekt hat Platz dafuer; sie stehen in seiner Gliederung
+DIM ausVornTeil AS GTKWIDGET = ausAbschnitt("WIDMUNG")
+GTK_ADD(ausVornTeil, ausZeile("Vorn auf einer eigenen Seite. Kursiv mit Strg+I.", "lesbarkeit"))
+DIM ausWidmung AS GTKWIDGET = schreibfeld(ausVornTeil, "ausgabe_getippt", 62)
+ueberschrift("IMPRESSUM", ausVornTeil)
+DIM ausImprWo AS GTKWIDGET = ausZeile("", "lesbarkeit")
+GTK_ADD(ausVornTeil, ausImprWo)
+DIM ausImpressum AS GTKWIDGET = schreibfeld(ausVornTeil, "ausgabe_getippt", 168)
+DIM ausImprZeile AS GTKWIDGET = GTK_BOX(FALSE, 8)
+GTK_ADD_CLASS(ausImprZeile, "ausknoepfe")
+GTK_ADD_CLASS(ausImprZeile, "imprknopf")
+DIM ausImprKnopf AS GTKWIDGET = GTK_BUTTON("")
+GTK_CONNECT(ausImprKnopf, "clicked", "ausgabe_impressum")
+GTK_ADD(ausImprZeile, ausImprKnopf, expand: TRUE)
+GTK_ADD(ausVornTeil, ausImprZeile)
 
 DIM ausSumme AS GTKWIDGET = ausZeile("", "lesbarkeit")
 GTK_ADD_CLASS(ausSumme, "ergebnis")

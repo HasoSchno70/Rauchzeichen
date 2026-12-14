@@ -60,6 +60,10 @@ FUNCTION lueckeZeigen(ab AS INTEGER) AS BOOLEAN
 END FUNCTION
 
 SUB lueckeWeiter()
+    IF GTK_GET_PROPERTY_BOOL(ausImpressum, "is-focus") THEN
+        impressumLuecke(GTK_TEXT_GET_CURSOR(ausImpressum))
+        RETURN
+    END IF
     druckZu()
     uebersichtSetzen(FALSE)
     textHolen()

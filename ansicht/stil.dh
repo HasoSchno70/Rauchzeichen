@@ -517,6 +517,7 @@ FUNCTION stilCss$() AS STRING
     c = c + ".masszeile spinbutton button { min-width: 18px; padding: 0 3px; }" + nl
     c = c + ".ausgabefeld checkbutton { margin: 2px 18px; }" + nl
     c = c + ".ausgabefeld .lesbarkeit { padding: 6px 18px 2px 18px; }" + nl
+    c = c + ".ausgabefeld .kopf + .lesbarkeit { font-size: 9pt; padding: 0 18px 4px 18px; }" + nl
     c = c + ".ausgabefeld .ergebnis { font-style: italic; padding: 10px 18px; margin-top: 6px; }" + nl
     c = c + ".ausgabefeld .bildzeile { padding: 0 10px 0 18px; }" + nl
     c = c + ".projektsuche > entry { margin: 0 14px 6px 14px; }" + nl
@@ -542,6 +543,7 @@ FUNCTION stilCss$() AS STRING
     c = c + ".projektsuche row .fundszene { font-family: " + SERIF + "; font-weight: bold; font-size: 10.5pt; }" + nl
     c = c + ".projektsuche row .fundzeile { font-family: " + SERIF + "; font-size: 10pt; padding: 2px 0 2px 8px; }" + nl
     c = c + ".ausknoepfe { padding: 0 14px 14px 14px; }" + nl
+    c = c + ".ausknoepfe.imprknopf { padding-top: 4px; }" + nl
     c = c + ".wortknopf label { font-size: 9pt; padding-left: 5px; }" + nl
     c = c + ".suchzeile { padding: 12px 12px 10px 12px; }" + nl
     c = c + ".suchzeile entry { min-height: 28px; }" + nl

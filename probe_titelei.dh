@@ -1,0 +1,115 @@
+' Rauchzeichen -- die Probe fuer Widmung und Impressum (--probe-titelei): wann
+' es die Felder gibt, Vorschlag und Luecken, Strg+I im Feld, was in der
+' Gliederung landet, zwei Projekte nacheinander. Wie probe.dh ohne Dialoge, mit
+' Protokoll.
+
+FUNCTION ttProjekt(name AS STRING) AS Projekt
+    RETURN projektAusManuskript(datenOrdner + "/" + name, "# " + name + LF + "## Eins" + LF + "Ein Satz." + LF + "## Zwei" + LF + "Noch einer.")
+END FUNCTION
+
+SUB ttLesen(was AS STRING)
+    PRINT was; ": "; GTK_GET_PROPERTY_BOOL(ausVornTeil, "visible"); " ["; REPLACE$(GTK_GET_TEXT$(ausWidmung), LF, "/"); "] ["; REPLACE$(LEFT$(GTK_GET_TEXT$(ausImpressum), 40), LF, "/"); "] "; IIF(GTK_GET_PROPERTY_BOOL(ausImprZeile, "visible"), GTK_GET_TEXT$(ausImprKnopf), "-")
+END SUB
+
+SUB ttTippen(feld AS GTKWIDGET, t AS STRING)
+    GTK_SET_TEXT(feld, t)
+    beiSignal("ausgabe_getippt", "changed")
+END SUB
+
+' Was gewaehlt ist, und wo die Schreibmarke steht
+SUB ttWahl(feld AS GTKWIDGET)
+    DIM a AS INTEGER = GTK_TEXT_GET_SELECTION_START(feld)
+    PRINT "  gewaehlt: ["; MID$(GTK_GET_TEXT$(feld), a, GTK_TEXT_GET_SELECTION_END(feld) - a); "] "; GTK_GET_PROPERTY_BOOL(feld, "is-focus")
+END SUB
+
+SUB ttPlatte(p AS Projekt)
+    PRINT "  Platte: "; JOIN$([z FOR z IN SPLIT$(READALL(projektDatei$(p)), LF) WHERE REGEX_TEST(z, "^(Widmung|Impressum)")], "/")
+END SUB
+
+SUB probeTiteleiSchritt()
+    schritt = schritt + 1
+    DIM warten AS INTEGER = ruheMs + 4 * TAKT_MS
+    SELECT CASE schritt
+        CASE 1
+            beiSignal("ausgabe_auf", "activate")
+            ttLesen("Ohne Projekt")
+            projektUebernehmen(ttProjekt("Rauk"), 1)
+            ttLesen("Projekt")
+            ' die leere Zeile am Ende bleibt, solange jemand schreibt
+            ttTippen(ausWidmung, "Für Mira,  " + LF + "die wartet" + LF)
+            PRINT "  im Buch: ["; REPLACE$(buch.widmung, LF, "/"); "]"
+            ausgabeZeigen()
+            ttLesen("Widmung")
+            beiSignal("ausgabe_impressum", "clicked")
+            ttLesen("Vorschlag")
+            ttWahl(ausImpressum)
+            GTK_TEXT_REPLACE(ausImpressum, GTK_TEXT_GET_SELECTION_START(ausImpressum), GTK_TEXT_GET_SELECTION_END(ausImpressum), "Elanda")
+            beiSignal("ausgabe_getippt", "changed")
+            ' Strg+J gilt, wo die Schreibmarke steht
+            beiSignal("luecke", "activate")
+            ttWahl(ausImpressum)
+            beiSignal("ausgabe_impressum", "clicked")
+            ttWahl(ausImpressum)
+        CASE 2
+            ttPlatte(buch)
+            ausWaehlen(ausArt, 1)
+            ttLesen("Normseite")
+            ausWaehlen(ausArt, 2)
+            ttLesen("EPUB")
+            ausWaehlen(ausArt, 4)
+            ttLesen("Word")
+            ausHaken(ausNorm, TRUE)
+            ttLesen("Word als Normseite")
+            ausHaken(ausNorm, FALSE)
+            PRINT GTK_GET_TEXT$(ausImprWo)
+            ausWaehlen(ausArt, 3)
+            PRINT GTK_GET_TEXT$(ausImprWo)
+            ausHaken(ausTitelei, FALSE)
+            ttLesen("Ohne Titelseite")
+            ausHtml("ohne")
+            PRINT "  "; GTK_GET_TEXT$(ausSumme)
+            ausHaken(ausTitelei, TRUE)
+            ttTippen(ausImpressum, "© Elanda" + LF + "[Ort]")
+            ausHtml("ganz")
+            PRINT "  "; GTK_GET_TEXT$(ausSumme)
+            ausWaehlen(ausUmfang, 1)
+            ttLesen("Nur ein Kapitel")
+            ausHtml("kapitel")
+            ausWaehlen(ausUmfang, 0)
+            ttTippen(ausImpressum, "© Elanda")
+            ttLesen("Ausgefüllt")
+        CASE 3
+            ' fett und kursiv gelten im Feld, alles andere nur auf dem Blatt
+            DIM davor AS STRING = GTK_GET_TEXT$(blatt)
+            GTK_SET_PROPERTY(ausWidmung, "has-focus", TRUE)
+            GTK_TEXT_SELECT(ausWidmung, 4, 8)
+            beiSignal("kursiv", "activate")
+            beiSignal("ausgabe_getippt", "changed")
+            PRINT "Kursiv: "; REPLACE$(buch.widmung, LF, "/")
+            ttWahl(ausWidmung)
+            beiSignal("notiz", "activate")
+            beiSignal("szene", "activate")
+            beiSignal("absatz:h1", "activate")
+            beiSignal("lage:mitte", "activate")
+            beiSignal("fussnote", "activate")
+            PRINT "Blatt gleich: "; GTK_GET_TEXT$(blatt) = davor; " "; GTK_GET_TEXT$(statusLinks)
+            GTK_SET_PROPERTY(infoNotiz, "has-focus", TRUE)
+            beiSignal("fett", "activate")
+            PRINT "Im Notizfeld: "; GTK_GET_TEXT$(blatt) = davor; " ["; GTK_GET_TEXT$(infoNotiz); "]"
+            ' eben getippt, und schon ist ein anderes Projekt offen
+            DIM erstes AS Projekt = buch
+            ttTippen(ausWidmung, "Für alle")
+            projektUebernehmen(ttProjekt("Asche"), 1)
+            ttLesen("Zweites")
+            ttPlatte(erstes)
+            ttPlatte(buch)
+            projektUebernehmen(projektLaden(projektDatei$(erstes)), 1)
+            ttLesen("Wieder das erste")
+            projektSchliessen()
+            ttLesen("Keines")
+        CASE 4
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(warten, "probe")
+END SUB

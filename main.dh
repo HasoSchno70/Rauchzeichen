@@ -24,6 +24,7 @@
 '   dhrt run main.dh -- --probe-korrektur dasselbe fuer die Korrektur und das Berichtigen beim Tippen
 '   dhrt run main.dh -- --probe-grammatik dasselbe fuer die Grammatik (braucht LanguageTool oder einen Ersatz)
 '   dhrt run main.dh -- --probe-ausgabe   dasselbe fuer das Ausgeben als Buch
+'   dhrt run main.dh -- --probe-titelei   dasselbe fuer Widmung und Impressum
 '   dhrt run main.dh -- --probe-drucken   dasselbe fuer Vorlagen und Drucken (druckt nur in Dateien)
 '   dhrt run main.dh -- --probe-word   dasselbe fuer Word-Dateien
 '   dhrt run main.dh -- --probe-bilder   dasselbe fuer Bilder und Fussnoten
@@ -67,6 +68,7 @@
 ' Stufe 27: die Bilder stehen im Text auf dem Blatt.
 ' Stufe 28: Absaetze links, mittig und rechts; Schreibstatistik.
 ' Stufe 29: alle Notizen des Buchs in einer Liste, zum Abhaken.
+' Stufe 30: Widmung und Impressum auf eigenen Seiten vorn im Buch.
 '
 ' RAUCHZEICHEN_DATEN    anderer Ordner fuer Einstellungen und Entwurf (Pruefungen)
 ' RAUCHZEICHEN_HINTEN   1 = das Fenster nimmt dem, der gerade tippt, nicht die Tastatur (wie die Proben)
@@ -157,6 +159,7 @@ DIM probeRecht AS BOOLEAN = FALSE
 DIM probeGram AS BOOLEAN = FALSE
 DIM probeKorr AS BOOLEAN = FALSE
 DIM probeAusgabe AS BOOLEAN = FALSE
+DIM probeTitelei AS BOOLEAN = FALSE
 DIM probeDruck AS BOOLEAN = FALSE
 DIM probeWord AS BOOLEAN = FALSE
 DIM probeBilder AS BOOLEAN = FALSE
@@ -204,6 +207,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-notizen" THEN
         probe = TRUE
         probeNotizen = TRUE
+    ELSEIF ARG$(ai) = "--probe-titelei" THEN
+        probe = TRUE
+        probeTitelei = TRUE
     ELSEIF ARG$(ai) = "--probe-statistik" THEN
         probe = TRUE
         probeStatistik = TRUE
@@ -587,7 +593,7 @@ DIM ausAb AS Eintrag                ' nur dieser Teil oder dieses Kapitel, NIL =
 DIM ausNur AS BOOLEAN = FALSE       ' nur fertige Szenen
 DIM ausEintraege AS ARRAY OF Eintrag ' was in der Klappliste des Umfangs steht
 DIM ausKennung AS STRING = "-"
-DIM ausGetippt AS BOOLEAN = FALSE   ' Titel oder Autor noch nicht gesichert
+DIM ausGetippt AS BOOLEAN = FALSE   ' Titel, Autor, Widmung oder Impressum noch nicht gesichert
 DIM ausZeit AS INTEGER = 0
 DIM ausErgebnis AS STRING = ""      ' was nach dem letzten Ausgeben zu sagen war
 DIM ausMuster AS MAP OF Trennmuster ' je Sprache, sobald gebraucht
@@ -1059,6 +1065,24 @@ SUB umschliessenMit(zeichen AS STRING)
     ersetzenDurch(umschliessen(letzterText, GTK_TEXT_GET_SELECTION_START(blatt), GTK_TEXT_GET_SELECTION_END(blatt), zeichen))
 END SUB
 
+' Wer in einem Feld am Rand schreibt, meint mit Strg+I nicht das Blatt: dort
+' aenderte sich etwas, ohne dass er hinsieht. Widmung und Impressum kennen fett
+' und kursiv, die anderen Felder nichts davon.
+FUNCTION imFeldAmRand(tag AS STRING) AS BOOLEAN
+    IF ARRAY_INDEXOF(["fett", "kursiv", "notiz", "szene", "fussnote"], tag) < 0 AND LEFT$(tag, 5) <> "lage:" AND LEFT$(tag, 7) <> "absatz:" THEN RETURN FALSE
+    DIM feld AS GTKWIDGET = schreibFeldJetzt()
+    IF feld = blatt THEN RETURN FALSE
+    IF (tag = "fett" OR tag = "kursiv") AND (feld = ausWidmung OR feld = ausImpressum) THEN
+        DIM e AS Ersatz = umschliessen(GTK_GET_TEXT$(feld), GTK_TEXT_GET_SELECTION_START(feld), GTK_TEXT_GET_SELECTION_END(feld), IIF(tag = "fett", "**", "_"))
+        GTK_TEXT_REPLACE(feld, e.von, e.bis, e.text)
+        GTK_TEXT_SELECT(feld, e.selVon, e.selBis)
+        RETURN TRUE
+    END IF
+    melden("Das geht nur auf dem Blatt – klick erst dorthin")
+    absatzWahlZeigen()
+    RETURN TRUE
+END FUNCTION
+
 SUB notizEinfuegen()
     textHolen()
     DIM a AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
@@ -1460,7 +1484,7 @@ END SUB
 ' Das Feld mit der Schreibmarke: Karte, Szene, Recherche, sonst das Blatt
 FUNCTION schreibFeldJetzt() AS GTKWIDGET
     DIM w AS GTKWIDGET
-    FOR EACH w IN [karteBlatt, infoKurz, infoNotiz, rechercheBlatt]
+    FOR EACH w IN [karteBlatt, infoKurz, infoNotiz, rechercheBlatt, ausWidmung, ausImpressum]
         IF GTK_GET_PROPERTY_BOOL(w, "is-focus") THEN RETURN w
     NEXT
     RETURN blatt
@@ -1531,6 +1555,7 @@ END FUNCTION
 
 FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
     IF tag = "probe_panne" THEN THROW "wie bestellt"
+    IF imFeldAmRand(tag) THEN RETURN FALSE
     IF LEFT$(tag, 5) = "lage:" THEN
         lageSetzen(MID$(tag, 5))
         RETURN FALSE
@@ -1757,6 +1782,8 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
                 probeSicherSchritt()
             ELSEIF probeFassung THEN
                 probeFassungSchritt()
+            ELSEIF probeTitelei THEN
+                probeTiteleiSchritt()
             ELSEIF probeNotizen THEN
                 probeNotizenSchritt()
             ELSEIF probeStatistik THEN
@@ -1879,6 +1906,7 @@ IMPORT "probe_blattbilder.dh"
 IMPORT "probe_lage.dh"
 IMPORT "probe_statistik.dh"
 IMPORT "probe_notizen.dh"
+IMPORT "probe_titelei.dh"
 IMPORT "probe_sicherungen.dh"
 IMPORT "probe_bereiche.dh"
 IMPORT "probe_recht.dh"

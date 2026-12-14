@@ -2804,3 +2804,52 @@ Schnell weg: TRUE 2 offen, 4 erledigt
     [ ] Schnell?
 Zu: FALSE FALSE FALSE
 Ende.
+
+=== widmung und impressum: felder, luecken, gliederung, zwei projekte
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei daten/einstellungen.ini
+[ansicht]
+navigator=ja
+[ausgabe]
+schrift=serif
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-titelei
+--- erwartet
+Ohne Projekt: FALSE [] [] 
+Projekt: TRUE [] [] Vorschlag einsetzen
+  im Buch: [Für Mira,/die wartet]
+Widmung: TRUE [Für Mira,  /die wartet/] [] Vorschlag einsetzen
+Vorschlag: TRUE [Für Mira,  /die wartet/] [© 2026 [Name]/Alle Rechte vorbehalten.//] Nächste Lücke ausfüllen
+  gewaehlt: [[Name]] TRUE
+  gewaehlt: [[Name]] TRUE
+  gewaehlt: [[Straße und Hausnummer]] TRUE
+  Platte: Widmung: Für Mira,/Widmung: die wartet/Impressum: © 2026 Elanda/Impressum: Alle Rechte vorbehalten./Impressum:/Impressum: [Name]/Impressum: [Straße und Hausnummer]/Impressum: [Postleitzahl und Ort]/Impressum: [E-Mail]/Impressum:/Impressum: Druck und Vertrieb: [Druckerei oder Anbieter]/Impressum: ISBN: [Nummer, falls es eine gibt]/Impressum:/Impressum: 1. Auflage 2026
+Normseite: FALSE [Für Mira,  /die wartet/] [© 2026 Elanda/Alle Rechte vorbehalten.//] Nächste Lücke ausfüllen
+EPUB: TRUE [Für Mira,  /die wartet/] [© 2026 Elanda/Alle Rechte vorbehalten.//] Nächste Lücke ausfüllen
+Word: TRUE [Für Mira,  /die wartet/] [© 2026 Elanda/Alle Rechte vorbehalten.//] Nächste Lücke ausfüllen
+Word als Normseite: FALSE [Für Mira,  /die wartet/] [© 2026 Elanda/Alle Rechte vorbehalten.//] Nächste Lücke ausfüllen
+Klein auf der Seite nach dem Titel.
+Klein am Ende der Webseite.
+Ohne Titelseite: FALSE [Für Mira,  /die wartet/] [© 2026 Elanda/Alle Rechte vorbehalten.//] Nächste Lücke ausfüllen
+ohne TRUE: Rauk Eins Ein Satz. Zwei Noch einer.
+  2 Szenen · 4 Wörter
+ganz TRUE: Rauk Rauk Für Mira, die wartet Inhalt Eins Zwei Eins Ein Satz. Zwei Noch einer. © Elanda [Ort]
+  Noch auszufüllen: [Ort]
+Nur ein Kapitel: FALSE [Für Mira,  /die wartet/] [© Elanda/[Ort]] Nächste Lücke ausfüllen
+kapitel TRUE: Rauk Rauk Eins Ein Satz.
+Ausgefüllt: TRUE [Für Mira,  /die wartet/] [© Elanda] -
+Kursiv: Für _Mira_,/die wartet
+  gewaehlt: [Mira] TRUE
+Blatt gleich: TRUE Das geht nur auf dem Blatt – klick erst dorthin
+Im Notizfeld: TRUE []
+Zweites: TRUE [] [] Vorschlag einsetzen
+  Platte: Widmung: Für alle/Impressum: © Elanda
+  Platte: 
+Wieder das erste: TRUE [Für alle] [© Elanda] -
+Keines: FALSE [Für alle] [© Elanda] -
+Ende.
