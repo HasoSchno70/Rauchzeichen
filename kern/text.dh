@@ -33,6 +33,10 @@ FUNCTION tausender$(n AS INTEGER) AS STRING
     RETURN s + aus
 END FUNCTION
 
+FUNCTION woerterText$(n AS INTEGER) AS STRING
+    RETURN tausender$(n) + IIF(n = 1, " Wort", " Wörter")
+END FUNCTION
+
 FUNCTION lesezeit$(w AS INTEGER) AS STRING
     IF w = 0 THEN RETURN ""
     DIM m AS INTEGER = (w + LESETEMPO - 1) \ LESETEMPO

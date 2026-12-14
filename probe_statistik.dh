@@ -1,0 +1,94 @@
+' Rauchzeichen -- die Probe fuer die Schreibstatistik (--probe-statistik): mitzaehlen,
+' sichern, Tage, Wochen, Monate, nur dieses Buch, das Ziel, die Tabelle. Die
+' Schreibtage davor sind erfunden; gerechnet wird ab heute, was sie zeigt, ist
+' also jeden Tag dasselbe.
+
+FUNCTION pzTag$(vor AS INTEGER) AS STRING
+    RETURN tagDatum$(tagZahl(heute$()) - vor)
+END FUNCTION
+
+' Jeden Tag durch "T-n" ersetzt, damit die Ausgabe nicht vom Datum abhaengt
+FUNCTION pzText$(t AS STRING) AS STRING
+    DIM i AS INTEGER
+    FOR i = 0 TO 40
+        t = REPLACE$(REPLACE$(t, pzTag$(i), "T-" + STR$(i)), ZEIT_WOCHE[(tagZahl(heute$()) - i + 3) MOD 7] + ", " + tagText$(pzTag$(i)), "T-" + STR$(i))
+    NEXT
+    RETURN t
+END FUNCTION
+
+SUB pzSehen(was AS STRING)
+    DIM hoch AS ARRAY OF STRING
+    DIM w AS GTKWIDGET
+    FOR EACH w IN statBalken
+        ARRAY_PUSH(hoch, pzText$(GTK_GET_PROPERTY$(w, "tooltip-text")))
+    NEXT
+    PRINT was; ": "; GTK_GET_TEXT$(statHeute); " "; GTK_GET_TEXT$(statStand); " | "; GTK_GET_TEXT$(statOben); " | "; LEN(hoch); " Balken, Linie "; GTK_GET_PROPERTY_BOOL(statLinie, "visible")
+    ' die letzten vier
+    PRINT "    "; JOIN$([hoch[i] FOR i IN RANGE(LEN(hoch) - 4, LEN(hoch))], " / ")
+END SUB
+
+SUB pzDatei(was AS STRING)
+    PRINT was; ": "; REPLACE$(REPLACE$(REPLACE$(pzText$(READALL(datenOrdner + "/" + SCHREIBTAGE_DATEI)), CHR$(9), " "), REPLACE$(datenOrdner, "\", "/"), ""), LF, "; ")
+END SUB
+
+SUB pzTippen(t AS STRING)
+    GTK_TEXT_INSERT(blatt, t)
+    beiSignal("getippt", "changed")
+    auszeichnen()
+END SUB
+
+SUB probeStatistikSchritt()
+    DIM o AS STRING = datenOrdner + "/Glut"
+    schritt = schritt + 1
+    SELECT CASE schritt
+        CASE 1
+            textSetzen("")
+            pzTippen("eins zwei drei")
+            PRINT "Zu: "; GTK_GET_PROPERTY_BOOL(statFeld, "visible")
+            beiSignal("stat_knopf", "clicked")
+            PRINT "Auf: "; GTK_GET_PROPERTY_BOOL(statFeld, "visible"); " "; GTK_GET_CHECKED(pStat); ", nur dieser: "; GTK_GET_PROPERTY_BOOL(statNur, "visible"); ", Ziel des Buchs: "; GTK_GET_PROPERTY_BOOL(statBuch, "visible")
+            pzSehen("Ohne Namen")
+            ' gestern gab es diese Datei noch nicht, nur die Einstellungen
+            einstellungenSichern()
+            pzDatei("Gesichert")
+            ' ein zweites Fenster schrieb auch
+            WRITEALL(datenOrdner + "/" + SCHREIBTAGE_DATEI, READALL(datenOrdner + "/" + SCHREIBTAGE_DATEI) + pzTag$(0) + CHR$(9) + "100" + CHR$(9) + "x.md" + LF + pzTag$(2) + CHR$(9) + "400" + CHR$(9) + REPLACE$(o, "\", "/") + "/projekt.rauch" + LF + pzTag$(4) + CHR$(9) + "600" + CHR$(9) + REPLACE$(o, "\", "/") + "/projekt.rauch" + LF)
+            pzTippen(" vier")
+            einstellungenSichern()
+            pzDatei("Zusammen")
+            statZeigen()
+            pzSehen("Alles")
+            geaendert = FALSE
+            projektNeu(o, FALSE)
+        CASE 2
+            pzTippen("fünf sechs")
+            GTK_SET_VALUE(zielFeldTag, 110)
+            beiSignal("ziel_leiste", "activate")
+            GTK_SET_VALUE(zielFeldTag, 110)
+            GTK_SET_VALUE(zielFeldBuch, 2000)
+            beiSignal("ziel_leiste", "activate")
+            pzSehen("Mit Ziel")
+            PRINT "Buch: "; GTK_GET_PROPERTY_BOOL(statBuch, "visible"); " "; GTK_GET_TEXT$(statBuchStand); " | "; LEFT$(GTK_GET_TEXT$(statBuchWann), 41); " "; fertigAm$(tagesSummen(schreibtage, schreibOrt$()), 1998, heute$()) = pzTag$(-10)
+            GTK_SET_CHECKED(statNur, TRUE)
+            beiSignal("stat_wahl", "toggled")
+            PRINT GTK_GET_TEXT$(statNur)
+            pzSehen("Nur das Buch")
+            pzTippen(" sieben")
+            pzSehen("Mitgezaehlt")
+            GTK_SET_SELECTED(statWahl, 1)
+            beiSignal("stat_wahl", "changed")
+            PRINT "Wochen: "; LEN(statBalken); ", Linie "; GTK_GET_PROPERTY_BOOL(statLinie, "visible")
+            GTK_SET_SELECTED(statWahl, 2)
+            beiSignal("stat_wahl", "changed")
+            PRINT "Monate: "; LEN(statBalken); " "; GTK_GET_TEXT$(statBis) = monatsName$(heute$())
+            statTabelle(datenOrdner + "/tage.csv")
+            PRINT BUFFER_TO_HEX$(BUFFER_SLICE(FILE_READ_BYTES(datenOrdner + "/tage.csv"), 0, 3))
+            PRINT REPLACE$(REPLACE$(pzText$(READALL(datenOrdner + "/tage.csv")), CR, ""), LF, " / ")
+            beiSignal("stat_zu", "clicked")
+            PRINT "Zu: "; GTK_GET_PROPERTY_BOOL(statFeld, "visible")
+        CASE 3
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(TAKT_MS, "probe")
+END SUB

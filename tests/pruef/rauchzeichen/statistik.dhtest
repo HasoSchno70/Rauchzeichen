@@ -1,0 +1,155 @@
+' Die Schreibstatistik von Rauchzeichen ohne Oberflaeche: die Datei, das
+' Mitzaehlen, Tage, Wochen, Monate und wann ein Buch fertig ist.
+
+=== tage und ihre nummern
+IMPORT "rz.dh"
+DIM t AS STRING
+FOR EACH t IN ["1970-01-01", "1999-12-31", "2000-02-29", "2024-12-31", "2026-12-14", "2027-03-01", "2100-02-28"]
+    PRINT t; " "; tagZahl(t); " "; tagDatum$(tagZahl(t)) = t
+NEXT
+' jeder Tag aus hundert Jahren kommt zurueck
+DIM i AS INTEGER
+DIM falsch AS INTEGER = 0
+FOR i = 10000 TO 46500
+    IF tagZahl(tagDatum$(i)) <> i THEN falsch = falsch + 1
+NEXT
+PRINT falsch; " "; tagText$("2026-03-05"); " "; tagText$("2026-03-05", TRUE)
+--- datei rz.dh
+IMPORT "{sammlung}/_statistik.dh"
+--- erwartet
+1970-01-01 0 TRUE
+1999-12-31 10956 TRUE
+2000-02-29 11016 TRUE
+2024-12-31 20088 TRUE
+2026-12-14 20801 TRUE
+2027-03-01 20878 TRUE
+2100-02-28 47540 TRUE
+0 5. März 5. März 2026
+
+=== mitzaehlen
+IMPORT "rz.dh"
+DIM l AS ARRAY OF Schreibstand
+PRINT tagZaehlen(l, "2026-12-14", "C:\a.md", 5); " "; tagZaehlen(l, "2026-12-14", "C:/a.md", -8); " "; tagZaehlen(l, "2026-12-14", "b.md", -3); " "; tagZaehlen(l, "2026-12-14", "b.md", 4); " "; tagZaehlen(l, "2026-12-15", "b.md", 0)
+zeig(l)
+PRINT summeAm(tagesSummen(l), "2026-12-14"); " "; summeAm(tagesSummen(l, "b.md"), "2026-12-14"); " "; summeAm(tagesSummen(l, "fehlt"), "2026-12-14")
+--- datei rz.dh
+IMPORT "{sammlung}/_statistik.dh"
+--- erwartet
+5 -5 0 4 0
+2026-12-14 C:/a.md 0/0, 2026-12-14 b.md 4/4
+4 4 0
+
+=== die datei: unsinn, doppeltes, zwei fenster
+IMPORT "rz.dh"
+DIM l AS ARRAY OF Schreibstand = schreibtageAus(!"2026-12-01\t10\tx.md\r\n\n2026-13-01\t5\tx.md\n2026-12-02\t-4\tx.md\nkaputt\n2026-12-01\t7\tx.md\n2026-12-03\t3\n2026-12-03\tviele\tx.md")
+zeig(l)
+PRINT schreibtageSichern("tage.txt", l)[0].woerter; " "; FILE_EXISTS("tage.txt")
+' jedes Fenster kennt nur seines
+tagZaehlen(l, "2026-12-04", "x.md", 20)
+zeig(schreibtageSichern("tage.txt", l))
+DIM zweites AS ARRAY OF Schreibstand = schreibtageAus("")
+tagZaehlen(zweites, "2026-12-04", "x.md", 5)
+tagZaehlen(zweites, "2026-12-04", "y.md", 6)
+l = schreibtageSichern("tage.txt", zweites)
+zeig(l)
+' gesichert ist gesichert
+tagZaehlen(l, "2026-12-04", "x.md", -25)
+l = schreibtageSichern("tage.txt", l)
+l = schreibtageSichern("tage.txt", l)
+PRINT REPLACE$(REPLACE$(READALL("tage.txt"), CHR$(9), " "), CHR$(10), "|")
+' geht es nicht, bleibt es zu sichern
+DIR_CREATE("ordner")
+tagZaehlen(l, "2026-12-05", "x.md", 2)
+TRY
+    schreibtageSichern("ordner/fehlt/tage.txt", l)
+CATCH e
+    PRINT "ging nicht"
+END TRY
+PRINT l[LEN(l) - 1].neu
+--- datei rz.dh
+IMPORT "{sammlung}/_statistik.dh"
+--- erwartet
+2026-12-01 x.md 17/0, 2026-12-03  3/0
+17 FALSE
+2026-12-01 x.md 17/0, 2026-12-03  3/0, 2026-12-04 x.md 20/0
+2026-12-01 x.md 17/0, 2026-12-03  3/0, 2026-12-04 x.md 25/0, 2026-12-04 y.md 6/0
+2026-12-01 17 x.md|2026-12-03 3 |2026-12-04 6 y.md|
+ging nicht
+2
+
+=== die zahlen
+IMPORT "rz.dh"
+' der 14. Dezember 2026 ist ein Montag
+DIM l AS ARRAY OF Schreibstand = liste("2026-11-30 50, 2026-12-01 100, 2026-12-11 300, 2026-12-12 200, 2026-12-13 300")
+zahlen(l, "2026-12-13")
+zahlen(l, "2026-12-14")
+zahlen(l, "2026-12-15")
+tagZaehlen(l, "2026-12-14", "x", 1)
+zahlen(l, "2026-12-14")
+zahlen([], "2026-12-14")
+--- datei rz.dh
+IMPORT "{sammlung}/_statistik.dh"
+--- erwartet
+2026-12-13: heute 300, Woche 800, Monat 900, gesamt 950 an 5, Folge 3, bester 300 2026-12-13, seit 2026-11-30
+2026-12-14: heute 0, Woche 0, Monat 900, gesamt 950 an 5, Folge 3, bester 300 2026-12-13, seit 2026-11-30
+2026-12-15: heute 0, Woche 0, Monat 900, gesamt 950 an 5, Folge 0, bester 300 2026-12-13, seit 2026-11-30
+2026-12-14: heute 1, Woche 1, Monat 901, gesamt 951 an 6, Folge 4, bester 300 2026-12-13, seit 2026-11-30
+2026-12-14: heute 0, Woche 0, Monat 0, gesamt 0 an 0, Folge 0, bester 0 , seit 
+
+=== tage, wochen, monate
+IMPORT "rz.dh"
+DIM s AS MAP OF INTEGER = tagesSummen(liste("2025-12-31 9, 2026-01-01 1, 2026-02-28 2, 2026-06-21 4, 2026-06-22 5, 2026-11-14 6, 2026-11-15 7, 2026-12-06 8, 2026-12-07 10, 2026-12-14 20"))
+DIM art AS STRING
+FOR EACH art IN ["tage", "wochen", "monate"]
+    DIM r AS ARRAY OF Schreibbalken = schreibreihe(s, art, "2026-12-14")
+    PRINT art; " "; LEN(r); ": "; r[0].name; " ("; r[0].kurz; ") bis "; r[LEN(r) - 1].name
+    PRINT "    "; JOIN$([b.kurz + " " + STR$(b.woerter) FOR b IN r WHERE b.woerter > 0], ", ")
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/_statistik.dh"
+--- erwartet
+tage 30: Sonntag, 15. November (15. November) bis Montag, 14. Dezember
+    15. November 7, 6. Dezember 8, 7. Dezember 10, 14. Dezember 20
+wochen 26: Woche ab 22. Juni (22. Juni) bis Woche ab 14. Dezember
+    22. Juni 5, 9. November 13, 30. November 8, 7. Dezember 10, 14. Dezember 20
+monate 12: Januar 2026 (Januar) bis Dezember 2026
+    Januar 1, Februar 2, Juni 9, November 13, Dezember 38
+
+=== wann ist das buch fertig
+IMPORT "rz.dh"
+SUB wann(was AS STRING, rest AS INTEGER)
+    DIM s AS MAP OF INTEGER = tagesSummen(liste(was))
+    PRINT fertigAm$(s, rest, "2026-12-14"); " | "; REPLACE$(fertigText$(s, 1000, 1000 + rest, "2026-12-14"), CHR$(160), "_")
+END SUB
+wann("2026-12-10 100, 2026-12-12 100, 2026-12-14 100", 600)
+wann("2026-12-10 100, 2026-12-12 100, 2026-12-14 100", 601)
+' Aelteres zaehlt nicht mehr, aber die Ruhe dazwischen
+wann("2026-01-01 9000, 2026-01-02 9000, 2026-11-15 300", 100)
+wann("2026-01-01 9000, 2026-01-02 9000, 2026-11-14 300", 100)
+wann("2026-12-10 100, 2026-12-14 100", 600)
+wann("2026-12-10 1, 2026-12-12 1, 2026-12-14 1", 90000)
+wann("2026-12-10 100, 2026-12-12 100, 2026-12-14 100", 0)
+--- datei rz.dh
+IMPORT "{sammlung}/_statistik.dh"
+--- erwartet
+2026-12-24 | Noch 600 Wörter. In diesem Tempo fertig am 24._Dezember_2026.
+2026-12-25 | Noch 601 Wörter. In diesem Tempo fertig am 25._Dezember_2026.
+2026-12-24 | Noch 100 Wörter. In diesem Tempo fertig am 24._Dezember_2026.
+ | Noch 100 Wörter. Nach ein paar Schreibtagen steht hier, wann es so weit ist.
+ | Noch 600 Wörter. Nach ein paar Schreibtagen steht hier, wann es so weit ist.
+2437-08-21 | Noch 90.000 Wörter. In diesem Tempo dauert es über zehn Jahre.
+2026-12-14 | Das Ziel ist erreicht.
+
+=== die tabelle
+IMPORT "rz.dh"
+DIM l AS ARRAY OF Schreibstand
+tagZaehlen(l, "2026-12-14", "C:/Texte/Die Glut/projekt.rauch", 12)
+tagZaehlen(l, "2026-12-13", !"C:/Texte/Der \"Brief\".md", 3)
+tagZaehlen(l, "2026-12-13", "", 1)
+tagZaehlen(l, "2026-12-13", "leer.md", 0)
+DIM t AS STRING = schreibTabelle$(l)
+PRINT ASC(LEFT$(t, 1)); " "; REPLACE$(MID$(t, 1), CHR$(13) + CHR$(10), "|")
+--- datei rz.dh
+IMPORT "{sammlung}/_statistik.dh"
+--- erwartet
+65279 Tag;Text;Wörter|2026-12-13;"Der ""Brief"".md";3|2026-12-13;"ohne Namen";1|2026-12-14;"Die Glut";12|

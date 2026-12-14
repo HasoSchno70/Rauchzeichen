@@ -2653,3 +2653,42 @@ Auf dem Kopf: [Ti|tel|x|||Ein Absatz|## Kopf] @29 links, Knoepfe ---
 Meldung: Überschriften, Listen und Bilder haben ihren festen Platz
 Im Zitat, ohne Berichtigen: [> -: Goethe|> -: ] @17 rechts, Knoepfe --R
 Ende.
+
+=== schreibstatistik: mitzaehlen, sichern, zwei fenster, ziel, tabelle
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei daten/einstellungen.ini
+[ansicht]
+rechts=
+[schreiben]
+tag=2020-01-01
+woerter=77
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-statistik
+--- erwartet
+Zu: FALSE
+Auf: TRUE TRUE, nur dieser: FALSE, Ziel des Buchs: FALSE
+Ohne Namen: 3 Wörter heute | Höchstens 3 | 30 Balken, Linie FALSE
+    T-3: 0 Wörter / T-2: 0 Wörter / T-1: 0 Wörter / T-0: 3 Wörter
+Gesichert: 2020-01-01 77 ; T-0 3 ; 
+Zusammen: 2020-01-01 77 ; T-4 600 /Glut/projekt.rauch; T-2 400 /Glut/projekt.rauch; T-0 100 x.md; T-0 4 ; 
+Alles: 104 Wörter heute | Höchstens 600 | 30 Balken, Linie FALSE
+    T-3: 0 Wörter / T-2: 400 Wörter / T-1: 0 Wörter / T-0: 104 Wörter
+Mit Ziel: 106 Wörter heute von 110 | Höchstens 600 · Linie: Ziel 110 | 30 Balken, Linie TRUE
+    T-3: 0 Wörter / T-2: 400 Wörter / T-1: 0 Wörter / T-0: 106 Wörter
+Buch: TRUE 2 von 2.000 Wörtern (0 %) | Noch 1.998 Wörter. In diesem Tempo fertig TRUE
+Nur dieses Buch
+Nur das Buch: 2 Wörter heute | Höchstens 600 | 30 Balken, Linie FALSE
+    T-3: 0 Wörter / T-2: 400 Wörter / T-1: 0 Wörter / T-0: 2 Wörter
+Mitgezaehlt: 3 Wörter heute | Höchstens 600 | 30 Balken, Linie FALSE
+    T-3: 0 Wörter / T-2: 400 Wörter / T-1: 0 Wörter / T-0: 3 Wörter
+Wochen: 26, Linie FALSE
+Monate: 12 TRUE
+efbbbf
+Tag;Text;Wörter / 2020-01-01;"ohne Namen";77 / T-4;"Glut";600 / T-2;"Glut";400 / T-0;"Glut";3 / T-0;"ohne Namen";4 / T-0;"x.md";100 / 
+Zu: FALSE
+Ende.

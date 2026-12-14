@@ -174,6 +174,15 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .ausgabefeld entry, " + k + " .ausgabefeld spinbutton { background-image: none; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; border: 1px solid " + farbe$(t, "linie") + "; box-shadow: none; }" + nl
     c = c + k + " .ausgabefeld entry:focus, " + k + " .ausgabefeld spinbutton:focus { border-color: " + farbe$(t, "akzent") + "; }" + nl
     c = c + k + " .ausgabefeld spinbutton button { background-image: none; background-color: transparent; border-color: " + farbe$(t, "linie") + "; color: " + farbe$(t, "leise") + "; box-shadow: none; }" + nl
+    ' die Schreibstatistik: eine Farbe fuer alle Balken, die Schrift bleibt Tinte
+    c = c + k + " .statbalken { background-color: " + IIF(t = "nacht", misch$(farbe$(t, "nav"), farbe$(t, "b_schreiben"), 0.85), farbe$(t, "b_schreiben")) + "; }" + nl
+    c = c + k + " .stattafel { border-bottom: 1px solid " + misch$(feldGrund$(t, "schreiben"), farbe$(t, "leise"), 0.5) + "; }" + nl
+    c = c + k + " .statlinie { background-color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + k + " .stathaupt, " + k + " .statwert, " + k + " .statwann { color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + k + " .statstand, " + k + " .statrand { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + k + " .statname, " + k + " .statfeld checkbutton { color: " + farbe$(t, "navtext") + "; }" + nl
+    c = c + k + " .statfeld progressbar trough { background-color: " + farbe$(t, "linie") + "; }" + nl
+    c = c + k + " .statfeld progressbar progress { background-color: " + farbe$(t, "akzent") + "; }" + nl
     c = c + k + " .masszeile label { color: " + farbe$(t, "leise") + "; }" + nl
     c = c + k + " .ausgabefeld .ergebnis { border-top: 1px solid " + farbe$(t, "linie") + "; color: " + farbe$(t, "leise") + "; }" + nl
     c = c + k + " .ausknoepfe button { background-image: none; text-shadow: none; box-shadow: none; background-color: " + farbe$(t, "seite") + "; border-color: " + farbe$(t, "linie") + "; color: " + farbe$(t, "tinte") + "; }" + nl
@@ -482,6 +491,19 @@ FUNCTION stilCss$() AS STRING
     c = c + ".ausgabefeld entry { margin: 0 14px; min-height: 28px; font-family: " + SERIF + "; }" + nl
     c = c + ".ausgabefeld spinbutton { margin: 0 14px 0 0; min-height: 28px; }" + nl
     c = c + ".ausgabefeld spinbutton entry { margin: 0; }" + nl
+    c = c + ".statbalken { border-radius: 3px 3px 0 0; }" + nl
+    c = c + ".stattafel { margin: 0 18px; }" + nl
+    c = c + ".stathaupt { font-family: " + SERIF + "; font-size: 22pt; padding: 14px 18px 0 18px; }" + nl
+    c = c + ".statstand { font-size: 9.5pt; padding: 0 18px 12px 18px; }" + nl
+    c = c + ".statfeld checkbutton { margin: 8px 16px 0 16px; font-size: 9.5pt; }" + nl
+    c = c + ".statrand { font-size: 8.5pt; padding: 8px 18px 4px 18px; }" + nl
+    c = c + ".statzahlen { margin: 10px 18px 14px 18px; }" + nl
+    c = c + ".statname { font-size: 10pt; }" + nl
+    c = c + ".statwert { font-size: 10pt; font-weight: bold; }" + nl
+    c = c + ".statfeld progressbar { margin: 4px 18px 8px 18px; }" + nl
+    c = c + ".statfeld progressbar + .statname, .statwann { padding: 0 18px 4px 18px; }" + nl
+    c = c + ".statwann { font-family: " + SERIF + "; font-size: 10.5pt; padding-bottom: 18px; }" + nl
+    c = c + ".statusleiste .statknopf { padding: 0 12px 0 2px; }" + nl
     c = c + ".masszeile { margin: 0 14px; }" + nl
     c = c + ".ausgabefeld .masszeile spinbutton { margin: 0; }" + nl
     c = c + ".masszeile spinbutton button { min-width: 18px; padding: 0 3px; }" + nl

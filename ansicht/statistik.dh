@@ -1,0 +1,155 @@
+' Rauchzeichen -- die Schreibstatistik (rechts, Strg+Umschalt+G oder der Kalender
+' unten): was heute entstand, die letzten Tage, Wochen oder Monate als Balken,
+' ein paar Zahlen und, bei einem Projekt mit Ziel, wann es in diesem Tempo
+' fertig ist. Gerechnet wird in kern/statistik.dh.
+
+CONST STAT_HOCH = 120               ' der hoechste Balken
+
+FUNCTION schreibOrt$() AS STRING
+    RETURN REPLACE$(zuletzt$(), "\", "/")
+END FUNCTION
+
+SUB schreibtageMerken()
+    TRY
+        schreibtage = schreibtageSichern(datenOrdner + "/" + SCHREIBTAGE_DATEI, schreibtage)
+        schreibtag.woerter = summeAm(tagesSummen(schreibtage), schreibtag.tag)
+    CATCH e
+        PRINT "Schreibtage nicht gespeichert: "; e
+    END TRY
+END SUB
+
+FUNCTION statSichtbar() AS BOOLEAN
+    RETURN rechts = "statistik" AND NOT fokus AND NOT startAn
+END FUNCTION
+
+SUB statAnsicht()
+    GTK_SET_PROPERTY(statFeld, "visible", statSichtbar())
+    GTK_SET_CHECKED(pStat, rechts = "statistik")
+    statZeigen()
+END SUB
+
+SUB statZeile(name AS STRING, wert AS STRING, hinweis AS STRING = "")
+    DIM z AS GTKWIDGET = GTK_BOX(FALSE, 8)
+    DIM l AS GTKWIDGET = GTK_LABEL(name)
+    GTK_ADD_CLASS(l, "statname")
+    GTK_SET_PROPERTY(l, "xalign", 0.0)
+    GTK_ADD(z, l, expand: TRUE)
+    DIM w AS GTKWIDGET = GTK_LABEL(wert)
+    GTK_ADD_CLASS(w, "statwert")
+    GTK_ADD(z, w)
+    IF hinweis <> "" THEN GTK_SET_PROPERTY(z, "tooltip-text", hinweis)
+    GTK_ADD(statZahlen, z)
+END SUB
+
+SUB statZeigen()
+    IF NOT statSichtbar() THEN RETURN
+    ' nur dieser Text -- sofern er einen Namen hat
+    DIM ort AS STRING = schreibOrt$()
+    GTK_SET_PROPERTY(statNur, "visible", ort <> "")
+    GTK_SET_TEXT(statNur, IIF(projektOffen, "Nur dieses Buch", "Nur dieser Text"))
+    DIM nur AS BOOLEAN = ort <> "" AND GTK_GET_CHECKED(statNur)
+    DIM heute AS STRING = heute$()
+    DIM summen AS MAP OF INTEGER = tagesSummen(schreibtage, IIF(nur, ort, "*"))
+    DIM imBuch AS MAP OF INTEGER = tagesSummen(schreibtage, ort)
+    DIM ziel AS INTEGER = IIF(projektOffen, buch.ziel, 0)
+    DIM ist AS INTEGER = IIF(ziel > 0, projektWoerter(buch), 0)
+    DIM art AS STRING = STAT_ARTEN[MAX(0, GTK_GET_SELECTED(statWahl))]
+    DIM kennung AS STRING = JOIN$([heute, art, STR$(schreibtag.ziel), STR$(ziel), STR$(ist), thema, schreibtageText$([s FOR s IN schreibtage WHERE NOT nur OR s.wo = ort])], LF)
+    IF kennung = statKennung THEN RETURN
+    statKennung = kennung
+    DIM z AS Schreibzahlen = schreibzahlen(summen, heute)
+
+    GTK_SET_TEXT(statHeute, woerterText$(z.heute))
+    DIM stand AS STRING = "heute"
+    ' das Ziel gilt allem, was man am Tag schreibt
+    IF schreibtag.ziel > 0 AND NOT nur THEN stand = IIF(z.heute >= schreibtag.ziel, "heute – das Ziel von " + tausender$(schreibtag.ziel) + " ist erreicht", "heute von " + tausender$(schreibtag.ziel))
+    GTK_SET_TEXT(statStand, stand)
+
+    ' --- das Bild
+    DIM reihe AS ARRAY OF Schreibbalken = schreibreihe(summen, art, heute)
+    DIM b AS Schreibbalken
+    DIM hoechster AS INTEGER = 0
+    FOR EACH b IN reihe
+        hoechster = MAX(hoechster, b.woerter)
+    NEXT
+    DIM linie AS INTEGER = IIF(art = "tage" AND NOT nur, schreibtag.ziel, 0)
+    DIM oben AS INTEGER = MAX(1, hoechster, linie)
+    DIM w AS GTKWIDGET
+    FOR EACH w IN statBalken
+        GTK_FREE(w)
+    NEXT
+    statBalken = []
+    FOR EACH b IN reihe
+        DIM s AS GTKWIDGET = GTK_BOX(TRUE, 0)
+        GTK_SET_PROPERTY(s, "tooltip-text", b.name + ": " + woerterText$(b.woerter))
+        DIM luft AS GTKWIDGET = GTK_LABEL("")
+        GTK_ADD(s, luft, expand: TRUE)
+        IF b.woerter > 0 THEN
+            DIM k AS GTKWIDGET = GTK_BOX(TRUE, 0)
+            GTK_ADD_CLASS(k, "statbalken")
+            GTK_SET_PROPERTY(k, "height-request", MAX(3, b.woerter * STAT_HOCH \ oben))
+            GTK_ADD(s, k)
+        END IF
+        GTK_ADD(statBild, s, expand: TRUE)
+        GTK_SHOW(s)
+        ARRAY_PUSH(statBalken, s)
+    NEXT
+    GTK_SET_PROPERTY(statLinie, "visible", linie > 0)
+    GTK_SET_PROPERTY(statLinie, "margin-bottom", linie * STAT_HOCH \ oben)
+    GTK_SET_TEXT(statOben, IIF(hoechster = 0, "Noch nichts in dieser Zeit", IIF(linie > 0, "Höchstens " + tausender$(hoechster) + " · Linie: Ziel " + tausender$(linie), "Höchstens " + tausender$(hoechster))))
+    GTK_SET_TEXT(statVon, reihe[0].kurz)
+    GTK_SET_TEXT(statBis, IIF(art = "tage", "heute", IIF(art = "wochen", "diese Woche", reihe[LEN(reihe) - 1].kurz)))
+
+    ' --- die Zahlen
+    GTK_FREE(statZahlen)
+    statZahlen = GTK_BOX(TRUE, 5)
+    GTK_ADD_CLASS(statZahlen, "statzahlen")
+    GTK_ADD(statZahlenPlatz, statZahlen)
+    statZeile("Diese Woche", woerterText$(z.woche), "Seit Montag")
+    statZeile("Dieser Monat", woerterText$(z.monat))
+    IF z.tage > 0 THEN
+        statZeile("Seit " + tagText$(z.erster, TRUE), woerterText$(z.gesamt), "So viel kam an allen Schreibtagen zusammen")
+        statZeile("Je Schreibtag", woerterText$(z.gesamt \ z.tage), "Im Schnitt an den " + mehrzahl$(z.tage, "Tag", "Tagen") + ", an denen geschrieben wurde")
+        statZeile("Bester Tag", woerterText$(z.bester), tagText$(z.besterTag, TRUE))
+        statZeile("In Folge", mehrzahl$(z.folge, "Tag", "Tage"), "So viele Tage hintereinander wurde geschrieben")
+    END IF
+    GTK_SHOW(statZahlen)
+
+    ' --- das Ziel des Buchs
+    GTK_SET_PROPERTY(statBuch, "visible", ziel > 0)
+    IF ziel > 0 THEN
+        GTK_SET_VALUE(statBuchBalken, zielAnteil(ist, ziel))
+        GTK_SET_TEXT(statBuchStand, tausender$(ist) + " von " + tausender$(ziel) + " Wörtern (" + STR$(MIN(100, ist * 100 \ ziel)) + " %)")
+        GTK_SET_TEXT(statBuchWann, fertigText$(imBuch, ist, ziel, heute))
+    END IF
+END SUB
+
+FUNCTION statTabelle(ziel AS STRING) AS BOOLEAN
+    TRY
+        sicherSchreiben(ziel, schreibTabelle$(schreibtage))
+    CATCH e
+        melden("Die Tabelle ließ sich nicht schreiben: " + e)
+        RETURN FALSE
+    END TRY
+    melden("Gespeichert: " + BASENAME(ziel))
+    RETURN TRUE
+END FUNCTION
+
+FUNCTION statBefehl(tag AS STRING) AS BOOLEAN
+    SELECT CASE tag
+        CASE "stat_menue"
+            rechtsSetzen("statistik", GTK_GET_CHECKED(pStat))
+        CASE "stat_knopf"
+            rechtsSetzen("statistik", rechts <> "statistik")
+        CASE "stat_zu"
+            rechtsSetzen("statistik", FALSE)
+        CASE "stat_wahl"
+            statZeigen()
+        CASE "stat_tabelle"
+            DIM z AS STRING = GTK_FILE_SAVE$(fenster, "Schreibtage als Tabelle speichern", "Schreibtage.csv", "Tabelle|*.csv")
+            IF z <> "" THEN statTabelle(z)
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    RETURN TRUE
+END FUNCTION

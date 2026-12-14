@@ -40,10 +40,6 @@ SUB fassungenNachziehen()
     fassungenZeigen()
 END SUB
 
-FUNCTION woerterText$(n AS INTEGER) AS STRING
-    RETURN tausender$(n) + IIF(n = 1, " Wort", " Wörter")
-END FUNCTION
-
 ' Oben das Blatt, darunter die Fassungen
 SUB fassungenZeigen()
     DIM n AS INTEGER = LEN(fsListe)

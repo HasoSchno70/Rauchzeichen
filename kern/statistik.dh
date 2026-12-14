@@ -1,0 +1,272 @@
+' Rauchzeichen -- die Schreibstatistik: wie viel an welchem Tag entstand
+'
+' schreibtage.txt im Datenordner, je Tag und Text eine Zeile, mit Tabulatoren:
+'   2026-12-14  512  C:/Texte/Die Glut/projekt.rauch
+' Ohne Text dahinter: geschrieben, bevor es einen Dateinamen gab.
+'
+' Gezaehlt wird wie beim Schreibziel (ziel.dh): um wie viel ein Text waechst,
+' Streichen nimmt zurueck, aber nie unter null. Laufen zwei Fenster, zaehlen
+' beide: gesichert wird nur, was seit dem letzten Mal dazukam.
+'
+' Ohne Oberflaeche; braucht datei, text, zeitangabe.
+
+CONST SCHREIBTAGE_DATEI = "schreibtage.txt"
+CONST TEMPO_TAGE = 30               ' aus so vielen Tagen folgt das Tempo
+CONST TEMPO_AB = 3                  ' vorher waere es geraten
+
+CLASS Schreibstand
+    DIM tag AS STRING               ' "2026-12-14"
+    DIM wo AS STRING                ' die Datei, mit "/"
+    DIM woerter AS INTEGER
+    DIM neu AS INTEGER              ' davon noch nicht gesichert, auch negativ
+    SUB Init(t AS STRING, w AS STRING, n AS INTEGER)
+        tag = t
+        wo = w
+        woerter = n
+    END SUB
+END CLASS
+
+' Ein Balken im Bild
+CLASS Schreibbalken
+    DIM name AS STRING              ' "Montag, 14. Dezember", "Woche ab 7. Dezember", "Dezember 2026"
+    DIM kurz AS STRING              ' "14. Dez."
+    DIM woerter AS INTEGER
+END CLASS
+
+CLASS Schreibzahlen
+    DIM heute AS INTEGER
+    DIM woche AS INTEGER            ' seit Montag
+    DIM monat AS INTEGER
+    DIM gesamt AS INTEGER
+    DIM tage AS INTEGER             ' an so vielen Tagen wurde geschrieben
+    DIM folge AS INTEGER            ' so viele hintereinander, bis heute oder gestern
+    DIM bester AS INTEGER
+    DIM besterTag AS STRING
+    DIM erster AS STRING            ' der erste Schreibtag, "" = noch keiner
+END CLASS
+
+' --- Tage -----------------------------------------------------------------------------
+
+FUNCTION tagZahl(datum AS STRING) AS INTEGER
+    RETURN tagNummer(INT(VAL(LEFT$(datum, 4))), INT(VAL(MID$(datum, 5, 2))), INT(VAL(MID$(datum, 8, 2))))
+END FUNCTION
+
+' Und zurueck: "2026-12-14"
+FUNCTION tagDatum$(zahl AS INTEGER) AS STRING
+    DIM jahr AS INTEGER = 1970 + zahl \ 366
+    WHILE tagNummer(jahr + 1, 1, 1) <= zahl
+        jahr = jahr + 1
+    WEND
+    DIM monat AS INTEGER = 1
+    WHILE monat < 12 AND tagNummer(jahr, monat + 1, 1) <= zahl
+        monat = monat + 1
+    WEND
+    RETURN STR$(jahr) + "-" + RIGHT$("0" + STR$(monat), 2) + "-" + RIGHT$("0" + STR$(zahl - tagNummer(jahr, monat, 1) + 1), 2)
+END FUNCTION
+
+FUNCTION monatsName$(datum AS STRING) AS STRING
+    RETURN ZEIT_MONATE[INT(VAL(MID$(datum, 5, 2))) - 1]
+END FUNCTION
+
+' "14. Dezember", mit `jahr` "14. Dezember 2026"
+FUNCTION tagText$(datum AS STRING, jahr AS BOOLEAN = FALSE) AS STRING
+    RETURN STR$(INT(VAL(MID$(datum, 8, 2)))) + ". " + monatsName$(datum) + IIF(jahr, " " + LEFT$(datum, 4), "")
+END FUNCTION
+
+' --- Die Datei ------------------------------------------------------------------------
+
+FUNCTION schreibtageAus(inhalt AS STRING) AS ARRAY OF Schreibstand
+    DIM aus AS ARRAY OF Schreibstand
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(REPLACE$(inhalt, CHR$(13), ""), CHR$(10))
+        DIM f AS ARRAY OF STRING = SPLIT$(z, CHR$(9))
+        IF LEN(f) >= 2 THEN
+            IF REGEX_TEST(f[0], "^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$") AND REGEX_TEST(f[1], "^\d{1,7}$") THEN
+                ' was zweimal dasteht, zaehlt zusammen
+                DIM s AS Schreibstand = schreibstandVon(aus, f[0], IIF(LEN(f) > 2, f[2], ""))
+                s.woerter = s.woerter + INT(VAL(f[1]))
+            END IF
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION schreibtageText$(liste AS ARRAY OF Schreibstand) AS STRING
+    DIM zeilen AS ARRAY OF STRING = [s.tag + CHR$(9) + STR$(s.woerter) + CHR$(9) + s.wo FOR s IN liste WHERE s.woerter > 0]
+    SORT(zeilen)
+    RETURN JOIN$(zeilen, CHR$(10)) + IIF(LEN(zeilen) = 0, "", CHR$(10))
+END FUNCTION
+
+' Die Zeile zu diesem Tag und Text; es gibt sie danach
+FUNCTION schreibstandVon(liste AS ARRAY OF Schreibstand, tag AS STRING, wo AS STRING) AS Schreibstand
+    DIM i AS INTEGER
+    FOR i = LEN(liste) - 1 TO 0 STEP -1         ' meist die letzte
+        IF liste[i].tag = tag AND liste[i].wo = wo THEN RETURN liste[i]
+    NEXT
+    DIM s AS Schreibstand = NEW Schreibstand(tag, wo, 0)
+    ARRAY_PUSH(liste, s)
+    RETURN s
+END FUNCTION
+
+' Zaehlt mit und sagt, um wie viel es dadurch wirklich anders ist
+FUNCTION tagZaehlen(liste AS ARRAY OF Schreibstand, tag AS STRING, wo AS STRING, mehr AS INTEGER) AS INTEGER
+    IF mehr = 0 THEN RETURN 0
+    DIM s AS Schreibstand = schreibstandVon(liste, tag, REPLACE$(wo, "\", "/"))
+    DIM davon AS INTEGER = MAX(mehr, -s.woerter)
+    s.woerter = s.woerter + davon
+    s.neu = s.neu + davon
+    RETURN davon
+END FUNCTION
+
+' Was neu ist, zu dem dazu, was inzwischen in der Datei steht. Liefert den
+' gemeinsamen Stand; ein Fehler beim Lesen oder Schreiben kommt heraus, und in
+' `liste` bleibt alles neu.
+FUNCTION schreibtageSichern(datei AS STRING, liste AS ARRAY OF Schreibstand) AS ARRAY OF Schreibstand
+    DIM dazu AS ARRAY OF Schreibstand = [s FOR s IN liste WHERE s.neu <> 0]
+    IF LEN(dazu) = 0 THEN RETURN liste
+    DIM stand AS ARRAY OF Schreibstand
+    IF FILE_EXISTS(datei) THEN
+        stand = schreibtageAus(READALL(datei))
+    ELSE
+        ' ist sie weg, kommt sie ganz wieder
+        stand = [NEW Schreibstand(a.tag, a.wo, a.woerter - a.neu) FOR a IN liste]
+    END IF
+    DIM s AS Schreibstand
+    FOR EACH s IN dazu
+        DIM dort AS Schreibstand = schreibstandVon(stand, s.tag, s.wo)
+        dort.woerter = MAX(0, dort.woerter + s.neu)
+    NEXT
+    sicherSchreiben(datei, schreibtageText$(stand))
+    RETURN stand
+END FUNCTION
+
+' --- Was daraus folgt ------------------------------------------------------------------
+
+' Je Tag die Summe; `wo` = nur dieser Text, "*" = alle
+FUNCTION tagesSummen(liste AS ARRAY OF Schreibstand, wo AS STRING = "*") AS MAP OF INTEGER
+    DIM aus AS MAP OF INTEGER
+    DIM s AS Schreibstand
+    FOR EACH s IN liste
+        IF s.woerter > 0 AND (wo = "*" OR s.wo = wo) THEN MAPPUT(aus, s.tag, s.woerter + IIF(MAPHAS(aus, s.tag), aus[s.tag], 0))
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION summeAm(summen AS MAP OF INTEGER, tag AS STRING) AS INTEGER
+    RETURN IIF(MAPHAS(summen, tag), summen[tag], 0)
+END FUNCTION
+
+FUNCTION summeVon(summen AS MAP OF INTEGER, von AS INTEGER, bis AS INTEGER) AS INTEGER
+    DIM n AS INTEGER = 0
+    DIM t AS INTEGER
+    FOR t = von TO bis
+        n = n + summeAm(summen, tagDatum$(t))
+    NEXT
+    RETURN n
+END FUNCTION
+
+FUNCTION schreibzahlen(summen AS MAP OF INTEGER, heute AS STRING) AS Schreibzahlen
+    DIM z AS Schreibzahlen = NEW Schreibzahlen()
+    DIM jetzt AS INTEGER = tagZahl(heute)
+    z.heute = summeAm(summen, heute)
+    z.woche = summeVon(summen, jetzt - (jetzt + 3) MOD 7, jetzt)
+    DIM t AS STRING
+    FOR EACH t IN MAPKEYS(summen)
+        DIM n AS INTEGER = summen[t]
+        z.gesamt = z.gesamt + n
+        z.tage = z.tage + 1
+        IF LEFT$(t, 7) = LEFT$(heute, 7) THEN z.monat = z.monat + n
+        ' bei gleich vielen der juengere
+        IF n > z.bester OR n = z.bester AND t > z.besterTag THEN
+            z.bester = n
+            z.besterTag = t
+        END IF
+        IF z.erster = "" OR t < z.erster THEN z.erster = t
+    NEXT
+    ' wer heute noch nicht schrieb, hat seine Reihe noch nicht verloren
+    DIM d AS INTEGER = IIF(z.heute > 0, jetzt, jetzt - 1)
+    WHILE MAPHAS(summen, tagDatum$(d))
+        z.folge = z.folge + 1
+        d = d - 1
+    WEND
+    RETURN z
+END FUNCTION
+
+' Die letzten 30 Tage, 26 Wochen oder 12 Monate, das Aelteste zuerst
+FUNCTION schreibreihe(summen AS MAP OF INTEGER, art AS STRING, heute AS STRING) AS ARRAY OF Schreibbalken
+    DIM aus AS ARRAY OF Schreibbalken
+    DIM jetzt AS INTEGER = tagZahl(heute)
+    DIM i AS INTEGER
+    DIM b AS Schreibbalken
+    SELECT CASE art
+        CASE "wochen"
+            FOR i = 25 TO 0 STEP -1
+                DIM montag AS INTEGER = jetzt - (jetzt + 3) MOD 7 - 7 * i
+                b = NEW Schreibbalken()
+                b.kurz = tagText$(tagDatum$(montag))
+                b.name = "Woche ab " + b.kurz
+                b.woerter = summeVon(summen, montag, MIN(jetzt, montag + 6))
+                ARRAY_PUSH(aus, b)
+            NEXT
+        CASE "monate"
+            DIM monate AS INTEGER = INT(VAL(LEFT$(heute, 4))) * 12 + INT(VAL(MID$(heute, 5, 2))) - 1
+            FOR i = 11 TO 0 STEP -1
+                DIM m AS INTEGER = monate - i
+                DIM jahr AS INTEGER = m \ 12
+                DIM erster AS INTEGER = tagNummer(jahr, m MOD 12 + 1, 1)
+                b = NEW Schreibbalken()
+                b.kurz = ZEIT_MONATE[m MOD 12]
+                b.name = b.kurz + " " + STR$(jahr)
+                b.woerter = summeVon(summen, erster, MIN(jetzt, erster + monatsTage(jahr, m MOD 12 + 1) - 1))
+                ARRAY_PUSH(aus, b)
+            NEXT
+        CASE ELSE
+            FOR i = 29 TO 0 STEP -1
+                DIM t AS STRING = tagDatum$(jetzt - i)
+                b = NEW Schreibbalken()
+                b.kurz = tagText$(t)
+                b.name = ZEIT_WOCHE[(jetzt - i + 3) MOD 7] + ", " + b.kurz
+                b.woerter = summeAm(summen, t)
+                ARRAY_PUSH(aus, b)
+            NEXT
+    END SELECT
+    RETURN aus
+END FUNCTION
+
+' Wann `rest` Woerter geschrieben sind, wenn es so weitergeht wie in den letzten
+' 30 Tagen: ein Datum, "" = das laesst sich noch nicht sagen
+FUNCTION fertigAm$(summen AS MAP OF INTEGER, rest AS INTEGER, heute AS STRING) AS STRING
+    DIM z AS Schreibzahlen = schreibzahlen(summen, heute)
+    IF z.tage < TEMPO_AB THEN RETURN ""
+    DIM jetzt AS INTEGER = tagZahl(heute)
+    DIM tage AS INTEGER = MIN(TEMPO_TAGE, jetzt - tagZahl(z.erster) + 1)
+    DIM n AS INTEGER = summeVon(summen, jetzt - tage + 1, jetzt)
+    IF n = 0 THEN RETURN ""
+    RETURN tagDatum$(jetzt + (rest * tage + n - 1) \ n)
+END FUNCTION
+
+' Was unter dem Ziel des Buchs steht
+FUNCTION fertigText$(summen AS MAP OF INTEGER, ist AS INTEGER, soll AS INTEGER, heute AS STRING) AS STRING
+    IF ist >= soll THEN RETURN "Das Ziel ist erreicht."
+    DIM aus AS STRING = "Noch " + woerterText$(soll - ist) + ". "
+    DIM wann AS STRING = fertigAm$(summen, soll - ist, heute)
+    IF wann = "" THEN RETURN aus + "Nach ein paar Schreibtagen steht hier, wann es so weit ist."
+    IF tagZahl(wann) - tagZahl(heute) > 3650 THEN RETURN aus + "In diesem Tempo dauert es über zehn Jahre."
+    RETURN aus + "In diesem Tempo fertig am " + REPLACE$(tagText$(wann, TRUE), " ", CHR$(160)) + "."
+END FUNCTION
+
+' Wie ein Text in der Tabelle heisst: ein Projekt nach seinem Ordner
+FUNCTION schreibortName$(wo AS STRING) AS STRING
+    IF wo = "" THEN RETURN "ohne Namen"
+    IF LOWER$(RIGHT$(wo, 6)) = ".rauch" THEN RETURN BASENAME(PATH_DIR(wo))
+    RETURN BASENAME(wo)
+END FUNCTION
+
+' Alle Tage fuer eine Tabellenkalkulation; das Zeichen vorn sagt ihr, dass
+' Umlaute kommen
+FUNCTION schreibTabelle$(liste AS ARRAY OF Schreibstand) AS STRING
+    DIM q AS STRING = CHR$(34)
+    DIM zeilen AS ARRAY OF STRING = [s.tag + ";" + q + REPLACE$(schreibortName$(s.wo), q, q + q) + q + ";" + STR$(s.woerter) FOR s IN liste WHERE s.woerter > 0]
+    SORT(zeilen)
+    RETURN CHR$(65279) + "Tag;Text;Wörter" + CHR$(13) + CHR$(10) + JOIN$(zeilen, CHR$(13) + CHR$(10)) + CHR$(13) + CHR$(10)
+END FUNCTION

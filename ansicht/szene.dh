@@ -163,13 +163,15 @@ END FUNCTION
 ' Nach jeder Aenderung des Textes durch Schreiben (nicht durch Oeffnen)
 SUB zielMitzaehlen()
     DIM n AS INTEGER = woerter(letzterText)
-    IF geschrieben(schreibtag, heute$(), n - woerterJetzt) THEN melden("Schreibziel erreicht: " + tausender$(schreibtag.woerter) + " Wörter heute")
+    DIM mehr AS INTEGER = tagZaehlen(schreibtage, heute$(), schreibOrt$(), n - woerterJetzt)
+    IF geschrieben(schreibtag, heute$(), mehr) THEN melden("Schreibziel erreicht: " + tausender$(schreibtag.woerter) + " Wörter heute")
     woerterJetzt = n
     zielZeigen()
 END SUB
 
 SUB zielZeigen()
     tagPruefen(schreibtag, heute$())
+    statZeigen()
     DIM da AS BOOLEAN = schreibtag.ziel > 0
     GTK_SET_PROPERTY(zielBalken, "visible", da)
     GTK_SET_PROPERTY(zielKnopf, "visible", da)
@@ -193,6 +195,7 @@ SUB zieleUebernehmen()
     buch.ziel = z
     projektSichern()
     zaehlerAktualisieren()
+    statZeigen()
 END SUB
 
 SUB zielleisteSetzen(auf AS BOOLEAN)

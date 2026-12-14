@@ -1,0 +1,20 @@
+' Gemeinsames der Faelle in statistik.dhtest
+IMPORT "regex"
+IMPORT "../../../kern/text.dh"
+IMPORT "../../../kern/datei.dh"
+IMPORT "../../../kern/zeitangabe.dh"
+IMPORT "../../../kern/statistik.dh"
+
+SUB zeig(l AS ARRAY OF Schreibstand)
+    PRINT JOIN$([s.tag + " " + s.wo + " " + STR$(s.woerter) + "/" + STR$(s.neu) FOR s IN l], ", ")
+END SUB
+
+' "2026-12-01 100, 2026-12-02 50"
+FUNCTION liste(was AS STRING) AS ARRAY OF Schreibstand
+    RETURN schreibtageAus(REPLACE$(REPLACE$(was, " ", CHR$(9)), "," + CHR$(9), CHR$(10)))
+END FUNCTION
+
+SUB zahlen(l AS ARRAY OF Schreibstand, heute AS STRING)
+    DIM z AS Schreibzahlen = schreibzahlen(tagesSummen(l), heute)
+    PRINT heute; ": heute "; z.heute; ", Woche "; z.woche; ", Monat "; z.monat; ", gesamt "; z.gesamt; " an "; z.tage; ", Folge "; z.folge; ", bester "; z.bester; " "; z.besterTag; ", seit "; z.erster
+END SUB
