@@ -23,7 +23,7 @@ FUNCTION wordOeffnen(p AS STRING) AS BOOLEAN
     ELSE
         SELECT CASE GTK_MESSAGE$(fenster, "„" + BASENAME(p) + "“ hat " + STR$(f.kapitel) + " Kapitel. Ein Buch daraus machen?" + LF + LF + "„Ja“ legt ein Projekt mit Kapiteln und Szenen an, „Nein“ öffnet alles als einen Text.", "question")
             CASE "yes"
-                DIM ordner AS STRING = GTK_FILE_SAVE$(fenster, "Name und Ort des Projektordners", stamm)
+                DIM ordner AS STRING = ablageWahl$("Name und Ort des Projektordners", stamm, "", "text", PATH_DIR(p))
                 IF ordner = "" THEN RETURN FALSE
                 IF NOT wordAlsBuch(f, p, ordner) THEN RETURN FALSE
             CASE "no"
@@ -41,7 +41,7 @@ END FUNCTION
 FUNCTION wordAlsText(f AS Wordfund, datei AS STRING, stamm AS STRING) AS BOOLEAN
     DIM ziel AS STRING = ""
     IF LEN(f.abbildungen) > 0 THEN
-        ziel = GTK_FILE_SAVE$(fenster, "Wohin mit dem Text und seinen Bildern?", stamm + ".md", FILTER_TEXT)
+        ziel = ablageWahl$("Wohin mit dem Text und seinen Bildern?", stamm + ".md", FILTER_TEXT, "text", PATH_DIR(datei))
         IF ziel = "" THEN RETURN FALSE
         ziel = mitEndung$(ziel)
         TRY

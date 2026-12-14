@@ -430,7 +430,7 @@ FUNCTION druckBefehl(tag AS STRING) AS BOOLEAN
             druckLos()
         CASE "druck_pdf"
             IF druckSatzJetzt <> NIL THEN
-                DIM ziel AS STRING = GTK_FILE_SAVE$(fenster, "Als PDF speichern", druckTitel$() + ".pdf", "PDF|*.pdf")
+                DIM ziel AS STRING = ablageWahl$("Als PDF speichern", druckTitel$() + ".pdf", "PDF|*.pdf", "ausgabe", offenOrdner$())
                 IF ziel <> "" THEN druckPdfNach(ziel)
             END IF
         CASE ELSE

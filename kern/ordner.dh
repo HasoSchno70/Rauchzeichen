@@ -1,0 +1,30 @@
+' Rauchzeichen -- wo eine Dateiwahl aufgeht. Ohne Angabe faengt Windows beim
+' ersten Mal im Ordner des Programms an, und dort liegt kein Text.
+'
+' Je Art merkt sich das Programm den letzten Ordner: "text" (Texte und Buecher),
+' "ausgabe" (PDF, EPUB, Word), "bild", "recherche" und "woerterbuch".
+
+' Der zuletzt benutzte Ordner dieser Art, sonst `sonst`, sonst Dokumente oder
+' Bilder; "" = das System entscheidet. Was es nicht mehr gibt (ein abgezogener
+' Stick), zaehlt nicht. Ohne Art gilt nur `sonst`.
+FUNCTION wahlOrdner$(art AS STRING, sonst AS STRING = "") AS STRING
+    DIM orte AS ARRAY OF STRING = [IIF(art = "", "", einstText$("ordner." + art, "")), sonst]
+    TRY
+        ARRAY_PUSH(orte, DIR_KNOWN$(IIF(art = "bild", "pictures", "documents")))
+    CATCH e
+        ' ein System ohne solche Ordner
+    END TRY
+    DIM o AS STRING
+    FOR EACH o IN orte
+        IF o <> "" AND DIR_EXISTS(o) THEN RETURN o
+    NEXT
+    RETURN ""
+END FUNCTION
+
+' Nach einer Wahl. Ein Buch ist ein Ordner: gemerkt wird, worin es liegt.
+SUB wahlMerken(art AS STRING, ziel AS STRING)
+    IF art = "" OR ziel = "" THEN RETURN
+    DIM o AS STRING = PATH_DIR(ziel)
+    IF RIGHT$(LOWER$(ziel), 6) = ".rauch" THEN o = PATH_DIR(o)
+    IF o <> "" THEN einstSetzen("ordner." + art, o)
+END SUB

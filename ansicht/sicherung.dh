@@ -193,7 +193,7 @@ SUB siBuchFragen()
     DIM i AS INTEGER = GTK_GET_SELECTED(siLeiste)
     IF NOT projektOffen OR i <= 0 OR i > LEN(siListe) THEN RETURN
     DIM z AS Sicherung = siListe[i - 1]
-    DIM ordner AS STRING = GTK_FILE_SAVE$(fenster, "Neuer Ordner für das Buch von damals", BASENAME(buch.ordner) + " vom " + LEFT$(z.wann, 10))
+    DIM ordner AS STRING = ablageWahl$("Neuer Ordner für das Buch von damals", BASENAME(buch.ordner) + " vom " + LEFT$(z.wann, 10), "", "", offenOrdner$())
     IF ordner <> "" THEN siBuchNach(z, ordner)
 END SUB
 

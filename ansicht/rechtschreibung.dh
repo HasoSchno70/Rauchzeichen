@@ -435,7 +435,7 @@ FUNCTION rechtBefehl(tag AS STRING) AS BOOLEAN
         CASE "recht_weiter"
             rechtWeiter()
         CASE "recht_datei"
-            DIM wahl AS STRING = GTK_FILE_OPEN$(fenster, "Wörterbuch öffnen", "Hunspell-Wörterbuch|*.dic")
+            DIM wahl AS STRING = oeffnenWahl$("Wörterbuch öffnen", "Hunspell-Wörterbuch|*.dic", "woerterbuch")
             IF wahl <> "" THEN rechtWechseln(wahl)
         CASE "recht_buch"
             IF rechtFehler <> NIL AND projektOffen THEN wortMerken(rechtFehler.wort, TRUE)

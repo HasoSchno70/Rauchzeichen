@@ -45,6 +45,9 @@ diesem Programm geschrieben. Was dabei gestört hat, ist behoben:
   `Strg+J` den des Absenders ein.
 - Der Vergleich mit einer Sicherung steht in der Mitte, und die Druckansicht
   schließt sich, wenn ein anderes Buch aufgeht.
+- **Öffnen und Speichern fangen dort an, wo man zuletzt war**, für Texte, Bücher
+  zum Ausgeben, Bilder und Recherche getrennt – beim ersten Mal in „Dokumente“
+  oder „Bilder“, nicht mehr im Ordner des Programms.
 
 Aus Stufe 24 – Bilder in den Sicherungen:
 
@@ -714,7 +717,7 @@ Voraussetzungen:
 - **Drachenhauch 2026.62** oder neuer (`dhrt`). Mit 2026.62 gehen nur
   Wörterbücher in UTF-8 und die von Windows; die deutschen von LibreOffice und
   Debian liest erst die Fassung danach.
-- Das **Modul `gtk`** ab `modul-gtk-5`; `dhrt paket hole` holt es für Windows,
+- Das **Modul `gtk`** ab `modul-gtk-6`; `dhrt paket hole` holt es für Windows,
   Linux und macOS. Wer schon ein älteres in `pakete/` hat: `dhrt paket hole --erneuern`.
 - Das **Modul `grammar`**, geholt auf demselben Weg.
 - **GTK 3**: unter Linux fast immer da (`libgtk-3-0`), unter macOS
@@ -739,7 +742,7 @@ und öffnet auf Wunsch Projekte (`.rauch`) per Doppelklick; bei `.md` und
 `.txt` steht Rauchzeichen unter „Öffnen mit“. Beim Entfernen bleiben Texte
 und Einstellungen liegen.
 
-Gebraucht werden Inno Setup 6, das Modul `gtk` ab `modul-gtk-5` und GTK 3 von MSYS2
+Gebraucht werden Inno Setup 6, das Modul `gtk` ab `modul-gtk-6` und GTK 3 von MSYS2
 (`mingw-w64-ucrt-x86_64-gtk3` und `mingw-w64-ucrt-x86_64-librsvg`; ein anderer
 Ort mit `--gtk`). Mit `--zum-probieren` geht auch das GTK von Inkscape. So ein
 Installer ist nur für den eigenen Rechner: Inkscape liefert die Lizenztexte

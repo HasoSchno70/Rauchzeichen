@@ -315,7 +315,7 @@ SUB projektNeuFragen(ausText AS BOOLEAN)
         name = namensvorschlag$(letzterText)
         name = LEFT$(name, LEN(name) - 3)
     END IF
-    DIM ordner AS STRING = GTK_FILE_SAVE$(fenster, "Name und Ort des Projektordners", name)
+    DIM ordner AS STRING = ablageWahl$("Name und Ort des Projektordners", name, "", "text", offenOrdner$())
     IF ordner = "" THEN RETURN
     ' der Text eines Projekts aus dem Blatt ist versorgt, eine Datei auf der
     ' Platte bekommt ihre letzten Aenderungen noch
@@ -581,7 +581,7 @@ FUNCTION projektBefehl(tag AS STRING) AS BOOLEAN
             END IF
         CASE "manuskript"
             IF projektOffen THEN
-                DIM ziel AS STRING = GTK_FILE_SAVE$(fenster, "Ganzes Manuskript speichern", namensvorschlag$(buch.titel), FILTER_TEXT)
+                DIM ziel AS STRING = ablageWahl$("Ganzes Manuskript speichern", namensvorschlag$(buch.titel), FILTER_TEXT, "ausgabe", offenOrdner$())
                 IF ziel <> "" THEN manuskriptNach(mitEndung$(ziel))
             END IF
         CASE ELSE

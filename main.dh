@@ -74,6 +74,7 @@ IMPORT "audio"
 IMPORT "kern/text.dh"
 IMPORT "kern/datei.dh"
 IMPORT "kern/einstellungen.dh"
+IMPORT "kern/ordner.dh"
 IMPORT "kern/markdown.dh"
 IMPORT "kern/format.dh"
 IMPORT "kern/suche.dh"
@@ -1180,7 +1181,7 @@ FUNCTION speichernUnter() AS BOOLEAN
     textHolen()
     stueckFolgen()
     DIM vorschlag AS STRING = IIF(pfad = "", IIF(namensWunsch = "", namensvorschlag$(IIF(briefName$(letzterText) = "", letzterText, briefName$(letzterText))), namensWunsch + ".md"), BASENAME(pfad))
-    DIM ziel AS STRING = GTK_FILE_SAVE$(fenster, IIF(projektOffen, "Kopie der Szene speichern", "Speichern unter"), vorschlag, FILTER_TEXT)
+    DIM ziel AS STRING = ablageWahl$(IIF(projektOffen, "Kopie der Szene speichern", "Speichern unter"), vorschlag, FILTER_TEXT, IIF(projektOffen OR pfad = "", "text", ""), offenOrdner$())
     IF ziel = "" THEN RETURN FALSE
     IF projektOffen THEN RETURN kopieNach(mitEndung$(ziel))
     RETURN speichernNach(mitEndung$(ziel), FALSE)
@@ -1473,7 +1474,7 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
         CASE "neu"
             IF neuesBlatt("") THEN melden("Neues Blatt")
         CASE "oeffnen"
-            DIM wahl AS STRING = GTK_FILE_OPEN$(fenster, "Text öffnen", FILTER)
+            DIM wahl AS STRING = oeffnenWahl$("Text öffnen", FILTER, "text", offenOrdner$())
             IF wahl <> "" THEN
                 IF dokumentVerlassen() THEN ladenAus(wahl)
             END IF
@@ -1648,6 +1649,7 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
     RETURN FALSE
 END FUNCTION
 
+IMPORT "ansicht/dialoge.dh"
 IMPORT "ansicht/projekt.dh"
 IMPORT "ansicht/kapitel.dh"
 IMPORT "ansicht/karten.dh"

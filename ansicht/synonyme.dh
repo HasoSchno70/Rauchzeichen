@@ -284,7 +284,7 @@ FUNCTION synBefehl(tag AS STRING) AS BOOLEAN
         CASE "syn_wahl"
             synWahl(GTK_GET_SELECTED(synLeiste))
         CASE "syn_datei"
-            DIM wahl AS STRING = GTK_FILE_OPEN$(fenster, "Synonymwörterbuch öffnen", "Synonymwörterbuch|th_*.dat")
+            DIM wahl AS STRING = oeffnenWahl$("Synonymwörterbuch öffnen", "Synonymwörterbuch|th_*.dat", "woerterbuch")
             IF wahl <> "" THEN
                 synEigene = wahl
                 synQuelleZu = ""

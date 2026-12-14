@@ -411,7 +411,7 @@ FUNCTION ausgabeBefehl(tag AS STRING) AS BOOLEAN
         CASE "ausgabe_getippt"
             ausgabeGetippt()
         CASE "ausgabe_bild"
-            DIM bild AS STRING = GTK_FILE_OPEN$(fenster, "Titelbild", "Bilder|*.jpg;*.jpeg;*.png")
+            DIM bild AS STRING = oeffnenWahl$("Titelbild", "Bilder|*.jpg;*.jpeg;*.png", "bild")
             IF bild <> "" THEN bildWaehlen(bild)
         CASE "ausgabe_bild_weg"
             bildWaehlen("")
@@ -420,7 +420,7 @@ FUNCTION ausgabeBefehl(tag AS STRING) AS BOOLEAN
         CASE "ausgabe_speichern"
             IF ausgabeBereit() THEN
                 DIM e AS STRING = ausgabeEndung$(ausJetzt.art)
-                DIM ziel AS STRING = GTK_FILE_SAVE$(fenster, "Als Buch ausgeben", ausgabeTitel$() + e, IIF(e = ".docx", "Word", UPPER$(MID$(e, 1))) + "|*" + e)
+                DIM ziel AS STRING = ablageWahl$("Als Buch ausgeben", ausgabeTitel$() + e, IIF(e = ".docx", "Word", UPPER$(MID$(e, 1))) + "|*" + e, "ausgabe", offenOrdner$())
                 IF ziel <> "" THEN ausgabeSpeichernNach(ziel)
             END IF
         CASE ELSE

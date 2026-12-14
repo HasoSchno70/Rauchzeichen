@@ -108,7 +108,7 @@ FUNCTION bildEinsetzen(quelle AS STRING, unter AS STRING = "", dazu AS STRING = 
 END FUNCTION
 
 FUNCTION bildFragen$() AS STRING
-    RETURN GTK_FILE_OPEN$(fenster, "Bild einfügen", "Bilder|" + BILD_FILTER)
+    RETURN oeffnenWahl$("Bild einfügen", "Bilder|" + BILD_FILTER, "bild")
 END FUNCTION
 
 ' Eine kopierte Bilddatei oder ein kopiertes Bild

@@ -1,0 +1,20 @@
+' Rauchzeichen -- die Dateiwahl des Systems, dort wo man zuletzt war
+' (kern/ordner.dh sagt, wo); "" = abgebrochen
+
+FUNCTION oeffnenWahl$(titel AS STRING, filter AS STRING, art AS STRING, sonst AS STRING = "") AS STRING
+    DIM wahl AS STRING = GTK_FILE_OPEN$(fenster, titel, filter, wahlOrdner$(art, sonst))
+    wahlMerken(art, wahl)
+    RETURN wahl
+END FUNCTION
+
+FUNCTION ablageWahl$(titel AS STRING, name AS STRING, filter AS STRING, art AS STRING, sonst AS STRING = "") AS STRING
+    DIM ziel AS STRING = GTK_FILE_SAVE$(fenster, titel, name, filter, wahlOrdner$(art, sonst))
+    wahlMerken(art, ziel)
+    RETURN ziel
+END FUNCTION
+
+' Wo das liegt, was offen ist: neben dem Buch, beim Text; "" = noch nirgends
+FUNCTION offenOrdner$() AS STRING
+    IF projektOffen THEN RETURN PATH_DIR(buch.ordner)
+    RETURN IIF(pfad = "", "", PATH_DIR(pfad))
+END FUNCTION

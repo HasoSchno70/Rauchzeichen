@@ -169,3 +169,45 @@ IMPORT "{sammlung}/../../../ansicht/stil.dh"
 28
 86
 TRUEFALSETRUEFALSE
+
+=== wo eine dateiwahl aufgeht: zuletzt, beim text, sonst dokumente oder bilder
+IMPORT "rz.dh"
+DIM hier AS STRING = REPLACE$(CWD$(), "\", "/")
+FUNCTION kurz$(o AS STRING) AS STRING
+    RETURN REPLACE$(REPLACE$(o, "\", "/"), hier, ".")
+END FUNCTION
+FUNCTION bekannt$(name AS STRING) AS STRING
+    TRY
+        IF DIR_EXISTS(DIR_KNOWN$(name)) THEN RETURN DIR_KNOWN$(name)
+    CATCH e
+    END TRY
+    RETURN ""
+END FUNCTION
+MKDIR("texte") : MKDIR("texte/Buch") : MKDIR("fotos") : MKDIR("weg")
+' beim ersten Mal, und "" wie auf einem System ohne solche Ordner
+PRINT wahlOrdner$("text") = bekannt$("documents"); " "; wahlOrdner$("bild") = bekannt$("pictures"); " "; wahlOrdner$("") = bekannt$("documents")
+PRINT kurz$(wahlOrdner$("text", hier + "/texte"))
+PRINT wahlOrdner$("text", hier + "/gibtsnicht") = bekannt$("documents")
+' gemerkt wird je Art, und das geht vor; abgebrochen aendert nichts
+wahlMerken("text", hier + "/texte/Brief.md")
+wahlMerken("bild", hier + "/fotos/berge.jpg")
+wahlMerken("text", "")
+wahlMerken("", hier + "/weg/x.md")
+PRINT kurz$(wahlOrdner$("text", hier + "/weg")); " "; kurz$(wahlOrdner$("bild")); " "; kurz$(wahlOrdner$("", hier + "/weg")); " ["; einstText$("ordner.", ""); "]"
+' ein Buch ist ein Ordner: das naechste soll daneben, nicht hinein
+wahlMerken("text", hier + "/texte/Buch/projekt.rauch")
+PRINT kurz$(wahlOrdner$("text"))
+' der Ordner ist inzwischen weg
+wahlMerken("ausgabe", hier + "/weg/a.pdf")
+RMDIR("weg")
+PRINT kurz$(wahlOrdner$("ausgabe", hier + "/texte"))
+--- datei rz.dh
+IMPORT "{sammlung}/../../../kern/einstellungen.dh"
+IMPORT "{sammlung}/../../../kern/ordner.dh"
+--- erwartet
+TRUE TRUE TRUE
+./texte
+TRUE
+./texte ./fotos ./weg []
+./texte
+./texte

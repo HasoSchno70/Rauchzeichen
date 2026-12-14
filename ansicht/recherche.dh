@@ -543,7 +543,7 @@ FUNCTION rechercheBefehl(tag AS STRING) AS BOOLEAN
             rechercheNeu("link")
         CASE "recherche_datei"
             IF projektOffen THEN
-                DIM d AS STRING = GTK_FILE_OPEN$(fenster, "In die Recherche aufnehmen", "Bilder und Dokumente|*." + JOIN$(BILD_ENDUNGEN + DOKUMENT_ENDUNGEN, ";*."))
+                DIM d AS STRING = oeffnenWahl$("In die Recherche aufnehmen", "Bilder und Dokumente|*." + JOIN$(BILD_ENDUNGEN + DOKUMENT_ENDUNGEN, ";*."), "recherche")
                 IF d <> "" THEN rechercheDateien([d])
             END IF
         CASE "recherche_ablage"

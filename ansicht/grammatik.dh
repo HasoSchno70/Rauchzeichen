@@ -290,7 +290,7 @@ SUB gramEinrichten()
     t = t + LF + "•  Java " + STR$(JAVA_MINDEST) + " oder neuer, zum Beispiel von adoptium.net"
     t = t + LF + LF + "Ist beides da? Dann zeige im nächsten Schritt die Datei " + GRAM_JAR + " im Ordner von LanguageTool."
     IF GTK_MESSAGE$(fenster, t, "question") <> "yes" THEN RETURN
-    DIM wahl AS STRING = GTK_FILE_OPEN$(fenster, "LanguageTool zeigen", "LanguageTool|" + GRAM_JAR)
+    DIM wahl AS STRING = oeffnenWahl$("LanguageTool zeigen", "LanguageTool|" + GRAM_JAR, "woerterbuch")
     IF wahl = "" THEN RETURN
     gramJar = REPLACE$(wahl, "\", "/")
     gramJava = ""
