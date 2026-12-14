@@ -1,0 +1,281 @@
+' Rauchzeichen -- alle Notizen (Strg+M oder links "Notizen"): rechts, was im
+' Text als <!-- ... --> und zu den Szenen notiert ist, Szene fuer Szene. Ein
+' Klick zeigt die Stelle, der Haken davor erledigt sie.
+'
+' Auf dem Blatt ist das Abhaken ein Schritt fuer Rueckgaengig; in einer Szene,
+' die nicht offen ist, aendert es ihre Datei -- dort nimmt man den Haken
+' wieder weg.
+
+CONST NO_ZEILEN = 250           ' mehr zeigt die Liste nicht
+
+FUNCTION noSichtbar() AS BOOLEAN
+    RETURN rechts = "notizen" AND NOT fokus AND NOT startAn
+END FUNCTION
+
+FUNCTION noFilter$() AS STRING
+    RETURN NOTIZ_FILTER[MAX(0, GTK_GET_SELECTED(noWahl))]
+END FUNCTION
+
+' Nach jeder Aenderung am Text, an den Angaben zur Szene oder der Gliederung.
+' Die Dateien liest es nur, wenn die Liste neu aufgeht oder sich aendert, was
+' in der Gliederung steht.
+SUB noAktualisieren()
+    IF NOT noSichtbar() THEN RETURN
+    DIM kennung AS STRING = "-"
+    IF projektOffen THEN kennung = buch.ordner + LF + JOIN$([e.datei FOR e IN buch.liste], LF)
+    IF kennung <> noKennung THEN
+        noKennung = kennung
+        noAufBlatt = []
+        noUnlesbar = []
+        IF projektOffen THEN
+            noSzenen = [NEW Notizszene(e) FOR e IN buch.liste WHERE e.art = "szene"]
+        ELSE
+            noSzenen = [NEW Notizszene(NIL)]
+        END IF
+    END IF
+    infoHolen()
+    DIM s AS Notizszene
+    FOR EACH s IN noSzenen
+        IF noAufDemBlatt(s.eintrag) THEN
+            s.text = blattSzeneText$(s.eintrag)
+            s.gelesen = TRUE
+        ELSEIF ARRAY_INDEXOF(noAufBlatt, s.eintrag) >= 0 THEN
+            s.gelesen = FALSE            ' eben noch auf dem Blatt: jetzt gilt ihre Datei
+        END IF
+        IF NOT s.gelesen THEN
+            TRY
+                s.text = szenenText$(buch, s.eintrag)
+            CATCH e
+                s.text = ""
+                ARRAY_PUSH(noUnlesbar, s.eintrag.titel)
+            END TRY
+            s.gelesen = TRUE
+        END IF
+        notizenErneuern(s)
+    NEXT
+    noAufBlatt = blattSzenen()
+    noListeZeigen()
+END SUB
+
+' Was eben erst einen Haken bekam (oder verlor), bleibt bis zur naechsten Wahl
+' stehen: sonst rutschte die naechste unter die Maus, und ein Irrtum waere fort.
+FUNCTION noZuSehen(n AS Randnotiz, welche AS STRING) AS BOOLEAN
+    RETURN notizPasst(n, welche) OR ARRAY_INDEXOF(noEben, noSchluessel$(n)) >= 0
+END FUNCTION
+
+FUNCTION noSchluessel$(n AS Randnotiz) AS STRING
+    RETURN noDatei$(n.eintrag) + LF + n.ort + LF + n.wort
+END FUNCTION
+
+FUNCTION noDatei$(e AS Eintrag) AS STRING
+    IF e = NIL THEN RETURN ""
+    RETURN e.datei
+END FUNCTION
+
+FUNCTION noAufDemBlatt(e AS Eintrag) AS BOOLEAN
+    RETURN NOT projektOffen OR e = offenEintrag OR stueckVon(e) >= 0
+END FUNCTION
+
+SUB noListeZeigen()
+    DIM welche AS STRING = noFilter$()
+    DIM texte AS ARRAY OF STRING
+    DIM gezeigt AS ARRAY OF Randnotiz
+    DIM zahl AS INTEGER = 0
+    DIM s AS Notizszene
+    DIM n AS Randnotiz
+    DIM alle AS INTEGER = 0
+    FOR EACH s IN noSzenen
+        DIM dabei AS ARRAY OF Randnotiz = [x FOR x IN s.notizen WHERE noZuSehen(x, welche)]
+        alle = alle + LEN(dabei)
+        IF LEN(dabei) > 0 AND zahl < NO_ZEILEN THEN
+            IF projektOffen THEN
+                ARRAY_PUSH(texte, "s" + CHR$(9) + s.eintrag.titel + CHR$(9) + tausender$(LEN(dabei)))
+                ARRAY_PUSH(gezeigt, NIL)
+            END IF
+            FOR EACH n IN dabei
+                IF zahl >= NO_ZEILEN THEN EXIT FOR
+                ARRAY_PUSH(texte, IIF(n.quelle, "q", IIF(n.fertig, "x", "o")) + CHR$(9) + n.wort + CHR$(9) + n.ort)
+                ARRAY_PUSH(gezeigt, n)
+                zahl = zahl + 1
+            NEXT
+        END IF
+    NEXT
+    noZeilen = gezeigt
+    DIM summe AS STRING = notizenZeile$(noSzenen)
+    IF LEN(noUnlesbar) > 0 THEN summe = summe + LF + "Nicht lesbar: " + JOIN$(noUnlesbar, ", ")
+    GTK_SET_TEXT(noSumme, summe)
+    DIM mehr AS INTEGER = alle - zahl
+    DIM rest AS STRING = IIF(mehr > 0, "… und " + tausender$(mehr) + " weitere", "")
+    IF zahl = 0 AND welche <> "fertig" THEN rest = "Strg+Umschalt+M setzt eine Notiz an die Schreibmarke. Sie steht später nicht im Buch."
+    GTK_SET_TEXT(noRest, rest)
+    GTK_SET_PROPERTY(noRest, "visible", rest <> "")
+    DIM kennung AS STRING = JOIN$(texte, LF)
+    IF kennung = noListenKennung THEN RETURN
+    noListenKennung = kennung
+    GTK_LISTBOX_CLEAR(noLeiste)
+    noKaesten = []
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(texte) - 1
+        DIM teile AS ARRAY OF STRING = SPLIT$(texte[i], CHR$(9))
+        DIM zeile AS GTKWIDGET = GTK_BOX(FALSE, 8)
+        DIM l AS GTKWIDGET = GTK_LABEL(teile[1])
+        GTK_SET_PROPERTY(l, "xalign", 0.0)
+        GTK_SET_PROPERTY(l, "ellipsize", "end")
+        IF teile[0] = "s" THEN
+            GTK_ADD_CLASS(l, "fundszene")
+            GTK_ADD(zeile, l, expand: TRUE)
+            DIM z AS GTKWIDGET = GTK_LABEL(teile[2])
+            GTK_ADD_CLASS(z, "zahl")
+            GTK_ADD(zeile, z)
+            ARRAY_PUSH(noKaesten, NIL)
+        ELSE
+            IF teile[0] = "q" THEN
+                ARRAY_PUSH(noKaesten, NIL)
+                GTK_ADD_CLASS(l, "noquelle")
+                GTK_SET_PROPERTY(l, "margin-start", 26)
+            ELSE
+                DIM k AS GTKWIDGET = GTK_CHECKBOX("", teile[0] = "x")
+                GTK_SET_PROPERTY(k, "valign", "start")
+                GTK_SET_PROPERTY(k, "focus-on-click", FALSE)
+                GTK_SET_PROPERTY(k, "tooltip-text", IIF(teile[0] = "x", "Doch noch offen", "Erledigt"))
+                GTK_CONNECT(k, "toggled", "no_haken:" + STR$(i))
+                GTK_ADD(zeile, k)
+                ARRAY_PUSH(noKaesten, k)
+                IF teile[0] = "x" THEN GTK_ADD_CLASS(l, "nofertig")
+            END IF
+            GTK_SET_PROPERTY(l, "wrap", TRUE)
+            GTK_SET_PROPERTY(l, "lines", 4)
+            GTK_SET_PROPERTY(l, "tooltip-text", IIF(teile[2] = "szene", "Notiz zur Szene (F7): ", "") + teile[1])
+            GTK_ADD_CLASS(l, "fundzeile")
+            GTK_ADD(zeile, l, expand: TRUE)
+            IF teile[2] = "szene" THEN
+                DIM wo AS GTKWIDGET = GTK_LABEL("zur Szene")
+                GTK_SET_PROPERTY(wo, "valign", "start")
+                GTK_ADD_CLASS(wo, "noort")
+                GTK_ADD(zeile, wo)
+            END IF
+        END IF
+        GTK_ADD(noLeiste, zeile)
+        GTK_SHOW(zeile)
+    NEXT
+END SUB
+
+SUB noAnsicht()
+    GTK_SET_PROPERTY(noFeld, "visible", noSichtbar())
+    GTK_SET_CHECKED(kNotizen, rechts = "notizen")
+    GTK_SET_CHECKED(pNotizen, rechts = "notizen")
+    IF noSichtbar() THEN
+        noAktualisieren()
+    ELSE
+        noVergessen()
+        noEben = []
+    END IF
+END SUB
+
+' Beim naechsten Mal alles neu lesen
+SUB noVergessen()
+    noKennung = ""
+    noAufBlatt = []
+END SUB
+
+' Zeigt eine Notiz auf dem Blatt; FALSE = ihre Szene ging nicht auf
+FUNCTION noSpringen(n AS Randnotiz) AS BOOLEAN
+    uebersichtSetzen(FALSE)
+    IF projektOffen AND n.eintrag <> offenEintrag THEN
+        IF NOT szeneOeffnen(n.eintrag) THEN RETURN FALSE
+    END IF
+    DIM ab AS INTEGER = blattSzeneAb(n.eintrag)
+    IF n.ort = "szene" THEN
+        GTK_TEXT_SET_CURSOR(blatt, ab)
+        GTK_TEXT_SCROLL_TO(blatt, ab, 0.1)
+        RETURN TRUE
+    END IF
+    GTK_TEXT_SELECT(blatt, ab + n.von, ab + n.bis)
+    GTK_TEXT_SCROLL_TO(blatt, ab + n.von, 0.35)
+    RETURN TRUE
+END FUNCTION
+
+' Erledigt oder doch nicht; FALSE = sie steht nicht mehr so da
+FUNCTION noAbhaken(n AS Randnotiz, fertig AS BOOLEAN) AS BOOLEAN
+    IF n.fertig = fertig THEN RETURN TRUE
+    IF n.ort = "szene" THEN
+        IF NOT szeneAbhaken(n, fertig) THEN RETURN FALSE
+        ' was im Feld steht, gilt beim Sichern
+        IF infoEintrag = n.eintrag THEN GTK_SET_TEXT(infoNotiz, n.eintrag.notiz)
+        projektSichern()
+        uebersichtZeigen()
+        RETURN TRUE
+    END IF
+    IF noAufDemBlatt(n.eintrag) THEN
+        DIM ab AS INTEGER = blattSzeneAb(n.eintrag)
+        IF textAbgehakt(blattSzeneText$(n.eintrag), n, fertig) = NIL THEN RETURN FALSE
+        DIM a, b AS INTEGER
+        DIM neu AS STRING
+        (a, b, neu) = hakenAenderung(n, fertig)
+        GTK_TEXT_REPLACE(blatt, ab + n.von + a, ab + n.von + b, neu)
+        auszeichnenGleich()
+        RETURN TRUE
+    END IF
+    TRY
+        DIM u AS Umschrift = textAbgehakt(szenenText$(buch, n.eintrag), n, fertig)
+        IF u = NIL THEN RETURN FALSE
+        umschreiben(buch, [u], offenEintrag)
+    CATCH e
+        melden("Nicht abgehakt: " + e)
+        RETURN FALSE
+    END TRY
+    RETURN TRUE
+END FUNCTION
+
+' Eben Getipptes zuerst, dann alles, was vom Text abhaengt
+SUB auszeichnenGleich()
+    textHolen()
+    auszeichnen()
+END SUB
+
+FUNCTION noBefehl(tag AS STRING) AS BOOLEAN
+    IF LEFT$(tag, 3) <> "no_" THEN RETURN FALSE
+    IF LEFT$(tag, 9) = "no_haken:" THEN
+        DIM i AS INTEGER = INT(VAL(MID$(tag, 9)))
+        IF i >= LEN(noKaesten) THEN RETURN TRUE
+        IF noKaesten[i] = NIL THEN RETURN TRUE
+        DIM an AS BOOLEAN = GTK_GET_CHECKED(noKaesten[i])
+        DIM n AS Randnotiz = noZeilen[i]
+        IF an = n.fertig THEN RETURN TRUE
+        ' was eben getippt wurde, kann sie verschoben haben
+        IF textNeu THEN
+            auszeichnenGleich()
+            IF i < LEN(noZeilen) THEN n = noZeilen[i]
+            IF n = NIL THEN RETURN TRUE
+        END IF
+        IF noAbhaken(n, an) THEN
+            ARRAY_PUSH(noEben, noSchluessel$(n))
+        ELSE
+            melden("Diese Notiz ist inzwischen eine andere")
+        END IF
+        noVergessen()                    ' auch, was in den Dateien steht
+        noListenKennung = "-"
+        noAktualisieren()
+        RETURN TRUE
+    END IF
+    SELECT CASE tag
+        CASE "no_knopf", "no_menue"
+            rechtsSetzen("notizen", GTK_GET_CHECKED(IIF(tag = "no_menue", pNotizen, kNotizen)))
+        CASE "no_zu"
+            rechtsSetzen("notizen", FALSE)
+        CASE "no_wahl"
+            noEben = []
+            noListeZeigen()
+        CASE "no_zeile"
+            DIM z AS INTEGER = GTK_GET_SELECTED(noLeiste)
+            IF textNeu THEN auszeichnenGleich()
+            IF z >= 0 AND z < LEN(noZeilen) THEN
+                DIM ziel AS Randnotiz = noZeilen[z]
+                IF ziel = NIL THEN ziel = noZeilen[MIN(z + 1, LEN(noZeilen) - 1)]     ' die Ueberschrift meint die erste darunter
+                IF noSpringen(ziel) THEN GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+            END IF
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    RETURN TRUE
+END FUNCTION

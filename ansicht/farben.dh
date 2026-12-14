@@ -7,7 +7,7 @@
 '
 ' Ohne Oberflaeche pruefbar (tests/pruef/rauchzeichen/farben.dhtest).
 
-CONST BEREICHE = "schreiben ueber pinn strang szene karten recherche korrektur stil suche buch"
+CONST BEREICHE = "schreiben ueber pinn strang szene karten recherche notizen korrektur stil suche buch"
 CONST KAPITEL_FARBEN = 8        ' kf0 bis kf7
 CONST STRANG_FARBEN = 8         ' sf0 bis sf7
 
@@ -114,6 +114,8 @@ FUNCTION farbPaar$(name AS STRING) AS STRING
             RETURN "#a5325c #f58bb0"
         CASE "b_recherche"
             RETURN "#ad3b34 #ff8d80"
+        CASE "b_notizen"
+            RETURN "#8b3a92 #e29ae8"
         CASE "b_korrektur"
             RETURN "#17708f #67c3e6"
         CASE "b_stil"

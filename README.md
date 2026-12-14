@@ -14,7 +14,7 @@ Grammatik aus dem Modul `grammar`.
 
 **Ein Arbeitsplatz mit eigenen Farben.** Ganz links steht die Leiste mit den
 Bereichen, jeder in seiner Farbe: *Schreiben*, *Übersicht*, *Pinnwand*,
-*Zeitstrahl*, *Szene*, *Karten*, *Recherche*, *Korrektur*, *Stil*, *Finden* und *Buch*; dieselbe Farbe trägt rechts der Kopf
+*Zeitstrahl*, *Szene*, *Karten*, *Recherche*, *Notizen*, *Korrektur*, *Stil*, *Finden* und *Buch*; dieselbe Farbe trägt rechts der Kopf
 des Feldes, das der Knopf öffnet. Ein zweiter Klick oder das Kreuz im Kopf
 schließt es. Was ein Projekt braucht, ist blass, solange keines offen ist.
 
@@ -24,9 +24,31 @@ ihren Farben, ebenso der Stand jeder Szene.
 
 **Das Fenster** geht beim ersten Mal so groß auf, wie es der Bildschirm
 hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
-Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text.
+Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text. Wird es
+niedrig, zeigt die Leiste links nur noch die Sinnbilder.
 
-## Stand: Stufe 28 – Ausrichten und Schreibstatistik
+## Stand: Stufe 29 – Alle Notizen
+
+![Rechts alle Notizen des Buchs mit Haken, links im Text die Stelle dazu](screenshot-notizen.png)
+
+**Was noch zu tun ist, auf einen Blick.** `Strg+M` oder *Notizen* in der Leiste
+links sammelt, was im Text als Notiz steht (`Strg+Umschalt+M`) und was zu den
+Szenen notiert ist (`F7`), Szene für Szene durch das ganze Buch.
+
+- **Ein Klick zeigt die Stelle,** auch wenn die Szene gerade nicht offen ist.
+- **Der Haken davor erledigt sie.** Auf dem Blatt ist sie dann durchgestrichen und
+  aus der Liste verschwindet sie beim nächsten Öffnen, nicht schon unter der Maus.
+  Ein zweiter Klick macht sie wieder offen; im offenen Text geht auch Rückgängig.
+- **Offen, erledigt oder alles** wählt man oben. *Alle* zeigt auch die Quellen, die
+  die Recherche in den Text setzt; abzuhaken gibt es dort nichts.
+- **Im Text** steht der Haken vorn in der Notiz: `<!-- ✓ Karte prüfen -->`. Wer
+  `[x]` schreibt, meint dasselbe.
+
+Eine Notiz darf über mehrere Absätze gehen. Bisher kam dann alles nach ihrem
+ersten Absatz mit ins Buch; jetzt bleibt sie ganz draußen. Auch als Wörter zählen
+Notizen nicht mehr, die Zahlen können darum etwas kleiner sein als vorher.
+
+Aus Stufe 28 – Ausrichten und Schreibstatistik:
 
 ![Ein Lied steht mittig, seine Unterschrift rechts; daneben die Schreibstatistik](screenshot-statistik.png)
 
@@ -868,7 +890,8 @@ von Brief und Artikel und welche Seiten gemeint sind, `bilder.dhtest` Bilder und
 Fußnoten vom Text bis in jede Ausgabe und zurück aus Word, `synonyme.dhtest` andere
 Wörter: das Nachschlagen, die Reihenfolge und das Beugen, `ausrichtung.dhtest`
 mittige und rechtsbündige Absätze vom Blatt bis in jede Ausgabe, `statistik.dhtest`
-das Mitzählen, Wochen, Monate und die Vorhersage – alle zweiunddreißig
+das Mitzählen, Wochen, Monate und die Vorhersage, `notizen.dhtest` das Finden
+und Abhaken der Notizen und dass sie nicht ins Buch kommen – alle dreiunddreißig
 ohne Oberfläche. `grammatik.dhtest`
 prüft, was vom Modul `grammar` auf das Blatt kommt, was LanguageTool gefragt
 wird und was von seiner Antwort gilt; es braucht kein LanguageTool, ein kleiner Ersatz (`_sprachdienst.dh`) antwortet an
@@ -877,7 +900,7 @@ seiner Stelle. `programm.dhtest` prüft das ganze Programm mit GTK:
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
 dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
-`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-daneben` mit dem zweiten Text neben dem Blatt, `--probe-blattbilder` mit den Bildern im Text, `--probe-lage` mit der Ausrichtung, `--probe-statistik` mit der Schreibstatistik, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-Dateien, `--probe-bilder` mit Bildern und Fußnoten, `--probe-synonyme` mit den anderen Wörtern, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
+`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-daneben` mit dem zweiten Text neben dem Blatt, `--probe-blattbilder` mit den Bildern im Text, `--probe-lage` mit der Ausrichtung, `--probe-statistik` mit der Schreibstatistik, `--probe-notizen` mit der Liste aller Notizen, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-Dateien, `--probe-bilder` mit Bildern und Fußnoten, `--probe-synonyme` mit den anderen Wörtern, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
 ganzen Projekt, `--probe-bereiche` mit der Leiste links, `--probe-recherche` mit der
 Recherche (geöffnet wird dabei nichts); `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
@@ -942,7 +965,8 @@ Zeile, ohne den Text anzufassen; was zu sehen ist, prüfen die Proben mit
 26. ~~Bilder in den Sicherungen~~
 27. ~~Zwei Texte nebeneinander~~
 28. ~~Bilder auf dem Blatt~~
-29. ~~Absätze links, mittig und rechts; Schreibstatistik~~ (dieser Stand)
+29. ~~Absätze links, mittig und rechts; Schreibstatistik~~
+30. ~~Alle Notizen des Buchs, zum Anklicken und Abhaken~~ (dieser Stand)
 
 ## Lizenz
 

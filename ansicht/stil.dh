@@ -53,6 +53,7 @@ FUNCTION themaCss$(t AS STRING) AS STRING
         c = c + l + " button:disabled { opacity: 0.35; }" + nl
     NEXT
     c = c + k + " .schiene { background-color: " + farbe$(t, "leistenrand") + "; }" + nl
+    c = c + k + " .schiene scrolledwindow, " + k + " .schiene viewport { background-color: transparent; background-image: none; border: none; }" + nl
     c = c + k + " .schiene button { border-left: 4px solid transparent; }" + nl
     c = c + k + " .schiene separator { background-color: " + farbe$(t, "rahmenhell") + "; }" + nl
     DIM bereich AS STRING
@@ -146,6 +147,10 @@ FUNCTION themaCss$(t AS STRING) AS STRING
         DIM kf2 AS ARRAY OF STRING = SPLIT$(art, " ")
         c = c + k + " .chip.kk_" + kf2[0] + " { background-color: " + farbe$(t, kf2[1]) + "; border: none; }" + nl
     NEXT
+    ' alle Notizen: Erledigtes und Quellen treten zurueck
+    c = c + k + " .notizfeld row { border-bottom: 1px solid " + misch$(feldGrund$(t, "notizen"), farbe$(t, "linie"), 0.6) + "; }" + nl
+    c = c + k + " .notizfeld row:selected { background-color: " + chipGrund$(t, "b_notizen") + "; border-left-color: " + farbe$(t, "b_notizen") + "; }" + nl
+    c = c + k + " .notizfeld .nofertig, " + k + " .notizfeld .noquelle, " + k + " .notizfeld .noort { color: " + farbe$(t, "leise") + "; }" + nl
     DIM kg AS STRING = k + " .korrekturfeld"
     c = c + kg + " row { border-bottom: 1px solid " + misch$(feldGrund$(t, "korrektur"), farbe$(t, "linie"), 0.6) + "; }" + nl
     c = c + kg + " row:selected { background-color: " + chipGrund$(t, "b_korrektur") + "; border-left-color: " + farbe$(t, "b_korrektur") + "; }" + nl
@@ -421,6 +426,9 @@ FUNCTION stilCss$() AS STRING
     c = c + ".schiene button { padding: 6px 8px 4px 4px; margin: 0; border-radius: 0; min-width: 72px; }" + nl
     c = c + ".schiene button label { font-size: 8pt; }" + nl
     c = c + ".schiene button image { -gtk-icon-transform: scale(1.35); margin-bottom: 5px; }" + nl
+    c = c + ".schiene.knapp button label { font-size: 1px; min-height: 0; opacity: 0; }" + nl
+    c = c + ".schiene.knapp button { padding: 5px 8px 3px 4px; }" + nl
+    c = c + ".schiene.knapp button image { margin-bottom: 0; }" + nl
     c = c + ".schiene separator { min-height: 1px; margin: 7px 14px; }" + nl
     c = c + ".formatleiste { padding: 5px 10px; margin: 14px 12px 12px 12px; border-radius: 12px; box-shadow: 0 2px 8px rgba(10, 30, 40, 0.16); }" + nl
     c = c + ".filterleiste { padding: 9px 14px 9px 20px; margin: 0; border-radius: 0; box-shadow: none; }" + nl
@@ -516,6 +524,14 @@ FUNCTION stilCss$() AS STRING
     c = c + ".projektsuche > .lesbarkeit { padding-bottom: 8px; }" + nl
     c = c + ".korrekturfeld row .fundszene { font-family: " + SERIF + "; font-weight: bold; font-size: 10.5pt; }" + nl
     c = c + ".korrekturfeld row .fundzeile { font-family: " + SERIF + "; font-size: 10.5pt; padding: 2px 0; }" + nl
+    c = c + ".notizfeld row .fundszene { font-family: " + SERIF + "; font-weight: bold; font-size: 10.5pt; }" + nl
+    c = c + ".notizfeld row .fundzeile { font-family: " + SERIF + "; font-size: 10.5pt; padding: 2px 0; }" + nl
+    c = c + ".notizfeld row .nofertig { text-decoration-line: line-through; }" + nl
+    c = c + ".notizfeld row .noquelle { font-style: italic; }" + nl
+    c = c + ".notizfeld row .noort { font-size: 8.5pt; padding-top: 4px; }" + nl
+    c = c + ".notizfeld row checkbutton { margin: 3px 0 0 0; padding: 0; }" + nl
+    c = c + ".notizfeld > scrolledwindow { margin-top: 10px; }" + nl
+    c = c + ".notizfeld > .leer { padding: 10px 18px; }" + nl
     c = c + ".kkkarte { padding: 12px 14px 4px 14px; }" + nl
     c = c + ".kkwort { font-family: " + SERIF + "; font-size: 13pt; font-weight: bold; }" + nl
     c = c + ".kkgrund { font-size: 9.5pt; padding-bottom: 4px; }" + nl

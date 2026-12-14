@@ -116,6 +116,7 @@ SUB projektListeBauen(wahl AS INTEGER)
     uebersichtZeigen()
     ausgabeZeigen()
     psAktualisieren()
+    noAktualisieren()
     nbZeigen()
 END SUB
 
@@ -215,6 +216,7 @@ SUB projektUebernehmen(p AS Projekt, szene AS INTEGER)
     ausNur = FALSE
     ausErgebnis = ""
     psVergessen()
+    noVergessen()
     buch = p
     gliederungPlatte = READALL(projektDatei$(p))
     projektOffen = TRUE
@@ -271,6 +273,7 @@ SUB projektSchliessen()
     ausAb = NIL
     ausNur = FALSE
     psVergessen()
+    noVergessen()
     zielleisteSetzen(FALSE)
     karten = []
     genannt = []

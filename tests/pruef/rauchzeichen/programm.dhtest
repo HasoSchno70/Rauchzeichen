@@ -258,7 +258,7 @@ RAUCHZEICHEN_RUHE_MS=300
 startseite=nein
 --- erwartet
 Start: Startseite - | Rauchzeichen /  | Leisten FALSE FALSE FALSE | Menue FALSE FALSE FALSE TRUE
-  WEITERSCHREIBEN | Brief an Oma | ~ | 15 Wörter | FALSE 0.00 | Weiterschreiben TRUE
+  WEITERSCHREIBEN | Brief an Oma | ~ | 12 Wörter | FALSE 0.00 | Weiterschreiben TRUE
   » Liebe Oma,
   Regal TRUE TRUE 3 von 4
     Nebel über dem Tal | Elanda Asche | 10 Wörter | Zwei | 19 | TRUE | TRUE
@@ -268,7 +268,7 @@ Start: Startseite - | Rauchzeichen /  | Leisten FALSE FALSE FALSE | Menue FALSE 
 Weiter: - Blatt | brief.md / Brief an Oma | Leisten TRUE TRUE TRUE | Menue TRUE FALSE TRUE TRUE
   Marke 50 FALSE
 Wieder: Startseite - | Rauchzeichen /  | Leisten FALSE FALSE FALSE | Menue FALSE FALSE FALSE TRUE
-  WEITERSCHREIBEN | Brief an Oma | ~ | 15 Wörter | FALSE 0.00 | Weiterschreiben TRUE
+  WEITERSCHREIBEN | Brief an Oma | ~ | 12 Wörter | FALSE 0.00 | Weiterschreiben TRUE
   » Liebe Oma, danke für den Kuchen. Er war gut.
 Esc: - Blatt | brief.md / Brief an Oma | Leisten TRUE TRUE TRUE | Menue TRUE FALSE TRUE TRUE
 Buch aus dem Regal: - Blatt | Zwei / Nebel über dem Tal · Anfang | Leisten TRUE TRUE TRUE | Menue TRUE TRUE TRUE TRUE
@@ -277,12 +277,12 @@ Ueber der Uebersicht: Startseite - | Rauchzeichen /  | Leisten FALSE FALSE FALSE
   WEITERSCHREIBEN | Nebel über dem Tal | Anfang · Zwei | 10 von 20 Wörtern | TRUE 0.50 | Weiterschreiben TRUE
   » Der Nebel hob sich.
   Regal TRUE TRUE 3 von 4
-    Brief an Oma |  | 15 Wörter |  | 5 | FALSE | TRUE
+    Brief an Oma |  | 12 Wörter |  | 5 | FALSE | TRUE
     Verschollen | Rauk | 300 Wörter |  | 0 | FALSE | FALSE
     notiz |  | 2 Wörter |  | 0 | FALSE | TRUE
   Platte: Nebel über dem Tal 19; Brief an Oma 5; Verschollen 0; notiz 0;
   Regal TRUE TRUE 2 von 3
-    Brief an Oma |  | 15 Wörter |  | 5 | FALSE | TRUE
+    Brief an Oma |  | 12 Wörter |  | 5 | FALSE | TRUE
     notiz |  | 2 Wörter |  | 0 | FALSE | TRUE
   Platte: Nebel über dem Tal 19; Brief an Oma 5; notiz 0;
   Datei bleibt: TRUE
@@ -295,7 +295,7 @@ Entwurf: Startseite - | Rauchzeichen /  | Leisten FALSE FALSE FALSE | Menue FALS
   » Es war einmal
   Regal TRUE TRUE 3 von 3
     Nebel über dem Tal | Elanda Asche | 10 Wörter | Zwei | 3 | TRUE | TRUE
-    Brief an Oma |  | 15 Wörter |  | 5 | FALSE | TRUE
+    Brief an Oma |  | 12 Wörter |  | 5 | FALSE | TRUE
     notiz |  | 2 Wörter |  | 0 | FALSE | TRUE
   Schalter: FALSE
 Ende.
@@ -1511,10 +1511,10 @@ Zu: FALSE PDF – gesetztes Buch [] [] Deutsch | Umfang TRUE , Seite TRUE, Bild 
 Leer: TRUE PDF – gesetztes Buch [] [] Deutsch | Umfang FALSE , Seite TRUE, Bild FALSE, Titelei TRUE
   Da ist noch nichts auszugeben. | FALSE
 Text: TRUE PDF – gesetztes Buch [] [] Deutsch | Umfang FALSE , Seite TRUE, Bild FALSE, Titelei TRUE
-  7 Wörter | TRUE
+  6 Wörter | TRUE
 Vorgabe: Salz
 HTML: TRUE HTML – eine Webseite [] [] Deutsch | Umfang FALSE , Seite FALSE, Bild FALSE, Titelei TRUE
-  7 Wörter | TRUE
+  6 Wörter | TRUE
 eins TRUE: Salz Salz Elanda Asche Inhalt Eins Zwei Vorn. Eins a Zwei b
 zwei TRUE: Pfeffer Vorn. Eins a Zwei b
 Name: Pfeffer
@@ -1523,7 +1523,7 @@ TRUE
 PDF: TRUE PDF – gesetztes Buch [Pfeffer] [ Elanda  Asche ] Deutsch | Umfang FALSE , Seite TRUE, Bild FALSE, Titelei TRUE
   7 Seiten | TRUE
 Danach: TRUE PDF – gesetztes Buch [Pfeffer] [ Elanda  Asche ] Deutsch | Umfang FALSE , Seite TRUE, Bild FALSE, Titelei TRUE
-  7 Wörter | TRUE
+  6 Wörter | TRUE
 TRUE pdf|a6|serif|9.0|FALSE|TRUE|TRUE|FALSE|FALSE|de|-1|FALSE
 Bild: bild.png TRUE
 Vorschau: Pfeffer.epub TRUE mimetype META-INF/container.xml buch/stil.css buch/umschlag.png buch/umschlag.xhtml buch/titel.xhtml buch/text001.xhtml buch/text002.xhtml buch/text003.xhtml buch/verzeichnis.xhtml buch/verzeichnis.ncx buch/inhalt.opf
@@ -2692,4 +2692,115 @@ Monate: 12 TRUE
 efbbbf
 Tag;Text;Wörter / 2020-01-01;"ohne Namen";77 / T-4;"Glut";600 / T-2;"Glut";400 / T-0;"Glut";3 / T-0;"ohne Namen";4 / T-0;"x.md";100 / 
 Zu: FALSE
+Ende.
+
+=== alle notizen: abhaken auf dem blatt, in dateien und zur szene, springen, filter
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei daten/einstellungen.ini
+[ansicht]
+rechts=
+[fenster]
+breite=1200
+hoehe=680
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-notizen
+--- erwartet
+Leer: TRUE Noch keine Notizen. | Strg+Umschalt+M setzt eine Notiz an die Schreibmarke. Sie steht später nicht im Buch.
+Noch nichts darin: TRUE Noch keine Notizen. | Strg+Umschalt+M setzt eine Notiz an die Schreibmarke. Sie steht später nicht im Buch.
+Getippt: TRUE 1 offen
+    [ ] Welches?
+Ein<!-- ✓ Welches? --> Wort.
+Erledigt: TRUE Alles erledigt: 1 Notiz.
+    [x] Welches?
+durchgestrichen TRUE FALSE
+Leiste: TRUE TRUE
+TRUE
+Projekt: TRUE 2 offen, 1 erledigt
+    s Rauk ging 1
+    [ ] Wohin?
+    s Asche kam 1
+    [ ] Erster Absatz. Zweiter.
+Zur Szene: TRUE 3 offen, 2 erledigt
+    s Rauk ging 2
+    [ ] Wetter? (zur Szene)
+    [ ] Wohin?
+    s Asche kam 1
+    [ ] Erster Absatz. Zweiter.
+Erledigte: TRUE 3 offen, 2 erledigt
+    s Rauk ging 1
+    [x] Uhrzeit? (zur Szene)
+    s Asche kam 1
+    [x] Woher?
+Alle: TRUE 3 offen, 2 erledigt
+    s Rauk ging 3
+    [ ] Wetter? (zur Szene)
+    [x] Uhrzeit? (zur Szene)
+    [ ] Wohin?
+    s Asche kam 2
+    [x] Woher?
+    [ ] Erster Absatz. Zweiter.
+    s Alt 1
+        Quelle: Kosmos
+Vorher:
+    Rauk ging 2: Rauk ging. <!-- Wohin? --> | Wetter?//✓ Uhrzeit?
+    Asche kam 4: Asche kam. <!-- [x] Woher? -->//<!-- Erster Absatz.//Zweiter. -->/Und blieb.
+    Nichts 1: Nichts.
+    Alt 1: > Alt.//<!-- Quelle: Kosmos -->
+Auf dem Blatt: TRUE 2 offen, 3 erledigt
+    s Rauk ging 2
+    [ ] Wetter? (zur Szene)
+    [x] Wohin?
+    s Asche kam 1
+    [ ] Erster Absatz. Zweiter.
+Rauk ging. <!-- ✓ Wohin? -->
+Rauk ging. <!-- Wohin? -->
+Feld: ✓ Wetter?//✓ Uhrzeit?
+Offen: Rauk ging
+Alles abgehakt: TRUE Alles erledigt: 5 Notizen.
+    s Rauk ging 2
+    [x] Wetter? (zur Szene)
+    [x] Wohin?
+    s Asche kam 1
+    [x] Erster Absatz. Zweiter.
+Zwei doch nicht: TRUE 2 offen, 3 erledigt
+    s Rauk ging 2
+    [ ] Wetter? (zur Szene)
+    [x] Wohin?
+    s Asche kam 1
+    [ ] Erster Absatz. Zweiter.
+Nachher:
+    Rauk ging 2: Rauk ging. <!-- ✓ Wohin? --> | Wetter?//✓ Uhrzeit?
+    Asche kam 4: Asche kam. <!-- [x] Woher? -->//<!-- Erster Absatz.//Zweiter. -->/Und blieb.
+    Nichts 1: Nichts.
+    Alt 1: > Alt.//<!-- Quelle: Kosmos -->
+Neu gewaehlt: TRUE 2 offen, 3 erledigt
+    s Rauk ging 1
+    [ ] Wetter? (zur Szene)
+    s Asche kam 1
+    [ ] Erster Absatz. Zweiter.
+Klick: Rauk ging 0 []
+Klick: Asche kam 32 [<!-- Erster Absatz.//Zweiter. -->]
+Dort: TRUE 2 offen, 3 erledigt
+    s Rauk ging 1
+    [ ] Wetter? (zur Szene)
+    s Asche kam 1
+    [ ] Erster Absatz. Zweiter.
+Und dann: Asche kam. <!-- [x] Woher? -->
+
+<!-- ✓ Erster Absatz.
+
+Zweiter. -->
+Und blieb.
+
+Klick: Rauk ging 0 []
+Schnell weg: TRUE 2 offen, 4 erledigt
+    s Rauk ging 2
+    [ ] Wetter? (zur Szene)
+    [ ] Schnell?
+Zu: FALSE FALSE FALSE
 Ende.

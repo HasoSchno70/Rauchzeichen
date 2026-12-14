@@ -1,0 +1,154 @@
+' Alle Notizen von Rauchzeichen ohne Oberflaeche: finden, abhaken, filtern --
+' und dass sie weder ins Buch kommen noch als Woerter zaehlen.
+
+=== im text finden
+IMPORT "rz.dh"
+zeig(notizenImText(!"Eins <!-- erste --> zwei <!--✓ zweite--><!-- [x] dritte --> <!-- [ ] vierte -->\n<!--   -->\n<!-- fünfte\r\n\r\n  Absatz -->\n<!-- Quelle: Holm --> <!-- Quelle? --> <!-- offen\n", NIL))
+PRINT LEN(notizenImText("ohne", NIL))
+--- datei rz.dh
+IMPORT "{sammlung}/_notizen.dh"
+--- erwartet
+-  text 5-19 [erste]
+x  text 25-40 [zweite]
+x  text 40-59 [dritte]
+-  text 60-79 [vierte]
+-  text 91-118 [fünfte Absatz]
+-q text 119-140 [Quelle: Holm]
+-  text 141-157 [Quelle?]
+0
+
+=== zur szene
+IMPORT "rz.dh"
+DIM e AS Eintrag = NEW Eintrag("szene", "Eins", "Eins")
+PRINT LEN(notizenZurSzene(e)); " "; LEN(notizenZurSzene(NIL))
+e.notiz = !"Wetter?\n\n ✓ Uhrzeit\n[ ] Ort"
+zeig(notizenZurSzene(e))
+DIM n AS Randnotiz = notizenZurSzene(e)[2]
+PRINT szeneAbhaken(n, TRUE); " "; flach$(e.notiz); " | "; szeneAbhaken(n, FALSE); " "; flach$(e.notiz)
+PRINT szeneAbhaken(notizenZurSzene(e)[1], FALSE); " "; flach$(e.notiz)
+n = notizenZurSzene(e)[2]
+e.notiz = "Wetter?"
+PRINT szeneAbhaken(n, TRUE); " "; e.notiz
+--- datei rz.dh
+IMPORT "{sammlung}/_notizen.dh"
+--- erwartet
+0 0
+-  szene Zeile 0 [Wetter?]
+x  szene Zeile 2 [Uhrzeit]
+-  szene Zeile 3 [Ort]
+TRUE Wetter?|| ✓ Uhrzeit|✓ Ort | FALSE Wetter?|| ✓ Uhrzeit|✓ Ort
+TRUE Wetter?|| Uhrzeit|✓ Ort
+FALSE Wetter?
+
+=== abhaken im text
+IMPORT "rz.dh"
+DIM t AS STRING
+FOR EACH t IN ["a <!-- b --> c", "a <!--b--> c", !"<!--\nb\n\nc -->", "<!-- [ ] b -->", "<!-- [X] b -->", "<!--✔ b-->"]
+    hinUndHer(t)
+NEXT
+DIM n AS Randnotiz = notizenImText("a <!-- b --> c", NIL)[0]
+PRINT textAbgehakt("ab <!-- b --> c", n, TRUE) = NIL; " "; textAbgehakt("a <!-- b --> c", n, FALSE).nachher
+--- datei rz.dh
+IMPORT "{sammlung}/_notizen.dh"
+--- erwartet
+a <!-- ✓ b --> c TRUE -> a <!-- b --> c
+a <!-- ✓ b--> c TRUE -> a <!-- b--> c
+<!--|✓ b||c --> TRUE -> <!--|b||c -->
+<!-- ✓ b --> TRUE -> <!-- b -->
+<!-- b --> FALSE -> <!-- ✓ b -->
+<!--b--> FALSE -> <!-- ✓ b-->
+TRUE a <!-- b --> c
+
+=== filtern und zaehlen
+IMPORT "rz.dh"
+DIM a AS Notizszene = NEW Notizszene(NEW Eintrag("szene", "Eins", "Eins"))
+DIM b AS Notizszene = NEW Notizszene(NEW Eintrag("szene", "Zwei", "Zwei"))
+PRINT notizenZeile$([a, b])
+a.eintrag.notiz = "Wetter?"
+a.text = "<!-- eins --> <!-- ✓ zwei --> <!-- Quelle: Holm -->"
+b.text = "<!-- ✓ drei -->"
+notizenErneuern(a)
+notizenErneuern(b)
+DIM f AS STRING
+FOR EACH f IN NOTIZ_FILTER
+    PRINT f; " "; notizenAnzahl([a, b], f); " "; JOIN$([n.wort FOR n IN a.notizen WHERE notizPasst(n, f)], ", ")
+NEXT
+PRINT notizenZeile$([a, b]); " "; notizenZeile$([b]); " "
+a.eintrag.notiz = ""
+a.text = "<!-- eins -->"
+notizenErneuern(a)
+PRINT notizenZeile$([a])
+--- datei rz.dh
+IMPORT "{sammlung}/_notizen.dh"
+--- erwartet
+Noch keine Notizen.
+offen 2 Wetter?, eins
+fertig 2 zwei
+alle 5 Wetter?, eins, zwei, Quelle: Holm
+2 offen, 2 erledigt Alles erledigt: 1 Notiz. 
+1 offen
+
+=== nicht ins buch, nicht in die woerter
+IMPORT "rz.dh"
+DIM t AS STRING = !"# T\nEins <!-- zwei\r\n\r\n# drei\n* * *\n **vier** --> fünf\n\n<!-- ganz\nweg -->\nSechs.\n<!-- offen\nbleibt\n"
+DIM k AS Block
+FOR EACH k IN buchAusText(t, "x", "", "de").bloecke
+    PRINT k.art; ": "; JOIN$([l.text FOR l IN k.laeufe], "/")
+NEXT
+PRINT woerter("eins <!-- zwei drei --> vier"); " "; woerter(!"eins\n<!-- zwei\n\ndrei -->"); " "; woerter("<!-- eins zwei")
+PRINT JOIN$([x.titel FOR x IN kapitelListe(t)], ", ")
+' ein Projekt liest die Szenen anders ein
+DIM p AS Projekt = NEW Projekt("", "T")
+DIM e AS Eintrag = NEW Eintrag("szene", "Eins", "Eins")
+e.aufBlatt = TRUE
+e.blatt = !"Vorn <!-- geheim\n\nauch geheim --> hinten."
+p.liste = [e]
+FOR EACH k IN buchAusProjekt(p, "", "de").bloecke
+    PRINT k.art; ": "; JOIN$([l.text FOR l IN k.laeufe], "/")
+NEXT
+FOR EACH k IN buchAusProjekt(p, "", "de", -1, FALSE, TRUE).bloecke
+    PRINT k.art; ": "; JOIN$([l.text + IIF(l.stil = "notiz", " (Notiz)", "") FOR l IN k.laeufe], "/")
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/_notizen.dh"
+--- erwartet
+kapitel: T
+absatz: Eins fünf
+absatz: Sechs.
+absatz: <!-- offen
+absatz: bleibt
+2 1 2
+T
+absatz: Vorn hinten.
+absatz: Vorn /geheim auch geheim (Notiz)/hinten.
+
+=== auf dem blatt
+IMPORT "rz.dh"
+DIM t AS STRING = !"A <!-- b --> <!-- ✓ c -->\n<!-- d\n# **e**\n-->\n# F"
+DIM b AS Bereich
+FOR EACH b IN auszeichnungen(t)
+    PRINT b.tag; " ["; flach$(MID$(t, b.von, b.bis - b.von)); "]"
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/_notizen.dh"
+--- erwartet
+notiz [<!-- b -->]
+notiz [<!-- ✓ c -->]
+h1 [# F]
+zeichen [# ]
+erledigt [<!-- ✓ c -->]
+notiz [<!-- d|# **e**|-->]
+
+=== ein projekt aus einem text mit langer notiz
+IMPORT "rz.dh"
+DIM p AS Projekt = projektAusManuskript("a", !"# Buch\n## Eins\nVorn <!-- offen:\n\n# Teil?\n* * *\n## Zwei? --> hinten.\n* * *\nEnde.\n")
+DIM e AS Eintrag
+FOR EACH e IN p.liste
+    PRINT e.art; " "; e.titel; IIF(e.art = "szene", ": " + flach$(szenenText$(p, e)), "")
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/_notizen.dh"
+--- erwartet
+kapitel Eins
+szene Vorn hinten: Vorn <!-- offen:||# Teil?|* * *|## Zwei? --> hinten.|
+szene Ende: Ende.|

@@ -15,6 +15,7 @@
 '   dhrt run main.dh -- --probe-fassungen   dasselbe fuer die Fassungen einer Szene
 '   dhrt run main.dh -- --probe-daneben     dasselbe fuer den zweiten Text neben dem Blatt
 '   dhrt run main.dh -- --probe-statistik   dasselbe fuer die Schreibstatistik
+'   dhrt run main.dh -- --probe-notizen     dasselbe fuer die Liste aller Notizen
 '   dhrt run main.dh -- --probe-lage        dasselbe fuer die Ausrichtung der Absaetze
 '   dhrt run main.dh -- --probe-blattbilder dasselbe fuer die Bilder im Text auf dem Blatt
 '   dhrt run main.dh -- --probe-sicherungen dasselbe fuer Sicherungen und Aenderungen von aussen
@@ -65,6 +66,7 @@
 ' Stufe 26: ein zweiter Text neben dem Blatt.
 ' Stufe 27: die Bilder stehen im Text auf dem Blatt.
 ' Stufe 28: Absaetze links, mittig und rechts; Schreibstatistik.
+' Stufe 29: alle Notizen des Buchs in einer Liste, zum Abhaken.
 '
 ' RAUCHZEICHEN_DATEN    anderer Ordner fuer Einstellungen und Entwurf (Pruefungen)
 ' RAUCHZEICHEN_HINTEN   1 = das Fenster nimmt dem, der gerade tippt, nicht die Tastatur (wie die Proben)
@@ -100,6 +102,7 @@ IMPORT "kern/fassungen.dh"
 IMPORT "kern/vergleich.dh"
 IMPORT "kern/ziel.dh"
 IMPORT "kern/statistik.dh"
+IMPORT "kern/notizen.dh"
 IMPORT "kern/stilpruefung.dh"
 IMPORT "kern/regeln.dh"
 IMPORT "kern/vorlesen.dh"
@@ -129,7 +132,7 @@ CONST FILTER_TEXT = "Text und Markdown|*.md;*.txt;*.markdown;*.text"
 CONST TAKT_MS = 250
 CONST AUSZEICHNEN_MS = 120      ' so lange nach dem Tippen wird neu ausgezeichnet
 CONST MARKE_MS = 60
-DIM FELDER_OHNE_PROJEKT AS ARRAY OF STRING = ["stil", "synonyme", "ausgabe", "korrektur", "sicherungen", "drucken", "statistik"]
+DIM FELDER_OHNE_PROJEKT AS ARRAY OF STRING = ["stil", "synonyme", "ausgabe", "korrektur", "sicherungen", "drucken", "statistik", "notizen"]
 
 ' --- Aufruf ------------------------------------------------------------
 DIM probe AS BOOLEAN = FALSE
@@ -148,6 +151,7 @@ DIM probeDaneben AS BOOLEAN = FALSE
 DIM probeBlattbilder AS BOOLEAN = FALSE
 DIM probeLage AS BOOLEAN = FALSE
 DIM probeStatistik AS BOOLEAN = FALSE
+DIM probeNotizen AS BOOLEAN = FALSE
 DIM probeSicher AS BOOLEAN = FALSE
 DIM probeRecht AS BOOLEAN = FALSE
 DIM probeGram AS BOOLEAN = FALSE
@@ -197,6 +201,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-fassungen" THEN
         probe = TRUE
         probeFassung = TRUE
+    ELSEIF ARG$(ai) = "--probe-notizen" THEN
+        probe = TRUE
+        probeNotizen = TRUE
     ELSEIF ARG$(ai) = "--probe-statistik" THEN
         probe = TRUE
         probeStatistik = TRUE
@@ -279,7 +286,7 @@ DIM navigator AS BOOLEAN = einstJa("ansicht.navigator", TRUE)
 DIM blattBilderAn AS BOOLEAN = einstJa("ansicht.bilder", TRUE)  ' Bilder im Text (ansicht/blattbilder.dh)
 DIM blattBildFehl AS MAP OF BOOLEAN ' was sich nicht lesen liess, damit es nicht jedes Mal neu versucht wird
 DIM autoSichern AS BOOLEAN = einstJa("datei.automatisch", TRUE)
-DIM rechts AS STRING = einstText$("ansicht.rechts", "szene")   ' was rechts steht: "", "karten", "szene", "fassungen", "recherche", "korrektur", "stil", "synonyme", "sicherungen", "ausgabe", "drucken", "statistik" oder "suche"
+DIM rechts AS STRING = einstText$("ansicht.rechts", "szene")   ' was rechts steht: "", "karten", "szene", "fassungen", "recherche", "korrektur", "stil", "synonyme", "sicherungen", "ausgabe", "drucken", "statistik", "notizen" oder "suche"
 IF ARRAY_INDEXOF(["ausgabe", "suche", "korrektur", "sicherungen", "drucken"], rechts) >= 0 THEN rechts = ""     ' das geht erst auf Zuruf auf
 DIM fokus AS BOOLEAN = FALSE
 DIM suchOffen AS BOOLEAN = FALSE
@@ -359,6 +366,14 @@ END TRY
 ' was der letzte Tag schon hatte, bevor es diese Datei gab
 IF schreibtag.tag <> "" THEN tagZaehlen(schreibtage, schreibtag.tag, "", MAX(0, schreibtag.woerter - summeAm(tagesSummen(schreibtage), schreibtag.tag)))
 DIM statKennung AS STRING = ""
+DIM noSzenen AS ARRAY OF Notizszene ' alle Notizen (ansicht/notizen.dh)
+DIM noKennung AS STRING = ""
+DIM noListenKennung AS STRING = "-"
+DIM noAufBlatt AS ARRAY OF Eintrag
+DIM noUnlesbar AS ARRAY OF STRING
+DIM noEben AS ARRAY OF STRING       ' was eben erst abgehakt wurde
+DIM noZeilen AS ARRAY OF Randnotiz  ' je Zeile der Liste; NIL = der Titel einer Szene
+DIM noKaesten AS ARRAY OF GTKWIDGET ' ebenso; NIL = nichts abzuhaken
 DIM statBalken AS ARRAY OF GTKWIDGET
 DIM woerterJetzt AS INTEGER = 0     ' Woerter auf dem Blatt, soweit mitgezaehlt
 DIM zielOffen AS BOOLEAN = FALSE
@@ -705,6 +720,8 @@ SUB tagsFaerben(ziel AS GTKWIDGET)
     GTK_TEXT_TAG_SET(ziel, "notiz", "style", "italic")
     GTK_TEXT_TAG_SET(ziel, "notiz", "foreground", farbe$(t, "notiztext"))
     GTK_TEXT_TAG_SET(ziel, "notiz", "background", farbe$(t, "notiz"))
+    GTK_TEXT_TAG_SET(ziel, "erledigt", "strikethrough", TRUE)
+    GTK_TEXT_TAG_SET(ziel, "erledigt", "foreground", farbe$(t, "leise"))
     GTK_TEXT_TAG_SET(ziel, "mitte", "justification", "center")
     GTK_TEXT_TAG_SET(ziel, "rechts", "justification", "right")
     GTK_TEXT_TAG_SET(ziel, "lagezeichen", "scale", 0.66)
@@ -801,6 +818,7 @@ SUB ansichtAnwenden()
     GTK_SET_PROPERTY(zielHuelle, "visible", NOT fokus AND NOT startAn)
     siAnsicht()
     statAnsicht()
+    noAnsicht()
     tagsFaerben(blatt)
     fassungFaerben()
     nbAnsicht()
@@ -817,7 +835,7 @@ END SUB
 
 ' Rechts ist Platz fuer eines: die Karten, die Szene, ihre Fassungen, die
 ' Recherche, die Korrektur, der Stil, die Sicherungen, das Ausgeben, das
-' Drucken, die Statistik oder die Suche im Projekt.
+' Drucken, die Statistik, die Notizen oder die Suche im Projekt.
 ' Was in FELDER_OHNE_PROJEKT steht, gibt es auch ohne.
 SUB rechtsSetzen(was AS STRING, an AS BOOLEAN)
     IF an = (rechts = was) THEN RETURN
@@ -924,6 +942,7 @@ SUB auszeichnen()
     rechtAktualisieren()
     IF suchOffen THEN fundeMarkieren()
     psAktualisieren()
+    noAktualisieren()
     fassungStand()
     nbFolgen()
     synFolgen()
@@ -1520,7 +1539,7 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
         absatzSetzen(MID$(tag, 7))
         RETURN FALSE
     END IF
-    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR nbBefehl(tag) OR sicherungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR gramBefehl(tag) OR kkBefehl(tag) OR ausgabeBefehl(tag) OR druckBefehl(tag) OR vorlagenBefehl(tag) OR psBefehl(tag) OR vorleseBefehl(tag) OR bildBefehl(tag) OR synBefehl(tag) OR statBefehl(tag) THEN RETURN FALSE
+    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR nbBefehl(tag) OR sicherungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR gramBefehl(tag) OR kkBefehl(tag) OR ausgabeBefehl(tag) OR druckBefehl(tag) OR vorlagenBefehl(tag) OR psBefehl(tag) OR vorleseBefehl(tag) OR bildBefehl(tag) OR synBefehl(tag) OR statBefehl(tag) OR noBefehl(tag) THEN RETURN FALSE
     SELECT CASE tag
         CASE "takt"
             IF textNeu THEN textHolen()
@@ -1738,6 +1757,8 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
                 probeSicherSchritt()
             ELSEIF probeFassung THEN
                 probeFassungSchritt()
+            ELSEIF probeNotizen THEN
+                probeNotizenSchritt()
             ELSEIF probeStatistik THEN
                 probeStatistikSchritt()
             ELSEIF probeLage THEN
@@ -1771,6 +1792,7 @@ IMPORT "ansicht/kapitel.dh"
 IMPORT "ansicht/karten.dh"
 IMPORT "ansicht/szene.dh"
 IMPORT "ansicht/statistik.dh"
+IMPORT "ansicht/notizen.dh"
 IMPORT "ansicht/fassungen.dh"
 IMPORT "ansicht/daneben.dh"
 IMPORT "ansicht/sicherung.dh"
@@ -1801,7 +1823,7 @@ END IF
 ' GTK_SHOW zeigt alles auf einmal -- diese draengten dabei ein schmales Fenster
 ' auseinander und die Gliederung auf null
 DIM ruhend AS GTKWIDGET
-FOR EACH ruhend IN [startFeld, kartenFeld, szenenFeld, rechercheFeld, rechercheBild, szenenRechercheHuelle, siFeld, siBuchHuelle, statFeld, statNur, statLinie, statBuch, konfliktHuelle, stilFeld, kkFeld, kkKarte, kkRest, ausgabeFeld, ausMassZeile, druckFeld, druckRoll, druckBand, druckSeiten[0], druckSeiten[1], psSuchteil, ueberFeld, pinnFeld, strangFeld, strangWahl, ueberFilter, fsFeld, fsRoll, fsBand, nbFeld]
+FOR EACH ruhend IN [startFeld, kartenFeld, szenenFeld, rechercheFeld, rechercheBild, szenenRechercheHuelle, siFeld, siBuchHuelle, statFeld, statNur, statLinie, statBuch, noFeld, noRest, konfliktHuelle, stilFeld, kkFeld, kkKarte, kkRest, ausgabeFeld, ausMassZeile, druckFeld, druckRoll, druckBand, druckSeiten[0], druckSeiten[1], psSuchteil, ueberFeld, pinnFeld, strangFeld, strangWahl, ueberFilter, fsFeld, fsRoll, fsBand, nbFeld]
     GTK_SHOW(ruhend)
     GTK_SET_PROPERTY(ruhend, "visible", FALSE)
     GTK_SET_PROPERTY(ruhend, "no-show-all", TRUE)
@@ -1856,6 +1878,7 @@ IMPORT "probe_daneben.dh"
 IMPORT "probe_blattbilder.dh"
 IMPORT "probe_lage.dh"
 IMPORT "probe_statistik.dh"
+IMPORT "probe_notizen.dh"
 IMPORT "probe_sicherungen.dh"
 IMPORT "probe_bereiche.dh"
 IMPORT "probe_recht.dh"

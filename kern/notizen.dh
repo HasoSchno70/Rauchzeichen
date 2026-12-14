@@ -1,0 +1,146 @@
+' Rauchzeichen -- alle Notizen eines Buchs
+'
+' Notizen stehen an zwei Orten: im Text als <!-- ... --> und, in der Gliederung,
+' zur Szene (jede Zeile dort ist eine). Abgehakt heisst: vorn steht ein Haken,
+'   <!-- ✓ Wie heisst der Wirt? -->
+' Wer lieber Markdown schreibt, nimmt [x]; [ ] ist offen. Beides wird gelesen,
+' geschrieben wird der Haken.
+'
+' Woher ein Zitat stammt ("Quelle: ...", von der Recherche eingesetzt), ist
+' keine Aufgabe: es steht nur in der vollstaendigen Liste.
+' Ohne Oberflaeche.
+
+DIM NOTIZ_FILTER AS ARRAY OF STRING = ["offen", "fertig", "alle"]
+
+CLASS Randnotiz
+    DIM eintrag AS Eintrag       ' ihre Szene; NIL = ein Text ohne Projekt
+    DIM ort AS STRING            ' "text" oder "szene"
+    DIM von AS INTEGER           ' im Text samt <!-- und -->
+    DIM bis AS INTEGER
+    DIM zeile AS INTEGER         ' zur Szene: die wievielte Zeile
+    DIM roh AS STRING            ' woertlich, wie sie dasteht
+    DIM wort AS STRING           ' was darin steht, auf einer Zeile, ohne Haken
+    DIM fertig AS BOOLEAN
+    DIM quelle AS BOOLEAN
+    SUB Init(e AS Eintrag, wo AS STRING, was AS STRING)
+        eintrag = e
+        ort = wo
+        roh = was
+        DIM innen AS STRING = IIF(wo = "text", MID$(was, 4, LEN(was) - 7), was)
+        innen = TRIM$(REGEX_REPLACE(innen, "\s+", " "))
+        fertig = REGEX_TEST(innen, "^" + HAKEN_MUSTER)
+        wort = TRIM$(REGEX_REPLACE(innen, "^(?:" + HAKEN_MUSTER + "|\[ ?\][ \t]*)", ""))
+        quelle = LEFT$(wort, 8) = "Quelle: "
+    END SUB
+END CLASS
+
+' Eine Szene mit ihren Notizen
+CLASS Notizszene
+    DIM eintrag AS Eintrag
+    DIM gelesen AS BOOLEAN       ' ihr Text ist bekannt
+    DIM text AS STRING
+    DIM notizen AS ARRAY OF Randnotiz
+    SUB Init(e AS Eintrag)
+        eintrag = e
+    END SUB
+END CLASS
+
+' Die geschlossenen Notizen im Text; leere sind noch keine
+FUNCTION notizenImText(text AS STRING, e AS Eintrag) AS ARRAY OF Randnotiz
+    DIM aus AS ARRAY OF Randnotiz
+    DIM ab AS INTEGER = 0
+    IF INSTR(text, "<!--") < 0 THEN RETURN aus
+    WHILE TRUE
+        DIM p, n AS INTEGER
+        (p, n) = REGEX_FIND_POS(text, GANZE_NOTIZ, ab)
+        IF p < 0 THEN RETURN aus
+        DIM z AS Randnotiz = NEW Randnotiz(e, "text", MID$(text, p, n))
+        z.von = p
+        z.bis = p + n
+        IF z.wort <> "" THEN ARRAY_PUSH(aus, z)
+        ab = p + n
+    WEND
+    RETURN aus
+END FUNCTION
+
+' Was in der Gliederung zur Szene notiert ist, Zeile fuer Zeile
+FUNCTION notizenZurSzene(e AS Eintrag) AS ARRAY OF Randnotiz
+    DIM aus AS ARRAY OF Randnotiz
+    IF e = NIL THEN RETURN aus
+    IF e.notiz = "" THEN RETURN aus
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(e.notiz, LF)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(zeilen) - 1
+        DIM z AS Randnotiz = NEW Randnotiz(e, "szene", zeilen[i])
+        z.zeile = i
+        IF z.wort <> "" THEN ARRAY_PUSH(aus, z)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Alle einer Szene: erst, was zu ihr notiert ist, dann die im Text
+SUB notizenErneuern(s AS Notizszene)
+    s.notizen = notizenZurSzene(s.eintrag) + notizenImText(s.text, s.eintrag)
+END SUB
+
+' --- Abhaken -------------------------------------------------------------------------
+
+' Was sich dafuer aendert: (ab, bis, neu) in `roh`; nichts zu tun = (0, 0, "")
+FUNCTION hakenAenderung(n AS Randnotiz, fertig AS BOOLEAN) AS TUPLE
+    IF n.fertig = fertig THEN RETURN (0, 0, "")
+    DIM vorn AS STRING = REGEX_FIND$(n.roh, IIF(n.ort = "text", "^<!--\s*", "^[ \t]*"))
+    DIM a AS INTEGER = LEN(vorn)
+    DIM alt AS STRING = REGEX_FIND$(MID$(n.roh, a), "^(?:" + HAKEN_MUSTER + "|\[ ?\][ \t]*)")
+    ' "<!--Wort-->" bekommt auch vorn ein Leerzeichen
+    RETURN (a, a + LEN(alt), IIF(fertig, IIF(n.ort = "text" AND a = 4, " ", "") + HAKEN + " ", ""))
+END FUNCTION
+
+' Die Notiz, wie sie danach dasteht
+FUNCTION abgehakt$(n AS Randnotiz, fertig AS BOOLEAN) AS STRING
+    DIM a, b AS INTEGER
+    DIM neu AS STRING
+    (a, b, neu) = hakenAenderung(n, fertig)
+    RETURN LEFT$(n.roh, a) + neu + MID$(n.roh, b)
+END FUNCTION
+
+' Dasselbe im Text der Szene; NIL, wenn sie dort nicht mehr so steht
+FUNCTION textAbgehakt(text AS STRING, n AS Randnotiz, fertig AS BOOLEAN) AS Umschrift
+    IF MID$(text, n.von, n.bis - n.von) <> n.roh THEN RETURN NIL
+    RETURN NEW Umschrift(n.eintrag, text, LEFT$(text, n.von) + abgehakt$(n, fertig) + MID$(text, n.bis))
+END FUNCTION
+
+' Dasselbe in den Angaben zur Szene; FALSE, wenn sie dort nicht mehr so steht
+FUNCTION szeneAbhaken(n AS Randnotiz, fertig AS BOOLEAN) AS BOOLEAN
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(n.eintrag.notiz, LF)
+    IF n.zeile >= LEN(zeilen) THEN RETURN FALSE
+    IF zeilen[n.zeile] <> n.roh THEN RETURN FALSE
+    zeilen[n.zeile] = abgehakt$(n, fertig)
+    n.eintrag.notiz = JOIN$(zeilen, LF)
+    RETURN TRUE
+END FUNCTION
+
+' --- Filtern und zaehlen -----------------------------------------------------------------
+
+FUNCTION notizPasst(n AS Randnotiz, filter AS STRING) AS BOOLEAN
+    IF filter = "alle" THEN RETURN TRUE
+    IF n.quelle THEN RETURN FALSE
+    RETURN n.fertig = (filter = "fertig")
+END FUNCTION
+
+FUNCTION notizenAnzahl(szenen AS ARRAY OF Notizszene, filter AS STRING) AS INTEGER
+    DIM aus AS INTEGER = 0
+    DIM s AS Notizszene
+    FOR EACH s IN szenen
+        aus = aus + LEN([n FOR n IN s.notizen WHERE notizPasst(n, filter)])
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' "12 offen, 3 erledigt"
+FUNCTION notizenZeile$(szenen AS ARRAY OF Notizszene) AS STRING
+    DIM offen AS INTEGER = notizenAnzahl(szenen, "offen")
+    DIM fertig AS INTEGER = notizenAnzahl(szenen, "fertig")
+    IF offen + fertig = 0 THEN RETURN "Noch keine Notizen."
+    IF offen = 0 THEN RETURN "Alles erledigt: " + mehrzahl$(fertig, "Notiz", "Notizen") + "."
+    RETURN tausender$(offen) + " offen" + IIF(fertig > 0, ", " + tausender$(fertig) + " erledigt", "")
+END FUNCTION

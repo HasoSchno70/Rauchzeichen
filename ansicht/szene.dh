@@ -25,6 +25,7 @@ SUB infoSichern()
     IF infoHolen() THEN
         IF projektSichern() THEN melden("Angaben gesichert: " + infoEintrag.titel)
         uebersichtZeigen()
+        noAktualisieren()
     END IF
 END SUB
 

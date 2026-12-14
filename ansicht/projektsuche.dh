@@ -294,6 +294,7 @@ FUNCTION psUmschreiben(liste AS ARRAY OF Umschrift) AS BOOLEAN
         IF autoSichern THEN speichernNach(pfad, TRUE)
     END IF
     psGesucht = "-"
+    noVergessen()
     auszeichnen()
     projektListeBauen(stelleVon(offenEintrag))
     zaehlerAktualisieren()

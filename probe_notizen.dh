@@ -1,0 +1,138 @@
+' Rauchzeichen -- die Probe fuer alle Notizen (--probe-notizen): die Liste,
+' abhaken auf dem Blatt, in einer anderen Szene und zur Szene, springen,
+' Strg+Z, Filter. Wie probe.dh ohne Dialoge, mit Protokoll.
+
+SUB pnLesen(was AS STRING)
+    DIM i AS INTEGER
+    PRINT was; ": "; GTK_GET_PROPERTY_BOOL(noFeld, "visible"); " "; GTK_GET_TEXT$(noSumme); IIF(GTK_GET_PROPERTY_BOOL(noRest, "visible"), " | " + GTK_GET_TEXT$(noRest), "")
+    FOR i = 0 TO LEN(noZeilen) - 1
+        DIM n AS Randnotiz = noZeilen[i]
+        IF n = NIL THEN
+            PRINT "    "; REPLACE$(SPLIT$(noListenKennung, LF)[i], CHR$(9), " ")
+        ELSE
+            PRINT "    "; IIF(noKaesten[i] = NIL, "   ", IIF(GTK_GET_CHECKED(noKaesten[i]), "[x]", "[ ]")); " "; n.wort; IIF(n.ort = "szene", " (zur Szene)", "")
+        END IF
+    NEXT
+END SUB
+
+' Der Haken vor der ersten Notiz mit diesem Anfang
+SUB pnHaken(anfang AS STRING, an AS BOOLEAN)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(noZeilen) - 1
+        IF noZeilen[i] <> NIL THEN
+            IF LEFT$(noZeilen[i].wort, LEN(anfang)) = anfang THEN
+                GTK_SET_CHECKED(noKaesten[i], an)
+                beiSignal("no_haken:" + STR$(i), "toggled")
+                RETURN
+            END IF
+        END IF
+    NEXT
+    PRINT "fehlt: "; anfang
+END SUB
+
+SUB pnKlick(zeile AS INTEGER)
+    GTK_SET_SELECTED(noLeiste, zeile)
+    beiSignal("no_zeile", "row-activated")
+    DIM a AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
+    PRINT "Klick: "; offenEintrag.titel; " "; a; " ["; REPLACE$(MID$(letzterText, a, GTK_TEXT_GET_SELECTION_END(blatt) - a), LF, "/"); "]"
+END SUB
+
+SUB pnWahl(i AS INTEGER)
+    GTK_SET_SELECTED(noWahl, i)
+    beiSignal("no_wahl", "changed")
+END SUB
+
+SUB pnPlatte(was AS STRING)
+    DIM e AS Eintrag
+    PRINT was; ":"
+    FOR EACH e IN buch.liste
+        IF e.art = "szene" THEN PRINT "    "; e.titel; " "; e.anzahl; ": "; REPLACE$(TRIM$(szenenPlatte$(buch, e)), LF, "/"); IIF(e.notiz = "", "", " | " + REPLACE$(e.notiz, LF, "/"))
+    NEXT
+END SUB
+
+SUB probeNotizenSchritt()
+    schritt = schritt + 1
+    DIM warten AS INTEGER = ruheMs + 4 * TAKT_MS
+    SELECT CASE schritt
+        CASE 1
+            ' ein Text ohne Projekt
+            beiSignal("no_knopf", "toggled")
+            GTK_SET_CHECKED(kNotizen, TRUE)
+            beiSignal("no_knopf", "toggled")
+            pnLesen("Leer")
+            textSetzen("Ein Wort." + LF)
+            GTK_TEXT_SET_CURSOR(blatt, 3)
+            beiSignal("notiz", "activate")
+            pnLesen("Noch nichts darin")
+            GTK_TEXT_INSERT(blatt, "Welches?")
+            beiSignal("getippt", "changed")
+            auszeichnenGleich()
+            pnLesen("Getippt")
+            pnHaken("Welches?", TRUE)
+            PRINT letzterText;
+            pnLesen("Erledigt")
+            PRINT "durchgestrichen "; GTK_TEXT_HAS_TAG(blatt, "erledigt", 5); " "; GTK_TEXT_HAS_TAG(blatt, "erledigt", 1)
+        CASE 2
+            ' das Fenster ist niedrig: die Leiste links zeigt nur Sinnbilder und haelt es nicht auf
+            PRINT "Leiste: "; GTK_GET_HEIGHT(kNotizen) < 42; " "; GTK_GET_HEIGHT(schiene) <= 680
+            textSetzen("# Der Rauch" + LF + "## Auf" + LF + "Rauk ging. <!-- Wohin? -->" + LF + "* * *" + LF + "Asche kam. <!-- [x] Woher? -->" + LF + LF + "<!-- Erster Absatz." + LF + LF + "Zweiter. -->" + LF + "Und blieb." + LF + "* * *" + LF + "Nichts." + LF + "## Ab" + LF + "> Alt." + LF + LF + "<!-- Quelle: Kosmos -->" + LF)
+            PRINT projektNeu(datenOrdner + "/Buch", TRUE)
+            rechtsSetzen("notizen", TRUE)
+            pnLesen("Projekt")
+            buch.liste[stelleVon(offenEintrag)].notiz = "Wetter?" + LF + LF + "✓ Uhrzeit?"
+            infoZeigen(offenEintrag)
+            noAktualisieren()
+            pnLesen("Zur Szene")
+            pnWahl(1)
+            pnLesen("Erledigte")
+            pnWahl(2)
+            pnLesen("Alle")
+            pnWahl(0)
+            pnPlatte("Vorher")
+        CASE 3
+            ' auf dem Blatt: ein Schritt zurueck
+            pnHaken("Wohin?", TRUE)
+            pnLesen("Auf dem Blatt")
+            PRINT letzterText;
+            beiSignal("rueckgaengig", "activate")
+            auszeichnenGleich()
+            PRINT letzterText;
+            pnHaken("Wohin?", TRUE)
+            ' zur Szene; was im Feld steht, zieht mit
+            pnHaken("Wetter?", TRUE)
+            PRINT "Feld: "; REPLACE$(GTK_GET_TEXT$(infoNotiz), LF, "/")
+            ' in einer Szene, die nicht offen ist
+            pnHaken("Erster Absatz.", TRUE)
+            PRINT "Offen: "; offenEintrag.titel
+            pnLesen("Alles abgehakt")
+            pnHaken("Erster Absatz.", FALSE)
+            pnHaken("Wetter?", FALSE)
+            pnLesen("Zwei doch nicht")
+        CASE 4
+            pnPlatte("Nachher")
+            pnWahl(0)
+            pnLesen("Neu gewaehlt")
+            pnKlick(1)
+            pnKlick(2)
+            pnLesen("Dort")
+            ' getippt davor: die Stelle wandert mit
+            GTK_TEXT_SET_CURSOR(blatt, 0)
+            GTK_TEXT_INSERT(blatt, "Und dann: ")
+            beiSignal("getippt", "changed")
+            pnHaken("Erster Absatz.", TRUE)
+            PRINT letzterText
+            pnWahl(0)
+            pnKlick(0)
+            ' eben getippt und schon woanders: die Liste kennt es trotzdem
+            GTK_TEXT_INSERT(blatt, "<!-- Schnell? -->")
+            beiSignal("getippt", "changed")
+            szeneOeffnen(buch.liste[stelleVon(offenEintrag) + 1])
+            pnLesen("Schnell weg")
+            beiSignal("no_zu", "clicked")
+            PRINT "Zu: "; GTK_GET_PROPERTY_BOOL(noFeld, "visible"); " "; GTK_GET_CHECKED(kNotizen); " "; GTK_GET_CHECKED(pNotizen)
+        CASE 5
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(warten, "probe")
+END SUB

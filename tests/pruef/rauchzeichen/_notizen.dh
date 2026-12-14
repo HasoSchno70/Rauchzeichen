@@ -1,0 +1,26 @@
+' Gemeinsames der Faelle in notizen.dhtest
+IMPORT "_word.dh"
+IMPORT "../../../kern/grammatik.dh"
+IMPORT "../../../kern/zeitangabe.dh"
+IMPORT "../../../kern/suche.dh"
+IMPORT "../../../kern/projektsuche.dh"
+IMPORT "../../../kern/notizen.dh"
+
+FUNCTION flach$(t AS STRING) AS STRING
+    RETURN REPLACE$(REPLACE$(t, CHR$(13), "<CR>"), LF, "|")
+END FUNCTION
+
+SUB zeig(l AS ARRAY OF Randnotiz)
+    DIM n AS Randnotiz
+    FOR EACH n IN l
+        PRINT IIF(n.fertig, "x", "-"); IIF(n.quelle, "q", " "); " "; n.ort; " "; IIF(n.ort = "text", STR$(n.von) + "-" + STR$(n.bis), "Zeile " + STR$(n.zeile)); " ["; n.wort; "]"
+    NEXT
+END SUB
+
+' Einmal abgehakt, einmal wieder offen
+SUB hinUndHer(t AS STRING)
+    DIM n AS Randnotiz = notizenImText(t, NIL)[0]
+    DIM u AS Umschrift = textAbgehakt(t, n, NOT n.fertig)
+    DIM danach AS Randnotiz = notizenImText(u.nachher, NIL)[0]
+    PRINT flach$(u.nachher); " "; danach.fertig; " -> "; flach$(textAbgehakt(u.nachher, danach, n.fertig).nachher)
+END SUB
