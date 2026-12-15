@@ -113,7 +113,7 @@ nah einsam: einsam, öde, trostlos,
 === das wort im satz: grundform, geteilte verben, grenzen
 IMPORT "rz.dh"
 DIM z AS STRING
-FOR EACH z IN ["Ja. Er ^ging, als sie kam.", "Er ^brach am Morgen auf, und ging.", "Er ^brach **auf**.", "Er ^brach das Brot.", "Er ^hielt den Teller unter.", "^Weg war er.", "Ja. „^Weg war er.", "^Alte Häuser brannten.", "Der ^Alte kam.", "> Der ^Weg war weit", "^Plötzlich kam er.", "Sie hat ihn ^gesehen.", "Das *^alte* Haus", "Der Schlorz ^fnurzte.", "Er ist ^weg!", "12 ^34", "Ende ^."]
+FOR EACH z IN ["Ja. Er ^ging, als sie kam.", "Er ^brach am Morgen auf, und ging.", "Er ^brach **auf**.", "Er ^brach das Brot.", "Dann ^sah sie Hanne an und sah wieder auf die Flamme.", "Er ^brach mit Hans und Grete auf.", "Sie ^kam und ging wieder.", "Sie ^hielt ihn an die Flamme.", "Er ^sah den Fan.", "Er ^hielt den Teller unter.", "^Weg war er.", "Ja. „^Weg war er.", "^Alte Häuser brannten.", "Der ^Alte kam.", "> Der ^Weg war weit", "^Plötzlich kam er.", "Sie hat ihn ^gesehen.", "Das *^alte* Haus", "Der Schlorz ^fnurzte.", "Er ist ^weg!", "12 ^34", "Ende ^."]
     DIM w AS Synonymwort = wortDa(z, "de")
     DIM t AS STRING = REPLACE$(z, "^", "")
     IF w = NIL THEN
@@ -130,6 +130,11 @@ ging ging [gehen]  <Er ging, als sie kam.> < Er ging>
 brach aufbrach [aufbrechen] auf <Er brach am Morgen auf, und ging.> <Er brach am Morgen auf>
 brach aufbrach [aufbrechen] auf <Er brach **auf**.> <Er brach **auf**>
 brach brach [brach,brechen]  <Er brach das Brot.> <Er brach das Brot>
+sah ansah [ansehen] an <Dann sah sie Hanne an und sah wieder auf die Flamme.> <Dann sah sie Hanne an und sah wieder auf die Flamme>
+brach aufbrach [aufbrechen] auf <Er brach mit Hans und Grete auf.> <Er brach mit Hans und Grete auf>
+kam kam [kommen]  <Sie kam und ging wieder.> <Sie kam und ging wieder>
+hielt hielt [halten]  <Sie hielt ihn an die Flamme.> <Sie hielt ihn an die Flamme>
+sah sah [sehen]  <Er sah den Fan.> <Er sah den Fan>
 hielt hielt [halten]  <Er hielt den Teller unter.> <Er hielt den Teller unter>
 Weg Weg [Weg,weg]  <Weg war er.> <Weg war er>
 Weg Weg [Weg,weg]  <Weg war er.> <Weg war er>
@@ -161,6 +166,8 @@ tauschen("Er versuchte, früh ^aufzubrechen.", "abreisen")
 tauschen("Er ^brach am Morgen auf.", "gehen")
 tauschen("Er ^brach am Morgen auf.", "abreisen")
 tauschen("Er ^dachte lange nach.", "überdenken")
+tauschen("Dann ^sah sie Hanne an und sah wieder auf die Flamme.", "mustern")
+tauschen("Dann ^sah sie Hanne an und sah wieder auf die Flamme.", "anblicken")
 tauschen("Die Sonne ^sank.", "untergehen")
 tauschen("Wir ^gehen nach Hause.", "zu Fuß gehen")
 tauschen("Er wollte lieber ^gehen.", "zu Fuß gehen")
@@ -186,6 +193,8 @@ Er versuchte, früh abzureisen. [abzureisen]
 Er ging am Morgen. [ging]
 Er reiste am Morgen ab. [reiste … ab]
 Er überdachte lange. [überdachte]
+Dann musterte sie Hanne und sah wieder auf die Flamme. [musterte]
+Dann blickte sie Hanne an und sah wieder auf die Flamme. [blickte … an]
 Die Sonne ging unter. [ging unter]
 - zu Fuß gehen
 Er wollte lieber zu Fuß gehen. [zu Fuß gehen]

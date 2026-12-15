@@ -9,6 +9,8 @@
 ' Braucht text, markdown, rechtschreibung (officeOrdner), regeln, grammatik.
 
 CONST SYN_TRENNER = ".,;:!?…()[]–—„“”»«›‹"
+' Was zwei Satzteile reiht; dahinter kann ein neues Verb beginnen
+DIM SYN_REIHEND AS ARRAY OF STRING = ["und", "oder", "aber", "sondern", "denn"]
 
 ' Danach steht das Verb am Ende: "als er aufbrach"
 ' Wendungen, die zum Verb gehoeren: "ging hin und her" ist nicht "herging"
@@ -465,24 +467,55 @@ FUNCTION synWendungSuchen(text AS STRING, w AS Synonymwort) AS BOOLEAN
     RETURN FALSE
 END FUNCTION
 
-' "Er brach frueh auf": am Ende des Teilsatzes steht der Rest des Verbs
+' "Er brach frueh auf": am Ende des Teilsatzes steht der Rest des Verbs -- oder
+' vor einem "und", hinter dem ein neues Verb beginnt: "sah sie an und sah weg"
 SUB synTeilSuchen(text AS STRING, w AS Synonymwort)
     DIM rest AS STRING = MID$(text, w.bis, w.gliedBis - w.bis)
-    ' dahinter darf das Zeichen einer Fussnote stehen ("auf^[...]")
-    DIM letztes AS STRING = REGEX_FIND(rest, "\p{Ll}+[*_ ^]*$")
+    DIM woerter AS ARRAY OF STRING = REGEX_FIND_ALL(rest, "\p{L}+")
+    DIM ab AS INTEGER = 0
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(woerter) - 1
+        DIM p AS INTEGER = INSTR(rest, woerter[i], ab)
+        ab = p + LEN(woerter[i])
+        IF ARRAY_INDEXOF(SYN_REIHEND, woerter[i]) >= 0 THEN
+            IF synTeilAm(LEFT$(rest, p), w) THEN RETURN
+            IF i + 1 < LEN(woerter) THEN
+                IF synVerbForm(woerter[i + 1]) THEN RETURN
+            END IF
+        END IF
+    NEXT
+    synTeilAm(rest, w)
+END SUB
+
+' Steht am Ende von `vorn` der Rest des Verbs? Dann gilt das Wort als geteilt.
+FUNCTION synTeilAm(vorn AS STRING, w AS Synonymwort) AS BOOLEAN
+    ' dahinter darf das Zeichen einer Fussnote stehen ("auf^[...]"); \b: aus
+    ' "Flamme" wird kein "lamme"
+    DIM letztes AS STRING = REGEX_FIND(vorn, "\b\p{Ll}+[*_ ^]*$")
     letztes = REGEX_FIND(letztes, "^\p{Ll}+")
-    IF letztes = "" THEN RETURN
+    IF letztes = "" THEN RETURN FALSE
     DIM g AS STRING
     FOR EACH g IN w.gruende
         IF ARRAY_INDEXOF(GRAMMAR_BASE_FORMS(letztes + g), letztes + g) >= 0 AND INSTR(JOIN$(GRAMMAR_INFLECT(letztes + g, w.wort), "|"), " ") >= 0 THEN
             w.teil = letztes
-            w.teilVon = w.bis + INSTRREV(rest, letztes)
+            w.teilVon = w.bis + INSTRREV(vorn, letztes)
             w.form = IIF(LOWER$(w.wort) = w.wort, letztes, grossAnfang$(letztes)) + LOWER$(w.wort)
             w.gruende = [letztes + g]
-            RETURN
+            RETURN TRUE
         END IF
     NEXT
-END SUB
+    RETURN FALSE
+END FUNCTION
+
+' Ein gebeugtes Verb: "sah", "machte", nicht "wieder" und nicht "seinen"
+FUNCTION synVerbForm(wort AS STRING) AS BOOLEAN
+    IF LOWER$(wort) <> wort OR REGEX_TEST(wort, "^(sein|ihr|mein|dein|unser|euer)(e|em|en|er|es)?$") THEN RETURN FALSE
+    DIM g AS STRING
+    FOR EACH g IN GRAMMAR_BASE_FORMS(wort)
+        IF g <> wort AND LOWER$(g) = g AND REGEX_TEST(g, "[elr]n$") THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
+END FUNCTION
 
 ' Steht das Verb am Ende eines Nebensatzes ("als er ging")?
 FUNCTION synNebensatz(text AS STRING, w AS Synonymwort) AS BOOLEAN
