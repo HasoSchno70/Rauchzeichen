@@ -674,8 +674,10 @@ lange nichts an ihr hängt, ruht er – das sieht man hier auf einen Blick.
 - **In den Angaben zur Szene** (`F7`) stehen dazu das Feld *Wann?* und ein
   Knopf je Strang. Verstanden wird, was man so hinschreibt: „3. Mai 1890,
   abends“, „3.5.1890 14:30“, „Mai 1890“, „Ende Mai“, „Sommer 1890“, „1890“ –
-  oder ohne Kalender „Tag 4, mittags“ und „Jahr 3, Tag 12“. Darunter steht, wie
-  es gelesen wurde.
+  oder ohne Kalender „Tag 4, mittags“ und „Jahr 3, Tag 12“. Als Tageszeit gilt
+  von „frühmorgens“, „im Morgengrauen“ und „früh“ bis „spät“ und „Mitternacht“,
+  was man so sagt; „Weihnachten“ ist keine Nacht und „später“ keine Uhrzeit.
+  Darunter steht, wie es gelesen wurde.
 - Klick, Doppelklick, Pfeiltasten, Filter und Summe sind wie an der Pinnwand.
 
 Aus Stufe 11 – Pinnwand:

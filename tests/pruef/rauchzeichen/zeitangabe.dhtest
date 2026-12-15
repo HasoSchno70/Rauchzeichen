@@ -3,7 +3,7 @@
 === was alles verstanden wird
 IMPORT "rz.dh"
 DIM t AS STRING
-FOR EACH t IN ["3. Mai 1890, abends", "3.5.1890 14:30", "3.5.1890, 14.30 Uhr", "1890-05-03", "Freitag, 3. Mai 1890", "in der Nacht vom 3. auf den 4. Mai 1890", "3.–5. Mai 1890", "Morgen des 1. Jänner 2000", "5. Sept. 1890", "Mai 1890", "Ende Mai 1890", "Mitte Mai", "Sommer 1890", "Frühjahr 1891", "1890", "Anfang 1890", "Jahr 412", "Jahr 90", "Tag 4, mittags", "am 4. Tag", "Jahr 3, Tag 12", "nachts um 2 Uhr, Tag 3", "Mitternacht, Tag 3", "3. Mai", "3.5.", "29. Februar"]
+FOR EACH t IN ["3. Mai 1890, abends", "3.5.1890 14:30", "3.5.1890, 14.30 Uhr", "1890-05-03", "Freitag, 3. Mai 1890", "in der Nacht vom 3. auf den 4. Mai 1890", "3.–5. Mai 1890", "Morgen des 1. Jänner 2000", "5. Sept. 1890", "Mai 1890", "Ende Mai 1890", "Mitte Mai", "Sommer 1890", "Frühjahr 1891", "1890", "Anfang 1890", "Jahr 412", "Jahr 90", "Tag 4, mittags", "am 4. Tag", "Jahr 3, Tag 12", "nachts um 2 Uhr, Tag 3", "Mitternacht, Tag 3", "3. Mai", "3.5.", "29. Februar", "25.12.1923, früh", "im Morgengrauen, Tag 2", "spät, Tag 2", "Tag 2, später", "Weihnachten 1923"]
     DIM z AS Zeitangabe = zeitLesen(t)
     ' die Ueberschrift einer Reihe ist selbst wieder eine Zeitangabe
     PRINT t; " -> "; zeitTitel$(z); " | "; z.genau; " | "; z.minute; " "; z.uhr; " | "; zeitWochentag$(z); " | "; zeitSchluessel(zeitLesen(zeitTitel$(z))) = zeitSchluessel(z)
@@ -38,6 +38,11 @@ Mitternacht, Tag 3 -> Tag 3 | tag | 1439 Mitternacht |  | TRUE
 3. Mai -> 3. Mai | tag | -1  |  | TRUE
 3.5. -> 3. Mai | tag | -1  |  | TRUE
 29. Februar -> 29. Februar | tag | -1  |  | TRUE
+25.12.1923, früh -> 25. Dezember 1923 | tag | 360 früh | Dienstag | TRUE
+im Morgengrauen, Tag 2 -> Tag 2 | tag | 330 im Morgengrauen |  | TRUE
+spät, Tag 2 -> Tag 2 | tag | 1290 spät |  | TRUE
+Tag 2, später -> Tag 2 | tag | -1  |  | TRUE
+Weihnachten 1923 -> 1923 | jahr | -1  |  | TRUE
 
 === was kein tag ist
 IMPORT "rz.dh"

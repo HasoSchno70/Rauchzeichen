@@ -12,10 +12,14 @@ DIM ZEIT_MONATE AS ARRAY OF STRING = ["Januar", "Februar", "März", "April", "Ma
 DIM ZEIT_WOCHE AS ARRAY OF STRING = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
 DIM ZEIT_JAHRESZEITEN AS ARRAY OF STRING = ["Frühling", "Sommer", "Herbst", "Winter"]
 DIM ZEIT_KALENDER AS ARRAY OF STRING = ["tag", "jahrlos", "datum"]
-' Worte fuer die Tageszeit und wann das ungefaehr ist, das laengere zuerst
-DIM ZEIT_WORTE AS ARRAY OF STRING = ["mitternacht", "nachmittag", "vormittag", "mittag", "abend", "nacht", "frühmorgens", "morgen"]
-DIM ZEIT_NAMEN AS ARRAY OF STRING = ["Mitternacht", "nachmittags", "vormittags", "mittags", "abends", "nachts", "frühmorgens", "morgens"]
-DIM ZEIT_MINUTEN AS ARRAY OF INTEGER = [1439, 900, 600, 720, 1140, 1380, 300, 420]
+' Worte fuer die Tageszeit (als Muster fuer das ganze Wort) und wann das
+' ungefaehr ist, das laengere zuerst: "früh" und "spät" nur fuer sich, nicht
+' in "Frühjahr" oder "später"
+DIM ZEIT_WORTE AS ARRAY OF STRING = ["\w*mitternacht\w*", "\w*nachmittag\w*", "\w*vormittag\w*", "\w*mittag\w*", "\w*abend\w*", "\w*nacht\w*", "\w*frühmorgens\w*", "\w*morgengrauen\w*", "\w*morgen\w*", "\bfrüh\b", "\bspät\b"]
+DIM ZEIT_NAMEN AS ARRAY OF STRING = ["Mitternacht", "nachmittags", "vormittags", "mittags", "abends", "nachts", "frühmorgens", "im Morgengrauen", "morgens", "früh", "spät"]
+DIM ZEIT_MINUTEN AS ARRAY OF INTEGER = [1439, 900, 600, 720, 1140, 1380, 300, 330, 420, 360, 1290]
+' Woerter, in denen eine Tageszeit steckt, ohne eine zu sein
+CONST ZEIT_KEINE = "\w*weihnacht\w*"
 
 CONST MONATSWORT = "(jan(?:uar)?|jän(?:ner)?|feb(?:ruar)?|mär(?:z)?|apr(?:il)?|mai|juni?|juli?|aug(?:ust)?|sept?(?:ember)?|okt(?:ober)?|nov(?:ember)?|dez(?:ember)?)\b\.?"
 CONST VORSATZWORT = "(?:\b(anfang|mitte|ende)\s+)?"
@@ -147,15 +151,16 @@ FUNCTION uhrzeitLesen$(z AS Zeitangabe, s AS STRING) AS STRING
         END IF
         s = TRIM$(REGEX_REPLACE_ONCE(s, m, " "))
     END IF
+    s = TRIM$(REGEX_REPLACE(s, ZEIT_KEINE, " "))
     DIM i AS INTEGER
     FOR i = 0 TO LEN(ZEIT_WORTE) - 1
-        IF INSTR(s, ZEIT_WORTE[i]) >= 0 THEN
+        IF REGEX_TEST(s, ZEIT_WORTE[i]) THEN
             ' "nachts um 2 Uhr": die Uhr ist genauer
             IF z.minute < 0 THEN
                 z.minute = ZEIT_MINUTEN[i]
                 z.uhr = ZEIT_NAMEN[i]
             END IF
-            RETURN TRIM$(REGEX_REPLACE_ONCE(s, "\w*" + ZEIT_WORTE[i] + "\w*", " "))
+            RETURN TRIM$(REGEX_REPLACE_ONCE(s, ZEIT_WORTE[i], " "))
         END IF
     NEXT
     RETURN s
