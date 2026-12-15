@@ -35,6 +35,7 @@ SUB probeExposeSchritt()
             ' eben getippt, noch nicht gesichert: es gehoert schon hinein
             GTK_SET_TEXT(infoKurz, "Er bricht auf")
             exZeile("Im Buch")
+            PRINT "  Stil: "; JOIN$(stilNamen(), ",")
             GTK_SET_PROPERTY(ausExpose, "has-focus", TRUE)
             beiSignal("expose", "clicked")
             exZeile("Entwurf")
@@ -76,6 +77,8 @@ SUB probeExposeSchritt()
             beiSignal("expose", "activate")
             exZeile("Noch einmal")
             PRINT "  "; INSTR(GTK_GET_TEXT$(blatt), "Märchen") > 0
+            ' auch die Stilpruefung laesst Figuren, Titel und Autor sich wiederholen
+            PRINT "  Stil: "; JOIN$(stilNamen(), ",")
             ' eine Kopie anderswo ist ein gewoehnlicher Text
             speichernNach(datenOrdner + "/Kopie.md", FALSE)
             exZeile("Kopie")

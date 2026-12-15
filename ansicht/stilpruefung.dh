@@ -9,6 +9,20 @@ FUNCTION stilSichtbar() AS BOOLEAN
     RETURN rechts = "stil" AND NOT fokus
 END FUNCTION
 
+' Was sich wiederholen darf: die Namen der Karten -- im Expose die seines Buchs,
+' dazu Titel und Autor (wie fuer die Rechtschreibung)
+FUNCTION stilNamen() AS ARRAY OF STRING
+    DIM namen AS ARRAY OF STRING
+    DIM k AS Karte
+    DIM n AS STRING
+    FOR EACH k IN IIF(exAn, exKarten, karten)
+        FOR EACH n IN kartenNamen(k)
+            ARRAY_PUSH(namen, n)
+        NEXT
+    NEXT
+    RETURN namen
+END FUNCTION
+
 ' Nach jeder Aenderung des Textes: pruefen, faerben, zeigen
 SUB stilAktualisieren()
     DIM art AS STRING
@@ -16,15 +30,7 @@ SUB stilAktualisieren()
         GTK_TEXT_TAG_REMOVE(blatt, "st_" + art)
     NEXT
     IF NOT stilSichtbar() THEN RETURN
-    DIM namen AS ARRAY OF STRING
-    DIM k AS Karte
-    DIM n AS STRING
-    FOR EACH k IN karten
-        FOR EACH n IN kartenNamen(k)
-            ARRAY_PUSH(namen, n)
-        NEXT
-    NEXT
-    stilJetzt = stilPruefen(letzterText, namen)
+    stilJetzt = stilPruefen(letzterText, stilNamen())
     stilFaerben()
     DIM i AS INTEGER
     FOR i = 0 TO LEN(STIL_ARTEN) - 1

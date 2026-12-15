@@ -2881,6 +2881,7 @@ RAUCHZEICHEN_RUHE_MS=300
 --- erwartet
 TRUE Exposé entwerfen
 Im Buch: Rauk geht.md | Rauk geht | Leiste FALSE | norm TRUE FALSE | Bereit
+  Stil: Rauk
 Entwurf: Exposé.md | Rauk – Exposé | Leiste TRUE | docx FALSE FALSE | Entwurf aus den Zusammenfassungen von 1 der 2 Szenen. Strg+J führt zur nächsten Lücke.
   gewaehlt: [Genre, etwa Fantasyroman] TRUE
   bekannt: Kringelrauch Rauk,Rauk,Elanda TRUE
@@ -2926,6 +2927,7 @@ Zum Buch: Rauk geht.md | Rauk geht | Leiste FALSE | norm TRUE FALSE | Projekt ge
   4 TRUE
 Noch einmal: Exposé.md | Rauk – Exposé | Leiste TRUE | docx FALSE FALSE | Geöffnet hh:mm
   TRUE
+  Stil: Rauk,Rauk,Elanda
 Kopie: Kopie.md | Kopie | Leiste FALSE | norm TRUE FALSE | Gespeichert hh:mm
 Ende.
 

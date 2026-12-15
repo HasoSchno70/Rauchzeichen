@@ -138,6 +138,8 @@ Entwurf aus dem, was im Projekt schon steht. Danach ist er ein Text wie jeder an
 - **Ausgeben …** stellt auf Word, ohne Titelseite und Inhalt; PDF und Drucken gehen
   genauso. Die Einstellungen für das Buch bleiben, wie sie waren.
 - **Zum Buch** führt zurück ins Projekt.
+- **Prüfen:** Rechtschreibung und Stil kennen die Namen des Buchs – Figuren,
+  Titel und Autor sind weder Tippfehler noch Wiederholungen.
 
 Viele Verlage möchten ein bis drei Seiten in der Gegenwart, und sie möchten wissen, wie
 es ausgeht. Je genauer die Zusammenfassungen, desto weniger bleibt zu tun; erfinden
