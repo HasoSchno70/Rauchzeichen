@@ -244,6 +244,9 @@ plaetzeZeigen(b)
 karteAnlegen(p, k, "figur", "Neu")
 figurenLegen(b, k)
 plaetzeZeigen(b)
+' zwischen ihr und dem, was schon liegt, hat ein breites Schild Platz
+DIM rest AS Kasten = kastenUm(platzKasten(b.plaetze[0]), kastenUm(platzKasten(b.plaetze[1]), platzKasten(b.plaetze[2])))
+PRINT "Luecke "; INT(b.plaetze[3].x - (rest.x + rest.b))
 ' ein Ort kommt nur auf Zuruf, nie auf eine andere Karte, immer auf das Raster
 DIM l AS Brettplatz = karteLegen(b, wer("Hütte"), b.plaetze[0].x + 85, b.plaetze[0].y + 31)
 PRINT l.x MOD 10; l.y MOD 10; " "; karteLegen(b, wer("Hütte"), 0, 0) = l
@@ -293,12 +296,13 @@ IMPORT "{sammlung}/_beziehungen.dh"
 --- erwartet
 TRUE TRUE FALSE
 Asche 220,0; Mira 410,220; Rauk 30,230; 
-Asche 220,0; Mira 410,220; Rauk 30,230; Neu 630,0; 
+Asche 220,0; Mira 410,220; Rauk 30,230; Neu 820,0; 
+Luecke 240
 00 TRUE
 uebereinander 0
 Asche FALSE FALSE
 Asche TRUE 5
-Mira 410,220; Neu 630,0; Hütte 300,90; Asche 0,0; Rauk 30,230; 
+Mira 410,220; Neu 820,0; Hütte 300,90; Asche 0,0; Rauk 30,230; 
 bei 14: 0
 Rauk 0,150; Mira 440,150; 
 Rauk 0,0; 

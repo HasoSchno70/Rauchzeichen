@@ -8,6 +8,7 @@ CONST BRETT_RASTER = 10             ' darauf rastet sie beim Loslassen ein
 CONST BRETT_NAH = 0.25              ' so weit geht es hinaus
 CONST BRETT_GROSS = 2.5             ' und so weit hinein
 CONST SCHILD_WEG = 240              ' so weit neben seiner Linie steht ein Schild hoechstens
+CONST NEU_ABSTAND = 240             ' so weit rechts von allem kommt eine neue Figur: dazwischen passt ein Schild (ansicht: SCHILD_TEXT + Rand)
 
 CLASS Kasten
     DIM x AS FLOAT
@@ -115,7 +116,7 @@ FUNCTION figurenLegen(b AS Beziehungsbrett, karten AS ARRAY OF Karte) AS BOOLEAN
             IF LEN(neue) = 1 THEN ry = 0.0
             platzSuchen(b, l, rx + COS(w) * rx, ry + SIN(w) * ry)
         ELSE
-            platzSuchen(b, l, schon.x + schon.b + 50, schon.y)
+            platzSuchen(b, l, schon.x + schon.b + NEU_ABSTAND, schon.y)
         END IF
         ARRAY_PUSH(b.plaetze, l)
     NEXT
