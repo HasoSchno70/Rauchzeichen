@@ -358,6 +358,7 @@ DIM randJetzt AS INTEGER = -1
 DIM breiteJetzt AS INTEGER = -1
 DIM beendet AS BOOLEAN = FALSE      ' Fenster zu: ein spaeter Takt fasst nichts mehr an
 DIM auszeichnenGeplant AS BOOLEAN = FALSE
+DIM tippenGeplant AS BOOLEAN = FALSE   ' das Berichtigen nach dem letzten Anschlag steht an
 DIM markeGeplant AS BOOLEAN = FALSE
 DIM setzend AS BOOLEAN = FALSE      ' das Programm setzt gerade die Absatzwahl
 DIM kapitel AS ARRAY OF Kapitel
@@ -1704,7 +1705,13 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
             GTK_TIMEOUT(TAKT_MS, "takt")
         CASE "getippt"
             leseGetippt()
-            tippen()
+            ' Berichtigt wird erst nach dem Signal: ein Ersatz mitten in GTKs
+            ' eigenem Einfuegen machte dessen Zeiger in den Text ungueltig
+            ' ("Invalid text buffer iterator")
+            IF NOT tippenGeplant THEN
+                tippenGeplant = TRUE
+                GTK_TIMEOUT(1, "tippen")
+            END IF
             textNeu = TRUE
             getipptSeitMarke = TRUE
             IF NOT auszeichnenGeplant THEN
@@ -1714,6 +1721,9 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
         CASE "auszeichnen"
             auszeichnenGeplant = FALSE
             auszeichnen()
+        CASE "tippen"
+            tippenGeplant = FALSE
+            IF NOT beendet THEN tippen()
         CASE "marke"
             IF NOT markeGeplant THEN
                 markeGeplant = TRUE

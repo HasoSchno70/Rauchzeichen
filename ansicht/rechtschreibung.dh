@@ -216,7 +216,8 @@ END SUB
 
 ' --- Beim Tippen berichtigen -------------------------------------------------------------
 
-' Nach jeder Aenderung am Blatt. `tippStand` ist der Text davor: nur was eben
+' Gleich nach jeder Aenderung am Blatt (Zeitgeber "tippen", nicht im Signal
+' selbst). `tippStand` ist der Text davor: nur was eben
 ' hinter der Marke dazukam, wird angesehen -- nie etwas Eingefuegtes oder
 ' Zurueckgeholtes. Strg+Z nimmt erst die Berichtigung zurueck.
 SUB tippen()

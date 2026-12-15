@@ -2654,6 +2654,8 @@ Alles links: [Ti|tel|x|||Ein Absatz|## Kopf] @29 links, Knoepfe ---
 Auf dem Kopf: [Ti|tel|x|||Ein Absatz|## Kopf] @29 links, Knoepfe ---
 Meldung: Überschriften, Listen und Bilder haben ihren festen Platz
 Im Zitat, ohne Berichtigen: [> -: Goethe|> -: ] @17 rechts, Knoepfe --R
+Im Brief, im Signal: [>> Lieber Rauk,|] @16 links, Knoepfe L--
+Im Brief, gleich danach: [>> Lieber Rauk,|>> ] @19 links, Knoepfe L--
 Ende.
 
 === schreibstatistik: mitzaehlen, sichern, zwei fenster, ziel, tabelle

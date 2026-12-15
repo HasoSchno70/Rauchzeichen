@@ -52,6 +52,7 @@ SUB korrTippen(t AS STRING)
     FOR i = 0 TO LEN(t) - 1
         GTK_TEXT_INSERT(blatt, MID$(t, i, 1))
         beiSignal("getippt", "changed")
+        beiSignal("tippen", "timeout")
     NEXT
 END SUB
 
@@ -203,11 +204,13 @@ SUB probeKorrSchritt()
             korrTippen("Er ...")
             beiSignal("rueckgaengig", "activate")
             beiSignal("getippt", "changed")
+            beiSignal("tippen", "timeout")
             korrText("Zurueckgenommen")
             ' Eingefuegtes bleibt, wie es war
             textSetzen("")
             GTK_TEXT_INSERT(blatt, q$("so") + " ... nciht ")
             beiSignal("getippt", "changed")
+            beiSignal("tippen", "timeout")
             textHolen()
             korrText("Eingefuegt")
             ' etwas aendert sich anderswo, nicht an der Marke
@@ -215,6 +218,7 @@ SUB probeKorrSchritt()
             GTK_TEXT_SET_CURSOR(blatt, 6)
             GTK_TEXT_REPLACE(blatt, 10, 10, "!")
             beiSignal("getippt", "changed")
+            beiSignal("tippen", "timeout")
             textHolen()
             korrText("Anderswo")
             textSetzen("")
