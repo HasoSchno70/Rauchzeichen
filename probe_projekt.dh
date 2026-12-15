@@ -101,6 +101,8 @@ SUB probeProjektSchritt()
             PRINT "Nach einem Klick: "; titelOffen; " "; GTK_GET_SELECTED(projektLeiste)
             beiSignal("teil_neu", "activate")
             titelTippen("Nachspiel")
+            ' ohne Szene geht die Tastatur aufs +, nicht ins Blatt
+            PRINT "Leer: "; GTK_GET_TEXT$(statusLinks); " | "; GTK_GET_PROPERTY_BOOL(kPlus, "is-focus"); " "; GTK_GET_PROPERTY_BOOL(blatt, "is-focus")
             beiSignal("projekt_titel", "activate")
             titelTippen("Der Drache im Nebel")
             projektZeigen("Teil und Titel")

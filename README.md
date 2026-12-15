@@ -885,7 +885,9 @@ Projekt geht beim nächsten Start mit derselben Szene wieder auf.
 - **Umbauen:** neue Szene (`Strg+Umschalt+Eingabe`), Kapitel oder Teil über
   das **+** unter der Liste; umbenennen mit `F2` (die Datei heißt danach auch
   so); `Alt+Auf`/`Alt+Ab` verschiebt. Ein Kapitel nimmt seine Szenen mit, ein
-  Teil seine Kapitel.
+  Teil seine Kapitel. Hat ein neues Kapitel noch keine Szene, geht nach dem
+  Benennen die Tastatur aufs **+**, nicht ins Blatt – dort steht noch die
+  vorige Szene; `Eingabe` und *Neue Szene* legen die erste hinein.
 - **Blättern:** `Strg+Bild auf`/`Strg+Bild ab` zur vorigen und nächsten Szene,
   auch im Fokus.
 - **Entfernen** heißt: in den Ordner `papierkorb` des Projekts. Fällt ein

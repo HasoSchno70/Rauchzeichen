@@ -384,6 +384,7 @@ Kapitel nach oben: Die Brücke | Der Drache · Abschied | TRUE
   >K:Abschied S:[Die Brücke]=3 S:Noch ein Blick zurück=4 K:Ankunft S:Der Nebel lag schwer über dem Tal=8 S:Am Morgen war alles still=5
 Nach Esc: FALSE Abschied
 Nach einem Klick: FALSE 3
+Leer: In „Nachspiel“ steht noch keine Szene – das + legt die erste an | TRUE FALSE
 Teil und Titel: Der Nebel lag schwer über dem Tal | Der Drache im Nebel · Ankunft | TRUE
   K:Abschied S:Die Brücke=3 S:Noch ein Blick zurück=4 K:Ankunft S:[Der Nebel lag schwer über dem Tal]=8 S:Am Morgen war alles still=5 >T:Nachspiel
 Navigator: DER DRACHE IM NEBEL

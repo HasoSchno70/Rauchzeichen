@@ -487,12 +487,27 @@ SUB titelFeldWeg()
     titelFeld = titelBuch
 END SUB
 
+' Ein Kapitel oder Teil ohne Szene: wer danach gleich tippt, schriebe in die
+' Szene, die noch auf dem Blatt steht. Die Tastatur geht darum aufs + unter der
+' Gliederung (die Liste selbst nimmt keine): Eingabe, und die erste Szene kommt
+' in die gewaehlte Ueberschrift.
 SUB titelFeldZu()
     IF NOT titelOffen THEN RETURN
+    DIM leer AS Eintrag = NIL
+    IF titelEintrag <> NIL AND projektOffen THEN
+        IF titelEintrag.art <> "szene" AND stelleVon(titelEintrag) >= 0 THEN
+            IF LEN(szenenUmfang(buch, stelleVon(titelEintrag), titelEintrag.art)) = 0 THEN leer = titelEintrag
+        END IF
+    END IF
     titelOffen = FALSE
     titelEintrag = NIL
     titelFeldWeg()
-    arbeitsfeldFokus()
+    IF leer = NIL THEN
+        arbeitsfeldFokus()
+        RETURN
+    END IF
+    melden("In „" + leer.titel + "“ steht noch keine Szene – das + legt die erste an")
+    GTK_SET_PROPERTY(kPlus, "has-focus", TRUE)
 END SUB
 
 SUB titelUebernehmen()
