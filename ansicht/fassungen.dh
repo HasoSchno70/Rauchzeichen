@@ -216,6 +216,7 @@ SUB vergleichZeigen()
     FOR EACH b IN auszeichnungen(fsSchau.text)
         GTK_TEXT_TAG_APPLY(fsBlatt, b.tag, b.von, b.bis)
     NEXT
+    einzuegeAuszeichnen(fsBlatt, fsSchau.text, randJetzt)
     DIM s AS Schaustelle
     FOR EACH s IN fsSchau.stellen
         IF s.mitte > s.von THEN GTK_TEXT_TAG_APPLY(fsBlatt, "weg", s.von, s.mitte)

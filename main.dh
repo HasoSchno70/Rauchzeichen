@@ -355,6 +355,11 @@ DIM zuletztGetippt AS INTEGER = 0
 DIM getipptSeitMarke AS BOOLEAN = FALSE
 DIM klassen AS ARRAY OF STRING = [] ' was am Fenster haengt
 DIM randJetzt AS INTEGER = -1
+' haengend eingerueckt (ansicht/einzug.dh): welche Auszeichnungen jedes Blatt schon hat
+DIM ezBlaetter AS ARRAY OF GTKWIDGET
+DIM ezArten AS ARRAY OF STRING
+DIM ezBreiten AS ARRAY OF INTEGER
+DIM ezMasse AS MAP OF INTEGER          ' Schrift + Zeichen -> Breite
 DIM breiteJetzt AS INTEGER = -1
 DIM beendet AS BOOLEAN = FALSE      ' Fenster zu: ein spaeter Takt fasst nichts mehr an
 DIM auszeichnenGeplant AS BOOLEAN = FALSE
@@ -447,6 +452,7 @@ DIM nbBei AS STRING = "-"           ' bei welchem Buch oder Text
 DIM nbKennung AS STRING = ""        ' was gerade auf dem zweiten Blatt steht
 DIM nbWahlKennung AS STRING = ""    ' und was in der Auswahl
 DIM nbRandKennung AS STRING = ""
+DIM nbRandJetzt AS INTEGER = -1
 DIM nbStellen AS MAP OF INTEGER     ' je Text, wo man zuletzt las
 DIM nbZiel AS INTEGER = 0           ' dorthin rollt es gleich
 DIM nbBreite AS INTEGER = 0         ' so breit zog man es, 0 = Haelfte und Haelfte
@@ -978,6 +984,7 @@ SUB spalteAnpassen()
         GTK_TEXT_TAG_SET(w, "zitat", "right-margin", r + groesse * 2)
         GTK_TEXT_TAG_SET(w, "brief", "left-margin", r + groesse * 2)
         GTK_TEXT_TAG_SET(w, "brief", "right-margin", r + groesse * 2)
+        einzuegeRand(w, r)
     NEXT
     GTK_CSS(seitenCss$(thema, b, r), "seite")
     blattBilderNeu()
@@ -1047,6 +1054,7 @@ SUB auszeichnen()
     FOR EACH b IN auszeichnungen(letzterText)
         GTK_TEXT_TAG_APPLY(blatt, b.tag, b.von, b.bis)
     NEXT
+    einzuegeAuszeichnen(blatt, letzterText, randJetzt)
     naehteAuszeichnen(blatt, stuecke)
     blattBilderZeigen(blatt, letzterText, blattOrdner$())
     gliederungAktualisieren()
@@ -1962,6 +1970,7 @@ IMPORT "ansicht/statistik.dh"
 IMPORT "ansicht/notizen.dh"
 IMPORT "ansicht/fassungen.dh"
 IMPORT "ansicht/daneben.dh"
+IMPORT "ansicht/einzug.dh"
 IMPORT "ansicht/sicherung.dh"
 IMPORT "ansicht/recherche.dh"
 IMPORT "ansicht/stilpruefung.dh"

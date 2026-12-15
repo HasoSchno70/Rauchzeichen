@@ -2674,6 +2674,10 @@ Meldung: Überschriften, Listen und Bilder haben ihren festen Platz
 Im Zitat, ohne Berichtigen: [> -: Goethe|> -: ] @17 rechts, Knoepfe --R
 Im Brief, im Signal: [>> Lieber Rauk,|] @16 links, Knoepfe L--
 Im Brief, gleich danach: [>> Lieber Rauk,|>> ] @19 links, Knoepfe L--
+Einzug: brief liste zitat - -
+Brief umbrochen: unter dem Text
+Liste umbrochen: unter dem Text
+Zitat umbrochen: unter dem Text
 Ende.
 
 === schreibstatistik: mitzaehlen, sichern, zwei fenster, ziel, tabelle

@@ -1,0 +1,68 @@
+' Rauchzeichen -- haengend einruecken (kern: einzuege). Je Art und Breite des
+' Zeichens vorn eine Auszeichnung "ez_<art>_<breite>" mit dem linken Rand der
+' Art und einem Einzug von minus dem Zeichen. Pango liest den so: die erste
+' Zeile beginnt am Rand, jede weitere um das Zeichen weiter rechts -- also
+' steht ">> " oder "- " davor und alles Weitere unter dem Text.
+'
+' Fuer jedes Blatt mit eigenem Rand (das Blatt, die Fassung, der Text daneben)
+' merkt sie sich, welche es schon gibt: wird die Spalte breiter, ziehen die
+' Raender mit (ezBlaetter, ezArten, ezBreiten in main.dh).
+
+' Die Schrift des Blatts fuer Pango: "Georgia,Noto Serif,DejaVu Serif,serif Bold 140"
+' (mal zehn, siehe einzugBreite)
+FUNCTION blattSchrift$(art AS STRING, mal AS INTEGER = 1) AS STRING
+    DIM familie AS STRING = IIF(schrift = "sans", SANS, IIF(schrift = "mono", MONO, SERIF))
+    IF eigeneSchrift(schrift) THEN familie = REPLACE$(schrift, ",", " ") + "," + familie
+    familie = REPLACE$(REPLACE$(familie, CHR$(34), ""), ", ", ",")
+    ' das Zeichen einer Liste ist fett, ein Zitat kursiv
+    RETURN familie + IIF(art = "liste", " Bold", IIF(art = "zitat", " Italic", "")) + " " + STR$(groesse * mal)
+END FUNCTION
+
+' Gemessen in zehnfacher Groesse: die Messung rundet jedes Zeichen auf ganze
+' Pixel ("m" 16 statt 15,2), das Blatt setzt ungerundet -- bei ">> " schon
+' zwei Pixel daneben. Zehnfach ist der Fehler ein Zehntel.
+FUNCTION einzugBreite(zeichen AS STRING, art AS STRING) AS INTEGER
+    DIM wie AS STRING = blattSchrift$(art) + LF + zeichen
+    IF NOT MAPHAS(ezMasse, wie) THEN MAPPUT(ezMasse, wie, INT(ROUND(GTK_DRAW_TEXT_WIDTH(zeichen, blattSchrift$(art, 10)) / 10)))
+    RETURN MAPGET(ezMasse, wie)
+END FUNCTION
+
+FUNCTION einzugName$(art AS STRING, breite AS INTEGER) AS STRING
+    RETURN "ez_" + art + "_" + STR$(breite)
+END FUNCTION
+
+' Zitat und Brief ruecken als Ganzes ein, eine Liste nicht. Vor der ersten
+' Anordnung ist der Rand noch -1 (spalteAnpassen zieht ihn dann nach).
+FUNCTION einzugRand(art AS STRING, rand AS INTEGER) AS INTEGER
+    RETURN MAX(0, rand) + IIF(art = "liste", 0, groesse * 2)
+END FUNCTION
+
+' Nach den uebrigen Auszeichnungen: sie gewinnt, denn sie ist spaeter angelegt
+SUB einzuegeAuszeichnen(w AS GTKWIDGET, text AS STRING, rand AS INTEGER)
+    DIM e AS Einzug
+    FOR EACH e IN einzuege(text)
+        DIM breite AS INTEGER = einzugBreite(e.zeichen, e.art)
+        IF breite <= 0 THEN CONTINUE
+        DIM da AS BOOLEAN = FALSE
+        DIM i AS INTEGER
+        FOR i = 0 TO LEN(ezBlaetter) - 1
+            IF ezBlaetter[i] = w AND ezArten[i] = e.art AND ezBreiten[i] = breite THEN da = TRUE
+        NEXT
+        IF NOT da THEN
+            ARRAY_PUSH(ezBlaetter, w)
+            ARRAY_PUSH(ezArten, e.art)
+            ARRAY_PUSH(ezBreiten, breite)
+            GTK_TEXT_TAG_SET(w, einzugName$(e.art, breite), "left-margin", einzugRand(e.art, rand))
+            GTK_TEXT_TAG_SET(w, einzugName$(e.art, breite), "indent", -breite)
+        END IF
+        GTK_TEXT_TAG_APPLY(w, einzugName$(e.art, breite), e.von, e.bis)
+    NEXT
+END SUB
+
+' Die Spalte ist anders breit oder die Schrift anders gross: die Raender mit
+SUB einzuegeRand(w AS GTKWIDGET, rand AS INTEGER)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(ezBlaetter) - 1
+        IF ezBlaetter[i] = w THEN GTK_TEXT_TAG_SET(w, einzugName$(ezArten[i], ezBreiten[i]), "left-margin", einzugRand(ezArten[i], rand))
+    NEXT
+END SUB

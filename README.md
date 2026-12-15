@@ -36,6 +36,8 @@ statt kursiv, auf dem Blatt auf eigenem, etwas dunklerem Papier. Absatzformat
 - **Weiterschreiben:** Die Eingabetaste beginnt die nächste Zeile wieder als Brief;
   eine leere Briefzeile und noch einmal Eingabe beendet ihn. Eine Liste geht
   ebenso weiter, eine nummerierte mit der nächsten Zahl (`3.` → `4.`).
+- **Hängend eingerückt:** Bricht eine Brief-, Zitat- oder Listenzeile um, steht die
+  Fortsetzung unter dem Text, nicht unter `>> ` oder dem Spiegelstrich.
 - **Ort, Datum, Gruß:** Briefzeilen lassen sich wie jeder Absatz mittig oder rechts
   setzen – `>> -: Deine Mira` steht rechts.
 - **In jeder Ausgabe:** HTML und EPUB setzen ihn in einen eigenen Block, PDF und

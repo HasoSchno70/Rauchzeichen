@@ -333,6 +333,40 @@ FUNCTION auszeichnungen(text AS STRING) AS ARRAY OF Bereich
     RETURN b
 END FUNCTION
 
+' Zeilen, die haengend einruecken: Zitat, Brief und Liste mit ihrem Zeichen
+' vorn. Bricht so eine Zeile um, steht die naechste unter dem Text, nicht
+' unter ">> " oder "- " (die Oberflaeche misst das Zeichen). Ohne Zeilen mit
+' einer Lage (mittig, rechts) und ohne solche, die nur ihr Zeichen haben.
+CLASS Einzug
+    DIM art AS STRING
+    DIM zeichen AS STRING
+    DIM von AS INTEGER
+    DIM bis AS INTEGER
+END CLASS
+
+FUNCTION einzuege(text AS STRING) AS ARRAY OF Einzug
+    DIM aus AS ARRAY OF Einzug
+    DIM start AS INTEGER = 0
+    DIM roh AS STRING
+    FOR EACH roh IN SPLIT$(langeNotizenGedeckt$(text), LF)
+        DIM z AS STRING = ohneCr$(roh)
+        DIM art AS STRING = zeilenArt$(z)
+        IF (art = "zitat" OR art = "brief" OR art = "liste") AND zeilenLage$(z) = "" THEN
+            DIM vorn AS INTEGER = praefixLaenge(z)
+            IF vorn > 0 AND vorn < LEN(z) THEN
+                DIM e AS Einzug = NEW Einzug()
+                e.art = art
+                e.zeichen = LEFT$(z, vorn)
+                e.von = start
+                e.bis = start + LEN(z)
+                ARRAY_PUSH(aus, e)
+            END IF
+        END IF
+        start = start + LEN(roh) + 1
+    NEXT
+    RETURN aus
+END FUNCTION
+
 ' Der Titel einer Ueberschrift ohne Zeichen
 FUNCTION kapitelTitel$(zeile AS STRING) AS STRING
     DIM t AS STRING = ohneFarben$(TRIM$(MID$(zeile, praefixLaenge(zeile))))

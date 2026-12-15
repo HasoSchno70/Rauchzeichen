@@ -31,6 +31,22 @@ zeichen [>> -: ]
 rechts [>> -: Mira]
 lagezeichen [>> -: ]
 
+=== haengend einruecken: brief, zitat, liste mit ihrem zeichen
+IMPORT "rz.dh"
+' eine Lage, nur das Zeichen, Fliesstext, eine Notiz ueber zwei Zeilen: nicht
+DIM t AS STRING = ">> Lieber Rauk," + CHR$(13) + LF + "> > tief" + LF + "  12) zwoelf" + LF + "- " + LF + ">> -: Mira" + LF + "Text" + LF + "<!-- " + LF + "- kein Punkt -->" + LF + "* Stern"
+DIM e AS Einzug
+FOR EACH e IN einzuege(t)
+    PRINT e.art; " ["; e.zeichen; "] ["; eineZeile$(MID$(t, e.von, e.bis - e.von)); "]"
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/_ausrichtung.dh"
+--- erwartet
+brief [>> ] [>> Lieber Rauk,]
+zitat [> > ] [> > tief]
+liste [  12) ] [  12) zwoelf]
+liste [* ] [* Stern]
+
 === formatieren: hinein, hinaus, die lage bleibt
 IMPORT "rz.dh"
 DIM z, a AS STRING
