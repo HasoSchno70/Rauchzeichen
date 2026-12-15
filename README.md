@@ -344,6 +344,8 @@ eins ein, und zwar so, dass der Satz stimmt: für „ging“ steht dort „lief�
   steht, passt so nicht in den Satz, ein Klick schlägt es nach.
 - **In der Stilprüfung** (`F6`) stehen unter der Liste gleich Vorschläge für die
   gewählte Wiederholung. Wörter vom selben Stamm sind nicht darunter.
+- **Nur was das Wort selbst heißt:** Wendungen, in denen es vorkommt, zählen nicht –
+  für „hinter“ steht nicht „begehren“, nur weil es „hinter etwas her sein“ gibt.
 - **Das Wörterbuch** ist das von LibreOffice (für Deutsch
   [OpenThesaurus](https://www.openthesaurus.de)); ist es installiert, findet
   Rauchzeichen es von selbst. Unter Debian und Ubuntu genügt das Paket

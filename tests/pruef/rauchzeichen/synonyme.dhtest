@@ -25,9 +25,11 @@ fr-FR =
  = 
 
 === lesen: hinweise, oberbegriffe, klammern, zeilenende
+' "hinter" steht auch in "(sehr) hinter (etwas) her sein", "Platz" in "Platz
+' (Lage) wechseln": das sind andere Wendungen, keine Bedeutung des Worts
 IMPORT "rz.dh"
 DIM w AS STRING
-FOR EACH w IN ["gehen", "Haus", "Weg", "weg", "schön", "antworten", "geh", "nichts", ""]
+FOR EACH w IN ["gehen", "Haus", "Weg", "weg", "schön", "antworten", "hinter", "Platz", "geh", "nichts", ""]
     PRINT "== "; w
     nennen(bedeutungen(d, w))
 NEXT
@@ -53,6 +55,9 @@ nah : herrlich, hübsch, wunderbar,
 fern : anmutig, edel (geh.),
 == antworten
 nah : nicht antworten, entgegnen, erwidern (auf), Platz wechseln, zurückgeben (geh., selten), vieles,
+== hinter
+nah : nach,
+== Platz
 == geh
 == nichts
 == 

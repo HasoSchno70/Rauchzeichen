@@ -124,7 +124,9 @@ FUNCTION synZeilen(datei AS STRING, wort AS STRING) AS ARRAY OF STRING
     FILE_CLOSE(f)
     DIM zeilen AS ARRAY OF STRING
     IF INSTR(alles, LF + "-|") >= 0 THEN
-        zeilen = REGEX_FIND_ALL(alles, "(?m)^-.*\|(?:\([^|()\n]*\) )*" + REGEX_ESCAPE$(wort) + "(?: \([^|\n]*)?(?:\|.*)?$")
+        ' hinter dem Wort nur Hinweise in Klammern bis zum Feldende: "erwidern (auf)",
+        ' "kalt (fig.)" -- nicht "hinter (etwas) her sein", das ist eine andere Wendung
+        zeilen = REGEX_FIND_ALL(alles, "(?m)^-.*\|(?:\([^|()\n]*\) )*" + REGEX_ESCAPE$(wort) + "(?: \([^|()\n]*\))*(?:\|.*)?$")
     ELSE
         ' das englische nennt das Wort nur vorn: "good|27", dann "(adj)|bang-up|..."
         zeilen = SPLIT$(REGEX_FIND(alles, "(?m)^" + REGEX_ESCAPE$(LOWER$(wort)) + "\|\d+(?:\n\(.*)+"), LF)
