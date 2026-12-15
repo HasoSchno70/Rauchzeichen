@@ -165,12 +165,15 @@ PRINT "["; impressumAnschrift$(i, ""); "] ["; impressumAnschrift$(!"Mara Beispie
 DIM p AS Projekt = projektAusManuskript("Nebel", !"# Nebel\n## Eins\nRauk geht.")
 DIM e AS Expose = exposeAnlegen(p, [], "Mara Beispiel", impressumAnschrift$(i, "Mara Beispiel"), 1)
 PRINT [z FOR z IN SPLIT$(e.text, LF) WHERE INSTR(z, "Kontakt:") > 0][0]
+' die Luecke fuer die E-Mail setzt das Expose selbst, die anderen bleiben
+PRINT "["; REPLACE$(impressumAnschrift$(!"Mara Beispiel\nAm Anger 3\n[PLZ Ort]\n[E-Mail]\n[Telefon]", "Mara Beispiel"), LF, "|"); "]"
 --- datei rz.dh
 IMPORT "{sammlung}/_expose.dh"
 --- erwartet
-[Mara Beispiel|Am Anger 3|mara@example.org]
+[Mara Beispiel|Am Anger 3|[Postleitzahl und Ort]|mara@example.org]
 [] [] []
-- **Kontakt:** Am Anger 3, mara@example.org, [Telefon]
+- **Kontakt:** Am Anger 3, [Postleitzahl und Ort], mara@example.org, [Telefon]
+[Mara Beispiel|Am Anger 3|[PLZ Ort]]
 
 === zu welchem buch ein expose gehoert
 IMPORT "rz.dh"

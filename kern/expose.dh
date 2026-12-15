@@ -178,14 +178,18 @@ SUB lueckeDazu(aus AS ARRAY OF STRING, leer AS ARRAY OF STRING, dazu AS STRING)
     WEND
 END SUB
 
-' Die Anschrift aus dem Impressum: der Absatz, der mit dem Namen beginnt, ohne
-' die Luecken darin ("[E-Mail]"), eine Zeile je Zeile; "" = keine
+' Die Anschrift aus dem Impressum: der Absatz, der mit dem Namen beginnt, eine
+' Zeile je Zeile; "" = keine. Eine Luecke fuer E-Mail oder Telefon faellt weg (die
+' setzt das Expose selbst), eine andere bleibt stehen: ohne "[Postleitzahl und
+' Ort]" saehe die Anschrift fertig aus, und Strg+J faende die Stelle nicht.
 FUNCTION impressumAnschrift$(impressum AS STRING, wer AS STRING) AS STRING
     IF TRIM$(wer) = "" THEN RETURN ""
     DIM absatz AS STRING
     FOR EACH absatz IN REGEX_SPLIT(REPLACE$(impressum, CR, ""), "\n[ \t]*\n")
-        DIM zeilen AS ARRAY OF STRING = [TRIM$(z) FOR z IN SPLIT$(TRIM$(absatz), LF) WHERE TRIM$(z) <> "" AND NOT REGEX_TEST(TRIM$(z), "^\[[^\]]*\]$")]
-        IF LEN(zeilen) > 1 THEN
+        DIM alle AS ARRAY OF STRING = [TRIM$(z) FOR z IN SPLIT$(TRIM$(absatz), LF) WHERE TRIM$(z) <> ""]
+        DIM zeilen AS ARRAY OF STRING = [z FOR z IN alle WHERE NOT (REGEX_TEST(z, "^\[[^\]]*\]$") AND REGEX_TEST(z, "(?i)mail|telefon"))]
+        ' nur Luecken ausser dem Namen sind noch keine Anschrift
+        IF LEN([z FOR z IN alle WHERE NOT REGEX_TEST(z, "^\[[^\]]*\]$")]) > 1 THEN
             IF zeilen[0] = TRIM$(wer) THEN RETURN JOIN$(zeilen, LF)
         END IF
     NEXT

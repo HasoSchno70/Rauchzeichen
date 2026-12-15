@@ -135,7 +135,8 @@ Entwurf aus dem, was im Projekt schon steht. Danach ist er ein Text wie jeder an
 - **Was es weiß, trägt es ein:** Titel und Autor, den Umfang in Normseiten, den Stand
   der Arbeit, die wichtigsten Figuren aus den Karten und die Handlung aus den
   Zusammenfassungen der Szenen (`F7`), je Kapitel ein Absatz. Die Anschrift kommt aus
-  dem Impressum, sonst aus dem Absender der Briefe.
+  dem Impressum, sonst aus dem Absender der Briefe; was dort noch in eckigen Klammern
+  steht („[Postleitzahl und Ort]“), bleibt eine Lücke.
 - **Was es nicht weiß, steht in eckigen Klammern:** Genre, für wen, worum es geht, wer
   du bist. `Strg+J` springt von Lücke zu Lücke, und fehlt einem Kapitel jede
   Zusammenfassung, steht auch dort eine.
