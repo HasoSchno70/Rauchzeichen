@@ -743,8 +743,13 @@ Stellen, und lässt sich **zurücknehmen**, bis das Projekt zugeht; eine Szene,
 die seither jemand geändert hat, bleibt dabei, wie sie ist. Lässt sich eine
 Szene nicht schreiben, bleibt das ganze Buch beim Alten.
 
-Durchsucht werden die Texte der Szenen, nicht ihre Titel, Zusammenfassungen
-und Notizen rechts und nicht die Karten: dort ändert man einen Namen von Hand.
+Die **Titel** von Szenen, Kapiteln und Teilen gehören dazu: Unter der Liste
+steht, in welchen Titeln das Gesuchte vorkommt, und „Alle ersetzen“ benennt
+sie mit um – so heißt „Der Weg zum Pfarrhaus“ danach „Der Weg zum Pfarrhof“.
+Zurücknehmen gibt auch den Titeln ihren alten Namen.
+
+Durchsucht werden nicht die Zusammenfassungen und Notizen rechts und nicht
+die Karten: dort ändert man einen Namen von Hand.
 Die Liste zeigt höchstens 300 Treffer, ersetzt werden alle.
 
 Aus Stufe 8 – als Buch ausgeben:

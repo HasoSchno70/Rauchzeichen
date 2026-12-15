@@ -725,6 +725,7 @@ DIM psBoxen AS ARRAY OF GTKWIDGET       ' ihr Inhalt, zum Rollen
 DIM psKennung AS STRING = ""        ' was die Liste gerade zeigt
 DIM psGeplant AS BOOLEAN = FALSE
 DIM psUmschriften AS ARRAY OF Umschrift ' das letzte Ersetzen, zum Zuruecknehmen
+DIM psTitelUmschriften AS ARRAY OF Umschrift ' und die Titel, die es umbenannt hat
 
 ' --- GTK finden ----------------------------------------------------------
 ' Zuerst, was GTK_INIT selbst findet (neben dem Modul, DHRT_GTK_PATH, Suchweg),

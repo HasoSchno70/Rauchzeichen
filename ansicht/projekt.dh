@@ -510,6 +510,27 @@ SUB titelFeldZu()
     GTK_SET_PROPERTY(kPlus, "has-focus", TRUE)
 END SUB
 
+' Ein neuer Titel, bei einer Szene samt Datei, Fassungen und Sicherungen.
+' FALSE = es ging nicht (gemeldet), alles ist wie vorher
+FUNCTION eintragUmbenennen(e AS Eintrag, neu AS STRING) AS BOOLEAN
+    DIM bisher AS STRING = e.datei
+    TRY
+        umbenennen(buch, e, neu)
+        sicherungUmbenannt(siPlatz, bisher, e.datei, jetzt$())
+    CATCH f
+        GTK_MESSAGE$(fenster, "Umbenennen ging nicht:" + CHR$(10) + f, "error")
+        RETURN FALSE
+    END TRY
+    IF e = offenEintrag THEN
+        pfad = szenenPfad$(buch, offenEintrag)
+        einstSetzen("projekt.szene", offenEintrag.datei)
+        GTK_SET_TEXT(infoTitel, offenEintrag.titel)
+        fassungenNachziehen()
+        siZeigen()
+    END IF
+    RETURN TRUE
+END FUNCTION
+
 SUB titelUebernehmen()
     IF NOT titelOffen THEN RETURN
     DIM neu AS STRING = GTK_GET_TEXT$(titelFeld)
@@ -518,21 +539,7 @@ SUB titelUebernehmen()
         naviZeigen()
     ELSE
         IF NOT stueckeVersorgt() THEN RETURN
-        DIM bisher AS STRING = titelEintrag.datei
-        TRY
-            umbenennen(buch, titelEintrag, neu)
-            sicherungUmbenannt(siPlatz, bisher, titelEintrag.datei, jetzt$())
-        CATCH e
-            GTK_MESSAGE$(fenster, "Umbenennen ging nicht:" + CHR$(10) + e, "error")
-            RETURN
-        END TRY
-        IF titelEintrag = offenEintrag THEN
-            pfad = szenenPfad$(buch, offenEintrag)
-            einstSetzen("projekt.szene", offenEintrag.datei)
-            GTK_SET_TEXT(infoTitel, offenEintrag.titel)
-            fassungenNachziehen()
-            siZeigen()
-        END IF
+        IF NOT eintragUmbenennen(titelEintrag, neu) THEN RETURN
         titelFeldWeg()                   ' es soll nicht noch einmal aufgehen
         projektListeBauen(stelleVon(titelEintrag))
     END IF

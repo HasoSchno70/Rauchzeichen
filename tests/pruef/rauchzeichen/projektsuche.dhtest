@@ -126,6 +126,71 @@ DIM drei AS Eintrag = p.liste[3]
 3: Eins@1,0,11 Drei@3,0 []
 3: Eins@1,0,11 Drei@3,0 [Vier]
 
+=== titel werden mit ersetzt
+IMPORT "rz.dh"
+' das Kapitel heisst Rauk, eine Szene bekommt ihn in den Titel
+p.liste[2].titel = "Zwei mit Rauk"
+SUB titel(f AS Projektfund, durch AS STRING)
+    PRINT JOIN$([e.titel FOR e IN f.titel], ","); " | "; projektfundZeile$(f, -1); " |";
+    DIM u AS Umschrift
+    FOR EACH u IN titelUmschriften(f, "rauk", FALSE, TRUE, durch)
+        PRINT " "; u.vorher; ">"; u.nachher;
+    NEXT
+    PRINT
+END SUB
+titel(projektSuchen(p, drei, "alt", "rauk", FALSE, TRUE), "Lina")
+' ein Titel, der leer wuerde, bleibt; nur ganze Woerter
+titel(projektSuchen(p, drei, "alt", "rauk", FALSE, TRUE), "")
+titel(projektSuchen(p, drei, "alt", "rau", FALSE, TRUE), "Lina")
+' nur im Titel, nicht im Text
+PRINT projektfundZeile$(projektSuchen(p, drei, "alt", "mit", FALSE, TRUE), -1); " | "; projektfundZeile$(projektSuchen(p, drei, "alt", "Zwei", FALSE, TRUE), -1)
+PRINT projektfundZeile$(projektSuchen(p, drei, "alt", "zwei mit rauk", FALSE, FALSE), 0)
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/suche.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/projektsuche.dh"
+CONST LF = CHR$(10)
+DIM p AS Projekt = NEW Projekt("buch", "Buch")
+DIR_CREATE("buch/szenen")
+SUB szene(titel AS STRING, inhalt AS STRING)
+    DIM e AS Eintrag = NEW Eintrag("szene", titel, "szenen/" + titel + ".md")
+    WRITEALL("buch/" + e.datei, inhalt)
+    e.anzahl = woerter(inhalt)
+    ARRAY_PUSH(p.liste, e)
+END SUB
+SUB zeig(f AS Projektfund)
+    DIM s AS Fundszene
+    PRINT f.anzahl; ":";
+    FOR EACH s IN f.szenen
+        PRINT " "; s.eintrag.titel; "@"; s.nr; JOIN$(["," + STR$(x) FOR x IN s.stellen], "");
+    NEXT
+    PRINT " ["; JOIN$(f.unlesbar, ", "); "]"
+END SUB
+SUB platte(was AS STRING)
+    DIM e AS Eintrag
+    PRINT was; ":";
+    FOR EACH e IN p.liste
+        IF e.art = "szene" THEN PRINT " "; e.titel; e.anzahl; "="; szenenText$(p, e);
+    NEXT
+    PRINT
+END SUB
+ARRAY_PUSH(p.liste, NEW Eintrag("kapitel", "Rauk", ""))
+szene("Eins", "Rauk geht. Rauks Haus.")
+szene("Zwei", "Nichts hier.")
+szene("Drei", "alt")
+szene("Vier", "Am Ende Rauk")
+DIM drei AS Eintrag = p.liste[3]
+--- erwartet
+Rauk,Zwei mit Rauk | 2 Treffer in 2 Szenen und in 2 Titeln | Rauk>Lina Zwei mit Rauk>Zwei mit Lina
+Rauk,Zwei mit Rauk | 2 Treffer in 2 Szenen und in 2 Titeln | Zwei mit Rauk>Zwei mit
+ | Keine Treffer. |
+Im Text nichts, aber in einem Titel. | Im Text nichts, aber in einem Titel.
+Im Text nichts, aber in einem Titel.
+
 === eine szene neu durchsuchen
 IMPORT "rz.dh"
 DIM f AS Projektfund = projektSuchen(p, drei, "alt", "Rauk", FALSE, FALSE)
@@ -241,7 +306,7 @@ DIM drei AS Eintrag = p.liste[3]
 2 0 1 1 2
 -1
 (0, 0) (0, 1) (1, 0) (-1, -1)
-3 Treffer in 2 Szenen | 3 von 3 in 2 Szenen | Keine Treffer.
+3 Treffer in 2 Szenen und in einem Titel | 3 von 3 in 2 Szenen und in einem Titel | Keine Treffer.
 1 Treffer in 1 Szene
 
 === auszug um den treffer

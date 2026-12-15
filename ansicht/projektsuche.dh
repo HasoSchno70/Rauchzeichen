@@ -20,7 +20,7 @@ SUB psAktualisieren()
     DIM such AS STRING = GTK_GET_TEXT$(psFeld)
     DIM genau AS BOOLEAN = GTK_GET_CHECKED(psGenau)
     DIM wort AS BOOLEAN = GTK_GET_CHECKED(psWort)
-    DIM kennung AS STRING = JOIN$([such, STR$(genau), STR$(wort), buch.ordner, JOIN$([e.datei FOR e IN buch.liste], LF)], LF)
+    DIM kennung AS STRING = JOIN$([such, STR$(genau), STR$(wort), buch.ordner, JOIN$([e.datei + CHR$(9) + e.titel FOR e IN buch.liste], LF)], LF)
     IF kennung <> psGesucht THEN
         psGesucht = kennung
         psFund = projektSuchen(buch, offenEintrag, offenText$(), such, genau, wort)
@@ -99,6 +99,7 @@ SUB psListeZeigen()
     DIM mehr AS INTEGER = psFund.anzahl - zahl
     DIM rest AS STRING = IIF(mehr > 0, "… und " + tausender$(mehr) + " weitere", "")
     IF LEN(psFund.unlesbar) > 0 THEN rest = TRIM$(rest + LF + "Nicht lesbar: " + JOIN$(psFund.unlesbar, ", "))
+    IF LEN(psFund.titel) > 0 THEN rest = TRIM$(rest + LF + "In Titeln: " + JOIN$(["„" + e.titel + "“" FOR e IN psFund.titel], ", "))
     GTK_SET_TEXT(psRest, rest)
     GTK_SET_PROPERTY(psRest, "visible", rest <> "")
     DIM kennung AS STRING = JOIN$(texte, LF)
@@ -159,8 +160,8 @@ SUB psStandZeigen()
         GTK_TIMEOUT(60, "ps_rollen")
     END IF
     GTK_SET_PROPERTY(psEines, "sensitive", psFund.anzahl > 0)
-    GTK_SET_PROPERTY(psAlle, "sensitive", psFund.anzahl > 0)
-    GTK_SET_PROPERTY(psZurueck, "visible", LEN(psUmschriften) > 0)
+    GTK_SET_PROPERTY(psAlle, "sensitive", psFund.anzahl > 0 OR LEN(psFund.titel) > 0)
+    GTK_SET_PROPERTY(psZurueck, "visible", LEN(psUmschriften) > 0 OR LEN(psTitelUmschriften) > 0)
 END SUB
 
 SUB psAnsicht()
@@ -177,6 +178,7 @@ END SUB
 ' Ein anderes Projekt oder keines: was war, laesst sich nicht mehr zuruecknehmen
 SUB psVergessen()
     psUmschriften = []
+    psTitelUmschriften = []
     psFund = NEW Projektfund()
     psGesucht = "-"
     psAufBlatt = []
@@ -305,26 +307,65 @@ FUNCTION psStellen$(stellen AS INTEGER, szenen AS INTEGER) AS STRING
     RETURN tausender$(stellen) + IIF(stellen = 1, " Stelle", " Stellen") + " in " + tausender$(szenen) + IIF(szenen = 1, " Szene", " Szenen")
 END FUNCTION
 
+' "an 3 Stellen in 2 Szenen und in einem Titel"
+FUNCTION psWo$(f AS Projektfund) AS STRING
+    DIM teile AS ARRAY OF STRING
+    IF f.anzahl > 0 THEN ARRAY_PUSH(teile, "an " + psStellen$(f.anzahl, LEN(f.szenen)))
+    IF LEN(f.titel) > 0 THEN ARRAY_PUSH(teile, "in " + titelZahl$(LEN(f.titel)))
+    RETURN JOIN$(teile, " und ")
+END FUNCTION
+
 FUNCTION psAllesErsetzen() AS BOOLEAN
     textHolen()
     psGesucht = "-"                      ' was jetzt auf der Platte steht
     psAktualisieren()
-    IF psFund.anzahl = 0 THEN RETURN FALSE
-    DIM was AS STRING = psStellen$(psFund.anzahl, LEN(psFund.szenen))
-    DIM liste AS ARRAY OF Umschrift = umschriften(psFund, LEN(GTK_GET_TEXT$(psFeld)), GTK_GET_TEXT$(psErsetz))
-    IF NOT psUmschreiben(liste) THEN RETURN FALSE
+    IF psFund.anzahl = 0 AND LEN(psFund.titel) = 0 THEN RETURN FALSE
+    DIM was AS STRING = psWo$(psFund)
+    DIM such AS STRING = GTK_GET_TEXT$(psFeld)
+    DIM durch AS STRING = GTK_GET_TEXT$(psErsetz)
+    DIM titel AS ARRAY OF Umschrift = titelUmschriften(psFund, such, GTK_GET_CHECKED(psGenau), GTK_GET_CHECKED(psWort), durch)
+    DIM liste AS ARRAY OF Umschrift = umschriften(psFund, LEN(such), durch)
+    IF LEN(liste) > 0 THEN
+        IF NOT psUmschreiben(liste) THEN RETURN FALSE
+    END IF
     psUmschriften = liste
+    psTitelUmschriften = psTitelSetzen(titel)
     psStandZeigen()
-    melden(was + " ersetzt")
+    melden(UPPER$(LEFT$(was, 1)) + MID$(was, 1) + " ersetzt")
     RETURN TRUE
+END FUNCTION
+
+' Benennt um wie F2; zurueck kommt, was davon gelang
+FUNCTION psTitelSetzen(liste AS ARRAY OF Umschrift) AS ARRAY OF Umschrift
+    DIM getan AS ARRAY OF Umschrift
+    IF LEN(liste) = 0 THEN RETURN getan
+    IF NOT stueckeVersorgt() THEN RETURN getan
+    DIM u AS Umschrift
+    FOR EACH u IN liste
+        IF stelleVon(u.eintrag) < 0 OR u.eintrag.titel <> u.vorher THEN CONTINUE
+        IF NOT eintragUmbenennen(u.eintrag, u.nachher) THEN EXIT FOR
+        ARRAY_PUSH(getan, u)
+    NEXT
+    projektSichern()
+    psGesucht = "-"
+    projektListeBauen(stelleVon(offenEintrag))
+    blattNeu(stelleVon(offenEintrag))
+    titelAktualisieren()
+    kapitelZeigen()
+    RETURN getan
 END FUNCTION
 
 SUB psZuruecknehmen()
     textHolen()
     DIM liste AS ARRAY OF Umschrift = umkehrungen(buch, psUmschriften, offenEintrag, offenText$())
     DIM bleibt AS INTEGER = LEN(psUmschriften) - LEN(liste)
-    IF NOT psUmschreiben(liste) THEN RETURN
+    IF LEN(liste) > 0 THEN
+        IF NOT psUmschreiben(liste) THEN RETURN
+    END IF
     psUmschriften = []
+    ' die Titel, die noch so heissen, wie das Ersetzen sie nannte
+    psTitelSetzen([NEW Umschrift(u.eintrag, u.nachher, u.vorher) FOR u IN psTitelUmschriften])
+    psTitelUmschriften = []
     psStandZeigen()
     melden(IIF(bleibt = 0, "Ersetzen zurückgenommen", IIF(bleibt = 1, "Zurückgenommen, außer in einer Szene, die seither geändert ist", "Zurückgenommen, außer in " + tausender$(bleibt) + " Szenen, die seither geändert sind")))
 END SUB
@@ -371,9 +412,10 @@ FUNCTION psBefehl(tag AS STRING) AS BOOLEAN
         CASE "ps_alle"
             IF textNeu THEN auszeichnen()
             psAktualisieren()
-            IF psFund.anzahl > 0 THEN
+            IF psFund.anzahl > 0 OR LEN(psFund.titel) > 0 THEN
                 DIM durch AS STRING = GTK_GET_TEXT$(psErsetz)
-                DIM frage AS STRING = "„" + GTK_GET_TEXT$(psFeld) + "“ an " + psStellen$(psFund.anzahl, LEN(psFund.szenen)) + IIF(durch = "", " löschen?", " durch „" + durch + "“ ersetzen?")
+                DIM frage AS STRING = "„" + GTK_GET_TEXT$(psFeld) + "“ " + psWo$(psFund) + IIF(durch = "", " löschen?", " durch „" + durch + "“ ersetzen?")
+                IF LEN(psFund.titel) > 0 THEN frage = frage + LF + "Umbenannt wird: " + JOIN$(["„" + e.titel + "“" FOR e IN psFund.titel], ", ")
                 IF LEN(psFund.unlesbar) > 0 THEN frage = frage + LF + "Nicht lesbar und darum nicht dabei: " + JOIN$(psFund.unlesbar, ", ")
                 IF GTK_MESSAGE$(fenster, frage, "question") = "yes" THEN psAllesErsetzen()
             END IF

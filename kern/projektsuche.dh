@@ -1,7 +1,8 @@
 ' Rauchzeichen -- suchen und ersetzen im ganzen Projekt
 '
 ' Durchsucht die Texte der Szenen in der Reihenfolge des Buchs; fuer die
-' offene gilt, was auf dem Blatt steht. Treffer haben eine laufende Nummer
+' offene gilt, was auf dem Blatt steht. Dazu die Titel von Szenen, Kapiteln
+' und Teilen: Alles-Ersetzen benennt sie mit um. Treffer haben eine laufende Nummer
 ' ab 0 ueber alle Szenen hinweg.
 '
 ' Ersetzen merkt sich je Szene den Text davor und danach: so laesst es sich
@@ -23,6 +24,7 @@ CLASS Projektfund
     DIM szenen AS ARRAY OF Fundszene
     DIM anzahl AS INTEGER
     DIM unlesbar AS ARRAY OF STRING   ' Titel der Szenen, deren Datei sich nicht lesen liess
+    DIM titel AS ARRAY OF Eintrag     ' Szenen, Kapitel und Teile, in deren Titel es steht
 END CLASS
 
 ' Eine Szene vor und nach dem Ersetzen
@@ -43,6 +45,7 @@ FUNCTION projektSuchen(p AS Projekt, offen AS Eintrag, offenText AS STRING, such
     DIM i AS INTEGER
     FOR i = 0 TO LEN(p.liste) - 1
         DIM e AS Eintrag = p.liste[i]
+        IF LEN(fundstellen(e.titel, such, genau, wort)) > 0 THEN ARRAY_PUSH(aus.titel, e)
         IF e.art <> "szene" THEN CONTINUE
         DIM t AS STRING = offenText
         IF e <> offen THEN
@@ -135,12 +138,19 @@ FUNCTION fundAuszug(text AS STRING, stelle AS INTEGER, laenge AS INTEGER) AS TUP
     RETURN (vorn, MID$(text, stelle, laenge), RTRIM$(hinten))
 END FUNCTION
 
-' "34 Treffer in 5 Szenen", auf einem Treffer "7 von 34 in 5 Szenen"
+' "34 Treffer in 5 Szenen", auf einem Treffer "7 von 34 in 5 Szenen"; steht
+' es auch in Titeln, kommt "und in 2 Titeln" dazu
 FUNCTION projektfundZeile$(f AS Projektfund, aktuell AS INTEGER) AS STRING
-    IF f.anzahl = 0 THEN RETURN "Keine Treffer."
-    DIM wo AS STRING = " in " + tausender$(LEN(f.szenen)) + IIF(LEN(f.szenen) = 1, " Szene", " Szenen")
+    DIM titel AS STRING = ""
+    IF LEN(f.titel) > 0 THEN titel = " und in " + titelZahl$(LEN(f.titel))
+    IF f.anzahl = 0 THEN RETURN IIF(titel = "", "Keine Treffer.", "Im Text nichts, aber in " + titelZahl$(LEN(f.titel)) + ".")
+    DIM wo AS STRING = " in " + tausender$(LEN(f.szenen)) + IIF(LEN(f.szenen) = 1, " Szene", " Szenen") + titel
     IF aktuell < 0 THEN RETURN tausender$(f.anzahl) + " Treffer" + wo
     RETURN tausender$(aktuell + 1) + " von " + tausender$(f.anzahl) + wo
+END FUNCTION
+
+FUNCTION titelZahl$(n AS INTEGER) AS STRING
+    RETURN IIF(n = 1, "einem Titel", tausender$(n) + " Titeln")
 END FUNCTION
 
 ' --- Ersetzen --------------------------------------------------------------------
@@ -150,6 +160,17 @@ FUNCTION umschriften(f AS Projektfund, laenge AS INTEGER, durch AS STRING) AS AR
     DIM s AS Fundszene
     FOR EACH s IN f.szenen
         ARRAY_PUSH(aus, NEW Umschrift(s.eintrag, s.text, ersetzt$(s.text, s.stellen, laenge, durch)))
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Die Titel mit dem Gesuchten, ersetzt; ein Titel, der leer wuerde, bleibt
+FUNCTION titelUmschriften(f AS Projektfund, such AS STRING, genau AS BOOLEAN, wort AS BOOLEAN, durch AS STRING) AS ARRAY OF Umschrift
+    DIM aus AS ARRAY OF Umschrift
+    DIM e AS Eintrag
+    FOR EACH e IN f.titel
+        DIM neu AS STRING = titelSauber$(ersetzt$(e.titel, fundstellen(e.titel, such, genau, wort), LEN(such), durch), e.titel)
+        IF neu <> e.titel THEN ARRAY_PUSH(aus, NEW Umschrift(e, e.titel, neu))
     NEXT
     RETURN aus
 END FUNCTION
