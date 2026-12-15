@@ -250,6 +250,45 @@ Der alte Bau, Gebäude, Die alte Villa, Die alte Hütte, Die alte Baracke, Die a
 herrlicher, hübscher, wunderbarer, anmutiger
 herrlicher, hübscher, wunderbarer, anmutiger, edler
 
+=== wendung: hin und her gehoert nicht zum verb, und was sie heisst
+' "ging hin und her" ist nicht "herging"; die Woerter der Wendung kommen zuerst,
+' aber nur bei einem Verb der Bewegung
+IMPORT "rz.dh"
+DIM z AS STRING
+' "°" ist das Zeichen einer Fussnote; "^" zeigt auf das Wort
+FOR EACH z IN ["Die Laterne ^ging mit jedem Schritt hin und her.", "Die Laterne ^ging hin und her°[Eine Fußnote].", "Die Laterne, die hin und her ^ging, war alt.", "Hin und her ^ging sie.", "Er ^brach am Morgen auf°[Fußnote].", "Er ^ging her."]
+    DIM w AS Synonymwort = synWort(REPLACE$(REPLACE$(z, "^", ""), "°", "^"), INSTR(z, "^"), "de")
+    PRINT w.wort; " ["; JOIN$(w.gruende, ","); "] "; w.teil; " /"; w.wendung; "/ "; w.wendungVorn
+NEXT
+' "flog" hat eigene Woerter, die naeher liegen -- die Wendung geht trotzdem vor
+FOR EACH z IN ["Die Laterne ^ging hin und her.", "Hanne ^lief hin und her.", "Sie ^überlegte hin und her.", "Er ^ging nach Hause.", "Die Fahne ^flog hin und her."]
+    DIM w AS Synonymwort = wortDa(z, "de")
+    PRINT JOIN$([t.zeigt FOR t IN besteTausche(REPLACE$(z, "^", ""), w, alleBedeutungen(d, w.gruende, w.form, w.wendung), "de", 5)], ", ")
+NEXT
+tauschen("Die Laterne ^ging mit jedem Schritt hin und her.", "pendeln")
+tauschen("Die Laterne, die hin und her ^ging, war alt.", "schwingen")
+' dieselbe Reihe steht unter zwei Eintraegen und zaehlt doch nur einmal
+DIM l AS ARRAY OF Bedeutung = alleBedeutungen(d, ["fliegen"], "flog", "hin und her")
+PRINT l[0].wendung; ": "; JOIN$([x.wort + " " + STR$(x.naehe) FOR x IN l[0].woerter], ", ")
+--- datei rz.dh
+IMPORT "{sammlung}/_synonyme.dh"
+DIM d AS STRING = "{sammlung}/_synonyme/th_de_DE_v2.dat"
+--- erwartet
+ging [gehen]  /hin und her/ FALSE
+ging [gehen]  /hin und her/ FALSE
+ging [gehen]  /hin und her/ TRUE
+ging [gehen]  /hin und her/ TRUE
+brach [aufbrechen] auf // FALSE
+ging [hergehen] her // FALSE
+baumelte, pendelte, schwang, lief, schritt
+baumelte, pendelte, schwang, ging, schritt
+bedachte, dachte … nach
+lief, schritt, reiste … ab, brach … auf, eilte
+baumelte, pendelte, schwang, flatterte, schwebte
+Die Laterne pendelte mit jedem Schritt hin und her. [pendelte]
+Die Laterne, die hin und her schwang, war alt. [schwang]
+hin und her: baumeln 300, pendeln 300, schwingen 300
+
 === englisch: unter dem wort, ungebeugt
 IMPORT "rz.dh"
 nennen(alleBedeutungen(d, ["quiet"], ""))

@@ -54,7 +54,7 @@ FUNCTION synBeste(stelle AS INTEGER, hoechstens AS INTEGER) AS ARRAY OF Worttaus
     DIM w AS Synonymwort = synWort(letzterText, stelle, synSprache$())
     IF w = NIL THEN RETURN aus
     synWortJetzt = w
-    RETURN besteTausche(letzterText, w, alleBedeutungen(synQuelle$(), w.gruende, IIF(synSprache$() = "de", w.form, "")), synSprache$(), hoechstens)
+    RETURN besteTausche(letzterText, w, alleBedeutungen(synQuelle$(), w.gruende, IIF(synSprache$() = "de", w.form, ""), w.wendung), synSprache$(), hoechstens)
 END FUNCTION
 
 ' Was die rechte Maustaste dazu anbietet, wie rechtAngebot
@@ -76,8 +76,9 @@ FUNCTION synAngebot(stelle AS INTEGER) AS ARRAY OF STRING
     RETURN aus
 END FUNCTION
 
-' "brach … auf"
+' "brach … auf", "ging … hin und her"
 FUNCTION synGefragt$(w AS Synonymwort) AS STRING
+    IF w.wendung <> "" THEN RETURN IIF(w.wendungVorn, w.wendung + " " + w.wort, w.wort + " … " + w.wendung)
     RETURN w.wort + IIF(w.teil = "", "", " … " + w.teil)
 END FUNCTION
 
@@ -124,7 +125,9 @@ SUB synZeigen()
     synKennung = kennung
     synFeldTausche = []
     GTK_LISTBOX_CLEAR(synLeiste)
-    DIM liste AS ARRAY OF Bedeutung = alleBedeutungen(quelle, gruende, IIF(gesucht = "" AND synSprache$() = "de", synForm$(w), ""))
+    DIM wendung AS STRING = ""
+    IF gesucht = "" AND w <> NIL THEN wendung = w.wendung
+    DIM liste AS ARRAY OF Bedeutung = alleBedeutungen(quelle, gruende, IIF(gesucht = "" AND synSprache$() = "de", synForm$(w), ""), wendung)
     DIM titel AS STRING = ""
     IF gesucht <> "" THEN
         titel = "Zu „" + gesucht + "“"
@@ -146,7 +149,7 @@ SUB synZeigen()
         IF zeilen >= SYN_ZEILEN THEN
             mehr = mehr OR LEN(neue) > 0
         ELSEIF LEN(neue) > 0 THEN
-            DIM kopf AS GTKWIDGET = GTK_LABEL(IIF(b.art = "fern", "IM SINN VON", "WIE") + " „" + synSinn$(b) + "“")
+            DIM kopf AS GTKWIDGET = GTK_LABEL(IIF(b.wendung <> "", UPPER$(b.wendung) + " – WIE", IIF(b.art = "fern", "IM SINN VON", "WIE")) + " „" + synSinn$(b) + "“")
             GTK_ADD_CLASS(kopf, "synkopf")
             GTK_SET_PROPERTY(kopf, "xalign", 0.0)
             GTK_SET_PROPERTY(kopf, "ellipsize", "end")

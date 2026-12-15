@@ -11,6 +11,9 @@
 CONST SYN_TRENNER = ".,;:!?…()[]–—„“”»«›‹"
 
 ' Danach steht das Verb am Ende: "als er aufbrach"
+' Wendungen, die zum Verb gehoeren: "ging hin und her" ist nicht "herging"
+DIM synWendungsListe AS ARRAY OF STRING = ["hin und her"]
+
 DIM synBindewoerter AS MAP OF INTEGER = wortMenge("als da damit dass falls ehe bevor bis indem nachdem ob obgleich obwohl seit seitdem sobald sodass solange sooft während weil wenn wie wo wohin woher warum weshalb wann womit wodurch wer was der die das den dem dessen deren denen welcher welche welches welchen welchem")
 
 CLASS Synonym
@@ -32,6 +35,7 @@ CLASS Bedeutung
     DIM woerter AS ARRAY OF Synonym
     DIM art AS STRING               ' "nah"; "genauer" = das Wort ist ihr Oberbegriff, "fern" = es heisst nur nebenher so
     DIM rang AS INTEGER
+    DIM wendung AS STRING           ' "hin und her": was die Wendung heisst, nicht das Wort allein
 END CLASS
 
 CLASS Nachgeschlagen
@@ -55,6 +59,8 @@ CLASS Synonymwort
     DIM gliedVon AS INTEGER         ' der Teilsatz
     DIM gliedBis AS INTEGER
     DIM gruende AS ARRAY OF STRING
+    DIM wendung AS STRING           ' "hin und her" steht im Teilsatz dabei, "" = nicht
+    DIM wendungVorn AS BOOLEAN      ' "die hin und her ging"
 END CLASS
 
 ' Was man einsetzen kann: es ersetzt von .. bis
@@ -118,10 +124,7 @@ END FUNCTION
 FUNCTION synZeilen(datei AS STRING, wort AS STRING) AS ARRAY OF STRING
     DIM aus AS ARRAY OF STRING
     IF NOT FILE_EXISTS(datei) THEN RETURN aus           ' inzwischen weg
-    ' aeltere sind ISO 8859
-    DIM f AS FILE = FILE_OPEN(datei, "r", "auto")
-    DIM alles AS STRING = REPLACE$(FILE_READ$(f), CR, "")
-    FILE_CLOSE(f)
+    DIM alles AS STRING = synDateiText$(datei)
     DIM zeilen AS ARRAY OF STRING
     IF INSTR(alles, LF + "-|") >= 0 THEN
         ' hinter dem Wort nur Hinweise in Klammern bis zum Feldende: "erwidern (auf)",
@@ -141,6 +144,14 @@ FUNCTION synZeilen(datei AS STRING, wort AS STRING) AS ARRAY OF STRING
         END IF
     NEXT
     RETURN aus
+END FUNCTION
+
+' Die ganze Datei, ohne CR; aeltere sind ISO 8859
+FUNCTION synDateiText$(datei AS STRING) AS STRING
+    DIM f AS FILE = FILE_OPEN(datei, "r", "auto")
+    DIM alles AS STRING = REPLACE$(FILE_READ$(f), CR, "")
+    FILE_CLOSE(f)
+    RETURN alles
 END FUNCTION
 
 ' --- Die Bedeutungen --------------------------------------------------------------------
@@ -242,7 +253,7 @@ SUB synOrdnen(liste AS ARRAY OF Bedeutung, gruende AS ARRAY OF STRING, form AS S
         NEXT
         SORT(b.woerter, FUNCTION(x, y) x.platz - y.platz)
         b.sinn = synSinn$(b)
-        b.rang = IIF(b.art = "fern", 100000, 0)
+        b.rang = IIF(b.art = "fern", 100000, 0) - IIF(b.wendung <> "", 10000000, 0)
         ' die besten drei zaehlen, das erste am meisten: eine lange Reihe ist nicht
         ' naeher als eine kurze
         FOR i = 0 TO MIN(3, LEN(b.woerter)) - 1
@@ -254,7 +265,7 @@ END SUB
 
 ' Alles zu den Grundformen eines Worts, wie es im Text steht (`form`, "" =
 ' unbekannt). Was sich mit demselben Wort nennen laesst, kommt zusammen.
-FUNCTION alleBedeutungen(datei AS STRING, gruende AS ARRAY OF STRING, form AS STRING) AS ARRAY OF Bedeutung
+FUNCTION alleBedeutungen(datei AS STRING, gruende AS ARRAY OF STRING, form AS STRING, wendung AS STRING = "") AS ARRAY OF Bedeutung
     DIM alle AS ARRAY OF Bedeutung
     DIM g AS STRING
     DIM b AS Bedeutung
@@ -263,11 +274,17 @@ FUNCTION alleBedeutungen(datei AS STRING, gruende AS ARRAY OF STRING, form AS ST
             ARRAY_PUSH(alle, b)
         NEXT
     NEXT
+    ' "die Laterne ging hin und her": was die Wendung heisst, zuerst
+    IF wendung <> "" AND synBewegung(datei, gruende) THEN
+        FOR EACH b IN wendungsBedeutungen(datei, wendung, gruende)
+            ARRAY_PUSH(alle, b)
+        NEXT
+    END IF
     synOrdnen(alle, gruende, form)
     DIM aus AS ARRAY OF Bedeutung
     DIM bei AS MAP OF INTEGER
     FOR EACH b IN alle
-        DIM name AS STRING = IIF(b.art = "fern", "fern ", "") + b.sinn
+        DIM name AS STRING = IIF(b.wendung <> "", b.wendung + " ", "") + IIF(b.art = "fern", "fern ", "") + b.sinn
         IF MAPHAS(bei, name) THEN
             DIM m AS Bedeutung = aus[bei[name]]
             DIM s AS Synonym
@@ -278,9 +295,68 @@ FUNCTION alleBedeutungen(datei AS STRING, gruende AS ARRAY OF STRING, form AS ST
             DIM neu AS Bedeutung = NEW Bedeutung()
             neu.sinn = b.sinn
             neu.art = b.art
+            neu.wendung = b.wendung
             neu.woerter = [x FOR x IN b.woerter]
             MAPPUT(bei, name, LEN(aus))
             ARRAY_PUSH(aus, neu)
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Ein Verb der Bewegung: das Woerterbuch nennt "(sich) fortbewegen" oder
+' "(sich) bewegen" als Oberbegriff. "Hin und her ueberlegen" ist keins.
+FUNCTION synBewegung(datei AS STRING, gruende AS ARRAY OF STRING) AS BOOLEAN
+    DIM g AS STRING
+    DIM b AS Bedeutung
+    DIM s AS Synonym
+    FOR EACH g IN gruende
+        FOR EACH b IN bedeutungen(datei, g)
+            FOR EACH s IN b.woerter
+                IF s.ober AND (s.wort = "sich fortbewegen" OR s.wort = "sich bewegen") THEN RETURN TRUE
+            NEXT
+        NEXT
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+' Was "hin und her" mit einem Verb heisst. Das Woerterbuch kennt Eintraege wie
+' "hin- und herpendeln" und stellt sie in eine Reihe mit "pendeln" -- dort
+' fuegt die Wendung dem Verb nichts hinzu, und die Woerter der Reihe gehen
+' alle mit ihr: "baumelte hin und her", "schwang hin und her". Eine Reihe ohne
+' das Verb allein ("hin- und hergehen": herumwandern, Tiger im Kaefig) heisst
+' etwas anderes.
+FUNCTION wendungsBedeutungen(datei AS STRING, wendung AS STRING, gruende AS ARRAY OF STRING) AS ARRAY OF Bedeutung
+    DIM aus AS ARRAY OF Bedeutung
+    IF datei = "" OR NOT FILE_EXISTS(datei) THEN RETURN aus
+    ' "hin- und her" und "hin und her "
+    DIM vorsaetze AS ARRAY OF STRING = [REGEX_REPLACE(wendung, "^(\S+) ", "\1- "), wendung + " "]
+    DIM muster AS STRING = "(?m)^(?:" + JOIN$([REGEX_ESCAPE$(v) FOR v IN vorsaetze], "|") + ")\p{Ll}+\|\d+$"
+    DIM da AS MAP OF INTEGER
+    DIM eintrag AS STRING
+    FOR EACH eintrag IN REGEX_FIND_ALL(synDateiText$(datei), muster)
+        eintrag = LEFT$(eintrag, INSTR(eintrag, "|"))
+        DIM verb AS STRING = ""
+        DIM v AS STRING
+        FOR EACH v IN vorsaetze
+            IF LEFT$(eintrag, LEN(v)) = v THEN verb = MID$(eintrag, LEN(v), LEN(eintrag) - LEN(v))
+        NEXT
+        IF verb <> "" AND ARRAY_INDEXOF(gruende, verb) < 0 THEN
+            DIM b AS Bedeutung
+            FOR EACH b IN bedeutungen(datei, eintrag)
+                IF LEN([s FOR s IN b.woerter WHERE s.wort = verb AND NOT s.ober]) > 0 THEN
+                    DIM neu AS Bedeutung = NEW Bedeutung()
+                    neu.art = b.art
+                    neu.wendung = wendung
+                    neu.woerter = [s FOR s IN b.woerter WHERE NOT REGEX_TEST(s.wort, "(?i)^" + REGEX_ESCAPE$(vorsaetze[0]) + "|" + REGEX_ESCAPE$(wendung) + " ")]
+                    ' dieselbe Reihe steht unter "hin- und herpendeln" und "hin- und herschwingen"
+                    DIM kennung AS STRING = JOIN$([s.wort FOR s IN neu.woerter], "|")
+                    IF LEN(neu.woerter) > 0 AND NOT MAPHAS(da, kennung) THEN
+                        MAPPUT(da, kennung, 1)
+                        ARRAY_PUSH(aus, neu)
+                    END IF
+                END IF
+            NEXT
         END IF
     NEXT
     RETURN aus
@@ -351,7 +427,7 @@ FUNCTION synWort(text AS STRING, pos AS INTEGER, sprache AS STRING) AS Synonymwo
     IF w.satzBis < e THEN w.satzBis = w.satzBis + 1
     IF sprache = "de" THEN
         w.gruende = synGruende(wort, w.von = w.satzVon)
-        synTeilSuchen(text, w)
+        IF NOT synWendungSuchen(text, w) THEN synTeilSuchen(text, w)
     END IF
     ' auch das Wort selbst: "sehr" und "plötzlich" haben keine Grundform
     IF ARRAY_INDEXOF(w.gruende, wort) < 0 AND LEN(w.gruende) = 0 THEN ARRAY_PUSH(w.gruende, wort)
@@ -371,10 +447,29 @@ FUNCTION synGruende(wort AS STRING, amAnfang AS BOOLEAN) AS ARRAY OF STRING
     RETURN alle
 END FUNCTION
 
+' "Die Laterne ging hin und her" -- das "her" ist kein Teil des Verbs
+' ("herging"), es gehoert zur Wendung; ebenso "die hin und her ging"
+FUNCTION synWendungSuchen(text AS STRING, w AS Synonymwort) AS BOOLEAN
+    DIM nach AS STRING = MID$(text, w.bis, w.gliedBis - w.bis)
+    DIM vor AS STRING = MID$(text, w.gliedVon, w.von - w.gliedVon)
+    DIM wendung AS STRING
+    FOR EACH wendung IN synWendungsListe
+        DIM m AS STRING = "(?i)\b" + REPLACE$(REGEX_ESCAPE$(wendung), " ", "\s+")
+        ' dahinter darf noch das Zeichen einer Fussnote stehen
+        IF REGEX_TEST(nach, m + "[*_^\s]*$") OR REGEX_TEST(vor, m + "[*_\s]*$") THEN
+            w.wendung = wendung
+            w.wendungVorn = REGEX_TEST(vor, m + "[*_\s]*$")
+            RETURN TRUE
+        END IF
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
 ' "Er brach frueh auf": am Ende des Teilsatzes steht der Rest des Verbs
 SUB synTeilSuchen(text AS STRING, w AS Synonymwort)
     DIM rest AS STRING = MID$(text, w.bis, w.gliedBis - w.bis)
-    DIM letztes AS STRING = REGEX_FIND(rest, "\p{Ll}+[*_ ]*$")
+    ' dahinter darf das Zeichen einer Fussnote stehen ("auf^[...]")
+    DIM letztes AS STRING = REGEX_FIND(rest, "\p{Ll}+[*_ ^]*$")
     letztes = REGEX_FIND(letztes, "^\p{Ll}+")
     IF letztes = "" THEN RETURN
     DIM g AS STRING

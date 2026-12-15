@@ -347,6 +347,9 @@ eins ein, und zwar so, dass der Satz stimmt: für „ging“ steht dort „lief�
   gewählte Wiederholung. Wörter vom selben Stamm sind nicht darunter.
 - **Nur was das Wort selbst heißt:** Wendungen, in denen es vorkommt, zählen nicht –
   für „hinter“ steht nicht „begehren“, nur weil es „hinter etwas her sein“ gibt.
+- **„hin und her“ gehört dazu:** Bei „Die Laterne ging mit jedem Schritt hin und her“
+  stehen „baumelte, pendelte, schwang“ vorn, danach die Wörter für Gehen. Das gilt
+  nur für Verben der Bewegung; wer „hin und her überlegt“, bekommt sie nicht.
 - **Das Wörterbuch** ist das von LibreOffice (für Deutsch
   [OpenThesaurus](https://www.openthesaurus.de)); ist es installiert, findet
   Rauchzeichen es von selbst. Unter Debian und Ubuntu genügt das Paket
