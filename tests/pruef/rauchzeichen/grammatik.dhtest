@@ -383,9 +383,9 @@ Mit LanguageTool: Feld TRUE TRUE TRUE | 9 Stellen | 1,1,1 | ganz FALSE
     f ; …stieg in das Tal. Er -fragte ob- +fragte, ob+ sie in in das Haus geht. ; zeichen
     f ; …Tal. Er fragte ob sie -in in- +in+ das Haus geht. ; regel
     f ; …ob sie in in das Haus -geht- +lang geht+. ; grammatik
-    f ; -Ich gehe- +Lange gehe ich+ in das Schule. &lt;!-- das Schule --&gt; Mit seinen *Hund* ging e… ; grammatik
-    f ; Ich gehe in -das Schule- +die Schule+. &lt;!-- das Schule --&gt; Mit seinen *Hund* ging er. ; grammatik
-    f ; …&lt;!-- das Schule --&gt; -Mit seinen *Hund- +Mit seinem *Hund+* ging er. ; grammatik
+    f ; -Ich gehe- +Lange gehe ich+ in das Schule. Mit seinen *Hund* ging er. ; grammatik
+    f ; Ich gehe in -das Schule- +die Schule+. Mit seinen *Hund* ging er. ; grammatik
+    f ; Ich gehe in das Schule. -Mit seinen *Hund- +Mit seinem *Hund+* ging er. ; grammatik
 Erste: „Das kleinen Mädchen“ Zeile 0 [Das kleine Mädchen] [Die kleinen Mädchen] [Dem kleinen Mädchen] [Den kleinen Mädchen] Woerterbuch FALSE | „Das kleinen Mädchen“ passt nicht zusammen.
   auf dem Blatt <Das kleinen Mädchen> Unbenannt
 Eingesetzt: Das kleine Mädchen weinte und trug ein rotes Kleider. Rauk stieg in das Tal. Er fragte ob sie in in das Haus geht.//Ich gehe in das Schule. <!-- das Schule --> Mit seinen *Hund* ging er.

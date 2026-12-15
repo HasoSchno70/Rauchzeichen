@@ -237,7 +237,12 @@ FUNCTION auszugOhneNotizen$(text AS STRING, stelle AS INTEGER, laenge AS INTEGER
                 ' dann zeigt der Auszug nur sie
                 aus = REPEAT$(deck, p + vorn) + MID$(aus, p + vorn, n - vorn - hinten) + REPEAT$(deck, LEN(aus) - p - n + hinten)
             ELSE
-                aus = LEFT$(aus, p) + REPEAT$(deck, n) + MID$(aus, p + n)
+                ' "Schule. <!-- ... --> Mit": ein Leerzeichen bleibt
+                DIM weg AS INTEGER = n
+                IF p > 0 AND p + n < LEN(text) THEN
+                    IF MID$(text, p - 1, 1) = " " AND MID$(text, p + n, 1) = " " THEN weg = n + 1
+                END IF
+                aus = LEFT$(aus, p) + REPEAT$(deck, weg) + MID$(aus, p + weg)
             END IF
             ab = p + MAX(1, n)
         WEND

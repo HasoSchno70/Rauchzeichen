@@ -1820,7 +1820,7 @@ Zu: Feld FALSE FALSE FALSE |  | ,, | ganz FALSE
   rot <Hasu|> blau <in in|„Komm|Im laufe|er dass|>
 Auf: Feld TRUE TRUE TRUE | 5 Stellen | 1,2,2 | ganz FALSE
   rot <Hasu|> blau <in in|„Komm|Im laufe|er dass|>
-    f ; Sie ging -in in- +in+ das Haus. &lt;!-- in in --&gt; ; regel
+    f ; Sie ging -in in- +in+ das Haus. ; regel
     f ; <b>„Komm</b>, sagte er. ; zeichen
     f ; -Im laufe- +Im Laufe+ des Tages sagte er dass Hasu kommt. Nur weil er kam, ihr Se… ; regel
     f ; …laufe des Tages sagte -er dass- +er, dass+ Hasu kommt. Nur weil er kam, ihr Seid gut. ; zeichen

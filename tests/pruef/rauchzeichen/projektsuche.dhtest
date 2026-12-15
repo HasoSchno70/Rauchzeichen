@@ -327,6 +327,7 @@ a("Sie dachte an den Ofen^[Ein Kachelofen.]. Der Pfarrer sang.", "Pfarrer")
 a("Der Pfarrer sang.<!-- ✓ Hier noch die Orgel beschreiben --> Dann", "Orgel")
 a("Am Ofen^[Ein Kachelofen aus Meißen.] stand sie.", "Kachel")
 a("Ein <!-- und --> hier", "<!--")
+a("Er ging. <!-- Notiz --> Dann kam Rauk.", "Rauk")
 --- datei rz.dh
 IMPORT "regex"
 IMPORT "{sammlung}/../../../kern/text.dh"
@@ -377,6 +378,7 @@ DIM drei AS Eintrag = p.liste[3]
 [Hier noch die ][Orgel][ beschreiben]
 [Ein ][Kachel][ofen aus Meißen.]
 [][<!--][ und]
+[Er ging. Dann kam ][Rauk][.]
 
 === ersetzen und zuruecknehmen
 IMPORT "rz.dh"
