@@ -573,6 +573,10 @@ trotzdem falsch ist, auf dem Blatt blau unterschlängelt:
 
 - **Verwechselt und doppelt:** „seid gestern“, „im laufe“, „wieder Willen“,
   „Er nahm dass Buch“, „größer wie“, „garnicht“, „in in“, ein kleiner Satzanfang.
+- **Die Anrede im förmlichen Brief:** nach „Sehr geehrte …,“ bis zum Gruß – auch
+  in einem Brief mitten im Roman – „wie sie wissen“, „ich danke ihnen“, „Können
+  sie …“, „für ihr Schreiben“. Nur wo „sie“ sicher die Angeredeten meint; „Die
+  Unterlagen? Sie liegen bei“ und „ob sie mitkommen“ bleiben stehen.
 - **Kommas und Zeichen:** das Komma vor „dass“ und „weil“, das nach der
   wörtlichen Rede, offene Anführungen, fehlende und doppelte Leerzeichen.
 

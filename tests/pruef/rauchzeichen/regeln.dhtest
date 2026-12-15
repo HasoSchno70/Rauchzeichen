@@ -438,3 +438,87 @@ nichts
 nichts
 nichts
 nichts
+
+=== anrede im foermlichen brief
+IMPORT "rz.dh"
+' Nur nach "Sehr geehrte …," bis zum Gruss, und nur, wo "sie", "ihnen", "ihr"
+' sicher die Angeredeten meinen
+SUB anrede(datei AS STRING, wie AS STRING = "")
+    DIM t AS STRING = REPLACE$(READALL(datei), CHR$(13), "")
+    ' ein vertrauter Brief; "verehrte" steht trotzdem darin
+    IF wie <> "" THEN t = REPLACE$(t, "Sehr geehrte Frau Lorenz,", wie) + LF + "PS: Grüßen Sie die verehrte Frau Mutter."
+    DIM aus AS ARRAY OF Schreibfehler
+    regelfunde(t, "de", MILLIS() + 60000, aus)
+    DIM f AS Schreibfehler
+    PRINT datei; " "; wie; ":"
+    FOR EACH f IN aus
+        IF INSTR(f.grund, "förmlichen") >= 0 THEN PRINT "  "; f.wort; " -> "; JOIN$(f.neu, "|"); " | "; REPLACE$(MID$(t, MAX(0, f.von - 12), 12 + LEN(f.wort) + 8), LF, "/"); "|"; IIF(MID$(t, f.von, f.bis - f.von) = f.wort, "", " STELLE FALSCH")
+    NEXT
+END SUB
+anrede("brief.txt")
+anrede("brief.txt", "Liebe Frau Lorenz,")
+anrede("richtig.txt")
+anrede("roman.txt")
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/regeln.dh"
+--- datei brief.txt
+Von: Mira Brand
+
+Datum: 12. Januar 2027
+Betreff: Der Schornstein
+
+Sehr geehrte Frau Lorenz,
+
+wie sie wissen, kehrt mein Vater seit dreißig Jahren die Schornsteine im Tal. Ich danke ihnen für ihr Schreiben vom Montag. Können sie uns am Freitag empfangen? Bitte melden sie sich bei mir.
+
+Ihre Nachbarn haben gefragt, ob sie auch kommen dürfen. Die Unterlagen habe ich beigelegt; sie liegen in der grünen Mappe. Meine Mutter sagt, sie habe ihr Buch noch.
+
+Mit freundlichen Grüßen
+
+Mira Brand
+
+Sie ging hinaus, und wie sie wissen wollte, war es kalt.
+--- datei richtig.txt
+Sehr geehrte Frau Lorenz,
+
+meine Schwester hat mir geschrieben; ihr Brief kam gestern. Sie lässt grüßen.
+Die Kinder waren hier. Spielten sie im Schnee? Gingen sie zur Mühle? Ja, sie gingen.
+Die Unterlagen habe ich beigelegt; sie liegen in der grünen Mappe.
+Meine Mutter sagt, sie habe ihr Buch noch, und ihre Nachbarn haben ihr geholfen.
+Die Handwerker kamen erst spät, weil sie den Weg nicht fanden.
+Unsere Eltern freuen sich, wenn sie Sie wiedersehen.
+Fragen Sie die Kinder, ob sie mitkommen wollen.
+Die Rechnungen sind bezahlt, ich habe sie gestern überwiesen.
+Herr Kranz und seine Frau lassen grüßen; sie danken Ihnen für Ihre Hilfe.
+Wie Sie wissen, ist der Winter lang.
+Ich danke Ihnen für Ihr Schreiben. Können Sie uns empfangen?
+
+Mit freundlichen Grüßen
+
+Mira Brand
+--- datei roman.txt
+Rauk las den Brief zweimal.
+
+>> Sehr geehrter Herr Kranz,
+>> wie sie wissen, ist die Glocke gesprungen. Bitte kommen sie bald.
+>> Ich danke ihnen herzlich.
+>> Mit freundlichen Grüßen
+>> Joost Brand
+
+Dann legte er ihn weg. Wie sie wissen wollte, war es kalt. Bitte kommen sie, dachte er.
+--- erwartet
+brief.txt :
+  sie -> Sie | orenz,//wie sie wissen,|
+  ihnen -> Ihnen | . Ich danke ihnen für ihr|
+  ihr -> Ihr | e ihnen für ihr Schreib|
+  sie -> Sie | tag. Können sie uns am |
+  sie -> Sie | itte melden sie sich be|
+brief.txt Liebe Frau Lorenz,:
+richtig.txt :
+roman.txt :
+  sie -> Sie | anz,/>> wie sie wissen,|
+  sie -> Sie | itte kommen sie bald./>|
+  ihnen -> Ihnen | > Ich danke ihnen herzlic|

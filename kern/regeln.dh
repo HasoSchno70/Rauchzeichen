@@ -472,8 +472,9 @@ FUNCTION regelfunde(text AS STRING, sprache AS STRING, bisWann AS INTEGER, BYREF
     DIM offenAb AS INTEGER = 0
     DIM leerDavor AS BOOLEAN = TRUE
     DIM fertig AS BOOLEAN = TRUE
+    DIM rt AS STRING = regelText$(text)
     DIM z AS STRING
-    FOR EACH z IN SPLIT$(regelText$(text), LF)
+    FOR EACH z IN SPLIT$(rt, LF)
         IF TRIM$(z) = "" THEN
             leerDavor = TRUE
             ab = ab + LEN(z) + 1
@@ -512,9 +513,58 @@ FUNCTION regelfunde(text AS STRING, sprache AS STRING, bisWann AS INTEGER, BYREF
         ab = ab + LEN(z) + 1
     NEXT
     IF offen <> NIL THEN regelFund(aus, offen, offenAb)
+    IF sprache = "de" THEN anredeFunde(rt, aus)
     SORT(aus, FUNCTION(a, b) a.von - b.von)
     RETURN fertig
 END FUNCTION
+
+' --- Die Anrede im foermlichen Brief ----------------------------------------------------
+
+' Von "Sehr geehrte …," bis zum Gruss steht die Anrede gross. Gemeldet wird
+' nur, wo "sie", "ihnen", "ihr …" sicher die Angeredeten meinen -- "sie" kann
+' auch im Brief eine Dritte sein ("Die Unterlagen? Sie liegen bei.").
+CONST ANREDE_AUF = "(?m)^(?:>> ?)?(?:Sehr (?:geehrte|verehrte)[rns]?|Geehrte[rs]?|Verehrte[rs]?)\b[^\n]*,[ \t]*$"
+CONST ANREDE_ZU = "(?m)^(?:>> ?)?(?:-?:?-?:? )?(?:Mit (?:freundlichen|besten|herzlichen|vielen|lieben) Grüßen|Freundliche Grüße|Beste Grüße|Herzliche Grüße|Hochachtungsvoll)"
+CONST ANREDE_WORT = "\b(?:sie|ihnen|ihr|ihre|ihren|ihrem|ihrer|ihres)\b"
+DIM ANREDE_MUSTER AS ARRAY OF STRING = ["\bwie (?:sie|ihnen) (?:wissen|sehen|bekannt|wünschen|wollen|vorgeschlagen|erwähnt|geschrieben|mitgeteilt|sicher|bereits|schon|gewiss|sicherlich)\b", "\b(?:danke|danken|bitte|bitten|grüße|informiere|informieren|erinnere|beglückwünsche|versichere|gratuliere|wünsche|wünschen|lade|laden)(?: ich| wir)? (?:sie|ihnen)\b", "(?:(?:^|[.!?:]\s+)(?:Können|Könnten|Würden|Wären|Hätten|Haben|Sind|Wollen|Möchten|Dürfen|Werden|Kommen|Rufen|Melden|Schicken|Senden|Schreiben|Lassen|Nehmen|Geben|Teilen|Wenden|Zögern|Besuchen|Entschuldigen|Beachten|Vergessen|Denken|Bringen|Legen|Füllen|Unterschreiben|Überweisen)|\b[Bb]itte \p{Ll}+en) sie\b", "\b(?:für|auf|zu|über|nach|mit|von|wegen|bezüglich) (?:ihr|ihre|ihren|ihrem|ihrer|ihres) (?:Schreiben|Brief|Nachricht|Antwort|Anfrage|Angebot|Verständnis|Geduld|Mühe|Unterstützung|Interesse|Bewerbung|Einladung|Rechnung|Bestellung|E-Mail|Mail|Rückmeldung|Bemühungen|Zusage|Absage|Auftrag|Anruf|Vertrauen|Entgegenkommen)\b", "\bihnen (?:herzlich|mitteilen|danken|anbieten|zusenden|zuschicken|bestätigen|versichern|gratulieren)\b"]
+
+SUB anredeFunde(t AS STRING, BYREF aus AS ARRAY OF Schreibfehler)
+    IF NOT REGEX_TEST(t, "(?i)geehrte|verehrte") THEN RETURN
+    DIM ab AS INTEGER = 0
+    WHILE ab < LEN(t)
+        DIM a, n AS INTEGER
+        (a, n) = REGEX_FIND_POS(t, ANREDE_AUF, ab)
+        IF a < 0 THEN EXIT WHILE
+        DIM e, en AS INTEGER
+        (e, en) = REGEX_FIND_POS(t, ANREDE_ZU, a + n)
+        DIM bis AS INTEGER = IIF(e < 0, LEN(t), e)
+        anredeIn(MID$(t, a + n, bis - a - n), a + n, aus)
+        ab = IIF(e < 0, LEN(t), e + en)
+    WEND
+END SUB
+
+SUB anredeIn(t AS STRING, ab AS INTEGER, BYREF aus AS ARRAY OF Schreibfehler)
+    DIM gesehen AS ARRAY OF INTEGER
+    DIM m AS STRING
+    FOR EACH m IN ANREDE_MUSTER
+        DIM von AS INTEGER = 0
+        WHILE TRUE
+            DIM a, n AS INTEGER
+            (a, n) = REGEX_FIND_POS(t, m, von)
+            IF a < 0 THEN EXIT WHILE
+            DIM p, l AS INTEGER
+            (p, l) = REGEX_FIND_POS(MID$(t, a, n), ANREDE_WORT, 0)
+            IF p >= 0 AND ARRAY_INDEXOF(gesehen, a + p) < 0 THEN
+                ARRAY_PUSH(gesehen, a + p)
+                DIM w AS STRING = MID$(t, a + p, l)
+                DIM f AS Schreibfehler = NEW Schreibfehler(ab + a + p, ab + a + p + l, w, "gross", "Im förmlichen Brief steht die Anrede groß: „" + grossAnfang$(w) + "“.")
+                f.neu = [grossAnfang$(w)]
+                ARRAY_PUSH(aus, f)
+            END IF
+            von = a + MAX(n, 1)
+        WEND
+    NEXT
+END SUB
 
 ' --- Glaetten: gerade Zeichen gegen richtige --------------------------------------------
 
