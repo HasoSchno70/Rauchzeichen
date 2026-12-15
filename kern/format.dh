@@ -115,18 +115,29 @@ FUNCTION absatzLageBei$(text AS STRING, pos AS INTEGER) AS STRING
     RETURN zeilenLage$(MID$(text, a, zeilenEnde(text, pos) - a))
 END FUNCTION
 
-' Eingabe in einem ausgerichteten Absatz oder einem Brief: der naechste steht ebenso. `pos` ist
-' die Stelle hinter dem neuen Zeilenende. In einer leeren Zeile hoert es auf.
-' NIL = hier ist nichts zu tun.
+' Eingabe in einem ausgerichteten Absatz, einem Brief oder einer Liste: der
+' naechste steht ebenso, in einer nummerierten Liste mit der naechsten Zahl.
+' `pos` ist die Stelle hinter dem neuen Zeilenende. In einer leeren Zeile hoert
+' es auf. NIL = hier ist nichts zu tun.
 FUNCTION lageWeiter(text AS STRING, pos AS INTEGER) AS Ersatz
     DIM a AS INTEGER = zeilenAnfang(text, pos - 1)
     DIM z AS STRING = ohneCr$(MID$(text, a, pos - 1 - a))
-    ' ein Brief geht weiter, bis eine Zeile nur noch sein Zeichen hat
-    IF zeilenArt$(z) <> "brief" AND (zeilenLage$(z) = "" OR NOT lageMoeglich(z)) THEN RETURN NIL
+    DIM art AS STRING = zeilenArt$(z)
+    ' Brief und Liste gehen weiter, bis eine Zeile nur noch ihr Zeichen hat
+    IF art <> "brief" AND art <> "liste" AND (zeilenLage$(z) = "" OR NOT lageMoeglich(z)) THEN RETURN NIL
     DIM vorn AS STRING = LEFT$(z, praefixLaenge(z))
     IF TRIM$(vorn) = TRIM$(z) AND zeilenEnde(text, pos) = pos THEN RETURN NEW Ersatz(a, pos, "", a, a)
     IF RIGHT$(vorn, 1) <> " " THEN vorn = vorn + " "
+    IF art = "liste" THEN vorn = naechsterPunkt$(vorn)
     RETURN NEW Ersatz(pos, pos, vorn, pos + LEN(vorn), pos + LEN(vorn))
+END FUNCTION
+
+' "3. " -> "4. ", "1) " -> "2) "; "- " bleibt, die Einrueckung auch
+FUNCTION naechsterPunkt$(vorn AS STRING) AS STRING
+    DIM zahl AS STRING = REGEX_FIND(vorn, "[0-9]+")
+    IF zahl = "" THEN RETURN vorn
+    DIM i AS INTEGER = INSTR(vorn, zahl)
+    RETURN LEFT$(vorn, i) + STR$(VAL(zahl) + 1) + MID$(vorn, i + LEN(zahl))
 END FUNCTION
 
 ' Gehoert das Zeichen zu einem Wort (auch Bindestrich und Apostroph darin)?

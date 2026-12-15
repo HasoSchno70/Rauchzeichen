@@ -78,6 +78,32 @@ IMPORT "{sammlung}/_ausrichtung.dh"
 [>> |>> Lieber Rauk,] 7-7
 nichts
 
+=== die eingabetaste setzt eine liste fort, eine leere zeile beendet sie
+IMPORT "rz.dh"
+SUB eingabe(t AS STRING, pos AS INTEGER)
+    DIM neu AS STRING = LEFT$(t, pos) + LF + MID$(t, pos)
+    zeigErsatz(neu, lageWeiter(neu, pos + 1))
+END SUB
+eingabe("- trockenes Stroh", 17)
+eingabe("  * eingerückt", 14)
+eingabe("9. neunter", 10)
+eingabe("12) zwölfter", 12)
+eingabe("- " + LF + "Danach", 2)
+eingabe("- Stroh", 2)
+eingabe("Der Pfarrer sang.", 17)
+PRINT naechsterPunkt$("- "); "|"; naechsterPunkt$("  3. ")
+--- datei rz.dh
+IMPORT "{sammlung}/_ausrichtung.dh"
+--- erwartet
+[- trockenes Stroh|- ] 20-20
+[  * eingerückt|  * ] 19-19
+[9. neunter|10. ] 15-15
+[12) zwölfter|13) ] 17-17
+[|Danach] 0-0
+[- |- Stroh] 5-5
+nichts
+- |  4. 
+
 === bloecke, html und epub
 IMPORT "rz.dh"
 DIM b AS Buchtext = buchAusText(JOIN$(["## Eins", "Vorn.", ">> Lieber Rauk,", ">> es regnet *seit Tagen*.", ">> -: Deine Mira", "Danach.", "Weiter.", "> Zitat"], LF), "", "", "de")

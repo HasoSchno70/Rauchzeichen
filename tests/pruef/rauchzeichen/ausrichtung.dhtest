@@ -95,6 +95,7 @@ eingabe(":-: " + LF + "Danach", 4)
 eingabe(":-: Eins", 4)
 eingabe(":-: Eins", 0)
 eingabe("Eins", 4)
+' eine Liste geht weiter (Faelle in brief.dhtest)
 eingabe("- Eins", 6)
 --- datei rz.dh
 IMPORT "{sammlung}/_ausrichtung.dh"
@@ -105,7 +106,7 @@ IMPORT "{sammlung}/_ausrichtung.dh"
 [:-: |:-: Eins] 9-9
 nichts
 nichts
-nichts
+[- Eins|- ] 9-9
 
 === auf der seite: mittig, rechts, ohne einzug, mit luft
 IMPORT "rz.dh"

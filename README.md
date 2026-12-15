@@ -34,7 +34,8 @@ statt kursiv, auf dem Blatt auf eigenem, etwas dunklerem Papier. Absatzformat
 *Brief* in der Formatleiste oder `Strg+6`; im Markdown steht `>> ` vor jeder Zeile.
 
 - **Weiterschreiben:** Die Eingabetaste beginnt die nächste Zeile wieder als Brief;
-  eine leere Briefzeile und noch einmal Eingabe beendet ihn.
+  eine leere Briefzeile und noch einmal Eingabe beendet ihn. Eine Liste geht
+  ebenso weiter, eine nummerierte mit der nächsten Zahl (`3.` → `4.`).
 - **Ort, Datum, Gruß:** Briefzeilen lassen sich wie jeder Absatz mittig oder rechts
   setzen – `>> -: Deine Mira` steht rechts.
 - **In jeder Ausgabe:** HTML und EPUB setzen ihn in einen eigenen Block, PDF und
