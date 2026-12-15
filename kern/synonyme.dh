@@ -38,6 +38,7 @@ CLASS Bedeutung
     DIM art AS STRING               ' "nah"; "genauer" = das Wort ist ihr Oberbegriff, "fern" = es heisst nur nebenher so
     DIM rang AS INTEGER
     DIM wendung AS STRING           ' "hin und her": was die Wendung heisst, nicht das Wort allein
+    DIM zusatz AS BOOLEAN           ' eine Zeile mit Erklaerung ("- funktionieren|gehen|laufen"): sie bringt Woerter, ordnet aber nicht
 END CLASS
 
 CLASS Nachgeschlagen
@@ -148,12 +149,20 @@ FUNCTION synZeilen(datei AS STRING, wort AS STRING) AS ARRAY OF STRING
     RETURN aus
 END FUNCTION
 
-' Die ganze Datei, ohne CR; aeltere sind ISO 8859
+' Die ganze Datei, ohne CR; aeltere sind ISO 8859. Die zuletzt gelesene bleibt
+' im Speicher, solange sie sich nicht aendert.
+DIM synTextDatei AS STRING
+DIM synTextStand AS STRING
+DIM synText AS STRING
 FUNCTION synDateiText$(datei AS STRING) AS STRING
+    DIM stand AS STRING = STR$(FILE_SIZE(datei)) + " " + STR$(FILE_TIME(datei))
+    IF datei = synTextDatei AND stand = synTextStand THEN RETURN synText
     DIM f AS FILE = FILE_OPEN(datei, "r", "auto")
-    DIM alles AS STRING = REPLACE$(FILE_READ$(f), CR, "")
+    synText = REPLACE$(FILE_READ$(f), CR, "")
     FILE_CLOSE(f)
-    RETURN alles
+    synTextDatei = datei
+    synTextStand = stand
+    RETURN synText
 END FUNCTION
 
 ' --- Die Bedeutungen --------------------------------------------------------------------
@@ -191,6 +200,7 @@ FUNCTION bedeutungen(datei AS STRING, wort AS STRING) AS ARRAY OF Bedeutung
         DIM b AS Bedeutung = NEW Bedeutung()
         b.art = "nah"
         DIM felder AS ARRAY OF STRING = SPLIT$(z, "|")
+        b.zusatz = LEFT$(felder[0], 2) = "- "
         DIM da AS ARRAY OF STRING
         da = []
         DIM i AS INTEGER
@@ -220,7 +230,7 @@ FUNCTION synPunkte(liste AS ARRAY OF Bedeutung) AS MAP OF INTEGER
     DIM b AS Bedeutung
     DIM s AS Synonym
     FOR EACH b IN liste
-        DIM wert AS INTEGER = IIF(b.art = "nah", 300, IIF(b.art = "genauer", 200, 100))
+        DIM wert AS INTEGER = IIF(b.zusatz, 20, IIF(b.art = "nah", 300, IIF(b.art = "genauer", 200, 100)))
         FOR EACH s IN b.woerter
             IF NOT s.ober THEN
                 DIM bisher AS INTEGER = 0
@@ -255,7 +265,7 @@ SUB synOrdnen(liste AS ARRAY OF Bedeutung, gruende AS ARRAY OF STRING, form AS S
         NEXT
         SORT(b.woerter, FUNCTION(x, y) x.platz - y.platz)
         b.sinn = synSinn$(b)
-        b.rang = IIF(b.art = "fern", 100000, 0) - IIF(b.wendung <> "", 10000000, 0)
+        b.rang = IIF(b.art = "fern", 100000, 0) + IIF(b.zusatz, 200000, 0) - IIF(b.wendung <> "", 10000000, 0)
         ' die besten drei zaehlen, das erste am meisten: eine lange Reihe ist nicht
         ' naeher als eine kurze
         FOR i = 0 TO MIN(3, LEN(b.woerter)) - 1
@@ -286,7 +296,7 @@ FUNCTION alleBedeutungen(datei AS STRING, gruende AS ARRAY OF STRING, form AS ST
     DIM aus AS ARRAY OF Bedeutung
     DIM bei AS MAP OF INTEGER
     FOR EACH b IN alle
-        DIM name AS STRING = IIF(b.wendung <> "", b.wendung + " ", "") + IIF(b.art = "fern", "fern ", "") + b.sinn
+        DIM name AS STRING = IIF(b.wendung <> "", b.wendung + " ", "") + IIF(b.art = "fern", "fern ", "") + IIF(b.zusatz, "zusatz ", "") + b.sinn
         IF MAPHAS(bei, name) THEN
             DIM m AS Bedeutung = aus[bei[name]]
             DIM s AS Synonym
@@ -298,6 +308,7 @@ FUNCTION alleBedeutungen(datei AS STRING, gruende AS ARRAY OF STRING, form AS ST
             neu.sinn = b.sinn
             neu.art = b.art
             neu.wendung = b.wendung
+            neu.zusatz = b.zusatz
             neu.woerter = [x FOR x IN b.woerter]
             MAPPUT(bei, name, LEN(aus))
             ARRAY_PUSH(aus, neu)
@@ -711,7 +722,8 @@ FUNCTION besteTausche(text AS STRING, w AS Synonymwort, liste AS ARRAY OF Bedeut
     FOR gang = 0 TO 2
         FOR EACH b IN liste
             DIM genommen AS INTEGER = 0
-            IF gang = 0 AND b.art = "fern" THEN CONTINUE
+            ' was das Wort nur nebenher heisst, und was erst Wiktionary dazugibt, kommt nach
+            IF gang = 0 AND b.art = "fern" OR gang < 2 AND b.zusatz THEN CONTINUE
             DIM folge AS ARRAY OF STRING
             folge = [x.wort FOR x IN b.woerter WHERE NOT x.ober AND INSTR(x.wort, " ") < 0 AND NOT synVerwandt(w.gruende, x.wort) AND (synSchlicht(x.hinweis) OR gang = 2 AND synBrauchbar(x.hinweis))]
             ' "lief" liest sich leichter als "brach ... auf"

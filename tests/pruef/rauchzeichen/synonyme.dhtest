@@ -75,6 +75,40 @@ IMPORT "{sammlung}/_synonyme.dh"
 nah : herrlich, hübsch,
 10
 
+=== lesen: die datei bleibt im speicher, bis sie sich aendert
+IMPORT "rz.dh"
+WRITEALL("a.dat", JOIN$(["UTF-8", "-|kalt|kühl"], LF) + LF, "utf-8")
+nennen(bedeutungen("a.dat", "kalt"))
+WRITEALL("a.dat", JOIN$(["UTF-8", "-|heiß|lau|warm"], LF) + LF, "utf-8")
+nennen(bedeutungen("a.dat", "warm"))
+--- datei rz.dh
+IMPORT "{sammlung}/_synonyme.dh"
+--- erwartet
+nah : kühl,
+nah : heiß, lau,
+
+=== zusatz: zeilen mit erklaerung bringen woerter, ordnen aber nicht um
+' Ein groesseres Woerterbuch (OpenThesaurus und Wiktionary) schreibt vor die
+' Zeilen aus Wiktionary, was die Bedeutung heisst. Sie kommen hinter die von
+' OpenThesaurus und zaehlen beim Ordnen wenig, auch wenn sie ein Wort oft nennen.
+IMPORT "rz.dh"
+WRITEALL("gross.dat", JOIN$(["UTF-8", "-|gehen|laufen|schreiten", "-|gehen|schreiten|wandeln", "-|abreisen|aufbrechen|gehen", "-|entschlafen (geh.)|gehen (verhüllend)|sterben", "- funktionsfähig sein|gehen|funktionieren|laufen", "- in Betrieb sein|arbeiten|gehen|laufen", "- vorwärtskommen|gehen|schreiten|stapfen"], LF) + LF, "utf-8")
+DIM w AS Synonymwort = wortDa("Er ^ging nach Hause.", "de")
+DIM b AS Bedeutung
+FOR EACH b IN alleBedeutungen("gross.dat", w.gruende, w.form)
+    PRINT IIF(b.zusatz, "+ ", "  "); b.sinn; ":"; JOIN$([s.wort FOR s IN b.woerter], ",")
+NEXT
+PRINT JOIN$([t.zeigt FOR t IN besteTausche("Er ging nach Hause.", w, alleBedeutungen("gross.dat", w.gruende, w.form), "de", 20)], ", ")
+--- datei rz.dh
+IMPORT "{sammlung}/_synonyme.dh"
+--- erwartet
+  schreiten:schreiten,laufen,wandeln
+  abreisen:abreisen,aufbrechen
+  sterben:sterben,entschlafen
++ schreiten:schreiten,stapfen
++ laufen:laufen,funktionieren,arbeiten
+schritt, lief, wandelte, reiste … ab, brach … auf, starb, entschlief, stapfte, funktionierte, arbeitete
+
 === ordnen: das naechste zuerst, was nicht passt nach hinten
 IMPORT "rz.dh"
 nennen(alleBedeutungen(d, ["gehen"], "ging"))

@@ -359,6 +359,10 @@ eins ein, und zwar so, dass der Satz stimmt: für „ging“ steht dort „lief�
   `mythes-de`. Ohne eins sagt das Feld, was fehlt, und man kann eine Datei
   wählen. Es gilt die Sprache der Rechtschreibung; englische Wörter werden
   eingesetzt, wie sie im Wörterbuch stehen.
+- **Ein größeres Wörterbuch** im selben Format darf Zeilen mit einer Erklärung
+  vorn haben („- funktionsfähig sein|gehen|funktionieren|laufen“), etwa aus
+  Wiktionary. Deren Wörter stehen hinter denen von OpenThesaurus und ordnen die
+  Liste nicht um.
 
 Nachgeschlagen wird auf diesem Rechner. Ob ein Wort auch dem Sinn nach passt,
 weiß das Programm nicht: „Haus“ kann auch eine Familie sein.
