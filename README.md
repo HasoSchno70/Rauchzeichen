@@ -274,6 +274,8 @@ rechts.
   Kapitel oder einen Teil. Beim ersten Mal ist es die Szene davor, an die man
   anschließt. Die Pfeile blättern weiter, der Ordner holt einen Text oder eine
   Word-Datei von der Platte.
+- **Er sieht aus wie das Blatt:** Fett und kursiv, Briefe und Listen eingerückt,
+  die Namen der Karten in ihren Farben.
 - **Er liest mit:** Steht auf dem Blatt etwas, das auch links zu sehen ist, geht
   es beim Tippen dort mit. So lässt sich ein langer Text an zwei Stellen zugleich
   ansehen, auch ohne Projekt.

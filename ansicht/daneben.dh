@@ -175,6 +175,14 @@ SUB nbTextZeigen()
         GTK_TEXT_TAG_APPLY(nbBlatt, b.tag, b.von, b.bis)
     NEXT
     einzuegeAuszeichnen(nbBlatt, maskiert$(neu), nbRandJetzt)
+    ' die Namen der Karten farbig wie auf dem Blatt
+    IF projektOffen THEN
+        DIM n AS Nennung
+        FOR EACH n IN nennungen(neu, karten)
+            GTK_TEXT_TAG_APPLY(nbBlatt, "karte", n.von, n.bis)
+            GTK_TEXT_TAG_APPLY(nbBlatt, "k_" + karten[n.karte].art, n.von, n.bis)
+        NEXT
+    END IF
     IF nbEintrag <> NIL THEN
         IF nbEintrag.art <> "szene" THEN naehteAuszeichnen(nbBlatt, nbStuecke)
     END IF

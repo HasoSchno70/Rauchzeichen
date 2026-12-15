@@ -2529,6 +2529,7 @@ Zu eng, rechts zu: []
 Halb: TRUE, Platz fuers Blatt TRUE
 Eigener Rand: TRUE TRUE
 Fett: TRUE
+Name: TRUE FALSE
 Davor: sie selbst: TRUE TRUE TRUE | 2 [Rauk geht] TRUE FALSE TRUE TRUE
     Rauk geht./
 Geht mit: TRUE TRUE TRUE | 2 [Rauk geht] TRUE FALSE TRUE TRUE
