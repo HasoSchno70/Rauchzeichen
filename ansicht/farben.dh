@@ -40,6 +40,8 @@ FUNCTION farbPaar$(name AS STRING) AS STRING
             RETURN "#c2b7a6 #56646a"
         CASE "zitat"
             RETURN "#5d554b #bdb9ae"
+        CASE "brief"
+            RETURN "#f6eedd #243238"
         CASE "fern"
             RETURN "#c6bdb0 #46545a"
         CASE "auswahl"

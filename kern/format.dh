@@ -31,6 +31,8 @@ FUNCTION artPraefix$(art AS STRING) AS STRING
             RETURN "### "
         CASE "zitat"
             RETURN "> "
+        CASE "brief"
+            RETURN ">> "
         CASE "liste"
             RETURN "- "
     END SELECT
@@ -43,13 +45,18 @@ FUNCTION zeileMitArt$(zeile AS STRING, art AS STRING) AS STRING
     IF zeilenArt$(zeile) = "szene" OR zeilenArt$(zeile) = "bild" THEN RETURN zeile
     DIM kern AS STRING = MID$(zeile, praefixLaenge(zeile))
     IF praefixLaenge(zeile) = 0 THEN kern = LTRIM$(zeile)
-    RETURN artPraefix$(art) + IIF(art = "" OR art = "zitat", lagePraefix$(zeilenLage$(zeile)), "") + kern
+    RETURN artPraefix$(art) + IIF(lageMoeglichArt(art), lagePraefix$(zeilenLage$(zeile)), "") + kern
 END FUNCTION
 
 ' Hat diese Zeile eine Lage, die man waehlen kann?
 FUNCTION lageMoeglich(zeile AS STRING) AS BOOLEAN
-    DIM art AS STRING = zeilenArt$(zeile)
-    RETURN art = "" OR art = "zitat"
+    RETURN lageMoeglichArt(zeilenArt$(zeile))
+END FUNCTION
+
+' Fliesstext, Zitat und Brief stehen links, mittig oder rechts -- im Brief
+' etwa die Unterschrift
+FUNCTION lageMoeglichArt(art AS STRING) AS BOOLEAN
+    RETURN art = "" OR art = "zitat" OR art = "brief"
 END FUNCTION
 
 ' Dieselbe Zeile links, in der Mitte oder rechts
@@ -108,13 +115,14 @@ FUNCTION absatzLageBei$(text AS STRING, pos AS INTEGER) AS STRING
     RETURN zeilenLage$(MID$(text, a, zeilenEnde(text, pos) - a))
 END FUNCTION
 
-' Eingabe in einem ausgerichteten Absatz: der naechste steht ebenso. `pos` ist
+' Eingabe in einem ausgerichteten Absatz oder einem Brief: der naechste steht ebenso. `pos` ist
 ' die Stelle hinter dem neuen Zeilenende. In einer leeren Zeile hoert es auf.
 ' NIL = hier ist nichts zu tun.
 FUNCTION lageWeiter(text AS STRING, pos AS INTEGER) AS Ersatz
     DIM a AS INTEGER = zeilenAnfang(text, pos - 1)
     DIM z AS STRING = ohneCr$(MID$(text, a, pos - 1 - a))
-    IF zeilenLage$(z) = "" OR NOT lageMoeglich(z) THEN RETURN NIL
+    ' ein Brief geht weiter, bis eine Zeile nur noch sein Zeichen hat
+    IF zeilenArt$(z) <> "brief" AND (zeilenLage$(z) = "" OR NOT lageMoeglich(z)) THEN RETURN NIL
     DIM vorn AS STRING = LEFT$(z, praefixLaenge(z))
     IF TRIM$(vorn) = TRIM$(z) AND zeilenEnde(text, pos) = pos THEN RETURN NEW Ersatz(a, pos, "", a, a)
     IF RIGHT$(vorn, 1) <> " " THEN vorn = vorn + " "

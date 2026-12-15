@@ -302,6 +302,8 @@ SUB nbSpalteAnpassen()
     GTK_SET_PROPERTY(nbBlatt, "right-margin", r)
     GTK_TEXT_TAG_SET(nbBlatt, "zitat", "left-margin", r + groesse * 2)
     GTK_TEXT_TAG_SET(nbBlatt, "zitat", "right-margin", r + groesse * 2)
+    GTK_TEXT_TAG_SET(nbBlatt, "brief", "left-margin", r + groesse * 2)
+    GTK_TEXT_TAG_SET(nbBlatt, "brief", "right-margin", r + groesse * 2)
     GTK_CSS(seitenCss$(thema, b, r, ".schreibtisch.neben"), "seite2")
     nbBilderZeigen()
 END SUB

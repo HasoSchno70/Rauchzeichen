@@ -662,7 +662,7 @@ FUNCTION umgekehrt(b AS Block) AS Block
     RETURN aus
 END FUNCTION
 
-' Absatz, Zitat, Listenpunkt. Bliebe unten nur eine Zeile oder kaeme oben nur
+' Absatz, Zitat, Brief, Listenpunkt. Bliebe unten nur eine Zeile oder kaeme oben nur
 ' eine an, rueckt der Umbruch um eine Zeile.
 SUB blockSetzen(s AS Satz, b AS Block, frisch AS BOOLEAN)
     IF b.art = "bild" THEN
@@ -681,6 +681,10 @@ SUB blockSetzen(s AS Satz, b AS Block, frisch AS BOOLEAN)
         links = s.art.zeile * 1.6
         schmal = s.art.zeile * 3.2
         k = umgekehrt(b)
+    ELSEIF b.art = "brief" THEN
+        ' eingerueckt wie ein Zitat, aber gerade: ein Brief ist kein Zitat
+        links = s.art.zeile * 1.6
+        schmal = s.art.zeile * 3.2
     ELSEIF punkt THEN
         links = s.art.zeile * 1.5
         schmal = links

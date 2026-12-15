@@ -27,9 +27,9 @@ CLASS Lauf
 END CLASS
 
 CLASS Block
-    DIM art AS STRING               ' "teil" "kapitel" "zwischen" "absatz" "zitat" "punkt" "nummer" "wechsel" "bild" "notiz", zum Drucken auch "titel" und "luft" (eine Leerzeile)
+    DIM art AS STRING               ' "teil" "kapitel" "zwischen" "absatz" "zitat" "brief" "punkt" "nummer" "wechsel" "bild" "notiz", zum Drucken auch "titel" und "luft" (eine Leerzeile)
     DIM laeufe AS ARRAY OF Lauf
-    DIM lage AS STRING              ' nur "absatz" und "zitat": "mitte", "rechts", sonst ""
+    DIM lage AS STRING              ' nur "absatz", "zitat" und "brief": "mitte", "rechts", sonst ""
     DIM marke AS STRING             ' nur "nummer": "3."
     DIM bild AS STRING              ' nur "bild": die Datei, wie sie im Text steht
     DIM breite AS INTEGER           ' und wie breit, in Prozent der Zeile; 0 = von selbst
@@ -239,7 +239,7 @@ FUNCTION zeilenBlock(zeile AS STRING, mitNotizen AS BOOLEAN = FALSE, mitLuft AS 
         b.marke = TRIM$(marke)
         RETURN b
     END IF
-    DIM satz AS Block = NEW Block(IIF(art = "zitat", "zitat", "absatz"), l)
+    DIM satz AS Block = NEW Block(IIF(art = "zitat" OR art = "brief", art, "absatz"), l)
     satz.lage = zeilenLage$(zeile)
     RETURN satz
 END FUNCTION

@@ -27,7 +27,21 @@ hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text. Wird es
 niedrig, zeigt die Leiste links nur noch die Sinnbilder.
 
-## Stand: Stufe 34 – Bilder auf den Karten
+## Stand: Stufe 35 – Briefe im Text
+
+**Ein Brief mitten im Roman** steht abgesetzt vom übrigen Text: eingerückt, gerade
+statt kursiv, auf dem Blatt auf eigenem, etwas dunklerem Papier. Absatzformat
+*Brief* in der Formatleiste oder `Strg+6`; im Markdown steht `>> ` vor jeder Zeile.
+
+- **Weiterschreiben:** Die Eingabetaste beginnt die nächste Zeile wieder als Brief;
+  eine leere Briefzeile und noch einmal Eingabe beendet ihn.
+- **Ort, Datum, Gruß:** Briefzeilen lassen sich wie jeder Absatz mittig oder rechts
+  setzen – `>> -: Deine Mira` steht rechts.
+- **In jeder Ausgabe:** HTML und EPUB setzen ihn in einen eigenen Block, PDF und
+  Druck rücken ihn ein, Word bekommt eine eigene Formatvorlage *Brief*. Beim Öffnen
+  einer Word-Datei wird eine Vorlage *Brief* oder *Letter* wieder zum Brief.
+
+Aus Stufe 34 – Bilder auf den Karten:
 
 **Wie sieht sie aus?** Jede Karte – Figur, Ort oder Ding – kann ein Bild bekommen.
 Oben links auf der Karte sitzt ein Feld; ein Klick darauf öffnet die Bildwahl. Das
@@ -901,12 +915,12 @@ samt Menüs und Dialogen.
 
 **Markdown, schön gezeigt.** Gespeichert wird reines Markdown – das Blatt
 zeigt es ausgezeichnet: `#`-Überschriften groß, `**fett**` fett, `_kursiv_`
-kursiv, `> Zitate` eingerückt, `* * *` als Szenenwechsel in der Mitte,
+kursiv, `> Zitate` eingerückt, `>> Briefe` auf eigenem Papier, `* * *` als Szenenwechsel in der Mitte,
 `<!-- Notizen -->` hinterlegt (sie gehören nicht zum Text). Die Zeichen
 selbst bleiben sichtbar, aber blass.
 
-**Formatleiste.** Absatzformat (Fließtext, Überschrift 1–3, Zitat, Liste;
-`Strg+0` bis `Strg+5`), **F**ett und *K*ursiv (`Strg+B`, `Strg+I`, auch zum
+**Formatleiste.** Absatzformat (Fließtext, Überschrift 1–3, Zitat, Liste, Brief;
+`Strg+0` bis `Strg+6`), **F**ett und *K*ursiv (`Strg+B`, `Strg+I`, auch zum
 Zurücknehmen; ohne Auswahl gilt es dem Wort an der Marke), Zitat, Liste,
 Szenenwechsel (`Strg+Eingabe`), Notiz (`Strg+Umschalt+M`) und die
 Schriftgröße.
@@ -1026,7 +1040,8 @@ sie im Text stehen, `drucken.dhtest` Vorlagen, Lücken, den Briefkopf, den Satz
 von Brief und Artikel und welche Seiten gemeint sind, `bilder.dhtest` Bilder und
 Fußnoten vom Text bis in jede Ausgabe und zurück aus Word, `synonyme.dhtest` andere
 Wörter: das Nachschlagen, die Reihenfolge und das Beugen, `ausrichtung.dhtest`
-mittige und rechtsbündige Absätze vom Blatt bis in jede Ausgabe, `statistik.dhtest`
+mittige und rechtsbündige Absätze vom Blatt bis in jede Ausgabe, `brief.dhtest`
+Briefe im Text, vom Zeichen und der Eingabetaste bis in jede Ausgabe und zurück aus Word, `statistik.dhtest`
 das Mitzählen, Wochen, Monate und die Vorhersage, `notizen.dhtest` das Finden
 und Abhaken der Notizen und dass sie nicht ins Buch kommen, `expose.dhtest` den Entwurf des Exposés und was
 das Auffrischen ersetzt und was es stehen lässt, `farbe.dhtest` das Färben und wo die
@@ -1115,8 +1130,9 @@ und `GTK_CANVAS_SAVE` für das Bild in einer Datei. Die Bilder auf den Karten ze
 32. ~~Exposé für Verlag und Agentur~~
 33. ~~Schriften des Rechners, Schriftfarben und Hintergrundfarben~~
 34. ~~Beziehungsbrett: wer zu wem wie steht, Kapitel für Kapitel~~
-35. ~~Bilder auf den Karten und auf dem Brett~~ (dieser Stand)
-36. Tabellen
+35. ~~Bilder auf den Karten und auf dem Brett~~
+36. ~~Briefe im Text~~ (dieser Stand)
+37. Tabellen
 
 ## Lizenz
 

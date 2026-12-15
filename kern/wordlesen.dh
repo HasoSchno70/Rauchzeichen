@@ -78,11 +78,11 @@ CLASS Wordlauf
 END CLASS
 
 CLASS Wordabsatz
-    DIM art AS STRING               ' "titel" "kopf" "absatz" "zitat" "liste" "tabelle" "wechsel" "bild" "unter" "leer"
+    DIM art AS STRING               ' "titel" "kopf" "absatz" "zitat" "brief" "liste" "tabelle" "wechsel" "bild" "unter" "leer"
     DIM ebene AS INTEGER            ' nur "kopf"
     DIM text AS STRING              ' fertiges Markdown ohne Zeichen vorn
     DIM roh AS STRING               ' ohne Auszeichnung und Notizen
-    DIM lage AS STRING              ' "absatz" und "zitat": "mitte", "rechts", sonst ""
+    DIM lage AS STRING              ' "absatz", "zitat" und "brief": "mitte", "rechts", sonst ""
     DIM marke AS STRING             ' "liste": "- " oder "3. "; "bild": seine Nummer; sonst die Notizen
     DIM umbruch AS BOOLEAN          ' faengt auf einer neuen Seite an
     DIM auffaellig AS BOOLEAN       ' ganz fett, mittig oder groesser
@@ -732,6 +732,8 @@ SUB absatzAblegen(z AS Wordleser, s AS Wordstil, a AS Wordabsatz)
         a.art = "wechsel"
     ELSEIF REGEX_TEST(s.name, "quote|zitat") THEN
         a.art = "zitat"
+    ELSEIF REGEX_TEST(s.name, "^(brief|letter)") THEN
+        a.art = "brief"
     ELSEIF REGEX_TEST(s.name, "^(caption|beschriftung|bildunterschrift)") THEN
         a.art = "unter"
     END IF
@@ -993,8 +995,8 @@ SUB wordOrdnen(z AS Wordleser)
                 zeile = bildZeile$(a.text, WORD_PLATZ + a.marke, 0)
             CASE "wechsel"
                 zeile = "* * *"
-            CASE "zitat"
-                DIM vorn AS STRING = "> " + lagePraefix$(a.lage)
+            CASE "zitat", "brief"
+                DIM vorn AS STRING = IIF(a.art = "brief", ">> ", "> ") + lagePraefix$(a.lage)
                 zeile = vorn + REPLACE$(TRIM$(a.text), LF, LF + vorn)
             CASE "liste"
                 zeile = a.marke + REGEX_REPLACE(TRIM$(a.text), "\s*\n\s*", " ")
@@ -1003,7 +1005,7 @@ SUB wordOrdnen(z AS Wordleser)
                 IF a.lage <> "" AND zeile <> "" THEN zeile = lagePraefix$(a.lage) + REPLACE$(zeile, LF, LF + lagePraefix$(a.lage))
         END SELECT
         ' Listen und Zitate bleiben beisammen, sonst steht eine Leerzeile dazwischen
-        IF vorher <> "" AND NOT (a.art = vorher AND (a.art = "liste" OR a.art = "zitat" OR a.art = "tabelle")) THEN ARRAY_PUSH(zeilen, "")
+        IF vorher <> "" AND NOT (a.art = vorher AND (a.art = "liste" OR a.art = "zitat" OR a.art = "brief" OR a.art = "tabelle")) THEN ARRAY_PUSH(zeilen, "")
         ARRAY_PUSH(zeilen, zeile)
         vorher = a.art
     NEXT

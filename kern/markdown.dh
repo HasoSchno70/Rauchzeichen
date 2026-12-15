@@ -53,13 +53,14 @@ CLASS Kapitel
     END SUB
 END CLASS
 
-' Was fuer eine Zeile ist das? "h1" "h2" "h3" "zitat" "liste" "szene" "bild" oder ""
+' Was fuer eine Zeile ist das? "h1" "h2" "h3" "zitat" "brief" "liste" "szene" "bild" oder ""
 FUNCTION zeilenArt$(zeile AS STRING) AS STRING
     IF REGEX_TEST(zeile, "^#{1,6}[ \t]") OR REGEX_TEST(zeile, "^#{1,6}$") THEN
         DIM n AS INTEGER = LEN(REGEX_FIND(zeile, "^#+"))
         RETURN "h" + STR$(MIN(n, 3))
     END IF
     IF REGEX_TEST(zeile, "^[ \t]*(\*[ \t]*){3,}$") OR REGEX_TEST(zeile, "^[ \t]*(-[ \t]*){3,}$") THEN RETURN "szene"
+    IF LEFT$(zeile, 2) = ">>" THEN RETURN "brief"
     IF LEFT$(zeile, 1) = ">" THEN RETURN "zitat"
     IF REGEX_TEST(zeile, "^[ \t]*([-*+]|[0-9]+[.)])[ \t]") THEN RETURN "liste"
     IF INSTR(zeile, "![") >= 0 THEN
@@ -159,7 +160,7 @@ FUNCTION praefixLaenge(zeile AS STRING) AS INTEGER
     SELECT CASE zeilenArt$(zeile)
         CASE "h1", "h2", "h3"
             RETURN LEN(REGEX_FIND(zeile, "^#+[ \t]*"))
-        CASE "zitat"
+        CASE "zitat", "brief"
             RETURN LEN(REGEX_FIND(zeile, IIF(zeilenLage$(zeile) = "", "^(>[ \t]?)+", LAGE_MUSTER)))
         CASE "liste"
             RETURN LEN(REGEX_FIND(zeile, "^[ \t]*([-*+]|[0-9]+[.)])[ \t]+"))
@@ -287,7 +288,7 @@ FUNCTION auszeichnungen(text AS STRING) AS ARRAY OF Bereich
         DIM art AS STRING = zeilenArt$(z)
         DIM vorn AS INTEGER = praefixLaenge(z)
         SELECT CASE art
-            CASE "h1", "h2", "h3", "zitat"
+            CASE "h1", "h2", "h3", "zitat", "brief"
                 ARRAY_PUSH(b, NEW Bereich(art, start, ende))
                 IF vorn > 0 THEN ARRAY_PUSH(b, NEW Bereich("zeichen", start, start + vorn))
             CASE "liste"
@@ -297,7 +298,7 @@ FUNCTION auszeichnungen(text AS STRING) AS ARRAY OF Bereich
             CASE ""
                 IF vorn > 0 THEN ARRAY_PUSH(b, NEW Bereich("zeichen", start, start + vorn))
         END SELECT
-        IF vorn > 0 AND (art = "" OR art = "zitat") THEN
+        IF vorn > 0 AND (art = "" OR art = "zitat" OR art = "brief") THEN
             DIM lage AS STRING = zeilenLage$(z)
             IF lage <> "" THEN
                 ARRAY_PUSH(b, NEW Bereich(lage, start, ende))

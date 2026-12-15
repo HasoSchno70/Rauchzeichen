@@ -76,6 +76,7 @@
 ' Stufe 32: Schriften des Rechners, Schriftfarben und Farben dahinter.
 ' Stufe 33: ein Brett fuer die Beziehungen der Figuren, mit einem Stand je Kapitel.
 ' Stufe 34: ein Bild je Karte, oben auf der Karte und auf dem Brett.
+' Stufe 35: Briefe im Text, abgesetzt und gerade (">> ").
 '
 ' RAUCHZEICHEN_DATEN    anderer Ordner fuer Einstellungen und Entwurf (Pruefungen)
 ' RAUCHZEICHEN_HINTEN   1 = das Fenster nimmt dem, der gerade tippt, nicht die Tastatur (wie die Proben)
@@ -801,6 +802,10 @@ SUB tagsFaerben(ziel AS GTKWIDGET)
     GTK_TEXT_TAG_SET(ziel, "h3", "pixels-above-lines", 12)
     GTK_TEXT_TAG_SET(ziel, "zitat", "style", "italic")
     GTK_TEXT_TAG_SET(ziel, "zitat", "foreground", farbe$(t, "zitat"))
+    ' ein Brief liegt auf seinem eigenen Papier
+    GTK_TEXT_TAG_SET(ziel, "brief", "paragraph-background", farbe$(t, "brief"))
+    GTK_TEXT_TAG_SET(ziel, "brief", "pixels-above-lines", 3)
+    GTK_TEXT_TAG_SET(ziel, "brief", "pixels-below-lines", 3)
     GTK_TEXT_TAG_SET(ziel, "szene", "justification", "center")
     GTK_TEXT_TAG_SET(ziel, "szene", "foreground", farbe$(t, "leise"))
     GTK_TEXT_TAG_SET(ziel, "szene", "pixels-above-lines", 14)
@@ -967,6 +972,8 @@ SUB spalteAnpassen()
         GTK_SET_PROPERTY(w, "right-margin", r)
         GTK_TEXT_TAG_SET(w, "zitat", "left-margin", r + groesse * 2)
         GTK_TEXT_TAG_SET(w, "zitat", "right-margin", r + groesse * 2)
+        GTK_TEXT_TAG_SET(w, "brief", "left-margin", r + groesse * 2)
+        GTK_TEXT_TAG_SET(w, "brief", "right-margin", r + groesse * 2)
     NEXT
     GTK_CSS(seitenCss$(thema, b, r), "seite")
     blattBilderNeu()
@@ -1223,7 +1230,7 @@ SUB absatzWahlZeigen()
     END IF
     DIM lage AS STRING = absatzLageBei$(letzterText, MIN(GTK_TEXT_GET_CURSOR(blatt), LEN(letzterText)))
     setzend = TRUE
-    GTK_SET_CHECKED(kLinks, lage = "" AND (art = "" OR art = "zitat"))
+    GTK_SET_CHECKED(kLinks, lage = "" AND lageMoeglichArt(art))
     GTK_SET_CHECKED(kMitte, lage = "mitte")
     GTK_SET_CHECKED(kRechts, lage = "rechts")
     setzend = FALSE

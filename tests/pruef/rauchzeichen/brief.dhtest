@@ -1,0 +1,180 @@
+' Der Brief: Absaetze mit ">> " davor stehen abgesetzt vom Text -- gerade,
+' eingerueckt, auf eigenem Papier. Das Zeichen, das Formatieren, die
+' Eingabetaste und jede Ausgabe.
+
+=== das zeichen vorn in der zeile
+IMPORT "rz.dh"
+DIM z AS STRING
+FOR EACH z IN [">> Lieber Rauk,", ">>Ohne Luft", ">> -: Deine Mira", ">> :-: Mitte", "> Zitat", "> > tief", ">>", ">> "]
+    PRINT "["; z; "] "; zeilenArt$(z); "/"; zeilenLage$(z); " "; praefixLaenge(z)
+NEXT
+DIM t AS STRING = ">> Lieber Rauk," + CHR$(13) + LF + ">> -: Mira"
+DIM b AS Bereich
+FOR EACH b IN auszeichnungen(t)
+    PRINT b.tag; " ["; eineZeile$(MID$(t, b.von, b.bis - b.von)); "]"
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/_ausrichtung.dh"
+--- erwartet
+[>> Lieber Rauk,] brief/ 3
+[>>Ohne Luft] brief/ 2
+[>> -: Deine Mira] brief/rechts 6
+[>> :-: Mitte] brief/mitte 7
+[> Zitat] zitat/ 2
+[> > tief] zitat/ 4
+[>>] brief/ 2
+[>> ] brief/ 3
+brief [>> Lieber Rauk,]
+zeichen [>> ]
+brief [>> -: Mira]
+zeichen [>> -: ]
+rechts [>> -: Mira]
+lagezeichen [>> -: ]
+
+=== formatieren: hinein, hinaus, die lage bleibt
+IMPORT "rz.dh"
+DIM z, a AS STRING
+FOR EACH z IN ["Text", ":-: Text", "> -: Text", ">> -: Text", "- Text"]
+    FOR EACH a IN ["brief", "", "zitat"]
+        PRINT a; " ["; zeileMitArt$(z, a); "] | ";
+    NEXT
+    PRINT "."
+NEXT
+DIM t AS STRING = "Mein Lieber," + LF + "es regnet." + LF + "Danach."
+zeigErsatz(t, absatzFormat(t, 2, 15, "brief"))
+zeigErsatz(">> -: Mira", absatzLage(">> -: Mira", 6, 6, "mitte"))
+PRINT lageMoeglich(">> Text"); " "; lageMoeglich("## Text")
+--- datei rz.dh
+IMPORT "{sammlung}/_ausrichtung.dh"
+--- erwartet
+brief [>> Text] |  [Text] | zitat [> Text] | .
+brief [>> :-: Text] |  [:-: Text] | zitat [> :-: Text] | .
+brief [>> -: Text] |  [-: Text] | zitat [> -: Text] | .
+brief [>> -: Text] |  [-: Text] | zitat [> -: Text] | .
+brief [>> Text] |  [Text] | zitat [> Text] | .
+[>> Mein Lieber,|>> es regnet.|Danach.] 5-21
+[>> :-: Mira] 7-7
+TRUE FALSE
+
+=== die eingabetaste schreibt den brief weiter, eine leere zeile beendet ihn
+IMPORT "rz.dh"
+SUB eingabe(t AS STRING, pos AS INTEGER)
+    DIM neu AS STRING = LEFT$(t, pos) + LF + MID$(t, pos)
+    zeigErsatz(neu, lageWeiter(neu, pos + 1))
+END SUB
+eingabe(">> Lieber Rauk,", 15)
+eingabe(">>Lieber Rauk,", 14)
+eingabe(">> -: Deine", 11)
+eingabe(">> " + LF + "Danach", 3)
+eingabe(">> Lieber Rauk,", 3)
+eingabe("> Zitat", 7)
+--- datei rz.dh
+IMPORT "{sammlung}/_ausrichtung.dh"
+--- erwartet
+[>> Lieber Rauk,|>> ] 19-19
+[>>Lieber Rauk,|>> ] 18-18
+[>> -: Deine|>> -: ] 18-18
+[|Danach] 0-0
+[>> |>> Lieber Rauk,] 7-7
+nichts
+
+=== bloecke, html und epub
+IMPORT "rz.dh"
+DIM b AS Buchtext = buchAusText(JOIN$(["## Eins", "Vorn.", ">> Lieber Rauk,", ">> es regnet *seit Tagen*.", ">> -: Deine Mira", "Danach.", "Weiter.", "> Zitat"], LF), "", "", "de")
+DIM k AS Block
+FOR EACH k IN b.bloecke
+    PRINT k.art; "/"; k.lage; " ";
+NEXT
+PRINT "."
+PRINT bloeckeHtml$(b, 0, LEN(b.bloecke), 2, TRUE)
+DIM z AS STRING
+FOR EACH z IN REGEX_FIND_ALL(htmlStil$() + LF + "-- EPUB" + LF + epubStil$(), "(?m)^(?:-- EPUB|.*brief.*)$")
+    PRINT z
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/_ausrichtung.dh"
+--- erwartet
+kapitel/ absatz/ brief/ brief/ brief/rechts absatz/ absatz/ zitat/ .
+<h2 class="kapitel" id="a1">Eins</h2>
+<p class="erster">Vorn.</p>
+<div class="brief">
+<p>Lieber Rauk,</p>
+<p>es regnet <em>seit Tagen</em>.</p>
+<p class="rechts">Deine Mira</p>
+</div>
+<p class="erster">Danach.</p>
+<p>Weiter.</p>
+<blockquote>
+<p>Zitat</p>
+</blockquote>
+
+.brief { margin: 1.5rem 2em; font-size: .95em; }
+.brief p { text-indent: 0; margin: 0 0 .5rem; }
+-- EPUB
+div.brief { margin: 1.2em 2em; font-size: .95em; }
+div.brief p { text-indent: 0; margin: 0 0 .5em; text-align: left; }
+div.brief p.mitte { text-align: center; }
+div.brief p.rechts { text-align: right; }
+
+=== auf der seite: eingerueckt, gerade, ohne einzug, mit luft
+IMPORT "rz.dh"
+DIM t AS STRING = JOIN$(["# Titel", "Vorn.", "Mit Einzug.", ">> Lieber Rauk,", ">> es regnet *seit Tagen*.", ">> -: Deine Mira", "Danach.", "> Zitat *dies*"], LF)
+DIM s AS Satz = druckSatz(druckText(t, "X", "", "de"), NIL, druckWahl("artikel", TRUE), sch)
+zeigSeiten(s)
+' gerade heisst: das Kursive bleibt kursiv, das Gerade gerade (im Zitat umgekehrt)
+DIM u AS Stueck
+FOR EACH u IN s.seiten[0].stuecke
+    IF INSTR("|regnet|seit|Zitat|dies|", "|" + TRIM$(u.text) + "|") >= 0 THEN PRINT TRIM$(u.text); "="; u.schrift; " ";
+NEXT
+PRINT "."
+--- datei rz.dh
+IMPORT "{sammlung}/_ausrichtung.dh"
+--- erwartet
+Titel <0 >143
+   +1
+Vorn. <0 >146
+Mit Einzug. <5 >128
+   +1
+Lieber Rauk, <8 >123
+es regnet seit Tagen. <8 >107
+Deine Mira <126 >8
+   +1
+Danach. <0 >140
+   +1
+Zitat dies <8 >130
+regnet=serif seit=serif-kursiv Zitat=serif-kursiv dies=serif .
+
+=== word: hin und zurueck, und aus fremden dateien
+IMPORT "rz.dh"
+DIM t AS STRING = JOIN$(["## Eins", "", "Vorn.", "", ">> Lieber Rauk,", ">> es regnet.", ">> -: Deine Mira", "", "Danach.", "", "> Zitat"], LF)
+DIM b AS Buchtext = buchAusText(t, "", "", "de")
+DIM z AS STRING
+FOR EACH z IN REGEX_FIND_ALL(dokumentDocx$(b, NEW Wordbau(), FALSE, FALSE), "<w:p>.*")
+    IF INSTR(z, "Brief") >= 0 THEN PRINT REGEX_REPLACE(z, "</w:pPr>.*", "")
+NEXT
+PRINT REGEX_FIND(vorlagenDocx$(b, FALSE, "Georgia"), "<w:style[^>]*w:styleId=.Brief.>.*?</w:style>")
+PRINT REGEX_FIND(vorlagenDocx$(b, TRUE, "Courier"), "<w:style[^>]*w:styleId=.Brief.>.*?</w:style>")
+FILE_WRITE_BYTES("a.docx", buchDocx(b, FALSE, TRUE, "2026-12-15T10:00:00Z"))
+PRINT TRIM$(wordText$(wordLesen("a.docx"))) = t
+FILE_WRITE_BYTES("n.docx", buchDocx(b, TRUE, TRUE, "2026-12-15T10:00:00Z"))
+PRINT TRIM$(wordText$(wordLesen("n.docx"))) = t
+' ein fremdes Programm: eine Vorlage "Brief" oder "Letter"
+fremd("b.docx", p$("", "Vorn.") + p$("Brief", "Liebe Mira,") + p$("Letter", "wie geht es?") + p$("Brief", "Dein Rauk", "<w:jc w:val='right'/>") + p$("", "Danach."), ["styles|<w:style w:type='paragraph' w:styleId='Brief'><w:name w:val='Brief'/></w:style><w:style w:type='paragraph' w:styleId='Letter'><w:name w:val='Letter'/></w:style>"])
+PRINT wordText$(wordLesen("b.docx"))
+--- datei rz.dh
+IMPORT "{sammlung}/_ausrichtung.dh"
+--- erwartet
+<w:p><w:pPr><w:pStyle w:val="Brief"/>
+<w:p><w:pPr><w:pStyle w:val="Brief"/>
+<w:p><w:pPr><w:pStyle w:val="Brief"/><w:jc w:val="right"/>
+<w:style w:type="paragraph" w:customStyle="1" w:styleId="Brief"><w:name w:val="Brief"/><w:basedOn w:val="Normal"/><w:next w:val="Brief"/><w:qFormat/><w:pPr><w:spacing w:before="0" w:after="120"/><w:ind w:left="680" w:right="680" w:firstLine="0"/></w:pPr></w:style>
+<w:style w:type="paragraph" w:customStyle="1" w:styleId="Brief"><w:name w:val="Brief"/><w:basedOn w:val="Normal"/><w:next w:val="Brief"/><w:qFormat/><w:pPr><w:ind w:left="576" w:right="576" w:firstLine="0"/></w:pPr></w:style>
+TRUE
+TRUE
+Vorn.
+
+>> Liebe Mira,
+>> wie geht es?
+>> -: Dein Rauk
+
+Danach.
