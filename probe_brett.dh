@@ -257,6 +257,12 @@ SUB probeBrettSchritt()
             brettTasteSenden("0")
         CASE 9
             PRINT "Alles: "; brSicht.mass <= 1.0
+            ' lange Namen stehen kleiner statt abgeschnitten
+            DIM nm AS STRING
+            FOR EACH nm IN ["Mira", "Großvater Wiegand", "Pfarrer Lindner aus dem Nachbardorf"]
+                DIM px AS INTEGER = karteNamePx(nm, KARTE_B - 24)
+                PRINT "Name "; nm; ": "; px; " px"; IIF(GTK_DRAW_TEXT_WIDTH(nm, karteNameSchrift$(nm, KARTE_B - 24)) <= KARTE_B - 24, "", ", gekuerzt")
+            NEXT
             ' eine neue Figur und ein Ort
             brettWaehlenIn(brDazuWahl, 4, "br_dazu")
             PRINT "Ort: "; brWahlKarte.name; " rechts ["; rechts; "]"

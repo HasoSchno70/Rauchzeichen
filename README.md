@@ -72,7 +72,8 @@ Aus Stufe 33 – Beziehungsbrett:
 `Strg+Umschalt+F5` zeigt die Figuren als Karten auf einer freien Fläche. Es sind
 dieselben Karten wie unter *Karten*; die Figuren liegen von selbst da, Orte und Dinge
 holt *Dazuholen …*. Eine neue Figur kommt rechts neben das, was schon liegt, mit so
-viel Abstand, dass das Schild einer Beziehung dazwischen passt.
+viel Abstand, dass das Schild einer Beziehung dazwischen passt. Ein langer Name steht
+etwas kleiner, damit er ganz auf die Karte passt.
 
 - **Schieben und verbinden:** Karten lassen sich mit der Maus verschieben. Zeigt man
   auf eine, erscheint an ihrem Rand ein Kreis; von dort zieht man eine Linie zu einer

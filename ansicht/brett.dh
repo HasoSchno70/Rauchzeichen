@@ -334,6 +334,20 @@ SUB brettLinieLegen(b AS Brettlinie, von AS Brettplatz, zu AS Brettplatz, belegt
     ARRAY_PUSH(brLinien, b)
 END SUB
 
+' Wie gross der Name auf der Karte steht: 15 Pixel, ein langer kleiner, bis
+' er passt ("Grossvater Wiegand"); erst unter 12 schneidet er ab.
+FUNCTION karteNamePx(name AS STRING, platz AS FLOAT) AS INTEGER
+    DIM px AS INTEGER
+    FOR px = 15 TO 12 STEP -1
+        IF brettTextBreite(name, BRETT_SERIF + "Bold " + STR$(px) + "px") <= platz THEN RETURN px
+    NEXT
+    RETURN 12
+END FUNCTION
+
+FUNCTION karteNameSchrift$(name AS STRING, platz AS FLOAT) AS STRING
+    RETURN BRETT_SERIF + "Bold " + STR$(karteNamePx(name, platz)) + "px"
+END FUNCTION
+
 ' Dieselben Woerter in jedem Bild: gemessen wird einmal
 FUNCTION brettTextBreite(t AS STRING, schriftart AS STRING) AS FLOAT
     DIM name AS STRING = schriftart + LF + t
@@ -514,7 +528,7 @@ SUB brettKarteMalen(l AS Brettplatz)
         CATCH e
         END TRY
     END IF
-    GTK_DRAW_TEXT(k.name, l.x + links, l.y + 5, brettTon$("tinte", blass), BRETT_SERIF + "Bold 15px", KARTE_B - links - 10)
+    GTK_DRAW_TEXT(k.name, l.x + links, l.y + 5 + (15 - karteNamePx(k.name, KARTE_B - links - 10)) * 0.6, brettTon$("tinte", blass), karteNameSchrift$(k.name, KARTE_B - links - 10), KARTE_B - links - 10)
     GTK_DRAW_TEXT(karteUnterzeile$(k), l.x + links, l.y + 25, brettTon$("tinte", blass), BRETT_SERIF + "12px", KARTE_B - links - 10)
     GTK_DRAW_TEXT(wann, l.x + links, l.y + 42, brettTon$("leise", blass), BRETT_SANS + "10px", KARTE_B - links - 10)
     IF brBild THEN RETURN
