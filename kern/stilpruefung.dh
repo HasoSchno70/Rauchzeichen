@@ -93,9 +93,11 @@ FUNCTION satzEnde(vor AS STRING, luecke AS STRING, nach AS STRING) AS BOOLEAN
     RETURN NOT REGEX_TEST(vor, "^\d{1,2}$")
 END FUNCTION
 
+' Wie auf dem Blatt und im Buch ist jede Zeile ein Absatz (kern/buch.dh): ein
+' Listenpunkt, die Anrede eines Briefs, eine Zeile, die mit einem Doppelpunkt
+' endet, gehoeren nicht zum Satz darunter
 FUNCTION absatzEnde(luecke AS STRING) AS BOOLEAN
-    IF INSTR(luecke, LF) < 0 THEN RETURN FALSE
-    RETURN REGEX_TEST(luecke, "\n[ \t\r]*\n")
+    RETURN INSTR(luecke, LF) >= 0
 END FUNCTION
 
 ' Lesbarkeitsindex: Woerter je Satz und der Anteil langer Woerter (ab sieben

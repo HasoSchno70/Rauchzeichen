@@ -841,6 +841,9 @@ Jede Art lässt sich abwählen, und ist das Feld zu, liest niemand mit.
   Lesbarkeitsindex LIX: Wörter je Satz und der Anteil langer Wörter. Unter 40
   liest sich ein Text leicht, ab 50 schwer.
 
+Ein Absatz ist eine Zeile, wie auf dem Blatt: Ein Satz läuft nicht über einen
+Listenpunkt, die Anrede eines Briefs oder eine Zeile mit Doppelpunkt hinweg.
+
 Geprüft wird die offene Szene, nach festen Regeln und nur auf Deutsch. Nicht jeder Treffer ist ein Fehler.
 
 Aus Stufe 4 – Figuren, Szenen und Ziele:

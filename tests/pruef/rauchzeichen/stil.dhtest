@@ -4,7 +4,7 @@
 === saetze erkennen
 IMPORT "rz.dh"
 DIM t AS STRING
-FOR EACH t IN ["Er kam. Sie ging.", "Er kam. sie ging", "Komm! Nein? Ja… Gut", !"\"Komm!\" \"Nein.\" Er ging", "„Komm!“, rief Anna. „Nein.“ – „Doch.“", "Am 3. Mai kam Dr. No, z. B. mit Nr. 700. Danach Ruhe.", "Um 1990. Danach 12 Leute.", "Am 23. Mai", "Er … Anna", !"Ohne Punkt\n\nneuer Absatz\nselbe Zeile", !"Eins\r\n\r\nZwei", "", " ... "]
+FOR EACH t IN ["Er kam. Sie ging.", "Er kam. sie ging", "Komm! Nein? Ja… Gut", !"\"Komm!\" \"Nein.\" Er ging", "„Komm!“, rief Anna. „Nein.“ – „Doch.“", "Am 3. Mai kam Dr. No, z. B. mit Nr. 700. Danach Ruhe.", "Um 1990. Danach 12 Leute.", "Am 23. Mai", "Er … Anna", !"Ohne Punkt\n\nneuer Absatz\neigene Zeile", !"Eins\r\n\r\nZwei", "", " ... "]
     DIM r AS Stilbericht = stilPruefen(t, keine)
     PRINT r.woerter; "/"; r.saetze; " ";
 NEXT
@@ -42,7 +42,7 @@ FUNCTION viele$(n AS INTEGER) AS STRING
 END FUNCTION
 DIM keine AS ARRAY OF STRING
 --- erwartet
-4/2 4/1 4/4 4/3 5/3 13/2 5/2 3/1 2/2 6/2 2/2 0/0 0/0 
+4/2 4/1 4/4 4/3 5/3 13/2 5/2 3/1 2/2 6/3 2/2 0/0 0/0 
 6 W 2 S: [fuell vielleicht|Füllwort] [fuell Wohl|Füllwort]
 
 === wiederholungen
@@ -154,13 +154,17 @@ DIM keine AS ARRAY OF STRING
 IMPORT "rz.dh"
 zeig(viele$(29) + ". Neu.", keine)
 zeig(viele$(30) + ". Neu.", keine)
-' ein Satz ueber zwei Zeilen desselben Absatzes
+' jede Zeile ist ein Absatz, wie auf dem Blatt: zwei Saetze, keiner lang --
+' auch nicht ueber eine Liste hinweg
 zeig(viele$(15) + LF + viele$(15), keine)
+zeig("Sie zählte, was sie mitnehmen musste:" + LF + "- " + viele$(10) + LF + "- " + viele$(10) + LF + "- " + viele$(10), keine)
 ' fuenfzehn Woerter, davon sechs lange: 15 + 40 = 55
 DIM schwer AS STRING = "Aaaaaaa Bbbbbbb Ccccccc Ddddddd Eeeeeee Fffffff a b c d e f g h i"
 zeig(schwer + "." + LF + LF + "Kurz.", keine)
 ' der zweite Absatz faengt von vorn an
 zeig("Kurz." + LF + LF + schwer, keine)
+' eine Zeile darunter ist schon der naechste Absatz
+zeig(schwer + LF + "Kurz und gut und klar.", keine)
 zeig(LEFT$(schwer, LEN(schwer) - 2), keine)
 PRINT lixWert(100, 10, 30); " "; lixName$(39); " "; lixName$(40); " "; lixName$(49); " "; lixName$(50); " "; lixWert(0, 0, 0)
 PRINT stilZeile$(stilPruefen("", keine)); " | "; stilZeile$(stilPruefen("Komm! Geh!", keine)); " | "; stilZeile$(stilPruefen(schwer + " ende. Kurz gesagt.", keine))
@@ -197,9 +201,11 @@ DIM keine AS ARRAY OF STRING
 --- erwartet
 30 W 2 S:
 31 W 2 S: [satz x1 x2 x3 x..28 x29 x30|Satz mit 30 Wörtern]
-30 W 1 S: [satz x1 x2 x3 x..13 x14 x15|Satz mit 30 Wörtern]
+30 W 2 S:
+36 W 4 S:
 16 W 2 S: [absatz Aaaaaaa Bb.. e f g h i|schwer lesbar (55)]
 16 W 2 S: [absatz Aaaaaaa Bb.. e f g h i|schwer lesbar (55)]
+20 W 2 S: [absatz Aaaaaaa Bb.. e f g h i|schwer lesbar (55)]
 14 W 1 S:
 40 leicht mittel mittel schwer 0
 Noch kein Text. | Lesbarkeit 1 – leicht · 1 Wort je Satz | Lesbarkeit 42 – mittel · 9 Wörter je Satz
