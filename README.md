@@ -27,7 +27,27 @@ hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text. Wird es
 niedrig, zeigt die Leiste links nur noch die Sinnbilder.
 
-## Stand: Stufe 33 – Beziehungsbrett
+## Stand: Stufe 34 – Bilder auf den Karten
+
+**Wie sieht sie aus?** Jede Karte – Figur, Ort oder Ding – kann ein Bild bekommen.
+Oben links auf der Karte sitzt ein Feld; ein Klick darauf öffnet die Bildwahl. Das
+Bild landet bei den anderen des Projekts in `bilder/`, die Karte merkt es sich mit
+einer Zeile `Bild: bilder/…` und es ist in den Sicherungen dabei.
+
+- **Auf dem Brett** stehen die Bilder vorn auf den Karten: Figuren rund, Orte und
+  Dinge mit runden Ecken. Wer im gewählten Kapitel noch nicht aufgetreten ist, bleibt
+  auch im Bild blass. *Als Bild …* nimmt sie mit, in PDF und SVG fein genug für den
+  Druck.
+- **Ohne Bild** zeigt das Feld die Anfangsbuchstaben auf der Farbe der Art, das Brett
+  bleibt wie bisher.
+- **Wieder weg:** Mit der Maus über dem Bild erscheint oben rechts ein Kreuz; mit der
+  Tastatur nimmt `Entf` es weg, `Eingabe` wählt ein anderes. Die Datei bleibt liegen –
+  der Text kann sie noch nennen.
+
+Fotos vom Telefon stehen richtig herum, auch wenn die Kamera sie nur mit einem
+Vermerk gedreht hat.
+
+Aus Stufe 33 – Beziehungsbrett:
 
 ![Das Brett mit vier Karten, farbigen Linien dazwischen und der gewählten Beziehung rechts](screenshot-beziehungen.png)
 
@@ -1055,7 +1075,8 @@ das Ziehen und Ablegen (`GTK_DRAG_SOURCE`, `GTK_DROP_TARGET`) und
 Zeile, ohne den Text anzufassen; was zu sehen ist, prüfen die Proben mit
 `GTK_SNAPSHOT`. Das Beziehungsbrett bekam eine Fläche zum Zeichnen (`GTK_CANVAS`, `GTK_DRAW_LINE`,
 `GTK_DRAW_TEXT` …), dazu Maus und Tasten (`GTK_EVENT_GET_X`, `GTK_EVENT_GET_KEY$`)
-und `GTK_CANVAS_SAVE` für das Bild in einer Datei.
+und `GTK_CANVAS_SAVE` für das Bild in einer Datei. Die Bilder auf den Karten zeichnet
+`GTK_DRAW_IMAGE`.
 
 ## Wie es weitergeht
 
@@ -1093,8 +1114,9 @@ und `GTK_CANVAS_SAVE` für das Bild in einer Datei.
 31. ~~Widmung und Impressum auf eigenen Seiten~~
 32. ~~Exposé für Verlag und Agentur~~
 33. ~~Schriften des Rechners, Schriftfarben und Hintergrundfarben~~
-34. ~~Beziehungsbrett: wer zu wem wie steht, Kapitel für Kapitel~~ (dieser Stand)
-35. Tabellen
+34. ~~Beziehungsbrett: wer zu wem wie steht, Kapitel für Kapitel~~
+35. ~~Bilder auf den Karten und auf dem Brett~~ (dieser Stand)
+36. Tabellen
 
 ## Lizenz
 

@@ -190,6 +190,7 @@ SUB karteZeigen(k AS Karte)
         GTK_SET_TEXT(karteBlatt, k.text)
         GTK_TEXT_SET_CURSOR(karteBlatt, 0)
         karteAuszeichnen()
+        GTK_REDRAW(karteBildFeld)
     END IF
     karteVorkommenZeigen()
     kartenWahlZeigen()
@@ -200,6 +201,129 @@ SUB karteZeigen(k AS Karte)
         brWahlKarte = IIF(aufDemBrett(brett, k), k, NIL)
         brettNeu()
     END IF
+END SUB
+
+' --- Das Bild der Karte -------------------------------------------------------------
+
+' Die Datei des Bildes; "" = keins, oder es liegt nicht mehr da
+FUNCTION karteBild$(k AS Karte) AS STRING
+    IF k = NIL OR k.bild = "" OR NOT projektOffen THEN RETURN ""
+    RETURN bildDatei$(buch.ordner, k.bild)
+END FUNCTION
+
+' "Lukas Brenner" -> "LB", "Tim „Kalle“ Kallweit" -> "TK"
+FUNCTION anfangsbuchstaben$(name AS STRING) AS STRING
+    DIM w AS ARRAY OF STRING = REGEX_FIND_ALL(name, "\p{L}[\p{L}\p{N}'’-]*")
+    IF LEN(w) = 0 THEN RETURN "?"
+    DIM aus AS STRING = UPPER$(LEFT$(w[0], 1))
+    IF LEN(w) > 1 THEN aus = aus + UPPER$(LEFT$(w[LEN(w) - 1], 1))
+    RETURN aus
+END FUNCTION
+
+' Wie ein Bild auf der Karte aussieht: eine Figur rund, ein Ort, ein Ding mit
+' runden Ecken
+FUNCTION bildRund(k AS Karte, groesse AS FLOAT) AS FLOAT
+    RETURN IIF(k.art = "figur", groesse / 2, groesse / 7)
+END FUNCTION
+
+FUNCTION karteBildMalen(w AS GTKWIDGET) AS BOOLEAN
+    IF karteOffen = NIL THEN RETURN TRUE
+    DIM f AS STRING = farbe$(thema, "k_" + karteOffen.art)
+    DIM g AS FLOAT = KARTE_BILD - 4
+    DIM rund AS FLOAT = bildRund(karteOffen, g)
+    DIM datei AS STRING = karteBild$(karteOffen)
+    IF datei <> "" THEN
+        TRY
+            GTK_DRAW_IMAGE(datei, 2, 2, g, g, rund)
+        CATCH e
+            datei = ""                   ' kaputt: wie keins, die Karte bleibt benutzbar
+        END TRY
+    END IF
+    IF datei = "" THEN
+        ' noch keins: die Anfangsbuchstaben auf der Farbe der Art
+        GTK_DRAW_RECT(2, 2, g, g, misch$(f, farbe$(thema, "seite"), 0.82), rund)
+        IF NOT karteBildUeber THEN GTK_DRAW_TEXT(anfangsbuchstaben$(karteOffen.name), 2, KARTE_BILD / 2 - 15, f, BRETT_SERIF + "Bold 24px", g, "center")
+    END IF
+    GTK_DRAW_RECT(2, 2, g, g, f, rund, IIF(GTK_GET_PROPERTY_BOOL(w, "has-focus"), 2.5, 1.2))
+    IF karteBildUeber THEN
+        GTK_DRAW_RECT(2, 2, g, g, "rgba(0,0,0,0.38)", rund)
+        GTK_DRAW_TEXT(IIF(datei = "", "Bild …", "ändern …"), 2, KARTE_BILD / 2 - 8, "#ffffff", BRETT_SANS + "Bold 11px", g, "center")
+        IF datei <> "" THEN
+            ' oben rechts ein Kreuz, das es wieder wegnimmt
+            DIM x AS FLOAT = KARTE_BILD - 13
+            GTK_DRAW_CIRCLE(x, 13, 10, IIF(karteBildKreuz, farbe$(thema, "akzent"), "rgba(0,0,0,0.6)"))
+            GTK_DRAW_LINE(x - 4, 9, x + 4, 17, "#ffffff", 2)
+            GTK_DRAW_LINE(x + 4, 9, x - 4, 17, "#ffffff", 2)
+        END IF
+    END IF
+    RETURN TRUE
+END FUNCTION
+
+FUNCTION aufDemKreuz() AS BOOLEAN
+    RETURN karteBild$(karteOffen) <> "" AND (GTK_EVENT_GET_X() - (KARTE_BILD - 13)) ^ 2 + (GTK_EVENT_GET_Y() - 13) ^ 2 <= 12 ^ 2
+END FUNCTION
+
+FUNCTION karteBildDruck(w AS GTKWIDGET) AS BOOLEAN
+    IF karteOffen = NIL OR GTK_EVENT_GET_BUTTON() <> 1 THEN RETURN FALSE
+    ' die Dateiwahl erst nach dem Klick: nicht mitten im Ereignis
+    GTK_TIMEOUT(1, IIF(aufDemKreuz(), "karte_bild_weg", "karte_bild"))
+    RETURN TRUE
+END FUNCTION
+
+FUNCTION karteBildZug(w AS GTKWIDGET) AS BOOLEAN
+    DIM kreuz AS BOOLEAN = aufDemKreuz()
+    IF NOT karteBildUeber OR kreuz <> karteBildKreuz THEN
+        karteBildUeber = TRUE
+        karteBildKreuz = kreuz
+        GTK_SET_CURSOR(w, "pointer")
+        GTK_REDRAW(w)
+    END IF
+    RETURN FALSE
+END FUNCTION
+
+FUNCTION karteBildRaus(w AS GTKWIDGET) AS BOOLEAN
+    karteBildUeber = FALSE
+    karteBildKreuz = FALSE
+    GTK_REDRAW(w)
+    RETURN FALSE
+END FUNCTION
+
+FUNCTION karteBildTaste(w AS GTKWIDGET) AS BOOLEAN
+    SELECT CASE GTK_EVENT_GET_KEY$()
+        CASE "Return", "KP_Enter", "space"
+            GTK_TIMEOUT(1, "karte_bild")
+        CASE "Delete", "BackSpace"
+            IF karteBild$(karteOffen) = "" THEN RETURN FALSE
+            GTK_TIMEOUT(1, "karte_bild_weg")
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    RETURN TRUE
+END FUNCTION
+
+SUB karteBildWaehlen()
+    IF karteOffen = NIL THEN RETURN
+    DIM wahl AS STRING = oeffnenWahl$("Ein Bild für „" + karteOffen.name + "“", "Bilder|" + BILD_FILTER, "bild")
+    IF wahl <> "" THEN karteBildSetzen(wahl)
+END SUB
+
+' Legt das Bild zu den anderen des Projekts und merkt es auf der Karte;
+' "" nimmt es wieder weg (die Datei bleibt, der Text kann sie noch nennen)
+SUB karteBildSetzen(quelle AS STRING)
+    IF karteOffen = NIL THEN RETURN
+    karteSichern()
+    DIM vorher AS STRING = karteOffen.bild
+    TRY
+        karteOffen.bild = IIF(quelle = "", "", bildAufnehmen$(buch.ordner, quelle))
+        karteSpeichern(buch, karteOffen)
+    CATCH e
+        karteOffen.bild = vorher
+        GTK_MESSAGE$(fenster, "„" + BASENAME(quelle) + "“ ließ sich nicht übernehmen:" + LF + e, "error")
+        RETURN
+    END TRY
+    melden(IIF(quelle = "", "Bild entfernt: ", "Bild gesetzt: ") + karteOffen.name)
+    GTK_REDRAW(karteBildFeld)
+    IF brettAn() THEN brettNeu()
 END SUB
 
 SUB karteZu()
@@ -318,6 +442,10 @@ FUNCTION kartenBefehl(tag AS STRING) AS BOOLEAN
                 GTK_SET_TEXT(karteAuch, karteOffen.auch)
                 GTK_SET_PROPERTY(karteBlatt, "has-focus", TRUE)
             END IF
+        CASE "karte_bild"
+            karteBildWaehlen()
+        CASE "karte_bild_weg"
+            karteBildSetzen("")
         CASE "karte_weg"
             IF karteOffen <> NIL THEN
                 IF GTK_MESSAGE$(fenster, "Die Karte „" + karteOffen.name + "“ in den Papierkorb des Projekts legen?", "question") = "yes" THEN karteWegwerfen()

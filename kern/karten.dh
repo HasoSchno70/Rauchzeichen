@@ -5,6 +5,7 @@
 '   # Elanda Thorne
 '   Art: Figur
 '   Auch: Elanda, Frau Thorne
+'   Bild: bilder/Elanda.jpg
 '
 '   ## Ziel
 '   ...
@@ -20,6 +21,7 @@ CLASS Karte
     DIM art AS STRING               ' "figur", "ort" oder "ding"
     DIM name AS STRING
     DIM auch AS STRING              ' Zweitnamen, mit Komma getrennt
+    DIM bild AS STRING              ' "bilder/Elanda.jpg", "" = keins
     DIM text AS STRING
     SUB Init(a AS STRING, n AS STRING)
         art = a
@@ -62,6 +64,7 @@ END FUNCTION
 FUNCTION kartenText$(k AS Karte) AS STRING
     DIM aus AS STRING = "# " + k.name + LF + "Art: " + artName$(k.art) + LF
     IF k.auch <> "" THEN aus = aus + "Auch: " + k.auch + LF
+    IF k.bild <> "" THEN aus = aus + "Bild: " + k.bild + LF
     RETURN aus + LF + k.text
 END FUNCTION
 
@@ -79,6 +82,8 @@ FUNCTION karteAusText(datei AS STRING, inhalt AS STRING) AS Karte
             IF ARRAY_INDEXOF(KARTEN_ARTEN, a) >= 0 THEN k.art = a
         ELSEIF LEFT$(z, 5) = "Auch:" THEN
             k.auch = titelSauber$(MID$(z, 5), "")
+        ELSEIF LEFT$(z, 5) = "Bild:" THEN
+            k.bild = TRIM$(MID$(z, 5))
         ELSE
             EXIT WHILE
         END IF

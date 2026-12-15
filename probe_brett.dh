@@ -31,6 +31,19 @@ SUB karteBezLesen(was AS STRING)
     PRINT was; ": "; GTK_GET_TEXT$(karteName); " | "; GTK_GET_TEXT$(karteBezTitel); " "; LEN(karteBez); " "; GTK_GET_PROPERTY_BOOL(karteBezRoll, "visible")
 END SUB
 
+' Wie viele Punkte (jeder dritte, in jeder dritten Zeile) des Bildes die Farbe haben
+FUNCTION brettFarbePunkte(datei AS STRING, farbe AS INTEGER) AS INTEGER
+    DIM b AS IMAGE = LOADIMAGE(datei)
+    DIM n, x, y AS INTEGER
+    FOR y = 0 TO IMAGE_HEIGHT(b) - 1 STEP 3
+        FOR x = 0 TO IMAGE_WIDTH(b) - 1 STEP 3
+            IF IMAGE_GET_PIXEL(b, x, y) = farbe THEN n = n + 1
+        NEXT
+    NEXT
+    IMAGE_FREE(b)
+    RETURN n
+END FUNCTION
+
 ' Die Karte mit diesem Namen
 FUNCTION brettWer(name AS STRING) AS Karte
     DIM k AS Karte
@@ -262,6 +275,18 @@ SUB probeBrettSchritt()
             NEXT
             projektSichern()
             PRINT "Umbenannt:"; LF; "  "; brettPlatte$()
+            ' ein Bild fuer Rauk: zu den anderen des Projekts, auf die Karte, aufs Brett
+            DIM quelle AS IMAGE = IMAGE_NEW(60, 80, RGB(18, 196, 160))
+            IMAGE_SAVE(quelle, datenOrdner + "/Rauk am See.png", TRUE)
+            DIM farbe AS INTEGER = IMAGE_GET_PIXEL(quelle, 30, 40)
+            IMAGE_FREE(quelle)
+            DIM mitBild AS Karte = brettWer("Rauk")
+            karteZeigen(mitBild)
+            karteBildSetzen(datenOrdner + "/Rauk am See.png")
+            PRINT "Bild: ["; mitBild.bild; "] "; FILE_EXISTS(buch.ordner + "/" + mitBild.bild); " "; INSTR(READALL(buch.ordner + "/" + mitBild.datei), LF + "Bild: bilder/Rauk-am-See.png" + LF) > 0; " "; GTK_GET_TEXT$(statusLinks)
+            PRINT "  Karte oben: "; anfangsbuchstaben$("Tim „Kalle“ Kallweit"); " "; anfangsbuchstaben$("Lukas’ Cousin"); " "; anfangsbuchstaben$("Anna Maria Becker"); " "; anfangsbuchstaben$("Glockental"); " "; anfangsbuchstaben$("17")
+            GTK_CANVAS_SAVE(karteBildFeld, datenOrdner + "/oben.png", KARTE_BILD, KARTE_BILD)
+            PRINT "  oben: "; brettFarbePunkte(datenOrdner + "/oben.png", farbe) > 300
             ' als Bild
             DIM art AS STRING
             DIM sichtX AS FLOAT = brSicht.dx
@@ -270,6 +295,11 @@ SUB probeBrettSchritt()
                 PRINT "  "; art; " "; FILESIZE(datenOrdner + "/brett." + art) > 2000; " "; GTK_GET_TEXT$(statusLinks)
             NEXT
             PRINT "Danach: "; brBild; " "; brSicht.dx = sichtX
+            PRINT "  Bild auf dem Brett: "; brettFarbePunkte(datenOrdner + "/brett.png", farbe) > 100
+            ' wieder weg: die Datei bleibt, der Text darf sie noch nennen
+            beiSignal("karte_bild_weg", "timeout")
+            brettAlsBild(datenOrdner + "/brett.png")
+            PRINT "Bild weg: ["; mitBild.bild; "] "; FILE_EXISTS(buch.ordner + "/bilder/Rauk-am-See.png"); " "; INSTR(READALL(buch.ordner + "/" + mitBild.datei), "Bild:") < 0; " "; brettFarbePunkte(datenOrdner + "/brett.png", farbe); " "; GTK_GET_TEXT$(statusLinks)
             ' eine Beziehung und eine Figur entfernen
             brettWaehlen(NIL, brett.beziehungen[1])
             beziehungWeg()

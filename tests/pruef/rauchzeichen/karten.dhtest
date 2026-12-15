@@ -15,6 +15,11 @@ PRINT k.name; " | "; k.art; " | "; k.text
 k = karteAusText("karten/y.md", !"# Y\nArt: Raumschiff")
 PRINT k.name; " | "; k.art; " | ["; k.text; "]"
 PRINT karteAusText("karten/z.md", "").name
+' ein Bild: im Kopf, in jeder Reihenfolge; ohne Bild keine Zeile, im Text bleibt es Text
+k = karteAusText("karten/m.md", !"# Mira\nBild:  bilder/Mira 2.jpg \nArt: Figur\n\nBild: nur Text")
+PRINT k.name; " | "; k.art; " | "; k.bild; " | "; k.text
+PRINT REPLACE$(kartenText$(k), LF, "/")
+PRINT karteAusText("karten/m.md", kartenText$(k)).bild = k.bild; " "; INSTR(kartenText$(karte("Rauk", "")), "Bild") < 0
 --- datei rz.dh
 IMPORT "regex"
 IMPORT "{sammlung}/../../../kern/text.dh"
@@ -44,6 +49,9 @@ Der Turm | ding | Steht schief.
 Art: Ort
 Y | ding | []
 z
+Mira | figur | bilder/Mira 2.jpg | Bild: nur Text
+# Mira/Art: Figur/Bild: bilder/Mira 2.jpg//Bild: nur Text
+TRUE TRUE
 
 === namen im text
 IMPORT "rz.dh"

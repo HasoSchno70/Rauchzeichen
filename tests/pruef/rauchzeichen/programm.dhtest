@@ -3089,10 +3089,15 @@ Umbenannt:
   
   ## [Asche](karten/Asche.md) – [Rauk](karten/Rauk.md)
   Art: Alte Schuld
+Bild: [bilder/Rauk-am-See.png] TRUE TRUE Bild gesetzt: Rauk
+  Karte oben: TK LC AB G ?
+  oben: TRUE
   png TRUE Gespeichert: brett.png
   pdf TRUE Gespeichert: brett.pdf
   svg TRUE Gespeichert: brett.svg
 Danach: FALSE TRUE
+  Bild auf dem Brett: TRUE
+Bild weg: [] TRUE TRUE 0 Gespeichert: brett.png
 Beziehung weg: 1 rechts []
 Figur weg: 4 Karten · 0 Beziehungen | Nach Kapitel 1 · Ankunft
   Asche 230,0 (Figur, in 3 Szenen); Torvald 0,150 (Figur, erst in Kapitel 3); Rauk 280,290 (Ein kleiner Drache, der raucht., in 4 Szenen); Hütte 230,150 (Ort, noch in keiner Szene); 

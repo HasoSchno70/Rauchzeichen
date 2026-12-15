@@ -15,6 +15,7 @@ CONST BRETT_WINKE = 5
 CONST SCHILD_TEXT = 190.0           ' breiter wird der Text an einer Linie nicht
 CONST BRETT_SERIF = "Georgia,Noto Serif,DejaVu Serif,serif "
 CONST BRETT_SANS = "Segoe UI,Noto Sans,Cantarell,sans-serif "
+CONST BRETT_BILD = 46                ' so gross ist das Bild auf einer Karte
 
 ' Eine Linie, wie sie gerade dasteht
 CLASS Brettlinie
@@ -502,9 +503,20 @@ SUB brettKarteMalen(l AS Brettplatz)
     GTK_DRAW_RECT(l.x + 1, l.y + 3, KARTE_B, KARTE_H, brettTon$("schatten", blass), 7)
     GTK_DRAW_RECT(l.x, l.y, KARTE_B, KARTE_H, brettTon$("k_" + k.art, blass), 7)
     GTK_DRAW_RECT(l.x + 5, l.y, KARTE_B - 5, KARTE_H, brettTon$("seite", blass), 6)
-    GTK_DRAW_TEXT(k.name, l.x + 14, l.y + 5, brettTon$("tinte", blass), BRETT_SERIF + "Bold 15px", KARTE_B - 24)
-    GTK_DRAW_TEXT(karteUnterzeile$(k), l.x + 14, l.y + 25, brettTon$("tinte", blass), BRETT_SERIF + "12px", KARTE_B - 24)
-    GTK_DRAW_TEXT(wann, l.x + 14, l.y + 42, brettTon$("leise", blass), BRETT_SANS + "10px", KARTE_B - 24)
+    ' mit Bild ruecken die Zeilen nach rechts
+    DIM links AS FLOAT = 14
+    DIM bild AS STRING = karteBild$(k)
+    IF bild <> "" THEN
+        TRY
+            GTK_DRAW_IMAGE(bild, l.x + 13, l.y + (KARTE_H - BRETT_BILD) / 2, BRETT_BILD, BRETT_BILD, bildRund(k, BRETT_BILD), IIF(blass, 0.4, 1.0))
+            GTK_DRAW_RECT(l.x + 13, l.y + (KARTE_H - BRETT_BILD) / 2, BRETT_BILD, BRETT_BILD, brettTon$("k_" + k.art, blass), bildRund(k, BRETT_BILD), 1)
+            links = BRETT_BILD + 21
+        CATCH e
+        END TRY
+    END IF
+    GTK_DRAW_TEXT(k.name, l.x + links, l.y + 5, brettTon$("tinte", blass), BRETT_SERIF + "Bold 15px", KARTE_B - links - 10)
+    GTK_DRAW_TEXT(karteUnterzeile$(k), l.x + links, l.y + 25, brettTon$("tinte", blass), BRETT_SERIF + "12px", KARTE_B - links - 10)
+    GTK_DRAW_TEXT(wann, l.x + links, l.y + 42, brettTon$("leise", blass), BRETT_SANS + "10px", KARTE_B - links - 10)
     IF brBild THEN RETURN
     DIM ziel AS BOOLEAN = brZieht = "linie" AND k = brUeber AND k <> brVon
     IF k = brWahlKarte OR ziel THEN GTK_DRAW_RECT(l.x - 2, l.y - 2, KARTE_B + 4, KARTE_H + 4, farbe$(thema, "b_brett"), 9, 2.5)
