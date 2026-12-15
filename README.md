@@ -351,6 +351,11 @@ eins ein, und zwar so, dass der Satz stimmt: für „ging“ steht dort „lief�
 - **Was das Wort zuerst heißt, steht vorn:** Wo das Wörterbuch es als Hauptform
   führt, kommt diese Bedeutung zuerst, samt ihrer Oberbegriffe – für „das alte Haus“
   „Heim“, „Gebäude“ und „Bau“, erst danach „Familie“.
+  Ebenso, wovon die anderen Bedeutungen Arten sind: zu „sagte“ zuerst „sprach,
+  redete“, danach „dozierte, plapperte“.
+- **Ein anderes Wort bleibt draußen:** „Tag (engl.)“ ist nicht der Tag – „Etikett“
+  steht nur in der Liste. Ebenso Namen: Hat ein Wort sehr viele Arten wie „Stadt“,
+  kommen „Istanbul“ und „Victoria“ nicht ins Menü, „Metropole“ schon.
 - **Nur was das Wort selbst heißt:** Wendungen, in denen es vorkommt, zählen nicht –
   für „hinter“ steht nicht „begehren“, nur weil es „hinter etwas her sein“ gibt.
 - **„hin und her“ gehört dazu:** Bei „Die Laterne ging mit jedem Schritt hin und her“

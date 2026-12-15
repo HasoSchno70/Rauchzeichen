@@ -123,6 +123,67 @@ IMPORT "{sammlung}/_synonyme.dh"
   genauer Kate:Kate,Gebäude
 Heim, Gebäude, Der alte Bau, Geschlecht, Die alte Sippe, Der alte Stamm
 
+=== ordnen: die mitte vor ihren arten
+' "sagen" ist kein Hauptwort einer Gruppe, aber seine Arten ("plappern",
+' "schwatzen") nennen "reden, sprechen" als Oberbegriff: das ist, was es heisst
+IMPORT "rz.dh"
+WRITEALL("a.dat", JOIN$(["UTF-8", "-|reden|sagen|sprechen", "-|brabbeln|plappern|reden (Oberbegriff)|sagen (Oberbegriff)", "-|brabbeln|lallen|plappern|reden (Oberbegriff)|sagen (Oberbegriff)", "-|plappern|schwatzen|reden (Oberbegriff)|sagen (Oberbegriff)", "-|flüstern|wispern|hauchen|reden (Oberbegriff)"], LF) + LF, "utf-8")
+DIM w AS Synonymwort = wortDa("Sie ^sagte nichts.", "de")
+DIM b AS Bedeutung
+FOR EACH b IN alleBedeutungen("a.dat", w.gruende, w.form)
+    PRINT IIF(b.mitte, "* ", "  "); b.art; " "; b.sinn
+NEXT
+PRINT JOIN$([t.zeigt FOR t IN besteTausche("Sie sagte nichts.", w, alleBedeutungen("a.dat", w.gruende, w.form), "de", 5)], ", ")
+--- datei rz.dh
+IMPORT "{sammlung}/_synonyme.dh"
+--- erwartet
+* nah reden
+  genauer plappern
+redete, sprach, plapperte, brabbelte, lallte
+
+=== die besten: ein anderes wort nur in der liste
+' "Tag (fachspr., engl.)" ist ein anderes Wort: was es heisst, auch in den Zeilen
+' aus Wiktionary, kommt nicht ins Menue; ebenso der Gruss "Tag!", den Wiktionary
+' klein schreibt. Was nur gehoben ist, bleibt
+IMPORT "rz.dh"
+WRITEALL("a.dat", JOIN$(["UTF-8", "-|Tag|Datum", "-|Tag (fachspr., engl.)|Etikett|Kennzeichnung", "-|Tag (geh.)|Lebenszeit", "- Kennzeichen|Tag|Etikett|Marke", "- Gruß|Tag|salü|servus", "- Helligkeit|Tag|Helle"], LF) + LF, "utf-8")
+DIM w AS Synonymwort = wortDa("Der ^Tag war lang.", "de")
+PRINT JOIN$([t.zeigt FOR t IN besteTausche("Der Tag war lang.", w, alleBedeutungen("a.dat", w.gruende, w.form), "de", 20)], ", ")
+PRINT LEN(alleBedeutungen("a.dat", w.gruende, w.form))
+--- datei rz.dh
+IMPORT "{sammlung}/_synonyme.dh"
+--- erwartet
+Das Datum, Lebenszeit, Helle
+6
+
+=== ordnen: viele arten sind namen
+' "Stadt" hat so viele Arten, dass es Namen sind. Eine Art nennt eine
+' Zusammensetzung ("Weltstadt"), und alle ihre Woerter haben eine Mehrzahl --
+' "Victoria" hat keine, "Essen" ist keine Zusammensetzung
+IMPORT "rz.dh"
+DIM zeilen AS ARRAY OF STRING = ["UTF-8", "-|Victoria|Viktoriastadt|Stadt (Oberbegriff)", "-|Essen|Stadt (Oberbegriff)", "-|Metropole|Weltstadt|Stadt (Oberbegriff)", "-|Außensiedlung|Tochterstadt|Stadt (Oberbegriff)"]
+DIM i AS INTEGER
+FOR i = 1 TO 50
+    ARRAY_PUSH(zeilen, "-|Xq" + STR$(i) + "|Stadt (Oberbegriff)")
+NEXT
+WRITEALL("a.dat", JOIN$(zeilen, LF) + LF, "utf-8")
+DIM w AS Synonymwort = wortDa("Die ^Stadt lag im Nebel.", "de")
+DIM b AS Bedeutung
+DIM n AS INTEGER = 0
+FOR EACH b IN alleBedeutungen("a.dat", w.gruende, w.form)
+    IF n < 4 THEN PRINT IIF(b.name, "Name ", "Art  "); b.sinn
+    n = n + 1
+NEXT
+PRINT JOIN$([t.zeigt FOR t IN besteTausche("Die Stadt lag im Nebel.", w, alleBedeutungen("a.dat", w.gruende, w.form), "de", 8)], ", ")
+--- datei rz.dh
+IMPORT "{sammlung}/_synonyme.dh"
+--- erwartet
+Art  Metropole
+Art  Außensiedlung
+Name Victoria
+Name Essen
+Metropole, Außensiedlung
+
 === lesen: die datei bleibt im speicher, bis sie sich aendert
 IMPORT "rz.dh"
 WRITEALL("a.dat", JOIN$(["UTF-8", "-|kalt|kühl"], LF) + LF, "utf-8")
