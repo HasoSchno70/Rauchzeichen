@@ -75,6 +75,32 @@ IMPORT "{sammlung}/_synonyme.dh"
 nah : herrlich, hübsch,
 10
 
+=== lesen: das wort hinter einer klammer
+' OpenThesaurus fuehrt "(das) Haus (+ Ministername)" bei jedem Ministerium: dort
+' heisst "Haus" nur nebenher so, die Ministerien gehoeren nach hinten
+IMPORT "rz.dh"
+WRITEALL("a.dat", JOIN$(["UTF-8", "-|Ministerium|(das) Haus (+ Ministername) (ugs.)", "-|BMI|Innenministerium|(das) Haus (+ Ministername) (ugs.) (Oberbegriff)|Ministerium (Oberbegriff)", "-|Haus|Heim|Bude (ugs.)", "-|Villa|Haus (Oberbegriff)", "-|(sich) bewegen|regen", "-|(nicht) bewegen|ruhen"], LF) + LF, "utf-8")
+nennen(bedeutungen("a.dat", "Haus"))
+PRINT "--"
+nennen(alleBedeutungen("a.dat", ["Haus"], "Haus"))
+PRINT "--"
+nennen(bedeutungen("a.dat", "bewegen"))
+--- datei rz.dh
+IMPORT "{sammlung}/_synonyme.dh"
+--- erwartet
+fern : Ministerium,
+fern : BMI, Innenministerium, Ministerium ^,
+nah : Heim, Bude (ugs.),
+genauer : Villa,
+--
+nah Heim: Heim, Bude (ugs.),
+genauer Villa: Villa,
+fern BMI: BMI, Innenministerium, Ministerium ^,
+fern Ministerium: Ministerium,
+--
+nah : regen,
+nah : nicht bewegen, ruhen,
+
 === lesen: die datei bleibt im speicher, bis sie sich aendert
 IMPORT "rz.dh"
 WRITEALL("a.dat", JOIN$(["UTF-8", "-|kalt|kühl"], LF) + LF, "utf-8")

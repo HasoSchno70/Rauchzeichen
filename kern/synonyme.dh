@@ -206,8 +206,14 @@ FUNCTION bedeutungen(datei AS STRING, wort AS STRING) AS ARRAY OF Bedeutung
         DIM i AS INTEGER
         FOR i = 1 TO LEN(felder) - 1
             DIM s AS Synonym = synLesen(felder[i])
+            ' "(das) Haus (+ Ministername) (ugs.)" ist "Haus", nur nebenher -- aber
+            ' "(nicht) antworten" ist nicht "antworten"
+            IF s.wort <> wort AND LEFT$(TRIM$(felder[i]), 1) = "(" THEN
+                IF synLesen(REGEX_REPLACE(TRIM$(felder[i]), "^\((?:der|die|das|ein|eine|sich)\) ", "")).wort = wort THEN s.wort = wort
+            END IF
             IF s.wort = wort THEN
-                b.art = IIF(s.ober, "genauer", IIF(s.hinweis <> "", "fern", "nah"))
+                ' nur nebenher ihr Oberbegriff ("Bude (ugs.) (Oberbegriff)") ist auch fern
+                b.art = IIF(s.hinweis <> "", "fern", IIF(s.ober, "genauer", "nah"))
             ELSEIF s.wort <> "" AND INSTR(s.wort, "..") < 0 AND ARRAY_INDEXOF(da, s.wort) < 0 THEN
                 ARRAY_PUSH(da, s.wort)
                 ARRAY_PUSH(b.woerter, s)
