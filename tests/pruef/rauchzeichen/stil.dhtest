@@ -54,6 +54,11 @@ zeig("Die, die kamen. Und und so. Immer Immer.", keine)
 zeig("Nebel hier, Nebel da, Nebels Ende.", keine)
 ' Namen aus den Karten duerfen
 zeig("Frau Thorne kam. Thornes Hut. Hut Frauen.", ["Elanda Thorne"])
+' feste Wendungen sind keine Wiederholung -- aber nur mit dem kleinen Wort
+' dazwischen, demselben Wort und ohne Komma
+zeig("Sie ging Schritt für Schritt, Seite an Seite, Auge in Auge.", keine)
+zeig("Der Schritt für Schritte. Der Schritt Für Schritt. Der Schritt, für Schritt.", keine)
+zeig("Nebel lag schwer über Nebel.", keine)
 ' der Abstand
 zeig("Nebel " + viele$(29) + " Nebel", keine)
 zeig("Nebel " + viele$(30) + " Nebel", keine)
@@ -93,6 +98,9 @@ DIM keine AS ARRAY OF STRING
 8 W 3 S: [wieder und|doppelt geschrieben] [wieder Immer|doppelt geschrieben]
 6 W 1 S: [wieder Nebel] [wieder Nebel|wieder nach 2 Wörtern] [wieder Nebels|wieder nach 2 Wörtern]
 7 W 3 S: [wieder Frau] [wieder Frauen|wieder nach 6 Wörtern]
+11 W 1 S:
+12 W 3 S: [wieder Schritt] [wieder Schritte|wieder nach 2 Wörtern] [wieder Schritt|wieder nach 2 Wörtern] [wieder Schritt|wieder nach 2 Wörtern] [wieder Schritt|wieder nach 2 Wörtern] [wieder Schritt|wieder nach 2 Wörtern]
+5 W 1 S: [wieder Nebel] [wieder Nebel|wieder nach 4 Wörtern]
 31 W 1 S: [satz Nebel x1 x.. x29 Nebel|Satz mit 31 Wörtern] [wieder Nebel] [wieder Nebel|wieder nach 30 Wörtern]
 32 W 1 S: [satz Nebel x1 x.. x30 Nebel|Satz mit 32 Wörtern]
 drach drach hase kind haus

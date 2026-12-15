@@ -19,6 +19,10 @@ DIM FUELLWOERTER AS STRING = "allerdings allzu also ansonsten anscheinend auffal
 ' Was sich wiederholen darf: Artikel, Pronomen, Binde- und Hilfswoerter
 DIM ALLERWELTSWOERTER AS STRING = "aber alle allem allen aller alles auch beide beiden beim bevor bist dabei dadurch dafür dagegen daher dahin damit danach daneben dann daran darauf daraus darf darin darüber darum darunter dass davon davor dazu dein deine deinem deinen deiner deines denen denn dennoch deren derselbe dessen dies diese diesem diesen dieser dieses doch dort drei durch dürfen durfte durften einander eine einem einen einer eines einige einigen erst erste ersten euch euer eure eurem euren eurer fragte fragten gegen gehabt genau gewesen hatte hatten hätte hätten habe haben habt hast hier hinter hinein hinaus hinauf hinab hinunter herein heraus herauf herab herunter ihnen ihre ihrem ihren ihrer ihres immer indem jede jedem jeden jeder jedes jemand jene jenem jenen jener jenes jetzt kann kannst kein keine keinem keinen keiner keines konnte konnten können könnte könnten machen machte mein meine meinem meinen meiner meines mehr mich müssen musste mussten müsste nach nachdem neben nicht nichts niemand nirgends noch nur oben oder ohne sagen sagt sagte sagten sehen sein seine seinem seinen seiner seines seit selbst sich sind sobald solange soll sollen sollte sollten sondern soviel soweit sowie steht stand über unser unsere unserem unseren unter viel viele vielen vier vorbei wann waren warst warum weder wegen weil weiter welche welchem welchen welcher welches wenig wenige weniger wenn wenngleich werde werden werdet wieder will willst wirst wohin wollen wollte wollten worden wurde wurden würde würden während zwar zwei zwischen"
 
+' Was zwischen zwei gleichen Woertern eine feste Wendung macht: "Schritt fuer
+' Schritt", "Seite an Seite", "Zug um Zug", "Auge in Auge", "durch und durch"
+DIM FORMELWOERTER AS STRING = "an auf bei für gegen in nach um und über zu"
+
 DIM ABKUERZUNGEN AS STRING = "abb abs bzw ca dr evtl etc fr ggf hl hr inkl jh mio mrd nr prof sog st str usw vgl"
 
 CLASS Befund
@@ -54,6 +58,7 @@ END FUNCTION
 
 DIM fuellMenge AS MAP OF INTEGER = wortMenge(FUELLWOERTER)
 DIM allerweltMenge AS MAP OF INTEGER = wortMenge(ALLERWELTSWOERTER)
+DIM formelMenge AS MAP OF INTEGER = wortMenge(FORMELWOERTER)
 DIM abkMenge AS MAP OF INTEGER = wortMenge(ABKUERZUNGEN)
 
 ' Gleich lang wie der Text, aber Notizen, Fussnoten, Ueberschriften, Szenentrenner und
@@ -108,6 +113,15 @@ END FUNCTION
 
 ' --- Pruefen ---------------------------------------------------------------------------
 
+' "Schritt fuer Schritt": dasselbe Wort, dazwischen nur eine Praeposition
+' oder ein "und" -- gewollt, keine Wiederholung
+FUNCTION formel(w AS ARRAY OF STRING, luecke AS ARRAY OF STRING, v AS INTEGER, i AS INTEGER) AS BOOLEAN
+    IF i - v <> 2 THEN RETURN FALSE
+    IF LOWER$(w[v]) <> LOWER$(w[i]) THEN RETURN FALSE
+    IF luecke[i - 1] <> " " OR luecke[i] <> " " THEN RETURN FALSE
+    RETURN MAPHAS(formelMenge, w[i - 1])
+END FUNCTION
+
 ' `namen`: wer und was im Buch so heisst (die Karten), darf sich wiederholen
 FUNCTION stilPruefen(text AS STRING, namen AS ARRAY OF STRING) AS Stilbericht
     DIM r AS Stilbericht = NEW Stilbericht()
@@ -152,7 +166,7 @@ FUNCTION stilPruefen(text AS STRING, namen AS ARRAY OF STRING) AS Stilbericht
             IF NOT MAPHAS(heissen, s) THEN
                 IF MAPHAS(zuletzt, s) THEN
                     DIM v AS INTEGER = MAPGET(zuletzt, s)
-                    IF i - v <= WIEDER_ABSTAND THEN
+                    IF i - v <= WIEDER_ABSTAND AND NOT formel(w, luecke, v, i) THEN
                         IF NOT MAPHAS(erstes, STR$(v)) THEN ARRAY_PUSH(r.befunde, NEW Befund("wieder", ab[v], ab[v] + LEN(w[v]), ""))
                         MAPPUT(erstes, STR$(i), 1)
                         ARRAY_PUSH(r.befunde, NEW Befund("wieder", ab[i], pos, "wieder nach " + STR$(i - v) + IIF(i - v = 1, " Wort", " Wörtern")))

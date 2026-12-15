@@ -831,7 +831,8 @@ Jede Art lässt sich abwählen, und ist das Feld zu, liest niemand mit.
 - **Wiederholungen:** dasselbe Wort noch einmal innerhalb von 30 Wörtern.
   Gebeugt zählt es auch („Drache“, „Drachen“), kleine Wörter wie „aber“ und
   „haben“ nur, wenn sie doppelt hintereinander stehen. Namen mit einer Karte
-  dürfen sich wiederholen.
+  dürfen sich wiederholen, feste Wendungen wie „Schritt für Schritt“ oder
+  „Seite an Seite“ ebenso.
 - **Füllwörter:** gut hundert von „allerdings“ bis „ziemlich“.
 - **Lange Sätze** ab 30 Wörtern.
 - **Schwere Absätze** und die **Lesbarkeit** des ganzen Textes, nach dem
