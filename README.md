@@ -357,12 +357,15 @@ eins ein, und zwar so, dass der Satz stimmt: für „ging“ steht dort „lief�
   [OpenThesaurus](https://www.openthesaurus.de)); ist es installiert, findet
   Rauchzeichen es von selbst. Unter Debian und Ubuntu genügt das Paket
   `mythes-de`. Ohne eins sagt das Feld, was fehlt, und man kann eine Datei
-  wählen. Es gilt die Sprache der Rechtschreibung; englische Wörter werden
+  wählen; *Rechtschreibung → Synonymwörterbuch-Datei …* nimmt eine auch statt
+  der gefundenen. Es gilt die Sprache der Rechtschreibung; englische Wörter werden
   eingesetzt, wie sie im Wörterbuch stehen.
-- **Ein größeres Wörterbuch** im selben Format darf Zeilen mit einer Erklärung
-  vorn haben („- funktionsfähig sein|gehen|funktionieren|laufen“), etwa aus
-  Wiktionary. Deren Wörter stehen hinter denen von OpenThesaurus und ordnen die
-  Liste nicht um.
+- **Ein größeres Wörterbuch** aus OpenThesaurus und Wiktionary, mit gut doppelt
+  so vielen Vorschlägen, liegt unter
+  [Releases](https://github.com/HasoSchno70/Rauchzeichen/releases/tag/thesaurus-1)
+  (CC BY-SA 4.0): auspacken und über den Menüpunkt wählen. Seine Zeilen aus
+  Wiktionary tragen vorn eine Erklärung („- funktionsfähig sein|gehen|funktionieren|laufen“);
+  deren Wörter stehen hinter denen von OpenThesaurus und ordnen die Liste nicht um.
 
 Nachgeschlagen wird auf diesem Rechner. Ob ein Wort auch dem Sinn nach passt,
 weiß das Programm nicht: „Haus“ kann auch eine Familie sein.

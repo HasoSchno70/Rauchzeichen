@@ -23,6 +23,21 @@ FUNCTION synQuelle$() AS STRING
     RETURN synQuelle
 END FUNCTION
 
+' Ein gewaehltes Woerterbuch gilt statt des gefundenen, auch wenn LibreOffice eins
+' mitbringt -- etwa ein groesseres aus OpenThesaurus und Wiktionary
+SUB synDateiWechseln(datei AS STRING)
+    synEigene = datei
+    synQuelleZu = ""
+    rechtAnsicht()
+    synZeigen()
+END SUB
+
+' Im Menue hinter "Synonymwörterbuch-Datei …": die gewaehlte, "" = von selbst
+FUNCTION synDateiName$() AS STRING
+    IF synEigene = "" OR NOT FILE_EXISTS(synEigene) THEN RETURN ""
+    RETURN "  (" + REPLACE$(BASENAME(synEigene), "_", "__") + ")"
+END FUNCTION
+
 FUNCTION synSprache$() AS STRING
     RETURN LEFT$(rechtKuerzel$(), 2)
 END FUNCTION
@@ -288,11 +303,7 @@ FUNCTION synBefehl(tag AS STRING) AS BOOLEAN
             synWahl(GTK_GET_SELECTED(synLeiste))
         CASE "syn_datei"
             DIM wahl AS STRING = oeffnenWahl$("Synonymwörterbuch öffnen", "Synonymwörterbuch|th_*.dat", "woerterbuch")
-            IF wahl <> "" THEN
-                synEigene = wahl
-                synQuelleZu = ""
-                synZeigen()
-            END IF
+            IF wahl <> "" THEN synDateiWechseln(wahl)
         CASE ELSE
             RETURN FALSE
     END SELECT

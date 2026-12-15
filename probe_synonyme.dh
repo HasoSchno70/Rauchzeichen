@@ -100,7 +100,16 @@ SUB probeSynSchritt()
             ' wo etwas nicht stimmt, geht die Berichtigung vor
             synMenueNennen("schön schön")
         CASE 6
+            ' eins waehlen, auch wenn eins da ist: es gilt statt des gefundenen
+            DIM gewaehlt AS STRING = synFest
+            synFest = ""
+            synQuelleZu = ""
+            DIM vonSelbst AS STRING = synQuelle$()
+            PRINT "Menue: "; GTK_GET_PROPERTY$(pSynDatei, "label")
+            synDateiWechseln(gewaehlt)
+            PRINT "Gewaehlt: "; GTK_GET_PROPERTY$(pSynDatei, "label"); " "; synQuelle$() = gewaehlt
             ' ohne Woerterbuch sagt das Feld, woher man eins bekommt
+            synEigene = ""
             synFest = "gibtesnicht.dat"
             synQuelleZu = ""
             synMenueNennen("Dann")

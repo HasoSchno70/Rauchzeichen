@@ -115,6 +115,7 @@ SUB rechtAnsicht()
         GTK_SET_CHECKED(rechtPunkte[i], rechtListe[i].kennung = rechtKennung)
     NEXT
     GTK_SET_PROPERTY(pRechtDatei, "label", "Wörterbuch-_Datei …" + rechtDateiName$())
+    GTK_SET_PROPERTY(pSynDatei, "label", "S_ynonymwörterbuch-Datei …" + synDateiName$())
 END SUB
 
 ' Ein Woerterbuch aus einer Datei steht nicht in der Liste -- sein Name schon

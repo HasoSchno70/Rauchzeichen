@@ -319,6 +319,7 @@ FOR EACH rechtEines IN rechtListe
     ARRAY_PUSH(rechtPunkte, GTK_MENU_CHECK(mRecht, rechtEines.name, "recht_mit:" + STR$(LEN(rechtPunkte)), "", FALSE))
 NEXT
 DIM pRechtDatei AS GTKWIDGET = GTK_MENU_ITEM(mRecht, "Wörterbuch-_Datei …", "recht_datei")
+DIM pSynDatei AS GTKWIDGET = GTK_MENU_ITEM(mRecht, "S_ynonymwörterbuch-Datei …", "syn_datei")
 GTK_MENU_ITEM(mRecht, "LanguageTool _einrichten …", "gram_wo")
 
 GTK_MENU_ITEM(menue, "-")
