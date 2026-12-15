@@ -502,6 +502,9 @@ Getippt: -- Berta= >Elanda Thorne=3 -- Turm=2
   FIGUR [Elanda Thorne] [Elanda, die Kluge] Kommt vor in: Elanda Thorne sah den Turm. Elandas Hut (3) · Berta sah Elanda (1) | Sucht **ihren** Hut.
 Andere Szene: -- Berta=1 >Elanda Thorne=1 -- Turm=
   FIGUR [Elanda Thorne] [Elanda, die Kluge] Kommt vor in: Elanda Thorne sah den Turm. Elandas Hut (3) · Berta sah Elanda (1) | Sucht **ihren** Hut.
+Bild davor: ET
+Im Feld: EW
+Bild getippt: EW Kommt vor in: Elanda Thorne sah den Turm. Elandas Hut (3) · Berta sah Elanda (1)
 Umbenannt: -- Berta=1 >Zora= -- Turm=
   FIGUR [Zora] [] Noch in keiner Szene genannt. | Sucht **ihren** Hut.
 Berta.md, Turm.md, Zora.md

@@ -98,6 +98,16 @@ SUB probeKartenSchritt()
             ' die andere Szene
             beiSignal("szene_vor", "activate")
             kartenZeigen("Andere Szene")
+            ' die Anfangsbuchstaben im Bild gehen schon beim Tippen mit -- auch
+            ' wenn sonst nichts an der Karte rueckt ("Kommt vor in" bleibt gleich);
+            ' getippt wird im Namensfeld, die Marke im Blatt waehlt nichts
+            GTK_SET_PROPERTY(karteName, "has-focus", TRUE)
+            PRINT "Bild davor: "; karteBildGemalt
+            GTK_SET_TEXT(karteName, "Elanda Weiß")
+            beiSignal("karte_getippt", "changed")
+            PRINT "Im Feld: "; karteBildBuchstaben$()
+        CASE 5
+            PRINT "Bild getippt: "; karteBildGemalt; " "; GTK_GET_TEXT$(karteWo)
             ' umbenannt zieht die Datei mit, der Text nicht
             GTK_SET_TEXT(karteName, "Zora")
             GTK_SET_TEXT(karteAuch, "")
@@ -124,7 +134,7 @@ SUB probeKartenSchritt()
             PRINT ladenAus(kartenOrdner + "/projekt.rauch")
             kartenSicht("Wieder offen")
             kartenZeigen("Wieder offen")
-        CASE 5
+        CASE 6
             beiSignal("beenden", "activate")
             RETURN
     END SELECT

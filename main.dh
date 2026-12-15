@@ -390,6 +390,7 @@ DIM genannt AS ARRAY OF Nennung     ' ihre Namen im Text auf dem Blatt
 DIM karteOffen AS Karte             ' die Karte im Feld rechts, NIL = keine
 DIM karteGetippt AS BOOLEAN = FALSE
 CONST KARTE_BILD = 76                ' so gross ist das Bild oben auf der Karte
+DIM karteBildGemalt AS STRING = ""     ' die Anfangsbuchstaben, die zuletzt im Bild standen
 DIM karteBildUeber AS BOOLEAN = FALSE   ' die Maus ist darueber ...
 DIM karteBildKreuz AS BOOLEAN = FALSE   ' ... und auf dem Kreuz, das es wegnimmt
 DIM karteWoStand AS STRING = ""

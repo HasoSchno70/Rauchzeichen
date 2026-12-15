@@ -220,6 +220,13 @@ FUNCTION anfangsbuchstaben$(name AS STRING) AS STRING
     RETURN aus
 END FUNCTION
 
+' Was im Bild steht, solange es keins gibt: der Name, wie er gerade im Feld
+' steht -- beim Umbenennen gehen die Buchstaben gleich mit
+FUNCTION karteBildBuchstaben$() AS STRING
+    IF karteOffen = NIL THEN RETURN ""
+    RETURN anfangsbuchstaben$(titelSauber$(GTK_GET_TEXT$(karteName), karteOffen.name))
+END FUNCTION
+
 ' Wie ein Bild auf der Karte aussieht: eine Figur rund, ein Ort, ein Ding mit
 ' runden Ecken
 FUNCTION bildRund(k AS Karte, groesse AS FLOAT) AS FLOAT
@@ -242,7 +249,8 @@ FUNCTION karteBildMalen(w AS GTKWIDGET) AS BOOLEAN
     IF datei = "" THEN
         ' noch keins: die Anfangsbuchstaben auf der Farbe der Art
         GTK_DRAW_RECT(2, 2, g, g, misch$(f, farbe$(thema, "seite"), 0.82), rund)
-        IF NOT karteBildUeber THEN GTK_DRAW_TEXT(anfangsbuchstaben$(karteOffen.name), 2, KARTE_BILD / 2 - 15, f, BRETT_SERIF + "Bold 24px", g, "center")
+        karteBildGemalt = karteBildBuchstaben$()
+        IF NOT karteBildUeber THEN GTK_DRAW_TEXT(karteBildGemalt, 2, KARTE_BILD / 2 - 15, f, BRETT_SERIF + "Bold 24px", g, "center")
     END IF
     GTK_DRAW_RECT(2, 2, g, g, f, rund, IIF(GTK_GET_PROPERTY_BOOL(w, "has-focus"), 2.5, 1.2))
     IF karteBildUeber THEN
@@ -433,6 +441,7 @@ FUNCTION kartenBefehl(tag AS STRING) AS BOOLEAN
         CASE "karte_getippt"
             karteGetippt = TRUE
             karteAuszeichnen()
+            IF karteBild$(karteOffen) = "" AND karteBildBuchstaben$() <> karteBildGemalt THEN GTK_REDRAW(karteBildFeld)
             karteZeit = MILLIS()
         CASE "karte_fertig"
             karteSichern()
