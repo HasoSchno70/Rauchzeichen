@@ -500,6 +500,7 @@ Marke im Namen: -- Berta= >Elanda Thorne=2 -- Turm=1
 Marke daneben: Elanda Thorne
 Getippt: -- Berta= >Elanda Thorne=3 -- Turm=2
   FIGUR [Elanda Thorne] [Elanda, die Kluge] Kommt vor in: Elanda Thorne sah den Turm. Elandas Hut (3) · Berta sah Elanda (1) | Sucht **ihren** Hut.
+Markiert „den Turm.“: Turm 0
 Andere Szene: -- Berta=1 >Elanda Thorne=1 -- Turm=
   FIGUR [Elanda Thorne] [Elanda, die Kluge] Kommt vor in: Elanda Thorne sah den Turm. Elandas Hut (3) · Berta sah Elanda (1) | Sucht **ihren** Hut.
 Bild davor: ET

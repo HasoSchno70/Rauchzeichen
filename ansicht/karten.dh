@@ -374,8 +374,10 @@ SUB karteZurMarke()
     IF textNeu THEN auszeichnen()
     DIM a AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
     DIM b AS INTEGER = GTK_TEXT_GET_SELECTION_END(blatt)
-    DIM i AS INTEGER = karteBei(genannt, a)
-    DIM markiert AS STRING = titelSauber$(ohneNaht$(MID$(letzterText, a, b - a)), "")
+    DIM roh AS STRING = ohneNaht$(MID$(letzterText, a, b - a))
+    DIM markiert AS STRING = nameAusMarkierung$(roh)
+    ' "der Hanne": steht der Name ohne Artikel schon auf einer Karte, ist es die
+    DIM i AS INTEGER = karteBei(genannt, a + MAX(0, INSTR(roh, markiert)))
     IF i >= 0 THEN
         rechtsSetzen("karten", TRUE)
         karteZeigen(karten[i])

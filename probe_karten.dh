@@ -95,6 +95,14 @@ SUB probeKartenSchritt()
             GTK_TEXT_INSERT(blatt, " Elanda lief zum Turm.")
         CASE 4
             kartenZeigen("Getippt")
+            ' Strg+K mit dem Artikel davor: die Karte gibt es schon -- keine neue
+            ' namens "den Turm."
+            DIM vorher AS Karte = karteOffen
+            DIM zahl AS INTEGER = LEN(karten)
+            GTK_TEXT_SELECT(blatt, INSTR(letzterText, "den Turm."), INSTR(letzterText, "den Turm.") + 9)
+            beiSignal("karte_marke", "activate")
+            PRINT "Markiert „den Turm.“: "; karteOffen.name; " "; LEN(karten) - zahl
+            karteZeigen(vorher)
             ' die andere Szene
             beiSignal("szene_vor", "activate")
             kartenZeigen("Andere Szene")

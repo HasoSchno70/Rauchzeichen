@@ -14,6 +14,26 @@
 ' Genitiv-s ("Elandas", "Elanda's"). Ohne Oberflaeche; braucht projekt.
 
 CONST KARTEN_ORDNER = "karten"
+
+' Was vor einem Namen im Satz steht und nicht dazugehoert -- klein geschrieben;
+' gross ("Der Alte vom Berg") gehoert es zum Namen
+DIM KARTEN_ARTIKEL AS ARRAY OF STRING = ["der", "die", "das", "den", "dem", "des", "ein", "eine", "einen", "einem", "einer", "eines", "zum", "zur", "im", "am", "vom", "beim", "ins", "ans"]
+
+' Aus dem, was im Text markiert ist, der Name einer neuen Karte: "der Hanne" ->
+' "Hanne", "„Rauk,“" -> "Rauk", "Glockental." -> "Glockental"; ein Punkt nach
+' einer Abkuerzung ("Dr.") bleibt
+FUNCTION nameAusMarkierung$(t AS STRING) AS STRING
+    DIM q AS STRING = CHR$(34)
+    DIM s AS STRING = TRIM$(REGEX_REPLACE(t, "\s+", " "))
+    s = REGEX_REPLACE(s, "^[„“‚‘»«›‹(\[" + q + "']+", "")
+    s = REGEX_REPLACE(s, "[,;:!?…„“‚‘»«›‹)\]" + q + "]+$", "")
+    IF REGEX_TEST(s, "\p{L}{3}\.$") THEN s = LEFT$(s, LEN(s) - 1)
+    DIM w AS ARRAY OF STRING = SPLIT$(s, " ")
+    WHILE LEN(w) > 1 AND ARRAY_INDEXOF(KARTEN_ARTIKEL, w[0]) >= 0
+        ARRAY_REMOVE_AT(w, 0)
+    WEND
+    RETURN TRIM$(JOIN$(w, " "))
+END FUNCTION
 DIM KARTEN_ARTEN AS ARRAY OF STRING = ["figur", "ort", "ding"]
 
 CLASS Karte

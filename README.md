@@ -862,7 +862,9 @@ Szenen sie vorkommt und ein freier Text.
 
 - **Anlegen:** einen Namen im Text markieren und `Strg+K` – oder das **+**
   unter der Liste. Eine neue Karte bringt ein paar Fragen mit (Ziel,
-  Aussehen …), die sich alle löschen lassen.
+  Aussehen …), die sich alle löschen lassen. Ist ein Artikel oder ein Komma
+  mitmarkiert („der Hanne,“), heißt die Karte trotzdem „Hanne“ – und gibt
+  es „Hanne“ schon, zeigt `Strg+K` diese Karte.
 - **Im Text** sind die Namen farbig, auch mit Genitiv („Rauks“). Wer in einen
   Namen klickt, sieht rechts seine Karte. Weitere Formen („Hohen Felsen“,
   „Asche“) kommen mit Komma getrennt ins Feld unter dem Namen. Groß und klein

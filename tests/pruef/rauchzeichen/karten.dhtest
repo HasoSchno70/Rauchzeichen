@@ -102,6 +102,36 @@ END SUB
 -
 33-10 210
 
+=== name aus der markierung
+IMPORT "rz.dh"
+DIM m AS STRING
+FOR EACH m IN ["der Hanne Wiegand", "Hanne", " in der ", "Der Alte vom Berg", "die Glocke", "„Rauk,“", "(Mira)", "Glockental.", "Dr.", "zum Schwarzen Hahn", "im", "ein Fremder!", "Anna-Lena?", "  der   alte  Kranz  ", ""]
+    PRINT "["; m; "] -> ["; nameAusMarkierung$(m); "]"
+NEXT
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+--- erwartet
+[der Hanne Wiegand] -> [Hanne Wiegand]
+[Hanne] -> [Hanne]
+[ in der ] -> [in der]
+[Der Alte vom Berg] -> [Der Alte vom Berg]
+[die Glocke] -> [Glocke]
+[„Rauk,“] -> [Rauk]
+[(Mira)] -> [Mira]
+[Glockental.] -> [Glockental]
+[Dr.] -> [Dr.]
+[zum Schwarzen Hahn] -> [Schwarzen Hahn]
+[im] -> [im]
+[ein Fremder!] -> [Fremder]
+[Anna-Lena?] -> [Anna-Lena]
+[  der   alte  Kranz  ] -> [alte Kranz]
+[] -> []
+
 === anlegen ordnen umbenennen entfernen
 IMPORT "rz.dh"
 DIM p AS Projekt = projektAnlegen("buch", "Buch")
