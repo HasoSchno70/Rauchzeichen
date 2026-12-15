@@ -1533,6 +1533,9 @@ GTK_ADD_CLASS(statFeld, "kartenfeld")
 GTK_ADD_CLASS(statFeld, "szenenfeld")
 GTK_ADD_CLASS(statFeld, "statfeld")
 GTK_SET_PROPERTY(statFeld, "width-request", FELD_BREITE)
+' die Balken dehnen sich ueber die Breite (hexpand); ohne das hier reichte GTK
+' das ans Feld weiter, und es nahme dem Blatt den uebrigen Platz
+GTK_SET_PROPERTY(statFeld, "hexpand", FALSE)
 feldKopf("SCHREIBSTATISTIK", statFeld, "schreiben", "stat_zu")
 DIM statRoll AS GTKWIDGET = GTK_SCROLLED()
 GTK_SET_PROPERTY(statRoll, "hscrollbar-policy", "never")

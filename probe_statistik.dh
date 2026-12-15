@@ -61,6 +61,8 @@ SUB probeStatistikSchritt()
             geaendert = FALSE
             projektNeu(o, FALSE)
         CASE 2
+            ' so breit wie jedes Feld rechts, auch mit der grossen Zahl oben
+            PRINT "Breite: "; GTK_GET_WIDTH(statFeld) = FELD_BREITE; " "; GTK_GET_WIDTH(statFeld)
             pzTippen("fünf sechs")
             GTK_SET_VALUE(zielFeldTag, 110)
             beiSignal("ziel_leiste", "activate")
