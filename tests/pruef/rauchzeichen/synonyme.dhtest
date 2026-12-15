@@ -101,6 +101,28 @@ fern Ministerium: Ministerium,
 nah : regen,
 nah : nicht bewegen, ruhen,
 
+=== ordnen: wo das wort die hauptform ist, das zuerst
+' "Haus" steht auch in der Gruppe "Familie", und die nennt viele Woerter, die oft
+' nebeneinander stehen. Die Gruppe, in der "Haus" die Hauptform ist, kommt trotzdem
+' zuerst, und dort taugen auch die Oberbegriffe: "das alte Gebäude"
+IMPORT "rz.dh"
+WRITEALL("a.dat", JOIN$(["UTF-8", "-|Familie (Hauptform)|Geblüt|Geschlecht|Haus|Sippe|Stamm", "-|Geschlecht|Haus|Sippe|Stamm", "-|Haus (Hauptform)|Heim|Bude (ugs.)|Bau (Oberbegriff)|Gebäude (Oberbegriff)", "-|Gebäude|Haus|Bauwerk", "-|Bungalow|Haus (Oberbegriff)", "-|Kate|Haus (Oberbegriff)|Gebäude (Oberbegriff)"], LF) + LF, "utf-8")
+DIM w AS Synonymwort = wortDa("Das alte ^Haus war still.", "de")
+DIM b AS Bedeutung
+FOR EACH b IN alleBedeutungen("a.dat", w.gruende, w.form)
+    PRINT IIF(b.haupt, "* ", "  "); b.art; " "; b.sinn; ":"; JOIN$([s.wort FOR s IN b.woerter], ",")
+NEXT
+PRINT JOIN$([t.zeigt FOR t IN besteTausche("Das alte Haus war still.", w, alleBedeutungen("a.dat", w.gruende, w.form), "de", 6)], ", ")
+--- datei rz.dh
+IMPORT "{sammlung}/_synonyme.dh"
+--- erwartet
+* nah Heim:Heim,Bude,Gebäude,Bau
+  nah Geschlecht:Geschlecht,Sippe,Stamm,Familie,Geblüt
+  nah Gebäude:Gebäude,Bauwerk
+  genauer Bungalow:Bungalow
+  genauer Kate:Kate,Gebäude
+Heim, Gebäude, Der alte Bau, Geschlecht, Die alte Sippe, Der alte Stamm
+
 === lesen: die datei bleibt im speicher, bis sie sich aendert
 IMPORT "rz.dh"
 WRITEALL("a.dat", JOIN$(["UTF-8", "-|kalt|kühl"], LF) + LF, "utf-8")

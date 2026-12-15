@@ -348,6 +348,9 @@ eins ein, und zwar so, dass der Satz stimmt: für „ging“ steht dort „lief�
   steht, passt so nicht in den Satz, ein Klick schlägt es nach.
 - **In der Stilprüfung** (`F6`) stehen unter der Liste gleich Vorschläge für die
   gewählte Wiederholung. Wörter vom selben Stamm sind nicht darunter.
+- **Was das Wort zuerst heißt, steht vorn:** Wo das Wörterbuch es als Hauptform
+  führt, kommt diese Bedeutung zuerst, samt ihrer Oberbegriffe – für „das alte Haus“
+  „Heim“, „Gebäude“ und „Bau“, erst danach „Familie“.
 - **Nur was das Wort selbst heißt:** Wendungen, in denen es vorkommt, zählen nicht –
   für „hinter“ steht nicht „begehren“, nur weil es „hinter etwas her sein“ gibt.
 - **„hin und her“ gehört dazu:** Bei „Die Laterne ging mit jedem Schritt hin und her“

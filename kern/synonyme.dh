@@ -38,6 +38,7 @@ CLASS Bedeutung
     DIM art AS STRING               ' "nah"; "genauer" = das Wort ist ihr Oberbegriff, "fern" = es heisst nur nebenher so
     DIM rang AS INTEGER
     DIM wendung AS STRING           ' "hin und her": was die Wendung heisst, nicht das Wort allein
+    DIM haupt AS BOOLEAN            ' das Wort ist hier die Hauptform: "Haus (Hauptform)|Heim|..." -- was es zuerst heisst
     DIM zusatz AS BOOLEAN           ' eine Zeile mit Erklaerung ("- funktionieren|gehen|laufen"): sie bringt Woerter, ordnet aber nicht
 END CLASS
 
@@ -214,6 +215,7 @@ FUNCTION bedeutungen(datei AS STRING, wort AS STRING) AS ARRAY OF Bedeutung
             IF s.wort = wort THEN
                 ' nur nebenher ihr Oberbegriff ("Bude (ugs.) (Oberbegriff)") ist auch fern
                 b.art = IIF(s.hinweis <> "", "fern", IIF(s.ober, "genauer", "nah"))
+                b.haupt = b.art = "nah" AND INSTR(felder[i], "(Hauptform)") >= 0
             ELSEIF s.wort <> "" AND INSTR(s.wort, "..") < 0 AND ARRAY_INDEXOF(da, s.wort) < 0 THEN
                 ARRAY_PUSH(da, s.wort)
                 ARRAY_PUSH(b.woerter, s)
@@ -262,7 +264,9 @@ SUB synOrdnen(liste AS ARRAY OF Bedeutung, gruende AS ARRAY OF STRING, form AS S
         FOR i = 0 TO LEN(b.woerter) - 1
             s = b.woerter[i]
             s.naehe = 0
-            IF MAPHAS(punkte, s.wort) AND NOT s.ober AND NOT synVerwandt(gruende, s.wort) THEN s.naehe = punkte[s.wort]
+            ' auch unter den Oberbegriffen das naechste zuerst ("Gebäude" vor "Bau"); sie
+            ' bleiben trotzdem hinter den Woertern der Gruppe
+            IF MAPHAS(punkte, s.wort) AND NOT synVerwandt(gruende, s.wort) THEN s.naehe = punkte[s.wort]
             IF form <> "" AND INSTR(s.wort, " ") < 0 THEN
                 IF NOT MAPHAS(passt, s.wort) THEN MAPPUT(passt, s.wort, LEN(GRAMMAR_INFLECT(s.wort, form)) > 0)
                 IF NOT passt[s.wort] THEN s.naehe = 0
@@ -271,11 +275,11 @@ SUB synOrdnen(liste AS ARRAY OF Bedeutung, gruende AS ARRAY OF STRING, form AS S
         NEXT
         SORT(b.woerter, FUNCTION(x, y) x.platz - y.platz)
         b.sinn = synSinn$(b)
-        b.rang = IIF(b.art = "fern", 100000, 0) + IIF(b.zusatz, 200000, 0) - IIF(b.wendung <> "", 10000000, 0)
+        b.rang = IIF(b.art = "fern", 100000, 0) + IIF(b.zusatz, 200000, 0) - IIF(b.wendung <> "", 10000000, 0) - IIF(b.haupt, 1000, 0)
         ' die besten drei zaehlen, das erste am meisten: eine lange Reihe ist nicht
         ' naeher als eine kurze
         FOR i = 0 TO MIN(3, LEN(b.woerter)) - 1
-            IF INSTR(b.woerter[i].wort, " ") < 0 THEN b.rang = b.rang - b.woerter[i].naehe \ (1 + 5 * i)
+            IF INSTR(b.woerter[i].wort, " ") < 0 AND NOT b.woerter[i].ober THEN b.rang = b.rang - b.woerter[i].naehe \ (1 + 5 * i)
         NEXT
     NEXT
     SORT(liste, FUNCTION(x, y) x.rang - y.rang)
@@ -315,6 +319,7 @@ FUNCTION alleBedeutungen(datei AS STRING, gruende AS ARRAY OF STRING, form AS ST
             neu.art = b.art
             neu.wendung = b.wendung
             neu.zusatz = b.zusatz
+            neu.haupt = b.haupt
             neu.woerter = [x FOR x IN b.woerter]
             MAPPUT(bei, name, LEN(aus))
             ARRAY_PUSH(aus, neu)
@@ -731,7 +736,8 @@ FUNCTION besteTausche(text AS STRING, w AS Synonymwort, liste AS ARRAY OF Bedeut
             ' was das Wort nur nebenher heisst, und was erst Wiktionary dazugibt, kommt nach
             IF gang = 0 AND b.art = "fern" OR gang < 2 AND b.zusatz THEN CONTINUE
             DIM folge AS ARRAY OF STRING
-            folge = [x.wort FOR x IN b.woerter WHERE NOT x.ober AND INSTR(x.wort, " ") < 0 AND NOT synVerwandt(w.gruende, x.wort) AND (synSchlicht(x.hinweis) OR gang = 2 AND synBrauchbar(x.hinweis))]
+            ' wo das Wort die Hauptform ist, taugen auch ihre Oberbegriffe: "das alte Gebäude"
+            folge = [x.wort FOR x IN b.woerter WHERE (NOT x.ober OR b.haupt) AND INSTR(x.wort, " ") < 0 AND NOT synVerwandt(w.gruende, x.wort) AND (synSchlicht(x.hinweis) OR gang = 2 AND synBrauchbar(x.hinweis))]
             ' "lief" liest sich leichter als "brach ... auf"
             IF sprache = "de" AND w.teil = "" THEN folge = synGanzeZuerst(folge)
             DIM wort AS STRING
