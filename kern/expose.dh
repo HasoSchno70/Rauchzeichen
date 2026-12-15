@@ -12,6 +12,7 @@
 
 CONST EXPOSE_FIGUREN = "Die Figuren"
 CONST EXPOSE_HANDLUNG = "Was geschieht"
+CONST EXPOSE_ANSCHRIFT = "Straße und Hausnummer, PLZ Ort"   ' die Luecke, solange keine bekannt ist
 CONST EXPOSE_FIGUREN_MEHR = 5       ' so viele Figuren hoechstens
 
 CLASS Expose
@@ -171,6 +172,20 @@ SUB lueckeDazu(aus AS ARRAY OF STRING, leer AS ARRAY OF STRING, dazu AS STRING)
     WEND
 END SUB
 
+' Die Anschrift aus dem Impressum: der Absatz, der mit dem Namen beginnt, ohne
+' die Luecken darin ("[E-Mail]"), eine Zeile je Zeile; "" = keine
+FUNCTION impressumAnschrift$(impressum AS STRING, wer AS STRING) AS STRING
+    IF TRIM$(wer) = "" THEN RETURN ""
+    DIM absatz AS STRING
+    FOR EACH absatz IN REGEX_SPLIT(REPLACE$(impressum, CR, ""), "\n[ \t]*\n")
+        DIM zeilen AS ARRAY OF STRING = [TRIM$(z) FOR z IN SPLIT$(TRIM$(absatz), LF) WHERE TRIM$(z) <> "" AND NOT REGEX_TEST(TRIM$(z), "^\[[^\]]*\]$")]
+        IF LEN(zeilen) > 1 THEN
+            IF zeilen[0] = TRIM$(wer) THEN RETURN JOIN$(zeilen, LF)
+        END IF
+    NEXT
+    RETURN ""
+END FUNCTION
+
 ' Der ganze Entwurf. `seiten`: Normseiten des Manuskripts. `absender`: Name und
 ' Anschrift, eine Zeile je Zeile, "" = noch nicht bekannt.
 FUNCTION exposeAnlegen(p AS Projekt, karten AS ARRAY OF Karte, autor AS STRING, absender AS STRING, seiten AS INTEGER) AS Expose
@@ -179,8 +194,9 @@ FUNCTION exposeAnlegen(p AS Projekt, karten AS ARRAY OF Karte, autor AS STRING, 
     DIM wer AS STRING = IIF(autor = "", inKlammern$("Name"), autor)
     ' Anschrift ohne den Namen, wenn er schon oben steht
     DIM anschrift AS ARRAY OF STRING = [TRIM$(z) FOR z IN SPLIT$(absender, LF) WHERE TRIM$(z) <> "" AND TRIM$(z) <> wer]
-    IF LEN(anschrift) = 0 THEN anschrift = [inKlammern$("Straße und Hausnummer, PLZ Ort")]
-    ARRAY_PUSH(anschrift, inKlammern$("E-Mail und Telefon"))
+    IF LEN(anschrift) = 0 THEN anschrift = [inKlammern$(EXPOSE_ANSCHRIFT)]
+    ' steht die E-Mail schon da, fehlt nur noch das Telefon
+    ARRAY_PUSH(anschrift, inKlammern$(IIF(LEN([z FOR z IN anschrift WHERE INSTR(z, "@") > 0]) > 0, "Telefon", "E-Mail und Telefon")))
     e.text = JOIN$(["# " + p.titel + " – Exposé", "",
         "- **Von:** " + wer,
         "- **Genre:** " + inKlammern$("Genre, etwa Fantasyroman"),
@@ -211,16 +227,18 @@ FUNCTION exposeAbschnitt(zeilen AS ARRAY OF STRING, titel AS STRING) AS TUPLE
     RETURN (von, LEN(zeilen))
 END FUNCTION
 
-' Der alte Text mit Umfang, Stand, Figuren und Handlung des neuen. Wo jemand
+' Der alte Text mit Umfang, Stand, Figuren und Handlung des neuen (und der
+' Anschrift, wo sie noch fehlte). Wo jemand
 ' eine dieser Zeilen oder Ueberschriften geloescht hat, kommt sie nicht wieder.
 FUNCTION exposeAuffrischen$(alt AS STRING, neu AS STRING) AS STRING
     DIM zeilen AS ARRAY OF STRING = SPLIT$(REPLACE$(alt, CR, ""), LF)
     DIM frisch AS ARRAY OF STRING = SPLIT$(neu, LF)
     DIM i AS INTEGER
     DIM wort, z AS STRING
-    FOR EACH wort IN ["- **Umfang:**", "- **Stand:**"]
+    FOR EACH wort IN ["- **Umfang:**", "- **Stand:**", "- **Kontakt:**"]
         FOR i = 0 TO LEN(zeilen) - 1
-            IF LEFT$(zeilen[i], LEN(wort)) = wort THEN
+            ' die Anschrift nur, solange dort noch die Luecke des Entwurfs steht
+            IF LEFT$(zeilen[i], LEN(wort)) = wort AND (wort <> "- **Kontakt:**" OR INSTR(zeilen[i], inKlammern$(EXPOSE_ANSCHRIFT)) >= 0) THEN
                 FOR EACH z IN frisch
                     IF LEFT$(z, LEN(wort)) = wort THEN zeilen[i] = z
                 NEXT

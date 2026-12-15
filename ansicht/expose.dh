@@ -44,7 +44,10 @@ FUNCTION exposeEntwurf(p AS Projekt, k AS ARRAY OF Karte) AS Expose
     DIM s AS Satz = setzen(buchAusProjekt(p, autor, p.sprache), normseite(), ausSchriften)
     DIM seiten AS INTEGER = IIF(projektWoerter(p) = 0, 0, LEN(s.seiten))
     PDF_FREE(s.p)
-    RETURN exposeAnlegen(p, k, autor, REPLACE$(einstText$("vorlage.absender", ""), "|", LF), seiten)
+    ' die Anschrift des Buchs vor der aus den Briefen
+    DIM absender AS STRING = impressumAnschrift$(p.impressum, autor)
+    IF absender = "" THEN absender = REPLACE$(einstText$("vorlage.absender", ""), "|", LF)
+    RETURN exposeAnlegen(p, k, autor, absender, seiten)
 END FUNCTION
 
 SUB exposeOeffnen()

@@ -24,6 +24,8 @@ SUB probeExposeSchritt()
         CASE 1
             DIM p AS Projekt = projektAusManuskript(datenOrdner + "/Rauk", "# Rauk" + LF + "## Eins" + LF + "Rauk geht." + LF + "## Zwei" + LF + "Rauk kommt.")
             p.autor = "Elanda"
+            ' die Anschrift kommt aus dem Impressum, die Luecke darin nicht
+            p.impressum = "Elanda" + LF + "Am Feuerberg 7" + LF + "[Postleitzahl und Ort]"
             DIM k AS Karte = karteAnlegen(p, [], "figur", "Rauk")
             k.text = "## Ziel" + LF + "Feuer spucken"
             karteSpeichern(p, k)

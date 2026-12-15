@@ -136,12 +136,34 @@ PRINT REPLACE$(exposeAuffrischen$(alt, neu), LF, "/")
 ' was jemand geloescht hat, kommt nicht wieder
 PRINT REPLACE$(exposeAuffrischen$(!"# T\n- **Stand:** alt\n### Was geschieht\nalt", neu), LF, "/")
 PRINT exposeAuffrischen$("Nur Text", neu); " "; exposeAuffrischen$(neu, neu) = neu
+' die Anschrift nur, solange dort noch die Luecke steht
+DIM mitAnschrift AS STRING = !"- **Kontakt:** Am Anger 3, [Telefon]\n"
+PRINT exposeAuffrischen$(!"- **Kontakt:** [Straße und Hausnummer, PLZ Ort], [E-Mail und Telefon]", mitAnschrift)
+PRINT exposeAuffrischen$(!"- **Kontakt:** Postfach 1, [E-Mail und Telefon]", mitAnschrift)
 --- datei rz.dh
 IMPORT "{sammlung}/_expose.dh"
 --- erwartet
 # Mein Titel//- **Genre:** Märchen/- **Umfang:** 9/- **Stand:** gut//### Worum es geht//Um Rauch.//### Die Figuren//NEU F//## Was geschieht//NEU H//### Über mich//Ich.
 # T/- **Stand:** gut/### Was geschieht//NEU H/
 Nur Text TRUE
+- **Kontakt:** Am Anger 3, [Telefon]
+- **Kontakt:** Postfach 1, [E-Mail und Telefon]
+
+=== die anschrift aus dem impressum
+IMPORT "rz.dh"
+DIM i AS STRING = !"© 2026 Mara Beispiel\nAlle Rechte vorbehalten.\n\nMara Beispiel\nAm Anger 3\n[Postleitzahl und Ort]\nmara@example.org\n\nISBN: [Nummer]"
+PRINT "["; REPLACE$(impressumAnschrift$(i, "Mara Beispiel"), LF, "|"); "]"
+' ohne Namen, nur Luecken, ein anderer Name: keine
+PRINT "["; impressumAnschrift$(i, ""); "] ["; impressumAnschrift$(!"Mara Beispiel\n[Straße]\n[Ort]", "Mara Beispiel"); "] ["; impressumAnschrift$(i, "Rauk"); "]"
+DIM p AS Projekt = projektAusManuskript("Nebel", !"# Nebel\n## Eins\nRauk geht.")
+DIM e AS Expose = exposeAnlegen(p, [], "Mara Beispiel", impressumAnschrift$(i, "Mara Beispiel"), 1)
+PRINT [z FOR z IN SPLIT$(e.text, LF) WHERE INSTR(z, "Kontakt:") > 0][0]
+--- datei rz.dh
+IMPORT "{sammlung}/_expose.dh"
+--- erwartet
+[Mara Beispiel|Am Anger 3|mara@example.org]
+[] [] []
+- **Kontakt:** Am Anger 3, mara@example.org, [Telefon]
 
 === zu welchem buch ein expose gehoert
 IMPORT "rz.dh"
