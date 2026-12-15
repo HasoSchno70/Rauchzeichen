@@ -239,7 +239,7 @@ SUB tippen()
         ' der naechste Absatz steht wie dieser
         DIM e AS Ersatz = lageWeiter(t, pos)
         IF e <> NIL THEN
-            GTK_TEXT_REPLACE(blatt, e.von, e.bis, e.text)
+            mitAnschlagErsetzen(t, vorher, i, e)
             GTK_TEXT_SET_CURSOR(blatt, e.selVon)
             tippStand = LEFT$(t, e.von) + e.text + MID$(t, e.bis)
             RETURN
@@ -273,6 +273,25 @@ SUB tippen()
         END IF
     WEND
     tippStand = t
+END SUB
+
+' Ein Ersatz gleich nach dem Zeilenwechsel bei i (die Liste geht weiter, der
+' Brief auch, die leere Zeile beendet sie) ist mit dem Anschlag EIN Schritt
+' fuer Strg+Z: der Anschlag geht zurueck, beides kommt in einem Ersatz wieder.
+' Steht danach nicht wieder genau der Text von vorher da, bleibt es bei zwei.
+SUB mitAnschlagErsetzen(t AS STRING, vorher AS STRING, i AS INTEGER, e AS Ersatz)
+    IF GTK_TEXT_UNDO(blatt) THEN
+        IF GTK_GET_TEXT$(blatt) = vorher THEN
+            ' t ist vorher mit dem Zeilenwechsel bei i; vorn und hinten bleibt
+            DIM von AS INTEGER = MIN(e.von, i)
+            DIM bis AS INTEGER = MAX(e.bis, i + 1) - 1
+            DIM ziel AS STRING = LEFT$(t, e.von) + e.text + MID$(t, e.bis)
+            GTK_TEXT_REPLACE(blatt, von, bis, MID$(ziel, von, LEN(ziel) - von - (LEN(vorher) - bis)))
+            RETURN
+        END IF
+        GTK_TEXT_REDO(blatt)
+    END IF
+    GTK_TEXT_REPLACE(blatt, e.von, e.bis, e.text)
 END SUB
 
 ' Eingefuegtes (Strg+V, Rechtsklick) steht wie Getipptes: „so“, …, –.

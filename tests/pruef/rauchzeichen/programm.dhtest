@@ -2665,15 +2665,19 @@ Derselbe Knopf noch einmal: [Titel|Ein Absatz|## Kopf] @2 links, Knoepfe L--
 Eingabe: [:-: Titel|:-: |Ein Absatz|## Kopf] @14 mitte, Knoepfe -M-
 Und weiter: [:-: Titel|:-: x|:-: |Ein Absatz|## Kopf] @20 mitte, Knoepfe -M-
 In der leeren hoert es auf: [:-: Titel|:-: x||Ein Absatz|## Kopf] @16 links, Knoepfe L--
-Zurueck: [:-: Titel|:-: x|:-: ||Ein Absatz|## Kopf] @21 links, Knoepfe L--
-Mitten im Absatz: [:-: Ti|:-: tel|:-: x|:-: ||Ein Absatz|## Kopf] @11 mitte, Knoepfe -M-
-Alles rechts: [-: Ti|-: tel|-: x|-: ||-: Ein Absatz|## Kopf] @44 links, Knoepfe ---
-Alles links: [Ti|tel|x|||Ein Absatz|## Kopf] @29 links, Knoepfe ---
-Auf dem Kopf: [Ti|tel|x|||Ein Absatz|## Kopf] @29 links, Knoepfe ---
+Zurueck: [:-: Titel|:-: x|:-: |Ein Absatz|## Kopf] @20 mitte, Knoepfe -M-
+Mitten im Absatz: [:-: Ti|:-: tel|:-: x|:-: |Ein Absatz|## Kopf] @11 mitte, Knoepfe -M-
+Alles rechts: [-: Ti|-: tel|-: x|-: |-: Ein Absatz|## Kopf] @43 links, Knoepfe ---
+Alles links: [Ti|tel|x||Ein Absatz|## Kopf] @28 links, Knoepfe ---
+Auf dem Kopf: [Ti|tel|x||Ein Absatz|## Kopf] @28 links, Knoepfe ---
 Meldung: Überschriften, Listen und Bilder haben ihren festen Platz
 Im Zitat, ohne Berichtigen: [> -: Goethe|> -: ] @17 rechts, Knoepfe --R
 Im Brief, im Signal: [>> Lieber Rauk,|] @16 links, Knoepfe L--
 Im Brief, gleich danach: [>> Lieber Rauk,|>> ] @19 links, Knoepfe L--
+Strg+Z: [>> Lieber Rauk,] @15 links, Knoepfe L--
+Strg+Y: [>> Lieber Rauk,|>> ] @19 links, Knoepfe L--
+Leer beendet: [>> Lieber Rauk,|] @16 links, Knoepfe L--
+Strg+Z: [>> Lieber Rauk,|>> ] @19 links, Knoepfe L--
 Einzug: brief liste zitat - -
 Brief umbrochen: unter dem Text
 Liste umbrochen: unter dem Text
