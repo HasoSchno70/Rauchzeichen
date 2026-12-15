@@ -126,8 +126,10 @@ SUB leisteAnpassen()
     GTK_SET_PROPERTY(bildKlein, "visible", frei >= 540)
     GTK_SET_PROPERTY(fsSumme, "visible", frei >= 640)
     GTK_SET_PROPERTY(fsBandWahl, "visible", frei >= 560)
-    GTK_SET_PROPERTY(brTitel, "visible", frei >= 640)
-    GTK_SET_PROPERTY(brSumme, "visible", frei >= 560)
+    ' neben der Summe braucht die Leiste gut 460 px, die Summe selbst um 140,
+    ' der Titel 120 -- vorher weichen sie, statt abgeschnitten zu stehen
+    GTK_SET_PROPERTY(brTitel, "visible", frei >= 740)
+    GTK_SET_PROPERTY(brSumme, "visible", frei >= 620)
     GTK_SET_PROPERTY(brWann, "width-chars", IIF(frei >= 620, 30, 16))
     GTK_SET_PROPERTY(ueberTitel, "visible", frei >= IIF(ueberAls = "strang", 720, 560))
 END SUB

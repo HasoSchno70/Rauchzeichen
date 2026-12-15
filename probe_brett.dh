@@ -101,6 +101,44 @@ FUNCTION brettPlatte$() AS STRING
     RETURN REPLACE$(TRIM$(READALL(d)), LF, LF + "  ")
 END FUNCTION
 
+' Wird es schmal, weichen Titel und Summe der Leiste -- abgeschnitten
+' ("4 Karten · 3 B…") soll die Summe nie dastehen. Je Breite ein Schritt,
+' damit GTK dazwischen neu auslegt; zuletzt die Summe ungekuerzt gemessen
+' (eingeklemmt: dann bekommt sie genau so viel, wie sie braucht).
+DIM bsLagen AS ARRAY OF INTEGER = [280, 230, 200, 150, 100, 280]
+DIM bsNr AS INTEGER = 0
+DIM bsVorher AS INTEGER = 0
+DIM bsZeilen AS ARRAY OF STRING
+DIM bsBreiten AS ARRAY OF INTEGER
+
+FUNCTION brettSchmal() AS BOOLEAN
+    IF bsNr > 0 AND bsNr < LEN(bsLagen) THEN
+        ARRAY_PUSH(bsZeilen, "frei " + STR$(mitteFrei()) + ": Titel " + IIF(GTK_GET_PROPERTY_BOOL(brTitel, "visible"), "ja", "-") + ", Summe " + IIF(GTK_GET_PROPERTY_BOOL(brSumme, "visible"), "ja", "-"))
+        ARRAY_PUSH(bsBreiten, IIF(GTK_GET_PROPERTY_BOOL(brSumme, "visible"), GTK_GET_WIDTH(brSumme), 99999))
+    END IF
+    IF bsNr = 0 THEN bsVorher = GTK_GET_PROPERTY_INT(teiler, "position")
+    IF bsNr < LEN(bsLagen) THEN
+        GTK_SET_PROPERTY(teiler, "position", bsLagen[bsNr])
+        leisteAnpassen()
+        IF bsNr = LEN(bsLagen) - 1 THEN
+            GTK_SET_PROPERTY(brTitel, "visible", TRUE)
+            GTK_SET_PROPERTY(brSumme, "visible", TRUE)
+            GTK_SET_PROPERTY(brSumme, "ellipsize", "none")
+        END IF
+        bsNr = bsNr + 1
+        RETURN TRUE
+    END IF
+    DIM ganz AS INTEGER = GTK_GET_WIDTH(brSumme)
+    GTK_SET_PROPERTY(brSumme, "ellipsize", "end")
+    GTK_SET_PROPERTY(teiler, "position", bsVorher)
+    leisteAnpassen()
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(bsZeilen) - 1
+        PRINT "  "; bsZeilen[i]; IIF(bsBreiten[i] >= ganz, "", " -- abgeschnitten")
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
 SUB probeBrettSchritt()
     schritt = schritt + 1
     DIM l AS Brettplatz
@@ -308,6 +346,12 @@ SUB probeBrettSchritt()
             karteWegwerfen()
             brettLesen("Figur weg")
         CASE 14
+            IF bsNr = 0 THEN PRINT "Schmal: "; GTK_GET_TEXT$(brSumme)
+            IF brettSchmal() THEN
+                schritt = schritt - 1
+                GTK_TIMEOUT(100, "probe")
+                RETURN
+            END IF
             PRINT "Platte:"; LF; "  "; brettPlatte$()
             brettWaehlen(brettWer("Asche"), NIL)
             brettLinieZiehen("Asche", "Rauk")
