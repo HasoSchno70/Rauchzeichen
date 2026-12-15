@@ -47,9 +47,14 @@ DIM keine AS ARRAY OF STRING
 
 === wiederholungen
 IMPORT "rz.dh"
-' Beugung zaehlt als dasselbe Wort, Allerweltswoerter und kurze nicht
+' Beugung zaehlt als dasselbe Wort, Allerweltswoerter nicht
 zeig("Der Drache sah Drachen, aber aber, der der Tür, Tür.", keine)
 zeig("Die, die kamen. Und und so. Immer Immer.", keine)
+' drei Buchstaben zaehlen mit, nur die kleinen Bindewoerter und Zahlen nicht
+zeig("Lene sah lange hinein. Dann sah sie Hanne an und sah wieder auf die Flamme.", keine)
+zeig("Sie war mit ihm bei der Tür, und wer von uns war vor ihr auf dem Hof, als sie zum Ofen ging?", keine)
+zeig("Am Tag danach, Tag für Tag, ein Tag.", keine)
+zeig("Über die B96 nach Zittau, die B96 war leer.", keine)
 ' drei Mal: das erste ist nur gefaerbt, jedes weitere ein Befund
 zeig("Nebel hier, Nebel da, Nebels Ende.", keine)
 ' Namen aus den Karten duerfen
@@ -94,10 +99,14 @@ FUNCTION viele$(n AS INTEGER) AS STRING
 END FUNCTION
 DIM keine AS ARRAY OF STRING
 --- erwartet
-10 W 1 S: [wieder Drache] [wieder Drachen|wieder nach 2 Wörtern] [wieder aber|doppelt geschrieben] [wieder der|doppelt geschrieben]
+10 W 1 S: [wieder Drache] [wieder Drachen|wieder nach 2 Wörtern] [wieder aber|doppelt geschrieben] [wieder der|doppelt geschrieben] [wieder Tür] [wieder Tür|wieder nach 1 Wort]
 8 W 3 S: [wieder und|doppelt geschrieben] [wieder Immer|doppelt geschrieben]
+15 W 2 S: [wieder sah] [wieder sah|wieder nach 4 Wörtern] [wieder sah|wieder nach 5 Wörtern]
+22 W 1 S:
+8 W 1 S: [wieder Tag] [wieder Tag|wieder nach 2 Wörtern] [wieder Tag] [wieder Tag|wieder nach 2 Wörtern]
+9 W 1 S:
 6 W 1 S: [wieder Nebel] [wieder Nebel|wieder nach 2 Wörtern] [wieder Nebels|wieder nach 2 Wörtern]
-7 W 3 S: [wieder Frau] [wieder Frauen|wieder nach 6 Wörtern]
+7 W 3 S: [wieder Frau] [wieder Hut] [wieder Hut|wieder nach 1 Wort] [wieder Frauen|wieder nach 6 Wörtern]
 11 W 1 S:
 12 W 3 S: [wieder Schritt] [wieder Schritte|wieder nach 2 Wörtern] [wieder Schritt|wieder nach 2 Wörtern] [wieder Schritt|wieder nach 2 Wörtern] [wieder Schritt|wieder nach 2 Wörtern] [wieder Schritt|wieder nach 2 Wörtern]
 5 W 1 S: [wieder Nebel] [wieder Nebel|wieder nach 4 Wörtern]
