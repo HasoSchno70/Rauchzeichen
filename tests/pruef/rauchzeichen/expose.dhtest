@@ -24,7 +24,7 @@ IMPORT "{sammlung}/_expose.dh"
 - **Genre:** [Genre, etwa Fantasyroman]
 - **Für:** [Wer das lesen soll, etwa Kinder ab 10]
 - **Umfang:** 3 Normseiten, 7 Wörter
-- **Stand:** Das Manuskript ist in Arbeit, geplant sind 30 Normseiten.
+- **Stand:** Das Manuskript ist in Arbeit, geplant sind 3 Normseiten.
 - **Kontakt:** Am Feuerberg 7, 12345 Nebeltal, [E-Mail und Telefon]
 
 ### Worum es geht
@@ -117,6 +117,11 @@ p.ziel = 100000
 PRINT exposeStand$(p, 238)
 p.ziel = 1000
 PRINT exposeStand$(p, 238)
+' wenig Text: die Kapitelanfaenge machen die Seiten leer, also 250 Woerter je Seite
+p.liste[2].anzahl = 408
+p.ziel = 20000
+PRINT exposeStand$(p, 6)
+PRINT exposeStand$(p, 20)
 PRINT rund$(99, 10); " "; rund$(104, 10); " "; rund$(105, 10)
 --- datei rz.dh
 IMPORT "{sammlung}/_expose.dh"
@@ -126,6 +131,8 @@ IMPORT "{sammlung}/_expose.dh"
 - **Umfang:** rund 240 Normseiten, rund 57.700 Wörter - **Stand:** Das Manuskript ist in Arbeit.
 - **Stand:** Das Manuskript ist in Arbeit, geplant sind rund 410 Normseiten.
 - **Stand:** Das Manuskript ist in Arbeit.
+- **Stand:** Das Manuskript ist in Arbeit, geplant sind 83 Normseiten.
+- **Stand:** Das Manuskript ist in Arbeit, geplant sind rund 600 Normseiten.
 99 rund 100 rund 110
 
 === auffrischen: nur was aus dem buch kommt

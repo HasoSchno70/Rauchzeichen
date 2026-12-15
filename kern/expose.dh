@@ -14,6 +14,8 @@ CONST EXPOSE_FIGUREN = "Die Figuren"
 CONST EXPOSE_HANDLUNG = "Was geschieht"
 CONST EXPOSE_ANSCHRIFT = "Straße und Hausnummer, PLZ Ort"   ' die Luecke, solange keine bekannt ist
 CONST EXPOSE_FIGUREN_MEHR = 5       ' so viele Figuren hoechstens
+CONST NORMSEITE_WOERTER = 250       ' so viele Woerter hat eine Normseite etwa
+CONST EIGENE_SEITEN = 20            ' ab so vielen Seiten gilt, wie dicht der eigene Text steht
 
 CLASS Expose
     DIM text AS STRING
@@ -81,7 +83,11 @@ FUNCTION exposeStand$(p AS Projekt, seiten AS INTEGER) AS STRING
     IF fertig THEN RETURN "- **Stand:** Das Manuskript ist abgeschlossen."
     DIM w AS INTEGER = projektWoerter(p)
     IF w = 0 OR p.ziel <= w THEN RETURN "- **Stand:** Das Manuskript ist in Arbeit."
-    RETURN "- **Stand:** Das Manuskript ist in Arbeit, geplant sind " + rund$(INT(1.0 * seiten * p.ziel / w + 0.5), 10) + " Normseiten."
+    ' Was noch fehlt, kommt zu den Seiten dazu. Bei wenig Text zaehlt jeder
+    ' Kapitelanfang wie eine ganze Seite -- hochgerechnet waeren 668 Woerter auf
+    ' sechs Seiten 180 statt 80 Seiten fuer 20.000 Woerter.
+    DIM jeSeite AS FLOAT = IIF(seiten >= EIGENE_SEITEN, 1.0 * w / seiten, 1.0 * NORMSEITE_WOERTER)
+    RETURN "- **Stand:** Das Manuskript ist in Arbeit, geplant sind " + rund$(INT(seiten + (p.ziel - w) / jeSeite + 0.5), 10) + " Normseiten."
 END FUNCTION
 
 ' Was eine Karte ueber eine Figur sagt: der erste Absatz jedes Abschnitts. Wie
