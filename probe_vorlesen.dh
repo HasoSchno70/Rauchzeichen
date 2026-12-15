@@ -7,6 +7,7 @@ DIM pvWarten AS BOOLEAN = FALSE     ' bis zu Ende gelesen ist
 DIM pvOben AS INTEGER = -1
 DIM pvGerollt AS INTEGER = 0
 DIM pvBlind AS INTEGER = 0
+DIM pvGeduld AS INTEGER = 0     ' so viele Takte darf GTK fuers Rollen brauchen
 
 SUB pvSicht(was AS STRING)
     DIM i AS INTEGER
@@ -132,10 +133,18 @@ SUB probeVorlesenSchritt()
                         unten = p
                     END IF
                 NEXT
-                IF oben <> pvOben THEN pvGerollt = pvGerollt + 1
-                pvOben = oben
-                IF leseStelle() < zeilenAnfang(letzterText, oben) OR leseStelle() > unten THEN pvBlind = pvBlind + 1
-                beiSignal("lesen_vor", "clicked")
+                ' GTK rollt, wenn es Zeit hat: unter Last erst ein paar Takte spaeter.
+                ' Erst wenn es dann noch nicht zu sehen ist, war es nicht zu sehen.
+                DIM blind AS BOOLEAN = leseStelle() < zeilenAnfang(letzterText, oben) OR leseStelle() > unten
+                IF blind AND pvGeduld < 50 THEN
+                    pvGeduld = pvGeduld + 1
+                ELSE
+                    IF oben <> pvOben THEN pvGerollt = pvGerollt + 1
+                    pvOben = oben
+                    IF blind THEN pvBlind = pvBlind + 1
+                    pvGeduld = 0
+                    beiSignal("lesen_vor", "clicked")
+                END IF
                 schritt = schritt - 1
             ELSE
                 PRINT "Langer Text: Satz "; leseNr + 1; ", nicht zu sehen "; pvBlind; "-mal, gerollt "; pvGerollt > 3
