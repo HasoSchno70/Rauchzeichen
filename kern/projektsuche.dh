@@ -120,7 +120,7 @@ END FUNCTION
 ' Die Zeile um einen Treffer: (davor, er selbst, danach), auf einer Zeile
 FUNCTION fundAuszug(text AS STRING, stelle AS INTEGER, laenge AS INTEGER) AS TUPLE
     DIM a AS INTEGER = zeilenAnfang(text, stelle)
-    text = ohneFarben$(text, CHR$(1))
+    text = auszugOhneNotizen$(ohneFarben$(text, CHR$(1)), stelle, laenge, CHR$(1))
     DIM e AS INTEGER = zeilenEnde(text, stelle + laenge)
     DIM vorn AS STRING = REPLACE$(MID$(text, a, stelle - a), CHR$(1), "")
     IF LEN(vorn) > AUSZUG_VORN THEN
@@ -213,6 +213,34 @@ FUNCTION umkehrungen(p AS Projekt, liste AS ARRAY OF Umschrift, offen AS Eintrag
             END TRY
         END IF
         IF jetzt = u.nachher AND szeneMitDatei(p, u.eintrag.datei) >= 0 THEN ARRAY_PUSH(aus, NEW Umschrift(u.eintrag, u.nachher, u.vorher))
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Notizen und Fussnoten gleich lang zugedeckt (mit `deck`): ein Auszug zeigt,
+' was im Buch steht. Steht der Treffer in einer, zeigt er nur ihren Text, ohne
+' ihre Zeichen ("<!-- ✓", "-->", "^[", "]").
+FUNCTION auszugOhneNotizen$(text AS STRING, stelle AS INTEGER, laenge AS INTEGER, deck AS STRING) AS STRING
+    IF INSTR(text, "<!--") < 0 AND INSTR(text, "^[") < 0 THEN RETURN text
+    DIM aus AS STRING = text
+    DIM muster AS STRING
+    FOR EACH muster IN [GANZE_NOTIZ, FUSSNOTE_MUSTER]
+        DIM ab AS INTEGER = 0
+        WHILE TRUE
+            DIM p, n AS INTEGER
+            (p, n) = REGEX_FIND_POS(text, muster, ab)
+            IF p < 0 THEN EXIT WHILE
+            IF p <= stelle AND stelle + laenge <= p + n THEN
+                DIM stueck AS STRING = MID$(text, p, n)
+                DIM vorn AS INTEGER = MIN(stelle - p, LEN(REGEX_FIND(stueck, "^(?:<!--\s*(?:" + HAKEN_MUSTER + ")?|\^\[)")))
+                DIM hinten AS INTEGER = MIN(p + n - stelle - laenge, LEN(REGEX_FIND(stueck, "(?:\s*-->|\])$")))
+                ' dann zeigt der Auszug nur sie
+                aus = REPEAT$(deck, p + vorn) + MID$(aus, p + vorn, n - vorn - hinten) + REPEAT$(deck, LEN(aus) - p - n + hinten)
+            ELSE
+                aus = LEFT$(aus, p) + REPEAT$(deck, n) + MID$(aus, p + n)
+            END IF
+            ab = p + MAX(1, n)
+        WEND
     NEXT
     RETURN aus
 END FUNCTION

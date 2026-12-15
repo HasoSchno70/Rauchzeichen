@@ -321,6 +321,12 @@ a("Es war einmal ein kleiner Drache namens Rauk.", "Rauk")
 a("Rauk " + REPEAT$("x", 70), "Rauk")
 a("Rauk", "Rauk")
 a("Donaudampfschifffahrtsgesellschaftskapitaen", "kapitaen")
+' Notizen und Fussnoten stehen nicht im Buch -- ausser der Treffer steht darin
+a("Der Pfarrer sang.<!-- ✓ Hier noch die Orgel beschreiben --> Sie hörte nicht hin.", "Pfarrer")
+a("Sie dachte an den Ofen^[Ein Kachelofen.]. Der Pfarrer sang.", "Pfarrer")
+a("Der Pfarrer sang.<!-- ✓ Hier noch die Orgel beschreiben --> Dann", "Orgel")
+a("Am Ofen^[Ein Kachelofen aus Meißen.] stand sie.", "Kachel")
+a("Ein <!-- und --> hier", "<!--")
 --- datei rz.dh
 IMPORT "regex"
 IMPORT "{sammlung}/../../../kern/text.dh"
@@ -366,6 +372,11 @@ DIM drei AS Eintrag = p.liste[3]
 [][Rauk][ xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…]
 [][Rauk][]
 […chifffahrtsgesellschafts][kapitaen][]
+[Der ][Pfarrer][ sang. Sie hörte nicht hin.]
+[…an den Ofen. Der ][Pfarrer][ sang.]
+[Hier noch die ][Orgel][ beschreiben]
+[Ein ][Kachel][ofen aus Meißen.]
+[][<!--][ und]
 
 === ersetzen und zuruecknehmen
 IMPORT "rz.dh"
