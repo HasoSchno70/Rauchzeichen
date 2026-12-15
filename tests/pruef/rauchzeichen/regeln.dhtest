@@ -326,7 +326,7 @@ SUB glatt(t AS STRING, stil AS STRING = "deutsch")
     DIM neu AS STRING
     DIM n AS INTEGER
     (neu, n) = textGlatt(t, stil)
-    PRINT n; " "; REPLACE$(neu, LF, "/")
+    PRINT n; " "; REPLACE$(REPLACE$(neu, LF, "/"), GESCHUETZT, "~")
 END SUB
 DIM a AS STRING = CHR$(34)
 glatt(a + "Komm" + a + ", sagte er. (" + a + "Ja" + a + ") " + a + "Er rief 'Halt'" + a)
@@ -337,6 +337,8 @@ glatt("Das geht's ... und - nein -- doch. 3 - 2")
 glatt("---" + LF + "- Punkt" + LF + "> " + a + "Ja" + a + LF + "<!-- " + a + "x" + a + " ... -->" + LF + "27" + a + " breit" + LF + "* * *")
 glatt("| a ... | b - c |" + LF + "- - -")
 glatt("Schon „gut“ – so …")
+' Tag und Monat geschuetzt, aber nicht nach einer Jahreszahl und nicht im Wort
+glatt("Am 12. Januar 2027 und am 3. Mai; 2026. Mai; 12. Januarschnee")
 --- datei rz.dh
 IMPORT "regex"
 IMPORT "{sammlung}/../../../kern/text.dh"
@@ -350,6 +352,7 @@ IMPORT "{sammlung}/../../../kern/regeln.dh"
 1 ---/- Punkt/> „Ja“/<!-- "x" ... -->/27" breit/* * *
 0 | a ... | b - c |/- - -
 0 Schon „gut“ – so …
+1 Am 12.~Januar 2027 und am 3.~Mai; 2026. Mai; 12. Januarschnee
 
 === beim tippen
 IMPORT "rz.dh"
@@ -366,7 +369,7 @@ SUB tipp(t AS STRING, stil AS STRING = "deutsch", deutsch AS BOOLEAN = TRUE)
             aus = LEFT$(aus, h.von) + h.neu + MID$(aus, h.bis)
         END IF
     NEXT
-    PRINT REPLACE$(aus, LF, "/"); IIF(gefragt = "", "", "  |" + gefragt)
+    PRINT REPLACE$(REPLACE$(aus, LF, "/"), GESCHUETZT, "~"); IIF(gefragt = "", "", "  |" + gefragt)
 END SUB
 DIM a AS STRING = CHR$(34)
 tipp(a + "Komm" + a + ", sagte er. (" + a + "Ja" + a + ") 27" + a + " breit")
@@ -383,6 +386,9 @@ tipp("Nciht udn auhc, DAs HAus GmbH PKWs USA")
 tipp("nciht udn DAs ", "deutsch", FALSE)
 ' in einer Notiz bleibt alles
 tipp("<!-- " + a + "x" + a + " ... nciht ")
+' der Monat ist zu Ende: das Leerzeichen davor wird geschuetzt
+tipp("am 12. Januar kam er, am 3. März. 2026. Mai, 12. Januarschnee ")
+tipp("am 12. Januar ", "deutsch", FALSE)
 --- datei rz.dh
 IMPORT "regex"
 IMPORT "{sammlung}/../../../kern/text.dh"
@@ -400,3 +406,35 @@ Er kam … und …. ja – nein – doch
 Nicht und auch, Das Haus GmbH PKWs USA  | Nciht udn auhc DAs HAus
 nciht udn Das   | DAs
 <!-- "x" ... nciht 
+am 12.~Januar kam er, am 3.~März. 2026. Mai, 12. Januarschnee 
+am 12. Januar 
+
+=== eingefuegtes glaetten
+IMPORT "rz.dh"
+DIM a AS STRING = CHR$(34)
+SUB zeigE(t AS STRING, von AS INTEGER, bis AS INTEGER)
+    DIM neu AS STRING = glattEingefuegt$(t, von, bis, "deutsch")
+    PRINT IIF(neu = "", "nichts", "[" + REPLACE$(REPLACE$(neu, LF, "/"), GESCHUETZT, "~") + "]")
+END SUB
+' ein ganzer Absatz, mitten in einen Satz, ueber zwei Absaetze
+zeigE(a + "Komm" + a + ", sagte er ... - am 1. Mai", 0, 32)
+zeigE("Er schrieb: " + a + "Halt" + a + " und ging.", 12, 18)
+zeigE("Vorn" + LF + a + "Ja" + a + LF + a + "Nein" + a + " hinten", 5, 16)
+' nichts zu tun, davor gewollt gerade, in einer Notiz, leer
+zeigE("Ganz „richtig“ – so.", 0, 20)
+zeigE(a + "Zoll" + a + " und " + a + "neu" + a, 11, 16)
+zeigE("<!-- " + LF + a + "x" + a + LF + "-->", 6, 9)
+zeigE("abc", 1, 1)
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/regeln.dh"
+--- erwartet
+[„Komm“, sagte er … – am 1.~Mai]
+[„Halt“]
+[„Ja“/„Nein“]
+nichts
+nichts
+nichts
+nichts

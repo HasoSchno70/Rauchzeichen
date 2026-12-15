@@ -216,9 +216,9 @@ FUNCTION vorlageAus$(text AS STRING) AS STRING
     RETURN REGEX_REPLACE(LEFT$(text, b.ab), "(?mi)^datum:.*$", "Datum: {Datum}") + MID$(text, b.ab)
 END FUNCTION
 
-' "2026-12-13" -> "13. Dezember 2026"
+' "2026-12-13" -> "13. Dezember 2026", zwischen Tag und Monat geschuetzt
 FUNCTION datumLang$(iso AS STRING) AS STRING
     DIM MONATE AS ARRAY OF STRING = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
     DIM t AS ARRAY OF STRING = SPLIT$(iso, "-")
-    RETURN STR$(INT(VAL(t[2]))) + ". " + MONATE[INT(VAL(t[1])) - 1] + " " + t[0]
+    RETURN STR$(INT(VAL(t[2]))) + "." + !"\u00A0" + MONATE[INT(VAL(t[1])) - 1] + " " + t[0]
 END FUNCTION

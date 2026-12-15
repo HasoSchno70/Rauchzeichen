@@ -226,6 +226,12 @@ SUB tippen()
     DIM pos AS INTEGER = GTK_TEXT_GET_CURSOR(blatt)
     DIM vorher AS STRING = tippStand
     tippStand = t
+    DIM eingefuegt AS BOOLEAN = einfuegenKam
+    einfuegenKam = FALSE
+    ' (war die Zwischenablage leer, ist es eben doch ein Anschlag)
+    IF eingefuegt AND tippAn THEN
+        IF eingefuegtGlaetten(t, vorher, pos) THEN RETURN
+    END IF
     IF n < 1 OR n > 3 OR pos < n THEN RETURN
     IF LEFT$(t, pos - n) <> LEFT$(vorher, pos - n) OR MID$(t, pos) <> MID$(vorher, pos - n) THEN RETURN
     DIM i AS INTEGER = pos - n
@@ -268,6 +274,27 @@ SUB tippen()
     WEND
     tippStand = t
 END SUB
+
+' Eingefuegtes (Strg+V, Rechtsklick) steht wie Getipptes: „so“, …, –.
+' Was eingefuegt wurde, endet an der Marke; vorn faengt es dort an, wo
+' sich der Text vom vorigen unterscheidet.
+FUNCTION eingefuegtGlaetten(t AS STRING, vorher AS STRING, pos AS INTEGER) AS BOOLEAN
+    DIM hinten AS INTEGER = LEN(t) - pos
+    IF hinten < 0 OR hinten > LEN(vorher) OR MID$(t, pos) <> RIGHT$(vorher, hinten) THEN RETURN FALSE
+    DIM a AS INTEGER = 0
+    DIM b AS INTEGER = MIN(pos, LEN(vorher) - hinten)
+    WHILE a < b
+        DIM m AS INTEGER = (a + b + 1) \ 2
+        IF LEFT$(t, m) = LEFT$(vorher, m) THEN a = m ELSE b = m - 1
+    WEND
+    DIM neu AS STRING = glattEingefuegt$(t, a, pos, tippStil)
+    IF neu = "" THEN RETURN FALSE
+    GTK_TEXT_REPLACE(blatt, a, pos, neu)
+    GTK_TEXT_SET_CURSOR(blatt, a + LEN(neu))
+    tippStand = LEFT$(t, a) + neu + MID$(t, pos)
+    melden("Eingefügtes geglättet: „“, …, – (Strg+Z nimmt es zurück)")
+    RETURN TRUE
+END FUNCTION
 
 ' Den ganzen Text auf dem Blatt: gerade Anfuehrungen, drei Punkte, " - "
 SUB zeichenGlaetten()

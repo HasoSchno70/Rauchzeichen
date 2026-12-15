@@ -147,7 +147,7 @@ PRINT vorlageFuellen$(vorlagenText$("{fall}/vorlagen/Zettel.md"), "", "", "heute
 ' der Absender eines Briefs, sein Name unten; ohne ihn Luecken
 DIM t AS STRING = vorlageFuellen$(vorlagenText$("brief"), "Erika Muster" + LF + "Weg 7", "", datumLang$("2026-03-01"))
 DIM b AS Brief = briefAus(t)
-PRINT JOIN$(b.von, "/"); " | "; b.datum; " | "; INSTR(b.text, "Erika Muster") > 0; " "; INSTR(t, "{") < 0; " "; LEN(luecken(t))
+PRINT JOIN$(b.von, "/"); " | "; REPLACE$(b.datum, !"\u00A0", "~"); " | "; INSTR(b.text, "Erika Muster") > 0; " "; INSTR(t, "{") < 0; " "; LEN(luecken(t))
 b = briefAus(vorlageFuellen$(vorlagenText$("brief"), "", "Elanda Asche", "x"))
 PRINT JOIN$(b.von, "/")
 PRINT briefAus(vorlageFuellen$(vorlagenText$("brief"), "", "", "x")).von[0]
@@ -204,7 +204,7 @@ Brief, Artikel, Manuskript, Absage, Zettel
 3
 Am heute:
 x
-Erika Muster/Weg 7 | 1. März 2026 | TRUE TRUE 5
+Erika Muster/Weg 7 | 1.~März 2026 | TRUE TRUE 5
 Elanda Asche/[Straße und Hausnummer]/[PLZ Ort]
 [Name]
 TRUE 3

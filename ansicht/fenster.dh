@@ -2420,4 +2420,6 @@ GTK_ADD(saeule, fuss)
 
 GTK_CONNECT(fenster, "delete-event", "schliessen")
 GTK_CONNECT(blatt, "changed", "getippt")
+' kommt vor dem Einfuegen: die Aenderung danach ist Eingefuegtes
+GTK_CONNECT(blatt, "paste-clipboard", "eingefuegt")
 GTK_CONNECT(blatt, "notify::cursor-position", "marke")

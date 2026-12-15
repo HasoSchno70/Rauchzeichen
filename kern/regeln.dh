@@ -520,6 +520,10 @@ END FUNCTION
 
 CONST ANFUEHRUNGEN = "deutsch spitz englisch"
 
+' Zwischen Tag und Monat ("12. Januar") bricht keine Zeile um
+DIM GESCHUETZT AS STRING = !"\u00A0"
+CONST MONATSNAMEN = "Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember"
+
 ' Auf, zu, innen auf, innen zu
 FUNCTION anfuehrungen$(stil AS STRING) AS STRING
     IF stil = "spitz" THEN RETURN "»«›‹"
@@ -547,6 +551,7 @@ FUNCTION absatzGlatt$(z AS STRING, stil AS STRING) AS STRING
     t = REGEX_REPLACE(t, "(\S) --? ", "\g<1> – ")
     t = REGEX_REPLACE(t, "(\p{L})--(\p{L})", "\g<1>–\g<2>")
     t = REGEX_REPLACE(t, "(\p{L})'(\p{L})", "\g<1>’\g<2>")
+    t = REGEX_REPLACE(t, "\b(\d{1,2})\. (" + MONATSNAMEN + ")\b", "\g<1>." + GESCHUETZT + "\g<2>")
     DIM aus AS STRING = ""
     DIM auf AS BOOLEAN = FALSE
     DIM i AS INTEGER
@@ -593,6 +598,28 @@ FUNCTION textGlatt(text AS STRING, stil AS STRING) AS TUPLE
         END IF
     NEXT
     RETURN (JOIN$(zeilen, LF), anders)
+END FUNCTION
+
+' Eben eingefuegt: text[von, bis). Glaettet die Absaetze, die es beruehrt --
+' aber nur, wenn davor und dahinter alles bleibt, wie es war (dort hat es
+' jemand so gewollt). Gibt, was an seine Stelle kommt; "" = nichts zu tun.
+FUNCTION glattEingefuegt$(text AS STRING, von AS INTEGER, bis AS INTEGER, stil AS STRING) AS STRING
+    IF von < 0 OR bis <= von OR bis > LEN(text) THEN RETURN ""
+    DIM a AS INTEGER = INSTRREV(LEFT$(text, von), LF) + 1
+    DIM rest AS INTEGER = INSTR(MID$(text, bis), LF)
+    DIM e AS INTEGER = IIF(rest < 0, LEN(text), bis + rest)
+    ' mitten in einer Notiz bleibt alles, wie es kam
+    DIM davor AS STRING = LEFT$(text, a)
+    IF INSTRREV(davor, "<!--") > INSTRREV(davor, "-->") THEN RETURN ""
+    DIM stueck AS STRING = MID$(text, a, e - a)
+    DIM neu AS STRING
+    DIM n AS INTEGER
+    (neu, n) = textGlatt(stueck, stil)
+    IF n = 0 THEN RETURN ""
+    DIM vorn AS INTEGER = von - a
+    DIM hinten AS INTEGER = e - bis
+    IF LEFT$(neu, vorn) <> LEFT$(stueck, vorn) OR RIGHT$(neu, hinten) <> RIGHT$(stueck, hinten) THEN RETURN ""
+    RETURN MID$(neu, vorn, LEN(neu) - vorn - hinten)
 END FUNCTION
 
 ' --- Beim Tippen ------------------------------------------------------------------------
@@ -663,6 +690,10 @@ FUNCTION tippHilfe(text AS STRING, pos AS INTEGER, stil AS STRING, deutsch AS BO
     ' ein Wort ist zu Ende
     DIM wort AS STRING = REGEX_FIND(LEFT$(z, n - 1), "\p{L}+$")
     IF wort = "" OR NOT REGEX_TEST(c, "[\s.,;:!?)“«]") THEN RETURN h
+    ' "am 12. Januar": Tag und Monat bleiben in einer Zeile
+    IF deutsch AND REGEX_TEST(LEFT$(z, n - 1), "(?:^|\D)\d{1,2}\. (?:" + MONATSNAMEN + ")$") THEN
+        RETURN NEW Tipphilfe(pos - 2 - LEN(wort), pos - 1 - LEN(wort), GESCHUETZT)
+    END IF
     DIM neu AS STRING = ""
     IF deutsch AND MAPHAS(vertipper, LOWER$(wort)) THEN
         neu = MAPGET(vertipper, LOWER$(wort))

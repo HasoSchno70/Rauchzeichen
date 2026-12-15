@@ -595,6 +595,7 @@ DIM tippAn AS BOOLEAN = einstJa("recht.tippen", TRUE)
 DIM tippStil AS STRING = einstText$("recht.anfuehrung", "deutsch")
 IF ARRAY_INDEXOF(SPLIT$(ANFUEHRUNGEN, " "), tippStil) < 0 THEN tippStil = "deutsch"
 DIM tippStand AS STRING = ""            ' der Text vor dem letzten Anschlag
+DIM einfuegenKam AS BOOLEAN = FALSE     ' Strg+V: die naechste Aenderung ist Eingefuegtes
 DIM rechtFunde AS ARRAY OF Schreibfehler
 DIM rechtErlaubt AS MAP OF INTEGER
 DIM rechtStelle AS INTEGER = -1         ' das Zeichen unter dem letzten Klick
@@ -1721,6 +1722,8 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
         CASE "auszeichnen"
             auszeichnenGeplant = FALSE
             auszeichnen()
+        CASE "eingefuegt"
+            einfuegenKam = TRUE
         CASE "tippen"
             tippenGeplant = FALSE
             IF NOT beendet THEN tippen()

@@ -587,8 +587,13 @@ Rechtsklick.
 **Beim Tippen** wird aus `"so"` gleich „so“, aus ` - ` ein Gedankenstrich, aus
 drei Punkten „…“, aus „nciht“ „nicht“ und aus „DAs“ „Das“. `Strg+Z` nimmt die
 Berichtigung zurück, und dabei bleibt es. Im Menü lässt sie sich abschalten und
-die Form der Anführungen wählen: „so“, »so« oder “so”. *Zeichen im Text
-glätten* macht dasselbe mit einem Text, der schon da ist.
+die Form der Anführungen wählen: „so“, »so« oder “so”. **Eingefügtes**
+(`Strg+V`, Rechtsklick) wird genauso geglättet – nur das Eingefügte, was davor
+und dahinter steht, bleibt; `Strg+Z` holt es so zurück, wie es kam. *Zeichen im
+Text glätten* macht dasselbe mit einem Text, der schon da ist. Zwischen Tag und
+Monat („12. Januar“) setzt es ein geschütztes Leerzeichen: das Datum bricht weder
+auf dem Blatt noch im Druck auseinander, auch nicht das, das eine Briefvorlage
+selbst einträgt.
 
 Die Regeln sagen lieber nichts als etwas Falsches. Grammatik, die man nur
 versteht, wenn man den Satz versteht („Das kleinen Mädchen“), prüfen sie

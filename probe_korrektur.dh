@@ -47,6 +47,19 @@ SUB korrText(was AS STRING)
 END SUB
 
 ' Wie getippt: Zeichen fuer Zeichen, nach jedem das Signal
+' Strg+V: erst "paste-clipboard", dann die Aenderung
+SUB korrEinfuegen(t AS STRING)
+    beiSignal("eingefuegt", "paste-clipboard")
+    IF t = "" THEN RETURN           ' leere Zwischenablage: keine Aenderung
+    GTK_TEXT_INSERT(blatt, t)
+    beiSignal("getippt", "changed")
+    beiSignal("tippen", "timeout")
+END SUB
+
+SUB korrEingefuegt(was AS STRING)
+    PRINT was; ": "; REPLACE$(REPLACE$(GTK_GET_TEXT$(blatt), LF, "/"), !"\u00A0", "~"); " @"; GTK_TEXT_GET_CURSOR(blatt)
+END SUB
+
 SUB korrTippen(t AS STRING)
     DIM i AS INTEGER
     FOR i = 0 TO LEN(t) - 1
@@ -246,6 +259,22 @@ SUB probeKorrSchritt()
             GTK_TEXT_SET_CURSOR(blatt, 0)
             rechtMarkeFolgen()
             korrSicht("Verlassen")
+            ' Eingefuegtes steht wie Getipptes; was davor gerade steht, bleibt
+            DIM gz AS STRING = CHR$(34)
+            textSetzen("Er schrieb: ")
+            GTK_TEXT_SET_CURSOR(blatt, 12)
+            korrEinfuegen(gz + "Komm am 12. Januar" + gz + " ... - gut")
+            korrEingefuegt("Eingefügt")
+            textSetzen(gz + "Zoll" + gz + " und ")
+            GTK_TEXT_SET_CURSOR(blatt, 11)
+            korrEinfuegen(gz + "neu" + gz)
+            korrEingefuegt("Davor gerade")
+            ' leere Zwischenablage: der naechste Anschlag ist ein Anschlag
+            textSetzen("nciht")
+            GTK_TEXT_SET_CURSOR(blatt, 5)
+            korrEinfuegen("")
+            korrTippen(" ")
+            korrEingefuegt("Leer eingefügt")
             textSetzen("")
             entwurfWeg()
             beiSignal("beenden", "activate")
