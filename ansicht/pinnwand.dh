@@ -309,8 +309,12 @@ FUNCTION pinnBefehl(tag AS STRING, signal AS STRING) AS BOOLEAN
             pinnMarkieren(NIL, "")
             von = pinnEintrag(GTK_DRAG_GET_TEXT$())
             IF von < 0 THEN RETURN TRUE
+            DIM vorher AS Ordnung = ordnungMerken(buch, buch.liste[von])
             DIM neu AS INTEGER = ablegen(buch, von, i, pinnDanach(wo))
-            IF neu <> von THEN umgezogen(neu)
+            IF neu <> von THEN
+                umzugMerken(vorher)
+                umgezogen(neu)
+            END IF
     END SELECT
     RETURN TRUE
 END FUNCTION

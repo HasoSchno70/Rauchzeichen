@@ -222,6 +222,7 @@ SUB projektUebernehmen(p AS Projekt, szene AS INTEGER)
     noVergessen()
     buch = p
     gliederungPlatte = READALL(projektDatei$(p))
+    umzuegeVergessen()
     projektOffen = TRUE
     kartenFuerProjekt()
     rechercheFuerProjekt()
@@ -281,6 +282,7 @@ SUB projektSchliessen()
     zielleisteSetzen(FALSE)
     karten = []
     genannt = []
+    umzuegeVergessen()
     projektOffen = FALSE
     blattLoesen()
     woerterHolen()
@@ -379,8 +381,57 @@ SUB eintragVerschieben(hoch AS BOOLEAN)
     IF NOT projektOffen THEN RETURN
     IF NOT stueckeVersorgt() THEN RETURN
     DIM alt AS INTEGER = gewaehlt()
+    IF alt < 0 THEN RETURN
+    DIM vorher AS Ordnung = ordnungMerken(buch, buch.liste[alt])
     DIM neu AS INTEGER = verschieben(buch, alt, hoch)
-    IF neu <> alt THEN umgezogen(neu)
+    IF neu = alt THEN RETURN
+    umzugMerken(vorher)
+    umgezogen(neu)
+END SUB
+
+' Vor dem Umstellen, wie es war: fuer Strg+Z. Was Strg+Y noch haette, gilt
+' danach nicht mehr.
+SUB umzugMerken(vorher AS Ordnung)
+    ARRAY_PUSH(umzuegeZurueck, vorher)
+    IF LEN(umzuegeZurueck) > 100 THEN ARRAY_REMOVE_AT(umzuegeZurueck, 0)
+    umzuegeVor = []
+END SUB
+
+SUB umzuegeVergessen()
+    umzuegeZurueck = []
+    umzuegeVor = []
+    verlaufKnoepfe()
+END SUB
+
+' Strg+Z und Strg+Y, wo man ordnet: das letzte Umstellen geht zurueck oder
+' kommt wieder -- samt Zeit und Straengen, die der Zeitstrahl mit aendert
+SUB umzugImVerlauf(zurueck AS BOOLEAN)
+    IF NOT projektOffen THEN RETURN
+    DIM n AS INTEGER = IIF(zurueck, LEN(umzuegeZurueck), LEN(umzuegeVor))
+    IF n = 0 THEN
+        melden(IIF(zurueck, "Nichts umgestellt, das sich zurücknehmen ließe", "Nichts umgestellt, das sich wiederholen ließe"))
+        RETURN
+    END IF
+    DIM o AS Ordnung = IIF(zurueck, umzuegeZurueck[n - 1], umzuegeVor[n - 1])
+    IF NOT ordnungPasst(buch, o) THEN
+        umzuegeVergessen()
+        melden("Seither kam etwas dazu oder fiel weg – das Umstellen lässt sich nicht mehr zurücknehmen")
+        RETURN
+    END IF
+    IF NOT stueckeVersorgt() THEN RETURN
+    infoHolen()                          ' was rechts getippt ist, gilt noch
+    DIM jetzt AS Ordnung = ordnungMerken(buch, o.wer)
+    IF zurueck THEN
+        ARRAY_REMOVE_AT(umzuegeZurueck, n - 1)
+        ARRAY_PUSH(umzuegeVor, jetzt)
+    ELSE
+        ARRAY_REMOVE_AT(umzuegeVor, n - 1)
+        ARRAY_PUSH(umzuegeZurueck, jetzt)
+    END IF
+    DIM stelle AS INTEGER = ordnungSetzen(buch, o)
+    IF o.wer = infoEintrag THEN infoZeigen(o.wer)
+    umgezogen(stelle)
+    melden(IIF(zurueck, "Zurückgenommen: ", "Wiederholt: ") + "„" + o.wer.titel + "“ umgestellt")
 END SUB
 
 ' Der Eintrag steht jetzt an dieser Stelle
@@ -389,6 +440,7 @@ SUB umgezogen(neu AS INTEGER)
     projektListeBauen(neu)
     IF stueckeVersorgt() THEN blattNeu(neu)
     kapitelZeigen()
+    verlaufKnoepfe()
 END SUB
 
 SUB eintragEntfernen(i AS INTEGER)

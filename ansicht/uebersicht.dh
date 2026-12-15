@@ -24,6 +24,7 @@ SUB uebersichtSetzen(an AS BOOLEAN, als AS STRING = "tabelle")
     ueberAn = an
     ansichtAnwenden()
     uebersichtZeigen()
+    verlaufKnoepfe()
     ' auf dem Brett gilt ein anderes Kapitel als auf dem Blatt
     IF karteOffen <> NIL THEN karteBeziehungenZeigen()
     arbeitsfeldFokus()

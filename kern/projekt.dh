@@ -572,6 +572,61 @@ FUNCTION verschieben(p AS Projekt, i AS INTEGER, hoch AS BOOLEAN) AS INTEGER
     RETURN IIF(ziel < i, ziel, ziel - (ende - i))
 END FUNCTION
 
+' --- Umstellen zuruecknehmen -------------------------------------------------
+' Vor jedem Umzug (Gliederung, Pinnwand, Zeitstrahl) gemerkt: die Reihenfolge,
+' dazu Zeit und Straenge jeder Szene -- der Zeitstrahl aendert beides mit.
+
+CLASS Stellung
+    DIM e AS Eintrag
+    DIM wann AS STRING
+    DIM straenge AS ARRAY OF Strang
+    SUB Init(x AS Eintrag)
+        e = x
+        wann = x.wann
+        straenge = [s FOR s IN x.straenge]
+    END SUB
+END CLASS
+
+CLASS Ordnung
+    DIM stellungen AS ARRAY OF Stellung
+    DIM wer AS Eintrag               ' was umzog: dorthin geht danach die Wahl
+END CLASS
+
+FUNCTION ordnungMerken(p AS Projekt, wer AS Eintrag) AS Ordnung
+    DIM o AS Ordnung = NEW Ordnung()
+    o.wer = wer
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        ARRAY_PUSH(o.stellungen, NEW Stellung(e))
+    NEXT
+    RETURN o
+END FUNCTION
+
+' Gilt sie noch? Nur, solange genau dieselben Eintraege da sind -- eine neue
+' oder entfernte Szene liesse sich sonst nicht unterbringen
+FUNCTION ordnungPasst(p AS Projekt, o AS Ordnung) AS BOOLEAN
+    IF LEN(o.stellungen) <> LEN(p.liste) THEN RETURN FALSE
+    DIM s AS Stellung
+    FOR EACH s IN o.stellungen
+        IF eintragStelle(p, s.e) < 0 THEN RETURN FALSE
+    NEXT
+    RETURN TRUE
+END FUNCTION
+
+' Stellt sie wieder her (vorher ordnungPasst) und sagt, wo steht, was umzog.
+' Ein Strang, den es seither nicht mehr gibt, bleibt weg.
+FUNCTION ordnungSetzen(p AS Projekt, o AS Ordnung) AS INTEGER
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(o.stellungen) - 1
+        DIM s AS Stellung = o.stellungen[i]
+        p.liste[i] = s.e
+        s.e.wann = s.wann
+        s.e.straenge = [t FOR t IN s.straenge]
+        straengeOrdnen(p, s.e)
+    NEXT
+    RETURN eintragStelle(p, o.wer)
+END FUNCTION
+
 FUNCTION szenenAnzahl(p AS Projekt) AS INTEGER
     DIM n AS INTEGER = 0
     DIM e AS Eintrag

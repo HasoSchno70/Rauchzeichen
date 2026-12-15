@@ -917,6 +917,28 @@ eintrag_runter: Zeile 4, Tastatur dort TRUE
   Platte: Berg, Nebel, Anna bleibt, Rauk geht leise, Anna sieht Rauk, Glocke, Tal; gewaehlt Anna sieht Rauk
 eintrag_runter: Zeile 5, Tastatur dort TRUE
   Platte: Berg, Nebel, Anna bleibt, Rauk geht leise, Glocke, Anna sieht Rauk, Tal; gewaehlt Anna sieht Rauk
+rueckgaengig: Zurückgenommen: „Anna sieht Rauk“ umgestellt | Knoepfe TRUE TRUE
+  Platte: Berg, Nebel, Anna bleibt, Rauk geht leise, Anna sieht Rauk, Glocke, Tal; gewaehlt Anna sieht Rauk
+rueckgaengig: Zurückgenommen: „Anna sieht Rauk“ umgestellt | Knoepfe TRUE TRUE
+  Platte: Berg, Nebel, Anna bleibt, Anna sieht Rauk, Rauk geht leise, Glocke, Tal; gewaehlt Anna sieht Rauk
+rueckgaengig: Zurückgenommen: „Anna sieht Rauk“ umgestellt | Knoepfe TRUE TRUE
+  Platte: Berg, Nebel, Anna sieht Rauk, Anna bleibt, Rauk geht leise, Glocke, Tal; gewaehlt Anna sieht Rauk
+rueckgaengig: Zurückgenommen: „Anna sieht Rauk“ umgestellt | Knoepfe TRUE TRUE
+  Platte: Berg, Nebel, Anna bleibt, Anna sieht Rauk, Rauk geht leise, Glocke, Tal; gewaehlt Anna sieht Rauk
+rueckgaengig: Zurückgenommen: „Anna sieht Rauk“ umgestellt | Knoepfe TRUE TRUE
+  Platte: Berg, Nebel, Anna bleibt, Rauk geht leise, Anna sieht Rauk, Glocke, Tal; gewaehlt Anna sieht Rauk
+wiederholen: Wiederholt: „Anna sieht Rauk“ umgestellt | Knoepfe TRUE TRUE
+  Platte: Berg, Nebel, Anna bleibt, Anna sieht Rauk, Rauk geht leise, Glocke, Tal; gewaehlt Anna sieht Rauk
+wiederholen: Wiederholt: „Anna sieht Rauk“ umgestellt | Knoepfe TRUE TRUE
+  Platte: Berg, Nebel, Anna sieht Rauk, Anna bleibt, Rauk geht leise, Glocke, Tal; gewaehlt Anna sieht Rauk
+wiederholen: Wiederholt: „Anna sieht Rauk“ umgestellt | Knoepfe TRUE TRUE
+  Platte: Berg, Nebel, Anna bleibt, Anna sieht Rauk, Rauk geht leise, Glocke, Tal; gewaehlt Anna sieht Rauk
+wiederholen: Wiederholt: „Anna sieht Rauk“ umgestellt | Knoepfe TRUE TRUE
+  Platte: Berg, Nebel, Anna bleibt, Rauk geht leise, Anna sieht Rauk, Glocke, Tal; gewaehlt Anna sieht Rauk
+wiederholen: Wiederholt: „Anna sieht Rauk“ umgestellt | Knoepfe TRUE FALSE
+  Platte: Berg, Nebel, Anna bleibt, Rauk geht leise, Glocke, Anna sieht Rauk, Tal; gewaehlt Anna sieht Rauk
+wiederholen: Nichts umgestellt, das sich wiederholen ließe | Knoepfe TRUE FALSE
+  Platte: Berg, Nebel, Anna bleibt, Rauk geht leise, Glocke, Anna sieht Rauk, Tal; gewaehlt Anna sieht Rauk
 Breit: 3, Titel TRUE
 Nur fertige 3ftks: 1 Szene · 3 Wörter · ● 1 Fertig
   - BERG | 1 Szene · 3 Wörter | kf-1
@@ -932,6 +954,8 @@ Neue Szene 3atkssskst: 4 Szenen · 10 Wörter · ● 1 Fertig · 3 ohne Stand
   - Glocke | 1 Szene · 3 Wörter | kf1 +
   - Anna sieht Rauk | Zwei am Hang. Mehr nicht. | Anna, Rauk | ●  Fertig | 3 | kf1
   - TAL | noch leer | kf-1 +
+  Platte: Berg, Nebel, Anna bleibt, Rauk geht leise, Kamm, Glocke, Anna sieht Rauk, Tal; gewaehlt Kamm
+rueckgaengig: Seither kam etwas dazu oder fiel weg – das Umstellen lässt sich nicht mehr zurücknehmen | Knoepfe FALSE FALSE
   Platte: Berg, Nebel, Anna bleibt, Rauk geht leise, Kamm, Glocke, Anna sieht Rauk, Tal; gewaehlt Kamm
 Klick: Anna bleibt TRUE
 Klick woanders: Rauk geht leise TRUE
@@ -1082,6 +1106,24 @@ Umgezogen: Rauks Suche 3 Szenen; Das Dorf 1 Szene; Die Glocke 1 Szene; 5 Karten
     > 2 Anna bleibt | Anna bleibt. | 5.5.1890 |  | 1 
   [BERG] noch leer
   [Glocke] noch leer
+  Platte: Rauks Suche, Das Dorf, Die Glocke, 
+    # Tal
+    # Nebel
+    Anna bleibt [5.5.1890] +Rauks Suche+Die Glocke
+    Rauk geht leise [3. Mai 1890, abends] +Rauks Suche
+    Anna sieht Rauk [5. Mai 1890] +Rauks Suche+Das Dorf
+    # Berg
+    # Glocke
+Strg+Z: Zurückgenommen: „Anna bleibt“ umgestellt
+  Platte: Rauks Suche, Das Dorf, Die Glocke, 
+    # Tal
+    # Nebel
+    Rauk geht leise [3. Mai 1890, abends] +Rauks Suche
+    Anna sieht Rauk [5. Mai 1890] +Rauks Suche+Das Dorf
+    # Berg
+    # Glocke
+    Anna bleibt [5.5.1890] +Das Dorf+Die Glocke
+Strg+Y: Wiederholt: „Anna bleibt“ umgestellt
   Platte: Rauks Suche, Das Dorf, Die Glocke, 
     # Tal
     # Nebel

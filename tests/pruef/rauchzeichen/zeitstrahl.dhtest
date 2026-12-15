@@ -194,6 +194,81 @@ Vorab nach Erster/2: TRUE [] [] Erster Vorab Tal Nebel Flucht Glocke Hang Traum 
 Rat nach /2: TRUE [] [irgendwann] Vorab Rat Erster Tal Nebel Glocke Hang Traum Berg Flucht TRUE
 Vorab nach /2: FALSE [] [] Vorab Rat Erster Tal Nebel Glocke Hang Traum Berg Flucht TRUE
 
+=== umstellen zuruecknehmen: reihenfolge, zeit und straenge wie vorher
+IMPORT "rz.dh"
+SUB folge(p AS Projekt)
+    DIM namen AS ARRAY OF STRING
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        ARRAY_PUSH(namen, e.titel)
+    NEXT
+    PRINT "Folge: "; JOIN$(namen, " ")
+END SUB
+FUNCTION namens(p AS Projekt, titel AS STRING) AS Eintrag
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        IF e.titel = titel THEN RETURN e
+    NEXT
+    RETURN NIL
+END FUNCTION
+DIM p AS Projekt = projektAusText("D:/Buch", buchText$())
+DIM vorher AS Ordnung = ordnungMerken(p, namens(p, "Nebel"))
+ziehe(p, TRUE, "Nebel", 0, "Tag 5", 1, "", FALSE)
+PRINT "abgelegt an "; ablegen(p, eintragStelle(p, namens(p, "Nebel")), eintragStelle(p, namens(p, "Flucht")), TRUE)
+DIM nachher AS Ordnung = ordnungMerken(p, namens(p, "Nebel"))
+PRINT "passt: "; ordnungPasst(p, vorher)
+DIM stelle AS INTEGER = ordnungSetzen(p, vorher)
+PRINT "zurueck, Nebel an "; stelle; ": "; p.liste[stelle].titel
+folge(p)
+zeigStraenge(p)
+stelle = ordnungSetzen(p, nachher)
+PRINT "wieder, Nebel an "; stelle
+folge(p)
+zeigStraenge(p)
+' eine Szene mehr: das Alte passt nicht mehr hinein
+ARRAY_PUSH(p.liste, NEW Eintrag("szene", "Neu", "szenen/Neu.md"))
+PRINT "mit neuer Szene: "; ordnungPasst(p, vorher)
+ARRAY_REMOVE_AT(p.liste, LEN(p.liste) - 1)
+PRINT "ohne sie: "; ordnungPasst(p, vorher)
+' ein Strang, den es nicht mehr gibt, kommt nicht wieder
+ARRAY_REMOVE_AT(p.straenge, 1)
+ordnungSetzen(p, vorher)
+zeigStraenge(p)
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/_zeitstrahl.dh"
+--- erwartet
+Nebel nach Tag 5/1: TRUE [Dorf] [Tag 5, abends] Vorab Erster Tal Nebel Glocke Hang Traum Berg Rat Flucht TRUE
+abgelegt an 9
+passt: TRUE
+zurueck, Nebel an 3: Nebel
+Folge: Vorab Erster Tal Nebel Glocke Hang Traum Berg Rat Flucht
+Straenge: Rauk | Dorf
+  Vorab [] 
+  Nebel [Tag 2, abends] Rauk
+  Glocke [Tag 2, mittags] Rauk+Dorf
+  Traum [Tag 1] Dorf
+  Rat [irgendwann] 
+  Flucht [Tag 5] Rauk
+wieder, Nebel an 9
+Folge: Vorab Erster Tal Glocke Hang Traum Berg Rat Flucht Nebel
+Straenge: Rauk | Dorf
+  Vorab [] 
+  Glocke [Tag 2, mittags] Rauk+Dorf
+  Traum [Tag 1] Dorf
+  Rat [irgendwann] 
+  Flucht [Tag 5] Rauk
+  Nebel [Tag 5, abends] Dorf
+mit neuer Szene: FALSE
+ohne sie: TRUE
+Straenge: Rauk
+  Vorab [] 
+  Nebel [Tag 2, abends] Rauk
+  Glocke [Tag 2, mittags] Rauk
+  Traum [Tag 1] 
+  Rat [irgendwann] 
+  Flucht [Tag 5] Rauk
+
 === ziehen nach zeit
 IMPORT "rz.dh"
 DIM p AS Projekt = projektAusText("D:/Buch", buchText$())

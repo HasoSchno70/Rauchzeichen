@@ -427,6 +427,8 @@ DIM noZeilen AS ARRAY OF Randnotiz  ' je Zeile der Liste; NIL = der Titel einer 
 DIM noKaesten AS ARRAY OF GTKWIDGET ' ebenso; NIL = nichts abzuhaken
 DIM statBalken AS ARRAY OF GTKWIDGET
 DIM woerterJetzt AS INTEGER = 0     ' Woerter auf dem Blatt, soweit mitgezaehlt
+DIM umzuegeZurueck AS ARRAY OF Ordnung ' wie es vor jedem Umstellen war (Strg+Z, wo man ordnet)
+DIM umzuegeVor AS ARRAY OF Ordnung     ' und was Strg+Y wiederbringt
 DIM zielOffen AS BOOLEAN = FALSE
 
 ' --- Zustand der Fassungen (ansicht/fassungen.dh) --------------------------------
@@ -1074,9 +1076,20 @@ SUB auszeichnen()
 END SUB
 
 SUB verlaufKnoepfe()
-    GTK_SET_PROPERTY(kZurueck, "sensitive", GTK_TEXT_CAN_UNDO(blatt))
-    GTK_SET_PROPERTY(kVor, "sensitive", GTK_TEXT_CAN_REDO(blatt))
+    IF ordnetMan() THEN
+        GTK_SET_PROPERTY(kZurueck, "sensitive", LEN(umzuegeZurueck) > 0)
+        GTK_SET_PROPERTY(kVor, "sensitive", LEN(umzuegeVor) > 0)
+    ELSE
+        GTK_SET_PROPERTY(kZurueck, "sensitive", GTK_TEXT_CAN_UNDO(blatt))
+        GTK_SET_PROPERTY(kVor, "sensitive", GTK_TEXT_CAN_REDO(blatt))
+    END IF
 END SUB
+
+' Uebersicht, Pinnwand oder Zeitstrahl: dort gelten Strg+Z und Strg+Y dem Umstellen
+FUNCTION ordnetMan() AS BOOLEAN
+    IF NOT projektOffen OR NOT ueberAn OR druckSichtbar() THEN RETURN FALSE
+    RETURN ueberAls = "tabelle" OR ueberAls = "pinn" OR ueberAls = "strang"
+END FUNCTION
 
 ' Im Fokus verblasst alles ausser dem Absatz, in dem geschrieben wird
 SUB fokusAuszeichnen()
@@ -1614,7 +1627,12 @@ END FUNCTION
 ' Rueckgaengig und Wiederholen gelten dort, wo geschrieben wird
 SUB imVerlauf(zurueck AS BOOLEAN)
     DIM feld AS GTKWIDGET = schreibFeldJetzt()
-    ' was man nicht sieht, aendert sich nicht; der Vergleich zeigt es
+    ' was man nicht sieht, aendert sich nicht; der Vergleich zeigt es. Wo man
+    ' ordnet (Uebersicht, Pinnwand, Zeitstrahl), geht das Umstellen zurueck.
+    IF feld = blatt AND ordnetMan() THEN
+        umzugImVerlauf(zurueck)
+        RETURN
+    END IF
     IF feld = blatt AND (druckSichtbar() OR (ueberAn AND NOT vergleichAn())) THEN RETURN
     IF feld = blatt THEN textHolen()     ' erst zaehlen, was getippt ist
     DIM ging AS BOOLEAN

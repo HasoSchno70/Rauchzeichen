@@ -164,6 +164,13 @@ SUB probeStrangSchritt()
         CASE 13
             strangLesen("Umgezogen")
             strangPlatte()
+            ' Strg+Z: die Glocke wieder an ihren Platz und in ihren Strang, Strg+Y wieder hin
+            beiSignal("rueckgaengig", "activate")
+            PRINT "Strg+Z: "; GTK_GET_TEXT$(statusLinks)
+            strangPlatte()
+            beiSignal("wiederholen", "activate")
+            PRINT "Strg+Y: "; GTK_GET_TEXT$(statusLinks)
+            strangPlatte()
             ' ins leere Feld eines anderen Kapitels
             strangSchieben("In ein Feld", 1, "3,1", 0.5)
         CASE 14

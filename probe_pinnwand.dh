@@ -43,6 +43,12 @@ SUB pinnTastatur(befehl AS STRING)
     pinnPlatte()
 END SUB
 
+SUB pinnVerlauf(befehl AS STRING)
+    beiSignal(befehl, "activate")
+    PRINT befehl; ": "; GTK_GET_TEXT$(statusLinks); " | Knoepfe "; GTK_GET_PROPERTY_BOOL(kZurueck, "sensitive"); " "; GTK_GET_PROPERTY_BOOL(kVor, "sensitive")
+    pinnPlatte()
+END SUB
+
 SUB probePinnSchritt()
     schritt = schritt + 1
     SELECT CASE schritt
@@ -130,6 +136,15 @@ SUB probePinnSchritt()
             pinnTastatur("eintrag_runter")
             pinnTastatur("eintrag_runter")
             pinnTastatur("eintrag_runter")
+            ' Strg+Z nimmt das Umstellen zurueck, Strg+Y bringt es wieder
+            ' fuenfmal zurueck: der letzte war mit der Maus gezogen
+            DIM z AS INTEGER
+            FOR z = 1 TO 5
+                pinnVerlauf("rueckgaengig")
+            NEXT
+            FOR z = 1 TO 6
+                pinnVerlauf("wiederholen")
+            NEXT
             GTK_SET_PROPERTY(teiler, "position", 240)
             ueberSpalten()
             leisteAnpassen()
@@ -145,6 +160,8 @@ SUB probePinnSchritt()
             beiSignal("titel_fertig", "activate")
             pinnLesen("Neue Szene")
             pinnPlatte()
+            ' seither ist eine Szene dazugekommen: das Alte geht nicht mehr
+            pinnVerlauf("rueckgaengig")
             ' ein Klick waehlt, der zweite gleich danach geht zum Text
             beiSignal("pinn_klick:2", "clicked")
             PRINT "Klick: "; offenEintrag.titel; " "; ueberAn

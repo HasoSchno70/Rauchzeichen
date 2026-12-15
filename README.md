@@ -683,7 +683,7 @@ lange nichts an ihr hängt, ruht er – das sieht man hier auf einen Blick.
 - **Ziehen:** in eine andere Spalte heißt in einen anderen Strang, in eine
   andere Reihe in ein anderes Kapitel oder auf einen anderen Tag – „abends“
   bleibt dabei stehen. Nach Kapiteln geht es auch genau vor oder hinter eine
-  andere Karte.
+  andere Karte. `Strg+Z` nimmt es zurück, samt Tag und Strang.
 - **In den Angaben zur Szene** (`F7`) stehen dazu das Feld *Wann?* und ein
   Knopf je Strang. Verstanden wird, was man so hinschreibt: „3. Mai 1890,
   abends“, „3.5.1890 14:30“, „Mai 1890“, „Ende Mai“, „Sommer 1890“, „1890“ –
@@ -707,6 +707,10 @@ Zusammenfassung, stehen dort die ersten Worte der Szene.
   ein Teil, auf ein anderes gezogen, nimmt dessen Platz ein, mit allem, was
   darin ist. Ein Strich zeigt vorher, wohin es kommt; am Rand rollt die Wand
   mit. Gesichert ist es sofort.
+- **Zurücknehmen:** `Strg+Z` stellt zurück, was zuletzt umgestellt wurde –
+  hier, in der Übersicht, im Zeitstrahl oder links in der Gliederung –, `Strg+Y`
+  bringt es wieder. Kommt seither eine Szene dazu oder fällt eine weg, geht das
+  nicht mehr; Rauchzeichen sagt es dann.
 - **Mit der Tastatur:** die Pfeiltasten gehen von Karte zu Karte, dieselben
   Befehle wie links verschieben sie.
 - **Ein Klick** wählt die Szene (rechts stehen ihre Angaben), ein Doppelklick

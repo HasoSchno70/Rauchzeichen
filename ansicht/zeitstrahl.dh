@@ -499,6 +499,7 @@ SUB strangFall(wo AS STRING)
     IF NOT z.etwas() THEN RETURN
     DIM e AS Eintrag = ueberZeilen[von.zeile].eintrag
     infoHolen()                          ' was rechts getippt ist, gilt noch
+    umzugMerken(ordnungMerken(buch, e))
     DIM stelle AS INTEGER = umziehen(buch, e, strangSpaltenJetzt[von.spalte], strangSpaltenJetzt[strangSpalteVon(wo)], z)
     IF e = infoEintrag THEN infoZeigen(e)
     umgezogen(stelle)
