@@ -91,6 +91,31 @@ FUNCTION laeufeDocx$(bau AS Wordbau, b AS Block, schraeg AS BOOLEAN = FALSE) AS 
     RETURN aus
 END FUNCTION
 
+' Eine Tabelle: Linien oben, unten und zwischen den Reihen, der Kopf fett und
+' auf jeder Seite wiederholt
+FUNCTION tabelleDocx$(bau AS Wordbau, k AS Block) AS STRING
+    DIM linie AS STRING = " w:val='single' w:sz='4' w:space='0' w:color='auto'/>"
+    DIM s AS STRING = w$("<w:tbl><w:tblPr><w:tblW w:w='0' w:type='auto'/><w:jc w:val='center'/><w:tblBorders><w:top" + REPLACE$(linie, "'4'", "'8'") + "<w:bottom" + REPLACE$(linie, "'4'", "'8'") + "<w:insideH" + linie + "</w:tblBorders><w:tblCellMar><w:left w:w='113' w:type='dxa'/><w:right w:w='113' w:type='dxa'/></w:tblCellMar><w:tblLook w:val='0020' w:firstRow='1'/></w:tblPr><w:tblGrid>")
+    DIM j AS INTEGER
+    FOR j = 0 TO k.spalten - 1
+        s = s + w$("<w:gridCol/>")
+    NEXT
+    s = s + "</w:tblGrid>" + LF
+    DIM reihen AS INTEGER = LEN(k.zellen) \ MAX(1, k.spalten)
+    DIM r AS INTEGER
+    FOR r = 0 TO reihen - 1
+        s = s + "<w:tr>" + IIF(r = 0, "<w:trPr><w:tblHeader/></w:trPr>", "")
+        FOR j = 0 TO k.spalten - 1
+            DIM zelle AS Block = k.zellen[r * k.spalten + j]
+            IF r = 0 THEN zelle = kopfZelle(zelle)
+            DIM lage AS STRING = k.lagen[j]
+            s = s + w$("<w:tc><w:tcPr><w:tcW w:w='0' w:type='auto'/></w:tcPr>") + absatzDocx$("", "<w:spacing w:before='40' w:after='40' w:line='240' w:lineRule='auto'/><w:ind w:firstLine='0'/>" + lageDocx$(IIF(lage = "links", "", lage)), laeufeDocx$(bau, zelle)) + "</w:tc>"
+        NEXT
+        s = s + "</w:tr>" + LF
+    NEXT
+    RETURN s + "</w:tbl>" + LF
+END FUNCTION
+
 FUNCTION bildName$(bau AS Wordbau, platz AS INTEGER) AS STRING
     RETURN "bild" + STR$(platz + 1) + IIF(bildArt$(bau.bilder[platz]) = "image/png", ".png", ".jpg")
 END FUNCTION
@@ -187,7 +212,7 @@ FUNCTION dokumentDocx$(b AS Buchtext, bau AS Wordbau, norm AS BOOLEAN, titelei A
         END IF
         ' ein Szenenwechsel ist kein Absatz, an dem eine Notiz haengen koennte
         DIM innen AS STRING = ""
-        IF k.art <> "wechsel" AND k.art <> "bild" THEN innen = laeufeDocx$(bau, k, k.art = "zitat" AND NOT norm)
+        IF k.art <> "wechsel" AND k.art <> "bild" AND k.art <> "tabelle" THEN innen = laeufeDocx$(bau, k, k.art = "zitat" AND NOT norm)
         ' Teil und Kapitel fangen von selbst auf einer neuen an
         DIM umbruch AS STRING = IIF(neu AND k.art <> "teil" AND k.art <> "kapitel", "<w:pageBreakBefore/>", "")
         neu = FALSE
@@ -204,6 +229,10 @@ FUNCTION dokumentDocx$(b AS Buchtext, bau AS Wordbau, norm AS BOOLEAN, titelei A
                 ARRAY_PUSH(zeilen, absatzDocx$("Szenenwechsel", "", laufDocx$("* * *", "")))
             CASE "bild"
                 ARRAY_PUSH(zeilen, bildDocx$(b, bau, k, umbruch))
+            CASE "tabelle"
+                ' Word will zwischen zwei Tabellen einen Absatz, und einer traegt den Umbruch
+                IF umbruch <> "" OR vorher = "tabelle" THEN ARRAY_PUSH(zeilen, absatzDocx$("", umbruch, ""))
+                ARRAY_PUSH(zeilen, tabelleDocx$(bau, k))
             CASE "zitat"
                 ARRAY_PUSH(zeilen, absatzDocx$("Quote", umbruch + lageDocx$(k.lage), innen))
             CASE "brief"
@@ -221,7 +250,8 @@ FUNCTION dokumentDocx$(b AS Buchtext, bau AS Wordbau, norm AS BOOLEAN, titelei A
         frisch = k.art <> "absatz"
         vorher = blockSorte$(k)
     NEXT
-    IF LEN(bau.offen) > 0 THEN ARRAY_PUSH(zeilen, absatzDocx$("", "", laeufeDocx$(bau, NEW Block("absatz", []))))
+    ' auch hinter einer Tabelle am Schluss steht noch ein Absatz
+    IF LEN(bau.offen) > 0 OR vorher = "tabelle" THEN ARRAY_PUSH(zeilen, absatzDocx$("", "", laeufeDocx$(bau, NEW Block("absatz", []))))
     ' eine Normseite: 60 Zeichen zu 7,2 Punkt, 30 Zeilen zu 8,2 mm
     DIM rand AS STRING = IIF(norm, "w:top='1814' w:right='1530' w:bottom='960' w:left='1701' w:header='850' w:footer='500'", "w:top='1418' w:right='1588' w:bottom='1588' w:left='1588' w:header='709' w:footer='850'")
     ARRAY_PUSH(zeilen, w$("<w:sectPr><w:" + IIF(norm, "header", "footer") + "Reference w:type='default' r:id='rId4'/><w:pgSz w:w='11906' w:h='16838'/><w:pgMar " + rand + " w:gutter='0'/>" + IIF(titelei, "<w:titlePg/>", "") + "</w:sectPr></w:body></w:document>") + LF)

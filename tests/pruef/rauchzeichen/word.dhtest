@@ -351,13 +351,14 @@ Text eins.
 
 Text zwei.
 
-a | b c
-| **d**
+| a   | b c   |
+| --- | ----- |
+|     | **d** |
 
 Im Rahmen.
 
 Im Feld.
-(Ein Kommentar steht als Notiz im Text. / Eine Tabelle ist jetzt einfacher Text. / Ein Bild oder Textfeld fehlt.)
+(Ein Kommentar steht als Notiz im Text. / Ein Bild oder Textfeld fehlt.)
 [] [] 0
 1
 

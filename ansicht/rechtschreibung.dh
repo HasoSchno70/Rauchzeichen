@@ -233,6 +233,8 @@ SUB tippen()
     IF eingefuegt AND tippAn THEN
         IF eingefuegtGlaetten(t, vorher, pos) THEN RETURN
     END IF
+    ' in einer Tabelle stehen die Spalten gleich wieder untereinander
+    IF tabelleGetippt(t, vorher, pos, n) THEN RETURN
     IF n < 1 OR n > 3 OR pos < n THEN RETURN
     IF LEFT$(t, pos - n) <> LEFT$(vorher, pos - n) OR MID$(t, pos) <> MID$(vorher, pos - n) THEN RETURN
     DIM i AS INTEGER = pos - n
@@ -405,9 +407,15 @@ END FUNCTION
 ' Berichtigungen, und fuer ein Wort, an dem nichts auszusetzen ist, andere
 FUNCTION rechtZeilen(stelle AS INTEGER) AS ARRAY OF STRING
     DIM aus AS ARRAY OF STRING = rechtAngebot(stelle)
-    IF rechtFehler <> NIL THEN RETURN aus
     DIM z AS STRING
-    FOR EACH z IN synAngebot(stelle)
+    IF rechtFehler = NIL THEN
+        FOR EACH z IN synAngebot(stelle)
+            ARRAY_PUSH(aus, z)
+        NEXT
+    END IF
+    ' der Strich davor nur, wenn noch keiner da ist
+    FOR EACH z IN tabellenAngebot(stelle)
+        IF z = "-" AND (LEN(aus) = 0 OR aus[MAX(0, LEN(aus) - 1)] = "-") THEN CONTINUE
         ARRAY_PUSH(aus, z)
     NEXT
     RETURN aus

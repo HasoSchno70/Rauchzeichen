@@ -42,7 +42,7 @@ END FUNCTION
 ' Eine Zeile in ein anderes Absatzformat: das alte Zeichen weg, das neue davor.
 ' Fliesstext und Zitat stehen danach, wie sie standen.
 FUNCTION zeileMitArt$(zeile AS STRING, art AS STRING) AS STRING
-    IF zeilenArt$(zeile) = "szene" OR zeilenArt$(zeile) = "bild" THEN RETURN zeile
+    IF zeilenArt$(zeile) = "szene" OR zeilenArt$(zeile) = "bild" OR zeilenArt$(zeile) = "tabelle" THEN RETURN zeile
     DIM kern AS STRING = MID$(zeile, praefixLaenge(zeile))
     IF praefixLaenge(zeile) = 0 THEN kern = LTRIM$(zeile)
     RETURN artPraefix$(art) + IIF(lageMoeglichArt(art), lagePraefix$(zeilenLage$(zeile)), "") + kern
@@ -111,6 +111,13 @@ FUNCTION absatzArtBei$(text AS STRING, pos AS INTEGER) AS STRING
 END FUNCTION
 
 FUNCTION absatzLageBei$(text AS STRING, pos AS INTEGER) AS STRING
+    ' in einer Tabelle: wie die Spalte steht
+    DIM t AS Tabelle = tabelleIn(text, pos)
+    IF t <> NIL THEN
+        DIM z, s, v AS INTEGER
+        (z, s, v) = zelleBei(t, text, pos)
+        RETURN IIF(t.lagen[s] = "links", "", t.lagen[s])
+    END IF
     DIM a AS INTEGER = zeilenAnfang(text, pos)
     RETURN zeilenLage$(MID$(text, a, zeilenEnde(text, pos) - a))
 END FUNCTION
@@ -120,6 +127,9 @@ END FUNCTION
 ' `pos` ist die Stelle hinter dem neuen Zeilenende. In einer leeren Zeile hoert
 ' es auf. NIL = hier ist nichts zu tun.
 FUNCTION lageWeiter(text AS STRING, pos AS INTEGER) AS Ersatz
+    ' in einer Tabelle eine Reihe darunter
+    DIM tab AS Ersatz = tabelleEingabe(text, pos)
+    IF tab <> NIL THEN RETURN tab
     DIM a AS INTEGER = zeilenAnfang(text, pos - 1)
     DIM z AS STRING = ohneCr$(MID$(text, a, pos - 1 - a))
     DIM art AS STRING = zeilenArt$(z)
@@ -374,4 +384,163 @@ FUNCTION farbenBei(text AS STRING, pos AS INTEGER) AS TUPLE
         END IF
     NEXT
     RETURN (schrift, grund)
+END FUNCTION
+
+' --- Tabellen (kern/tabelle.dh) ------------------------------------------------------
+
+' Die Tabelle neu, und wo die Schreibmarke danach steht: in derselben Zelle,
+' gleich weit drin. NIL = sie steht schon so da.
+FUNCTION tabelleGlatt(text AS STRING, pos AS INTEGER) AS Ersatz
+    DIM t AS Tabelle = tabelleIn(text, pos)
+    IF t = NIL THEN RETURN NIL
+    DIM z, s, v AS INTEGER
+    (z, s, v) = zelleBei(t, text, pos)
+    DIM neu AS STRING = tabellenText$(t)
+    IF neu = MID$(text, t.von, t.bis - t.von) THEN RETURN NIL
+    DIM p AS INTEGER = zellenStelle(t, z, s, v)
+    RETURN NEW Ersatz(t.von, t.bis, neu, p, p)
+END FUNCTION
+
+' Links (""), mittig oder rechts: in einer Tabelle die ganze Spalte, in der
+' die Schreibmarke steht; sie bleibt in ihrer Zelle. NIL = keine Tabelle.
+FUNCTION tabelleLage(text AS STRING, pos AS INTEGER, lage AS STRING) AS Ersatz
+    DIM t AS Tabelle = tabelleIn(text, pos)
+    IF t = NIL THEN RETURN NIL
+    DIM z, s, v AS INTEGER
+    (z, s, v) = zelleBei(t, text, pos)
+    t.lagen[s] = lage
+    DIM neu AS STRING = tabellenText$(t)
+    DIM p AS INTEGER = zellenStelle(t, z, s, v)
+    RETURN NEW Ersatz(t.von, t.bis, neu, p, p)
+END FUNCTION
+
+' Die Tabelle `t` (aus `text`) neu, und die Zelle markiert
+FUNCTION tabelleMitZelle(t AS Tabelle, reihe AS INTEGER, spalte AS INTEGER) AS Ersatz
+    DIM neu AS STRING = tabellenText$(t)
+    DIM p AS INTEGER = zellenStelle(t, reiheZeile(reihe), spalte, 0)
+    RETURN NEW Ersatz(t.von, t.bis, neu, p, p + LEN(t.zelle$(reihe, spalte)))
+END FUNCTION
+
+' Tab: in die naechste Zelle, ihr Text ist markiert; hinter der letzten kommt
+' eine neue Reihe. Umschalt+Tab (`rueck`) in die vorige.
+FUNCTION tabelleSprung(text AS STRING, pos AS INTEGER, rueck AS BOOLEAN) AS Ersatz
+    DIM t AS Tabelle = tabelleIn(text, pos)
+    IF t = NIL THEN RETURN NIL
+    DIM z, s, v AS INTEGER
+    (z, s, v) = zelleBei(t, text, pos)
+    DIM r AS INTEGER = zeileReihe(z)
+    IF z = 1 THEN
+        ' aus der Trennzeile: vor in die erste Reihe, zurueck in den Kopf
+        r = IIF(rueck, 0, 1)
+        s = IIF(rueck, t.spalten, -1)
+    END IF
+    s = s + IIF(rueck, -1, 1)
+    IF s >= t.spalten THEN
+        s = 0
+        r = r + 1
+    ELSEIF s < 0 THEN
+        IF r = 0 THEN
+            s = 0
+        ELSE
+            s = t.spalten - 1
+            r = r - 1
+        END IF
+    END IF
+    ' hinter der letzten Zelle eine neue Reihe
+    IF r >= t.reihen() THEN reiheEinfuegen(t, t.reihen())
+    RETURN tabelleMitZelle(t, r, s)
+END FUNCTION
+
+' Eingabe in einer Tabelle: `pos` steht hinter dem neuen Zeilenende. Statt die
+' Reihe zu teilen, kommt darunter eine leere. In einer leeren Reihe, hinter der
+' nur noch leere kommen, hoert die Tabelle auf: die leeren gehen weg, es geht
+' nach einer Leerzeile darunter weiter. NIL = keine Tabelle.
+FUNCTION tabelleEingabe(text AS STRING, pos AS INTEGER) AS Ersatz
+    IF pos < 1 THEN RETURN NIL
+    DIM vorher AS STRING = LEFT$(text, pos - 1) + MID$(text, pos)
+    DIM t AS Tabelle = tabelleIn(vorher, pos - 1)
+    IF t = NIL THEN RETURN NIL
+    DIM z, s, v AS INTEGER
+    (z, s, v) = zelleBei(t, vorher, pos - 1)
+    DIM r AS INTEGER = zeileReihe(z)
+    IF z = 1 THEN r = 0
+    DIM leerBisZumEnde AS BOOLEAN = r > 0
+    DIM k AS INTEGER
+    FOR k = MAX(r, 1) TO t.reihen() - 1
+        IF NOT reiheLeer(t, k) THEN leerBisZumEnde = FALSE
+    NEXT
+    IF leerBisZumEnde THEN
+        ' hinter der Tabelle geht es mit einer leeren Zeile weiter
+        WHILE t.reihen() > r
+            reiheEntfernen(t, r)
+        WEND
+        ' (eine Zeile direkt darunter las Markdown noch als Reihe)
+        DIM rest AS STRING = tabellenText$(t) + t.ende + t.ende
+        RETURN NEW Ersatz(t.von, t.bis + 1, rest, t.von + LEN(rest), t.von + LEN(rest))
+    END IF
+    reiheEinfuegen(t, r + 1)
+    DIM e AS Ersatz = tabelleMitZelle(t, r + 1, 0)
+    e.bis = e.bis + 1
+    RETURN e
+END FUNCTION
+
+' Eine neue Tabelle an der Schreibmarke: in eine leere Zeile, sonst unter den
+' Absatz, mit einer Leerzeile davor und dahinter. Die Marke steht im Kopf.
+FUNCTION tabelleEinfuegen(text AS STRING, pos AS INTEGER, spalten AS INTEGER, reihen AS INTEGER) AS Ersatz
+    DIM a AS INTEGER = zeilenAnfang(text, pos)
+    DIM e AS INTEGER = zeilenEnde(text, pos)
+    DIM ende AS STRING = IIF(INSTR(text, CR + LF) >= 0, CR + LF, LF)
+    DIM t AS Tabelle = tabelleLeer(spalten, reihen, ende)
+    DIM neu AS STRING = tabellenText$(t)
+    DIM leer AS BOOLEAN = TRIM$(ohneCr$(MID$(text, a, e - a))) = ""
+    DIM von AS INTEGER = IIF(leer, a, e)
+    DIM bis AS INTEGER = IIF(leer, IIF(MID$(text, e - 1, 1) = CR AND e > a, e - 1, e), e)
+    DIM vorn AS STRING = ""
+    IF NOT leer THEN vorn = ende
+    ' davor eine leere Zeile
+    DIM davorLeer AS BOOLEAN = von = 0
+    IF leer AND a > 0 THEN
+        DIM va AS INTEGER = zeilenAnfang(text, a - 1)
+        davorLeer = TRIM$(ohneCr$(MID$(text, va, a - 1 - va))) = ""
+    END IF
+    IF NOT davorLeer THEN vorn = vorn + ende
+    ' dahinter auch, wenn noch etwas kommt
+    DIM hinten AS STRING = ""
+    ' (die naechste Zeile faengt hinter dem LF an, auch nach CR LF)
+    DIM na AS INTEGER = INSTR(text, LF, bis) + 1
+    IF na > 0 AND na <= LEN(text) THEN
+        IF TRIM$(ohneCr$(MID$(text, na, zeilenEnde(text, na) - na))) <> "" THEN hinten = ende
+    END IF
+    DIM p AS INTEGER = von + LEN(vorn) + t.anfaenge[0]
+    RETURN NEW Ersatz(von, bis, vorn + neu + hinten, p, p)
+END FUNCTION
+
+' Die Reihe oder Spalte an der Schreibmarke: dazu oder weg. `was` ist
+' "reihe+", "spalte+", "reihe-", "spalte-". NIL = keine Tabelle oder es geht
+' nicht (den Kopf entfernen, die letzte Spalte).
+FUNCTION tabelleAendern(text AS STRING, pos AS INTEGER, was AS STRING) AS Ersatz
+    DIM t AS Tabelle = tabelleIn(text, pos)
+    IF t = NIL THEN RETURN NIL
+    DIM z, s, v AS INTEGER
+    (z, s, v) = zelleBei(t, text, pos)
+    DIM r AS INTEGER = zeileReihe(z)
+    IF z = 1 THEN r = 0
+    SELECT CASE was
+        CASE "reihe+"
+            reiheEinfuegen(t, r + 1)
+            RETURN tabelleMitZelle(t, r + 1, s)
+        CASE "spalte+"
+            spalteEinfuegen(t, s + 1)
+            RETURN tabelleMitZelle(t, r, s + 1)
+        CASE "reihe-"
+            IF r = 0 OR z = 1 THEN RETURN NIL
+            reiheEntfernen(t, r)
+            IF t.reihen() = 1 THEN reiheEinfuegen(t, 1)
+            RETURN tabelleMitZelle(t, MIN(r, t.reihen() - 1), s)
+        CASE "spalte-"
+            IF t.spalten = 1 THEN RETURN NIL
+            spalteEntfernen(t, s)
+            RETURN tabelleMitZelle(t, r, MIN(s, t.spalten - 1))
+    END SELECT
+    RETURN NIL
 END FUNCTION

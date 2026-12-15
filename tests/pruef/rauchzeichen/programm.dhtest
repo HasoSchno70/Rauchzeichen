@@ -3209,3 +3209,48 @@ Vor dem Verlassen: [beziehung] TRUE
 Umgeordnet: 1 ab 1 · Ankunft / ab 2 · Glut
 Verlassen: [karten] FALSE TRUE FALSE
 Ende.
+
+=== tabelle: einfuegen, tippen, tab, eingabe, strg+z, menue, knoepfe
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei daten/einstellungen.ini
+[ansicht]
+rechts=
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-tabelle
+--- erwartet
+Eingefuegt: Die Drachen://| []    |     |/| --- | --- |/|     |     |/|     |     |//Danach.
+Meldung: Tab springt in die nächste Zelle, die Eingabetaste macht eine Reihe darunter
+Getippt: Die Drachen://| Figur[] |     |/| ----- | --- |/|       |     |/|       |     |//Danach.
+Tab, getippt: Die Drachen://| Figur | Alter[] |/| ----- | ----- |/|       |       |/|       |       |//Danach.
+Erste Reihe: Die Drachen://| Figur | Alter |/| ----- | ----- |/| Rauk  | 312[]   |/|       |       |//Danach.
+Umschalt+Tab: Die Drachen://| Figur | Alter |/| ----- | ----- |/| [Rauk]  | 312   |/|       |       |//Danach.
+Strg+Z: Die Drachen://| Figur | Alter |/| ----- | ----- |/| Rauk  | 31    |/|       |       |[]//Danach.
+Geloescht: Die Drachen://| Figur | Alter |/| ----- | ----- |/| Rauk  | 3[]     |/|       |       |//Danach.
+Eingabe: Die Drachen://| Figur | Alter |/| ----- | ----- |/| Rauk  | 3     |/| []      |       |/|       |       |//Danach.
+Noch eine: Die Drachen://| Figur | Alter |/| ----- | ----- |/| Rauk  | 3     |/| Mira  |       |/| []      |       |/|       |       |//Danach.
+Leer beendet: Die Drachen://| Figur | Alter |/| ----- | ----- |/| Rauk  | 3     |/| Mira  |       |//[]//Danach.
+Strg+Z: Die Drachen://| Figur | Alter |/| ----- | ----- |/| Rauk  | 3     |/| Mira  |       |/|       |       |/|       |       |[]//Danach.
+Tab in die naechste Reihe: Die Drachen://| Figur | Alter |/| ----- | ----- |/| Rauk  | 3     |/| Mira  |       |/| []      |       |/|       |       |//Danach.
+Tab am Ende: Die Drachen://| Figur | Alter |/| ----- | ----- |/| Rauk  | 3     |/| Mira  |       |/| Ole   | []      |/|       |       |//Danach.
+Spalte dazu: Die Drachen://| Figur | Alter | []    |/| ----- | ----- | --- |/| Rauk  | 3     |     |/| Mira  |       |     |/| Ole   |       |     |/|       |       |     |//Danach.
+Spalte weg: Die Drachen://| Figur | [Alter] |/| ----- | ----- |/| Rauk  | 3     |/| Mira  |       |/| Ole   |       |/|       |       |//Danach.
+Kopf weg: Der Kopf der Tabelle bleibt
+Reihe weg: Die Drachen://| Figur | Alter |/| ----- | ----- |/| Rauk  | 3     |/| [Ole]   |       |/|       |       |//Danach.
+Ausgerichtet: | a[]              |  b  |/| -------------- | :-: |/| lang und breit |  x  |
+Noch einmal: Die Spalten stehen schon untereinander
+Knoepfe links: TRUE FALSE FALSE
+Rechts: |              a |  b  |/| -------------: | :-: |/| la[]ng und breit |  x  |
+Knoepfe: FALSE FALSE TRUE
+Derselbe Knopf: | a              |  b  |/| -------------- | :-: |/| la[]ng und breit |  x  |
+Angebot: - tab:reihe+=Reihe darunter tab:spalte+=Spalte rechts daneben tab:reihe-=Reihe entfernen tab:spalte-=Spalte entfernen tab:glatt=Spalten ausrichten
+Ein Strich davor: TRUE
+Daneben: 0
+Auszeichnung: TRUE TRUE TRUE FALSE
+Ohne Trennzeile: FALSE
+Tab ohne Tabelle: | k	[]ein Kopf/Text
+Ende.

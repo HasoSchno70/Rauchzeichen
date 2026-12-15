@@ -1,0 +1,111 @@
+' Rauchzeichen -- Tabellen auf dem Blatt (kern/tabelle.dh, kern/format.dh)
+'
+' Bearbeiten -> Tabelle (Strg+Umschalt+T) setzt eine neue an die
+' Schreibmarke. Darin springt Tab in die naechste Zelle (hinter der letzten
+' kommt eine neue Reihe), Umschalt+Tab zurueck, die Eingabetaste macht eine
+' Reihe darunter. Wer tippt, behaelt die Spalten untereinander: jede Aenderung
+' richtet die Tabelle gleich aus, mit dem Anschlag ein Schritt fuer Strg+Z.
+
+CONST TABELLE_SPALTEN = 2
+CONST TABELLE_REIHEN = 2
+
+' Die Aenderung, wie ein Ersatz sie sagt; steht schon alles so da, nur die Auswahl
+SUB tabEinsetzen(e AS Ersatz)
+    IF e.text = MID$(letzterText, e.von, e.bis - e.von) THEN
+        GTK_TEXT_SELECT(blatt, e.selVon, e.selBis)
+        GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+        RETURN
+    END IF
+    ersetzenDurch(e)
+END SUB
+
+FUNCTION tabelleBefehl(tag AS STRING) AS BOOLEAN
+    IF tag <> "tabelle_neu" AND LEFT$(tag, 4) <> "tab:" THEN RETURN FALSE
+    textHolen()
+    DIM pos AS INTEGER = GTK_TEXT_GET_CURSOR(blatt)
+    IF tag = "tabelle_neu" THEN
+        IF tabelleIn(letzterText, pos) <> NIL THEN
+            melden("Hier steht schon eine Tabelle")
+            RETURN TRUE
+        END IF
+        ersetzenDurch(tabelleEinfuegen(letzterText, pos, TABELLE_SPALTEN, TABELLE_REIHEN))
+        melden("Tab springt in die nächste Zelle, die Eingabetaste macht eine Reihe darunter")
+        RETURN TRUE
+    END IF
+    IF tabelleIn(letzterText, pos) = NIL THEN
+        melden("Die Schreibmarke steht in keiner Tabelle")
+        RETURN TRUE
+    END IF
+    DIM e AS Ersatz
+    IF tag = "tab:glatt" THEN
+        e = tabelleGlatt(letzterText, pos)
+        IF e = NIL THEN
+            melden("Die Spalten stehen schon untereinander")
+            RETURN TRUE
+        END IF
+    ELSE
+        e = tabelleAendern(letzterText, pos, MID$(tag, 4))
+        IF e = NIL THEN
+            melden(IIF(tag = "tab:spalte-", "Die letzte Spalte bleibt", "Der Kopf der Tabelle bleibt"))
+            RETURN TRUE
+        END IF
+    END IF
+    tabEinsetzen(e)
+    RETURN TRUE
+END FUNCTION
+
+' Tab und Umschalt+Tab in einer Tabelle; TRUE = verbraucht
+FUNCTION tabelleTaste(w AS GTKWIDGET) AS BOOLEAN
+    DIM taste AS STRING = GTK_EVENT_GET_KEY$()
+    IF taste <> "Tab" AND taste <> "ISO_Left_Tab" AND taste <> "KP_Tab" THEN RETURN FALSE
+    IF GTK_EVENT_HAS("ctrl") OR GTK_EVENT_HAS("alt") THEN RETURN FALSE
+    textHolen()
+    DIM e AS Ersatz = tabelleSprung(letzterText, GTK_TEXT_GET_CURSOR(blatt), taste = "ISO_Left_Tab" OR GTK_EVENT_HAS("shift"))
+    IF e = NIL THEN RETURN FALSE
+    tabEinsetzen(e)
+    RETURN TRUE
+END FUNCTION
+
+' Was das Rechtsklick-Menue in einer Tabelle anbietet ("tag<TAB>Text")
+FUNCTION tabellenAngebot(stelle AS INTEGER) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    IF stelle < 0 OR tabelleIn(letzterText, stelle) = NIL THEN RETURN aus
+    DIM t AS STRING = CHR$(9)
+    RETURN ["-", "tab:reihe+" + t + "Reihe darunter", "tab:spalte+" + t + "Spalte rechts daneben", "tab:reihe-" + t + "Reihe entfernen", "tab:spalte-" + t + "Spalte entfernen", "tab:glatt" + t + "Spalten ausrichten"]
+END FUNCTION
+
+' Gleich nach einem Anschlag in einer Tabelle (aus tippen): die Spalten
+' wieder untereinander, mit dem Anschlag ein Schritt fuer Strg+Z. `n` Zeichen
+' kamen hinter der Marke dazu (weniger als 0: gingen weg). TRUE = erledigt.
+FUNCTION tabelleGetippt(t AS STRING, vorher AS STRING, pos AS INTEGER, n AS INTEGER) AS BOOLEAN
+    IF n = 0 OR ABS(n) > 3 OR pos < 0 OR pos > LEN(t) THEN RETURN FALSE
+    IF n > 0 THEN
+        IF pos < n THEN RETURN FALSE
+        IF LEFT$(t, pos - n) <> LEFT$(vorher, pos - n) OR MID$(t, pos) <> MID$(vorher, pos - n) THEN RETURN FALSE
+        DIM dazu AS STRING = MID$(t, pos - n, n)
+        IF INSTR(dazu, LF) >= 0 OR INSTR(dazu, CHR$(9)) >= 0 THEN RETURN FALSE
+    ELSE
+        IF LEFT$(t, pos) <> LEFT$(vorher, pos) OR MID$(t, pos) <> MID$(vorher, pos - n) THEN RETURN FALSE
+        IF INSTR(MID$(vorher, pos, -n), LF) >= 0 THEN RETURN FALSE
+    END IF
+    DIM a AS INTEGER = zeilenAnfang(t, pos)
+    IF NOT tabellenZeile(MID$(t, a, zeilenEnde(t, a) - a)) THEN RETURN FALSE
+    DIM e AS Ersatz = tabelleGlatt(t, pos)
+    IF e = NIL THEN RETURN FALSE
+    IF INSTR(MID$(t, e.von, e.bis - e.von), NAHT) >= 0 THEN RETURN FALSE
+    DIM einer AS BOOLEAN = FALSE
+    IF GTK_TEXT_UNDO(blatt) THEN
+        IF GTK_GET_TEXT$(blatt) = vorher THEN
+            GTK_TEXT_REPLACE(blatt, e.von, e.bis - n, e.text)
+            einer = TRUE
+        ELSE
+            GTK_TEXT_REDO(blatt)
+        END IF
+    END IF
+    IF NOT einer THEN GTK_TEXT_REPLACE(blatt, e.von, e.bis, e.text)
+    GTK_TEXT_SET_CURSOR(blatt, e.selVon)
+    tippStand = LEFT$(t, e.von) + e.text + MID$(t, e.bis)
+    RETURN TRUE
+END FUNCTION
+
+GTK_CONNECT(blatt, "key-press-event", tabelleTaste)

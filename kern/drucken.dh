@@ -69,11 +69,7 @@ END FUNCTION
 
 FUNCTION briefText(b AS Brief) AS Buchtext
     DIM aus AS Buchtext = NEW Buchtext(b.betreff, "", "de")
-    DIM zeile AS STRING
-    FOR EACH zeile IN SPLIT$(b.text, LF)
-        zeile = ohneCr$(zeile)
-        blockAnfuegen(aus, zeilenBlock(zeile, FALSE, TRUE))
-    NEXT
+    zeilenAnfuegen(aus, SPLIT$(b.text, LF), FALSE, TRUE)
     fussnotenZaehlen(aus)
     RETURN aus
 END FUNCTION

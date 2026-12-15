@@ -1,0 +1,296 @@
+' Tabellen: Markdown mit Strichen, auf dem Blatt in fester Breite und
+' ausgerichtet. Erkennen, ausrichten, Tab, Eingabe, Reihen und Spalten, die
+' Lage der Spalten, die Auszeichnung und jede Ausgabe.
+
+=== erkennen und zerlegen
+IMPORT "rz.dh"
+DIM z AS STRING
+FOR EACH z IN ["| a | b |", "  |a|b", "| --- | :-: |", "|:--|--:|", "| - |", "a | b", "|"]
+    PRINT "["; z; "] "; zeilenArt$(z); " "; tabellenZeile(z); " "; trennZeile(z); " ("; JOIN$(zellenAus(z), ","); ")"
+NEXT
+PRINT "Lagen: "; JOIN$([spaltenLage$(x) FOR x IN ["---", ":--", ":-:", "--:", ":"]], ",")
+PRINT "Striche: "; JOIN$([STR$(x) FOR x IN zellenStriche("| a \| b | c |")], ",")
+' eine Tabelle braucht ihre Trennzeile gleich unter dem Kopf
+PRINT "Arten: "; JOIN$([STR$(x) FOR x IN tabellenZeilen(["Text", "| a | b |", "| - | - |", "| 1 | 2 |", "| 3", "", "| x |", "| y |"])], ",")
+PRINT "Strich darueber: "; JOIN$([STR$(x) FOR x IN tabellenZeilen(["| x |", "| a |", "| - |", "| 1 |", "", "| b |", "| - |"])], ",")
+DIM text AS STRING = "Davor" + LF + LF + "| Figur | Alter |" + CHR$(13) + LF + "|---|--:|" + CHR$(13) + LF + "| Rauk | 312" + CHR$(13) + LF + "|Mira|7|extra|" + LF + LF + "Danach"
+DIM t AS Tabelle = tabelleIn(text, INSTR(text, "Mira"))
+PRINT "Tabelle: "; t.von; "-"; t.bis; " "; t.spalten; " Spalten, "; t.reihen(); " Reihen ["; JOIN$(t.lagen, ","); "] ["; JOIN$(t.zellen, ","); "] Ende "; LEN(t.ende)
+PRINT "Daneben: "; tabelleIn(text, 2) = NIL; " "; tabelleIn(text, LEN(text)) = NIL; " "; tabelleIn("| a |" + LF + "| b |", 1) = NIL
+PRINT "Text: "; eineZeile$(tabellenText$(t))
+PRINT "Zelle: "; zellenText$("a \| b")
+--- datei rz.dh
+IMPORT "{sammlung}/_ausrichtung.dh"
+--- erwartet
+[| a | b |] tabelle TRUE FALSE (a,b)
+[  |a|b] tabelle TRUE FALSE (a,b)
+[| --- | :-: |] tabelle TRUE TRUE (---,:-:)
+[|:--|--:|] tabelle TRUE TRUE (:--,--:)
+[| - |] tabelle TRUE TRUE (-)
+[a | b]  FALSE FALSE (b)
+[|] tabelle TRUE FALSE ()
+Lagen: ,links,mitte,rechts,links
+Striche: 0,9,13
+Arten: 0,1,2,3,3,0,0,0
+Strich darueber: 0,0,0,0,0,1,2
+Tabelle: 7-65 3 Spalten, 3 Reihen [,rechts,] [Figur,Alter,,Rauk,312,,Mira,7,extra] Ende 2
+Daneben: TRUE TRUE TRUE
+Text: | Figur | Alter |       |<CR>|| ----- | ----: | ----- |<CR>|| Rauk  |   312 |       |<CR>|| Mira  |     7 | extra |
+Zelle: a | b
+
+=== ausrichten, tab, umschalt+tab
+IMPORT "rz.dh"
+DIM text AS STRING = "Davor" + LF + LF + "| Figur | Alter |" + LF + "| --- | --: |" + LF + "| Rauk | 312 |" + LF + LF + "Danach"
+DIM p AS INTEGER = INSTR(text, "Figur")
+PRINT "Glatt:"
+zeigErsatz(text, tabelleGlatt(text, p + 2))
+zeigErsatz(text, tabelleGlatt(tabellenText$(tabelleIn(text, p)), 2))
+zeigErsatz("ohne", tabelleGlatt("ohne", 1))
+PRINT "Tab:"
+zeigErsatz(text, tabelleSprung(text, p, FALSE))
+zeigErsatz(text, tabelleSprung(text, INSTR(text, "312"), FALSE))
+zeigErsatz(text, tabelleSprung(text, INSTR(text, "Rauk"), TRUE))
+zeigErsatz(text, tabelleSprung(text, p, TRUE))
+zeigErsatz(text, tabelleSprung(text, INSTR(text, "--:"), FALSE))
+zeigErsatz(text, tabelleSprung(text, INSTR(text, "--:"), TRUE))
+zeigErsatz(text, tabelleSprung(text, 2, FALSE))
+--- datei rz.dh
+IMPORT "{sammlung}/_ausrichtung.dh"
+--- erwartet
+Glatt:
+[Davor||| Figur | Alter ||| ----- | ----: ||| Rauk  |   312 |||Danach] 11-11
+nichts
+nichts
+Tab:
+[Davor||| Figur | Alter ||| ----- | ----: ||| Rauk  |   312 |||Danach] 17-22
+[Davor||| Figur | Alter ||| ----- | ----: ||| Rauk  |   312 |||       |       |||Danach] 63-63
+[Davor||| Figur | Alter ||| ----- | ----: ||| Rauk  |   312 |||Danach] 17-22
+[Davor||| Figur | Alter ||| ----- | ----: ||| Rauk  |   312 |||Danach] 9-14
+[Davor||| Figur | Alter ||| ----- | ----: ||| Rauk  |   312 |||Danach] 45-49
+[Davor||| Figur | Alter ||| ----- | ----: ||| Rauk  |   312 |||Danach] 17-22
+nichts
+
+=== eingabe: reihe darunter, leere am ende beenden
+IMPORT "rz.dh"
+DIM text AS STRING = "| a | b |" + LF + "| - | - |" + LF + "| Rauk | 312 |" + LF + "Danach"
+' mitten in Rauk: die Reihe bleibt ganz, darunter kommt eine leere
+DIM q AS INTEGER = INSTR(text, "Rauk") + 2
+DIM mit AS STRING = LEFT$(text, q) + LF + MID$(text, q)
+zeigErsatz(mit, tabelleEingabe(mit, q + 1))
+' im Kopf: die erste Reihe
+q = INSTR(text, " b") + 2
+mit = LEFT$(text, q) + LF + MID$(text, q)
+zeigErsatz(mit, tabelleEingabe(mit, q + 1))
+' in einer leeren Reihe, hinter der nur leere kommen, ist Schluss
+DIM leer AS STRING = "| a | b |" + LF + "| - | - |" + LF + "| x |   |" + LF + "|   |   |" + LF + "|   |   |"
+q = INSTR(leer, LF + "|   |   |") + 3
+mit = LEFT$(leer, q) + LF + MID$(leer, q)
+zeigErsatz(mit, tabelleEingabe(mit, q + 1))
+' eine leere Reihe mitten drin beendet nichts
+DIM mitten AS STRING = "| a | b |" + LF + "| - | - |" + LF + "|   |   |" + LF + "| x | y |"
+q = INSTR(mitten, LF + "|   |   |") + 3
+mit = LEFT$(mitten, q) + LF + MID$(mitten, q)
+zeigErsatz(mit, tabelleEingabe(mit, q + 1))
+' ausserhalb einer Tabelle: nichts, lageWeiter macht weiter wie bisher
+zeigErsatz("Text" + LF, tabelleEingabe("Text" + LF, 5))
+zeigErsatz(mit, lageWeiter(mit, q + 1))
+--- datei rz.dh
+IMPORT "{sammlung}/_ausrichtung.dh"
+--- erwartet
+[| a    | b   ||| ---- | --- ||| Rauk | 312 |||      |     ||Danach] 47-47
+[| a    | b   ||| ---- | --- |||      |     ||| Rauk | 312 ||Danach] 32-32
+[| a   | b   ||| --- | --- ||| x   |     |||] 43-43
+[| a   | b   ||| --- | --- |||     |     |||     |     ||| x   | y   |] 44-44
+nichts
+[| a   | b   ||| --- | --- |||     |     |||     |     ||| x   | y   |] 44-44
+
+=== einfuegen, reihen und spalten, lage der spalte
+IMPORT "rz.dh"
+PRINT "Einfuegen:"
+zeigErsatz("Text hier" + LF + "Weiter", tabelleEinfuegen("Text hier" + LF + "Weiter", 3, 2, 1))
+zeigErsatz("Text" + LF + LF + LF + "Weiter", tabelleEinfuegen("Text" + LF + LF + LF + "Weiter", 6, 3, 2))
+zeigErsatz("", tabelleEinfuegen("", 0, 2, 1))
+zeigErsatz("a" + CHR$(13) + LF + "b", tabelleEinfuegen("a" + CHR$(13) + LF + "b", 0, 1, 1))
+DIM text AS STRING = "| Figur | Alter |" + LF + "| --- | --: |" + LF + "| Rauk | 312 |" + LF + "| Mira | 7 |"
+DIM r AS INTEGER = INSTR(text, "Rauk")
+PRINT "Aendern:"
+DIM was AS STRING
+FOR EACH was IN ["reihe+", "spalte+", "reihe-", "spalte-"]
+    PRINT was; " ";
+    zeigErsatz(text, tabelleAendern(text, r, was))
+NEXT
+PRINT "Kopf weg: ";
+zeigErsatz(text, tabelleAendern(text, 2, "reihe-"))
+PRINT "Letzte Spalte weg: ";
+zeigErsatz("| a |" + LF + "| - |" + LF + "| b |", tabelleAendern("| a |" + LF + "| - |" + LF + "| b |", 2, "spalte-"))
+PRINT "Lage:"
+zeigErsatz(text, tabelleLage(text, r, "mitte"))
+zeigErsatz(text, tabelleLage(text, INSTR(text, "312"), ""))
+PRINT "Knoepfe: ["; absatzLageBei$(text, r); "] ["; absatzLageBei$(text, INSTR(text, "312")); "] "; tabelleLage("Text", 1, "mitte") = NIL
+--- datei rz.dh
+IMPORT "{sammlung}/_ausrichtung.dh"
+--- erwartet
+Einfuegen:
+[Text hier|||     |     ||| --- | --- |||     |     |||Weiter] 13-13
+[Text|||     |     |     ||| --- | --- | --- |||     |     |     |||     |     |     |||Weiter] 8-8
+[|     |     ||| --- | --- |||     |     |] 2-2
+[a<CR>|<CR>||     |<CR>|| --- |<CR>||     |<CR>|<CR>|b] 7-7
+Aendern:
+reihe+ [| Figur | Alter ||| ----- | ----: ||| Rauk  |   312 |||       |       ||| Mira  |     7 |] 56-56
+spalte+ [| Figur |     | Alter ||| ----- | --- | ----: ||| Rauk  |     |   312 ||| Mira  |     |     7 |] 58-58
+reihe- [| Figur | Alter ||| ----- | ----: ||| Mira  |     7 |] 38-42
+spalte- [| Alter ||| ----: |||   312 |||     7 |] 24-27
+Kopf weg: nichts
+Letzte Spalte weg: nichts
+Lage:
+[| Figur | Alter ||| :---: | ----: ||| Rauk  |   312 ||| Mira  |     7 |] 38-38
+[| Figur | Alter ||| ----- | ----- ||| Rauk  | 312   ||| Mira  | 7     |] 46-46
+Knoepfe: [] [rechts] TRUE
+
+=== auszeichnung auf dem blatt
+IMPORT "rz.dh"
+DIM t AS STRING = "Text | kein" + LF + "| **Name** | Alter |" + LF + "| --- | --: |" + LF + "| Rauk \| x | 312 |" + LF + "| eine Zelle |"
+DIM b AS Bereich
+FOR EACH b IN auszeichnungen(t)
+    PRINT b.tag; " ["; eineZeile$(MID$(t, b.von, b.bis - b.von)); "]"
+NEXT
+' Formatieren laesst eine Tabellenzeile, wie sie ist
+PRINT zeileMitArt$("| a | b |", "h2"); " / "; absatzArtBei$(t, INSTR(t, "Rauk"))
+--- datei rz.dh
+IMPORT "{sammlung}/_ausrichtung.dh"
+--- erwartet
+tabelle [| **Name** | Alter |]
+tabellenkopf [| **Name** | Alter |]
+zeichen [|]
+zeichen [|]
+zeichen [|]
+fett [**Name**]
+zeichen [**]
+zeichen [**]
+tabelle [| --- | --: |]
+zeichen [| --- | --: |]
+tabelle [| Rauk \| x | 312 |]
+zeichen [|]
+zeichen [|]
+zeichen [|]
+tabelle [| eine Zelle |]
+zeichen [|]
+zeichen [|]
+| a | b | / tabelle
+
+=== buch: zellen mit ihren laeufen, fussnoten mitgezaehlt
+IMPORT "rz.dh"
+DIM text AS STRING = "Vorn^[eins]." + LF + LF + "| Figur | Alter |" + LF + "| --- | --: |" + LF + "| **Rauk** | 312^[zwei] |" + LF + "| 1. Platz | \| |" + LF + "Danach^[drei]."
+DIM b AS Buchtext = buchAusText(text, "x", "a", "de")
+DIM k AS Block
+FOR EACH k IN b.bloecke
+    PRINT k.art; " "; blockText$(k); " "; k.spalten; " ["; JOIN$(k.lagen, ","); "] "; JOIN$([JOIN$([l.stil + ":" + l.text + IIF(l.stil = "fussnote", STR$(l.nr), "") FOR l IN z.laeufe], "+") FOR z IN k.zellen], " | ")
+NEXT
+' ohne Trennzeile ist es ein Absatz
+PRINT JOIN$([x.art + ":" + blockText$(x) FOR x IN buchAusText("| a | b |" + LF + "| c |", "x", "a", "de").bloecke], " / ")
+--- datei rz.dh
+IMPORT "{sammlung}/_ausrichtung.dh"
+--- erwartet
+absatz Vorn. 0 [] 
+tabelle  2 [,rechts] :Figur | :Alter | fett:Rauk | :312+fussnote:2 | :1. Platz | :|
+absatz Danach. 0 [] 
+absatz:| a | b | / absatz:| c |
+
+=== html, epub und word
+IMPORT "rz.dh"
+DIM text AS STRING = "Vorn." + LF + LF + "| Figur | Alter | Farbe |" + LF + "| --- | --: | :-: |" + LF + "| *Rauk* | 312 | rot |" + LF + LF + "Danach."
+DIM b AS Buchtext = buchAusText(text, "x", "a", "de")
+PRINT REGEX_REPLACE(bloeckeHtml$(b, 0, LEN(b.bloecke), 2, TRUE), "\n+$", "")
+PRINT "EPUB: "; INSTR(epubStil$(), "td.rechts") >= 0
+DIM bau AS Wordbau = NEW Wordbau()
+DIM w AS STRING = tabelleDocx$(bau, b.bloecke[1])
+PRINT "Word: "; LEN(REGEX_FIND_ALL(w, "<w:tr>")); " Reihen, "; LEN(REGEX_FIND_ALL(w, "<w:tc>")); " Zellen, Kopf wiederholt "; INSTR(w, "<w:tblHeader/>") >= 0
+PRINT "Kopf fett: "; INSTR(w, "<w:b/>") > 0 AND INSTR(w, "<w:b/>") < INSTR(w, "</w:tr>"); ", rechts "; INSTR(w, "<w:jc w:val=" + CHR$(34) + "right" + CHR$(34) + "/>") >= 0; ", mitte "; INSTR(w, "<w:jc w:val=" + CHR$(34) + "center" + CHR$(34) + "/>") >= 0
+' am Schluss steht hinter der Tabelle noch ein Absatz, und zwischen zweien auch
+DIM d AS STRING = dokumentDocx$(buchAusText("| a |" + LF + "| - |" + LF + "| b |" + LF + LF + "| c |" + LF + "| - |", "x", "a", "de"), NEW Wordbau(), FALSE, FALSE)
+PRINT "Dokument: "; REGEX_REPLACE(REGEX_REPLACE(REGEX_REPLACE(MID$(d, INSTR(d, "<w:body>") + 8, INSTR(d, "<w:sectPr>") - INSTR(d, "<w:body>") - 8), "(?s)<w:tbl>.*?</w:tbl>", "T"), "(?s)<w:p>.*?</w:p>|<w:p/>", "P"), "\s", "")
+--- datei rz.dh
+IMPORT "{sammlung}/_ausrichtung.dh"
+--- erwartet
+<p class="erster">Vorn.</p>
+<table><thead><tr><th>Figur</th><th class="rechts">Alter</th><th class="mitte">Farbe</th></tr></thead><tbody><tr><td><em>Rauk</em></td><td class="rechts">312</td><td class="mitte">rot</td></tr></tbody></table>
+<p class="erster">Danach.</p>
+EPUB: TRUE
+Word: 2 Reihen, 6 Zellen, Kopf wiederholt TRUE
+Kopf fett: TRUE, rechts TRUE, mitte TRUE
+Dokument: TPTP
+
+=== pdf: linien, kopf fett, spalten, ueber die seite
+IMPORT "rz.dh"
+DIM zeilen AS ARRAY OF STRING = ["Vorn.", "", "| Name | Alter | Was man sagt |", "| --- | --: | :-: |", "| **Rauk** | 312 | Der älteste von allen, er hütet den Eingang zur Höhle und spricht selten. |", "| Mira | 7 | jung |", "", "Danach."]
+DIM a AS Satzart = buchseite("a5", "serif", 11.0, TRUE, FALSE, NIL)
+DIM s AS Satz = setzen(buchAusText(JOIN$(zeilen, LF), "", "", "de"), a, buchSchriften([]))
+DIM seite AS Seite = s.seiten[0]
+PRINT "Linien: "; LEN(seite.striche); ", alle gleich lang "; ABS((seite.striche[0].x2 - seite.striche[0].x1) - (seite.striche[2].x2 - seite.striche[2].x1)) < 0.01
+DIM st AS Stueck
+DIM name AS Stueck = NIL
+DIM rauk AS Stueck = NIL
+DIM alt AS Stueck = NIL
+DIM sieben AS Stueck = NIL
+DIM jung AS Stueck = NIL
+FOR EACH st IN seite.stuecke
+    IF TRIM$(st.text) = "Name" THEN name = st
+    IF TRIM$(st.text) = "Rauk" THEN rauk = st
+    IF TRIM$(st.text) = "312" THEN alt = st
+    IF TRIM$(st.text) = "7" THEN sieben = st
+    IF TRIM$(st.text) = "jung" THEN jung = st
+NEXT
+PRINT "Kopf fett: "; INSTR(name.schrift, "fett") >= 0 OR INSTR(LCASE$(name.schrift), "bold") >= 0; ", Rauk fett: "; INSTR(rauk.schrift, "fett") >= 0 OR INSTR(LCASE$(rauk.schrift), "bold") >= 0; ", kleiner: "; alt.groesse < a.groesse
+PRINT "Zeilen: Name "; name.zeile; ", Rauk "; rauk.zeile; ", Mira "; jung.zeile; " (die lange Zelle braucht mehr)"
+PDF_SET_FONT(s.p, alt.schrift, alt.groesse)
+DIM rand312 AS FLOAT = alt.x + PDF_TEXT_WIDTH(s.p, TRIM$(alt.text))
+DIM rand7 AS FLOAT = sieben.x + PDF_TEXT_WIDTH(s.p, TRIM$(sieben.text))
+PRINT "Rechts buendig: "; ABS(rand312 - rand7) < 0.05; ", in der Mitte: "; jung.x > rauk.x + 30.0
+' passt nichts ueber den Rand?
+DIM zuBreit AS INTEGER = 0
+FOR EACH st IN seite.stuecke
+    PDF_SET_FONT(s.p, st.schrift, st.groesse)
+    IF st.x + PDF_TEXT_WIDTH(s.p, RTRIM$(st.text)) > a.links + s.breite + 0.02 THEN zuBreit = zuBreit + 1
+NEXT
+PRINT "Zu breit: "; zuBreit
+' eine lange Tabelle geht weiter, mit ihrem Kopf
+DIM lang AS ARRAY OF STRING = ["| Nr | Name |", "| --: | --- |"]
+DIM i AS INTEGER
+FOR i = 1 TO 60
+    ARRAY_PUSH(lang, "| " + STR$(i) + " | Drache " + STR$(i) + " |")
+NEXT
+s = setzen(buchAusText(JOIN$(lang, LF), "", "", "de"), a, buchSchriften([]))
+DIM koepfe AS INTEGER = 0
+DIM zahlen AS INTEGER = 0
+FOR EACH seite IN s.seiten
+    FOR EACH st IN seite.stuecke
+        IF TRIM$(st.text) = "Nr" THEN koepfe = koepfe + 1
+        IF REGEX_TEST(TRIM$(st.text), "^[0-9]+$") THEN zahlen = zahlen + 1
+    NEXT
+NEXT
+PRINT "Seiten: "; LEN(s.seiten); ", Koepfe: "; koepfe; ", Reihen: "; zahlen; ", Linien je Seite: "; JOIN$([STR$(LEN(x.striche)) FOR x IN s.seiten], ",")
+--- datei rz.dh
+IMPORT "{sammlung}/_ausrichtung.dh"
+--- erwartet
+Linien: 3, alle gleich lang TRUE
+Kopf fett: TRUE, Rauk fett: TRUE, kleiner: TRUE
+Zeilen: Name 2.0, Rauk 3.0, Mira 5.0 (die lange Zelle braucht mehr)
+Rechts buendig: TRUE, in der Mitte: TRUE
+Zu breit: 0
+Seiten: 3, Koepfe: 3, Reihen: 120, Linien je Seite: 3,3,3
+
+=== vorlesen: reihe fuer reihe, ohne striche und trennzeile
+IMPORT "rz.dh"
+DIM t AS STRING = "Vorn." + LF + LF + "| Figur | Alter |" + LF + "| ----- | ----: |" + LF + "| *Rauk* |   312 |" + LF + "| Mira  |     7 |" + LF + LF + "Hinten."
+DIM s AS Lesesatz
+FOR EACH s IN lesesaetze(t)
+    PRINT "["; s.text; "] "; s.ruhe
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/_ausrichtung.dh"
+--- erwartet
+[Vorn.] 400
+[Figur Alter] 400
+[Rauk 312] 400
+[Mira 7] 400
+[Hinten.] 400

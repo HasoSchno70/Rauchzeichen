@@ -111,6 +111,10 @@ FUNCTION leseabsaetze(text AS STRING, von AS INTEGER, bis AS INTEGER) AS ARRAY O
             weiter = FALSE
         ELSEIF TRIM$(ohneCr$(roh)) = "" THEN
             weiter = FALSE
+        ELSEIF art = "tabelle" THEN
+            ' jede Reihe fuer sich; die Trennzeile hat keine Woerter, aus ihr wird kein Satz
+            ARRAY_PUSH(aus, NEW Leseabsatz(ab, roh))
+            weiter = FALSE
         ELSE
             ' eine Ueberschrift oder ein Punkt der Liste steht fuer sich
             IF weiter AND NOT kopf AND art <> "liste" THEN
@@ -132,13 +136,21 @@ END FUNCTION
 ' Der Absatz ohne seine Auszeichnung; `weg` merkt, was wo fehlt
 SUB zeichenWeg(a AS Leseabsatz)
     a.text = a.roh
-    IF NOT REGEX_TEST(a.roh, "[*_#>]|\]\{\.|(?m)^[ \t]*[-+:]") THEN RETURN
+    DIM reihe AS BOOLEAN = zeilenArt$(ohneCr$(a.roh)) = "tabelle"
+    IF NOT reihe AND NOT REGEX_TEST(a.roh, "[*_#>]|\]\{\.|(?m)^[ \t]*[-+:]") THEN RETURN
     DIM t AS STRING = a.roh
+    ' in einer Reihe der Tabelle die Striche zwischen den Zellen
+    DIM strich AS INTEGER
+    IF reihe THEN
+        FOR EACH strich IN zellenStriche(ohneCr$(a.roh))
+            t = LEFT$(t, strich) + CHR$(1) + MID$(t, strich + 1)
+        NEXT
+    END IF
     DIM b AS Bereich
     FOR EACH b IN auszeichnungen(a.roh)
         ' "1." vor einem Punkt der Liste wird gesprochen, "-" nicht
-        DIM strich AS BOOLEAN = b.tag = "aufzaehlung" AND NOT REGEX_TEST(MID$(a.roh, b.von, b.bis - b.von), "[0-9]")
-        IF b.tag = "zeichen" OR strich THEN t = LEFT$(t, b.von) + REPEAT$(CHR$(1), b.bis - b.von) + MID$(t, b.bis)
+        DIM zeichen AS BOOLEAN = b.tag = "aufzaehlung" AND NOT REGEX_TEST(MID$(a.roh, b.von, b.bis - b.von), "[0-9]")
+        IF b.tag = "zeichen" OR zeichen THEN t = LEFT$(t, b.von) + REPEAT$(CHR$(1), b.bis - b.von) + MID$(t, b.bis)
     NEXT
     a.text = ""
     DIM p AS INTEGER = 0

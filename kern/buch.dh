@@ -27,13 +27,16 @@ CLASS Lauf
 END CLASS
 
 CLASS Block
-    DIM art AS STRING               ' "teil" "kapitel" "zwischen" "absatz" "zitat" "brief" "punkt" "nummer" "wechsel" "bild" "notiz", zum Drucken auch "titel" und "luft" (eine Leerzeile)
+    DIM art AS STRING               ' "teil" "kapitel" "zwischen" "absatz" "zitat" "brief" "punkt" "nummer" "wechsel" "bild" "tabelle" "notiz", zum Drucken auch "titel" und "luft" (eine Leerzeile)
     DIM laeufe AS ARRAY OF Lauf
     DIM lage AS STRING              ' nur "absatz", "zitat" und "brief": "mitte", "rechts", sonst ""
     DIM marke AS STRING             ' nur "nummer": "3."
     DIM bild AS STRING              ' nur "bild": die Datei, wie sie im Text steht
     DIM breite AS INTEGER           ' und wie breit, in Prozent der Zeile; 0 = von selbst
     DIM ort AS STRING               ' wie die Datei in der Ausgabe heisst; "" = sie fehlt
+    DIM spalten AS INTEGER          ' nur "tabelle": wie viele
+    DIM lagen AS ARRAY OF STRING    ' und wie jede steht: "", "links", "mitte", "rechts"
+    DIM zellen AS ARRAY OF Block    ' und ihre Zellen (Bloecke "zelle"), Reihe fuer Reihe, vorn der Kopf
     SUB Init(a AS STRING, l AS ARRAY OF Lauf)
         art = a
         laeufe = l
@@ -244,6 +247,88 @@ FUNCTION zeilenBlock(zeile AS STRING, mitNotizen AS BOOLEAN = FALSE, mitLuft AS 
     RETURN satz
 END FUNCTION
 
+'' --- Tabellen -------------------------------------------------------------------
+
+' Die Laeufe einer Zelle. Vorn ein Strich, damit "1. Platz" oder "# 3" in der
+' Zelle Text bleibt und keine Liste oder Ueberschrift wird; danach geht er weg.
+FUNCTION zellenLaeufe(zelle AS STRING, mitNotizen AS BOOLEAN) AS ARRAY OF Lauf
+    DIM aus AS ARRAY OF Lauf
+    DIM weg AS INTEGER = 2
+    DIM l AS Lauf
+    FOR EACH l IN laeufeAus("| " + zellenText$(zelle), mitNotizen)
+        IF weg > 0 AND l.stil <> "fussnote" THEN
+            DIM n AS INTEGER = MIN(weg, LEN(l.text))
+            l.text = MID$(l.text, n)
+            weg = weg - n
+            IF l.text = "" THEN CONTINUE
+        END IF
+        ARRAY_PUSH(aus, l)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION tabellenBlock(t AS Tabelle, mitNotizen AS BOOLEAN) AS Block
+    DIM k AS Block = NEW Block("tabelle", [])
+    k.spalten = t.spalten
+    k.lagen = t.lagen
+    DIM z AS STRING
+    FOR EACH z IN t.zellen
+        ARRAY_PUSH(k.zellen, NEW Block("zelle", zellenLaeufe(z, mitNotizen)))
+    NEXT
+    RETURN k
+END FUNCTION
+
+' Eine Zelle im Kopf der Tabelle: fett, was nicht schon fett ist
+FUNCTION kopfZelle(z AS Block) AS Block
+    DIM neu AS ARRAY OF Lauf
+    DIM l AS Lauf
+    FOR EACH l IN z.laeufe
+        IF l.stil = "" OR l.stil = "kursiv" THEN
+            ARRAY_PUSH(neu, laufWie(l.text, IIF(l.stil = "kursiv", "fett-kursiv", "fett"), l))
+        ELSE
+            ARRAY_PUSH(neu, l)
+        END IF
+    NEXT
+    RETURN NEW Block("zelle", neu)
+END FUNCTION
+
+' Wie viele Zeilen ab `i` eine Tabelle sind (0 = hier faengt keine an).
+' `arten` aus tabellenZeilen.
+FUNCTION tabelleLang(arten AS ARRAY OF INTEGER, i AS INTEGER) AS INTEGER
+    IF arten[i] <> 1 THEN RETURN 0
+    DIM j AS INTEGER = i + 1
+    WHILE j < LEN(arten)
+        IF arten[j] < 2 THEN EXIT WHILE
+        j = j + 1
+    WEND
+    RETURN j - i
+END FUNCTION
+
+FUNCTION zeilenStueck(zeilen AS ARRAY OF STRING, ab AS INTEGER, n AS INTEGER) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR i = ab TO ab + n - 1
+        ARRAY_PUSH(aus, ohneCr$(zeilen[i]))
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Die Bloecke einer Folge von Zeilen, Tabellen am Stueck
+SUB zeilenAnfuegen(b AS Buchtext, zeilen AS ARRAY OF STRING, mitNotizen AS BOOLEAN, mitLuft AS BOOLEAN)
+    DIM arten AS ARRAY OF INTEGER = tabellenZeilen(zeilen)
+    DIM i AS INTEGER = 0
+    WHILE i < LEN(zeilen)
+        DIM n AS INTEGER = tabelleLang(arten, i)
+        IF n > 0 THEN
+            blockAnfuegen(b, tabellenBlock(tabelleAus(zeilenStueck(zeilen, i, n)), mitNotizen))
+            i = i + n
+        ELSE
+            blockAnfuegen(b, zeilenBlock(ohneCr$(zeilen[i]), mitNotizen, mitLuft))
+            i = i + 1
+        END IF
+    WEND
+END SUB
+
 ' Womit ein Block beisammen steht: vor und hinter Zitaten, Listen und
 ' ausgerichteten Absaetzen ist eine Zeile Luft. Im Zitat nicht: "-: Goethe"
 ' gehoert dazu.
@@ -298,6 +383,12 @@ FUNCTION fussnoten(b AS Buchtext, von AS INTEGER, bis AS INTEGER) AS ARRAY OF La
     FOR i = von TO bis - 1
         FOR EACH l IN b.bloecke[i].laeufe
             IF l.stil = "fussnote" THEN ARRAY_PUSH(aus, l)
+        NEXT
+        DIM z AS Block
+        FOR EACH z IN b.bloecke[i].zellen
+            FOR EACH l IN z.laeufe
+                IF l.stil = "fussnote" THEN ARRAY_PUSH(aus, l)
+            NEXT
         NEXT
     NEXT
     RETURN aus
@@ -372,10 +463,7 @@ FUNCTION buchAusProjekt(p AS Projekt, autor AS STRING, sprache AS STRING, ab AS 
         END IF
         IF dazu THEN
             blockAnfuegen(b, NEW Block("wechsel", []))
-            DIM roh AS STRING
-            FOR EACH roh IN SPLIT$(notizenEinzeilig$(szenenText$(p, e)), LF)
-                blockAnfuegen(b, zeilenBlock(ohneCr$(roh), mitNotizen, mitLuft))
-            NEXT
+            zeilenAnfuegen(b, SPLIT$(notizenEinzeilig$(szenenText$(p, e)), LF), mitNotizen, mitLuft)
         END IF
     NEXT
     buchSchliessen(b)
@@ -389,9 +477,16 @@ FUNCTION buchAusText(text AS STRING, vorgabe AS STRING, autor AS STRING, sprache
     DIM b AS Buchtext = NEW Buchtext(vorgabe, autor, sprache)
     DIM zeilen AS ARRAY OF STRING = SPLIT$(notizenEinzeilig$(REPLACE$(text, CR + LF, LF)), LF)
     DIM bau AS Aufbau = manuskriptAufbau(zeilen)
-    DIM i AS INTEGER
-    FOR i = 0 TO LEN(zeilen) - 1
+    DIM arten AS ARRAY OF INTEGER = tabellenZeilen(zeilen)
+    DIM i AS INTEGER = 0
+    WHILE i < LEN(zeilen)
         DIM art AS STRING = zeilenArt$(zeilen[i])
+        DIM lang AS INTEGER = tabelleLang(arten, i)
+        IF lang > 0 THEN
+            blockAnfuegen(b, tabellenBlock(tabelleAus(zeilenStueck(zeilen, i, lang)), mitNotizen))
+            i = i + lang
+            CONTINUE
+        END IF
         IF i = bau.titelZeile THEN
             b.titel = kapitelTitel$(zeilen[i])
         ELSEIF art = "h1" OR art = "h2" THEN
@@ -399,7 +494,8 @@ FUNCTION buchAusText(text AS STRING, vorgabe AS STRING, autor AS STRING, sprache
         ELSE
             blockAnfuegen(b, zeilenBlock(zeilen[i], mitNotizen, mitLuft))
         END IF
-    NEXT
+        i = i + 1
+    WEND
     buchSchliessen(b)
     RETURN b
 END FUNCTION

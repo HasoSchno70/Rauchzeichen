@@ -40,7 +40,6 @@ CLASS Wordfund
     DIM bilder AS INTEGER           ' die fehlen
     DIM abbildungen AS ARRAY OF Wordbild
     DIM spalte AS FLOAT             ' so breit ist eine Zeile, in mm
-    DIM tabellen AS INTEGER
     DIM ueberarbeitet AS BOOLEAN
     DIM erraten AS BOOLEAN          ' die Kapitel sind am Aussehen erkannt
     DIM luecken AS INTEGER          ' Leerzeilen, die Szenenwechsel wurden
@@ -569,8 +568,9 @@ FUNCTION feldStumm(z AS Wordleser) AS BOOLEAN
     RETURN FALSE
 END FUNCTION
 
-' Jede Zeile wird eine Zeile, ihre Zellen trennt ein Strich. Eine Tabelle mit
-' einer einzigen Zelle ist bloss ein Rahmen.
+' Eine Tabelle wie auf dem Blatt: die erste Reihe ist ihr Kopf, mehrere
+' Absaetze einer Zelle stehen hintereinander. Eine Tabelle mit einer einzigen
+' Zelle ist bloss ein Rahmen.
 SUB tabelleLesen(z AS Wordleser, t AS XML_HANDLE)
     DIM i AS INTEGER
     DIM j AS INTEGER
@@ -581,29 +581,52 @@ SUB tabelleLesen(z AS Wordleser, t AS XML_HANDLE)
             RETURN
         END IF
     END IF
-    z.fund.tabellen = z.fund.tabellen + 1
     DIM draussen AS ARRAY OF Wordabsatz = z.absaetze
+    DIM bilder AS ARRAY OF Wordabsatz
+    DIM zellen AS ARRAY OF STRING       ' Reihe fuer Reihe, je `spalten`, leere Reihen nicht
+    DIM roh AS ARRAY OF STRING
+    DIM spalten AS INTEGER = 1
     DIM b AS Wordabsatz
     FOR i = 0 TO zeilen - 1
+        spalten = MAX(spalten, XML_NAME_COUNT(XML_AT(t, "w:tr", i), "w:tc"))
+    NEXT
+    FOR i = 0 TO zeilen - 1
         DIM r AS XML_HANDLE = XML_AT(t, "w:tr", i)
+        DIM reihe AS ARRAY OF STRING = []
+        DIM leer AS BOOLEAN = TRUE
+        FOR j = 0 TO spalten - 1
+            DIM text AS STRING = ""
+            IF j < XML_NAME_COUNT(r, "w:tc") THEN
+                z.absaetze = []
+                blockLesen(z, XML_AT(r, "w:tc", j))
+                text = REGEX_REPLACE(JOIN$([x.text FOR x IN z.absaetze WHERE x.text <> ""], " "), "\s*\n\s*", " ")
+                DIM nackt AS STRING = JOIN$([x.roh FOR x IN z.absaetze WHERE x.roh <> ""], " ")
+                IF TRIM$(nackt) <> "" THEN
+                    leer = FALSE
+                    ARRAY_PUSH(roh, nackt)
+                END IF
+                ' Bilder aus ihren Zellen stehen darunter
+                FOR EACH b IN z.absaetze
+                    IF b.art = "bild" THEN ARRAY_PUSH(bilder, b)
+                NEXT
+            END IF
+            ARRAY_PUSH(reihe, REPLACE$(TRIM$(text), "|", "\|"))
+        NEXT
+        IF NOT leer THEN zellen = zellen + reihe
+    NEXT
+    IF LEN(zellen) > 0 THEN
+        DIM reihen AS INTEGER = LEN(zellen) \ spalten
+        DIM tab AS Tabelle = tabelleLeer(spalten, reihen - 1, LF)
+        IF reihen = 1 THEN reiheEntfernen(tab, 1)
+        tab.zellen = zellen
         DIM a AS Wordabsatz = NEW Wordabsatz()
         a.art = "tabelle"
-        DIM bilder AS ARRAY OF Wordabsatz = []
-        FOR j = 0 TO XML_NAME_COUNT(r, "w:tc") - 1
-            z.absaetze = []
-            blockLesen(z, XML_AT(r, "w:tc", j))
-            DIM strich AS STRING = IIF(j = 0, "", " | ")
-            a.text = a.text + strich + JOIN$([x.text FOR x IN z.absaetze WHERE x.text <> ""], " ")
-            a.roh = a.roh + strich + JOIN$([x.roh FOR x IN z.absaetze WHERE x.roh <> ""], " ")
-            FOR EACH b IN z.absaetze
-                IF b.art = "bild" THEN ARRAY_PUSH(bilder, b)
-            NEXT
-        NEXT
-        IF REGEX_TEST(a.roh, "[^ |]") THEN ARRAY_PUSH(draussen, a)
-        ' Bilder aus ihren Zellen stehen darunter
-        FOR EACH b IN bilder
-            ARRAY_PUSH(draussen, b)
-        NEXT
+        a.text = tabellenText$(tab)
+        a.roh = JOIN$(roh, " ")
+        ARRAY_PUSH(draussen, a)
+    END IF
+    FOR EACH b IN bilder
+        ARRAY_PUSH(draussen, b)
     NEXT
     z.absaetze = draussen
 END SUB
@@ -995,6 +1018,8 @@ SUB wordOrdnen(z AS Wordleser)
                 zeile = bildZeile$(a.text, WORD_PLATZ + a.marke, 0)
             CASE "wechsel"
                 zeile = "* * *"
+            CASE "tabelle"
+                zeile = a.text
             CASE "zitat", "brief"
                 DIM vorn AS STRING = IIF(a.art = "brief", ">> ", "> ") + lagePraefix$(a.lage)
                 zeile = vorn + REPLACE$(TRIM$(a.text), LF, LF + vorn)
@@ -1005,7 +1030,7 @@ SUB wordOrdnen(z AS Wordleser)
                 IF a.lage <> "" AND zeile <> "" THEN zeile = lagePraefix$(a.lage) + REPLACE$(zeile, LF, LF + lagePraefix$(a.lage))
         END SELECT
         ' Listen und Zitate bleiben beisammen, sonst steht eine Leerzeile dazwischen
-        IF vorher <> "" AND NOT (a.art = vorher AND (a.art = "liste" OR a.art = "zitat" OR a.art = "brief" OR a.art = "tabelle")) THEN ARRAY_PUSH(zeilen, "")
+        IF vorher <> "" AND NOT (a.art = vorher AND (a.art = "liste" OR a.art = "zitat" OR a.art = "brief")) THEN ARRAY_PUSH(zeilen, "")
         ARRAY_PUSH(zeilen, zeile)
         vorher = a.art
     NEXT
@@ -1102,7 +1127,6 @@ FUNCTION wordBericht$(f AS Wordfund) AS STRING
     IF f.endnoten > 0 THEN ARRAY_PUSH(s, wordZahl$(f.endnoten, "Eine Endnote ist jetzt eine Fußnote.", "Endnoten sind jetzt Fußnoten."))
     IF f.kopfnoten > 0 THEN ARRAY_PUSH(s, wordZahl$(f.kopfnoten, "Eine Fußnote an einer Überschrift steht", "Fußnoten an Überschriften stehen") + " als Notiz darunter.")
     IF f.ueberarbeitet THEN ARRAY_PUSH(s, "Die Änderungen aus der Überarbeitung sind übernommen.")
-    IF f.tabellen > 0 THEN ARRAY_PUSH(s, wordZahl$(f.tabellen, "Eine Tabelle ist", "Tabellen sind") + " jetzt einfacher Text.")
     IF f.bilder > 0 THEN ARRAY_PUSH(s, wordZahl$(f.bilder, "Ein Bild oder Textfeld fehlt.", "Bilder oder Textfelder fehlen."))
     RETURN JOIN$(s, LF)
 END FUNCTION

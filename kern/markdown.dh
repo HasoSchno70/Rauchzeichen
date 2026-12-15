@@ -6,6 +6,7 @@
 ' wie MID$ und wie der Textbereich (GTK_TEXT_TAG_APPLY).
 
 IMPORT "farbe.dh"
+IMPORT "tabelle.dh"
 
 CONST LF = CHR$(10)
 CONST CR = CHR$(13)
@@ -53,7 +54,8 @@ CLASS Kapitel
     END SUB
 END CLASS
 
-' Was fuer eine Zeile ist das? "h1" "h2" "h3" "zitat" "brief" "liste" "szene" "bild" oder ""
+' Was fuer eine Zeile ist das? "h1" "h2" "h3" "zitat" "brief" "liste" "szene" "bild"
+' "tabelle" (faengt mit einem Strich an, ob es eine ist, sagt tabellenZeilen) oder ""
 FUNCTION zeilenArt$(zeile AS STRING) AS STRING
     IF REGEX_TEST(zeile, "^#{1,6}[ \t]") OR REGEX_TEST(zeile, "^#{1,6}$") THEN
         DIM n AS INTEGER = LEN(REGEX_FIND(zeile, "^#+"))
@@ -62,6 +64,7 @@ FUNCTION zeilenArt$(zeile AS STRING) AS STRING
     IF REGEX_TEST(zeile, "^[ \t]*(\*[ \t]*){3,}$") OR REGEX_TEST(zeile, "^[ \t]*(-[ \t]*){3,}$") THEN RETURN "szene"
     IF LEFT$(zeile, 2) = ">>" THEN RETURN "brief"
     IF LEFT$(zeile, 1) = ">" THEN RETURN "zitat"
+    IF LEFT$(LTRIM$(zeile), 1) = "|" THEN RETURN "tabelle"
     IF REGEX_TEST(zeile, "^[ \t]*([-*+]|[0-9]+[.)])[ \t]") THEN RETURN "liste"
     IF INSTR(zeile, "![") >= 0 THEN
         IF REGEX_TEST(zeile, BILD_VORN + BILD_HINTEN) THEN RETURN "bild"
@@ -280,13 +283,29 @@ END FUNCTION
 FUNCTION auszeichnungen(text AS STRING) AS ARRAY OF Bereich
     DIM b AS ARRAY OF Bereich
     DIM zeilen AS ARRAY OF STRING = SPLIT$(langeNotizenGedeckt$(text), LF)
+    DIM tabellen AS ARRAY OF INTEGER = tabellenZeilen(zeilen)
     DIM start AS INTEGER = 0
     DIM roh AS STRING
+    DIM nr AS INTEGER = -1
     FOR EACH roh IN zeilen
+        nr = nr + 1
         DIM z AS STRING = ohneCr$(roh)
         DIM ende AS INTEGER = start + LEN(z)
         DIM art AS STRING = zeilenArt$(z)
         DIM vorn AS INTEGER = praefixLaenge(z)
+        IF tabellen[nr] > 0 THEN
+            ' in fester Breite, die Striche blass, der Kopf fett
+            ARRAY_PUSH(b, NEW Bereich("tabelle", start, ende))
+            IF tabellen[nr] = 1 THEN ARRAY_PUSH(b, NEW Bereich("tabellenkopf", start, ende))
+            IF tabellen[nr] = 2 THEN
+                ARRAY_PUSH(b, NEW Bereich("zeichen", start, ende))
+            ELSE
+                DIM strich AS INTEGER
+                FOR EACH strich IN zellenStriche(z)
+                    ARRAY_PUSH(b, NEW Bereich("zeichen", start + strich, start + strich + 1))
+                NEXT
+            END IF
+        END IF
         SELECT CASE art
             CASE "h1", "h2", "h3", "zitat", "brief"
                 ARRAY_PUSH(b, NEW Bereich(art, start, ende))

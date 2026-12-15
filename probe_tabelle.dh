@@ -1,0 +1,135 @@
+' Rauchzeichen -- die Probe fuer Tabellen (--probe-tabelle): einfuegen, tippen,
+' Tab und Umschalt+Tab, Eingabe, Strg+Z, das Menue. Was auf dem Blatt steht,
+' kommt Zeile fuer Zeile mit "/" dazwischen; [ ] ist die Auswahl.
+
+SUB tbSehen(was AS STRING)
+    textHolen()
+    auszeichnen()
+    DIM a AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
+    DIM e AS INTEGER = GTK_TEXT_GET_SELECTION_END(blatt)
+    DIM t AS STRING = LEFT$(letzterText, a) + "[" + MID$(letzterText, a, e - a) + "]" + MID$(letzterText, e)
+    PRINT was; ": "; REPLACE$(t, LF, "/")
+END SUB
+
+' Zeichen fuer Zeichen, wie vom Blatt
+SUB tbTippen(text AS STRING)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(text) - 1
+        plTippen(MID$(text, i, 1))
+    NEXT
+END SUB
+
+SUB tbTaste(taste AS STRING)
+    GTK_EVENT_SEND(blatt, "key-press-event", 0, 0, 1, 1, taste)
+    beiSignal("getippt", "changed")
+    beiSignal("tippen", "timeout")
+END SUB
+
+SUB tbZurueck()
+    GTK_TEXT_UNDO(blatt)
+    beiSignal("getippt", "changed")
+    beiSignal("tippen", "timeout")
+END SUB
+
+SUB probeTabelleSchritt()
+    schritt = schritt + 1
+    SELECT CASE schritt
+        CASE 1
+            textSetzen("Die Drachen:" + LF + "Danach.")
+            GTK_TEXT_SET_CURSOR(blatt, 5)
+            beiSignal("tabelle_neu", "activate")
+            tbSehen("Eingefuegt")
+            PRINT "Meldung: "; GTK_GET_TEXT$(statusLinks)
+            tbTippen("Figur")
+            tbSehen("Getippt")
+            tbTaste("Tab")
+            tbTippen("Alter")
+            tbSehen("Tab, getippt")
+            tbTaste("Tab")
+            tbTippen("Rauk")
+            tbTaste("Tab")
+            tbTippen("312")
+            tbSehen("Erste Reihe")
+            tbTaste("<Shift>ISO_Left_Tab")
+            tbSehen("Umschalt+Tab")
+            tbZurueck()
+            tbSehen("Strg+Z")
+            ' Loeschen wie vom Blatt: ein Zeichen weg, Marke davor
+            DIM hinter AS INTEGER = INSTR(letzterText, "| 31") + 4
+            GTK_TEXT_REPLACE(blatt, hinter - 1, hinter, "")
+            GTK_TEXT_SET_CURSOR(blatt, hinter - 1)
+            beiSignal("getippt", "changed")
+            beiSignal("tippen", "timeout")
+            tbSehen("Geloescht")
+            ' Eingabe macht eine Reihe darunter, in der leeren letzten hoert es auf
+            GTK_TEXT_SET_CURSOR(blatt, INSTR(letzterText, "Rauk") + 2)
+            plTippen(LF)
+            tbSehen("Eingabe")
+            tbTippen("Mira")
+            plTippen(LF)
+            tbSehen("Noch eine")
+            plTippen(LF)
+            tbSehen("Leer beendet")
+            tbZurueck()
+            tbSehen("Strg+Z")
+            ' Tab hinter der letzten Zelle: eine neue Reihe
+            GTK_TEXT_SET_CURSOR(blatt, INSTR(letzterText, "Mira") + 2)
+            tbTaste("Tab")
+            tbTaste("Tab")
+            tbSehen("Tab in die naechste Reihe")
+            tbTippen("Ole")
+            tbTaste("Tab")
+            tbSehen("Tab am Ende")
+            ' Menue: Spalte, Reihe, ausrichten
+            GTK_TEXT_SET_CURSOR(blatt, INSTR(letzterText, "Alter"))
+            beiSignal("tab:spalte+", "activate")
+            tbSehen("Spalte dazu")
+            beiSignal("tab:spalte-", "activate")
+            tbSehen("Spalte weg")
+            beiSignal("tab:reihe-", "activate")
+            PRINT "Kopf weg: "; GTK_GET_TEXT$(statusLinks)
+            GTK_TEXT_SET_CURSOR(blatt, INSTR(letzterText, "Mira"))
+            beiSignal("tab:reihe-", "activate")
+            tbSehen("Reihe weg")
+            ' was von aussen kommt, richtet der Menuepunkt aus
+            textSetzen("| a | b |" + LF + "|---|:-:|" + LF + "| lang und breit | x |")
+            GTK_TEXT_SET_CURSOR(blatt, 3)
+            beiSignal("tab:glatt", "activate")
+            tbSehen("Ausgerichtet")
+            beiSignal("tab:glatt", "activate")
+            PRINT "Noch einmal: "; GTK_GET_TEXT$(statusLinks)
+            ' die Knoepfe fuer die Lage richten die Spalte aus, in der die Marke steht
+            GTK_TEXT_SET_CURSOR(blatt, INSTR(letzterText, "lang") + 2)
+            absatzWahlZeigen()
+            PRINT "Knoepfe links: "; GTK_GET_CHECKED(kLinks); " "; GTK_GET_CHECKED(kMitte); " "; GTK_GET_CHECKED(kRechts)
+            GTK_SET_CHECKED(kRechts, TRUE)
+            tbSehen("Rechts")
+            PRINT "Knoepfe: "; GTK_GET_CHECKED(kLinks); " "; GTK_GET_CHECKED(kMitte); " "; GTK_GET_CHECKED(kRechts)
+            GTK_SET_CHECKED(kRechts, FALSE)
+            tbSehen("Derselbe Knopf")
+            ' das Rechtsklick-Menue in der Tabelle und daneben
+            DIM angebot AS ARRAY OF STRING = rechtZeilen(INSTR(letzterText, "lang") + 1)
+            DIM ab AS INTEGER = ARRAY_INDEXOF(angebot, "tab:reihe+" + CHR$(9) + "Reihe darunter")
+            ' das Ende des Menues: was vor den Tabellen steht, kommt aus dem Thesaurus
+            DIM zeigen AS STRING = ""
+            DIM k AS INTEGER
+            FOR k = MAX(0, ab - 1) TO LEN(angebot) - 1
+                zeigen = zeigen + " " + REPLACE$(angebot[k], CHR$(9), "=")
+            NEXT
+            PRINT "Angebot:"; zeigen
+            PRINT "Ein Strich davor: "; ab >= 2 AND angebot[MAX(0, ab - 2)] <> "-"
+            PRINT "Daneben: "; LEN(tabellenAngebot(-1))
+            ' auf dem Blatt: Kopf fett, Striche blass, alles in fester Breite
+            PRINT "Auszeichnung: "; GTK_TEXT_HAS_TAG(blatt, "tabelle", 3); " "; GTK_TEXT_HAS_TAG(blatt, "tabellenkopf", 3); " "; GTK_TEXT_HAS_TAG(blatt, "zeichen", 0); " "; GTK_TEXT_HAS_TAG(blatt, "tabellenkopf", INSTR(letzterText, "lang"))
+            ' ein einzelner Strich vorn ist keine Tabelle
+            textSetzen("| kein Kopf" + LF + "Text")
+            auszeichnen()
+            PRINT "Ohne Trennzeile: "; GTK_TEXT_HAS_TAG(blatt, "tabelle", 3)
+            GTK_TEXT_SET_CURSOR(blatt, 3)
+            tbTaste("Tab")
+            tbSehen("Tab ohne Tabelle")
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(TAKT_MS, "probe")
+END SUB

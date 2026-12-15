@@ -1,0 +1,349 @@
+' Rauchzeichen -- Tabellen, wie Markdown sie schreibt
+'
+'   | Figur | Alter |
+'   | ----- | ----: |
+'   | Rauk  |   312 |
+'
+' Jede Zeile faengt mit einem Strich an; die zweite trennt den Kopf ab und
+' sagt mit ":", wie eine Spalte steht (":-:" mittig, "-:" rechts). Erst mit
+' ihr ist es eine Tabelle. Das Blatt zeigt sie in fester Breite, und
+' Rauchzeichen fuellt die Zellen mit Leerzeichen auf, damit die Spalten
+' untereinander stehen (tabellenText$) -- so steht es auch in der Datei, und
+' so liest es Pandoc. Alle Stellen zaehlen Zeichen ab 0, wie MID$.
+' Braucht kern/markdown.dh (ohneCr$, zeilenAnfang, zeilenEnde).
+
+CONST TABELLEN_TRENNER = "^[ \t]*\|[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$"
+CONST ZELLE_MINDESTENS = 3          ' so breit ist eine Spalte wenigstens: "---"
+
+' Eine Zeile, die zu einer Tabelle gehoeren kann
+FUNCTION tabellenZeile(zeile AS STRING) AS BOOLEAN
+    RETURN REGEX_TEST(zeile, "^[ \t]*\|")
+END FUNCTION
+
+' Die Zeile unter dem Kopf: "| --- | :-: |"
+FUNCTION trennZeile(zeile AS STRING) AS BOOLEAN
+    IF INSTR(zeile, "-") < 0 THEN RETURN FALSE
+    RETURN REGEX_TEST(ohneCr$(zeile), TABELLEN_TRENNER)
+END FUNCTION
+
+' Wo in der Zeile die Striche stehen, die Zellen trennen; "\|" ist keiner
+FUNCTION zellenStriche(zeile AS STRING) AS ARRAY OF INTEGER
+    DIM aus AS ARRAY OF INTEGER
+    IF INSTR(zeile, "|") < 0 THEN RETURN aus
+    DIM i AS INTEGER
+    DIM davor AS STRING = ""
+    FOR i = 0 TO LEN(zeile) - 1
+        DIM c AS STRING = MID$(zeile, i, 1)
+        IF c = "|" AND davor <> "\" THEN ARRAY_PUSH(aus, i)
+        davor = IIF(davor = "\" AND c = "\", "", c)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Die Zellen einer Zeile, ohne die Striche und die Luft darum. Fehlt hinten
+' der Strich, zaehlt der Rest trotzdem; ein "\|" bleibt in seiner Zelle.
+FUNCTION zellenAus(zeile AS STRING) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM z AS STRING = ohneCr$(zeile)
+    DIM s AS ARRAY OF INTEGER = zellenStriche(z)
+    IF LEN(s) = 0 THEN RETURN aus
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(s) - 1
+        DIM bis AS INTEGER = LEN(z)
+        IF i + 1 < LEN(s) THEN bis = s[i + 1]
+        DIM zelle AS STRING = TRIM$(MID$(z, s[i] + 1, bis - s[i] - 1))
+        IF i + 1 < LEN(s) OR zelle <> "" THEN ARRAY_PUSH(aus, zelle)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Wie eine Spalte steht, nach ihrer Zelle in der Trennzeile
+FUNCTION spaltenLage$(zelle AS STRING) AS STRING
+    DIM vorn AS BOOLEAN = LEFT$(zelle, 1) = ":"
+    DIM hinten AS BOOLEAN = RIGHT$(zelle, 1) = ":" AND LEN(zelle) > 1
+    IF vorn AND hinten THEN RETURN "mitte"
+    IF hinten THEN RETURN "rechts"
+    RETURN IIF(vorn, "links", "")
+END FUNCTION
+
+CLASS Tabelle
+    DIM von AS INTEGER              ' wo ihre erste Zeile anfaengt
+    DIM bis AS INTEGER              ' wo ihre letzte aufhoert, vor dem Zeilenende
+    DIM einzug AS STRING            ' was vor dem ersten Strich steht
+    DIM ende AS STRING              ' Zeilenende: LF oder CR LF, wie in der Datei
+    DIM spalten AS INTEGER
+    DIM zellen AS ARRAY OF STRING   ' Reihe fuer Reihe, je `spalten`: erst der Kopf, ohne die Trennzeile
+    DIM lagen AS ARRAY OF STRING    ' je Spalte: "", "links", "mitte", "rechts"
+    DIM anfaenge AS ARRAY OF INTEGER    ' nach tabellenText$: wo jede Zelle anfaengt, ab `von`, je Zeile (die Trennzeile zaehlt mit)
+
+    FUNCTION reihen() AS INTEGER
+        RETURN LEN(zellen) \ MAX(1, spalten)
+    END FUNCTION
+
+    FUNCTION zelle$(reihe AS INTEGER, spalte AS INTEGER) AS STRING
+        RETURN zellen[reihe * spalten + spalte]
+    END FUNCTION
+END CLASS
+
+' Die Zeile der Tabelle zu einer Reihe und zurueck: die Trennzeile ist Zeile 1
+FUNCTION reiheZeile(reihe AS INTEGER) AS INTEGER
+    RETURN IIF(reihe = 0, 0, reihe + 1)
+END FUNCTION
+
+FUNCTION zeileReihe(zeile AS INTEGER) AS INTEGER
+    RETURN IIF(zeile = 0, 0, MAX(1, zeile - 1))
+END FUNCTION
+
+' Eine Tabelle aus ihren Zeilen; NIL, wenn die zweite keine Trennzeile ist
+FUNCTION tabelleAus(zeilen AS ARRAY OF STRING) AS Tabelle
+    IF LEN(zeilen) < 2 THEN RETURN NIL
+    IF NOT trennZeile(zeilen[1]) OR trennZeile(zeilen[0]) THEN RETURN NIL
+    DIM t AS Tabelle = NEW Tabelle()
+    t.einzug = REGEX_FIND(zeilen[0], "^[ \t]*")
+    t.ende = IIF(RIGHT$(zeilen[0], 1) = CR, CR + LF, LF)
+    DIM trenner AS ARRAY OF STRING = zellenAus(zeilen[1])
+    t.spalten = MAX(1, LEN(trenner))
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(zeilen) - 1
+        IF i <> 1 THEN t.spalten = MAX(t.spalten, LEN(zellenAus(zeilen[i])))
+    NEXT
+    DIM j AS INTEGER
+    FOR j = 0 TO t.spalten - 1
+        IF j < LEN(trenner) THEN
+            ARRAY_PUSH(t.lagen, spaltenLage$(trenner[j]))
+        ELSE
+            ARRAY_PUSH(t.lagen, "")
+        END IF
+    NEXT
+    FOR i = 0 TO LEN(zeilen) - 1
+        IF i = 1 THEN CONTINUE
+        DIM r AS ARRAY OF STRING = zellenAus(zeilen[i])
+        FOR j = 0 TO t.spalten - 1
+            IF j < LEN(r) THEN
+                ARRAY_PUSH(t.zellen, r[j])
+            ELSE
+                ARRAY_PUSH(t.zellen, "")
+            END IF
+        NEXT
+    NEXT
+    RETURN t
+END FUNCTION
+
+' Die Tabelle, in der `pos` steht; NIL = keine
+FUNCTION tabelleIn(text AS STRING, pos AS INTEGER) AS Tabelle
+    DIM a AS INTEGER = zeilenAnfang(text, pos)
+    IF NOT tabellenZeile(MID$(text, a, zeilenEnde(text, a) - a)) THEN RETURN NIL
+    ' hinauf und hinunter, solange Zeilen mit einem Strich anfangen
+    DIM von AS INTEGER = a
+    WHILE von > 0
+        DIM v AS INTEGER = zeilenAnfang(text, von - 1)
+        IF NOT tabellenZeile(MID$(text, v, von - 1 - v)) THEN EXIT WHILE
+        von = v
+    WEND
+    DIM bis AS INTEGER = zeilenEnde(text, a)
+    WHILE bis < LEN(text)
+        DIM e AS INTEGER = zeilenEnde(text, bis + 1)
+        IF NOT tabellenZeile(MID$(text, bis + 1, e - bis - 1)) THEN EXIT WHILE
+        bis = e
+    WEND
+    DIM t AS Tabelle = tabelleAus(SPLIT$(MID$(text, von, bis - von), LF))
+    IF t = NIL THEN RETURN NIL
+    t.von = von
+    ' das CR der letzten Zeile gehoert zu ihrem Zeilenende
+    t.bis = IIF(MID$(text, bis - 1, 1) = CR AND bis > von, bis - 1, bis)
+    RETURN t
+END FUNCTION
+
+' Welche Zeilen zu einer Tabelle gehoeren: je Zeile 0 = keine, 1 = der Kopf,
+' 2 = die Trennzeile, 3 = eine Reihe darunter
+FUNCTION tabellenZeilen(zeilen AS ARRAY OF STRING) AS ARRAY OF INTEGER
+    DIM aus AS ARRAY OF INTEGER
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(zeilen) - 1
+        ARRAY_PUSH(aus, 0)
+    NEXT
+    i = 0
+    WHILE i < LEN(zeilen) - 1
+        IF tabellenZeile(zeilen[i]) AND NOT trennZeile(zeilen[i]) AND trennZeile(zeilen[i + 1]) THEN
+            IF i = 0 OR aus[MAX(0, i - 1)] = 0 THEN
+                aus[i] = 1
+                aus[i + 1] = 2
+                i = i + 2
+                WHILE i < LEN(zeilen)
+                    IF NOT tabellenZeile(zeilen[i]) THEN EXIT WHILE
+                    aus[i] = 3
+                    i = i + 1
+                WEND
+                CONTINUE
+            END IF
+        END IF
+        i = i + 1
+    WEND
+    ' eine Zeile mit Strich direkt ueber dem Kopf macht alles zu keiner Tabelle
+    FOR i = 1 TO LEN(zeilen) - 1
+        IF aus[i] = 1 AND tabellenZeile(zeilen[i - 1]) THEN
+            DIM k AS INTEGER = i
+            WHILE k < LEN(zeilen)
+                IF aus[k] = 0 OR (aus[k] = 1 AND k > i) THEN EXIT WHILE
+                aus[k] = 0
+                k = k + 1
+            WEND
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Eine Zelle, aufgefuellt auf `breite`: wie viel Luft davor, und das Ganze
+FUNCTION zelleGefuellt(zelle AS STRING, breite AS INTEGER, lage AS STRING) AS TUPLE
+    DIM rest AS INTEGER = MAX(0, breite - LEN(zelle))
+    DIM vorn AS INTEGER = 0
+    IF lage = "rechts" THEN vorn = rest
+    IF lage = "mitte" THEN vorn = rest \ 2
+    RETURN (vorn, REPEAT$(" ", vorn) + zelle + REPEAT$(" ", rest - vorn))
+END FUNCTION
+
+FUNCTION trennZelle$(breite AS INTEGER, lage AS STRING) AS STRING
+    SELECT CASE lage
+        CASE "links"
+            RETURN ":" + REPEAT$("-", breite - 1)
+        CASE "rechts"
+            RETURN REPEAT$("-", breite - 1) + ":"
+        CASE "mitte"
+            RETURN ":" + REPEAT$("-", breite - 2) + ":"
+    END SELECT
+    RETURN REPEAT$("-", breite)
+END FUNCTION
+
+' Die Tabelle als Text, jede Spalte so breit wie ihre breiteste Zelle; merkt
+' sich in `anfaenge`, wo jede Zelle steht
+FUNCTION tabellenText$(t AS Tabelle) AS STRING
+    DIM breiten AS ARRAY OF INTEGER
+    DIM j AS INTEGER
+    DIM r AS INTEGER
+    FOR j = 0 TO t.spalten - 1
+        DIM b AS INTEGER = ZELLE_MINDESTENS
+        FOR r = 0 TO t.reihen() - 1
+            b = MAX(b, LEN(t.zelle$(r, j)))
+        NEXT
+        ARRAY_PUSH(breiten, b)
+    NEXT
+    t.anfaenge = []
+    DIM zeilen AS ARRAY OF STRING
+    DIM pos AS INTEGER = 0
+    DIM z AS INTEGER
+    FOR z = 0 TO t.reihen()
+        DIM zeile AS STRING = t.einzug + "|"
+        FOR j = 0 TO t.spalten - 1
+            DIM vorn AS INTEGER = 0
+            DIM stueck AS STRING
+            IF z = 1 THEN
+                stueck = trennZelle$(breiten[j], t.lagen[j])
+            ELSE
+                (vorn, stueck) = zelleGefuellt(t.zelle$(zeileReihe(z), j), breiten[j], t.lagen[j])
+            END IF
+            ARRAY_PUSH(t.anfaenge, pos + LEN(zeile) + 1 + vorn)
+            zeile = zeile + " " + stueck + " |"
+        NEXT
+        ARRAY_PUSH(zeilen, zeile)
+        pos = pos + LEN(zeile) + LEN(t.ende)
+    NEXT
+    RETURN JOIN$(zeilen, t.ende)
+END FUNCTION
+
+' In welcher Zelle `pos` steht: (Zeile der Tabelle, Spalte, wie weit im Text
+' der Zelle). Vor dem ersten Strich ist es die erste Zelle, hinter dem
+' letzten die letzte.
+FUNCTION zelleBei(t AS Tabelle, text AS STRING, pos AS INTEGER) AS TUPLE
+    pos = CLAMP(pos, t.von, t.bis)
+    DIM vorher AS STRING = MID$(text, t.von, pos - t.von)
+    DIM zeile AS INTEGER = LEN(vorher) - LEN(REPLACE$(vorher, LF, ""))
+    DIM a AS INTEGER = zeilenAnfang(text, pos)
+    DIM z AS STRING = ohneCr$(MID$(text, a, zeilenEnde(text, a) - a))
+    DIM s AS ARRAY OF INTEGER = zellenStriche(z)
+    DIM p AS INTEGER = pos - a
+    DIM spalte AS INTEGER = 0
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(s) - 1
+        IF s[i] < p THEN spalte = i
+    NEXT
+    IF LEN(s) = 0 THEN RETURN (zeile, 0, 0)
+    ' wo der Text der Zelle anfaengt und wie lang er ist
+    DIM bis AS INTEGER = LEN(z)
+    IF spalte + 1 < LEN(s) THEN bis = s[spalte + 1]
+    DIM roh AS STRING = MID$(z, s[spalte] + 1, MAX(0, bis - s[spalte] - 1))
+    DIM ab AS INTEGER = s[spalte] + 1 + LEN(roh) - LEN(LTRIM$(roh))
+    spalte = MIN(spalte, t.spalten - 1)
+    RETURN (zeile, spalte, CLAMP(p - ab, 0, LEN(TRIM$(roh))))
+END FUNCTION
+
+' Die Stelle im Text zu einer Zelle, nach tabellenText$
+FUNCTION zellenStelle(t AS Tabelle, zeile AS INTEGER, spalte AS INTEGER, versatz AS INTEGER) AS INTEGER
+    zeile = CLAMP(zeile, 0, t.reihen())
+    spalte = CLAMP(spalte, 0, t.spalten - 1)
+    DIM lang AS INTEGER = 0
+    IF zeile <> 1 THEN lang = LEN(t.zelle$(zeileReihe(zeile), spalte))
+    RETURN t.von + t.anfaenge[zeile * t.spalten + spalte] + CLAMP(versatz, 0, lang)
+END FUNCTION
+
+' Eine neue Tabelle mit leerem Kopf und leeren Reihen
+FUNCTION tabelleLeer(spalten AS INTEGER, reihen AS INTEGER, ende AS STRING) AS Tabelle
+    DIM t AS Tabelle = NEW Tabelle()
+    t.ende = ende
+    t.spalten = MAX(1, spalten)
+    DIM i AS INTEGER
+    FOR i = 0 TO t.spalten - 1
+        ARRAY_PUSH(t.lagen, "")
+    NEXT
+    FOR i = 0 TO t.spalten * (MAX(1, reihen) + 1) - 1
+        ARRAY_PUSH(t.zellen, "")
+    NEXT
+    RETURN t
+END FUNCTION
+
+' Eine leere Reihe vor der Reihe `vor` (die Reihen zaehlen ab dem Kopf = 0)
+SUB reiheEinfuegen(t AS Tabelle, vor AS INTEGER)
+    DIM i AS INTEGER
+    FOR i = 0 TO t.spalten - 1
+        ARRAY_INSERT(t.zellen, vor * t.spalten, "")
+    NEXT
+END SUB
+
+SUB reiheEntfernen(t AS Tabelle, reihe AS INTEGER)
+    DIM i AS INTEGER
+    FOR i = 0 TO t.spalten - 1
+        ARRAY_REMOVE_AT(t.zellen, reihe * t.spalten)
+    NEXT
+END SUB
+
+' Eine leere Spalte vor der Spalte `vor`
+SUB spalteEinfuegen(t AS Tabelle, vor AS INTEGER)
+    DIM r AS INTEGER
+    FOR r = t.reihen() - 1 TO 0 STEP -1
+        ARRAY_INSERT(t.zellen, r * t.spalten + vor, "")
+    NEXT
+    ARRAY_INSERT(t.lagen, vor, "")
+    t.spalten = t.spalten + 1
+END SUB
+
+SUB spalteEntfernen(t AS Tabelle, spalte AS INTEGER)
+    DIM r AS INTEGER
+    FOR r = t.reihen() - 1 TO 0 STEP -1
+        ARRAY_REMOVE_AT(t.zellen, r * t.spalten + spalte)
+    NEXT
+    ARRAY_REMOVE_AT(t.lagen, spalte)
+    t.spalten = t.spalten - 1
+END SUB
+
+' Ist die Reihe leer?
+FUNCTION reiheLeer(t AS Tabelle, reihe AS INTEGER) AS BOOLEAN
+    DIM j AS INTEGER
+    FOR j = 0 TO t.spalten - 1
+        IF t.zelle$(reihe, j) <> "" THEN RETURN FALSE
+    NEXT
+    RETURN TRUE
+END FUNCTION
+
+' Der Text einer Zelle, wie er gemeint ist: "\|" ist ein Strich
+FUNCTION zellenText$(zelle AS STRING) AS STRING
+    RETURN REPLACE$(zelle, "\|", "|")
+END FUNCTION

@@ -117,6 +117,27 @@ FUNCTION bildHtml$(b AS Buchtext, k AS Block, epub AS BOOLEAN) AS STRING
     RETURN s + "</figure>"
 END FUNCTION
 
+' Eine Tabelle: der Kopf in <thead>, jede Spalte steht, wie ihre Trennzeile sagt
+FUNCTION tabelleHtml$(k AS Block, epub AS BOOLEAN) AS STRING
+    DIM s AS STRING = "<table>"
+    DIM reihen AS INTEGER = LEN(k.zellen) \ MAX(1, k.spalten)
+    DIM r, j AS INTEGER
+    FOR r = 0 TO reihen - 1
+        IF r = 0 THEN s = s + "<thead>"
+        IF r = 1 THEN s = s + "<tbody>"
+        s = s + "<tr>"
+        FOR j = 0 TO k.spalten - 1
+            DIM was AS STRING = IIF(r = 0, "th", "td")
+            DIM lage AS STRING = k.lagen[j]
+            s = s + "<" + was + IIF(lage = "mitte" OR lage = "rechts", " class=" + q$(lage), "") + ">" + laeufeHtml$(k.zellen[r * k.spalten + j].laeufe, epub) + "</" + was + ">"
+        NEXT
+        s = s + "</tr>"
+        IF r = 0 THEN s = s + "</thead>"
+    NEXT
+    IF reihen > 1 THEN s = s + "</tbody>"
+    RETURN s + "</table>"
+END FUNCTION
+
 ' Die Bloecke [von, bis) als XHTML. `stufe` ist die Ebene der Kapitel (h1..h3),
 ' Teile stehen eine darueber, Zwischentitel eine darunter. `anker` = die
 ' Ueberschriften bekommen Namen (a1, a2 ...), zaehlend ab dem Anfang. Das EPUB
@@ -162,6 +183,9 @@ FUNCTION bloeckeHtml$(b AS Buchtext, von AS INTEGER, bis AS INTEGER, stufe AS IN
                 frisch = TRUE
             CASE "bild"
                 ARRAY_PUSH(zeilen, bildHtml$(b, k, NOT anker))
+                frisch = TRUE
+            CASE "tabelle"
+                ARRAY_PUSH(zeilen, tabelleHtml$(k, NOT anker))
                 frisch = TRUE
             CASE "punkt", "nummer"
                 ARRAY_PUSH(zeilen, "<li>" + innen + "</li>")
@@ -236,6 +260,11 @@ FUNCTION htmlStil$() AS STRING
     ARRAY_PUSH(c, "figure[style] img { width: 100%; }")
     ARRAY_PUSH(c, "figcaption, .bildfehlt { color: var(--leise); font-size: .9rem; text-align: center; text-indent: 0; }")
     ARRAY_PUSH(c, ".bildfehlt { margin: 2rem 0; }")
+    ARRAY_PUSH(c, "table { border-collapse: collapse; margin: 1.5rem auto; font-size: .95em; }")
+    ARRAY_PUSH(c, "th, td { border-bottom: 1px solid var(--linie); padding: .3rem .8rem; text-align: left; vertical-align: top; }")
+    ARRAY_PUSH(c, "th { border-bottom-width: 2px; }")
+    ARRAY_PUSH(c, "th.mitte, td.mitte { text-align: center; }")
+    ARRAY_PUSH(c, "th.rechts, td.rechts { text-align: right; }")
     ARRAY_PUSH(c, "sup { line-height: 0; }")
     ARRAY_PUSH(c, ".note, .noten a { color: var(--akzent); text-decoration: none; }")
     ARRAY_PUSH(c, ".noten { border-top: 1px solid var(--linie); margin-top: 4rem; padding-top: 1rem; font-size: .9rem; }")
@@ -345,6 +374,10 @@ FUNCTION epubStil$() AS STRING
     ARRAY_PUSH(c, "figure img { max-width: 100%; }")
     ARRAY_PUSH(c, "figure[style] img { width: 100%; }")
     ARRAY_PUSH(c, "figcaption, p.bildfehlt { font-size: .9em; text-align: center; text-indent: 0; }")
+    ARRAY_PUSH(c, "table { border-collapse: collapse; margin: 1em auto; font-size: .9em; page-break-inside: avoid; }")
+    ARRAY_PUSH(c, "th, td { border-bottom: 1px solid; padding: .2em .6em; text-align: left; vertical-align: top; }")
+    ARRAY_PUSH(c, "th.mitte, td.mitte { text-align: center; }")
+    ARRAY_PUSH(c, "th.rechts, td.rechts { text-align: right; }")
     ARRAY_PUSH(c, "sup { font-size: .7em; line-height: 0; }")
     ARRAY_PUSH(c, "a.note, .noten a { text-decoration: none; }")
     ARRAY_PUSH(c, ".noten { border-top: 1px solid; margin-top: 2em; padding-top: .5em; font-size: .85em; }")

@@ -182,6 +182,7 @@ DIM probeSuche AS BOOLEAN = FALSE
 DIM probeKapitel AS BOOLEAN = FALSE
 DIM probeVorlesen AS BOOLEAN = FALSE
 DIM probeFormat AS BOOLEAN = FALSE
+DIM probeTabelle AS BOOLEAN = FALSE
 DIM probeStart AS BOOLEAN = FALSE
 DIM startDatei AS STRING = ""
 DIM ai AS INTEGER
@@ -287,6 +288,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-format" THEN
         probe = TRUE
         probeFormat = TRUE
+    ELSEIF ARG$(ai) = "--probe-tabelle" THEN
+        probe = TRUE
+        probeTabelle = TRUE
     ELSEIF ARG$(ai) = "--probe-start" THEN
         probe = TRUE
         probeStart = TRUE
@@ -839,6 +843,10 @@ SUB tagsFaerben(ziel AS GTKWIDGET)
     GTK_TEXT_TAG_SET(ziel, "bild", "pixels-above-lines", 12)
     GTK_TEXT_TAG_SET(ziel, "bild", "pixels-below-lines", 12)
     GTK_TEXT_TAG_SET(ziel, "bildweg", "scale", 0.66)
+    GTK_TEXT_TAG_SET(ziel, "tabelle", "family", "Monospace")
+    GTK_TEXT_TAG_SET(ziel, "tabelle", "paragraph-background", farbe$(t, "tabelle"))
+    GTK_TEXT_TAG_SET(ziel, "tabellenkopf", "weight", 700)
+    GTK_TEXT_TAG_SET(ziel, "tabellenkopf", "paragraph-background", farbe$(t, "tabellenkopf"))
     GTK_TEXT_TAG_SET(ziel, "fett", "weight", 700)
     GTK_TEXT_TAG_SET(ziel, "kursiv", "style", "italic")
     GTK_TEXT_TAG_SET(ziel, "karte", "foreground", farbe$(t, "k_figur"))
@@ -1177,6 +1185,12 @@ SUB lageSetzen(lage AS STRING)
     textHolen()
     DIM von AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
     DIM bis AS INTEGER = GTK_TEXT_GET_SELECTION_END(blatt)
+    DIM spalte AS Ersatz = tabelleLage(letzterText, von, lage)
+    IF spalte <> NIL THEN
+        tabEinsetzen(spalte)
+        absatzWahlZeigen()
+        RETURN
+    END IF
     DIM e AS Ersatz = absatzLage(letzterText, von, bis, lage)
     IF e.text <> MID$(letzterText, e.von, e.bis - e.von) THEN
         ersetzenDurch(e)
@@ -1198,7 +1212,7 @@ END SUB
 ' und kursiv, die anderen Felder nichts davon.
 FUNCTION imFeldAmRand(tag AS STRING) AS BOOLEAN
     DIM bunt AS BOOLEAN = LEFT$(tag, 6) = "farbe:" OR LEFT$(tag, 6) = "grund:"
-    IF ARRAY_INDEXOF(["fett", "kursiv", "notiz", "szene", "fussnote"], tag) < 0 AND LEFT$(tag, 5) <> "lage:" AND LEFT$(tag, 7) <> "absatz:" AND NOT bunt THEN RETURN FALSE
+    IF ARRAY_INDEXOF(["fett", "kursiv", "notiz", "szene", "fussnote", "tabelle_neu"], tag) < 0 AND LEFT$(tag, 5) <> "lage:" AND LEFT$(tag, 7) <> "absatz:" AND NOT bunt THEN RETURN FALSE
     DIM feld AS GTKWIDGET = schreibFeldJetzt()
     IF feld = blatt THEN RETURN FALSE
     IF bunt AND (feld = ausWidmung OR feld = ausImpressum) THEN
@@ -1255,7 +1269,7 @@ SUB absatzWahlZeigen()
     END IF
     DIM lage AS STRING = absatzLageBei$(letzterText, MIN(GTK_TEXT_GET_CURSOR(blatt), LEN(letzterText)))
     setzend = TRUE
-    GTK_SET_CHECKED(kLinks, lage = "" AND lageMoeglichArt(art))
+    GTK_SET_CHECKED(kLinks, lage = "" AND (lageMoeglichArt(art) OR art = "tabelle"))
     GTK_SET_CHECKED(kMitte, lage = "mitte")
     GTK_SET_CHECKED(kRechts, lage = "rechts")
     setzend = FALSE
@@ -1704,7 +1718,7 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
         absatzSetzen(MID$(tag, 7))
         RETURN FALSE
     END IF
-    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR nbBefehl(tag) OR sicherungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR gramBefehl(tag) OR kkBefehl(tag) OR ausgabeBefehl(tag) OR druckBefehl(tag) OR vorlagenBefehl(tag) OR psBefehl(tag) OR vorleseBefehl(tag) OR bildBefehl(tag) OR synBefehl(tag) OR statBefehl(tag) OR noBefehl(tag) OR exposeBefehl(tag) OR farbBefehl(tag) OR beziehungBefehl(tag) THEN RETURN FALSE
+    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR nbBefehl(tag) OR sicherungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR gramBefehl(tag) OR kkBefehl(tag) OR ausgabeBefehl(tag) OR druckBefehl(tag) OR vorlagenBefehl(tag) OR psBefehl(tag) OR vorleseBefehl(tag) OR bildBefehl(tag) OR tabelleBefehl(tag) OR synBefehl(tag) OR statBefehl(tag) OR noBefehl(tag) OR exposeBefehl(tag) OR farbBefehl(tag) OR beziehungBefehl(tag) THEN RETURN FALSE
     SELECT CASE tag
         CASE "takt"
             IF textNeu THEN textHolen()
@@ -1906,6 +1920,10 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
                 RETURN TRUE              ' Fenster bleibt offen
             END IF
         CASE "probe"
+            IF probeTabelle THEN
+                probeTabelleSchritt()
+                RETURN FALSE
+            END IF
             IF probeFormat THEN
                 probeFormatSchritt()
             ELSEIF probeSuche THEN
@@ -2009,6 +2027,7 @@ IMPORT "ansicht/projektsuche.dh"
 IMPORT "ansicht/startseite.dh"
 IMPORT "ansicht/vorlesen.dh"
 IMPORT "ansicht/bilder.dh"
+IMPORT "ansicht/tabelle.dh"
 IMPORT "ansicht/blattbilder.dh"
 IMPORT "ansicht/synonyme.dh"
 IMPORT "ansicht/schrift.dh"
@@ -2095,6 +2114,7 @@ IMPORT "probe_suche.dh"
 IMPORT "probe_kapitel.dh"
 IMPORT "probe_vorlesen.dh"
 IMPORT "probe_format.dh"
+IMPORT "probe_tabelle.dh"
 IMPORT "probe_start.dh"
 
 GTK_TIMEOUT(TAKT_MS, "takt")

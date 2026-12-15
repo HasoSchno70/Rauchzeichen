@@ -27,7 +27,42 @@ hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text. Wird es
 niedrig, zeigt die Leiste links nur noch die Sinnbilder.
 
-## Stand: Stufe 35 – Briefe im Text
+## Stand: Stufe 37 – Tabellen
+
+**Eine Tabelle im Text** – die Ahnenreihe, der Fahrplan, wer wann wo war:
+*Bearbeiten → Tabelle* oder `Strg+Umschalt+T` setzt eine an die Schreibmarke. Im
+Markdown ist es eine gewöhnliche Tabelle mit Strichen, auf dem Blatt steht sie in
+fester Schriftbreite auf hellem Grund, der Kopf fett, die Striche blass.
+
+```
+| Figur | Alter | Farbe |
+| ----- | ----: | :---: |
+| Rauk  |   312 |  rot  |
+```
+
+- **Die Spalten bleiben untereinander:** Wer in einer Zelle tippt oder löscht,
+  dem rückt die Tabelle sofort nach; `Strg+Z` nimmt den Anschlag samt dem
+  Ausrichten in einem Schritt zurück. Was von außen kommt, richtet
+  *Tabelle bearbeiten → Spalten ausrichten*.
+- **Tab** springt in die nächste Zelle und markiert ihren Text, hinter der
+  letzten kommt eine neue Reihe; **Umschalt+Tab** geht zurück. Die
+  **Eingabetaste** macht eine leere Reihe darunter; in einer leeren letzten Reihe
+  noch einmal gedrückt, endet die Tabelle, und es geht darunter weiter.
+- **Reihen und Spalten** kommen dazu oder gehen weg über *Bearbeiten → Tabelle
+  bearbeiten* oder den Rechtsklick in der Tabelle. Der Kopf und die letzte
+  Spalte bleiben.
+- **Links, mittig, rechts:** Die drei Knöpfe der Formatleiste richten in einer
+  Tabelle die Spalte aus, in der die Schreibmarke steht – im Markdown `:-:` und
+  `--:` in der Zeile unter dem Kopf.
+- **In jeder Ausgabe:** PDF und Druck setzen sie mit feinen Linien, ein wenig
+  kleiner als den Text; geht sie über eine Seite hinaus, steht der Kopf oben auf
+  der nächsten noch einmal. HTML und EPUB bekommen eine `<table>`, Word eine
+  echte Tabelle, deren Kopf sich auf jeder Seite wiederholt. Eine Tabelle aus
+  einer Word-Datei wird beim Öffnen wieder eine Tabelle.
+- **Vorlesen** liest Reihe für Reihe, ohne Striche. Rechtschreibung prüft die
+  Zellen, Grammatik und Stilregeln lassen Tabellen aus.
+
+Aus Stufe 35 – Briefe im Text:
 
 **Ein Brief mitten im Roman** steht abgesetzt vom übrigen Text: eingerückt, gerade
 statt kursiv, auf dem Blatt auf eigenem, etwas dunklerem Papier. Absatzformat
@@ -502,8 +537,10 @@ werden soll, mit Teilen, Kapiteln, Szenen, Titel und Autor.
 - **Ohne Formatvorlagen** geschrieben? Dann gilt als Kapitel, was so aussieht:
   „Kapitel 3“, „Prolog“, oder eine fette oder mittige Zeile auf einer neuen
   Seite. Seltene Leerzeilen zwischen zwei Absätzen werden Szenenwechsel.
-- **Es fehlen** Textfelder, Zeichnungen und das Aussehen bis auf die Farben; Tabellen werden einfacher
-  Text. Was anders ist als in der Datei, sagt Rauchzeichen nach dem Öffnen.
+- **Es fehlen** Textfelder, Zeichnungen und das Aussehen bis auf die Farben;
+  Tabellen bleiben Tabellen, verbundene Zellen aber nicht: was darin steht,
+  kommt in eine einzelne Zelle.
+  Was anders ist als in der Datei, sagt Rauchzeichen nach dem Öffnen.
 - **Alte `.doc` und Dateien mit Kennwort** liest es nicht. Word und
   LibreOffice speichern sie als `.docx` ohne Kennwort.
 
@@ -1102,7 +1139,8 @@ von Brief und Artikel und welche Seiten gemeint sind, `bilder.dhtest` Bilder und
 Fußnoten vom Text bis in jede Ausgabe und zurück aus Word, `synonyme.dhtest` andere
 Wörter: das Nachschlagen, die Reihenfolge und das Beugen, `ausrichtung.dhtest`
 mittige und rechtsbündige Absätze vom Blatt bis in jede Ausgabe, `brief.dhtest`
-Briefe im Text, vom Zeichen und der Eingabetaste bis in jede Ausgabe und zurück aus Word, `statistik.dhtest`
+Briefe im Text, vom Zeichen und der Eingabetaste bis in jede Ausgabe und zurück aus Word, `tabelle.dhtest`
+Tabellen: Erkennen, Ausrichten, Tab, Eingabe, Reihen und Spalten, jede Ausgabe und das Vorlesen, `statistik.dhtest`
 das Mitzählen, Wochen, Monate und die Vorhersage, `notizen.dhtest` das Finden
 und Abhaken der Notizen und dass sie nicht ins Buch kommen, `expose.dhtest` den Entwurf des Exposés und was
 das Auffrischen ersetzt und was es stehen lässt, `farbe.dhtest` das Färben und wo die
@@ -1117,7 +1155,7 @@ seiner Stelle. `programm.dhtest` prüft das ganze Programm mit GTK:
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
 dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
-`--probe-uebersicht` mit der Tabelle, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-daneben` mit dem zweiten Text neben dem Blatt, `--probe-blattbilder` mit den Bildern im Text, `--probe-lage` mit der Ausrichtung, `--probe-statistik` mit der Schreibstatistik, `--probe-notizen` mit der Liste aller Notizen, `--probe-titelei` mit Widmung und Impressum, `--probe-expose` mit dem Exposé, `--probe-farben` mit Schrift und Farbe, `--probe-brett` mit dem Beziehungsbrett, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-Dateien, `--probe-bilder` mit Bildern und Fußnoten, `--probe-synonyme` mit den anderen Wörtern, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
+`--probe-uebersicht` mit der Tabelle, `--probe-tabelle` mit Tabellen im Text, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-daneben` mit dem zweiten Text neben dem Blatt, `--probe-blattbilder` mit den Bildern im Text, `--probe-lage` mit der Ausrichtung, `--probe-statistik` mit der Schreibstatistik, `--probe-notizen` mit der Liste aller Notizen, `--probe-titelei` mit Widmung und Impressum, `--probe-expose` mit dem Exposé, `--probe-farben` mit Schrift und Farbe, `--probe-brett` mit dem Beziehungsbrett, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-Dateien, `--probe-bilder` mit Bildern und Fußnoten, `--probe-synonyme` mit den anderen Wörtern, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
 ganzen Projekt, `--probe-bereiche` mit der Leiste links, `--probe-recherche` mit der
 Recherche (geöffnet wird dabei nichts); `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
@@ -1192,8 +1230,8 @@ und `GTK_CANVAS_SAVE` für das Bild in einer Datei. Die Bilder auf den Karten ze
 33. ~~Schriften des Rechners, Schriftfarben und Hintergrundfarben~~
 34. ~~Beziehungsbrett: wer zu wem wie steht, Kapitel für Kapitel~~
 35. ~~Bilder auf den Karten und auf dem Brett~~
-36. ~~Briefe im Text~~ (dieser Stand)
-37. Tabellen
+36. ~~Briefe im Text~~
+37. ~~Tabellen~~ (dieser Stand)
 
 ## Lizenz
 

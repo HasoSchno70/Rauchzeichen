@@ -669,6 +669,10 @@ SUB blockSetzen(s AS Satz, b AS Block, frisch AS BOOLEAN)
         bildSetzen(s, b)
         RETURN
     END IF
+    IF b.art = "tabelle" THEN
+        tabelleSetzen(s, b)
+        RETURN
+    END IF
     DIM g AS FLOAT = s.art.groesse
     DIM raum AS FLOAT = raumVon(s, g)
     DIM links AS FLOAT = 0.0
@@ -794,6 +798,131 @@ SUB bildSetzen(s AS Satz, b AS Block)
     s.nachKopf = FALSE
 END SUB
 
+' --- Tabellen ---------------------------------------------------------------------
+
+CONST TABELLE_LUFT = 0.45           ' so weit bleibt der Text einer Zelle von der naechsten weg, in Zeilen des Rasters
+
+' Eine Tabelle, je Reihe so hoch wie ihre hoechste Zelle. Linien oben, unter
+' dem Kopf und unten; geht sie ueber eine Seite hinaus, steht der Kopf auf
+' der naechsten noch einmal. Ein wenig kleiner als der Text, auf der
+' Normseite nicht.
+SUB tabelleSetzen(s AS Satz, b AS Block)
+    DIM n AS INTEGER = MAX(1, b.spalten)
+    DIM reihen AS INTEGER = LEN(b.zellen) \ n
+    IF reihen = 0 THEN RETURN
+    DIM g AS FLOAT = IIF(s.art.normseite, s.art.groesse, s.art.groesse * 0.9)
+    DIM raum AS FLOAT = raumVon(s, g)
+    DIM luft AS FLOAT = s.art.zeile * TABELLE_LUFT
+    DIM breiten AS ARRAY OF FLOAT = spaltenBreiten(s, b, g, raum, s.breite - 2.0 * luft * n)
+    DIM ganz AS FLOAT = 2.0 * luft * n
+    DIM j AS INTEGER
+    FOR j = 0 TO n - 1
+        ganz = ganz + breiten[j]
+    NEXT
+    DIM x AS FLOAT = s.art.links + MAX(0.0, (s.breite - ganz) / 2.0)
+    ' der Kopf und die erste Reihe bleiben zusammen
+    DIM kopf AS INTEGER = reiheHoch(s, b, 0, breiten, g, raum)
+    DIM erste AS INTEGER = IIF(reihen > 1, reiheHoch(s, b, 1, breiten, g, raum), 0)
+    IF s.voll > 0 AND s.voll + kopf + erste > unten(s) THEN neueSeite(s)
+    tabellenLinie(s, x, ganz)
+    reiheSetzen(s, b, 0, breiten, x + luft, luft, g, raum)
+    tabellenLinie(s, x, ganz)
+    DIM r AS INTEGER
+    FOR r = 1 TO reihen - 1
+        DIM hoch AS INTEGER = reiheHoch(s, b, r, breiten, g, raum)
+        IF s.voll + hoch > unten(s) AND s.voll > kopf + 1 THEN
+            tabellenLinie(s, x, ganz)
+            neueSeite(s)
+            tabellenLinie(s, x, ganz)
+            reiheSetzen(s, b, 0, breiten, x + luft, luft, g, raum)
+            tabellenLinie(s, x, ganz)
+        END IF
+        reiheSetzen(s, b, r, breiten, x + luft, luft, g, raum)
+    NEXT
+    tabellenLinie(s, x, ganz)
+    s.nachKopf = FALSE
+END SUB
+
+' Ueber der Zeile, die als naechste kommt, und unter den Unterlaengen der davor
+SUB tabellenLinie(s AS Satz, x AS FLOAT, breite AS FLOAT)
+    DIM y AS FLOAT = s.art.oben + (s.voll - 0.16) * s.art.zeile
+    ARRAY_PUSH(letzteSeite(s).striche, NEW Strich(x, y, x + breite, y))
+END SUB
+
+FUNCTION zelleVon(b AS Block, r AS INTEGER, j AS INTEGER) AS Block
+    DIM z AS Block = b.zellen[r * MAX(1, b.spalten) + j]
+    RETURN IIF(r = 0, kopfZelle(z), z)
+END FUNCTION
+
+FUNCTION zellenZeilen(s AS Satz, z AS Block, breite AS FLOAT, g AS FLOAT, raum AS FLOAT) AS ARRAY OF Zeile
+    RETURN zeilenAus(s, worteAus(s, z, s.art.schrift, g), breite, 0.0, g, raum)
+END FUNCTION
+
+' Wie breit jede Spalte wird: so breit wie ihr laengster Inhalt, wenn alles
+' passt. Sonst bekommt jede erst ihren Teil vom Platz, und was die schmalen
+' nicht brauchen, teilen sich die breiten nach dem, was ihnen fehlt.
+FUNCTION spaltenBreiten(s AS Satz, b AS Block, g AS FLOAT, raum AS FLOAT, platz AS FLOAT) AS ARRAY OF FLOAT
+    DIM n AS INTEGER = MAX(1, b.spalten)
+    DIM reihen AS INTEGER = LEN(b.zellen) \ n
+    DIM voll AS ARRAY OF FLOAT
+    DIM summe AS FLOAT = 0.0
+    DIM j, r AS INTEGER
+    FOR j = 0 TO n - 1
+        DIM w AS FLOAT = 0.0
+        FOR r = 0 TO reihen - 1
+            DIM z AS Zeile
+            FOR EACH z IN zellenZeilen(s, zelleVon(b, r, j), 100000.0, g, raum)
+                w = MAX(w, z.breite)
+            NEXT
+        NEXT
+        ARRAY_PUSH(voll, w)
+        summe = summe + w
+    NEXT
+    IF summe <= platz THEN RETURN voll
+    DIM aus AS ARRAY OF FLOAT
+    DIM teil AS FLOAT = platz / n
+    DIM frei AS FLOAT = platz
+    DIM fehlt AS FLOAT = 0.0
+    FOR j = 0 TO n - 1
+        ARRAY_PUSH(aus, MIN(voll[j], teil))
+        frei = frei - aus[j]
+        fehlt = fehlt + voll[j] - aus[j]
+    NEXT
+    IF fehlt > 0.0 THEN
+        FOR j = 0 TO n - 1
+            aus[j] = aus[j] + frei * (voll[j] - aus[j]) / fehlt
+        NEXT
+    END IF
+    RETURN aus
+END FUNCTION
+
+FUNCTION reiheHoch(s AS Satz, b AS Block, r AS INTEGER, breiten AS ARRAY OF FLOAT, g AS FLOAT, raum AS FLOAT) AS INTEGER
+    DIM hoch AS INTEGER = 1
+    DIM j AS INTEGER
+    FOR j = 0 TO MAX(1, b.spalten) - 1
+        hoch = MAX(hoch, LEN(zellenZeilen(s, zelleVon(b, r, j), breiten[j], g, raum)))
+    NEXT
+    RETURN hoch
+END FUNCTION
+
+SUB reiheSetzen(s AS Satz, b AS Block, r AS INTEGER, breiten AS ARRAY OF FLOAT, x AS FLOAT, luft AS FLOAT, g AS FLOAT, raum AS FLOAT)
+    DIM hoch AS INTEGER = 1
+    DIM j AS INTEGER
+    FOR j = 0 TO MAX(1, b.spalten) - 1
+        DIM zeilen AS ARRAY OF Zeile = zellenZeilen(s, zelleVon(b, r, j), breiten[j], g, raum)
+        notenSetzen(s, zeilen)
+        DIM lage AS STRING = b.lagen[j]
+        DIM i AS INTEGER
+        FOR i = 0 TO LEN(zeilen) - 1
+            zeileSetzen(s, zeilen[i], x, breiten[j], IIF(lage = "mitte" OR lage = "rechts", lage, "links"), s.voll + i, g, raum)
+            notenAblegen(s, zeilen[i].noten, s.voll + i + 1)
+        NEXT
+        hoch = MAX(hoch, LEN(zeilen))
+        x = x + breiten[j] + 2.0 * luft
+    NEXT
+    s.voll = s.voll + hoch
+END SUB
+
 ' Eine Ueberschrift, mittig oder links, notfalls ueber mehrere Zeilen
 SUB titelSetzen(s AS Satz, text AS STRING, stil AS STRING, groesse AS FLOAT, wie AS STRING)
     DIM b AS Block = NEW Block("titel", [NEW Lauf(text, stil)])
@@ -906,7 +1035,7 @@ FUNCTION setzen(b AS Buchtext, art AS Satzart, schriften AS ARRAY OF Buchschrift
             CASE ELSE
                 DIM sorte AS STRING = blockSorte$(k)
                 ' um Zitate, Listen, Ausgerichtetes und jedes Bild ist eine Zeile Luft
-                IF vorher <> "" AND (sorte <> vorher OR sorte = "bild") THEN
+                IF vorher <> "" AND (sorte <> vorher OR sorte = "bild" OR sorte = "tabelle") THEN
                     IF s.voll > 0 AND s.voll < unten(s) THEN s.voll = s.voll + 1
                     frisch = TRUE
                 END IF
