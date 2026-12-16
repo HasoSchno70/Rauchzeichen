@@ -2904,7 +2904,7 @@ Liste umbrochen: unter dem Text
 Zitat umbrochen: unter dem Text
 Ende.
 
-=== schreibstatistik: mitzaehlen, sichern, zwei fenster, ziel, tabelle
+=== schreibstatistik: mitzaehlen, sichern, zwei fenster, ziel, tabelle, stunden, sprint
 IMPORT "rz.dh"
 --- datei rz.dh
 IMPORT "{sammlung}/../../../main.dh"
@@ -2942,6 +2942,27 @@ Monate: 12 TRUE
 efbbbf
 Tag;Text;Wörter / 2020-01-01;"ohne Namen";77 / T-4;"Glut";600 / T-2;"Glut";400 / T-0;"Glut";3 / T-0;"ohne Namen";4 / T-0;"x.md";100 / 
 Zu: FALSE
+Stunden: 24, nur: FALSE | Höchstens 7 | 0 Uhr bis 23 Uhr | FALSE
+    6–7 Uhr, in 30 Tagen: 0 Wörter / 7–8 Uhr, in 30 Tagen: 7 Wörter / 9–10 Uhr, in 30 Tagen: 3 Wörter / 21–22 Uhr, in 30 Tagen: 1 Wort
+    Beste Stunde: 7–8 Uhr
+Gestrichen: TRUE 7–8 Uhr, in 30 Tagen: 7 Wörter / 9–10 Uhr, in 30 Tagen: 2 Wörter / 21–22 Uhr, in 30 Tagen: 0 Wörter / 22–23 Uhr, in 30 Tagen: 0 Wörter
+Stunden gesichert: T-0 2 09; T-0 7 07; 
+Nur das Buch: TRUE TRUE 0
+Vorher: Los FALSE TRUE | - | Eine feste Zeit lang nur schreiben, ohne zu verbessern. | -
+Der Schreibsprint läuft: 10 Minuten, Ziel 5 Wörter
+Läuft: Beenden TRUE FALSE | 10:00 | 2 Wörter von 5 | Sprint 10:00 · 2
+Nach vier: Beenden TRUE FALSE | 6:00 | 5 Wörter von 5 – Ziel erreicht | Sprint 6:00 · 5
+Um: Los FALSE TRUE | - | - | -
+    Heute, jetzt: 5 Wörter in 10 Minuten, 0,5 je Minute – Ziel erreicht
+Schreibsprint vorbei: 5 Wörter in 10 Minuten, 0,5 je Minute – Ziel erreicht
+Alter Takt: TRUE TRUE
+Vorzeitig: Los FALSE TRUE | - | - | -
+    Heute, jetzt: 1 Wort in 2 Minuten, 0,5 je Minute – Ziel 5 (vorzeitig beendet)
+    Heute, jetzt: 5 Wörter in 10 Minuten, 0,5 je Minute – Ziel erreicht
+    In 2 Sprints 0,5 Wörter je Minute, am meisten 5 Wörter.
+Der Schreibsprint ist abgebrochen. 2
+Sprints: T-0 jetzt 10 10 5 5; T-0 jetzt 2 10 1 5; 
+Beim Beenden: 3 3 1 10 0 5
 Ende.
 
 === alle notizen: abhaken auf dem blatt, in dateien und zur szene, springen, filter

@@ -165,6 +165,11 @@ END FUNCTION
 SUB zielMitzaehlen()
     DIM n AS INTEGER = woerter(letzterText)
     DIM mehr AS INTEGER = tagZaehlen(schreibtage, heute$(), schreibOrt$(), n - woerterJetzt)
+    stundeZaehlen(schreibstunden, heute$(), stundeJetzt(), mehr)
+    IF sprintAn THEN
+        sprintWoerter = sprintWoerter + n - woerterJetzt
+        sprintZeigen()
+    END IF
     IF geschrieben(schreibtag, heute$(), mehr) THEN melden("Schreibziel erreicht: " + tausender$(schreibtag.woerter) + " Wörter heute")
     woerterJetzt = n
     zielZeigen()

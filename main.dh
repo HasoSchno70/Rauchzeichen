@@ -435,6 +435,24 @@ CATCH e
 END TRY
 ' was der letzte Tag schon hatte, bevor es diese Datei gab
 IF schreibtag.tag <> "" THEN tagZaehlen(schreibtage, schreibtag.tag, "", MAX(0, schreibtag.woerter - summeAm(tagesSummen(schreibtage), schreibtag.tag)))
+DIM schreibstunden AS ARRAY OF Schreibstand ' dasselbe je Stunde, die Stunde statt des Texts
+DIM sprints AS ARRAY OF Sprint
+TRY
+    IF FILE_EXISTS(datenOrdner + "/" + SCHREIBSTUNDEN_DATEI) THEN schreibstunden = schreibtageAus(READALL(datenOrdner + "/" + SCHREIBSTUNDEN_DATEI))
+    IF FILE_EXISTS(datenOrdner + "/" + SPRINTS_DATEI) THEN sprints = sprintsAus(READALL(datenOrdner + "/" + SPRINTS_DATEI))
+CATCH e
+    PRINT "Stunden oder Sprints nicht lesbar: "; e
+END TRY
+' der laufende Schreibsprint
+DIM sprintAn AS BOOLEAN = FALSE
+DIM sprintNr AS INTEGER = 0         ' jeder Sprint hat seinen eigenen Takt
+DIM sprintBeginn AS INTEGER = 0     ' MILLIS()
+DIM sprintGeplant AS INTEGER = 0
+DIM sprintZielWert AS INTEGER = 0
+DIM sprintWoerter AS INTEGER = 0
+DIM sprintTag AS STRING = ""
+DIM sprintUhr AS STRING = ""
+DIM stundeFest AS INTEGER = -1      ' fuer die Probe: so spaet ist es; -1 = die Uhr
 DIM statKennung AS STRING = ""
 DIM noSzenen AS ARRAY OF Notizszene ' alle Notizen (ansicht/notizen.dh)
 DIM noKennung AS STRING = ""
@@ -1605,6 +1623,7 @@ END SUB
 
 SUB beenden()
     lesenHalt(FALSE)
+    sprintBeenden()
     letztesFesthalten()
     karteSichern()
     brettSichern()

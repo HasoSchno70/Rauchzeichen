@@ -1,9 +1,11 @@
 ' Rauchzeichen -- die Schreibstatistik (rechts, Strg+Umschalt+G oder der Kalender
 ' unten): was heute entstand, die letzten Tage, Wochen oder Monate als Balken,
 ' ein paar Zahlen und, bei einem Projekt mit Ziel, wann es in diesem Tempo
-' fertig ist. Gerechnet wird in kern/statistik.dh.
+' fertig ist; dazu, zu welcher Stunde geschrieben wird, und der Schreibsprint
+' (Strg+Umschalt+K). Gerechnet wird in kern/statistik.dh.
 
 CONST STAT_HOCH = 120               ' der hoechste Balken
+DIM statGezeigt AS ARRAY OF STRING  ' die Zeilen der Zahlen, wie sie dastehen
 
 FUNCTION schreibOrt$() AS STRING
     RETURN REPLACE$(zuletzt$(), "\", "/")
@@ -16,7 +18,17 @@ SUB schreibtageMerken()
     CATCH e
         PRINT "Schreibtage nicht gespeichert: "; e
     END TRY
+    TRY
+        schreibstunden = schreibtageSichern(datenOrdner + "/" + SCHREIBSTUNDEN_DATEI, schreibstunden)
+    CATCH e
+        PRINT "Schreibstunden nicht gespeichert: "; e
+    END TRY
 END SUB
+
+FUNCTION stundeJetzt() AS INTEGER
+    IF stundeFest >= 0 THEN RETURN stundeFest
+    RETURN INT(VAL(LEFT$(TIME$(), 2)))
+END FUNCTION
 
 FUNCTION statSichtbar() AS BOOLEAN
     RETURN rechts = "statistik" AND NOT fokus AND NOT startAn
@@ -26,6 +38,7 @@ SUB statAnsicht()
     GTK_SET_PROPERTY(statFeld, "visible", statSichtbar())
     GTK_SET_CHECKED(pStat, rechts = "statistik")
     statZeigen()
+    sprintZeigen()
 END SUB
 
 SUB statZeile(name AS STRING, wert AS STRING, hinweis AS STRING = "")
@@ -39,22 +52,26 @@ SUB statZeile(name AS STRING, wert AS STRING, hinweis AS STRING = "")
     GTK_ADD(z, w)
     IF hinweis <> "" THEN GTK_SET_PROPERTY(z, "tooltip-text", hinweis)
     GTK_ADD(statZahlen, z)
+    ARRAY_PUSH(statGezeigt, name + ": " + wert)
 END SUB
 
 SUB statZeigen()
     IF NOT statSichtbar() THEN RETURN
     ' nur dieser Text -- sofern er einen Namen hat
     DIM ort AS STRING = schreibOrt$()
-    GTK_SET_PROPERTY(statNur, "visible", ort <> "")
+    DIM art AS STRING = STAT_ARTEN[MAX(0, GTK_GET_SELECTED(statWahl))]
+    ' die Stunden zaehlen alle Texte zusammen
+    DIM stunden AS BOOLEAN = art = "stunden"
+    GTK_SET_PROPERTY(statNur, "visible", ort <> "" AND NOT stunden)
     GTK_SET_TEXT(statNur, IIF(projektOffen, "Nur dieses Buch", "Nur dieser Text"))
-    DIM nur AS BOOLEAN = ort <> "" AND GTK_GET_CHECKED(statNur)
+    DIM nur AS BOOLEAN = ort <> "" AND GTK_GET_CHECKED(statNur) AND NOT stunden
     DIM heute AS STRING = heute$()
     DIM summen AS MAP OF INTEGER = tagesSummen(schreibtage, IIF(nur, ort, "*"))
     DIM imBuch AS MAP OF INTEGER = tagesSummen(schreibtage, ort)
     DIM ziel AS INTEGER = IIF(projektOffen, buch.ziel, 0)
     DIM ist AS INTEGER = IIF(ziel > 0, projektWoerter(buch), 0)
-    DIM art AS STRING = STAT_ARTEN[MAX(0, GTK_GET_SELECTED(statWahl))]
-    DIM kennung AS STRING = JOIN$([heute, art, STR$(schreibtag.ziel), STR$(ziel), STR$(ist), thema, schreibtageText$([s FOR s IN schreibtage WHERE NOT nur OR s.wo = ort])], LF)
+    DIM beste AS STRING = IIF(nur, "", besteStunde$(schreibstunden, heute))
+    DIM kennung AS STRING = JOIN$([heute, art, STR$(schreibtag.ziel), STR$(ziel), STR$(ist), thema, beste, schreibtageText$([s FOR s IN schreibtage WHERE NOT nur OR s.wo = ort])], LF)
     IF kennung = statKennung THEN RETURN
     statKennung = kennung
     DIM z AS Schreibzahlen = schreibzahlen(summen, heute)
@@ -66,7 +83,7 @@ SUB statZeigen()
     GTK_SET_TEXT(statStand, stand)
 
     ' --- das Bild
-    DIM reihe AS ARRAY OF Schreibbalken = schreibreihe(summen, art, heute)
+    DIM reihe AS ARRAY OF Schreibbalken = IIF(stunden, stundenReihe(schreibstunden, heute), schreibreihe(summen, art, heute))
     DIM b AS Schreibbalken
     DIM hoechster AS INTEGER = 0
     FOR EACH b IN reihe
@@ -99,10 +116,12 @@ SUB statZeigen()
     GTK_SET_TEXT(statOben, IIF(hoechster = 0, "Noch nichts in dieser Zeit", IIF(linie > 0, "Höchstens " + tausender$(hoechster) + " · Linie: Ziel " + tausender$(linie), "Höchstens " + tausender$(hoechster))))
     GTK_SET_TEXT(statVon, reihe[0].kurz)
     GTK_SET_TEXT(statBis, IIF(art = "tage", "heute", IIF(art = "wochen", "diese Woche", reihe[LEN(reihe) - 1].kurz)))
+    IF stunden AND hoechster = 0 THEN GTK_SET_TEXT(statOben, "Noch keine Stunde gezählt")
 
     ' --- die Zahlen
     GTK_FREE(statZahlen)
     statZahlen = GTK_BOX(TRUE, 5)
+    statGezeigt = []
     GTK_ADD_CLASS(statZahlen, "statzahlen")
     GTK_ADD(statZahlenPlatz, statZahlen)
     statZeile("Diese Woche", woerterText$(z.woche), "Seit Montag")
@@ -113,6 +132,7 @@ SUB statZeigen()
         statZeile("Bester Tag", woerterText$(z.bester), tagText$(z.besterTag, TRUE))
         statZeile("In Folge", mehrzahl$(z.folge, "Tag", "Tage"), "So viele Tage hintereinander wurde geschrieben")
     END IF
+    IF beste <> "" THEN statZeile("Beste Stunde", beste, "In den letzten " + STR$(TEMPO_TAGE) + " Tagen entstand da am meisten")
     GTK_SHOW(statZahlen)
 
     ' --- das Ziel des Buchs
@@ -122,6 +142,81 @@ SUB statZeigen()
         GTK_SET_TEXT(statBuchStand, tausender$(ist) + " von " + tausender$(ziel) + " Wörtern (" + STR$(MIN(100, ist * 100 \ ziel)) + " %)")
         GTK_SET_TEXT(statBuchWann, fertigText$(imBuch, ist, ziel, heute))
     END IF
+END SUB
+
+' --- Der Schreibsprint -----------------------------------------------------------------
+
+FUNCTION sprintRest() AS INTEGER
+    RETURN sprintGeplant * 60000 - (MILLIS() - sprintBeginn)
+END FUNCTION
+
+SUB sprintBeginnen()
+    IF sprintAn THEN RETURN
+    sprintAn = TRUE
+    sprintNr = sprintNr + 1
+    sprintBeginn = MILLIS()
+    sprintGeplant = SPRINT_MINUTEN[MAX(0, GTK_GET_SELECTED(sprintDauer))]
+    sprintZielWert = INT(GTK_GET_VALUE(sprintZielFeld))
+    sprintWoerter = 0
+    sprintTag = heute$()
+    sprintUhr = uhrzeit$()
+    melden("Der Schreibsprint läuft: " + mehrzahl$(sprintGeplant, "Minute", "Minuten") + IIF(sprintZielWert > 0, ", Ziel " + woerterText$(sprintZielWert), ""))
+    sprintZeigen()
+    GTK_TIMEOUT(1000, "sprint_takt:" + STR$(sprintNr))
+END SUB
+
+' Ob er schon um ist oder vorher beendet wird: was er brachte, steht danach in
+' sprints.txt
+SUB sprintBeenden()
+    IF NOT sprintAn THEN RETURN
+    sprintAn = FALSE
+    DIM s AS Sprint = sprintFertig(sprintTag, sprintUhr, sprintGeplant, sprintZielWert, sprintWoerter, MILLIS() - sprintBeginn)
+    IF s = NIL THEN
+        melden("Der Schreibsprint ist abgebrochen.")
+    ELSE
+        ARRAY_PUSH(sprints, s)
+        DIM datei AS STRING = datenOrdner + "/" + SPRINTS_DATEI
+        TRY
+            sicherSchreiben(datei, IIF(FILE_EXISTS(datei), READALL(datei), "") + sprintZeile$(s))
+        CATCH e
+            PRINT "Sprint nicht gespeichert: "; e
+        END TRY
+        melden("Schreibsprint vorbei: " + sprintText$(s))
+    END IF
+    sprintZeigen()
+END SUB
+
+SUB sprintZeigen()
+    GTK_SET_TEXT(sprintKnopf, IIF(sprintAn, "Beenden", "Los"))
+    GTK_SET_PROPERTY(sprintDauer, "sensitive", NOT sprintAn)
+    GTK_SET_PROPERTY(sprintZielFeld, "sensitive", NOT sprintAn)
+    GTK_SET_PROPERTY(sprintFuss, "visible", sprintAn)
+    GTK_SET_PROPERTY(sprintUhrText, "visible", sprintAn)
+    IF sprintAn THEN
+        DIM rest AS STRING = restText$(sprintRest())
+        DIM stand AS STRING = woerterText$(MAX(0, sprintWoerter)) + IIF(sprintZielWert > 0, " von " + tausender$(sprintZielWert), "")
+        IF sprintZielWert > 0 AND sprintWoerter >= sprintZielWert THEN stand = stand + " – Ziel erreicht"
+        GTK_SET_TEXT(sprintUhrText, rest)
+        GTK_SET_TEXT(sprintStand, stand)
+        GTK_SET_TEXT(sprintFuss, "Sprint " + rest + " · " + tausender$(MAX(0, sprintWoerter)))
+    ELSE
+        GTK_SET_TEXT(sprintStand, IIF(LEN(sprints) = 0, "Eine feste Zeit lang nur schreiben, ohne zu verbessern.", ""))
+        GTK_SET_PROPERTY(sprintStand, "visible", LEN(sprints) = 0)
+    END IF
+    IF sprintAn THEN GTK_SET_PROPERTY(sprintStand, "visible", TRUE)
+    ' die letzten drei und was sie im Schnitt bringen
+    DIM zeilen AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR i = LEN(sprints) - 1 TO MAX(0, LEN(sprints) - 3) STEP -1
+        DIM s AS Sprint = sprints[i]
+        ARRAY_PUSH(zeilen, IIF(s.tag = heute$(), "Heute", tagText$(s.tag)) + ", " + s.uhr + ": " + sprintText$(s))
+    NEXT
+    IF LEN(sprints) > 1 THEN
+        DIM schnitt AS TUPLE = sprintSchnitt(sprints)
+        ARRAY_PUSH(zeilen, "In " + STR$(schnitt[0]) + " Sprints " + jeMinute$(schnitt[1], schnitt[2]) + " Wörter je Minute, am meisten " + woerterText$(schnitt[3]) + ".")
+    END IF
+    GTK_SET_TEXT(sprintVerlauf, JOIN$(zeilen, LF))
+    GTK_SET_PROPERTY(sprintVerlauf, "visible", LEN(zeilen) > 0)
 END SUB
 
 FUNCTION statTabelle(ziel AS STRING) AS BOOLEAN
@@ -136,7 +231,25 @@ FUNCTION statTabelle(ziel AS STRING) AS BOOLEAN
 END FUNCTION
 
 FUNCTION statBefehl(tag AS STRING) AS BOOLEAN
+    IF LEFT$(tag, 12) = "sprint_takt:" THEN
+        ' nur der Takt des laufenden Sprints
+        IF sprintAn AND MID$(tag, 12) = STR$(sprintNr) THEN
+            IF sprintRest() <= 0 THEN
+                sprintBeenden()
+            ELSE
+                sprintZeigen()
+                GTK_TIMEOUT(1000, tag)
+            END IF
+        END IF
+        RETURN TRUE
+    END IF
     SELECT CASE tag
+        CASE "sprint", "sprint_menue"
+            IF sprintAn THEN
+                sprintBeenden()
+            ELSE
+                sprintBeginnen()
+            END IF
         CASE "stat_menue"
             rechtsSetzen("statistik", GTK_GET_CHECKED(pStat))
         CASE "stat_knopf"

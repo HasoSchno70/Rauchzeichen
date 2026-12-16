@@ -1,5 +1,6 @@
 ' Die Schreibstatistik von Rauchzeichen ohne Oberflaeche: die Datei, das
-' Mitzaehlen, Tage, Wochen, Monate und wann ein Buch fertig ist.
+' Mitzaehlen, Tage, Wochen, Monate und wann ein Buch fertig ist; die Stunden
+' und die Schreibsprints.
 
 === tage und ihre nummern
 IMPORT "rz.dh"
@@ -153,3 +154,59 @@ PRINT ASC(LEFT$(t, 1)); " "; REPLACE$(MID$(t, 1), CHR$(13) + CHR$(10), "|")
 IMPORT "{sammlung}/_statistik.dh"
 --- erwartet
 65279 Tag;Text;Wörter|2026-12-13;"Der ""Brief"".md";3|2026-12-13;"ohne Namen";1|2026-12-14;"Die Glut";12|
+
+=== die stunden: streichen nimmt erst der spaeten, dreissig tage, die beste
+IMPORT "rz.dh"
+DIM l AS ARRAY OF Schreibstand
+stundeZaehlen(l, "2026-12-16", 7, 5)
+stundeZaehlen(l, "2026-12-16", 9, 3)
+stundeZaehlen(l, "2026-12-16", 21, 1)
+' drei weg um zehn: erst 21 Uhr, dann 9 Uhr; 7 Uhr bleibt
+stundeZaehlen(l, "2026-12-16", 22, -3)
+PRINT REPLACE$(REPLACE$(schreibtageText$(l), CHR$(9), " "), CHR$(10), "; ")
+' mehr weg, als da war: der Rest verfaellt
+stundeZaehlen(l, "2026-12-16", 8, -9)
+PRINT REPLACE$(REPLACE$(schreibtageText$(l), CHR$(9), " "), CHR$(10), "; ")
+' was vor dreissig Tagen und was in Zukunft war, zaehlt nicht
+l = schreibtageAus(!"2026-12-16\t40\t09\n2026-11-17\t30\t06\n2026-11-16\t99\t06\n2026-12-17\t99\t23\n2026-12-01\t50\t21\n2026-12-01\t9\t24\n2026-12-01\t9\tx.md\n")
+DIM su AS ARRAY OF INTEGER = stundenSummen(l, "2026-12-16", 30)
+PRINT su[6]; " "; su[9]; " "; su[21]; " "; su[23]; " "; LEN(su)
+PRINT besteStunde$(l, "2026-12-16"); " | "; besteStunde$(l, "2026-10-01"); " | "; besteStunde$([], "2026-12-16")
+DIM r AS ARRAY OF Schreibbalken = stundenReihe(l, "2026-12-16")
+PRINT LEN(r); " "; r[0].kurz; " "; r[21].name; ": "; r[21].woerter
+--- datei rz.dh
+IMPORT "{sammlung}/_statistik.dh"
+--- erwartet
+2026-12-16 1 09; 2026-12-16 5 07; 
+2026-12-16 1 09; 
+30 40 50 0 24
+21–22 Uhr |  | 
+24 0 Uhr 21–22 Uhr, in 30 Tagen: 50
+
+=== sprints: die datei, wann sie zaehlen, je minute
+IMPORT "rz.dh"
+DIM l AS ARRAY OF Sprint = sprintsAus(!"2026-12-16\t14:05\t25\t25\t412\t500\r\nkaputt\n2026-12-16\t9:05\t25\t25\t1\t0\n2026-12-16\t15:00\t0\t25\t1\t0\n2026-12-16\t16:00\t10\t25\t-3\t0\n2026-12-15\t08:30\t3\t10\t7\t5\n")
+PRINT LEN(l)
+DIM s AS Sprint
+FOR EACH s IN l
+    PRINT REPLACE$(REPLACE$(sprintZeile$(s), CHR$(9), " "), CHR$(10), ""); "  "; sprintText$(s)
+NEXT
+' gleich abgebrochen zaehlt nicht, mit einem Wort schon
+PRINT sprintFertig("t", "u", 10, 0, 0, 29999) = NIL; " "; sprintFertig("t", "u", 10, 0, 1, 1000).minuten; " "; sprintFertig("t", "u", 10, 0, 0, 30000).minuten
+' gerundet, nie laenger als geplant, nie unter null
+PRINT sprintFertig("t", "u", 10, 0, 0, 89999).minuten; " "; sprintFertig("t", "u", 10, 0, 0, 90000).minuten; " "; sprintFertig("t", "u", 10, 0, 5, 700000).minuten; " "; sprintFertig("t", "u", 10, 0, -4, 60000).woerter
+DIM sch AS TUPLE = sprintSchnitt(l)
+PRINT sch[0]; " "; sch[1]; " "; sch[2]; " "; sch[3]; " "; jeMinute$(sch[1], sch[2])
+PRINT jeMinute$(1, 3); " "; jeMinute$(2, 3); " "; jeMinute$(20000, 1); " "; jeMinute$(0, 0); " "; jeMinute$(1, 20)
+PRINT restText$(0); " "; restText$(-5); " "; restText$(1); " "; restText$(59001); " "; restText$(1500000)
+--- datei rz.dh
+IMPORT "{sammlung}/_statistik.dh"
+--- erwartet
+2
+2026-12-16 14:05 25 25 412 500  412 Wörter in 25 Minuten, 16,5 je Minute – Ziel 500
+2026-12-15 08:30 3 10 7 5  7 Wörter in 3 Minuten, 2,3 je Minute – Ziel erreicht (vorzeitig beendet)
+TRUE 1 1
+1 2 10 0
+2 419 28 412 15
+0,3 0,7 20.000 0 0,1
+0:00 0:00 0:01 1:00 25:00

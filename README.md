@@ -27,7 +27,40 @@ hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text. Wird es
 niedrig, zeigt die Leiste links nur noch die Sinnbilder.
 
-## Stand: Stufe 45 – Namen und Begriffe einheitlich
+## Stand: Stufe 46 – Schreibsprints und Tagesverlauf
+
+**Eine feste Zeit lang nur schreiben:** Unten in der Schreibstatistik
+(`Strg+Umschalt+G`) steht jetzt der *Schreibsprint*. Man wählt, wie lange er
+läuft, und auf Wunsch, wie viele Wörter es werden sollen; `Strg+Umschalt+K`
+oder *Los* fängt an.
+
+![Ein Sprint läuft, darüber die Stunden, zu denen geschrieben wurde](screenshot-sprint.png)
+
+- **Während des Sprints** zählt die Uhr groß rückwärts, darunter steht, wie
+  viel schon dazukam und wie weit es noch bis zum Ziel ist. Unten in der
+  Statusleiste steht beides auch, wenn die Statistik zu ist oder man im
+  Fokus schreibt.
+- **Gezählt wird, was der Sprint bringt:** was dazukommt, abzüglich dessen,
+  was man in der Zeit streicht – in jedem Text, an dem man schreibt.
+- **Ist die Zeit um,** sagt es die Statusleiste: „412 Wörter in 25 Minuten,
+  16,5 je Minute – Ziel erreicht“. *Beenden* oder noch einmal
+  `Strg+Umschalt+K` hört vorher auf; das steht dann mit dabei. Wer gleich
+  wieder aufhört, ohne etwas zu schreiben, hat keinen Sprint gemacht.
+- **Die letzten drei** stehen unter der Uhr, dazu, wie viel alle Sprints im
+  Schnitt je Minute bringen und was der beste brachte. Sie stehen in
+  `sprints.txt` im Datenordner.
+
+**Zu welcher Stunde geschrieben wird:** *Über den Tag (30 Tage)* zeigt in der
+Statistik 24 Balken, einen je Stunde, mit allem, was in den letzten dreißig
+Tagen zu dieser Stunde entstand; die Maus darüber nennt die Zahl. Bei den
+Zahlen steht dazu die *beste Stunde*. Was man streicht, nimmt erst der Stunde
+etwas, in der es geschieht, dann denen davor am selben Tag.
+
+- **Die Stunden zählen alles zusammen,** was man schreibt; *Nur dieses Buch*
+  gibt es dafür nicht. Sie stehen in `schreibstunden.txt` und fangen mit
+  dieser Fassung an.
+
+Aus Stufe 45 – Namen und Begriffe einheitlich:
 
 **Ein Wort, eine Schreibweise:** Über ein langes Buch schleicht sich ein,
 dass dasselbe Wort mal so, mal so dasteht – *E-Mail* und *Email*,
@@ -1389,7 +1422,7 @@ Briefe im Text, vom Zeichen und der Eingabetaste bis in jede Ausgabe und zurück
 Tabellen: Erkennen, Ausrichten, Tab, Eingabe, Reihen und Spalten, jede Ausgabe und das Vorlesen, `aenderungen.dhtest`
 verfolgte Änderungen: die Zeichen lesen, Tippen, Löschen und Ersetzen, Annehmen und Ablehnen, und dass Buch, Vorlesen,
 Suche, Zählen und Regeln nur den angenommenen Text sehen, `statistik.dhtest`
-das Mitzählen, Wochen, Monate und die Vorhersage, `notizen.dhtest` das Finden
+das Mitzählen, Wochen, Monate, die Vorhersage, die Stunden und die Sprints, `notizen.dhtest` das Finden
 und Abhaken der Notizen und dass sie nicht ins Buch kommen, `expose.dhtest` den Entwurf des Exposés und was
 das Auffrischen ersetzt und was es stehen lässt, `farbe.dhtest` das Färben und wo die
 Farben ankommen, `schriften.dhtest` welche Schriften eines Rechners taugen,
@@ -1487,7 +1520,9 @@ und `GTK_CANVAS_SAVE` für das Bild in einer Datei. Die Bilder auf den Karten ze
 42. ~~Aus Word auch Textfelder und Zeichnungen übernehmen~~
 43. ~~Scrivener-Projekte übernehmen~~
 44. ~~Druckfertiges PDF fürs Selbstverlegen~~
-45. ~~Namen und Begriffe einheitlich~~ (dieser Stand)
+45. ~~Namen und Begriffe einheitlich~~
+46. ~~Schreibsprints und wann am Tag geschrieben wird~~ (dieser Stand)
+47. Vorlesen als Hörbuch-Datei
 
 ## Lizenz
 

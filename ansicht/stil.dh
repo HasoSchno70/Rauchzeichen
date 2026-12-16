@@ -200,7 +200,7 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .stattafel { border-bottom: 1px solid " + misch$(feldGrund$(t, "schreiben"), farbe$(t, "leise"), 0.5) + "; }" + nl
     c = c + k + " .statlinie { background-color: " + farbe$(t, "tinte") + "; }" + nl
     c = c + k + " .stathaupt, " + k + " .statwert, " + k + " .statwann { color: " + farbe$(t, "tinte") + "; }" + nl
-    c = c + k + " .statstand, " + k + " .statrand { color: " + farbe$(t, "leise") + "; }" + nl
+    c = c + k + " .statstand, " + k + " .statrand, " + k + " .sprintverlauf { color: " + farbe$(t, "leise") + "; }" + nl
     c = c + k + " .statname, " + k + " .statfeld checkbutton { color: " + farbe$(t, "navtext") + "; }" + nl
     c = c + k + " .statfeld progressbar trough { background-color: " + farbe$(t, "linie") + "; }" + nl
     c = c + k + " .statfeld progressbar progress { background-color: " + farbe$(t, "akzent") + "; }" + nl
@@ -549,6 +549,10 @@ FUNCTION stilCss$() AS STRING
     c = c + ".statfeld progressbar + .statname, .statwann { padding: 0 18px 4px 18px; }" + nl
     c = c + ".statwann { font-family: " + SERIF + "; font-size: 10.5pt; padding-bottom: 18px; }" + nl
     c = c + ".statusleiste .statknopf { padding: 0 12px 0 2px; }" + nl
+    c = c + ".sprintzeile { margin: 4px 18px 0 18px; }" + nl
+    c = c + ".szenenfeld .sprintzeile combobox { margin: 0; }" + nl
+    c = c + ".sprintverlauf { font-size: 9.5pt; padding: 4px 18px 18px 18px; }" + nl
+    c = c + ".sprintfuss { font-weight: bold; padding: 0 12px; }" + nl
     c = c + ".masszeile { margin: 0 14px; }" + nl
     c = c + ".ausgabefeld .masszeile spinbutton { margin: 0; }" + nl
     c = c + ".masszeile spinbutton button { min-width: 18px; padding: 0 3px; }" + nl

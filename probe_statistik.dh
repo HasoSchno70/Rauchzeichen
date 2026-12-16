@@ -1,5 +1,6 @@
 ' Rauchzeichen -- die Probe fuer die Schreibstatistik (--probe-statistik): mitzaehlen,
-' sichern, Tage, Wochen, Monate, nur dieses Buch, das Ziel, die Tabelle. Die
+' sichern, Tage, Wochen, Monate, nur dieses Buch, das Ziel, die Tabelle, die
+' Stunden und der Schreibsprint. Die
 ' Schreibtage davor sind erfunden; gerechnet wird ab heute, was sie zeigt, ist
 ' also jeden Tag dasselbe.
 
@@ -31,6 +32,11 @@ SUB pzDatei(was AS STRING)
     PRINT was; ": "; REPLACE$(REPLACE$(REPLACE$(pzText$(READALL(datenOrdner + "/" + SCHREIBTAGE_DATEI)), CHR$(9), " "), REPLACE$(datenOrdner, "\", "/"), ""), LF, "; ")
 END SUB
 
+SUB pzSprint(was AS STRING)
+    PRINT was; ": "; GTK_GET_TEXT$(sprintKnopf); " "; GTK_GET_PROPERTY_BOOL(sprintFuss, "visible"); " "; GTK_GET_PROPERTY_BOOL(sprintDauer, "sensitive"); " | "; IIF(GTK_GET_PROPERTY_BOOL(sprintUhrText, "visible"), GTK_GET_TEXT$(sprintUhrText), "-"); " | "; IIF(GTK_GET_PROPERTY_BOOL(sprintStand, "visible"), GTK_GET_TEXT$(sprintStand), "-"); " | "; IIF(sprintAn, GTK_GET_TEXT$(sprintFuss), "-")
+    IF GTK_GET_PROPERTY_BOOL(sprintVerlauf, "visible") THEN PRINT "    "; REPLACE$(pzText$(REGEX_REPLACE(GTK_GET_TEXT$(sprintVerlauf), "\d\d:\d\d", "jetzt")), LF, LF + "    ")
+END SUB
+
 SUB pzTippen(t AS STRING)
     GTK_TEXT_INSERT(blatt, t)
     beiSignal("getippt", "changed")
@@ -42,6 +48,8 @@ SUB probeStatistikSchritt()
     schritt = schritt + 1
     SELECT CASE schritt
         CASE 1
+            ' alles bis Schritt 3 entsteht um sieben
+            stundeFest = 7
             textSetzen("")
             pzTippen("eins zwei drei")
             PRINT "Zu: "; GTK_GET_PROPERTY_BOOL(statFeld, "visible")
@@ -89,7 +97,71 @@ SUB probeStatistikSchritt()
             beiSignal("stat_zu", "clicked")
             PRINT "Zu: "; GTK_GET_PROPERTY_BOOL(statFeld, "visible")
         CASE 3
+            ' --- der Tagesverlauf
+            stundeFest = 9
+            pzTippen(" acht neun zehn")
+            stundeFest = 21
+            pzTippen(" elf")
+            beiSignal("stat_knopf", "clicked")
+            GTK_SET_SELECTED(statWahl, 3)
+            beiSignal("stat_wahl", "changed")
+            DIM w AS GTKWIDGET
+            PRINT "Stunden: "; LEN(statBalken); ", nur: "; GTK_GET_PROPERTY_BOOL(statNur, "visible"); " | "; GTK_GET_TEXT$(statOben); " | "; GTK_GET_TEXT$(statVon); " bis "; GTK_GET_TEXT$(statBis); " | "; GTK_GET_PROPERTY_BOOL(statLinie, "visible")
+            PRINT "    "; JOIN$([GTK_GET_PROPERTY$(statBalken[h], "tooltip-text") FOR h IN [6, 7, 9, 21]], " / ")
+            PRINT "    "; JOIN$([z FOR z IN statGezeigt WHERE LEFT$(z, 12) = "Beste Stunde"], "")
+            ' gestrichen wird um zehn: das nimmt erst der spaeten Stunde, dann der fruehen
+            stundeFest = 22
+            DIM vorher AS STRING = GTK_GET_TEXT$(blatt)
+            GTK_SET_TEXT(blatt, REPLACE$(vorher, " zehn elf", ""))
+            beiSignal("getippt", "changed")
+            auszeichnen()
+            PRINT "Gestrichen: "; INSTR(vorher, " zehn elf") >= 0; " "; JOIN$([GTK_GET_PROPERTY$(statBalken[h], "tooltip-text") FOR h IN [7, 9, 21, 22]], " / ")
+            einstellungenSichern()
+            PRINT "Stunden gesichert: "; REPLACE$(REPLACE$(pzText$(READALL(datenOrdner + "/" + SCHREIBSTUNDEN_DATEI)), CHR$(9), " "), LF, "; ")
+            GTK_SET_SELECTED(statWahl, 0)
+            beiSignal("stat_wahl", "changed")
+            PRINT "Nur das Buch: "; GTK_GET_PROPERTY_BOOL(statNur, "visible"); " "; GTK_GET_CHECKED(statNur); " "; LEN([z FOR z IN statGezeigt WHERE LEFT$(z, 12) = "Beste Stunde"])
+
+            ' --- der Schreibsprint
+            pzSprint("Vorher")
+            GTK_SET_SELECTED(sprintDauer, 1)
+            GTK_SET_VALUE(sprintZielFeld, 5)
+            beiSignal("sprint", "clicked")
+            PRINT GTK_GET_TEXT$(statusLinks)
+            pzTippen(" zwölf dreizehn")
+            pzSprint("Läuft")
+            ' vier Minuten spaeter
+            sprintBeginn = sprintBeginn - 240000
+            beiSignal("sprint_takt:" + STR$(sprintNr), "timeout")
+            pzTippen(" vierzehn fünfzehn sechzehn")
+            pzSprint("Nach vier")
+            ' die Zeit ist um
+            sprintBeginn = sprintBeginn - 360000
+            beiSignal("sprint_takt:" + STR$(sprintNr), "timeout")
+            pzSprint("Um")
+            PRINT GTK_GET_TEXT$(statusLinks)
+            ' der zweite, vorzeitig beendet; der Takt des ersten tut nichts mehr
+            beiSignal("sprint_menue", "activate")
+            pzTippen(" siebzehn")
+            ' haette der alte Takt etwas zu sagen, waere der Sprint jetzt um
+            sprintBeginn = sprintBeginn - 700000
+            beiSignal("sprint_takt:" + STR$(sprintNr - 1), "timeout")
+            PRINT "Alter Takt: "; sprintAn; " "; GTK_GET_PROPERTY_BOOL(sprintFuss, "visible")
+            sprintBeginn = sprintBeginn + 575000
+            beiSignal("sprint_menue", "activate")
+            pzSprint("Vorzeitig")
+            ' gleich wieder beendet zaehlt nicht
+            beiSignal("sprint", "clicked")
+            beiSignal("sprint", "clicked")
+            PRINT GTK_GET_TEXT$(statusLinks); " "; LEN(sprints)
+            PRINT "Sprints: "; REPLACE$(REPLACE$(REGEX_REPLACE(pzText$(READALL(datenOrdner + "/" + SPRINTS_DATEI)), "\d\d:\d\d", "jetzt"), CHR$(9), " "), LF, "; ")
+            ' beim Beenden mitten im Sprint
+            beiSignal("sprint", "clicked")
+            sprintBeginn = sprintBeginn - 60000
+        CASE 4
             beiSignal("beenden", "activate")
+            DIM zeilen AS ARRAY OF STRING = SPLIT$(TRIM$(READALL(datenOrdner + "/" + SPRINTS_DATEI)), LF)
+            PRINT "Beim Beenden: "; LEN(sprints); " "; LEN(zeilen); " "; REPLACE$(MID$(zeilen[LEN(zeilen) - 1], 17), CHR$(9), " ")
             RETURN
     END SELECT
     GTK_TIMEOUT(TAKT_MS, "probe")

@@ -8,6 +8,9 @@
 ' Streichen nimmt zurueck, aber nie unter null. Laufen zwei Fenster, zaehlen
 ' beide: gesichert wird nur, was seit dem letzten Mal dazukam.
 '
+' Dazu der Tagesverlauf (je Stunde, schreibstunden.txt) und die Schreibsprints
+' (sprints.txt).
+'
 ' Ohne Oberflaeche; braucht datei, text, zeitangabe.
 
 CONST SCHREIBTAGE_DATEI = "schreibtage.txt"
@@ -253,6 +256,162 @@ FUNCTION fertigText$(summen AS MAP OF INTEGER, ist AS INTEGER, soll AS INTEGER, 
     IF wann = "" THEN RETURN aus + "Nach ein paar Schreibtagen steht hier, wann es so weit ist."
     IF tagZahl(wann) - tagZahl(heute) > 3650 THEN RETURN aus + "In diesem Tempo dauert es über zehn Jahre."
     RETURN aus + "In diesem Tempo fertig am " + REPLACE$(tagText$(wann, TRUE), " ", CHR$(160)) + "."
+END FUNCTION
+
+' --- Der Tagesverlauf -----------------------------------------------------------------
+'
+' schreibstunden.txt: dieselben Zeilen wie die Schreibtage, statt des Texts die
+' Stunde ("09"). Was man streicht, nimmt erst der Stunde etwas, dann den
+' Stunden davor am selben Tag.
+
+CONST SCHREIBSTUNDEN_DATEI = "schreibstunden.txt"
+
+FUNCTION stundeKennung$(stunde AS INTEGER) AS STRING
+    RETURN RIGHT$("0" + STR$(stunde), 2)
+END FUNCTION
+
+' Zaehlt `mehr` (vom Zaehlen der Tage, also schon nicht unter null) zur Stunde
+SUB stundeZaehlen(liste AS ARRAY OF Schreibstand, tag AS STRING, stunde AS INTEGER, mehr AS INTEGER)
+    IF mehr >= 0 THEN
+        tagZaehlen(liste, tag, stundeKennung$(stunde), mehr)
+        RETURN
+    END IF
+    DIM rest AS INTEGER = mehr
+    DIM h AS INTEGER
+    FOR h = stunde TO 0 STEP -1
+        rest = rest - tagZaehlen(liste, tag, stundeKennung$(h), rest)
+        IF rest = 0 THEN EXIT FOR
+    NEXT
+END SUB
+
+' Je Stunde (0 bis 23) die Summe der letzten `tage` Tage bis heute
+FUNCTION stundenSummen(liste AS ARRAY OF Schreibstand, heute AS STRING, tage AS INTEGER) AS ARRAY OF INTEGER
+    DIM aus AS ARRAY OF INTEGER = [0 FOR i IN RANGE(24)]
+    DIM ab AS INTEGER = tagZahl(heute) - tage + 1
+    DIM s AS Schreibstand
+    FOR EACH s IN liste
+        IF s.woerter > 0 AND REGEX_TEST(s.wo, "^([01]\d|2[0-3])$") THEN
+            IF tagZahl(s.tag) >= ab AND s.tag <= heute THEN aus[INT(VAL(s.wo))] = aus[INT(VAL(s.wo))] + s.woerter
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' 24 Balken, einer je Stunde, ueber die letzten 30 Tage
+FUNCTION stundenReihe(liste AS ARRAY OF Schreibstand, heute AS STRING) AS ARRAY OF Schreibbalken
+    DIM summen AS ARRAY OF INTEGER = stundenSummen(liste, heute, TEMPO_TAGE)
+    DIM aus AS ARRAY OF Schreibbalken
+    DIM h AS INTEGER
+    FOR h = 0 TO 23
+        DIM b AS Schreibbalken = NEW Schreibbalken()
+        b.kurz = STR$(h) + " Uhr"
+        b.name = STR$(h) + "–" + STR$(h + 1) + " Uhr, in " + STR$(TEMPO_TAGE) + " Tagen"
+        b.woerter = summen[h]
+        ARRAY_PUSH(aus, b)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Die Stunde, in der am meisten entstand: "9–10 Uhr"; "" = noch keine
+FUNCTION besteStunde$(liste AS ARRAY OF Schreibstand, heute AS STRING) AS STRING
+    DIM summen AS ARRAY OF INTEGER = stundenSummen(liste, heute, TEMPO_TAGE)
+    DIM beste AS INTEGER = -1
+    DIM h AS INTEGER
+    FOR h = 0 TO 23
+        IF summen[h] > 0 AND (beste < 0 OR summen[h] > summen[beste]) THEN beste = h
+    NEXT
+    IF beste < 0 THEN RETURN ""
+    RETURN STR$(beste) + "–" + STR$(beste + 1) + " Uhr"
+END FUNCTION
+
+' --- Schreibsprints ----------------------------------------------------------------
+'
+' sprints.txt, je Sprint eine Zeile mit Tabulatoren: Tag, Beginn, Minuten, wie
+' lange er laufen sollte, Woerter, Ziel (0 = keins):
+'   2026-12-16  14:05  25  25  412  500
+
+CONST SPRINTS_DATEI = "sprints.txt"
+DIM SPRINT_MINUTEN AS ARRAY OF INTEGER = [5, 10, 15, 20, 25, 30, 45, 60]
+
+CLASS Sprint
+    DIM tag AS STRING
+    DIM uhr AS STRING               ' "14:05"
+    DIM minuten AS INTEGER          ' so lange lief er
+    DIM geplant AS INTEGER
+    DIM woerter AS INTEGER
+    DIM ziel AS INTEGER
+END CLASS
+
+FUNCTION sprintsAus(inhalt AS STRING) AS ARRAY OF Sprint
+    DIM aus AS ARRAY OF Sprint
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(REPLACE$(inhalt, CHR$(13), ""), CHR$(10))
+        DIM f AS ARRAY OF STRING = SPLIT$(z, CHR$(9))
+        IF LEN(f) >= 6 THEN
+            IF REGEX_TEST(f[0], "^\d{4}-\d\d-\d\d$") AND REGEX_TEST(f[1], "^\d\d:\d\d$") AND REGEX_TEST(f[2] + f[3] + f[4] + f[5], "^\d+$") THEN
+                DIM s AS Sprint = NEW Sprint()
+                s.tag = f[0]
+                s.uhr = f[1]
+                s.minuten = INT(VAL(f[2]))
+                s.geplant = INT(VAL(f[3]))
+                s.woerter = INT(VAL(f[4]))
+                s.ziel = INT(VAL(f[5]))
+                IF s.minuten > 0 THEN ARRAY_PUSH(aus, s)
+            END IF
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION sprintZeile$(s AS Sprint) AS STRING
+    RETURN JOIN$([s.tag, s.uhr, STR$(s.minuten), STR$(s.geplant), STR$(s.woerter), STR$(s.ziel)], CHR$(9)) + CHR$(10)
+END FUNCTION
+
+' Ein Sprint, der nach `ms` Millisekunden endet; NIL = er zaehlt nicht (kuerzer
+' als eine halbe Minute und nichts geschrieben)
+FUNCTION sprintFertig(tag AS STRING, uhr AS STRING, geplant AS INTEGER, ziel AS INTEGER, anzahl AS INTEGER, ms AS INTEGER) AS Sprint
+    IF ms < 30000 AND anzahl <= 0 THEN RETURN NIL
+    DIM s AS Sprint = NEW Sprint()
+    s.tag = tag
+    s.uhr = uhr
+    s.geplant = geplant
+    s.minuten = MIN(geplant, MAX(1, (ms + 30000) \ 60000))
+    s.woerter = MAX(0, anzahl)
+    s.ziel = ziel
+    RETURN s
+END FUNCTION
+
+' "16", "0,5": Woerter je Minute, auf ein Zehntel
+FUNCTION jeMinute$(anzahl AS INTEGER, minuten AS INTEGER) AS STRING
+    DIM z AS INTEGER = (anzahl * 20 \ MAX(1, minuten) + 1) \ 2
+    RETURN tausender$(z \ 10) + IIF(z MOD 10 > 0, "," + STR$(z MOD 10), "")
+END FUNCTION
+
+' "412 Wörter in 25 Minuten, 16,5 je Minute"
+FUNCTION sprintText$(s AS Sprint) AS STRING
+    DIM aus AS STRING = woerterText$(s.woerter) + " in " + mehrzahl$(s.minuten, "Minute", "Minuten")
+    IF s.woerter > 0 THEN aus = aus + ", " + jeMinute$(s.woerter, s.minuten) + " je Minute"
+    IF s.ziel > 0 THEN aus = aus + IIF(s.woerter >= s.ziel, " – Ziel erreicht", " – Ziel " + tausender$(s.ziel))
+    IF s.minuten < s.geplant THEN aus = aus + " (vorzeitig beendet)"
+    RETURN aus
+END FUNCTION
+
+' Was die Sprints im Schnitt bringen: (Zahl, Woerter, Minuten, bester)
+FUNCTION sprintSchnitt(liste AS ARRAY OF Sprint) AS TUPLE
+    DIM summe, minuten, bester AS INTEGER
+    DIM s AS Sprint
+    FOR EACH s IN liste
+        summe = summe + s.woerter
+        minuten = minuten + s.minuten
+        bester = MAX(bester, s.woerter)
+    NEXT
+    RETURN (LEN(liste), summe, minuten, bester)
+END FUNCTION
+
+' "18:42" aus Millisekunden, aufgerundet auf die Sekunde
+FUNCTION restText$(ms AS INTEGER) AS STRING
+    DIM s AS INTEGER = MAX(0, (ms + 999) \ 1000)
+    RETURN STR$(s \ 60) + ":" + RIGHT$("0" + STR$(s MOD 60), 2)
 END FUNCTION
 
 ' Wie ein Text in der Tabelle heisst: ein Projekt nach seinem Ordner
