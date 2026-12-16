@@ -1,0 +1,349 @@
+# Pruefungen fuer Rauchzeichen: druckfertig fuer den Selbstverlag
+# (kern/druck.dh) -- Innenteil mit Bund, Pruefung, Umschlag mit Ruecken
+#
+# Aufruf: dhrt test tests/pruef/rauchzeichen/druck.dhtest
+
+=== bund nach der seitenzahl, raender, mm
+IMPORT "rz.dh"
+DIM n AS INTEGER
+FOR EACH n IN [24, 150, 151, 300, 301, 500, 501, 700, 701, 828]
+    PRINT n; ": "; mmText$(bundMindest(n))
+NEXT
+DIM a AS Satzart = buchseite("a5", "serif", 10.5, TRUE, TRUE, NIL)
+PRINT "sonst: "; mmText$(a.links); " "; mmText$(a.rechts); " "; a.spiegeln; " "; a.rechtsBeginnen; " "; a.gerade
+druckRaender(a, a.links, 120)
+PRINT "Druck: "; mmText$(a.links); " "; mmText$(a.rechts); " "; a.spiegeln; " "; a.rechtsBeginnen; " "; a.gerade
+' schmaler Rand: innen reicht die Zugabe nicht, aussen nie unter 6,4 mm
+druckRaender(a, 5.0, 420)
+PRINT "schmal: "; mmText$(a.links); " "; mmText$(a.rechts)
+PRINT mmText$(12.0); " "; mmText$(0.06)
+PRINT "Ruecken: "; mmText$(rueckenMm("kdp-weiss", 200, 7.0)); " "; mmText$(rueckenMm("kdp-creme", 200, 7.0)); " "; mmText$(rueckenMm("eigen", 200, 7.0))
+PRINT "Beschnitt: "; mmText$(beschnittMm("kdp-weiss", 5.0)); " "; mmText$(beschnittMm("eigen", 5.0))
+PRINT JOIN$(druckDienste(0), " "); " | "; JOIN$(druckDienste(1), " | ")
+--- datei rz.dh
+IMPORT "{sammlung}/_druck.dh"
+--- erwartet
+24: 9,6 mm
+150: 9,6 mm
+151: 12,7 mm
+300: 12,7 mm
+301: 15,9 mm
+500: 15,9 mm
+501: 19,1 mm
+700: 19,1 mm
+701: 22,3 mm
+828: 22,3 mm
+sonst: 19,2 mm 19,2 mm FALSE FALSE FALSE
+Druck: 22,2 mm 16,2 mm TRUE TRUE TRUE
+schmal: 15,9 mm 6,4 mm
+12,0 mm 0,1 mm
+Ruecken: 11,4 mm 12,7 mm 7,0 mm
+Beschnitt: 3,2 mm 5,0 mm
+kdp-weiss kdp-creme eigen | KDP – weißes Papier | KDP – cremefarbenes Papier | Anderer Dienst – Maße selbst angeben
+
+=== innenteil: kapitel rechts, leere seiten ohne zahl, gerade zahl, bund waechst mit dem buch
+IMPORT "rz.dh"
+DIM b AS Buchtext = buchMit(1100, 160, TRUE)
+DIM a AS Satzart = buchseite("a6", "serif", 10.0, TRUE, TRUE, NIL)
+' ein schmaler Rand: der erste Satz reicht innen fuer ein so dickes Buch nicht
+a.links = 4.0
+a.rechts = 4.0
+DIM s AS Satz = vorlageSatz(b, a, buchSchriften([]))
+PRINT "Seiten: "; LEN(s.seiten); " "; PDF_PAGE_COUNT(s.p); ", innen "; mmText$(a.links); ", aussen "; mmText$(a.rechts)
+DIM kapitel AS ARRAY OF STRING
+DIM leer AS INTEGER = 0
+DIM leerMitZahl AS INTEGER = 0
+DIM i AS INTEGER
+FOR i = 0 TO LEN(s.seiten) - 1
+    DIM t AS STRING = seitenText$(s.seiten[i])
+    IF LEFT$(t, 7) = "Kapitel" OR LEFT$(t, 11) = "Erster Teil" THEN ARRAY_PUSH(kapitel, STR$(i + 1))
+    IF LEN(s.seiten[i].stuecke) = 0 THEN
+        leer = leer + 1
+        IF NOT s.seiten[i].ohneZahl THEN leerMitZahl = leerMitZahl + 1
+    END IF
+NEXT
+PRINT "Anfaenge auf: "; JOIN$(kapitel, " ")
+PRINT "leer: "; leer; ", davon mit Zahl: "; leerMitZahl; ", zuletzt leer: "; LEN(s.seiten[LEN(s.seiten) - 1].stuecke) = 0
+' rechts beginnt der Text innen, links aussen
+PRINT "rechte Seite ab "; mmText$(linksAuf(s.seiten[20])); ", linke ab "; mmText$(linksAuf(s.seiten[21]))
+DIM z AS STRING
+FOR EACH z IN druckPruefung(s, "kdp-weiss")
+    PRINT z
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/_druck.dh"
+--- erwartet
+Seiten: 172 172, innen 12,7 mm, aussen 6,4 mm
+Anfaenge auf: 5 7 31 55 79 103 127 151
+leer: 4, davon mit Zahl: 0, zuletzt leer: TRUE
+rechte Seite ab 12,7 mm, linke ab 6,4 mm
+Rand innen am Bund 12,7 mm, außen 6,4 mm (KDP verlangt bei 172 Seiten innen mindestens 12,7 mm).
+Leere Seiten: 4 – wie im Buchdruck üblich: Rückseiten in der Titelei, vor Kapiteln, die rechts beginnen, und am Schluss.
+
+=== verschieben: text, hintergrund, striche, bilder
+IMPORT "rz.dh"
+DIM s AS Seite = NEW Seite()
+ARRAY_PUSH(s.stuecke, NEW Stueck(20.0, 0.0, "a", "serif", 10.0))
+DIM g AS Grundstelle = NEW Grundstelle()
+g.x = 21.0
+ARRAY_PUSH(s.gruende, g)
+ARRAY_PUSH(s.striche, NEW Strich(22.0, 5.0, 40.0, 5.0))
+DIM b AS Bildstelle = NEW Bildstelle()
+b.x = 23.0
+ARRAY_PUSH(s.bilder, b)
+seiteVerschieben(s, -6.0)
+PRINT s.stuecke[0].x; " "; s.gruende[0].x; " "; s.striche[0].x1; " "; s.striche[0].x2; " "; s.striche[0].y1; " "; s.bilder[0].x
+--- datei rz.dh
+IMPORT "{sammlung}/_druck.dh"
+--- erwartet
+14.0 15.0 16.0 34.0 5.0 17.0
+
+=== gezeichnet: die seitenzahl steht gespiegelt mit
+IMPORT "rz.dh"
+SCREEN(200, 100, "druck")
+DIM a AS Satzart = buchseite("a6", "serif", 10.0, TRUE, FALSE, NIL)
+DIM s AS Satz = vorlageSatz(buchMit(60, 100), a, buchSchriften([]))
+' die Zahl unten: ihre Mitte in der Mitte der Zeilen, auf beiden Seiten
+DIM i AS INTEGER
+FOR i = 3 TO 4
+    DIM bild AS IMAGE = ansicht(s.p, i + 1)
+    DIM x, y AS FLOAT
+    (x, y) = tintenMitte(bild, 0.0, 135.0, 105.0, 148.0, TRUE)
+    DIM text AS FLOAT
+    (text, y) = tintenMitte(bild, 0.0, 15.0, 105.0, 110.0, TRUE)
+    PRINT i + 1; ": Zahl bei "; mm$(x); ", Mitte der Zeilen bei "; mm$(seitenLinks(s, i) + s.breite / 2.0); ", Text bei "; mm$(text)
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/_druck.dh"
+--- erwartet
+4: Zahl bei 49, Mitte der Zeilen bei 49, Text bei 50
+5: Zahl bei 55, Mitte der Zeilen bei 55, Text bei 56
+
+=== pruefung: zu duenn, zu dick, farbe, bilder, fehlende zeichen
+IMPORT "rz.dh"
+DIM a AS Satzart = buchseite("a6", "serif", 10.0, TRUE, FALSE, NIL)
+DIM s AS Satz = vorlageSatz(buchMit(30, 100), a, buchSchriften([]))
+DIM z AS STRING
+FOR EACH z IN druckPruefung(s, "kdp-weiss")
+    PRINT z
+NEXT
+PRINT "--"
+' ein Wort in Farbe, ein Hintergrund, zwei Bilder, ein Zeichen ohne Schrift
+s.seiten[1].stuecke[3].farbe = "c00000"
+DIM g AS Grundstelle = NEW Grundstelle()
+g.farbe = "ffff00"
+ARRAY_PUSH(s.seiten[2].gruende, g)
+bildMalen("klein.png", 300, 200, RGB(0, 0, 0), RGB(255, 255, 255))
+bildMalen("gross.png", 1200, 800, RGB(0, 0, 0), RGB(255, 255, 255))
+DIM bild AS Bildstelle = NEW Bildstelle()
+bild.datei = "klein.png"
+bild.breite = 50.8
+ARRAY_PUSH(s.seiten[1].bilder, bild)
+DIM gut AS Bildstelle = NEW Bildstelle()
+gut.datei = "gross.png"
+gut.breite = 50.8
+ARRAY_PUSH(s.seiten[2].bilder, gut)
+s.fehlend = "☃"
+FOR EACH z IN druckPruefung(s, "eigen")
+    PRINT z
+NEXT
+PRINT "--"
+WHILE LEN(s.seiten) < 830
+    ARRAY_PUSH(s.seiten, NEW Seite())
+WEND
+s.fehlend = ""
+s.seiten[2].gruende = []
+s.seiten[2].bilder = []
+s.seiten[1].bilder = []
+s.seiten[1].stuecke[3].farbe = ""
+' eine Seite nur mit einem Bild oder nur mit Fussnoten ist nicht leer
+ARRAY_PUSH(s.seiten[829].bilder, gut)
+ARRAY_PUSH(s.seiten[828].noten, NEW Zeile())
+FOR EACH z IN druckPruefung(s, "kdp-creme")
+    PRINT z
+NEXT
+' so dick druckt ein anderer vielleicht
+PRINT druckPruefung(s, "eigen")[0]
+--- datei rz.dh
+IMPORT "{sammlung}/_druck.dh"
+--- erwartet
+Mit 6 Seiten ist das Buch zu dünn: gedruckt wird meist erst ab 24.
+Rand innen am Bund 16,7 mm, außen 10,7 mm (KDP verlangt bei 6 Seiten innen mindestens 9,6 mm).
+--
+Mit 6 Seiten ist das Buch zu dünn: gedruckt wird meist erst ab 24.
+Rand innen am Bund 16,7 mm, außen 10,7 mm.
+Seiten mit Farbe: 2 – das kostet im Druck den Farbdruck. Ohne „Farben mitnehmen“ wird alles schwarz.
+Zu wenige Punkte für den Druck, gut sind 300 dpi: „klein.png“ auf Seite 2 (150 dpi).
+Diese Zeichen hat keine Schrift, im Buch steht ein Kästchen: ☃
+--
+Mehr als 828 Seiten druckt KDP nicht; es sind 830.
+Rand innen am Bund 16,7 mm, außen 10,7 mm (KDP verlangt bei 830 Seiten innen mindestens 22,3 mm).
+Leere Seiten: 822 – wie im Buchdruck üblich: Rückseiten in der Titelei, vor Kapiteln, die rechts beginnen, und am Schluss.
+Rand innen am Bund 16,7 mm, außen 10,7 mm.
+
+=== umschlag: masse, vorn das bild, ruecken, hinten der klappentext
+IMPORT "rz.dh"
+SCREEN(200, 100, "druck")
+' links rot, rechts blau: im Mittel ein dunkles Lila
+bildMalen("titel.png", 600, 800, RGB(200, 40, 40), RGB(40, 40, 200))
+' links am Rand ein gruener Streifen: vorn ist das Bild zu breit, er wird abgeschnitten
+DIM roh AS IMAGE = LOADIMAGE("titel.png")
+IMAGE_FILL_RECT(roh, 0, 0, 12, 800, RGB(0, 200, 0))
+IMAGE_SAVE(roh, "titel.png")
+DIM b AS Buchtext = buchMit(10, 100)
+b.klappentext = "Ein Mann geht. Er bleibt stehen. Dann geht er weiter, immer weiter." + LF + "Ein Buch über das Gehen."
+DIM u AS Umschlag = umschlagPdf(b, "a5", "serif", buchSchriften([]), 200, 11.44, 3.2, "titel.png")
+PRINT "Mass: "; mmText$(u.breite); " × "; mmText$(u.hoehe); ", PDF "; mm$(PDF_PAGE_WIDTH(u.p)); " × "; mm$(PDF_PAGE_HEIGHT(u.p)); ", Ruecken mit Schrift: "; u.rueckenSchrift
+DIM z AS STRING
+FOR EACH z IN u.hinweise
+    PRINT z
+NEXT
+DIM bild AS IMAGE = ansicht(u.p, 1)
+DIM vorn AS FLOAT = 3.2 + 148.0 + 11.44
+' vorn das Bild bis an den Schnitt, mittig beschnitten; hinten und der Ruecken im Mittel des Bilds
+PRINT "vorn: "; farbeBei$(bild, vorn + 1.0, 100.0); " "; farbeBei$(bild, u.breite - 1.0, 100.0); ", Ruecken: "; farbeBei$(bild, vorn - 11.44 / 2.0, 5.0); ", hinten: "; farbeBei$(bild, 1.0, 1.0); " "; farbeBei$(bild, 100.0, 200.0)
+' der Ruecken: die Schrift in seiner Mitte, hell auf dunklem Grund
+DIM x, y AS FLOAT
+(x, y) = tintenMitte(bild, vorn - 11.44, 0.0, vorn, u.hoehe, FALSE)
+PRINT "Ruecken: in der Mitte "; ABS(x - (vorn - 11.44 / 2.0)) < 1.5; " "; ABS(y - u.hoehe / 2.0) < 1.5
+' hinten oben der Klappentext, unten rechts frei fuer den Strichcode
+PRINT "Klappentext: "; tinte(bild, 9.6, 9.6, 148.0, 40.0, FALSE) > 100; ", Strichcode frei: "; tinte(bild, 3.2 + 148.0 - 6.4 - 55.0, 210.0 + 3.2 - 6.4 - 35.0, 3.2 + 148.0 - 6.4, 210.0 + 3.2 - 6.4, FALSE) = 0
+' ein Bild, das zu hoch ist: oben ein gruener Streifen, auch er faellt weg
+bildMalen("hoch.png", 600, 1200, RGB(200, 40, 40), RGB(40, 40, 200))
+roh = LOADIMAGE("hoch.png")
+IMAGE_FILL_RECT(roh, 0, 0, 600, 30, RGB(0, 200, 0))
+IMAGE_SAVE(roh, "hoch.png")
+u = umschlagPdf(b, "a5", "serif", buchSchriften([]), 200, 11.44, 3.2, "hoch.png")
+bild = ansicht(u.p, 1)
+PRINT "hoch: "; farbeBei$(bild, vorn + 50.0, 1.0)
+--- datei rz.dh
+IMPORT "{sammlung}/_druck.dh"
+--- erwartet
+Mass: 313,8 mm × 216,4 mm, PDF 314 × 216, Ruecken mit Schrift: TRUE
+Das Titelbild hat vorn nur 94 dpi; gut sind 300. Bei 151,2 mm × 216,4 mm braucht es 1786 × 2556 Punkte.
+vorn: C82828 2828C8, Ruecken: 5D3D73, hinten: 5D3D73 5D3D73
+Ruecken: in der Mitte TRUE TRUE
+Klappentext: TRUE, Strichcode frei: TRUE
+hoch: C82828
+
+=== umschlag ohne bild, duenn, schmal, zu viel klappentext, englisch
+IMPORT "rz.dh"
+SCREEN(200, 100, "druck")
+DIM b AS Buchtext = buchMit(10, 100)
+b.klappentext = "𓀀 " + REPEAT$("Ein Mann geht, er bleibt stehen, dann geht er weiter. ", 90)
+DIM u AS Umschlag = umschlagPdf(b, "a5", "serif", buchSchriften([]), 60, 5.0, 3.0, "")
+PRINT "Mass: "; mmText$(u.breite); " × "; mmText$(u.hoehe); ", Ruecken mit Schrift: "; u.rueckenSchrift
+DIM z AS STRING
+FOR EACH z IN u.hinweise
+    PRINT z
+NEXT
+DIM bild AS IMAGE = ansicht(u.p, 1)
+DIM vorn AS FLOAT = 3.0 + 148.0 + 5.0
+PRINT "Grund: "; farbeBei$(bild, 1.0, 1.0); ", Titel vorn: "; tinte(bild, vorn, 55.0, u.breite, 74.0, TRUE) > 100; ", darunter der Autor: "; tinte(bild, vorn, 84.0, u.breite, 96.0, TRUE) > 30; ", Strichcode frei: "; tinte(bild, 3.0 + 148.0 - 6.4 - 55.0, 210.0 + 3.0 - 6.4 - 35.0, 3.0 + 148.0 - 6.4, 210.0 + 3.0 - 6.4, TRUE) = 0
+' ein Ruecken, auf den die Schrift nicht passt
+u = umschlagPdf(b, "a5", "serif", buchSchriften([]), 100, 3.0, 3.0, "")
+PRINT u.rueckenSchrift; " "; u.hinweise[0]
+' ein langer Titel wird kleiner, vorn wie auf dem Ruecken
+b.titel = "Der lange Weg durch das Tal der grauen Steine bis hinauf zum Rand des Nebels über dem See"
+u = umschlagPdf(b, "a5", "serif", buchSchriften([]), 300, 17.16, 3.0, "")
+bild = ansicht(u.p, 1)
+PRINT "lang: "; u.rueckenSchrift; ", vorn unten frei: "; tinte(bild, vorn + 12.16, 118.0, u.breite, 216.0, TRUE) = 0
+' auf dem Ruecken: wo der Titel anfaengt, ist mehr Tinte als in den Punkten danach
+b = buchMit(10, 100)
+b.autor = ""
+b.titel = "MMMMMMMM........"
+DIM spr AS STRING
+FOR EACH spr IN ["de", "en"]
+    b.sprache = spr
+    u = umschlagPdf(b, "a5", "serif", buchSchriften([]), 300, 17.16, 3.2, "")
+    bild = ansicht(u.p, 1)
+    vorn = 3.2 + 148.0 + 17.16
+    DIM hinten AS INTEGER = tinte(bild, vorn - 17.16, u.hoehe / 2.0, vorn, u.hoehe, TRUE)
+    DIM vorne AS INTEGER = tinte(bild, vorn - 17.16, 0.0, vorn, u.hoehe / 2.0, TRUE)
+    DIM x, y AS FLOAT
+    (x, y) = tintenMitte(bild, vorn - 17.16, 0.0, vorn, u.hoehe, TRUE)
+    PRINT spr; ": "; IIF(hinten > vorne, "liest sich von unten nach oben", "liest sich von oben nach unten"); ", in der Mitte: "; ABS(x - (vorn - 17.16 / 2.0)) < 1.5
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/_druck.dh"
+--- erwartet
+Mass: 307,0 mm × 216,0 mm, Ruecken mit Schrift: FALSE
+Unter 79 Seiten bleibt der Rücken ohne Schrift.
+Der Klappentext passt nicht ganz auf die Rückseite (Zeilen zu viel: 42).
+Diese Zeichen hat auf dem Umschlag keine Schrift: 𓀀
+Grund: FFFFFF, Titel vorn: TRUE, darunter der Autor: TRUE, Strichcode frei: TRUE
+FALSE Titel und Autor passen nicht auf den Rücken (3,0 mm breit).
+lang: TRUE, vorn unten frei: TRUE
+de: liest sich von unten nach oben, in der Mitte: TRUE
+en: liest sich von oben nach unten, in der Mitte: TRUE
+
+=== ausgeben: innenteil und umschlag, pruefung im ergebnis, nur fuer pdf
+IMPORT "rz.dh"
+bildMalen("titel.png", 600, 800, RGB(200, 200, 200), RGB(240, 240, 240))
+DIM w AS Ausgabewahl = ausgabewahl("pdf", "a5", "serif", 10.5, buchSchriften([]))
+PRINT "Vorgabe: "; w.druck; " "; w.dienst; " "; w.ruecken; " "; w.beschnitt; " "; w.umschlag
+w.druck = TRUE
+w.umschlag = TRUE
+DIM b AS Buchtext = buchMit(60, 20)
+b.klappentext = "Kurz."
+DIM e AS Ergebnis = buchAusgeben(b, w, "titel.png", NIL, buchSchriften([]), "Das Buch.pdf")
+PRINT e.seiten; " Seiten, Umschlag: "; e.umschlag; " "; FILE_EXISTS("Das Buch.pdf"); " "; FILE_EXISTS(e.umschlag); " "; LEFT$(FILE_READ$(e.umschlag, "latin1"), 4); " "; FILE_EXISTS(e.umschlag + ".rauchzeichen-tmp")
+DIM z AS STRING
+FOR EACH z IN e.pruefung
+    PRINT z
+NEXT
+PRINT "--"
+' ein anderer Dienst: seine Masse
+w.dienst = "eigen"
+w.ruecken = 4.5
+w.beschnitt = 5.0
+e = buchAusgeben(b, w, "", NIL, buchSchriften([]), "Zwei.pdf")
+PRINT e.pruefung[LEN(e.pruefung) - 2]
+PRINT "--"
+' ohne Umschlag keiner, ohne Druckvorlage keine Pruefung, und Normseiten wissen davon nichts
+w.umschlag = FALSE
+e = buchAusgeben(b, w, "", NIL, buchSchriften([]), "Drei.pdf")
+PRINT e.umschlag = ""; " "; FILE_EXISTS("Drei – Umschlag.pdf"); " "; LEN(e.pruefung) > 0
+w.druck = FALSE
+w.umschlag = TRUE
+e = buchAusgeben(b, w, "", NIL, buchSchriften([]), "Vier.pdf")
+PRINT e.umschlag = ""; " "; LEN(e.pruefung)
+w.druck = TRUE
+w.art = "norm"
+e = buchAusgeben(b, w, "", NIL, buchSchriften([]), "Fünf.pdf")
+PRINT e.umschlag = ""; " "; LEN(e.pruefung)
+PRINT umschlagName$("C:/x/Mein Buch.PDF")
+--- datei rz.dh
+IMPORT "{sammlung}/_druck.dh"
+--- erwartet
+Vorgabe: FALSE kdp-weiss 10.0 3.0 FALSE
+16 Seiten, Umschlag: Das Buch – Umschlag.pdf TRUE TRUE %PDF FALSE
+Mit 16 Seiten ist das Buch zu dünn: gedruckt wird meist erst ab 24.
+Rand innen am Bund 22,2 mm, außen 16,2 mm (KDP verlangt bei 16 Seiten innen mindestens 9,6 mm).
+Leere Seiten: 5 – wie im Buchdruck üblich: Rückseiten in der Titelei, vor Kapiteln, die rechts beginnen, und am Schluss.
+Der Umschlag ist 303,3 mm × 216,4 mm groß, mit 3,2 mm Beschnitt; der Rücken 0,9 mm breit.
+Das Titelbild hat vorn nur 94 dpi; gut sind 300. Bei 151,2 mm × 216,4 mm braucht es 1786 × 2556 Punkte.
+Unter 79 Seiten bleibt der Rücken ohne Schrift.
+--
+Der Umschlag ist 310,5 mm × 220,0 mm groß, mit 5,0 mm Beschnitt; der Rücken 4,5 mm breit.
+--
+TRUE FALSE TRUE
+TRUE 0
+TRUE 0
+C:/x/Mein Buch – Umschlag.pdf
+
+=== klappentext im projekt: zeilen der gliederung, ins buch
+IMPORT "rz.dh"
+DIM p AS Projekt = NEW Projekt("Buch", "Das Buch")
+p.klappentext = "Erste Zeile." + LF + LF + "Nach der Lücke."
+DIM t AS STRING = projektText$(p)
+PRINT REPLACE$(t, LF, " / ")
+DIM q AS Projekt = projektAusText("Buch", t)
+PRINT q.klappentext = p.klappentext; " "; q.widmung = ""
+PRINT buchAusProjekt(q, "", "de").klappentext = p.klappentext
+--- datei rz.dh
+IMPORT "{sammlung}/_druck.dh"
+--- erwartet
+Titel: Das Buch / Klappentext: Erste Zeile. / Klappentext: / Klappentext: Nach der Lücke. / 
+TRUE TRUE
+TRUE

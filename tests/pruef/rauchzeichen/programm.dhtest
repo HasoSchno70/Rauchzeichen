@@ -148,6 +148,11 @@ wordnorm=nein
 wordnotizen=nein
 wordaenderungen=ja
 farben=ja
+druck=nein
+dienst=kdp-weiss
+ruecken=10.0
+beschnitt=3.0
+umschlag=ja
 
 [recht]
 an=ja
@@ -334,6 +339,12 @@ IMPORT "{sammlung}/../../../main.dh"
 thema=lila
 groesse=99
 schrift=gibtesnicht
+[ausgabe]
+druck=ja
+dienst=gibtesnicht
+ruecken=500
+beschnitt=-3
+umschlag=nein
 --- umgebung
 RAUCHZEICHEN_DATEN={fall}/daten
 --- argumente
@@ -344,6 +355,11 @@ PRINT READALL("daten/einstellungen.ini")
 thema=papier
 groesse=36
 schrift=serif
+druck=ja
+dienst=kdp-weiss
+ruecken=80.0
+beschnitt=0.0
+umschlag=nein
 
 === ein projekt: anlegen wechseln umbauen entfernen manuskript
 IMPORT "rz.dh"
@@ -1558,60 +1574,69 @@ RAUCHZEICHEN_RUHE_MS=300
 --- argumente
 --probe-ausgabe
 --- erwartet
-Zu: FALSE PDF – gesetztes Buch [] [] Deutsch | Umfang TRUE , Seite TRUE, Bild TRUE, Titelei TRUE
+Zu: FALSE PDF – gesetztes Buch [] [] Deutsch | Umfang TRUE , Seite TRUE, Bild TRUE, Titelei TRUE, Druck TRUE
    | TRUE
-Leer: TRUE PDF – gesetztes Buch [] [] Deutsch | Umfang FALSE , Seite TRUE, Bild FALSE, Titelei TRUE
+Leer: TRUE PDF – gesetztes Buch [] [] Deutsch | Umfang FALSE , Seite TRUE, Bild FALSE, Titelei TRUE, Druck TRUE
   Da ist noch nichts auszugeben. | FALSE
-Text: TRUE PDF – gesetztes Buch [] [] Deutsch | Umfang FALSE , Seite TRUE, Bild FALSE, Titelei TRUE
+Text: TRUE PDF – gesetztes Buch [] [] Deutsch | Umfang FALSE , Seite TRUE, Bild FALSE, Titelei TRUE, Druck TRUE
   6 Wörter | TRUE
 Vorgabe: Salz
-HTML: TRUE HTML – eine Webseite [] [] Deutsch | Umfang FALSE , Seite FALSE, Bild FALSE, Titelei TRUE
+HTML: TRUE HTML – eine Webseite [] [] Deutsch | Umfang FALSE , Seite FALSE, Bild FALSE, Titelei TRUE, Druck FALSE
   6 Wörter | TRUE
 eins TRUE: Salz Salz Elanda Asche Inhalt Eins Zwei Vorn. Eins a Zwei b
 zwei TRUE: Pfeffer Vorn. Eins a Zwei b
 Name: Pfeffer
 TRUE TRUE Gespeichert: drei.html
 TRUE
-PDF: TRUE PDF – gesetztes Buch [Pfeffer] [ Elanda  Asche ] Deutsch | Umfang FALSE , Seite TRUE, Bild FALSE, Titelei TRUE
+PDF: TRUE PDF – gesetztes Buch [Pfeffer] [ Elanda  Asche ] Deutsch | Umfang FALSE , Seite TRUE, Bild FALSE, Titelei TRUE, Druck TRUE
   7 Seiten | TRUE
-Danach: TRUE PDF – gesetztes Buch [Pfeffer] [ Elanda  Asche ] Deutsch | Umfang FALSE , Seite TRUE, Bild FALSE, Titelei TRUE
+Danach: TRUE PDF – gesetztes Buch [Pfeffer] [ Elanda  Asche ] Deutsch | Umfang FALSE , Seite TRUE, Bild FALSE, Titelei TRUE, Druck TRUE
   6 Wörter | TRUE
-TRUE pdf|a6|serif|9.0|FALSE|TRUE|TRUE|FALSE|FALSE|TRUE|TRUE|de|-1|FALSE
+TRUE pdf|a6|serif|9.0|FALSE|TRUE|TRUE|FALSE|FALSE|TRUE|TRUE|FALSE|kdp-weiss|10.0|3.0|TRUE|de|-1|FALSE
+Druck: TRUE FALSE
+Druck: TRUE KDP – weißes Papier FALSE, Klappentext TRUE, Bild TRUE
+Druck: TRUE eigen 6.5 4.0 [Hinten drauf.] [Hinten drauf.]
+TRUE TRUE Gespeichert: fuenf.pdf, dazu der Umschlag
+10 Seiten /  / Mit 10 Seiten ist das Buch zu dünn: gedruckt wird meist erst ab 24. / Rand innen am Bund 16,7 mm, außen 10,7 mm. / Leere Seiten: 5 – wie im Buchdruck üblich: Rückseiten in der Titelei, vor Kapiteln, die rechts beginnen, und am Schluss. / Der Umschlag ist 224,5 mm × 156,0 mm groß, mit 4,0 mm Beschnitt; der Rücken 6,5 mm breit. / Unter 79 Seiten bleibt der Rücken ohne Schrift.
+ohne Umschlag: FALSE FALSE
 Bild: bild.png TRUE
 Vorschau: Pfeffer.epub TRUE mimetype META-INF/container.xml buch/stil.css buch/umschlag.png buch/umschlag.xhtml buch/titel.xhtml buch/text001.xhtml buch/text002.xhtml buch/text003.xhtml buch/verzeichnis.xhtml buch/verzeichnis.ncx buch/inhalt.opf
-Neues Blatt: TRUE EPUB – für Lesegeräte [] [ Elanda  Asche ] Deutsch | Umfang FALSE , Seite FALSE, Bild TRUE, Titelei FALSE
+Neues Blatt: TRUE EPUB – für Lesegeräte [] [ Elanda  Asche ] Deutsch | Umfang FALSE , Seite FALSE, Bild TRUE, Titelei FALSE, Druck FALSE
   2 Wörter | TRUE
 Bild: Keines, Vorgabe: Nur so
 TRUE
-Projekt: TRUE EPUB – für Lesegeräte [Das Buch] [ Elanda  Asche ] Deutsch | Umfang TRUE Das ganze Buch, Seite FALSE, Bild TRUE, Titelei FALSE
+Projekt: TRUE EPUB – für Lesegeräte [Das Buch] [ Elanda  Asche ] Deutsch | Umfang TRUE Das ganze Buch, Seite FALSE, Bild TRUE, Titelei FALSE, Druck FALSE
   3 Szenen · 4 Wörter | TRUE
+Klappentext im Feld: []
 Im Projekt: [] -1
 alles TRUE: Das Buch Das Buch Elanda Asche Inhalt Auf Ab Auf Eins zwei. * * * Drei. Ab Vier.
-Auf: TRUE HTML – eine Webseite [Das Buch] [ Elanda  Asche ] Deutsch | Umfang TRUE Auf, Seite FALSE, Bild FALSE, Titelei TRUE
+Auf: TRUE HTML – eine Webseite [Das Buch] [ Elanda  Asche ] Deutsch | Umfang TRUE Auf, Seite FALSE, Bild FALSE, Titelei TRUE, Druck FALSE
   2 Szenen · 3 Wörter | TRUE
 Name: Das Buch – Auf
 auf TRUE: Das Buch Auf Eins zwei. * * * Drei.
-Fertig: TRUE HTML – eine Webseite [Das Buch] [ Elanda  Asche ] Deutsch | Umfang TRUE Auf, Seite FALSE, Bild FALSE, Titelei TRUE
+Fertig: TRUE HTML – eine Webseite [Das Buch] [ Elanda  Asche ] Deutsch | Umfang TRUE Auf, Seite FALSE, Bild FALSE, Titelei TRUE, Druck FALSE
   1 Szene · 2 Wörter | TRUE
 fertig TRUE: Das Buch Auf Eins zwei.
 Bereit: TRUE
 eben TRUE: Das Buch Auf Eben getippt. * * * Drei.
-Ohne Kapitel: TRUE HTML – eine Webseite [Das Buch] [ Elanda  Asche ] Deutsch | Umfang TRUE Das ganze Buch, Seite FALSE, Bild FALSE, Titelei TRUE
+Ohne Kapitel: TRUE HTML – eine Webseite [Das Buch] [ Elanda  Asche ] Deutsch | Umfang TRUE Das ganze Buch, Seite FALSE, Bild FALSE, Titelei TRUE, Druck FALSE
   3 Szenen · 4 Wörter | TRUE
 Name: Das Buch
 Autor: []
 Im Buch: Das Buch II / Rauk / en
 Bild: titelbild.png
 Bild: Keines FALSE
+Klappentext: [Vom Buch.] []
 Nichts da: TRUE
-Titel: Das Buch II / Autor: Rauk / Sprache: en / - [ | DAS BUCH II
+Titel: Das Buch II / Autor: Rauk / Sprache: en / Kla | DAS BUCH II
+TRUE
 Im Fokus: FALSE
 Strg+E: FALSE TRUE
 Notiz: TRUE Außer Überschriften und Notizen steht nichts darin.
 Strg+E: []
 Stil: FALSE TRUE
 Nur fertige: TRUE FALSE FALSE
-Ohne Projekt: TRUE HTML – eine Webseite [] [Rauk] Deutsch | Umfang FALSE Das ganze Buch, Seite FALSE, Bild FALSE, Titelei TRUE
+Ohne Projekt: TRUE HTML – eine Webseite [] [Rauk] Deutsch | Umfang FALSE Das ganze Buch, Seite FALSE, Bild FALSE, Titelei TRUE, Druck FALSE
   3 Wörter | TRUE
 Vorschau weg: 0
 Ende.

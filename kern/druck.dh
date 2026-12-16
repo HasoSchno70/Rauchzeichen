@@ -1,0 +1,354 @@
+' Rauchzeichen -- ein Buch druckfertig machen, fuer den Selbstverlag (KDP, BoD,
+' epubli, tredition ...)
+'
+' Der Innenteil wird gesetzt wie sonst, nur gespiegelt: innen am Bund ist der
+' Rand breiter, weil die Klebebindung dort etwas nimmt, und je dicker das Buch,
+' desto breiter (die Tafel von KDP). Teile und Kapitel beginnen rechts, die
+' Zahl der Seiten ist gerade. Danach sagt `druckPruefung`, was vor dem
+' Hochladen auffallen sollte: zu wenige Seiten, Farbe, Bilder mit zu wenigen
+' Punkten, Zeichen ohne Schrift.
+'
+' Der Umschlag ist ein eigenes PDF: Rueckseite, Ruecken und Vorderseite
+' nebeneinander, ringsum der Beschnitt. Die Vorderseite ist das Titelbild,
+' ohne eines stehen dort Titel und Autor. Auf dem Ruecken stehen sie, wenn er
+' breit genug ist, hinten der Klappentext; unten rechts bleibt Platz fuer den
+' Strichcode der ISBN, den der Dienst selbst eindruckt.
+'
+' Ohne Oberflaeche; braucht satz, bilder, buch, ausgabe.
+
+CONST DRUCK_BUND_ZUGABE = 3.0       ' mm mehr innen als aussen
+CONST DRUCK_RAND_MIN = 6.4          ' mm, aussen, oben, unten (KDP: 0,25 Zoll)
+CONST DRUCK_SEITEN_MIN = 24         ' weniger druckt KDP nicht
+CONST DRUCK_SEITEN_MAX = 828
+CONST DRUCK_RUECKEN_SCHRIFT = 79    ' ab so vielen Seiten darf Schrift auf den Ruecken (KDP)
+CONST DRUCK_RUECKEN_LUFT = 1.6      ' mm rechts und links der Schrift auf dem Ruecken
+CONST DRUCK_SICHER = 6.4            ' mm Abstand der Schrift auf dem Umschlag von der Schnittkante
+CONST DRUCK_STRICHCODE_B = 55.0     ' mm, unten rechts auf der Rueckseite frei (KDP: 2 x 1,2 Zoll)
+CONST DRUCK_STRICHCODE_H = 35.0
+
+' Kennung|Name|mm Papier je Seite|mm Beschnitt am Umschlag; 0 = selbst angeben
+DIM DRUCK_DIENSTE AS ARRAY OF STRING = [
+    "kdp-weiss|KDP – weißes Papier|0.0572|3.2",
+    "kdp-creme|KDP – cremefarbenes Papier|0.0635|3.2",
+    "eigen|Anderer Dienst – Maße selbst angeben|0|0"]
+
+FUNCTION druckDienste(teil AS INTEGER) AS ARRAY OF STRING
+    RETURN [SPLIT$(d, "|")[teil] FOR d IN DRUCK_DIENSTE]
+END FUNCTION
+
+FUNCTION druckDienstWert(dienst AS STRING, teil AS INTEGER) AS FLOAT
+    DIM d AS STRING
+    FOR EACH d IN DRUCK_DIENSTE
+        IF SPLIT$(d, "|")[0] = dienst THEN RETURN VAL(SPLIT$(d, "|")[teil])
+    NEXT
+    RETURN 0.0
+END FUNCTION
+
+' Wie breit der Ruecken wird, in mm; eigen = was jemand angegeben hat
+FUNCTION rueckenMm(dienst AS STRING, seiten AS INTEGER, eigen AS FLOAT) AS FLOAT
+    DIM je AS FLOAT = druckDienstWert(dienst, 2)
+    IF je <= 0.0 THEN RETURN eigen
+    RETURN seiten * je
+END FUNCTION
+
+FUNCTION beschnittMm(dienst AS STRING, eigen AS FLOAT) AS FLOAT
+    DIM b AS FLOAT = druckDienstWert(dienst, 3)
+    RETURN IIF(b > 0.0, b, eigen)
+END FUNCTION
+
+' --- Der Innenteil ---------------------------------------------------------------
+
+' So viel Rand braucht es innen mindestens, bei so vielen Seiten (KDP)
+FUNCTION bundMindest(seiten AS INTEGER) AS FLOAT
+    IF seiten <= 150 THEN RETURN 9.6
+    IF seiten <= 300 THEN RETURN 12.7
+    IF seiten <= 500 THEN RETURN 15.9
+    IF seiten <= 700 THEN RETURN 19.1
+    RETURN 22.3
+END FUNCTION
+
+' Die Raender fuer den Druck: `grund` ist der Rand, den die Seite sonst
+' links und rechts haette
+SUB druckRaender(a AS Satzart, grund AS FLOAT, seiten AS INTEGER)
+    a.links = MAX(grund + DRUCK_BUND_ZUGABE, bundMindest(seiten))
+    a.rechts = MAX(grund - DRUCK_BUND_ZUGABE, DRUCK_RAND_MIN)
+    a.spiegeln = TRUE
+    a.rechtsBeginnen = TRUE
+    a.gerade = TRUE
+END SUB
+
+' Setzt und zeichnet das Buch fuer den Druck. Der Rand am Bund haengt an der
+' Zahl der Seiten, und die am Rand: wird er breiter, wird noch einmal gesetzt.
+FUNCTION vorlageSatz(b AS Buchtext, a AS Satzart, schriften AS ARRAY OF Buchschrift) AS Satz
+    DIM grund AS FLOAT = a.links
+    druckRaender(a, grund, 0)
+    DIM s AS Satz = satzGanz(b, a, schriften)
+    DIM runde AS INTEGER
+    FOR runde = 1 TO 4
+        IF a.links >= bundMindest(LEN(s.seiten)) THEN EXIT FOR
+        PDF_FREE(s.p)
+        druckRaender(a, grund, LEN(s.seiten))
+        s = satzGanz(b, a, schriften)
+    NEXT
+    ' gesetzt ist alles ab dem Rand einer rechten Seite; auf den linken ist
+    ' aussen links
+    DIM i AS INTEGER
+    FOR i = 1 TO LEN(s.seiten) - 1 STEP 2
+        seiteVerschieben(s.seiten[i], a.rechts - a.links)
+    NEXT
+    alleZeichnen(s, b)
+    RETURN s
+END FUNCTION
+
+SUB seiteVerschieben(seite AS Seite, dx AS FLOAT)
+    DIM t AS Stueck
+    FOR EACH t IN seite.stuecke
+        t.x = t.x + dx
+    NEXT
+    DIM g AS Grundstelle
+    FOR EACH g IN seite.gruende
+        g.x = g.x + dx
+    NEXT
+    DIM st AS Strich
+    FOR EACH st IN seite.striche
+        st.x1 = st.x1 + dx
+        st.x2 = st.x2 + dx
+    NEXT
+    DIM b AS Bildstelle
+    FOR EACH b IN seite.bilder
+        b.x = b.x + dx
+    NEXT
+END SUB
+
+' Seiten, auf denen Schrift- oder Hintergrundfarbe steht
+FUNCTION farbSeiten(s AS Satz) AS INTEGER
+    DIM n AS INTEGER = 0
+    DIM seite AS Seite
+    FOR EACH seite IN s.seiten
+        IF LEN(seite.gruende) > 0 OR LEN([t FOR t IN seite.stuecke WHERE t.farbe <> ""]) > 0 THEN n = n + 1
+    NEXT
+    RETURN n
+END FUNCTION
+
+' So viele Punkte je Zoll hat ein Bild, so breit gedruckt
+FUNCTION bildDpi(datei AS STRING, breite AS FLOAT) AS INTEGER
+    DIM w, h AS INTEGER
+    (w, h) = bildMass(datei)
+    RETURN INT(w / (breite / 25.4) + 0.5)
+END FUNCTION
+
+' Was vor dem Hochladen auffallen sollte, in ganzen Saetzen
+FUNCTION druckPruefung(s AS Satz, dienst AS STRING) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM n AS INTEGER = LEN(s.seiten)
+    DIM kdp AS BOOLEAN = LEFT$(dienst, 4) = "kdp-"
+    IF n < DRUCK_SEITEN_MIN THEN ARRAY_PUSH(aus, "Mit " + STR$(n) + " Seiten ist das Buch zu dünn: gedruckt wird meist erst ab " + STR$(DRUCK_SEITEN_MIN) + ".")
+    IF kdp AND n > DRUCK_SEITEN_MAX THEN ARRAY_PUSH(aus, "Mehr als " + STR$(DRUCK_SEITEN_MAX) + " Seiten druckt KDP nicht; es sind " + tausender$(n) + ".")
+    ARRAY_PUSH(aus, "Rand innen am Bund " + mmText$(s.art.links) + ", außen " + mmText$(s.art.rechts) + IIF(kdp, " (KDP verlangt bei " + tausender$(n) + " Seiten innen mindestens " + mmText$(bundMindest(n)) + ").", "."))
+    DIM leer AS INTEGER = 0
+    DIM seite AS Seite
+    FOR EACH seite IN s.seiten
+        IF LEN(seite.stuecke) = 0 AND LEN(seite.bilder) = 0 AND LEN(seite.noten) = 0 THEN leer = leer + 1
+    NEXT
+    IF leer > 0 THEN ARRAY_PUSH(aus, "Leere Seiten: " + STR$(leer) + " – wie im Buchdruck üblich: Rückseiten in der Titelei, vor Kapiteln, die rechts beginnen, und am Schluss.")
+    DIM farbe AS INTEGER = farbSeiten(s)
+    IF farbe > 0 THEN ARRAY_PUSH(aus, "Seiten mit Farbe: " + STR$(farbe) + " – das kostet im Druck den Farbdruck. Ohne „Farben mitnehmen“ wird alles schwarz.")
+    DIM schwach AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR i = 0 TO n - 1
+        DIM bild AS Bildstelle
+        FOR EACH bild IN s.seiten[i].bilder
+            DIM dpi AS INTEGER = bildDpi(bild.datei, bild.breite)
+            IF dpi < INT(BILD_DRUCK_DPI) THEN ARRAY_PUSH(schwach, "„" + BASENAME(bild.datei) + "“ auf Seite " + STR$(i + 1) + " (" + STR$(dpi) + " dpi)")
+        NEXT
+    NEXT
+    IF LEN(schwach) > 0 THEN ARRAY_PUSH(aus, "Zu wenige Punkte für den Druck, gut sind " + STR$(INT(BILD_DRUCK_DPI)) + " dpi: " + JOIN$(schwach, ", ") + ".")
+    IF s.fehlend <> "" THEN ARRAY_PUSH(aus, "Diese Zeichen hat keine Schrift, im Buch steht ein Kästchen: " + LEFT$(s.fehlend, 20))
+    RETURN aus
+END FUNCTION
+
+' 9,6 mm
+FUNCTION mmText$(mm AS FLOAT) AS STRING
+    DIM t AS STRING = STR$(INT(mm * 10.0 + 0.5) / 10.0)
+    RETURN REPLACE$(t, ".", ",") + " mm"
+END FUNCTION
+
+' --- Der Umschlag ------------------------------------------------------------------
+
+CLASS Umschlag
+    DIM p AS PDF
+    DIM breite AS FLOAT             ' mm, mit Beschnitt
+    DIM hoehe AS FLOAT
+    DIM ruecken AS FLOAT
+    DIM rueckenSchrift AS BOOLEAN   ' steht auf dem Ruecken etwas?
+    DIM hinweise AS ARRAY OF STRING
+END CLASS
+
+' Die Farbe eines Bilds im Mittel, 0xRRGGBB; -1 = kein Bild
+FUNCTION bildMittel(datei AS STRING) AS INTEGER
+    IF datei = "" THEN RETURN -1
+    DIM b AS IMAGE = LOADIMAGE(datei)
+    DIM eins AS IMAGE = IMAGE_SCALE(b, 1, 1)
+    DIM f AS INTEGER = IMAGE_GET_PIXEL(eins, 0, 0) BAND &HFFFFFF
+    IMAGE_FREE(eins)
+    IMAGE_FREE(b)
+    RETURN f
+END FUNCTION
+
+' Hell genug fuer schwarze Schrift?
+FUNCTION hellerGrund(farbe AS INTEGER) AS BOOLEAN
+    DIM r AS INTEGER = (farbe \ 65536) BAND 255
+    DIM g AS INTEGER = (farbe \ 256) BAND 255
+    DIM b AS INTEGER = farbe BAND 255
+    RETURN 0.299 * r + 0.587 * g + 0.114 * b >= 140.0
+END FUNCTION
+
+' Das Bild, auf das Seitenverhaeltnis b x h zugeschnitten (aus der Mitte)
+FUNCTION bildZuschnitt(datei AS STRING, b AS FLOAT, h AS FLOAT) AS IMAGE
+    DIM bild AS IMAGE = LOADIMAGE(datei)
+    DIM w AS INTEGER = IMAGE_WIDTH(bild)
+    DIM v AS INTEGER = IMAGE_HEIGHT(bild)
+    DIM zw AS INTEGER = w
+    DIM zh AS INTEGER = v
+    IF w * h > v * b THEN
+        zw = INT(v * b / h + 0.5)
+    ELSE
+        zh = INT(w * h / b + 0.5)
+    END IF
+    IF zw = w AND zh = v THEN RETURN bild
+    DIM aus AS IMAGE = IMAGE_CROP(bild, (w - zw) \ 2, (v - zh) \ 2, zw, zh)
+    IMAGE_FREE(bild)
+    RETURN aus
+END FUNCTION
+
+' Zeilen zu hoechstens `breite` mm; Absaetze bleiben, eine Leerzeile dazwischen auch
+FUNCTION umbrechen(s AS Satz, text AS STRING, schrift AS STRING, groesse AS FLOAT, breite AS FLOAT) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM absatz AS STRING
+    FOR EACH absatz IN SPLIT$(text, LF)
+        DIM zeile AS STRING = ""
+        DIM wort AS STRING
+        FOR EACH wort IN SPLIT$(TRIM$(REGEX_REPLACE(absatz, "\s+", " ")), " ")
+            DIM probe AS STRING = IIF(zeile = "", wort, zeile + " " + wort)
+            IF wortVon(s, probe, schrift, groesse, FALSE).breite > breite AND zeile <> "" THEN
+                ARRAY_PUSH(aus, zeile)
+                zeile = wort
+            ELSE
+                zeile = probe
+            END IF
+        NEXT
+        ARRAY_PUSH(aus, zeile)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+SUB umschlagText(s AS Satz, text AS STRING, schrift AS STRING, groesse AS FLOAT, x AS FLOAT, y AS FLOAT, winkel AS FLOAT = 0.0)
+    DIM w AS Wort = wortVon(s, text, schrift, groesse, FALSE)
+    PDF_SET_FONT(s.p, w.schrift, groesse)
+    PDF_TEXT(s.p, x, y, w.text, winkel)
+END SUB
+
+' Zeilen mittig zwischen x und x + breite, ab y; gibt das Ende in mm
+FUNCTION mittigSetzen(s AS Satz, zeilen AS ARRAY OF STRING, schrift AS STRING, groesse AS FLOAT, x AS FLOAT, breite AS FLOAT, y AS FLOAT) AS FLOAT
+    DIM hoch AS FLOAT = groesse * 25.4 / 72.0 * 1.25
+    DIM z AS STRING
+    FOR EACH z IN zeilen
+        umschlagText(s, z, schrift, groesse, x + (breite - wortVon(s, z, schrift, groesse, FALSE).breite) / 2.0, y)
+        y = y + hoch
+    NEXT
+    RETURN y
+END FUNCTION
+
+' Die groesste Schrift bis `groesse`, in der jede Zeile in `breite` passt,
+' hoechstens `zeilen` Zeilen
+FUNCTION passendeGroesse(s AS Satz, text AS STRING, schrift AS STRING, groesse AS FLOAT, breite AS FLOAT, zeilen AS INTEGER) AS FLOAT
+    DIM g AS FLOAT = groesse
+    WHILE g > 12.0 AND LEN(umbrechen(s, text, schrift, g, breite)) > zeilen
+        g = g - 1.0
+    WEND
+    RETURN g
+END FUNCTION
+
+' Der Umschlag zum Innenteil mit `seiten` Seiten im Papier `papier` (wie
+' der Satz es nennt). bild: das Titelbild, "" = keins.
+FUNCTION umschlagPdf(b AS Buchtext, papier AS STRING, schrift AS STRING, schriften AS ARRAY OF Buchschrift, seiten AS INTEGER, ruecken AS FLOAT, beschnitt AS FLOAT, bild AS STRING) AS Umschlag
+    DIM u AS Umschlag = NEW Umschlag()
+    DIM bw, bh AS FLOAT
+    (bw, bh) = papierMm(papier)
+    u.ruecken = ruecken
+    u.breite = 2.0 * beschnitt + 2.0 * bw + ruecken
+    u.hoehe = 2.0 * beschnitt + bh
+    ' ein Satz nur fuer die Schriften und das Messen
+    DIM art AS Satzart = buchseite(STR$(u.breite) + "x" + STR$(u.hoehe), schrift, 11.0, FALSE, FALSE, NIL)
+    DIM s AS Satz = satzAnlegen(b, art, schriften)
+    u.p = s.p
+    DIM vorn AS FLOAT = beschnitt + bw + ruecken      ' wo die Vorderseite beginnt
+    DIM grund AS INTEGER = bildMittel(bild)
+    IF grund < 0 THEN grund = &HFFFFFF
+    PDF_SET_COLOR(u.p, grund)
+    PDF_RECT_FILL(u.p, 0.0, 0.0, u.breite, u.hoehe)
+    DIM tinte AS INTEGER = IIF(hellerGrund(grund), 0, &HFFFFFF)
+    DIM innen AS FLOAT = bw - 2.0 * DRUCK_SICHER       ' so breit darf Schrift auf einer Seite sein
+    ' vorn: das Bild bis an den Rand, sonst Titel und Autor
+    IF bild <> "" THEN
+        DIM fb AS FLOAT = bw + beschnitt
+        DIM fh AS FLOAT = u.hoehe
+        DIM zu AS IMAGE = bildZuschnitt(bild, fb, fh)
+        DIM dpi AS INTEGER = INT(IMAGE_WIDTH(zu) / (fb / 25.4) + 0.5)
+        IF dpi < INT(BILD_DRUCK_DPI) THEN ARRAY_PUSH(u.hinweise, "Das Titelbild hat vorn nur " + STR$(dpi) + " dpi; gut sind " + STR$(INT(BILD_DRUCK_DPI)) + ". Bei " + mmText$(fb) + " × " + mmText$(fh) + " braucht es " + STR$(INT(fb / 25.4 * BILD_DRUCK_DPI + 0.5)) + " × " + STR$(INT(fh / 25.4 * BILD_DRUCK_DPI + 0.5)) + " Punkte.")
+        PDF_IMAGE(u.p, zu, vorn, 0.0, fb, fh)
+        IMAGE_FREE(zu)
+    ELSE
+        PDF_SET_COLOR(u.p, tinte)
+        DIM g AS FLOAT = passendeGroesse(s, b.titel, schrift, 30.0, innen, 3)
+        DIM y AS FLOAT = mittigSetzen(s, umbrechen(s, b.titel, schrift, g, innen), schrift, g, vorn + DRUCK_SICHER, innen, beschnitt + bh * 0.28)
+        IF b.autor <> "" THEN mittigSetzen(s, umbrechen(s, b.autor, schrift, 14.0, innen), schrift, 14.0, vorn + DRUCK_SICHER, innen, y + 12.0)
+    END IF
+    PDF_SET_COLOR(u.p, tinte)
+    ' der Ruecken: quer, bei uns von unten nach oben, im Englischen von oben nach unten
+    DIM rText AS STRING = IIF(b.autor = "", b.titel, b.autor + "  ·  " + b.titel)
+    DIM rG AS FLOAT = MIN(12.0, (ruecken - 2.0 * DRUCK_RUECKEN_LUFT) / 0.75 * 72.0 / 25.4)
+    DIM lang AS FLOAT = bh - 2.0 * DRUCK_SICHER
+    WHILE rG > 6.0 AND wortVon(s, rText, schrift, rG, FALSE).breite > lang
+        rG = rG - 0.5
+    WEND
+    IF seiten < DRUCK_RUECKEN_SCHRIFT THEN
+        ARRAY_PUSH(u.hinweise, "Unter " + STR$(DRUCK_RUECKEN_SCHRIFT) + " Seiten bleibt der Rücken ohne Schrift.")
+    ELSEIF rG < 6.0 OR wortVon(s, rText, schrift, rG, FALSE).breite > lang THEN
+        ARRAY_PUSH(u.hinweise, "Titel und Autor passen nicht auf den Rücken (" + mmText$(ruecken) + " breit).")
+    ELSE
+        u.rueckenSchrift = TRUE
+        DIM rl AS FLOAT = wortVon(s, rText, schrift, rG, FALSE).breite
+        DIM mitte AS FLOAT = beschnitt + bw + ruecken / 2.0
+        DIM rz AS FLOAT = rG * 25.4 / 72.0 * 0.65      ' von der Oberkante der Zeile zur Mitte der Buchstaben
+        IF b.sprache = "en" THEN
+            umschlagText(s, rText, schrift, rG, mitte + rz, beschnitt + (bh - rl) / 2.0, -90.0)
+        ELSE
+            umschlagText(s, rText, schrift, rG, mitte - rz, beschnitt + (bh + rl) / 2.0, 90.0)
+        END IF
+    END IF
+    ' hinten: der Klappentext, ueber dem Platz fuer den Strichcode
+    DIM kg AS FLOAT = 10.5
+    DIM kz AS FLOAT = kg * 25.4 / 72.0 * 1.4
+    DIM oben AS FLOAT = beschnitt + DRUCK_SICHER + 8.0
+    DIM bis AS FLOAT = beschnitt + bh - DRUCK_SICHER - DRUCK_STRICHCODE_H - 4.0
+    DIM zeilen AS ARRAY OF STRING = umbrechen(s, TRIM$(b.klappentext), schrift, kg, innen)
+    DIM platz AS INTEGER = INT((bis - oben) / kz)
+    IF LEN(zeilen) > platz THEN
+        ARRAY_PUSH(u.hinweise, "Der Klappentext passt nicht ganz auf die Rückseite (Zeilen zu viel: " + STR$(LEN(zeilen) - platz) + ").")
+        WHILE LEN(zeilen) > platz
+            ARRAY_REMOVE_AT(zeilen, LEN(zeilen) - 1)
+        WEND
+    END IF
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(zeilen) - 1
+        umschlagText(s, zeilen[i], schrift, kg, beschnitt + DRUCK_SICHER, oben + i * kz)
+    NEXT
+    IF s.fehlend <> "" THEN ARRAY_PUSH(u.hinweise, "Diese Zeichen hat auf dem Umschlag keine Schrift: " + LEFT$(s.fehlend, 20))
+    RETURN u
+END FUNCTION
+
+' "Das Buch.pdf" -> "Das Buch – Umschlag.pdf"
+FUNCTION umschlagName$(ziel AS STRING) AS STRING
+    RETURN REGEX_REPLACE(ziel, "(?i)\.pdf$", "") + " – Umschlag.pdf"
+END FUNCTION

@@ -691,11 +691,17 @@ ausJetzt.alsNorm = einstJa("ausgabe.wordnorm", FALSE)
 ausJetzt.notizen = einstJa("ausgabe.wordnotizen", FALSE)
 ausJetzt.aenderungen = einstJa("ausgabe.wordaenderungen", TRUE)
 ausJetzt.farben = einstJa("ausgabe.farben", TRUE)
+ausJetzt.druck = einstJa("ausgabe.druck", FALSE)
+IF ARRAY_INDEXOF(druckDienste(0), einstText$("ausgabe.dienst", "")) >= 0 THEN ausJetzt.dienst = einstText$("ausgabe.dienst", "")
+ausJetzt.ruecken = MIN(80.0, MAX(0.0, VAL(einstText$("ausgabe.ruecken", "10"))))
+ausJetzt.beschnitt = MIN(10.0, MAX(0.0, VAL(einstText$("ausgabe.beschnitt", "3"))))
+ausJetzt.umschlag = einstJa("ausgabe.umschlag", TRUE)
 DIM exAn AS BOOLEAN = FALSE         ' auf dem Blatt steht ein Expose (ansicht/expose.dh)
 DIM exKarten AS ARRAY OF Karte       ' die Karten seines Buchs und wer es schreibt: deren Namen sind keine Tippfehler
 DIM exVorher AS TUPLE = ("pdf", TRUE, FALSE) ' so waren Format, Titelseite und Normseite davor
 DIM ausTitel AS STRING = ""         ' eines Textes ohne Projekt, "" = von selbst
 DIM ausBild AS STRING = ""          ' und sein Titelbild
+DIM ausKlappeText AS STRING = ""    ' und was hinten auf dem Umschlag steht
 DIM ausAb AS Eintrag                ' nur dieser Teil oder dieses Kapitel, NIL = alles
 DIM ausNur AS BOOLEAN = FALSE       ' nur fertige Szenen
 DIM ausEintraege AS ARRAY OF Eintrag ' was in der Klappliste des Umfangs steht

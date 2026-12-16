@@ -34,6 +34,11 @@ CLASS Satzart
     DIM noteGroesse AS FLOAT        ' einer Fussnote, in Punkt
     DIM noteZeile AS FLOAT          ' ihr Zeilenabstand, 1 = eine Zeile des Rasters
     DIM muster AS Trennmuster       ' NIL = nicht trennen
+    ' fuer den Druck (kern/druck.dh): links ist dann der Rand innen am Bund,
+    ' rechts der aussen; auf den linken Seiten des Buchs tauschen sie
+    DIM spiegeln AS BOOLEAN
+    DIM rechtsBeginnen AS BOOLEAN   ' Teile und Kapitel auf einer rechten Seite
+    DIM gerade AS BOOLEAN           ' eine gerade Zahl Seiten: jedes Blatt hat zwei
 END CLASS
 
 ' Schreibmaschinenschrift in 12 Punkt, 30 Zeilen, hoechstens 60 Zeichen
@@ -953,6 +958,12 @@ SUB kapitelSetzen(s AS Satz, b AS Block)
     DIM norm AS BOOLEAN = s.art.normseite
     DIM text AS STRING = blockText$(b)
     IF LEN(letzteSeite(s).stuecke) > 0 OR LEN(letzteSeite(s).bilder) > 0 THEN neueSeite(s)
+    ' rechts beginnen: eine linke Seite bleibt leer (die Titelei hat eine
+    ' gerade Zahl Seiten, sie aendert daran nichts)
+    IF s.art.rechtsBeginnen AND LEN(s.seiten) MOD 2 = 0 THEN
+        letzteSeite(s).ohneZahl = TRUE
+        neueSeite(s)
+    END IF
     merkeTitel(s, b.art, text)
     IF b.art = "teil" THEN
         s.voll = s.art.zeilen \ 3
@@ -1175,10 +1186,27 @@ END SUB
 
 ' Setzt und zeichnet das ganze Buch; das PDF steht in .p
 FUNCTION satzPdf(b AS Buchtext, art AS Satzart, schriften AS ARRAY OF Buchschrift) AS Satz
-    DIM s AS Satz = setzen(b, art, schriften)
-    IF art.titelei THEN titeleiSetzen(s, b)
+    DIM s AS Satz = satzGanz(b, art, schriften)
     alleZeichnen(s, b)
     RETURN s
+END FUNCTION
+
+' Alle Seiten, noch nicht gezeichnet
+FUNCTION satzGanz(b AS Buchtext, art AS Satzart, schriften AS ARRAY OF Buchschrift) AS Satz
+    DIM s AS Satz = setzen(b, art, schriften)
+    IF art.titelei THEN titeleiSetzen(s, b)
+    IF art.gerade AND LEN(s.seiten) MOD 2 = 1 THEN
+        neueSeite(s)
+        letzteSeite(s).ohneZahl = TRUE
+    END IF
+    RETURN s
+END FUNCTION
+
+' Wo auf Seite i (ab 0) der Text links beginnt: gespiegelt steht er auf einer
+' linken Seite (i ungerade) um den Unterschied der Raender weiter links
+FUNCTION seitenLinks(s AS Satz, i AS INTEGER) AS FLOAT
+    IF s.art.spiegeln AND i MOD 2 = 1 THEN RETURN s.art.rechts
+    RETURN s.art.links
 END FUNCTION
 
 SUB alleZeichnen(s AS Satz, b AS Buchtext)
@@ -1191,6 +1219,8 @@ END SUB
 SUB seiteZeichnen(s AS Satz, b AS Buchtext, i AS INTEGER)
     DIM seite AS Seite = s.seiten[i]
     DIM g AS FLOAT = s.art.groesse
+    ' Kopf und Seitenzahl: gespiegelt steht auch die Zahl weiter aussen
+    DIM dx AS FLOAT = seitenLinks(s, i) - s.art.links
     IF i > 0 THEN PDF_PAGE(s.p)
     ' solange die erste Seite leer ist, legt PDF_PAGE keine zweite an: auch
     ' eine leere bekommt darum ein Zeichen, eines, das man nicht sieht
@@ -1231,16 +1261,16 @@ SUB seiteZeichnen(s AS Satz, b AS Buchtext, i AS INTEGER)
     IF s.art.normseite THEN
         DIM kopf AS STRING = IIF(b.autor = "", b.titel, b.autor + " · " + b.titel)
         IF LEN(kopf) > 50 THEN kopf = LEFT$(kopf, 49) + "…"
-        randText(s, kopf, 10.0, 0.0, 18.0)
-        randText(s, buchWort$(b.sprache, "Seite") + " " + STR$(seite.nummer), 10.0, 1.0, 18.0)
+        randText(s, kopf, 10.0, 0.0, 18.0, dx)
+        randText(s, buchWort$(b.sprache, "Seite") + " " + STR$(seite.nummer), 10.0, 1.0, 18.0, dx)
     ELSE
-        randText(s, STR$(seite.nummer), g * 0.9, 0.5, s.art.oben + (s.art.zeilen + 1.6) * s.art.zeile)
+        randText(s, STR$(seite.nummer), g * 0.9, 0.5, s.art.oben + (s.art.zeilen + 1.6) * s.art.zeile, dx)
     END IF
 END SUB
 
 ' Kopfzeile und Seitenzahl: 0 = links, 0.5 = in der Mitte, 1 = rechts
-SUB randText(s AS Satz, text AS STRING, groesse AS FLOAT, wo AS FLOAT, y AS FLOAT)
+SUB randText(s AS Satz, text AS STRING, groesse AS FLOAT, wo AS FLOAT, y AS FLOAT, dx AS FLOAT)
     DIM w AS Wort = wortVon(s, text, s.art.schrift, groesse, FALSE)
     PDF_SET_FONT(s.p, w.schrift, groesse)
-    PDF_TEXT(s.p, s.art.links + (s.breite - w.breite) * wo, y, w.text)
+    PDF_TEXT(s.p, s.art.links + dx + (s.breite - w.breite) * wo, y, w.text)
 END SUB

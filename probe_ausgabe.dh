@@ -6,7 +6,7 @@
 ' Was im Feld steht und was davon zu sehen ist
 SUB ausLesen(was AS STRING)
     PRINT was; ": "; GTK_GET_PROPERTY_BOOL(ausgabeFeld, "visible"); " "; GTK_GET_TEXT$(ausArt); " ["; GTK_GET_TEXT$(ausTitelFeld); "] ["; GTK_GET_TEXT$(ausAutorFeld); "] "; GTK_GET_TEXT$(ausSprache);
-    PRINT " | Umfang "; GTK_GET_PROPERTY_BOOL(ausUmfangTeil, "visible"); " "; TRIM$(GTK_GET_TEXT$(ausUmfang)); ", Seite "; GTK_GET_PROPERTY_BOOL(ausSeitenTeil, "visible"); ", Bild "; GTK_GET_PROPERTY_BOOL(ausBildTeil, "visible"); ", Titelei "; GTK_GET_PROPERTY_BOOL(ausTitelei, "visible")
+    PRINT " | Umfang "; GTK_GET_PROPERTY_BOOL(ausUmfangTeil, "visible"); " "; TRIM$(GTK_GET_TEXT$(ausUmfang)); ", Seite "; GTK_GET_PROPERTY_BOOL(ausSeitenTeil, "visible"); ", Bild "; GTK_GET_PROPERTY_BOOL(ausBildTeil, "visible"); ", Titelei "; GTK_GET_PROPERTY_BOOL(ausTitelei, "visible"); ", Druck "; GTK_GET_PROPERTY_BOOL(ausDruckTeil, "visible")
     PRINT "  "; GTK_GET_TEXT$(ausSumme); " | "; GTK_GET_PROPERTY_BOOL(ausSpeichern, "sensitive")
 END SUB
 
@@ -65,7 +65,25 @@ SUB probeAusgabeSchritt()
             ' eine Aenderung macht das Ergebnis ungueltig
             ausHaken(ausBlocksatz, FALSE)
             ausLesen("Danach")
-            PRINT wahlKennung$() = JOIN$(["pdf", "a6", ausJetzt.schrift, "9.0", "FALSE", "TRUE", "TRUE", "FALSE", "FALSE", "TRUE", "TRUE", "de", "-1", "FALSE"], "|"); " "; wahlKennung$()
+            PRINT wahlKennung$() = JOIN$(["pdf", "a6", ausJetzt.schrift, "9.0", "FALSE", "TRUE", "TRUE", "FALSE", "FALSE", "TRUE", "TRUE", "FALSE", "kdp-weiss", "10.0", "3.0", "TRUE", "de", "-1", "FALSE"], "|"); " "; wahlKennung$()
+            ' zum Drucken lassen: erst mit dem Haken die Wahl des Dienstes, fuer einen anderen seine Masse
+            PRINT "Druck: "; GTK_GET_PROPERTY_BOOL(ausDruckTeil, "visible"); " "; GTK_GET_PROPERTY_BOOL(ausDruckMehr, "visible")
+            ausHaken(ausDruck, TRUE)
+            PRINT "Druck: "; GTK_GET_PROPERTY_BOOL(ausDruckMehr, "visible"); " "; GTK_GET_TEXT$(ausDienst); " "; GTK_GET_PROPERTY_BOOL(ausDienstZeile, "visible"); ", Klappentext "; GTK_GET_PROPERTY_BOOL(ausKlappeTeil, "visible"); ", Bild "; GTK_GET_PROPERTY_BOOL(ausBildTeil, "visible")
+            ausWaehlen(ausDienst, 2)
+            GTK_SET_VALUE(ausRuecken, 6.5)
+            beiSignal("ausgabe_wahl", "value-changed")
+            GTK_SET_VALUE(ausBeschnitt, 4.0)
+            beiSignal("ausgabe_wahl", "value-changed")
+            ausTippen(ausKlappe, "Hinten drauf.")
+            PRINT "Druck: "; GTK_GET_PROPERTY_BOOL(ausDienstZeile, "visible"); " "; ausJetzt.dienst; " "; ausJetzt.ruecken; " "; ausJetzt.beschnitt; " ["; ausKlappeText; "] ["; ausgabeBuch().klappentext; "]"
+            PRINT ausgabeSpeichernNach(datenOrdner + "/fuenf"); " "; FILE_EXISTS(datenOrdner + "/fuenf – Umschlag.pdf"); " "; GTK_GET_TEXT$(statusLinks)
+            PRINT REPLACE$(GTK_GET_TEXT$(ausSumme), LF, " / ")
+            ausHaken(ausUmschlag, FALSE)
+            PRINT "ohne Umschlag: "; GTK_GET_PROPERTY_BOOL(ausKlappeTeil, "visible"); " "; GTK_GET_PROPERTY_BOOL(ausBildTeil, "visible")
+            ausHaken(ausDruck, FALSE)
+            ausHaken(ausUmschlag, TRUE)
+            ausWaehlen(ausDienst, 0)
             bildWaehlen(datenOrdner + "/bild.png")
             ausWaehlen(ausArt, 2)
             PRINT "Bild: "; GTK_GET_TEXT$(ausBildName); " "; GTK_GET_PROPERTY_BOOL(ausBildWeg, "sensitive")
@@ -81,6 +99,7 @@ SUB probeAusgabeSchritt()
         CASE 3
             PRINT projektNeu(datenOrdner + "/Buch", TRUE)
             ausLesen("Projekt")
+            PRINT "Klappentext im Feld: ["; GTK_GET_TEXT$(ausKlappe); "]"
             ' der Autor ist nur angeboten, im Projekt steht er noch nicht
             PRINT "Im Projekt: ["; buch.autor; "] "; INSTR(READALL(projektDatei$(buch)), "Autor:")
             ausWaehlen(ausArt, 3)
@@ -114,12 +133,19 @@ SUB probeAusgabeSchritt()
             PRINT "Bild: "; GTK_GET_TEXT$(ausBildName)
             bildWaehlen("")
             PRINT "Bild: "; GTK_GET_TEXT$(ausBildName); " "; GTK_GET_PROPERTY_BOOL(ausBildWeg, "sensitive")
+            ' der Klappentext eines Projekts steht in seiner Gliederung
+            ausWaehlen(ausArt, 0)
+            ausHaken(ausDruck, TRUE)
+            ausTippen(ausKlappe, "Vom Buch.")
+            PRINT "Klappentext: ["; buch.klappentext; "] ["; ausKlappeText; "]"
+            ausHaken(ausDruck, FALSE)
             ausWaehlen(ausArt, 3)
             ausHaken(ausFertig, TRUE)
             PRINT "Nichts da: "; ausgabeNach$(datenOrdner + "/gibts/nicht/x.epub") <> ""
         CASE 4
             ' Titel und Autor sind von selbst gesichert
             PRINT REPLACE$(LEFT$(READALL(projektDatei$(buch)), 46), LF, " / "); " | "; GTK_GET_TEXT$(naviKopf)
+            PRINT INSTR(READALL(projektDatei$(buch)), LF + "Klappentext: Vom Buch." + LF) > 0
             GTK_SET_TEXT(blatt, "<!-- nur eine Notiz -->")
             textHolen()
             auszeichnen()

@@ -53,6 +53,7 @@ CLASS Buchtext
     DIM bloecke AS ARRAY OF Block
     DIM widmung AS STRING           ' nur ein ganzes Projekt hat sie (vorspann)
     DIM impressum AS STRING
+    DIM klappentext AS STRING       ' fuer die Rueckseite des Umschlags
     SUB Init(t AS STRING, a AS STRING, s AS STRING)
         titel = t
         autor = a
@@ -474,6 +475,7 @@ END FUNCTION
 FUNCTION buchAusProjekt(p AS Projekt, autor AS STRING, sprache AS STRING, ab AS INTEGER = -1, nurFertig AS BOOLEAN = FALSE, mitNotizen AS BOOLEAN = FALSE, mitLuft AS BOOLEAN = FALSE, mitAenderungen AS BOOLEAN = FALSE) AS Buchtext
     DIM b AS Buchtext = NEW Buchtext(p.titel, autor, sprache)
     b.ordner = p.ordner
+    b.klappentext = p.klappentext
     DIM von AS INTEGER = 0
     DIM bis AS INTEGER = LEN(p.liste)
     IF ab >= 0 THEN

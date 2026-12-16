@@ -27,7 +27,45 @@ hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text. Wird es
 niedrig, zeigt die Leiste links nur noch die Sinnbilder.
 
-## Stand: Stufe 43 – Scrivener
+## Stand: Stufe 44 – Druckfertig für den Selbstverlag
+
+**Ein Buch zum Drucken lassen:** Wer bei KDP, BoD, epubli oder tredition
+selbst verlegt, braucht zwei PDFs: den Innenteil und den Umschlag. Unter
+*Als Buch ausgeben* (Strg+E) → *PDF – gesetztes Buch* gibt es dafür den
+Abschnitt *Drucken lassen*.
+
+- **Druckvorlage für den Selbstverlag:** Die Seiten bekommen gespiegelte
+  Ränder – innen am Bund mehr, außen weniger, auf linken Seiten wie auf
+  rechten. Wie viel innen nötig ist, hängt an der Dicke des Buchs (die Tafel
+  von KDP: 9,6 mm bis 150 Seiten, 12,7 mm bis 300 und so weiter); wird das
+  Buch dicker, setzt Rauchzeichen es mit mehr Rand noch einmal. Teile und
+  Kapitel beginnen auf einer rechten Seite, davor bleibt, wo nötig, eine
+  Seite ohne Zahl leer, und die Zahl der Seiten ist gerade.
+- **Geprüft vor dem Hochladen:** Unter dem Ergebnis steht, was auffallen
+  sollte – zu wenige oder zu viele Seiten, die Ränder gegen das, was KDP
+  verlangt, wie viele Seiten leer bleiben, Seiten mit Farbe (die kosten den
+  Farbdruck), Bilder mit weniger als 300 dpi samt Seite und Zeichen, die keine
+  Schrift hat.
+- **Umschlag dazu:** Ein zweites PDF neben dem Innenteil
+  (*Name – Umschlag.pdf*): Rückseite, Rücken und Vorderseite in einem Stück,
+  ringsum der Beschnitt. Vorn steht das Titelbild bis an den Rand, aus der
+  Mitte so beschnitten, dass es passt; ohne Bild stehen dort Titel und Autor.
+  Rücken und Rückseite bekommen die Farbe des Bilds im Mittel, die Schrift
+  darauf ist hell oder dunkel, wie es sich abhebt.
+- **Der Rücken:** Seine Breite rechnet Rauchzeichen aus der Zahl der Seiten
+  und dem Papier (KDP weiß oder cremefarben); für einen anderen Dienst trägt
+  man Rücken und Beschnitt so ein, wie er sie nennt. Ab 79 Seiten stehen
+  Autor und Titel darauf, wenn er breit genug ist – deutsch von unten nach oben, englisch von oben
+  nach unten.
+- **Hinten der Klappentext:** ein eigenes Feld, bei einem Projekt in seiner
+  Gliederung gesichert. Unten rechts bleibt Platz für den Strichcode der
+  ISBN, den der Druckdienst eindruckt; was nicht mehr darauf passt, wird
+  gemeldet.
+- **Noch nicht:** PDF/X, CMYK (die Farben bleiben RGB, die Dienste rechnen
+  um), Schnittmarken, Klappen und feste Einbände. Die Maße von BoD, epubli und
+  anderen trägt man selbst ein; Rauchzeichen kennt nur die von KDP.
+
+Aus Stufe 43 – Scrivener:
 
 **Ein Buch aus Scrivener übernehmen:** Rauchzeichen öffnet jetzt auch Projekte
 von Scrivener 3 und 2 – den Ordner `.scriv` (als Start-Argument) oder die
@@ -1274,6 +1312,8 @@ OpenDocument, mit Dateien, wie LibreOffice sie schreibt, `rtf.dhtest` dasselbe
 für RTF, mit Dateien wie aus Word und LibreOffice und allen Sonderzeichen,
 `scrivener.dhtest` Projekte aus Scrivener 3 und 2 mit Gliederung, Synopsen,
 Status, Labels, Fußnoten, Kommentaren, Schnappschüssen, Karten und Recherche,
+`druck.dhtest` die Druckvorlage mit Bund, rechten Kapiteln und Prüfung, den
+Umschlag mit Rücken, Bild und Klappentext, am gezeichneten Bild gemessen,
 `sicherung.dhtest` wann eine Sicherung entsteht, welche bleiben und was beim
 Zurückholen geschieht, `vergleich.dhtest` was zwischen zwei Texten weg und was neu ist,
 `zuletzt.dhtest` die Liste hinter der Startseite und die Einbände,
@@ -1392,7 +1432,8 @@ und `GTK_CANVAS_SAVE` für das Bild in einer Datei. Die Bilder auf den Karten ze
 40. ~~OpenDocument (ODT) öffnen und speichern~~
 41. ~~RTF öffnen und speichern~~
 42. ~~Aus Word auch Textfelder und Zeichnungen übernehmen~~
-43. ~~Scrivener-Projekte übernehmen~~ (dieser Stand)
+43. ~~Scrivener-Projekte übernehmen~~
+44. ~~Druckfertiges PDF fürs Selbstverlegen~~ (dieser Stand)
 
 ## Lizenz
 

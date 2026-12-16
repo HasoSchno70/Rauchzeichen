@@ -7,6 +7,7 @@
 ' vorlagen (die Luecken), datei.
 
 IMPORT "zeit"
+IMPORT "druck.dh"
 
 DIM AUSGABE_ARTEN AS ARRAY OF STRING = ["pdf", "norm", "epub", "html", "docx", "odt", "rtf"]
 ' Kennung (Breite x Hoehe in mm) und Name; die ersten drei kann jedes Drachenhauch
@@ -47,6 +48,12 @@ CLASS Ausgabewahl
     DIM notizen AS BOOLEAN          ' Word: Notizen als Kommentare
     DIM aenderungen AS BOOLEAN      ' Word: offene Aenderungen als Ueberarbeitung
     DIM farben AS BOOLEAN           ' Schriftfarben und was dahinter ist
+    ' PDF zum Drucken lassen (kern/druck.dh)
+    DIM druck AS BOOLEAN            ' gespiegelt, Kapitel rechts, mit Pruefung
+    DIM dienst AS STRING            ' eine aus DRUCK_DIENSTE
+    DIM ruecken AS FLOAT            ' mm, nur "eigen"
+    DIM beschnitt AS FLOAT          ' mm, nur "eigen"
+    DIM umschlag AS BOOLEAN         ' dazu ein PDF fuer den Umschlag
 END CLASS
 
 ' Die Papiere zur Wahl: teil 0 = ihre Kennungen, 1 = ihre Namen
@@ -87,6 +94,9 @@ FUNCTION ausgabewahl(art AS STRING, papier AS STRING, schrift AS STRING, punkt A
     w.trennen = TRUE
     w.titelei = TRUE
     w.farben = TRUE
+    w.dienst = "kdp-weiss"
+    w.ruecken = 10.0
+    w.beschnitt = 3.0
     RETURN w
 END FUNCTION
 
@@ -112,6 +122,8 @@ CLASS Ergebnis
     DIM fehlend AS STRING           ' Zeichen, fuer die keine Schrift da war
     DIM bilder AS ARRAY OF STRING   ' Bilder, die fehlen: im Buch steht statt ihrer ihr Name
     DIM offen AS STRING             ' eine Luecke, die in Widmung oder Impressum noch auszufuellen ist
+    DIM pruefung AS ARRAY OF STRING ' fuer den Druck: was auffallen sollte
+    DIM umschlag AS STRING          ' die Datei des Umschlags, "" = keiner
 END CLASS
 
 ' Wann die Fassung entstand, wie EPUB es will: Weltzeit, "2026-12-12T10:00:00Z"
@@ -175,11 +187,27 @@ FUNCTION buchAusgeben(b AS Buchtext, w AS Ausgabewahl, umschlag AS STRING, muste
         ELSE
             art = buchseite(papierMass$(w), w.schrift, w.punkt, w.blocksatz, w.titelei, IIF(w.trennen, muster, NIL))
         END IF
-        DIM s AS Satz = satzPdf(b, art, schriften)
+        DIM s AS Satz
+        IF w.art = "pdf" AND w.druck THEN
+            s = vorlageSatz(b, art, schriften)
+            e.pruefung = druckPruefung(s, w.dienst)
+        ELSE
+            s = satzPdf(b, art, schriften)
+        END IF
         PDF_SAVE(s.p, zwischen)
         PDF_FREE(s.p)
         e.seiten = LEN(s.seiten)
         e.fehlend = s.fehlend
+        IF w.art = "pdf" AND w.druck AND w.umschlag THEN
+            DIM u AS Umschlag = umschlagPdf(b, papierMass$(w), w.schrift, schriften, e.seiten, rueckenMm(w.dienst, e.seiten, w.ruecken), beschnittMm(w.dienst, w.beschnitt), umschlag)
+            e.umschlag = umschlagName$(ziel)
+            DIM uz AS STRING = e.umschlag + ".rauchzeichen-tmp"
+            PDF_SAVE(u.p, uz)
+            PDF_FREE(u.p)
+            FILE_RENAME(uz, e.umschlag)
+            ARRAY_PUSH(e.pruefung, "Der Umschlag ist " + mmText$(u.breite) + " × " + mmText$(u.hoehe) + " groß, mit " + mmText$(beschnittMm(w.dienst, w.beschnitt)) + " Beschnitt; der Rücken " + mmText$(u.ruecken) + " breit.")
+            e.pruefung = e.pruefung + u.hinweise
+        END IF
     END IF
     FILE_RENAME(zwischen, ziel)
     RETURN e

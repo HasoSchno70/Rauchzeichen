@@ -35,6 +35,11 @@ FUNCTION vorspannDa() AS BOOLEAN
     RETURN projektOffen AND ausAb = NIL AND mitVorspann(ausJetzt)
 END FUNCTION
 
+' Ein Umschlag zum Innenteil (kern/druck.dh)
+FUNCTION umschlagDa() AS BOOLEAN
+    RETURN ausJetzt.art = "pdf" AND ausJetzt.druck AND ausJetzt.umschlag AND BUCH_FREI
+END FUNCTION
+
 ' Der Knopf unter dem Impressum: erst ein Anfang, dann von Luecke zu Luecke
 SUB impressumKnopf()
     IF NOT projektOffen THEN RETURN
@@ -83,7 +88,17 @@ SUB ausgabeZeigen()
     GTK_SET_PROPERTY(ausPunkt, "visible", w.art = "pdf")
     IF w.art = "pdf" OR textdatei(w.art) THEN schriftenHolen()
     GTK_SET_CHECKED(ausFarben, w.farben)
-    GTK_SET_PROPERTY(ausBildTeil, "visible", w.art = "epub")
+    GTK_SET_PROPERTY(ausDruckTeil, "visible", w.art = "pdf")
+    GTK_SET_CHECKED(ausDruck, w.druck)
+    GTK_SET_PROPERTY(ausDruckMehr, "visible", w.druck)
+    GTK_SET_SELECTED(ausDienst, ARRAY_INDEXOF(druckDienste(0), w.dienst))
+    GTK_SET_PROPERTY(ausDienstZeile, "visible", w.dienst = "eigen")
+    GTK_SET_VALUE(ausRuecken, w.ruecken)
+    GTK_SET_VALUE(ausBeschnitt, w.beschnitt)
+    GTK_SET_CHECKED(ausUmschlag, w.umschlag)
+    GTK_SET_PROPERTY(ausKlappeTeil, "visible", umschlagDa())
+    vorspannEintragen(ausKlappe, IIF(projektOffen, buch.klappentext, ausKlappeText))
+    GTK_SET_PROPERTY(ausBildTeil, "visible", w.art = "epub" OR umschlagDa())
     GTK_SET_PROPERTY(ausTitelei, "visible", w.art = "pdf" OR w.art = "html" OR textdatei(w.art))
     GTK_SET_PROPERTY(ausWordTeil, "visible", textdatei(w.art))
     IF projektOffen THEN
@@ -220,6 +235,7 @@ SUB ausgabeAndererText()
     IF projektOffen THEN RETURN
     ausTitel = ""
     ausBild = ""
+    ausKlappeText = ""
     ausErgebnis = ""
     ausgabeZeigen()
 END SUB
@@ -242,6 +258,11 @@ SUB ausgabeLesen()
     w.notizen = GTK_GET_CHECKED(ausNotizen)
     w.aenderungen = GTK_GET_CHECKED(ausAenderungen)
     w.farben = GTK_GET_CHECKED(ausFarben)
+    w.druck = GTK_GET_CHECKED(ausDruck)
+    IF GTK_GET_SELECTED(ausDienst) >= 0 THEN w.dienst = druckDienste(0)[GTK_GET_SELECTED(ausDienst)]
+    w.ruecken = GTK_GET_VALUE(ausRuecken)
+    w.beschnitt = GTK_GET_VALUE(ausBeschnitt)
+    w.umschlag = GTK_GET_CHECKED(ausUmschlag)
     ausNur = GTK_GET_CHECKED(ausFertig)
     DIM sprache AS STRING = ausgabeSprache$()
     IF GTK_GET_SELECTED(ausSprache) >= 0 THEN sprache = BUCH_SPRACHEN[GTK_GET_SELECTED(ausSprache)]
@@ -264,7 +285,7 @@ FUNCTION wahlKennung$() AS STRING
     DIM w AS Ausgabewahl = ausJetzt
     DIM ab AS INTEGER = -1
     IF projektOffen AND ausAb <> NIL THEN ab = stelleVon(ausAb)
-    RETURN JOIN$([w.art, papierMass$(w), w.schrift, STR$(w.punkt), STR$(w.blocksatz), STR$(w.trennen), STR$(w.titelei), STR$(w.alsNorm), STR$(w.notizen), STR$(w.aenderungen), STR$(w.farben), ausgabeSprache$(), STR$(ab), STR$(ausNur)], "|")
+    RETURN JOIN$([w.art, papierMass$(w), w.schrift, STR$(w.punkt), STR$(w.blocksatz), STR$(w.trennen), STR$(w.titelei), STR$(w.alsNorm), STR$(w.notizen), STR$(w.aenderungen), STR$(w.farben), STR$(w.druck), w.dienst, STR$(w.ruecken), STR$(w.beschnitt), STR$(w.umschlag), ausgabeSprache$(), STR$(ab), STR$(ausNur)], "|")
 END FUNCTION
 
 SUB ausgabeGetippt()
@@ -279,14 +300,17 @@ SUB ausgabeGetippt()
         END IF
         DIM widmung AS STRING = vorspannSauber$(GTK_GET_TEXT$(ausWidmung))
         DIM impressum AS STRING = vorspannSauber$(GTK_GET_TEXT$(ausImpressum))
-        IF widmung <> buch.widmung OR impressum <> buch.impressum THEN
+        DIM klappe AS STRING = vorspannSauber$(GTK_GET_TEXT$(ausKlappe))
+        IF widmung <> buch.widmung OR impressum <> buch.impressum OR klappe <> buch.klappentext THEN
             buch.widmung = widmung
             buch.impressum = impressum
+            buch.klappentext = klappe
             ausGetippt = TRUE
             impressumKnopf()
         END IF
     ELSE
         ausTitel = titel
+        ausKlappeText = vorspannSauber$(GTK_GET_TEXT$(ausKlappe))
     END IF
     ' der angebotene Autor kommt erst ins Projekt, wenn ihn jemand aendert
     IF autor <> ausgabeAutor$() THEN
@@ -329,6 +353,11 @@ SUB ausgabeMerken()
     einstSetzenJa("ausgabe.wordnotizen", ausJetzt.notizen)
     einstSetzenJa("ausgabe.wordaenderungen", ausJetzt.aenderungen)
     einstSetzenJa("ausgabe.farben", ausJetzt.farben)
+    einstSetzenJa("ausgabe.druck", ausJetzt.druck)
+    einstSetzen("ausgabe.dienst", ausJetzt.dienst)
+    einstSetzen("ausgabe.ruecken", STR$(ausJetzt.ruecken))
+    einstSetzen("ausgabe.beschnitt", STR$(ausJetzt.beschnitt))
+    einstSetzenJa("ausgabe.umschlag", ausJetzt.umschlag)
 END SUB
 
 ' --- Ausgeben ---------------------------------------------------------------------------
@@ -339,6 +368,7 @@ FUNCTION ausgabeBuch() AS Buchtext
     IF projektOffen THEN RETURN buchAusProjekt(buch, ausgabeAutor$(), buch.sprache, IIF(ausAb = NIL, -1, stelleVon(ausAb)), ausNur, mitNotizen, FALSE, mitAend)
     DIM b AS Buchtext = buchAusText(letzterText, textTitel$(), ausgabeAutor$(), ausgabeSprache$(), mitNotizen, FALSE, mitAend)
     IF ausTitel <> "" THEN b.titel = ausTitel
+    b.klappentext = ausKlappeText
     b.ordner = blattOrdner$()
     RETURN b
 END FUNCTION
@@ -376,6 +406,8 @@ FUNCTION ausgabeNach$(ziel AS STRING) AS STRING
         IF e.offen <> "" THEN ausErgebnis = ausErgebnis + IIF(ausErgebnis = "", "", " · ") + "Noch auszufüllen: " + e.offen
         DIM offen AS STRING = aenderungenOffen$(IIF(projektOffen, buchAenderungen(buch), LEN(aenderungenIn(letzterText))), ausAenderungenMit())
         IF offen <> "" THEN ausErgebnis = ausErgebnis + IIF(ausErgebnis = "", "", " · ") + offen
+        ' fuer den Druck: die Pruefung Satz fuer Satz darunter
+        IF LEN(e.pruefung) > 0 THEN ausErgebnis = ausErgebnis + LF + LF + JOIN$(e.pruefung, LF)
     CATCH f
         RETURN f
     END TRY
@@ -410,12 +442,15 @@ FUNCTION ausgabeSpeichernNach(wohin AS STRING) AS BOOLEAN
     IF ziel <> wohin AND FILE_EXISTS(ziel) THEN
         IF GTK_MESSAGE$(fenster, "„" + BASENAME(ziel) + "“ gibt es schon. Ersetzen?", "question") <> "yes" THEN RETURN FALSE
     END IF
+    IF umschlagDa() AND FILE_EXISTS(umschlagName$(ziel)) THEN
+        IF GTK_MESSAGE$(fenster, "„" + BASENAME(umschlagName$(ziel)) + "“ gibt es schon. Ersetzen?", "question") <> "yes" THEN RETURN FALSE
+    END IF
     DIM fehler AS STRING = ausgabeNach$(ziel)
     IF fehler <> "" THEN
         GTK_MESSAGE$(fenster, "„" + BASENAME(ziel) + "“ ließ sich nicht speichern:" + LF + fehler, "error")
         RETURN FALSE
     END IF
-    melden("Gespeichert: " + BASENAME(ziel))
+    melden("Gespeichert: " + BASENAME(ziel) + IIF(umschlagDa(), ", dazu der Umschlag", ""))
     RETURN TRUE
 END FUNCTION
 
@@ -435,6 +470,7 @@ FUNCTION vorschauSchreiben$() AS STRING
         TRY
             IF NOT DIR_EXISTS(o) THEN DIR_CREATE(o)
             IF FILE_EXISTS(ziel) THEN FILE_DELETE(ziel)
+            IF FILE_EXISTS(umschlagName$(ziel)) THEN FILE_DELETE(umschlagName$(ziel))
         CATCH e
             fehler = e
             CONTINUE
@@ -452,6 +488,7 @@ SUB vorschauOeffnen()
     IF datei = "" THEN RETURN
     TRY
         DOC_OPEN(datei)
+        IF umschlagDa() THEN DOC_OPEN(umschlagName$(datei))
         melden("Vorschau geöffnet " + uhrzeit$())
     CATCH e
         GTK_MESSAGE$(fenster, IIF(ausJetzt.art = "epub" OR textdatei(ausJetzt.art), "Auf diesem Rechner öffnet kein Programm " + IIF(ausJetzt.art = "epub", "EPUB", IIF(ausJetzt.art = "odt", "ODT", IIF(ausJetzt.art = "rtf", "RTF", "Word"))) + "-Dateien. Speichern geht trotzdem.", "Die Vorschau ließ sich nicht öffnen:" + LF + e), "info")
