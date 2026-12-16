@@ -35,6 +35,8 @@ dass dasselbe Wort mal so, mal so dasteht – *E-Mail* und *Email*,
 *Rechtschreibung* → *Schreibweisen vereinheitlichen* (Strg+Umschalt+F4)
 öffnet rechts ein Feld, das das ganze Buch durchsieht.
 
+![Schreibweisen vereinheitlichen](screenshot-schreibweisen.png)
+
 - **Was als dieselbe Schreibweise gilt:** mit und ohne Bindestrich,
   Apostroph oder Leerzeichen (*Anna Lena*, wenn es *Annalena* auch gibt),
   ä/ae, ö/oe, ü/ue, ß/ss, ph/f und Akzente (*Café*, *Señor*). Groß und klein
