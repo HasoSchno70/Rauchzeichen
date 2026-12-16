@@ -1,0 +1,196 @@
+' Das Hoerbuch von Rauchzeichen ohne Oberflaeche: was in welche Datei kommt,
+' wie die Dateien heissen, WAV lesen und schreiben, die Wiedergabeliste.
+
+=== namen der dateien: verbotene zeichen, zu lang, hinten kein punkt
+IMPORT "rz.dh"
+PRINT "["; hoerName$(3, 2, "Das Hafenamt"); "]"
+PRINT "["; hoerName$(7, 3, !"A/B: C? \"D\" <E>|F*\\G\tH"); "]"
+PRINT "["; hoerName$(12, 2, "Kapitel eins. "); "]"
+PRINT "["; hoerName$(1, 2, " . . "); "]"
+PRINT "["; hoerName$(1, 2, REPEAT$("Wort ", 20)); "]"
+PRINT "["; hoerSauber$("Nebel über Kalmar (Hörbuch)"); "]"
+PRINT "["; ansage$("Eins"); "] ["; ansage$("Wer?"); "] ["; ansage$("*Zwei*"); "] ["; ansage$(""); "]"
+--- datei rz.dh
+IMPORT "{sammlung}/_hoerbuch.dh"
+--- erwartet
+[03 Das Hafenamt]
+[007 A B C D E F G H]
+[12 Kapitel eins]
+[01 Ohne Titel]
+[01 Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort]
+[Nebel über Kalmar (Hörbuch)]
+[Eins.] [Wer?] [Zwei.] []
+
+=== ein projekt: vorspann, teile, kapitel, szenen ohne kapitel, leere kapitel
+IMPORT "rz.dh"
+DIM p AS Projekt = NEW Projekt("C:/gibt/es/nicht", "Nebel über Kalmar")
+p.autor = "Marit Kessler"
+p.widmung = !"Für Jonas.\nUnd für alle, die warten."
+ARRAY_PUSH(p.liste, hb("Vorweg", "Ein Satz vor allem."))
+ARRAY_PUSH(p.liste, NEW Eintrag("teil", "Erster Teil", ""))
+ARRAY_PUSH(p.liste, NEW Eintrag("kapitel", "Die Nachricht", ""))
+ARRAY_PUSH(p.liste, hb("a", !"A eins. A zwei.\n\nA drei."))
+ARRAY_PUSH(p.liste, hb("b", "<!-- nur eine Notiz -->"))
+ARRAY_PUSH(p.liste, hb("c", "C eins."))
+ARRAY_PUSH(p.liste, NEW Eintrag("kapitel", "Leer", ""))
+ARRAY_PUSH(p.liste, hb("d", ""))
+ARRAY_PUSH(p.liste, NEW Eintrag("teil", "Zweiter Teil", ""))
+ARRAY_PUSH(p.liste, hb("Ohne Kapitel", "E eins."))
+ARRAY_PUSH(p.liste, hb("Noch eine", "F eins."))
+ARRAY_PUSH(p.liste, NEW Eintrag("kapitel", "Am Ende", ""))
+ARRAY_PUSH(p.liste, hb("g", "G eins!"))
+plan(hoerbuchAusProjekt(p))
+' die offene Szene gilt, wie sie auf dem Blatt steht
+plan(hoerbuchAusProjekt(p, p.liste[5], "C neu."))
+' ohne Autor und Widmung nur der Titel vorn; ohne Saetze gar nichts
+DIM q AS Projekt = NEW Projekt("C:/gibt/es/nicht", "Leer")
+ARRAY_PUSH(q.liste, NEW Eintrag("kapitel", "K", ""))
+ARRAY_PUSH(q.liste, hb("x", "<!-- nichts -->"))
+plan(hoerbuchAusProjekt(q))
+ARRAY_PUSH(q.liste, hb("y", "Y."))
+plan(hoerbuchAusProjekt(q))
+' eine Szene, deren Datei fehlt, ist leer
+ARRAY_PUSH(q.liste, szene("fehlt"))
+PRINT LEN(hoerbuchAusProjekt(q)[1].saetze)
+--- datei rz.dh
+IMPORT "{sammlung}/_hoerbuch.dh"
+--- erwartet
+--6
+00 Nebel über Kalmar [Nebel über Kalmar]: Nebel über Kalmar. (400) Von Marit Kessler. (900) Für Jonas. (120) Und für alle, die warten. (900)
+01 Vorweg [Vorweg]: Ein Satz vor allem. (900)
+02 Die Nachricht [Die Nachricht]: Erster Teil. (900) Die Nachricht. (900) A eins. (120) A zwei. (400) A drei. (900) C eins. (900)
+03 Ohne Kapitel [Ohne Kapitel]: Zweiter Teil. (900) E eins. (900)
+04 Noch eine [Noch eine]: F eins. (900)
+05 Am Ende [Am Ende]: Am Ende. (900) G eins! (900)
+--6
+00 Nebel über Kalmar [Nebel über Kalmar]: Nebel über Kalmar. (400) Von Marit Kessler. (900) Für Jonas. (120) Und für alle, die warten. (900)
+01 Vorweg [Vorweg]: Ein Satz vor allem. (900)
+02 Die Nachricht [Die Nachricht]: Erster Teil. (900) Die Nachricht. (900) A eins. (120) A zwei. (400) A drei. (900) C neu. (900)
+03 Ohne Kapitel [Ohne Kapitel]: Zweiter Teil. (900) E eins. (900)
+04 Noch eine [Noch eine]: F eins. (900)
+05 Am Ende [Am Ende]: Am Ende. (900) G eins! (900)
+--0
+--2
+00 Leer [Leer]: Leer. (400)
+01 K [K]: K. (900) Y. (900)
+2
+
+=== hundert dateien: drei stellen
+IMPORT "rz.dh"
+DIM p AS Projekt = NEW Projekt("C:/gibt/es/nicht", "Viel")
+DIM i AS INTEGER
+FOR i = 1 TO 100
+    ARRAY_PUSH(p.liste, hb("s" + STR$(i), "Satz."))
+NEXT
+DIM l AS ARRAY OF Hoerstueck = hoerbuchAusProjekt(p)
+PRINT LEN(l); " "; l[0].name; " "; l[1].name; " "; l[100].name
+--- datei rz.dh
+IMPORT "{sammlung}/_hoerbuch.dh"
+--- erwartet
+101 000 Viel 001 s1 100 s100
+
+=== ein einzelner text: je ueberschrift eine datei
+IMPORT "rz.dh"
+plan(hoerbuchAusText("Brief", "Liebe Anna. Es geht mir gut."))
+plan(hoerbuchAusText("Brief", !"# Die Glut\nErster.\n## Am Fluss\nZweiter.\n### Darunter\nDritter.\n## Nur Notiz\n<!-- n -->\n## Zuletzt\r\nVierter."))
+plan(hoerbuchAusText("Vorn", !"Davor.\n# Eins\nE."))
+plan(hoerbuchAusText("Leer", !"# Nur\n## Kopf"))
+plan(hoerbuchAusText("Leer", ""))
+PRINT hoerSaetzeZahl(hoerbuchAusText("Brief", !"Eins. Zwei.\n## X\nDrei."))
+--- datei rz.dh
+IMPORT "{sammlung}/_hoerbuch.dh"
+--- erwartet
+--1
+01 Brief [Brief]: Liebe Anna. (120) Es geht mir gut. (900)
+--3
+01 Die Glut [Die Glut]: Die Glut (400) Erster. (900)
+02 Am Fluss [Am Fluss]: Am Fluss (400) Zweiter. (400) Darunter (400) Dritter. (900)
+03 Zuletzt [Zuletzt]: Zuletzt (400) Vierter. (900)
+--2
+01 Vorn [Vorn]: Davor. (900)
+02 Eins [Eins]: Eins (400) E. (900)
+--0
+--0
+4
+
+=== wav: kopf, lesen, fremde abschnitte, fehler
+IMPORT "rz.dh"
+DIM f AS Wavform = form(16000, 1, 16)
+DIM k AS BUFFER = wavKopf(f, 4)
+PRINT BUFFER_LEN(k); " "; wavKennung$(k, 0); BUFFER_GET_U32(k, 4); wavKennung$(k, 8); wavKennung$(k, 12); " "; BUFFER_GET_U32(k, 24); " "; BUFFER_GET_U32(k, 28); " "; BUFFER_GET_U16(k, 32); " "; wavKennung$(k, 36); BUFFER_GET_U32(k, 40)
+versuch("rund", BUFFER_CONCAT(k, puffer([1, 2, 3, 4])))
+' ein Abschnitt ungerader Laenge vor den Daten, mit Fuellbyte
+DIM fremd AS BUFFER = puffer([76, 73, 83, 84, 3, 0, 0, 0, 9, 9, 9, 0])
+DIM kopf AS BUFFER = BUFFER_SLICE(k, 0, 36)
+versuch("fremd", BUFFER_CONCAT(BUFFER_CONCAT(kopf, fremd), BUFFER_SLICE(BUFFER_CONCAT(k, puffer([5, 6, 7, 8])), 36, 48)))
+' die Daten kuerzer, als der Kopf sagt
+versuch("kurz", BUFFER_SLICE(BUFFER_CONCAT(k, puffer([1, 2, 3, 4])), 0, 46))
+versuch("stereo", BUFFER_CONCAT(wavKopf(form(44100, 2, 8), 2), puffer([200, 100])))
+DIM gleitend AS BUFFER = BUFFER_CONCAT(k, puffer([1, 2, 3, 4]))
+BUFFER_SET_U16(gleitend, 20, 3)
+versuch("gleitend", gleitend)
+versuch("kein wav", BUFFER_FROM_STRING("Hallo, das ist Text."))
+versuch("zu kurz", puffer([82, 73]))
+versuch("ohne daten", kopf)
+' erst die Daten, dann die Form
+versuch("verkehrt", BUFFER_CONCAT(BUFFER_CONCAT(BUFFER_SLICE(k, 0, 12), BUFFER_SLICE(BUFFER_CONCAT(k, puffer([1, 2, 3, 4])), 36, 48)), BUFFER_SLICE(k, 12, 36)))
+--- datei rz.dh
+IMPORT "{sammlung}/_hoerbuch.dh"
+--- erwartet
+44 RIFF40WAVEfmt  16000 32000 2 data4
+rund: 16000 1 16 [1,2,3,4]
+fremd: 16000 1 16 [5,6,7,8]
+kurz: 16000 1 16 [1,2]
+stereo: 44100 2 8 [200,100]
+gleitend: Fehler nur PCM, nicht Art 3
+kein wav: Fehler keine WAV-Datei
+zu kurz: Fehler keine WAV-Datei
+ohne daten: Fehler ohne Daten
+verkehrt: Fehler die Form steht hinter den Daten
+
+=== wav: stille, dauer, zusammensetzen
+IMPORT "rz.dh"
+DIM f AS Wavform = form(16000, 1, 16)
+DIM s AS BUFFER = wavStille(f, 120)
+PRINT BUFFER_LEN(s); " "; BUFFER_GET(s, 0); " "; BUFFER_GET(s, BUFFER_LEN(s) - 1); " "; wavMs(f, BUFFER_LEN(s))
+DIM st AS BUFFER = wavStille(form(44100, 2, 16), 10)
+PRINT BUFFER_LEN(st); " "; wavMs(form(44100, 2, 16), BUFFER_LEN(st))
+' 8 Bit: die Mitte ist 128
+DIM acht AS BUFFER = wavStille(form(8000, 1, 8), 1)
+PRINT bytes$(acht)
+PRINT BUFFER_LEN(wavStille(f, 0)); " "; wavMs(f, 32000); " "; wavMs(form(0, 0, 0), 10)
+PRINT bytes$(wavZusammen([puffer([1]), puffer([2, 3]), puffer([4]), puffer([5, 6]), puffer([7])]))
+PRINT bytes$(wavZusammen([puffer([9])])); " ["; bytes$(wavZusammen([])); "]"
+PRINT gleicheForm(f, form(16000, 1, 16)); " "; gleicheForm(f, form(22050, 1, 16)); " "; gleicheForm(f, form(16000, 2, 16)); " "; gleicheForm(f, form(16000, 1, 8))
+--- datei rz.dh
+IMPORT "{sammlung}/_hoerbuch.dh"
+--- erwartet
+3840 0 0 120
+1764 10
+128,128,128,128,128,128,128,128
+0 1000 10000
+1,2,3,4,5,6,7
+9 []
+TRUE FALSE FALSE FALSE
+
+=== wiedergabeliste und dauer
+IMPORT "rz.dh"
+PRINT REPLACE$(REPLACE$(hoerListe$(["00 Nebel.wav", "01 Eins.wav"], ["Nebel", "Eins"], [2290, 61500]), CR, "\r"), LF, "\n")
+PRINT REPLACE$(hoerListe$([], [], []), CR + LF, "|")
+DIM ms AS INTEGER
+FOR EACH ms IN [0, 29999, 30000, 3569999, 3570000, 3600000, 11520000, 11519000]
+    PRINT ms; " "; hoerDauer$(ms)
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/_hoerbuch.dh"
+--- erwartet
+#EXTM3U\r\n#EXTINF:2,Nebel\r\n00 Nebel.wav\r\n#EXTINF:62,Eins\r\n01 Eins.wav\r\n
+#EXTM3U|
+0 unter einer Minute
+29999 unter einer Minute
+30000 1 Min.
+3569999 59 Min.
+3570000 1 Std.
+3600000 1 Std.
+11520000 3 Std. 12 Min.
+11519000 3 Std. 12 Min.

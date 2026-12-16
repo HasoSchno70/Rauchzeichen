@@ -15,6 +15,7 @@
 '   dhrt run main.dh -- --probe-fassungen   dasselbe fuer die Fassungen einer Szene
 '   dhrt run main.dh -- --probe-daneben     dasselbe fuer den zweiten Text neben dem Blatt
 '   dhrt run main.dh -- --probe-statistik   dasselbe fuer die Schreibstatistik
+'   dhrt run main.dh -- --probe-hoerbuch    dasselbe fuer das Hoerbuch
 '   dhrt run main.dh -- --probe-notizen     dasselbe fuer die Liste aller Notizen
 '   dhrt run main.dh -- --probe-lage        dasselbe fuer die Ausrichtung der Absaetze
 '   dhrt run main.dh -- --probe-blattbilder dasselbe fuer die Bilder im Text auf dem Blatt
@@ -119,6 +120,7 @@ IMPORT "kern/notizen.dh"
 IMPORT "kern/stilpruefung.dh"
 IMPORT "kern/regeln.dh"
 IMPORT "kern/vorlesen.dh"
+IMPORT "kern/hoerbuch.dh"
 IMPORT "kern/grammatik.dh"
 IMPORT "kern/languagetool.dh"
 IMPORT "kern/rechtschreibung.dh"
@@ -170,6 +172,7 @@ DIM probeDaneben AS BOOLEAN = FALSE
 DIM probeBlattbilder AS BOOLEAN = FALSE
 DIM probeLage AS BOOLEAN = FALSE
 DIM probeStatistik AS BOOLEAN = FALSE
+DIM probeHoerbuch AS BOOLEAN = FALSE
 DIM probeNotizen AS BOOLEAN = FALSE
 DIM probeSicher AS BOOLEAN = FALSE
 DIM probeRecht AS BOOLEAN = FALSE
@@ -245,6 +248,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-statistik" THEN
         probe = TRUE
         probeStatistik = TRUE
+    ELSEIF ARG$(ai) = "--probe-hoerbuch" THEN
+        probe = TRUE
+        probeHoerbuch = TRUE
     ELSEIF ARG$(ai) = "--probe-lage" THEN
         probe = TRUE
         probeLage = TRUE
@@ -537,6 +543,20 @@ DIM leseTempoNr AS INTEGER = CLAMP(einstZahl("vorlesen.tempo", LESE_TEMPO_NORMAL
 DIM leseStumm AS INTEGER = INT(VAL(ENV_GET$("RAUCHZEICHEN_STUMM", "0")))
 DIM leseBis AS INTEGER = 0
 DIM leseGesagt AS ARRAY OF STRING
+' das Hoerbuch (ansicht/hoerbuch.dh)
+DIM hoerAn AS BOOLEAN = FALSE
+DIM hoerNr AS INTEGER = 0           ' jedes hat seinen eigenen Takt
+DIM hoerPlan AS ARRAY OF Hoerstueck
+DIM hoerStueck AS INTEGER = 0       ' an dieser Datei wird gesprochen
+DIM hoerSatz AS INTEGER = 0         ' und an diesem Satz darin
+DIM hoerTeile AS ARRAY OF BUFFER    ' was davon schon gesprochen ist
+DIM hoerForm AS Wavform             ' NIL bis zum ersten Satz
+DIM hoerOrdner AS STRING = ""
+DIM hoerDateien AS ARRAY OF STRING  ' was fertig ist
+DIM hoerTitel AS ARRAY OF STRING
+DIM hoerMs AS ARRAY OF INTEGER
+DIM hoerGesprochen AS INTEGER = 0   ' Saetze, fuer den Fortschritt
+DIM hoerAlle AS INTEGER = 0
 
 ' --- Zustand der Recherche (ansicht/recherche.dh) -------------------------------
 DIM recherchen AS ARRAY OF Recherche
@@ -1624,6 +1644,7 @@ END SUB
 SUB beenden()
     lesenHalt(FALSE)
     sprintBeenden()
+    hoerAbbrechen()
     letztesFesthalten()
     karteSichern()
     brettSichern()
@@ -1778,7 +1799,7 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
         absatzSetzen(MID$(tag, 7))
         RETURN FALSE
     END IF
-    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR nbBefehl(tag) OR sicherungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR gramBefehl(tag) OR kkBefehl(tag) OR ausgabeBefehl(tag) OR druckBefehl(tag) OR vorlagenBefehl(tag) OR psBefehl(tag) OR swBefehl(tag) OR vorleseBefehl(tag) OR bildBefehl(tag) OR tabelleBefehl(tag) OR aendBefehl(tag) OR synBefehl(tag) OR statBefehl(tag) OR noBefehl(tag) OR exposeBefehl(tag) OR farbBefehl(tag) OR beziehungBefehl(tag) THEN RETURN FALSE
+    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR nbBefehl(tag) OR sicherungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR gramBefehl(tag) OR kkBefehl(tag) OR ausgabeBefehl(tag) OR druckBefehl(tag) OR vorlagenBefehl(tag) OR psBefehl(tag) OR swBefehl(tag) OR vorleseBefehl(tag) OR hoerBefehl(tag) OR bildBefehl(tag) OR tabelleBefehl(tag) OR aendBefehl(tag) OR synBefehl(tag) OR statBefehl(tag) OR noBefehl(tag) OR exposeBefehl(tag) OR farbBefehl(tag) OR beziehungBefehl(tag) THEN RETURN FALSE
     SELECT CASE tag
         CASE "takt"
             IF textNeu THEN textHolen()
@@ -2038,6 +2059,8 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
                 probeNotizenSchritt()
             ELSEIF probeStatistik THEN
                 probeStatistikSchritt()
+            ELSEIF probeHoerbuch THEN
+                probeHoerbuchSchritt()
             ELSEIF probeLage THEN
                 probeLageSchritt()
             ELSEIF probeBlattbilder THEN
@@ -2093,6 +2116,7 @@ IMPORT "ansicht/word.dh"
 IMPORT "ansicht/projektsuche.dh"
 IMPORT "ansicht/startseite.dh"
 IMPORT "ansicht/vorlesen.dh"
+IMPORT "ansicht/hoerbuch.dh"
 IMPORT "ansicht/bilder.dh"
 IMPORT "ansicht/tabelle.dh"
 IMPORT "ansicht/aenderungen.dh"
@@ -2164,6 +2188,7 @@ IMPORT "probe_daneben.dh"
 IMPORT "probe_blattbilder.dh"
 IMPORT "probe_lage.dh"
 IMPORT "probe_statistik.dh"
+IMPORT "probe_hoerbuch.dh"
 IMPORT "probe_notizen.dh"
 IMPORT "probe_titelei.dh"
 IMPORT "probe_expose.dh"

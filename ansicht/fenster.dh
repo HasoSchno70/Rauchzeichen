@@ -292,6 +292,8 @@ DIM pStil AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "S_tilprüfung", "stil_menue",
 DIM pSyn AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "Andere _Wörter (Synonyme)", "syn_menue", "<Shift>F6", FALSE)
 DIM pLesen AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "_Vorlesen", "lesen_menue", "<Control>l", FALSE)
 ARRAY_PUSH(nurAmBlatt, pLesen)
+DIM pHoer AS GTKWIDGET = GTK_MENU_ITEM(mAnsicht, "Als _Hörbuch speichern …", "hoer_menue")
+ARRAY_PUSH(nurAmBlatt, pHoer)
 DIM pSzene AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "S_zene", "szene_menue", "F7", FALSE)
 ARRAY_PUSH(nurImProjekt, pSzene)
 DIM pFassungen AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "Fass_ungen der Szene", "fs_menue", "<Shift>F7", FALSE)
@@ -762,7 +764,8 @@ GTK_SET_PROPERTY(leseTempoWahl, "tooltip-text", "Tempo")
 GTK_SET_SELECTED(leseStimmWahl, 0)
 GTK_SET_SELECTED(leseTempoWahl, leseTempoNr)
 DIM leseTeil AS GTKWIDGET
-FOR EACH leseTeil IN [kLeseZurueck, kLeseLos, kLesePause, kLeseVor, leseStand, leseWahl, knopf("window-close-symbolic", "Schluss (Esc)", "lesen_zu")]
+DIM kHoer AS GTKWIDGET = knopf("document-save-as-symbolic", "Als Hörbuch speichern: je Kapitel eine Datei, mit dieser Stimme und diesem Tempo", "hoer_menue")
+FOR EACH leseTeil IN [kLeseZurueck, kLeseLos, kLesePause, kLeseVor, leseStand, leseWahl, kHoer, knopf("window-close-symbolic", "Schluss (Esc)", "lesen_zu")]
     GTK_ADD(leseLeiste, leseTeil)
 NEXT
 FOR EACH leseTeil IN [leseStimmWahl, leseTempoWahl]

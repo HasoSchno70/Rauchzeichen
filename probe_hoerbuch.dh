@@ -1,0 +1,96 @@
+' Rauchzeichen -- die Probe fuer das Hoerbuch (--probe-hoerbuch): ein Text mit
+' Ueberschriften, ein Ordner, den es schon gibt, Abbrechen, ein alter Takt, ein
+' Projekt mit ungesicherter Szene. Gesprochen wird nichts: RAUCHZEICHEN_STUMM
+' macht aus jedem Satz einen Ton dieser Laenge in ms.
+
+DIM phWarten AS BOOLEAN = FALSE     ' bis das Hoerbuch fertig ist
+
+SUB phOrdner(was AS STRING, ordner AS STRING)
+    DIM namen AS ARRAY OF STRING = DIR_LIST(ordner)
+    SORT(namen)
+    PRINT was; ": "; BASENAME(ordner); " | "; JOIN$(namen, " | ")
+    DIM n AS STRING
+    FOR EACH n IN namen
+        IF LOWER$(RIGHT$(n, 4)) = ".wav" THEN
+            DIM f AS Wavform = NEW Wavform()
+            DIM d AS BUFFER = wavDaten(FILE_READ_BYTES(ordner + "/" + n), f)
+            PRINT "    "; n; ": "; f.rate; " Hz, "; f.kanaele; " Kanal, "; f.bits; " Bit, "; BUFFER_LEN(d); " Byte, "; wavMs(f, BUFFER_LEN(d)); " ms"
+        END IF
+    NEXT
+    IF FILE_EXISTS(ordner + "/" + HOER_LISTE) THEN PRINT "    "; REPLACE$(REPLACE$(READALL(ordner + "/" + HOER_LISTE), CR, ""), LF, " / ")
+END SUB
+
+SUB phPlan()
+    DIM h AS Hoerstueck
+    FOR EACH h IN hoerbuchPlan()
+        PRINT "    "; h.name; ": "; JOIN$([s.text + " (" + STR$(s.ruhe) + ")" FOR s IN h.saetze], " ")
+    NEXT
+END SUB
+
+SUB phStand(was AS STRING)
+    PRINT was; ": "; hoerAn; " | "; GTK_GET_PROPERTY$(pHoer, "label"); " | "; GTK_GET_TEXT$(statusLinks)
+END SUB
+
+SUB probeHoerbuchSchritt()
+    IF phWarten AND hoerAn THEN
+        GTK_TIMEOUT(20, "probe")
+        RETURN
+    END IF
+    phWarten = FALSE
+    schritt = schritt + 1
+    SELECT CASE schritt
+        CASE 1
+            ' ein einzelner Text: je Ueberschrift eine Datei, die ohne Saetze faellt weg
+            GTK_SET_TEXT(blatt, "# Die Glut" + LF + "Erster Satz. Zweiter Satz." + LF + LF + "Dritter Satz." + LF + "## Am Fluss" + LF + "Vierter <!-- nicht --> Satz." + LF + "* * *" + LF + "Fünfter Satz." + LF + "## Leer" + LF + "<!-- nur eine Notiz -->" + LF)
+        CASE 2
+            phPlan()
+            phStand("Vorher")
+            hoerbuchNach(datenOrdner + "/Die Glut (Hörbuch).wav")
+            phStand("Läuft")
+            ' waehrenddessen liest niemand vor
+            beiSignal("lesen_pause", "clicked")
+            PRINT "Vorlesen: "; leseAn; " | "; GTK_GET_TEXT$(statusLinks)
+            phWarten = TRUE
+        CASE 3
+            phStand("Fertig")
+            PRINT "Satzdatei weg: "; NOT FILE_EXISTS(hoerSatzDatei$())
+            phOrdner("Ordner", hoerOrdner)
+            ' noch einmal dorthin: ein neuer Ordner daneben
+            hoerbuchNach(datenOrdner + "/Die Glut (Hörbuch)")
+            PRINT "Zweiter: "; BASENAME(hoerOrdner)
+            ' abgebrochen, bevor etwas fertig ist
+            beiSignal("hoer_menue", "activate")
+            phStand("Abgebrochen")
+            PRINT "Leerer Ordner weg: "; NOT DIR_EXISTS(hoerOrdner)
+            ' ein dritter; der Takt des zweiten tut nichts mehr
+            hoerbuchNach(datenOrdner + "/Dritter")
+            beiSignal("hoer_takt:" + STR$(hoerNr - 1), "timeout")
+            PRINT "Alter Takt: "; hoerGesprochen
+            beiSignal("hoer_takt:" + STR$(hoerNr), "timeout")
+            PRINT "Eigener Takt: "; hoerGesprochen > 0
+            phWarten = TRUE
+        CASE 4
+            phOrdner("Dritter", hoerOrdner)
+            ' ein Projekt: vorn Titel, Autor und Widmung, je Kapitel eine Datei
+            GTK_SET_TEXT(blatt, "# Nebel" + LF + "## Eins" + LF + "A eins. A zwei." + LF + "* * *" + LF + "B eins." + LF + "## Zwei" + LF + "C eins." + LF)
+            geaendert = FALSE
+            projektNeu(datenOrdner + "/Nebel", TRUE)
+        CASE 5
+            buch.autor = "Marit Kessler"
+            buch.widmung = "Für Jonas."
+            ' die offene Szene, ungesichert
+            GTK_TEXT_SET_CURSOR(blatt, LEN(GTK_GET_TEXT$(blatt)))
+            GTK_TEXT_INSERT(blatt, " A drei.")
+            beiSignal("getippt", "changed")
+        CASE 6
+            phPlan()
+            hoerbuchNach(datenOrdner + "/Nebel (Hörbuch)")
+            phWarten = TRUE
+        CASE 7
+            phOrdner("Projekt", hoerOrdner)
+            phStand("Ende")
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(TAKT_MS, "probe")
+END SUB

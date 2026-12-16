@@ -1,0 +1,285 @@
+' Rauchzeichen -- das Buch als Hoerbuch: je Kapitel eine WAV-Datei, gesprochen
+' von der Stimme des Vorlesens, dazu eine Wiedergabeliste. Hier ohne
+' Oberflaeche, was in welche Datei kommt (hoerbuchAusProjekt, hoerbuchAusText)
+' und wie aus den gesprochenen Saetzen eine Datei wird: WAV lesen, Stille
+' dazwischen, zusammensetzen. Gesprochen wird in ansicht/hoerbuch.dh.
+'
+' Eine Datei je Kapitel, vorn eine mit Titel, Autor und Widmung. Szenen ohne
+' Kapitel bekommen je eine eigene -- ein ganzes Buch in einer Datei waere
+' ueber einen Gigabyte gross. Teile und Kapitel werden angesagt.
+'
+' Braucht vorlesen (Lesesatz, lesesaetze), projekt, markdown (zeilenArt$).
+
+CONST HOER_LISTE = "Wiedergabeliste.m3u"
+
+CLASS Hoerstueck
+    DIM name AS STRING              ' "03 Das Hafenamt" -- so heisst die Datei, ohne .wav
+    DIM titel AS STRING             ' "Das Hafenamt" -- so steht es in der Wiedergabeliste
+    DIM saetze AS ARRAY OF Lesesatz
+    SUB Init(t AS STRING)
+        titel = t
+    END SUB
+END CLASS
+
+' Wie die Datei heissen darf: ohne Zeichen, die Windows verbietet, nicht zu lang
+FUNCTION hoerName$(nr AS INTEGER, stellen AS INTEGER, titel AS STRING) AS STRING
+    RETURN RIGHT$(REPEAT$("0", stellen) + STR$(nr), stellen) + " " + hoerSauber$(titel)
+END FUNCTION
+
+FUNCTION hoerSauber$(titel AS STRING) AS STRING
+    DIM t AS STRING = REGEX_REPLACE(titel, "[\\/:*?<>|" + CHR$(34) + "\p{Cc}]", " ")
+    t = TRIM$(REGEX_REPLACE(t, "\s+", " "))
+    IF LEN(t) > 60 THEN t = TRIM$(LEFT$(t, 60))
+    ' hinten weder Punkt noch Leerzeichen
+    t = REGEX_REPLACE(t, "[. ]+$", "")
+    IF t = "" THEN t = "Ohne Titel"
+    RETURN t
+END FUNCTION
+
+SUB hoerSagen(h AS Hoerstueck, text AS STRING, ruhe AS INTEGER)
+    DIM s AS Lesesatz = NEW Lesesatz(0, 0, text)
+    s.ruhe = ruhe
+    ARRAY_PUSH(h.saetze, s)
+END SUB
+
+' Saetze anhaengen; nach dem letzten kommt `ruhe`
+SUB hoerDazu(h AS Hoerstueck, saetze AS ARRAY OF Lesesatz, ruhe AS INTEGER)
+    DIM s AS Lesesatz
+    FOR EACH s IN saetze
+        ARRAY_PUSH(h.saetze, s)
+    NEXT
+    IF LEN(h.saetze) > 0 THEN h.saetze[LEN(h.saetze) - 1].ruhe = ruhe
+END SUB
+
+' Ein Titel, wie er gesprochen wird: mit Punkt dahinter, damit die Stimme absetzt
+FUNCTION ansage$(t AS STRING) AS STRING
+    DIM s AS STRING = sprechText$(t)
+    IF s = "" OR INSTR(".!?…:", RIGHT$(s, 1)) >= 0 THEN RETURN s
+    RETURN s + "."
+END FUNCTION
+
+' Die Namen der Dateien: vorn die Nummer, so breit wie noetig, ab 0 fuer den Vorspann
+SUB hoerNummern(liste AS ARRAY OF Hoerstueck, abNull AS BOOLEAN)
+    DIM stellen AS INTEGER = MAX(2, LEN(STR$(LEN(liste))))
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(liste) - 1
+        liste[i].name = hoerName$(i + IIF(abNull, 0, 1), stellen, liste[i].titel)
+    NEXT
+END SUB
+
+' `offen` ist die Szene auf dem Blatt: fuer sie gilt `offenText`, auch ungesichert
+FUNCTION hoerbuchAusProjekt(p AS Projekt, offen AS Eintrag = NIL, offenText AS STRING = "") AS ARRAY OF Hoerstueck
+    DIM aus AS ARRAY OF Hoerstueck
+    DIM vorn AS Hoerstueck = NEW Hoerstueck(p.titel)
+    IF ansage$(p.titel) <> "" THEN hoerSagen(vorn, ansage$(p.titel), PAUSE_ABSATZ)
+    IF p.autor <> "" THEN hoerSagen(vorn, ansage$("Von " + p.autor), PAUSE_SZENE)
+    IF p.widmung <> "" THEN hoerDazu(vorn, lesesaetze(p.widmung), PAUSE_SZENE)
+    ARRAY_PUSH(aus, vorn)
+    DIM jetzt AS Hoerstueck = NIL
+    DIM teil AS STRING = ""             ' wird angesagt, sobald etwas darin steht
+    DIM kapitel AS STRING = ""
+    DIM imKapitel AS BOOLEAN = FALSE
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        IF e.art = "teil" THEN
+            teil = e.titel
+            kapitel = ""
+            imKapitel = FALSE
+            jetzt = NIL
+        ELSEIF e.art = "kapitel" THEN
+            kapitel = e.titel
+            imKapitel = TRUE
+            jetzt = NIL
+        ELSE
+            DIM text AS STRING = ""
+            IF e = offen THEN
+                text = offenText
+            ELSE
+                TRY
+                    text = szenenText$(p, e)
+                CATCH f
+                    text = ""               ' nicht lesbar: davon gibt es nichts zu hoeren
+                END TRY
+            END IF
+            DIM saetze AS ARRAY OF Lesesatz = lesesaetze(text)
+            IF LEN(saetze) > 0 THEN
+                IF jetzt = NIL OR NOT imKapitel THEN
+                    jetzt = NEW Hoerstueck(IIF(imKapitel, kapitel, e.titel))
+                    IF ansage$(teil) <> "" THEN hoerSagen(jetzt, ansage$(teil), PAUSE_SZENE)
+                    IF imKapitel AND ansage$(kapitel) <> "" THEN hoerSagen(jetzt, ansage$(kapitel), PAUSE_SZENE)
+                    teil = ""
+                    ARRAY_PUSH(aus, jetzt)
+                END IF
+                hoerDazu(jetzt, saetze, PAUSE_SZENE)
+            END IF
+        END IF
+    NEXT
+    ' nur der Vorspann: es gibt nichts zu hoeren
+    IF LEN(aus) = 1 THEN RETURN []
+    IF LEN(vorn.saetze) = 0 THEN ARRAY_REMOVE_AT(aus, 0)
+    hoerNummern(aus, LEN(vorn.saetze) > 0)
+    RETURN aus
+END FUNCTION
+
+' Ein einzelner Text: je Ueberschrift (# und ##) eine Datei, was davor steht,
+' heisst wie der Text
+FUNCTION hoerbuchAusText(titel AS STRING, text AS STRING) AS ARRAY OF Hoerstueck
+    DIM aus AS ARRAY OF Hoerstueck
+    DIM anfaenge AS ARRAY OF INTEGER = [0]
+    DIM namen AS ARRAY OF STRING = [titel]
+    DIM pos AS INTEGER = 0
+    DIM vornKopf AS BOOLEAN = FALSE     ' der erste Abschnitt beginnt mit seiner Ueberschrift
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(text, LF)
+        DIM art AS STRING = zeilenArt$(ohneCr$(z))
+        IF (art = "h1" OR art = "h2") AND pos > 0 THEN
+            ARRAY_PUSH(anfaenge, pos)
+            ARRAY_PUSH(namen, TRIM$(REGEX_REPLACE(ohneCr$(z), "^#+", "")))
+        ELSEIF (art = "h1" OR art = "h2") THEN
+            namen[0] = TRIM$(REGEX_REPLACE(ohneCr$(z), "^#+", ""))
+            vornKopf = TRUE
+        END IF
+        pos = pos + LEN(z) + 1
+    NEXT
+    ARRAY_PUSH(anfaenge, LEN(text))
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(namen) - 1
+        DIM saetze AS ARRAY OF Lesesatz = lesesaetze(text, anfaenge[i], anfaenge[i + 1])
+        ' steht unter der Ueberschrift nichts, faellt sie weg
+        DIM ohneKopf AS INTEGER = LEN(saetze)
+        IF ohneKopf > 0 AND (i > 0 OR vornKopf) THEN ohneKopf = LEN(lesesaetze(text, anfaenge[i] + INSTR(MID$(text, anfaenge[i]) + LF, LF) + 1, anfaenge[i + 1]))
+        IF ohneKopf > 0 THEN
+            DIM h AS Hoerstueck = NEW Hoerstueck(IIF(namen[i] = "", titel, namen[i]))
+            hoerDazu(h, saetze, PAUSE_SZENE)
+            ARRAY_PUSH(aus, h)
+        END IF
+    NEXT
+    hoerNummern(aus, FALSE)
+    RETURN aus
+END FUNCTION
+
+FUNCTION hoerSaetzeZahl(liste AS ARRAY OF Hoerstueck) AS INTEGER
+    DIM n AS INTEGER = 0
+    DIM h AS Hoerstueck
+    FOR EACH h IN liste
+        n = n + LEN(h.saetze)
+    NEXT
+    RETURN n
+END FUNCTION
+
+' --- WAV ----------------------------------------------------------------------------------
+
+CLASS Wavform
+    DIM rate AS INTEGER
+    DIM kanaele AS INTEGER
+    DIM bits AS INTEGER
+END CLASS
+
+FUNCTION wavKennung$(b AS BUFFER, pos AS INTEGER) AS STRING
+    RETURN CHR$(BUFFER_GET(b, pos)) + CHR$(BUFFER_GET(b, pos + 1)) + CHR$(BUFFER_GET(b, pos + 2)) + CHR$(BUFFER_GET(b, pos + 3))
+END FUNCTION
+
+' Die Abtastwerte einer WAV-Datei; ihre Form steht danach in `f`
+FUNCTION wavDaten(b AS BUFFER, f AS Wavform) AS BUFFER
+    IF BUFFER_LEN(b) < 12 THEN THROW "keine WAV-Datei"
+    IF wavKennung$(b, 0) <> "RIFF" OR wavKennung$(b, 8) <> "WAVE" THEN THROW "keine WAV-Datei"
+    DIM pos AS INTEGER = 12
+    DIM formGelesen AS BOOLEAN = FALSE
+    WHILE pos + 8 <= BUFFER_LEN(b)
+        DIM id AS STRING = wavKennung$(b, pos)
+        DIM groesse AS INTEGER = BUFFER_GET_U32(b, pos + 4)
+        IF id = "fmt " THEN
+            IF BUFFER_GET_U16(b, pos + 8) <> 1 THEN THROW "nur PCM, nicht Art " + STR$(BUFFER_GET_U16(b, pos + 8))
+            f.kanaele = BUFFER_GET_U16(b, pos + 10)
+            f.rate = BUFFER_GET_U32(b, pos + 12)
+            f.bits = BUFFER_GET_U16(b, pos + 22)
+            formGelesen = TRUE
+        ELSEIF id = "data" THEN
+            IF NOT formGelesen THEN THROW "die Form steht hinter den Daten"
+            RETURN BUFFER_SLICE(b, pos + 8, MIN(BUFFER_LEN(b), pos + 8 + groesse))
+        END IF
+        ' Abschnitte ungerader Laenge haben ein Fuellbyte
+        pos = pos + 8 + groesse + groesse MOD 2
+    WEND
+    THROW "ohne Daten"
+END FUNCTION
+
+FUNCTION wavBlock(f AS Wavform) AS INTEGER
+    RETURN f.kanaele * f.bits \ 8
+END FUNCTION
+
+FUNCTION wavKopf(f AS Wavform, laenge AS INTEGER) AS BUFFER
+    DIM b AS BUFFER = BUFFER_NEW(44)
+    DIM i AS INTEGER
+    DIM k AS STRING = "RIFF....WAVEfmt "
+    FOR i = 0 TO 15
+        BUFFER_SET(b, i, ASC(MID$(k, i, 1)))
+    NEXT
+    BUFFER_SET_U32(b, 4, 36 + laenge)
+    BUFFER_SET_U32(b, 16, 16)
+    BUFFER_SET_U16(b, 20, 1)
+    BUFFER_SET_U16(b, 22, f.kanaele)
+    BUFFER_SET_U32(b, 24, f.rate)
+    BUFFER_SET_U32(b, 28, f.rate * wavBlock(f))
+    BUFFER_SET_U16(b, 32, wavBlock(f))
+    BUFFER_SET_U16(b, 34, f.bits)
+    k = "data"
+    FOR i = 0 TO 3
+        BUFFER_SET(b, 36 + i, ASC(MID$(k, i, 1)))
+    NEXT
+    BUFFER_SET_U32(b, 40, laenge)
+    RETURN b
+END FUNCTION
+
+' So viele ms Stille, auf ganze Abtastwerte
+FUNCTION wavStille(f AS Wavform, ms AS INTEGER) AS BUFFER
+    DIM b AS BUFFER = BUFFER_NEW(f.rate * ms \ 1000 * wavBlock(f))
+    ' 8 Bit hat seine Mitte bei 128
+    IF f.bits = 8 THEN BUFFER_FILL(b, 128)
+    RETURN b
+END FUNCTION
+
+FUNCTION wavMs(f AS Wavform, laenge AS INTEGER) AS INTEGER
+    RETURN laenge * 1000 \ MAX(1, f.rate * wavBlock(f))
+END FUNCTION
+
+' Viele Stuecke zu einem: paarweise, damit nicht jedes Anhaengen alles kopiert
+FUNCTION wavZusammen(teile AS ARRAY OF BUFFER) AS BUFFER
+    IF LEN(teile) = 0 THEN RETURN BUFFER_NEW(0)
+    DIM jetzt AS ARRAY OF BUFFER = teile
+    WHILE LEN(jetzt) > 1
+        DIM weiter AS ARRAY OF BUFFER
+        DIM i AS INTEGER
+        FOR i = 0 TO LEN(jetzt) - 1 STEP 2
+            IF i + 1 < LEN(jetzt) THEN
+                ARRAY_PUSH(weiter, BUFFER_CONCAT(jetzt[i], jetzt[i + 1]))
+            ELSE
+                ARRAY_PUSH(weiter, jetzt[i])
+            END IF
+        NEXT
+        jetzt = weiter
+    WEND
+    RETURN jetzt[0]
+END FUNCTION
+
+FUNCTION gleicheForm(a AS Wavform, b AS Wavform) AS BOOLEAN
+    RETURN a.rate = b.rate AND a.kanaele = b.kanaele AND a.bits = b.bits
+END FUNCTION
+
+' Die Wiedergabeliste: Dauer in Sekunden und Titel je Datei
+FUNCTION hoerListe$(dateien AS ARRAY OF STRING, titel AS ARRAY OF STRING, ms AS ARRAY OF INTEGER) AS STRING
+    DIM aus AS STRING = "#EXTM3U" + CHR$(13) + CHR$(10)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(dateien) - 1
+        aus = aus + "#EXTINF:" + STR$((ms[i] + 500) \ 1000) + "," + titel[i] + CHR$(13) + CHR$(10) + dateien[i] + CHR$(13) + CHR$(10)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' "3 Std. 12 Min.", "12 Min.", "unter einer Minute"
+FUNCTION hoerDauer$(ms AS INTEGER) AS STRING
+    DIM minuten AS INTEGER = (ms + 30000) \ 60000
+    IF minuten = 0 THEN RETURN "unter einer Minute"
+    IF minuten < 60 THEN RETURN STR$(minuten) + " Min."
+    RETURN STR$(minuten \ 60) + " Std." + IIF(minuten MOD 60 > 0, " " + STR$(minuten MOD 60) + " Min.", "")
+END FUNCTION

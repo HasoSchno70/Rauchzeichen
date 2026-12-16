@@ -2965,6 +2965,51 @@ Sprints: T-0 jetzt 10 10 5 5; T-0 jetzt 2 10 1 5;
 Beim Beenden: 3 3 1 10 0 5
 Ende.
 
+=== hoerbuch: je ueberschrift und kapitel eine datei, ordner, abbrechen, alter takt, offene szene
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei daten/einstellungen.ini
+[ansicht]
+rechts=
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+RAUCHZEICHEN_STUMM=30
+--- argumente
+--probe-hoerbuch
+--- erwartet
+    01 Die Glut: Die Glut (400) Erster Satz. (120) Zweiter Satz. (400) Dritter Satz. (900)
+    02 Am Fluss: Am Fluss (400) Vierter Satz. (900) Fünfter Satz. (900)
+Vorher: FALSE | Als _Hörbuch speichern … | Bereit
+Läuft: TRUE | _Hörbuch abbrechen | Hörbuch: 0 % – Die Glut (1 von 2)
+Vorlesen: FALSE | Erst wenn das Hörbuch fertig ist, kann vorgelesen werden.
+Fertig: FALSE | Als _Hörbuch speichern … | Hörbuch gespeichert: 2 Dateien, unter einer Minute, in „Die Glut (Hörbuch)“
+Satzdatei weg: TRUE
+Ordner: Die Glut (Hörbuch) | 01 Die Glut.wav | 02 Am Fluss.wav | Wiedergabeliste.m3u
+    01 Die Glut.wav: 44100 Hz, 1 Kanal, 16 Bit, 171108 Byte, 1940 ms
+    02 Am Fluss.wav: 44100 Hz, 1 Kanal, 16 Bit, 201978 Byte, 2290 ms
+    #EXTM3U / #EXTINF:2,Die Glut / 01 Die Glut.wav / #EXTINF:2,Am Fluss / 02 Am Fluss.wav / 
+Zweiter: Die Glut (Hörbuch) 2
+Abgebrochen: FALSE | Als _Hörbuch speichern … | Hörbuch abgebrochen; noch keine Datei fertig
+Leerer Ordner weg: TRUE
+Alter Takt: 0
+Eigener Takt: TRUE
+Dritter: Dritter | 01 Die Glut.wav | 02 Am Fluss.wav | Wiedergabeliste.m3u
+    01 Die Glut.wav: 44100 Hz, 1 Kanal, 16 Bit, 171108 Byte, 1940 ms
+    02 Am Fluss.wav: 44100 Hz, 1 Kanal, 16 Bit, 201978 Byte, 2290 ms
+    #EXTM3U / #EXTINF:2,Die Glut / 01 Die Glut.wav / #EXTINF:2,Am Fluss / 02 Am Fluss.wav / 
+    00 Nebel: Nebel. (400) Von Marit Kessler. (900) Für Jonas. (900)
+    01 Eins: Eins. (900) A eins. (120) A zwei. (120) A drei. (900) B eins. (900)
+    02 Zwei: Zwei. (900) C eins. (900)
+Projekt: Nebel (Hörbuch) | 00 Nebel.wav | 01 Eins.wav | 02 Zwei.wav | Wiedergabeliste.m3u
+    00 Nebel.wav: 44100 Hz, 1 Kanal, 16 Bit, 201978 Byte, 2290 ms
+    01 Eins.wav: 44100 Hz, 1 Kanal, 16 Bit, 272538 Byte, 3090 ms
+    02 Zwei.wav: 44100 Hz, 1 Kanal, 16 Bit, 164052 Byte, 1860 ms
+    #EXTM3U / #EXTINF:2,Nebel / 00 Nebel.wav / #EXTINF:3,Eins / 01 Eins.wav / #EXTINF:2,Zwei / 02 Zwei.wav / 
+Ende: FALSE | Als _Hörbuch speichern … | Hörbuch gespeichert: 3 Dateien, unter einer Minute, in „Nebel (Hörbuch)“
+Ende.
+
 === alle notizen: abhaken auf dem blatt, in dateien und zur szene, springen, filter
 IMPORT "rz.dh"
 --- datei rz.dh

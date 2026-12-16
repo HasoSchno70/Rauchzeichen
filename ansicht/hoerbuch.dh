@@ -1,0 +1,185 @@
+' Rauchzeichen -- das Buch als Hoerbuch speichern (Ansicht -> Als Hoerbuch
+' speichern, oder der Knopf in der Leiste des Vorlesens): je Kapitel eine
+' WAV-Datei in einem neuen Ordner, dazu eine Wiedergabeliste. Gesprochen wird
+' mit der Stimme und dem Tempo des Vorlesens, Satz fuer Satz in kleinen
+' Schritten, damit man weiterschreiben kann. Derselbe Griff bricht ab; was
+' fertig ist, bleibt. Was in welche Datei kommt: kern/hoerbuch.dh.
+'
+' RAUCHZEICHEN_STUMM: statt der Stimme ein Ton, so viele ms je Satz (Pruefungen)
+
+CONST HOER_SCHRITT_MS = 60          ' so lange darf ein Schritt sprechen
+
+FUNCTION hoerSatzDatei$() AS STRING
+    RETURN datenOrdner + "/hoerbuch-satz.wav"
+END FUNCTION
+
+' Der Ordner fuer das Hoerbuch neben `ziel`: gibt es ihn schon, einer mit Nummer
+FUNCTION hoerFreierOrdner$(ziel AS STRING) AS STRING
+    IF NOT FILE_EXISTS(ziel) AND NOT DIR_EXISTS(ziel) THEN RETURN ziel
+    DIM n AS INTEGER = 2
+    WHILE FILE_EXISTS(ziel + " " + STR$(n)) OR DIR_EXISTS(ziel + " " + STR$(n))
+        n = n + 1
+    WEND
+    RETURN ziel + " " + STR$(n)
+END FUNCTION
+
+FUNCTION hoerbuchPlan() AS ARRAY OF Hoerstueck
+    IF textNeu THEN auszeichnen()
+    IF projektOffen THEN RETURN hoerbuchAusProjekt(buch, offenEintrag, offenText$())
+    RETURN hoerbuchAusText(textTitel$(), letzterText)
+END FUNCTION
+
+SUB hoerbuchFragen()
+    IF hoerAn THEN
+        hoerAbbrechen()
+        RETURN
+    END IF
+    IF hoerbuchSaetzeDa() = FALSE THEN RETURN
+    DIM titel AS STRING = IIF(projektOffen, buch.titel, textTitel$())
+    DIM z AS STRING = GTK_FILE_SAVE$(fenster, "Hörbuch speichern – in einen neuen Ordner", hoerSauber$(titel + " (Hörbuch)"), "")
+    IF z = "" THEN RETURN
+    hoerbuchNach(z)
+END SUB
+
+FUNCTION hoerbuchSaetzeDa() AS BOOLEAN
+    IF LEN(hoerbuchPlan()) > 0 THEN RETURN TRUE
+    melden("Im Text steht nichts, was sich vorlesen ließe.")
+    RETURN FALSE
+END FUNCTION
+
+' Nach `ziel` sprechen, in kleinen Schritten
+SUB hoerbuchNach(ziel AS STRING)
+    IF hoerAn THEN RETURN
+    hoerPlan = hoerbuchPlan()
+    IF LEN(hoerPlan) = 0 THEN
+        melden("Im Text steht nichts, was sich vorlesen ließe.")
+        RETURN
+    END IF
+    ' der Name eines Ordners, nicht der einer Datei
+    IF LOWER$(RIGHT$(ziel, 4)) = ".wav" OR LOWER$(RIGHT$(ziel, 4)) = ".m3u" THEN ziel = LEFT$(ziel, LEN(ziel) - 4)
+    hoerOrdner = hoerFreierOrdner$(ziel)
+    TRY
+        DIR_CREATE(hoerOrdner)
+    CATCH e
+        GTK_MESSAGE$(fenster, "Der Ordner für das Hörbuch ließ sich nicht anlegen:" + LF + e, "error")
+        RETURN
+    END TRY
+    IF leseAn THEN lesenHalt(FALSE)
+    stimmeSetzen()
+    hoerAn = TRUE
+    hoerNr = hoerNr + 1
+    hoerStueck = 0
+    hoerSatz = 0
+    hoerTeile = []
+    hoerForm = NIL
+    hoerDateien = []
+    hoerTitel = []
+    hoerMs = []
+    hoerGesprochen = 0
+    hoerAlle = hoerSaetzeZahl(hoerPlan)
+    hoerZeigen()
+    GTK_TIMEOUT(1, "hoer_takt:" + STR$(hoerNr))
+END SUB
+
+' Ein Satz als Abtastwerte
+FUNCTION hoerSprechen(text AS STRING) AS BUFFER
+    DIM s AS INTEGER
+    IF leseStumm > 0 THEN
+        s = AUDIO_TONE(440, leseStumm)
+    ELSE
+        s = SPEAK_SOUND(text)
+    END IF
+    AUDIO_SAVE_WAV(s, hoerSatzDatei$())
+    SOUND_FREE(s)
+    DIM f AS Wavform = NEW Wavform()
+    DIM d AS BUFFER = wavDaten(FILE_READ_BYTES(hoerSatzDatei$()), f)
+    IF hoerForm = NIL THEN
+        hoerForm = f
+    ELSEIF NOT gleicheForm(f, hoerForm) THEN
+        THROW "Die Stimme sprach auf einmal anders (" + STR$(f.rate) + " statt " + STR$(hoerForm.rate) + " Hz)."
+    END IF
+    RETURN d
+END FUNCTION
+
+SUB hoerSchritt()
+    DIM ab AS INTEGER = MILLIS()
+    WHILE hoerAn AND MILLIS() - ab < HOER_SCHRITT_MS
+        DIM h AS Hoerstueck = hoerPlan[hoerStueck]
+        DIM s AS Lesesatz = h.saetze[hoerSatz]
+        ARRAY_PUSH(hoerTeile, hoerSprechen(s.text))
+        ARRAY_PUSH(hoerTeile, wavStille(hoerForm, s.ruhe))
+        hoerSatz = hoerSatz + 1
+        hoerGesprochen = hoerGesprochen + 1
+        IF hoerSatz >= LEN(h.saetze) THEN hoerDateiFertig()
+    WEND
+END SUB
+
+SUB hoerDateiFertig()
+    DIM h AS Hoerstueck = hoerPlan[hoerStueck]
+    DIM daten AS BUFFER = wavZusammen(hoerTeile)
+    hoerTeile = []
+    DIM name AS STRING = h.name + ".wav"
+    FILE_WRITE_BYTES(hoerOrdner + "/" + name, BUFFER_CONCAT(wavKopf(hoerForm, BUFFER_LEN(daten)), daten))
+    ARRAY_PUSH(hoerDateien, name)
+    ARRAY_PUSH(hoerTitel, h.titel)
+    ARRAY_PUSH(hoerMs, wavMs(hoerForm, BUFFER_LEN(daten)))
+    sicherSchreiben(hoerOrdner + "/" + HOER_LISTE, hoerListe$(hoerDateien, hoerTitel, hoerMs))
+    hoerStueck = hoerStueck + 1
+    hoerSatz = 0
+    IF hoerStueck >= LEN(hoerPlan) THEN
+        hoerAn = FALSE
+        hoerAufraeumen()
+        melden("Hörbuch gespeichert: " + mehrzahl$(LEN(hoerDateien), "Datei", "Dateien") + ", " + hoerDauer$(ARRAY_SUM(hoerMs)) + ", in „" + BASENAME(hoerOrdner) + "“")
+        hoerZeigen()
+    END IF
+END SUB
+
+SUB hoerAufraeumen()
+    TRY
+        IF FILE_EXISTS(hoerSatzDatei$()) THEN FILE_DELETE(hoerSatzDatei$())
+    CATCH e
+    END TRY
+END SUB
+
+SUB hoerAbbrechen()
+    IF NOT hoerAn THEN RETURN
+    hoerAn = FALSE
+    hoerTeile = []
+    hoerAufraeumen()
+    ' ein leerer Ordner bliebe nur liegen
+    TRY
+        IF LEN(DIR_LIST(hoerOrdner)) = 0 THEN DIR_DELETE(hoerOrdner)
+    CATCH e
+    END TRY
+    melden("Hörbuch abgebrochen; " + IIF(LEN(hoerDateien) = 0, "noch keine Datei fertig", mehrzahl$(LEN(hoerDateien), "Datei", "Dateien") + " von " + STR$(LEN(hoerPlan)) + " fertig in „" + BASENAME(hoerOrdner) + "“"))
+    hoerZeigen()
+END SUB
+
+SUB hoerZeigen()
+    GTK_SET_PROPERTY(pHoer, "label", IIF(hoerAn, "_Hörbuch abbrechen", "Als _Hörbuch speichern …"))
+    GTK_SET_PROPERTY(kHoer, "tooltip-text", IIF(hoerAn, "Das Hörbuch abbrechen; was fertig ist, bleibt", "Als Hörbuch speichern: je Kapitel eine Datei, mit dieser Stimme und diesem Tempo"))
+    IF hoerAn THEN melden("Hörbuch: " + STR$(hoerGesprochen * 100 \ MAX(1, hoerAlle)) + " % – " + hoerPlan[hoerStueck].titel + " (" + STR$(hoerStueck + 1) + " von " + STR$(LEN(hoerPlan)) + ")")
+END SUB
+
+FUNCTION hoerBefehl(tag AS STRING) AS BOOLEAN
+    IF LEFT$(tag, 10) = "hoer_takt:" THEN
+        IF hoerAn AND MID$(tag, 10) = STR$(hoerNr) THEN
+            TRY
+                hoerSchritt()
+            CATCH e
+                hoerAbbrechen()
+                GTK_MESSAGE$(fenster, "Das Hörbuch ließ sich nicht fertig sprechen:" + LF + e, "error")
+            END TRY
+            IF hoerAn THEN
+                hoerZeigen()
+                GTK_TIMEOUT(1, tag)
+            END IF
+        END IF
+        RETURN TRUE
+    END IF
+    IF tag = "hoer_menue" THEN
+        hoerbuchFragen()
+        RETURN TRUE
+    END IF
+    RETURN FALSE
+END FUNCTION

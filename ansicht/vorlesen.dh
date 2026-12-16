@@ -48,6 +48,12 @@ END SUB
 
 SUB lesenAn()
     IF ueberAn OR startAn THEN RETURN
+    IF hoerAn THEN
+        ' es spricht schon: dieselbe Stimme, und sie soll bleiben, wie sie ist
+        melden("Erst wenn das Hörbuch fertig ist, kann vorgelesen werden.")
+        leseAnsicht()
+        RETURN
+    END IF
     IF textNeu THEN auszeichnen()
     DIM von AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
     DIM bis AS INTEGER = GTK_TEXT_GET_SELECTION_END(blatt)

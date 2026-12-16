@@ -27,7 +27,36 @@ hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text. Wird es
 niedrig, zeigt die Leiste links nur noch die Sinnbilder.
 
-## Stand: Stufe 46 – Schreibsprints und Tagesverlauf
+## Stand: Stufe 47 – Vorlesen als Hörbuch-Datei
+
+**Das Buch zum Mitnehmen:** *Ansicht* → *Als Hörbuch speichern …* oder der
+Knopf in der Leiste des Vorlesens (`Strg+L`) spricht das ganze Buch mit
+derselben Stimme und demselben Tempo und legt es in einen neuen Ordner:
+je Kapitel eine WAV-Datei, durchnummeriert, dazu eine Wiedergabeliste
+(`Wiedergabeliste.m3u`), die jeder Abspieler kennt.
+
+![Das Hörbuch entsteht, unten steht, wie weit es ist](screenshot-hoerbuch.png)
+
+- **Was in welche Datei kommt:** vorn eine Datei mit Titel, „Von …“ und der
+  Widmung, dann je Kapitel eine; Teile und Kapitel werden angesagt. Szenen
+  ohne Kapitel bekommen je eine eigene Datei. Ein einzelner Text wird an
+  seinen Überschriften geteilt. Was nur aus Notizen besteht, bleibt still,
+  ebenso die Notizen im Text.
+- **Mit den Pausen des Vorlesens:** kurz zwischen Sätzen, länger nach einem
+  Absatz und am Ende einer Szene. Die Szene auf dem Blatt kommt so hinein,
+  wie sie gerade dasteht, auch ungesichert.
+- **Es entsteht nebenher:** Die Stimme spricht schneller, als man zuhört –
+  auf dem Rechner, an dem es gebaut wurde, etwa dreihundertmal so schnell,
+  eine Stunde Hörbuch in rund zwölf Sekunden. Unten in der Statusleiste steht, wie weit es ist, und
+  man kann dabei weiterschreiben. Derselbe Menüpunkt (*Hörbuch abbrechen*)
+  hört auf; was fertig ist, bleibt liegen.
+- **Gibt es den Ordner schon,** kommt ein neuer mit Nummer daneben; nichts
+  wird überschrieben.
+- **Noch nicht:** MP3 oder Ogg. Die Dateien sind WAV in der Güte der Stimme
+  (bei den Stimmen von Windows 16 kHz, mono), etwa 115 MB je Stunde. Wer sie kleiner braucht, wandelt
+  sie mit einem Programm wie Audacity oder fre:ac.
+
+Aus Stufe 46 – Schreibsprints und Tagesverlauf:
 
 **Eine feste Zeit lang nur schreiben:** Unten in der Schreibstatistik
 (`Strg+Umschalt+G`) steht jetzt der *Schreibsprint*. Man wählt, wie lange er
@@ -1413,7 +1442,8 @@ mitnimmt, `farben.dhtest` ob jede Schrift auf ihrem Grund zu lesen ist (bei
 Tag und bei Nacht), die Farben der Kapitel und die Größe des Fensters,
 `recherche.dhtest` die Einträge der Recherche, ihre Verknüpfungen und was
 sich öffnen lässt, `vorlesen.dhtest` welche Sätze die Stimme bekommt und wo
-sie im Text stehen, `drucken.dhtest` Vorlagen, Lücken, den Briefkopf, den Satz
+sie im Text stehen, `hoerbuch.dhtest` was in welche Datei des Hörbuchs kommt, wie
+die Dateien heißen, WAV lesen, schreiben und zusammensetzen und die Wiedergabeliste, `drucken.dhtest` Vorlagen, Lücken, den Briefkopf, den Satz
 von Brief und Artikel und welche Seiten gemeint sind, `bilder.dhtest` Bilder und
 Fußnoten vom Text bis in jede Ausgabe und zurück aus Word, `synonyme.dhtest` andere
 Wörter: das Nachschlagen, die Reihenfolge und das Beugen, `ausrichtung.dhtest`
@@ -1436,7 +1466,7 @@ seiner Stelle. `programm.dhtest` prüft das ganze Programm mit GTK:
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
 dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
-`--probe-uebersicht` mit der Tabelle, `--probe-tabelle` mit Tabellen im Text, `--probe-aenderungen` mit verfolgten Änderungen, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-daneben` mit dem zweiten Text neben dem Blatt, `--probe-blattbilder` mit den Bildern im Text, `--probe-lage` mit der Ausrichtung, `--probe-statistik` mit der Schreibstatistik, `--probe-notizen` mit der Liste aller Notizen, `--probe-titelei` mit Widmung und Impressum, `--probe-expose` mit dem Exposé, `--probe-farben` mit Schrift und Farbe, `--probe-brett` mit dem Beziehungsbrett, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-, ODT- und RTF-Dateien und einem Projekt aus Scrivener, `--probe-bilder` mit Bildern und Fußnoten, `--probe-synonyme` mit den anderen Wörtern, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
+`--probe-uebersicht` mit der Tabelle, `--probe-tabelle` mit Tabellen im Text, `--probe-aenderungen` mit verfolgten Änderungen, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-daneben` mit dem zweiten Text neben dem Blatt, `--probe-blattbilder` mit den Bildern im Text, `--probe-lage` mit der Ausrichtung, `--probe-statistik` mit der Schreibstatistik, `--probe-notizen` mit der Liste aller Notizen, `--probe-titelei` mit Widmung und Impressum, `--probe-expose` mit dem Exposé, `--probe-farben` mit Schrift und Farbe, `--probe-brett` mit dem Beziehungsbrett, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-, ODT- und RTF-Dateien und einem Projekt aus Scrivener, `--probe-bilder` mit Bildern und Fußnoten, `--probe-synonyme` mit den anderen Wörtern, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-hoerbuch` mit dem Hörbuch, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
 ganzen Projekt, `--probe-bereiche` mit der Leiste links, `--probe-recherche` mit der
 Recherche (geöffnet wird dabei nichts); `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
@@ -1521,8 +1551,8 @@ und `GTK_CANVAS_SAVE` für das Bild in einer Datei. Die Bilder auf den Karten ze
 43. ~~Scrivener-Projekte übernehmen~~
 44. ~~Druckfertiges PDF fürs Selbstverlegen~~
 45. ~~Namen und Begriffe einheitlich~~
-46. ~~Schreibsprints und wann am Tag geschrieben wird~~ (dieser Stand)
-47. Vorlesen als Hörbuch-Datei
+46. ~~Schreibsprints und wann am Tag geschrieben wird~~
+47. ~~Vorlesen als Hörbuch-Datei~~ (dieser Stand)
 
 ## Lizenz
 

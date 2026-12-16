@@ -1,0 +1,50 @@
+' Gemeinsames der Faelle in hoerbuch.dhtest
+IMPORT "_vorlesen.dh"
+IMPORT "../../../kern/hoerbuch.dh"
+
+' Eine Szene, deren Text schon da ist (wie auf dem Blatt)
+FUNCTION hb(titel AS STRING, text AS STRING) AS Eintrag
+    DIM e AS Eintrag = szene(titel)
+    e.aufBlatt = TRUE
+    e.blatt = text
+    RETURN e
+END FUNCTION
+
+SUB plan(liste AS ARRAY OF Hoerstueck)
+    PRINT "--"; LEN(liste)
+    DIM h AS Hoerstueck
+    FOR EACH h IN liste
+        PRINT h.name; " ["; h.titel; "]: "; JOIN$([s.text + " (" + STR$(s.ruhe) + ")" FOR s IN h.saetze], " ")
+    NEXT
+END SUB
+
+FUNCTION form(rate AS INTEGER, kanaele AS INTEGER, bits AS INTEGER) AS Wavform
+    DIM f AS Wavform = NEW Wavform()
+    f.rate = rate
+    f.kanaele = kanaele
+    f.bits = bits
+    RETURN f
+END FUNCTION
+
+FUNCTION bytes$(b AS BUFFER) AS STRING
+    RETURN JOIN$([STR$(BUFFER_GET(b, i)) FOR i IN RANGE(BUFFER_LEN(b))], ",")
+END FUNCTION
+
+FUNCTION puffer(werte AS ARRAY OF INTEGER) AS BUFFER
+    DIM b AS BUFFER = BUFFER_NEW(LEN(werte))
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(werte) - 1
+        BUFFER_SET(b, i, werte[i])
+    NEXT
+    RETURN b
+END FUNCTION
+
+SUB versuch(was AS STRING, b AS BUFFER)
+    TRY
+        DIM f AS Wavform = NEW Wavform()
+        DIM d AS BUFFER = wavDaten(b, f)
+        PRINT was; ": "; f.rate; " "; f.kanaele; " "; f.bits; " ["; bytes$(d); "]"
+    CATCH e
+        PRINT was; ": Fehler "; e
+    END TRY
+END SUB
