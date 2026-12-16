@@ -47,6 +47,11 @@ FUNCTION swOhneSz$(wort AS STRING) AS STRING
     RETURN REPLACE$(s, "ph", "f")
 END FUNCTION
 
+' Wie viele Buchstaben ausserhalb von ASCII: Umlaute, ß, Akzente
+FUNCTION swBesonders(text AS STRING) AS INTEGER
+    RETURN LEN(REGEX_FIND_ALL(text, "[^\x00-\x7F]"))
+END FUNCTION
+
 FUNCTION swGrosse(text AS STRING) AS INTEGER
     RETURN LEN(REGEX_FIND_ALL(text, "\p{Lu}"))
 END FUNCTION
@@ -184,9 +189,22 @@ FUNCTION swGetrennt(formen AS ARRAY OF STRING, kennt AS FUNCREF) AS ARRAY OF ARR
     NEXT
     DIM r AS ARRAY OF STRING
     FOR EACH r IN reihen
-        IF LEN([x FOR x IN r WHERE kennt(x)]) = 0 THEN RETURN [formen]
+        IF LEN([x FOR x IN r WHERE swKenntWirklich(x, kennt)]) = 0 THEN RETURN [formen]
     NEXT
     RETURN reihen
+END FUNCTION
+
+' Kennt das Woerterbuch das Wort selbst? Ein zusammengesetztes mit ss, dessen
+' hinterer Teil allein nicht gilt, zaehlt nicht: Windows nimmt "Hafenstrasse",
+' aber nicht "Strasse".
+FUNCTION swKenntWirklich(w AS STRING, kennt AS FUNCREF) AS BOOLEAN
+    IF NOT kennt(w) THEN RETURN FALSE
+    DIM k AS INTEGER
+    FOR k = 3 TO LEN(w) - 3
+        DIM hinten AS STRING = MID$(w, k)
+        IF kennt(LEFT$(w, k)) AND NOT kennt(UPPER$(LEFT$(hinten, 1)) + MID$(hinten, 1)) THEN RETURN FALSE
+    NEXT
+    RETURN TRUE
 END FUNCTION
 
 ' Alle Gruppen verschieden geschriebener Woerter in den Texten und den
@@ -238,8 +256,8 @@ FUNCTION schreibweisen(texte AS ARRAY OF STRING, titel AS ARRAY OF STRING, namen
         FOR EACH w IN alle
             DIM wk AS STRING = LOWER$(w)
             IF NOT swGross(w) OR LEFT$(wk, 1) <> LEFT$(nk, 1) OR ARRAY_INDEXOF(teileKlein, wk) >= 0 THEN CONTINUE
-            ' Elandas ist Elanda, nur gebeugt
-            IF LEFT$(wk, LEN(nk)) = nk OR swSchluessel$(wk) = swSchluessel$(nk) THEN CONTINUE
+            ' Elandas ist Elanda, nur gebeugt (Marith aber nicht)
+            IF wk = nk + "s" OR swSchluessel$(wk) = swSchluessel$(nk) THEN CONTINUE
             IF NOT swNah(wk, nk) THEN CONTINUE
             IF kennt(w) THEN CONTINUE
             ARRAY_PUSH(nahe, w)
@@ -264,7 +282,8 @@ FUNCTION swAnders(g AS Schreibgruppe) AS INTEGER
 END FUNCTION
 
 ' Eine Gruppe aus ihren Formen: der Name einer Karte zuerst, sonst die
-' haeufigste; gleich oft: die das Woerterbuch kennt
+' haeufigste; gleich oft: die das Woerterbuch kennt, dann die mit Umlaut, ß
+' oder Akzent (Müller vor Mueller), dann nach dem Alphabet
 FUNCTION swGruppe(formen AS ARRAY OF STRING, texte AS ARRAY OF STRING, klein AS ARRAY OF STRING, titel AS ARRAY OF STRING, namenKlein AS ARRAY OF STRING, art AS STRING, kennt AS FUNCREF) AS Schreibgruppe
     DIM g AS Schreibgruppe = NEW Schreibgruppe()
     g.art = art
@@ -274,7 +293,7 @@ FUNCTION swGruppe(formen AS ARRAY OF STRING, texte AS ARRAY OF STRING, klein AS 
     FOR EACH f IN liste
         MAPPUT(rang, f.text, f.anzahl * 2 + IIF(kennt(f.text), 1, 0))
     NEXT
-    SORT(liste, FUNCTION(a, b) IIF(rang[a.text] = rang[b.text], IIF(a.text < b.text, -1, 1), rang[b.text] - rang[a.text]))
+    SORT(liste, FUNCTION(a, b) IIF(rang[a.text] <> rang[b.text], rang[b.text] - rang[a.text], IIF(swBesonders(a.text) <> swBesonders(b.text), swBesonders(b.text) - swBesonders(a.text), IIF(a.text < b.text, -1, 1))))
     DIM i AS INTEGER
     FOR i = 0 TO LEN(liste) - 1
         IF ARRAY_INDEXOF(namenKlein, LOWER$(liste[i].text)) >= 0 THEN

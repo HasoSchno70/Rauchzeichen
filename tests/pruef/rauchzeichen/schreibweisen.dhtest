@@ -23,11 +23,11 @@ IMPORT "{sammlung}/_schreibweisen.dh"
 --- erwartet
 schreibung: Anna Lena (1) · Anna-Lena (1) · Annalena (1) – 1/1/1 anders 2
 schreibung: E-Mail (3) · Email (2) – 2/2 anders 2
-schreibung: Cafe (1) · Café (1) – 1/1 anders 1
+schreibung: Café (1) · Cafe (1) – 1/1 anders 1
 schreibung: Delfin (2) · Delphin (1) – 1/1 anders 1
 schreibung: E-Mail-Adresse (1) · Email-Adresse (1) – 1/1 anders 1
 schreibung: Geht's (1) · Gehts (1) – 1/1 anders 1
-schreibung: Mueller (1) · Müller (1) – 1/1 anders 1
+schreibung: Müller (1) · Mueller (1) – 1/1 anders 1
 .
 
 === was keine andere schreibweise ist
@@ -54,6 +54,10 @@ IMPORT "sw.dh"
 ' kennt das Woerterbuch beide, sind es zwei Woerter
 bekannt = ["Masse", "Maße", "Straße", "dass"]
 gruppen(["Die Masse und das Maße. Strasse, Straße, Straße. Er sagte, dass. Daß nicht, daß auch nicht."], [])
+' ein zusammengesetztes Wort zaehlt nur, wenn sein hinterer Teil allein gilt
+' (Baumasse und Baumaße sind zwei Woerter)
+bekannt = ["Hafen", "Hafenstrasse", "Hafenstraße", "Straße", "Masse", "Maße", "Bau", "Baumasse", "Baumaße"]
+gruppen(["Die Hafenstrasse, die Hafenstraße, die Hafenstraße. Masse und Maße. Baumasse und Baumaße."], [])
 ' ohne Woerterbuch steht alles zusammen
 bekannt = []
 gruppen(["Die Masse und das Maße."], [])
@@ -63,14 +67,16 @@ IMPORT "{sammlung}/_schreibweisen.dh"
 schreibung: Straße (2) · Strasse (1) – 1/1 anders 1
 schreibung: daß (2) · dass (1) – 1/1 anders 1
 .
-schreibung: Masse (1) · Maße (1) – 1/1 anders 1
+schreibung: Hafenstraße (2) · Hafenstrasse (1) – 1/1 anders 1
+.
+schreibung: Maße (1) · Masse (1) – 1/1 anders 1
 .
 
 === welche form vorn steht
 IMPORT "sw.dh"
 ' die haeufigste; gleich oft die, die das Woerterbuch kennt; sonst nach dem Alphabet
-bekannt = ["Delfin", "Café"]
-gruppen(["Delphin, Delfin. Cafe, Café. Email, Email, E-Mail."], [])
+bekannt = ["Delfin", "Café", "Onlineshop"]
+gruppen(["Delphin, Delfin. Cafe, Café. Email, Email, E-Mail. Online-Shop, Onlineshop."], [])
 ' gross und klein zaehlen zusammen; gezeigt wird die haeufigere, gleich oft die kleine
 gruppen(["Daß. daß. dass, dass, dass. Kaffee-Tasse. kaffee-tasse. Kaffeetasse, Kaffeetasse, Kaffeetasse. Kaffee-tasse, Kaffee-tasse."], [])
 ' der Name einer Karte steht vorn, auch wenn er seltener ist
@@ -81,6 +87,7 @@ IMPORT "{sammlung}/_schreibweisen.dh"
 schreibung: Café (1) · Cafe (1) – 1/1 anders 1
 schreibung: Delfin (1) · Delphin (1) – 1/1 anders 1
 schreibung: Email (2) · E-Mail (1) – 1/1 anders 1
+schreibung: Onlineshop (1) · Online-Shop (1) – 1/1 anders 1
 .
 schreibung: Kaffee-tasse (4) · Kaffeetasse (3) – 1/1 anders 3
 schreibung: dass (3) · daß (2) – 1/1 anders 2
@@ -94,6 +101,8 @@ bekannt = ["Eland"]
 gruppen(["Elanda kam. Elenda ging, ELENDA rief. Elandra auch. Eland ist ein Tier. Elandas Hund. Elan sprang. Ednala. Alanda. Ein elando. Lena, Lene. Thorne und Thorn, Thorne."], ["Elanda Thorne", "Lena"])
 ' zwei Karten, die sich aehnlich schreiben, sind zwei Namen
 gruppen(["Elanda und Elenda."], ["Elanda", "Elenda"])
+' gebeugt ist nur ein angehaengtes s
+gruppen(["Marit kam. Marith ging. Marits Hund. Mariten."], ["Marit Kessler"])
 ' ein Name, der im Text gar nicht steht, gibt keine Gruppe
 gruppen(["Elenda ging."], ["Elanda"])
 ' was schon eine Schreibweise ist, kommt nicht noch einmal
@@ -104,6 +113,8 @@ IMPORT "{sammlung}/_schreibweisen.dh"
 name Karte: Elanda (1) · Elenda (2) · Elandra (1) – 1/1/1 anders 3
 name Karte: Thorne (2) · Thorn (1) – 1/1 anders 1
 .
+.
+name Karte: Marit (1) · Marith (1) – 1/1 anders 1
 .
 .
 schreibung Karte: Elanda (1) · Élanda (1) – 1/1 anders 1
@@ -116,7 +127,7 @@ gruppen(["Email. Café.", "Email, Email. Cafe.", "E-Mail. Cafe, Cafe, Café, Caf
 --- datei sw.dh
 IMPORT "{sammlung}/_schreibweisen.dh"
 --- erwartet
-schreibung: Cafe (3) · Café (3) – 2/2 anders 3
+schreibung: Café (3) · Cafe (3) – 2/2 anders 3
 schreibung: Email (4) · E-Mail (1) – 3/1 anders 1
 .
 

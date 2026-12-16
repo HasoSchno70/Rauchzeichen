@@ -42,13 +42,14 @@ dass dasselbe Wort mal so, mal so dasteht – *E-Mail* und *Email*,
 - **Namen der Karten:** Steht ein Name einer Figur, eines Orts oder einer
   Sache mit einem Buchstaben anders im Text (*Elenda* statt *Elanda*,
   vertauscht, einer zu viel oder zu wenig), steht er in der Liste, mit
-  *Karte* daneben. Gebeugte Formen (*Elandas*) und Wörter, die das Wörterbuch
-  kennt, bleiben draußen.
+  *Karte* daneben. Gebeugte Formen (*Elandas*, nur mit angehängtem s) und
+  Wörter, die das Wörterbuch kennt, bleiben draußen.
 - **Die Liste:** je Wort eine Zeile mit allen Formen und wie oft sie stehen,
   oben, was am häufigsten anders steht. Darunter die Formen des gewählten
   Worts, jeweils mit „12-mal in 5 Szenen“. Vorgeschlagen ist der Name der
   Karte, sonst die häufigste Form, bei Gleichstand die, die das Wörterbuch
-  kennt; ein Klick auf eine andere Form macht sie zur geltenden.
+  kennt, dann die mit Umlaut, ß oder Akzent (*Müller* vor *Mueller*); ein
+  Klick auf eine andere Form macht sie zur geltenden.
 - **Nächste Stelle** springt zur nächsten anderen Schreibung, auch in die
   nächsten Szenen und am Ende wieder vorn – im Kapitel am Stück bleibt das
   Kapitel auf dem Blatt.
@@ -59,7 +60,9 @@ dass dasselbe Wort mal so, mal so dasteht – *E-Mail* und *Email*,
   stehen. *Letztes Angleichen zurücknehmen* holt es zurück, außer in Szenen,
   die man seither geändert hat.
 - **ß und ss:** Kennt das Wörterbuch beide Formen (*Masse*, *Maße*), sind es
-  zwei Wörter und keine Schreibweisen.
+  zwei Wörter und keine Schreibweisen. Ein zusammengesetztes Wort zählt dabei
+  nur, wenn das Wörterbuch auch seinen hinteren Teil allein kennt – Windows
+  nimmt *Hafenstrasse*, aber nicht *Strasse*.
 - **Noch nicht:** Wörter aus zwei Teilen erkennt Rauchzeichen nur, wenn
   beide groß anfangen; der Titel des Buchs bleibt, wie er ist. Was man
   nach dem Öffnen schreibt, zählt erst nach *Neu prüfen*.
