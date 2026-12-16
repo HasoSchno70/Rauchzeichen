@@ -8,6 +8,7 @@ FUNCTION fundstellen(text AS STRING, suche AS STRING, genau AS BOOLEAN = FALSE, 
     DIM f AS ARRAY OF INTEGER
     IF suche = "" THEN RETURN f
     text = ohneBildwege$(text, CHR$(1))     ' der Name einer Bilddatei ist kein Text
+    text = aenderungenGedeckt$(text, CHR$(1))   ' was geloescht ist, auch nicht
     DIM t AS STRING = LOWER$(text)
     DIM s AS STRING = LOWER$(suche)
     ' Was beim Kleinschreiben seine Laenge aendert, sucht woertlich

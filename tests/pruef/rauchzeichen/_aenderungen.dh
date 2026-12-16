@@ -1,0 +1,17 @@
+' Gemeinsames der Faelle in aenderungen.dhtest
+IMPORT "_ausrichtung.dh"
+
+' Der Text mit der Marke als "|" und den Zeilenenden als "¶"
+FUNCTION zeigMarke$(t AS STRING, m AS INTEGER) AS STRING
+    RETURN REPLACE$(LEFT$(t, m) + "|" + MID$(t, m), LF, "¶")
+END FUNCTION
+
+' Was aus einem Anschlag wird, wenn Aenderungen verfolgt werden
+SUB tippe(vorher AS STRING, jetzt AS STRING, nach AS INTEGER, rueck AS BOOLEAN = FALSE)
+    DIM v AS Verfolgt = verfolgt(vorher, jetzt, nach, rueck)
+    IF v = NIL THEN
+        PRINT "  bleibt "; zeigMarke$(jetzt, nach)
+        RETURN
+    END IF
+    PRINT "  "; zeigMarke$(LEFT$(vorher, v.von) + v.text + MID$(vorher, v.bis), v.marke)
+END SUB

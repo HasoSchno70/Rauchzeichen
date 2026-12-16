@@ -2,7 +2,8 @@
 '
 ' Es bleiben Ueberschriften, fett und kursiv, Zitate, Listen, Szenenwechsel,
 ' Fussnoten und Bilder mit ihrer Unterschrift. Endnoten werden Fussnoten,
-' Kommentare Notizen im Text. Bei ueberarbeiteten Texten gilt der neue Stand.
+' Kommentare Notizen im Text. Was ueberarbeitet ist, bleibt als Aenderung im
+' Text: {++eingefuegt++}, {--geloescht--} (kern/aenderungen.dh).
 ' Textfelder, Zeichnungen und das Aussehen fallen weg; was fehlt, sagt
 ' wordBericht$.
 '
@@ -41,6 +42,7 @@ CLASS Wordfund
     DIM abbildungen AS ARRAY OF Wordbild
     DIM spalte AS FLOAT             ' so breit ist eine Zeile, in mm
     DIM ueberarbeitet AS BOOLEAN
+    DIM aenderungen AS INTEGER      ' die als {++ ++} und {-- --} im Text stehen
     DIM erraten AS BOOLEAN          ' die Kapitel sind am Aussehen erkannt
     DIM luecken AS INTEGER          ' Leerzeilen, die Szenenwechsel wurden
 END CLASS
@@ -74,6 +76,7 @@ CLASS Wordlauf
     DIM fussnote AS BOOLEAN         ' eine Notiz, die mit ins Buch soll
     DIM farbe AS STRING             ' eine aus SCHRIFTFARBEN, "" = keine
     DIM grund AS STRING             ' eine aus GRUNDFARBEN
+    DIM aenderung AS STRING         ' "neu" oder "weg" (ueberarbeitet), sonst ""
 END CLASS
 
 CLASS Wordabsatz
@@ -85,6 +88,7 @@ CLASS Wordabsatz
     DIM marke AS STRING             ' "liste": "- " oder "3. "; "bild": seine Nummer; sonst die Notizen
     DIM umbruch AS BOOLEAN          ' faengt auf einer neuen Seite an
     DIM auffaellig AS BOOLEAN       ' ganz fett, mittig oder groesser
+    DIM neuEnde AS BOOLEAN          ' sein Ende ist eingefuegt (ueberarbeitet)
 END CLASS
 
 CLASS Wordleser
@@ -105,6 +109,7 @@ CLASS Wordleser
     DIM umbruch AS BOOLEAN
     DIM farbe AS STRING             ' des Laufs, der gerade gelesen wird
     DIM grund AS STRING
+    DIM aenderung AS STRING         ' "neu", "weg" oder ""
     DIM groesse AS INTEGER          ' des gewoehnlichen Textes
 END CLASS
 
@@ -114,8 +119,8 @@ END CLASS
 ' Abstand zum naechsten Wort. Ein Zeichen an beiden Enden haelt sie fest.
 FUNCTION wordXml(archiv AS STRING, name AS STRING) AS XML_HANDLE
     DIM rand AS STRING = CHR$(WORD_RAND)
-    DIM s AS STRING = REPLACE$(ZIP_READ$(archiv, name), "</w:t>", rand + "</w:t>")
-    RETURN XML_PARSE(REGEX_REPLACE(s, "(<w:t(?: [^>]*[^/>])?>)", "\1" + rand))
+    DIM s AS STRING = REPLACE$(REPLACE$(ZIP_READ$(archiv, name), "</w:t>", rand + "</w:t>"), "</w:delText>", rand + "</w:delText>")
+    RETURN XML_PARSE(REGEX_REPLACE(s, "(<w:(?:t|delText)(?: [^>]*[^/>])?>)", "\1" + rand))
 END FUNCTION
 
 FUNCTION wordLesen(datei AS STRING) AS Wordfund
@@ -370,11 +375,18 @@ SUB absatzLesen(z AS Wordleser, p AS XML_HANDLE)
     a.umbruch = z.umbruch OR s.umbruch = 1
     z.umbruch = FALSE
     laeufeLesen(z, p, s)
-    ' ist die Absatzmarke geloescht, geht der naechste hier weiter
+    ' ist die Absatzmarke geloescht, geht der naechste hier weiter -- nach
+    ' einem geloeschten Zeilenende
     IF XML_HAS(p, "w:pPr/w:rPr/w:del") OR XML_HAS(p, "w:pPr/w:rPr/w:moveFrom") THEN
         z.fund.ueberarbeitet = TRUE
+        DIM war AS STRING = z.aenderung
+        z.aenderung = "weg"
+        laufDazu(z, LF, FALSE, FALSE, FALSE)
+        z.aenderung = war
         RETURN
     END IF
+    a.neuEnde = XML_HAS(p, "w:pPr/w:rPr/w:ins") OR XML_HAS(p, "w:pPr/w:rPr/w:moveTo")
+    IF a.neuEnde THEN z.fund.ueberarbeitet = TRUE
     ' ein Absatz, in dem nur ein Bild stand, ist keine Leerzeile
     IF z.fund.bilder + LEN(z.fund.abbildungen) > bilder AND LEN([l FOR l IN z.laeufe WHERE l.notiz OR TRIM$(l.text) <> ""]) = 0 THEN
         z.laeufe = []
@@ -427,7 +439,7 @@ SUB laufDazu(z AS Wordleser, text AS STRING, fett AS BOOLEAN, kursiv AS BOOLEAN,
     IF n > 0 AND NOT notiz THEN
         DIM l AS Wordlauf = z.laeufe[n - 1]
         ' Word zerlegt Saetze in viele Stuecke; Leerzeichen gehoeren dem vorigen
-        IF NOT l.notiz AND ((l.fett = fett AND l.kursiv = kursiv AND l.farbe = z.farbe AND l.grund = z.grund) OR (TRIM$(text) = "" AND z.grund = "" AND l.grund = "")) THEN
+        IF NOT l.notiz AND l.aenderung = z.aenderung AND ((l.fett = fett AND l.kursiv = kursiv AND l.farbe = z.farbe AND l.grund = z.grund) OR (TRIM$(text) = "" AND z.grund = "" AND l.grund = "")) THEN
             l.text = l.text + text
             RETURN
         END IF
@@ -441,6 +453,7 @@ SUB laufDazu(z AS Wordleser, text AS STRING, fett AS BOOLEAN, kursiv AS BOOLEAN,
     IF NOT notiz THEN
         neu.farbe = z.farbe
         neu.grund = z.grund
+        neu.aenderung = z.aenderung
     END IF
     ARRAY_PUSH(z.laeufe, neu)
 END SUB
@@ -452,11 +465,12 @@ SUB laeufeLesen(z AS Wordleser, k AS XML_HANDLE, s AS Wordstil)
         SELECT CASE XML_NAME$(c)
             CASE "w:r"
                 laufLesen(z, c, s)
-            CASE "w:ins", "w:moveTo"
+            CASE "w:ins", "w:moveTo", "w:del", "w:moveFrom"
                 z.fund.ueberarbeitet = TRUE
+                DIM war AS STRING = z.aenderung
+                z.aenderung = IIF(XML_NAME$(c) = "w:ins" OR XML_NAME$(c) = "w:moveTo", "neu", "weg")
                 laeufeLesen(z, c, s)
-            CASE "w:del", "w:moveFrom"
-                z.fund.ueberarbeitet = TRUE
+                z.aenderung = war
             CASE "w:hyperlink", "w:smartTag", "w:customXml", "w:fldSimple", "w:bdo", "w:dir"
                 laeufeLesen(z, c, s)
             CASE "w:sdt"
@@ -514,7 +528,7 @@ SUB laufLesen(z AS Wordleser, r AS XML_HANDLE, s AS Wordstil)
             ' ein Feldbefehl oder ein Verzeichnis: kein Text
         ELSE
             SELECT CASE was
-                CASE "w:t"
+                CASE "w:t", "w:delText"
                     laufDazu(z, REPLACE$(XML_TEXT$(c), CHR$(WORD_RAND), ""), fett = 1, kursiv = 1, FALSE)
                 CASE "w:tab", "w:ptab"
                     laufDazu(z, " ", fett = 1, kursiv = 1, FALSE)
@@ -686,7 +700,19 @@ FUNCTION stileMarkdown$(laeufe AS ARRAY OF Wordlauf, schlicht AS BOOLEAN) AS STR
     DIM aus AS STRING = ""
     DIM l AS Wordlauf
     FOR EACH l IN laeufe
-        IF l.notiz THEN
+        ' ueberarbeitet: schlicht gilt der neue Stand, sonst bleiben beide
+        IF l.aenderung <> "" AND NOT l.notiz THEN
+            IF schlicht THEN
+                IF l.aenderung = "neu" THEN aus = aus + l.text
+            ELSE
+                DIM w AS Wordlauf = NEW Wordlauf()
+                w.text = l.text
+                w.fett = l.fett
+                w.kursiv = l.kursiv
+                DIM innen AS STRING = stileMarkdown$([w], FALSE)
+                aus = aus + IIF(l.aenderung = "neu", NEU_AUF + innen + NEU_ZU, WEG_AUF + innen + WEG_ZU)
+            END IF
+        ELSEIF l.notiz THEN
             IF NOT schlicht THEN aus = aus + IIF(l.fussnote, fussnoteAus$(l.text), notizAus$(l.text))
         ELSEIF schlicht OR NOT (l.fett OR l.kursiv) OR INSTR(l.text, "*") >= 0 THEN
             aus = aus + l.text
@@ -989,6 +1015,7 @@ SUB wordOrdnen(z AS Wordleser)
     DIM erste AS BOOLEAN = TRUE
     DIM zeilen AS ARRAY OF STRING
     DIM vorher AS STRING = ""
+    DIM neuDavor AS BOOLEAN = FALSE     ' das Ende des Absatzes davor ist eingefuegt
     FOR EACH a IN liste
         IF a.art = "leer" THEN CONTINUE
         DIM zeile AS STRING = ""
@@ -1030,11 +1057,20 @@ SUB wordOrdnen(z AS Wordleser)
                 IF a.lage <> "" AND zeile <> "" THEN zeile = lagePraefix$(a.lage) + REPLACE$(zeile, LF, LF + lagePraefix$(a.lage))
         END SELECT
         ' Listen und Zitate bleiben beisammen, sonst steht eine Leerzeile dazwischen
+        DIM letzte AS INTEGER = LEN(zeilen) - 1
         IF vorher <> "" AND NOT (a.art = vorher AND (a.art = "liste" OR a.art = "zitat" OR a.art = "brief")) THEN ARRAY_PUSH(zeilen, "")
+        IF neuDavor AND letzte >= 0 THEN
+            ' was dazwischen steht, ist mit eingefuegt
+            zeilen[letzte] = zeilen[letzte] + NEU_AUF
+            zeile = NEU_ZU + zeile
+        END IF
         ARRAY_PUSH(zeilen, zeile)
         vorher = a.art
+        neuDavor = a.neuEnde
     NEXT
-    f.text = JOIN$(zeilen, LF) + IIF(LEN(zeilen) > 0, LF, "")
+    ' eine Aenderung, die gleich an die vorige stoesst, ist mit ihr eine
+    f.text = REPLACE$(REPLACE$(JOIN$(zeilen, LF) + IIF(LEN(zeilen) > 0, LF, ""), NEU_ZU + NEU_AUF, ""), WEG_ZU + WEG_AUF, "")
+    f.aenderungen = LEN(aenderungenIn(f.text))
 END SUB
 
 ' Umbrueche im Absatz werden Zeilen; was am Anfang einer Zeile in Markdown
@@ -1126,7 +1162,11 @@ FUNCTION wordBericht$(f AS Wordfund) AS STRING
     IF f.kommentare > 0 THEN ARRAY_PUSH(s, wordZahl$(f.kommentare, "Ein Kommentar steht", "Kommentare stehen") + " als Notiz im Text.")
     IF f.endnoten > 0 THEN ARRAY_PUSH(s, wordZahl$(f.endnoten, "Eine Endnote ist jetzt eine Fußnote.", "Endnoten sind jetzt Fußnoten."))
     IF f.kopfnoten > 0 THEN ARRAY_PUSH(s, wordZahl$(f.kopfnoten, "Eine Fußnote an einer Überschrift steht", "Fußnoten an Überschriften stehen") + " als Notiz darunter.")
-    IF f.ueberarbeitet THEN ARRAY_PUSH(s, "Die Änderungen aus der Überarbeitung sind übernommen.")
+    IF f.aenderungen > 0 THEN
+        ARRAY_PUSH(s, wordZahl$(f.aenderungen, "Eine Änderung aus der Überarbeitung steht", "Änderungen aus der Überarbeitung stehen") + " im Text: Bearbeiten → Änderungen nimmt sie an oder lehnt sie ab.")
+    ELSEIF f.ueberarbeitet THEN
+        ARRAY_PUSH(s, "Die Änderungen aus der Überarbeitung sind übernommen.")
+    END IF
     IF f.bilder > 0 THEN ARRAY_PUSH(s, wordZahl$(f.bilder, "Ein Bild oder Textfeld fehlt.", "Bilder oder Textfelder fehlen."))
     RETURN JOIN$(s, LF)
 END FUNCTION

@@ -169,6 +169,9 @@ tag=t
 woerter=18
 ziel=0
 
+[bearbeiten]
+verfolgen=nein
+
 [fenster]
 breite=n
 hoehe=n
@@ -3253,4 +3256,53 @@ Daneben: 0
 Auszeichnung: TRUE TRUE TRUE FALSE
 Ohne Trennzeile: FALSE
 Tab ohne Tabelle: | k	[]ein Kopf/Text
+Ende.
+
+=== aenderungen verfolgen: tippen, ruecktaste, entf, strg+z, einfuegen, ersetzen, springen, annehmen, ablehnen
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei daten/einstellungen.ini
+[ansicht]
+rechts=
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-aenderungen
+--- erwartet
+Verfolgen: TRUE
+Meldung: Änderungen werden verfolgt: Neues unterstrichen, Gelöschtes durchgestrichen
+Taste gemerkt: TRUE
+Getippt: Der Hund{++e[]++} bellt./Zweite Zeile.
+Unten:  · verfolgt: 1 Änderung
+Auszeichnung: TRUE TRUE FALSE
+Strg+Z nach dem Tippen: Der Hund[] bellt./Zweite Zeile.
+Ruecktaste im Neuen: Der Hund[] bellt./Zweite Zeile.
+Ruecktaste davor: Der Hun[]{--d--} bellt./Zweite Zeile.
+Durchgestrichen: TRUE
+Noch eine: Der Hu[]{--nd--} bellt./Zweite Zeile.
+Strg+Z: Der Hun{--[]d--} bellt./Zweite Zeile.
+Entf: Der Hun{--d --}[]bellt./Zweite Zeile.
+Eingefuegt: Der Hun{--d --}bellt./Zweite Zeile{++, lang[]++}.
+Ersetzt: Der Hun{--d --}bellt./{--Zweite--}{++Andere[]++} Zeile{++, lang++}.
+Naechste: Der Hun[{--d --}]bellt./{--Zweite--}{++Andere++} Zeile{++, lang++}.
+Naechste: Der Hun{--d --}bellt./[{--Zweite--}]{++Andere++} Zeile{++, lang++}.
+Vorige: Der Hun{--d --}bellt./{--Zweite--}{++Andere++} Zeile[{++, lang++}].
+Noch eine davor: Der Hun{--d --}bellt./{--Zweite--}[{++Andere++}] Zeile{++, lang++}.
+Die gleich davor: Der Hun{--d --}bellt./[{--Zweite--}]{++Andere++} Zeile{++, lang++}.
+Meldung: Dahinter ist keine Änderung mehr
+Angebot: TRUE TRUE
+Daneben: 0
+Angenommen: Der Hunbellt./[{--Zweite--}]{++Andere++} Zeile{++, lang++}.
+Meldung: Eine Änderung angenommen
+Abgelehnt: Der Hunbellt./Zweite[{++Andere++}] Zeile{++, lang++}.
+Alle angenommen: Der Hunbellt./ZweiteAndere Zeile, lang[].
+Meldung: 2 Änderungen angenommen
+Alle abgelehnt: Ein altes Haus[].
+Ueberschrift: []{++## Kopf++}/Text
+Kopf: TRUE TRUE TRUE
+Nicht verfolgt: {++## Kopf++}/Textx[]
+Unten:  · 1 Änderung
+Vom Programm: []Ganz neu.
 Ende.

@@ -155,11 +155,12 @@ END FUNCTION
 
 ' --- Ersetzen --------------------------------------------------------------------
 
-FUNCTION umschriften(f AS Projektfund, laenge AS INTEGER, durch AS STRING) AS ARRAY OF Umschrift
+' `verfolgt`: das Alte bleibt geloescht davor stehen (Aenderungen verfolgen)
+FUNCTION umschriften(f AS Projektfund, laenge AS INTEGER, durch AS STRING, verfolgt AS BOOLEAN = FALSE) AS ARRAY OF Umschrift
     DIM aus AS ARRAY OF Umschrift
     DIM s AS Fundszene
     FOR EACH s IN f.szenen
-        ARRAY_PUSH(aus, NEW Umschrift(s.eintrag, s.text, ersetzt$(s.text, s.stellen, laenge, durch)))
+        ARRAY_PUSH(aus, NEW Umschrift(s.eintrag, s.text, IIF(verfolgt, ersetztVerfolgt$(s.text, s.stellen, laenge, durch), ersetzt$(s.text, s.stellen, laenge, durch))))
     NEXT
     RETURN aus
 END FUNCTION

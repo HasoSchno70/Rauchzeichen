@@ -52,8 +52,7 @@ END FUNCTION
 FUNCTION synEinsetzen(t AS Worttausch, stand AS STRING) AS BOOLEAN
     textHolen()
     IF letzterText <> stand THEN RETURN FALSE
-    GTK_TEXT_REPLACE(blatt, t.von, t.bis, t.neu)
-    GTK_TEXT_SET_CURSOR(blatt, t.von + LEN(t.neu))
+    GTK_TEXT_SET_CURSOR(blatt, blattErsetzen(t.von, t.bis, t.neu))
     textHolen()
     rechtTippt = -1
     auszeichnen()

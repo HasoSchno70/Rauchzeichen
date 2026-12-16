@@ -183,6 +183,7 @@ DIM probeKapitel AS BOOLEAN = FALSE
 DIM probeVorlesen AS BOOLEAN = FALSE
 DIM probeFormat AS BOOLEAN = FALSE
 DIM probeTabelle AS BOOLEAN = FALSE
+DIM probeAenderungen AS BOOLEAN = FALSE
 DIM probeStart AS BOOLEAN = FALSE
 DIM startDatei AS STRING = ""
 DIM ai AS INTEGER
@@ -291,6 +292,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-tabelle" THEN
         probe = TRUE
         probeTabelle = TRUE
+    ELSEIF ARG$(ai) = "--probe-aenderungen" THEN
+        probe = TRUE
+        probeAenderungen = TRUE
     ELSEIF ARG$(ai) = "--probe-start" THEN
         probe = TRUE
         probeStart = TRUE
@@ -331,6 +335,7 @@ DIM navigator AS BOOLEAN = einstJa("ansicht.navigator", TRUE)
 DIM blattBilderAn AS BOOLEAN = einstJa("ansicht.bilder", TRUE)  ' Bilder im Text (ansicht/blattbilder.dh)
 DIM blattBildFehl AS MAP OF BOOLEAN ' was sich nicht lesen liess, damit es nicht jedes Mal neu versucht wird
 DIM autoSichern AS BOOLEAN = einstJa("datei.automatisch", TRUE)
+DIM aendVerfolgen AS BOOLEAN = einstJa("bearbeiten.verfolgen", FALSE)   ' Aenderungen verfolgen (ansicht/aenderungen.dh)
 DIM rechts AS STRING = einstText$("ansicht.rechts", "szene")   ' was rechts steht: "", "karten", "szene", "fassungen", "recherche", "korrektur", "stil", "synonyme", "sicherungen", "ausgabe", "drucken", "statistik", "notizen" oder "suche"
 IF ARRAY_INDEXOF(["ausgabe", "suche", "korrektur", "sicherungen", "drucken", "beziehung"], rechts) >= 0 THEN rechts = ""     ' das geht erst auf Zuruf auf
 DIM fokus AS BOOLEAN = FALSE
@@ -793,7 +798,8 @@ SUB titelAktualisieren()
 END SUB
 
 SUB zaehlerAktualisieren()
-    DIM t AS STRING = zaehlerzeile$(IIF(amStueck(), JOIN$([s.text FOR s IN stuecke], LF), letzterText))
+    DIM quelle AS STRING = IIF(amStueck(), JOIN$([s.text FOR s IN stuecke], LF), letzterText)
+    DIM t AS STRING = zaehlerzeile$(quelle) + aendZaehler$(quelle)
     IF projektOffen THEN
         szeneZaehlen()
         t = t + " · " + projektZaehler$(projektWoerter(buch), buch.ziel)
@@ -865,6 +871,11 @@ SUB tagsFaerben(ziel AS GTKWIDGET)
         GTK_TEXT_TAG_SET(ziel, "g_" + eine, "background", farbWert$(GRUNDFARBEN, eine, IIF(t = "nacht", 2, 1)))
     NEXT
     GTK_TEXT_TAG_SET(ziel, "farbzeichen", "scale", 0.6)
+    ' verfolgte Aenderungen: neu unterstrichen, weg durchgestrichen
+    GTK_TEXT_TAG_SET(ziel, "eingefuegt", "foreground", farbe$(t, "eingefuegt"))
+    GTK_TEXT_TAG_SET(ziel, "eingefuegt", "underline", "single")
+    GTK_TEXT_TAG_SET(ziel, "geloescht", "foreground", farbe$(t, "geloescht"))
+    GTK_TEXT_TAG_SET(ziel, "geloescht", "strikethrough", TRUE)
     GTK_TEXT_TAG_SET(ziel, "zeichen", "foreground", farbe$(t, "zeichen"))
     GTK_TEXT_TAG_SET(ziel, "zeichen", "weight", 400)
     DIM art AS STRING
@@ -1212,7 +1223,7 @@ END SUB
 ' und kursiv, die anderen Felder nichts davon.
 FUNCTION imFeldAmRand(tag AS STRING) AS BOOLEAN
     DIM bunt AS BOOLEAN = LEFT$(tag, 6) = "farbe:" OR LEFT$(tag, 6) = "grund:"
-    IF ARRAY_INDEXOF(["fett", "kursiv", "notiz", "szene", "fussnote", "tabelle_neu"], tag) < 0 AND LEFT$(tag, 5) <> "lage:" AND LEFT$(tag, 7) <> "absatz:" AND NOT bunt THEN RETURN FALSE
+    IF ARRAY_INDEXOF(["fett", "kursiv", "notiz", "szene", "fussnote", "tabelle_neu", "aend_vor", "aend_zurueck", "aend_an", "aend_ab", "aend_alle_an", "aend_alle_ab"], tag) < 0 AND LEFT$(tag, 5) <> "lage:" AND LEFT$(tag, 7) <> "absatz:" AND NOT bunt THEN RETURN FALSE
     DIM feld AS GTKWIDGET = schreibFeldJetzt()
     IF feld = blatt THEN RETURN FALSE
     IF bunt AND (feld = ausWidmung OR feld = ausImpressum) THEN
@@ -1380,11 +1391,11 @@ SUB ersetzenEinmal()
     END IF
     DIM p AS INTEGER = funde[fundJetzt]
     DIM durch AS STRING = GTK_GET_TEXT$(ersetzFeld)
-    GTK_TEXT_REPLACE(blatt, p, p + LEN(GTK_GET_TEXT$(suchFeld)), durch)
-    GTK_TEXT_SET_CURSOR(blatt, p + LEN(durch))
+    DIM ende AS INTEGER = blattErsetzen(p, p + LEN(GTK_GET_TEXT$(suchFeld)), durch)
+    GTK_TEXT_SET_CURSOR(blatt, ende)
     textHolen()
     auszeichnen()
-    fundZeigen(fundNach(funde, p + LEN(durch), TRUE))
+    fundZeigen(fundNach(funde, ende, TRUE))
 END SUB
 
 ' Alle auf einmal -- ein einziger Schritt fuer Rueckgaengig
@@ -1394,7 +1405,7 @@ SUB ersetzenAlle()
     funde = fundstellen(letzterText, such)
     IF LEN(funde) = 0 THEN RETURN
     DIM durch AS STRING = GTK_GET_TEXT$(ersetzFeld)
-    DIM neu AS STRING = ersetzt$(letzterText, funde, LEN(such), durch)
+    DIM neu AS STRING = IIF(aendVerfolgen, ersetztVerfolgt$(letzterText, funde, LEN(such), durch), ersetzt$(letzterText, funde, LEN(such), durch))
     DIM anzahl AS INTEGER = LEN(funde)
     blattSchreiben(neu)
     auszeichnen()
@@ -1614,6 +1625,7 @@ SUB einstellungenSichern()
     nbMerken()
     einstSetzen("ansicht.navibreite", STR$(GTK_GET_PROPERTY_INT(teiler, "position")))
     einstSetzenJa("datei.automatisch", autoSichern)
+    einstSetzenJa("bearbeiten.verfolgen", aendVerfolgen)
     einstSetzenJa("ansicht.startseite", startBeiStart)
     IF NOT fokus THEN
         ' gemessen wird der Inhalt: am Fenster zaehlten Schatten und Kopfleiste
@@ -1658,6 +1670,7 @@ SUB imVerlauf(zurueck AS BOOLEAN)
         ging = GTK_TEXT_REDO(feld)
     END IF
     IF ging AND feld = blatt THEN
+        tippStand = GTK_GET_TEXT$(blatt)     ' zurueckgeholt: keine verfolgte Aenderung
         geholtPruefen()
         textHolen()
         ausDerNaht()
@@ -1718,7 +1731,7 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
         absatzSetzen(MID$(tag, 7))
         RETURN FALSE
     END IF
-    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR nbBefehl(tag) OR sicherungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR gramBefehl(tag) OR kkBefehl(tag) OR ausgabeBefehl(tag) OR druckBefehl(tag) OR vorlagenBefehl(tag) OR psBefehl(tag) OR vorleseBefehl(tag) OR bildBefehl(tag) OR tabelleBefehl(tag) OR synBefehl(tag) OR statBefehl(tag) OR noBefehl(tag) OR exposeBefehl(tag) OR farbBefehl(tag) OR beziehungBefehl(tag) THEN RETURN FALSE
+    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR nbBefehl(tag) OR sicherungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR gramBefehl(tag) OR kkBefehl(tag) OR ausgabeBefehl(tag) OR druckBefehl(tag) OR vorlagenBefehl(tag) OR psBefehl(tag) OR vorleseBefehl(tag) OR bildBefehl(tag) OR tabelleBefehl(tag) OR aendBefehl(tag) OR synBefehl(tag) OR statBefehl(tag) OR noBefehl(tag) OR exposeBefehl(tag) OR farbBefehl(tag) OR beziehungBefehl(tag) THEN RETURN FALSE
     SELECT CASE tag
         CASE "takt"
             IF textNeu THEN textHolen()
@@ -1924,6 +1937,10 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
                 probeTabelleSchritt()
                 RETURN FALSE
             END IF
+            IF probeAenderungen THEN
+                probeAenderungenSchritt()
+                RETURN FALSE
+            END IF
             IF probeFormat THEN
                 probeFormatSchritt()
             ELSEIF probeSuche THEN
@@ -2028,6 +2045,7 @@ IMPORT "ansicht/startseite.dh"
 IMPORT "ansicht/vorlesen.dh"
 IMPORT "ansicht/bilder.dh"
 IMPORT "ansicht/tabelle.dh"
+IMPORT "ansicht/aenderungen.dh"
 IMPORT "ansicht/blattbilder.dh"
 IMPORT "ansicht/synonyme.dh"
 IMPORT "ansicht/schrift.dh"
@@ -2115,6 +2133,7 @@ IMPORT "probe_kapitel.dh"
 IMPORT "probe_vorlesen.dh"
 IMPORT "probe_format.dh"
 IMPORT "probe_tabelle.dh"
+IMPORT "probe_aenderungen.dh"
 IMPORT "probe_start.dh"
 
 GTK_TIMEOUT(TAKT_MS, "takt")

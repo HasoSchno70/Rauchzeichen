@@ -1,0 +1,158 @@
+' Rauchzeichen -- die Probe fuer verfolgte Aenderungen (--probe-aenderungen):
+' tippen, Ruecktaste und Entf als Tasten am Blatt, Strg+Z, Ersetzen, Annehmen,
+' Ablehnen, Springen, die Zeile unten und das Rechtsklick-Menue. Was auf dem
+' Blatt steht, kommt mit "/" statt Zeilenende; [ ] ist die Auswahl.
+
+SUB aeSehen(was AS STRING)
+    textHolen()
+    auszeichnen()
+    DIM a AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
+    DIM e AS INTEGER = GTK_TEXT_GET_SELECTION_END(blatt)
+    DIM t AS STRING = LEFT$(letzterText, a) + "[" + MID$(letzterText, a, e - a) + "]" + MID$(letzterText, e)
+    PRINT was; ": "; REPLACE$(t, LF, "/")
+END SUB
+
+' Eine Taste am Blatt, wie von der Tastatur: das Blatt merkt sich die Taste
+' (aendTasteMerken), dann aendert sich der Text, und tippen zieht nach.
+' Erfundene Tasten schreibt GTK unter Windows nicht selbst (dort schreibt die
+' Eingabemethode, und die sieht nur echte); dann tut es die Probe wie GTK.
+SUB aeTaste(taste AS STRING)
+    DIM vor AS STRING = GTK_GET_TEXT$(blatt)
+    GTK_EVENT_SEND(blatt, "key-press-event", 0, 0, 1, 1, taste)
+    IF GTK_GET_TEXT$(blatt) = vor THEN
+        DIM m AS INTEGER = GTK_TEXT_GET_CURSOR(blatt)
+        SELECT CASE taste
+            CASE "BackSpace"
+                IF m > 0 THEN GTK_TEXT_REPLACE(blatt, m - 1, m, "")
+            CASE "Delete"
+                IF m < LEN(vor) THEN GTK_TEXT_REPLACE(blatt, m, m + 1, "")
+            CASE "Return"
+                GTK_TEXT_INSERT(blatt, LF)
+            CASE ELSE
+                GTK_TEXT_INSERT(blatt, taste)
+        END SELECT
+    END IF
+    beiSignal("getippt", "changed")
+    beiSignal("tippen", "timeout")
+END SUB
+
+SUB aeTippen(text AS STRING)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(text) - 1
+        aeTaste(MID$(text, i, 1))
+    NEXT
+END SUB
+
+' Strg+Z; sieht das Blatt die Taste auch, ist das Zurueckgeholte doch nichts
+' von Hand
+SUB aeZurueck()
+    GTK_EVENT_SEND(blatt, "key-press-event", 0, 0, 1, 1, "<Control>z")
+    beiSignal("rueckgaengig", "activate")
+    beiSignal("getippt", "changed")
+    beiSignal("tippen", "timeout")
+END SUB
+
+SUB aeBefehl(tag AS STRING)
+    beiSignal(tag, "activate")
+END SUB
+
+SUB probeAenderungenSchritt()
+    schritt = schritt + 1
+    SELECT CASE schritt
+        CASE 1
+            textSetzen("Der Hund bellt." + LF + "Zweite Zeile.")
+            tippStand = GTK_GET_TEXT$(blatt)
+            GTK_SET_CHECKED(pVerfolgen, TRUE)
+            aeBefehl("verfolgen")
+            PRINT "Verfolgen: "; aendVerfolgen
+            PRINT "Meldung: "; GTK_GET_TEXT$(statusLinks)
+            GTK_TEXT_SET_CURSOR(blatt, 8)
+            aeTippen("e")
+            PRINT "Taste gemerkt: "; aendTaste = "" AND aendTasteZeit > 0
+            aeSehen("Getippt")
+            PRINT "Unten: "; MID$(GTK_GET_TEXT$(statusRechts), INSTR(GTK_GET_TEXT$(statusRechts), " · verfolgt"))
+            PRINT "Auszeichnung: "; GTK_TEXT_HAS_TAG(blatt, "eingefuegt", 11); " "; GTK_TEXT_HAS_TAG(blatt, "zeichen", 8); " "; GTK_TEXT_HAS_TAG(blatt, "eingefuegt", 4)
+            aeZurueck()
+            aeSehen("Strg+Z nach dem Tippen")
+            aeTippen("e")
+            aeTaste("BackSpace")
+            aeSehen("Ruecktaste im Neuen")
+            aeTaste("BackSpace")
+            aeSehen("Ruecktaste davor")
+            PRINT "Durchgestrichen: "; GTK_TEXT_HAS_TAG(blatt, "geloescht", 10)
+            aeTaste("BackSpace")
+            aeSehen("Noch eine")
+            aeZurueck()
+            aeSehen("Strg+Z")
+            ' Entf am Ende des Gelöschten trifft das naechste Zeichen
+            GTK_TEXT_SET_CURSOR(blatt, INSTR(letzterText, " bellt"))
+            aeTaste("Delete")
+            aeSehen("Entf")
+            ' Eingefuegtes (Strg+V) ist von Hand
+            GTK_TEXT_SET_CURSOR(blatt, LEN(letzterText) - 1)
+            beiSignal("eingefuegt", "paste-clipboard")
+            GTK_TEXT_INSERT(blatt, ", lang")
+            beiSignal("getippt", "changed")
+            beiSignal("tippen", "timeout")
+            aeSehen("Eingefuegt")
+            ' ein Wort fuer ein anderes, wie Synonyme und Ersetzen es setzen
+            DIM w AS INTEGER = INSTR(letzterText, "Zweite")
+            GTK_TEXT_SET_CURSOR(blatt, blattErsetzen(w, w + 6, "Andere"))
+            aeSehen("Ersetzt")
+            ' von Aenderung zu Aenderung
+            GTK_TEXT_SET_CURSOR(blatt, 0)
+            aeBefehl("aend_vor")
+            aeSehen("Naechste")
+            aeBefehl("aend_vor")
+            aeSehen("Naechste")
+            GTK_TEXT_SET_CURSOR(blatt, LEN(letzterText))
+            aeBefehl("aend_zurueck")
+            aeSehen("Vorige")
+            aeBefehl("aend_zurueck")
+            aeSehen("Noch eine davor")
+            aeBefehl("aend_zurueck")
+            aeSehen("Die gleich davor")
+            GTK_TEXT_SET_CURSOR(blatt, LEN(letzterText))
+            aeBefehl("aend_vor")
+            PRINT "Meldung: "; GTK_GET_TEXT$(statusLinks)
+            ' im Rechtsklick-Menue nur, wo eine ist
+            DIM angebot AS ARRAY OF STRING = rechtZeilen(INSTR(letzterText, "Andere") + 1)
+            PRINT "Angebot: "; ARRAY_INDEXOF(angebot, "aend_an" + CHR$(9) + "Änderung annehmen") >= 0; " "; ARRAY_INDEXOF(angebot, "aend_ab" + CHR$(9) + "Änderung ablehnen") >= 0
+            PRINT "Daneben: "; LEN(aendAngebot(1))
+            ' annehmen an der Marke, danach steht die naechste ausgewaehlt
+            GTK_TEXT_SET_CURSOR(blatt, INSTR(letzterText, "{--d") + 1)
+            aeBefehl("aend_an")
+            aeSehen("Angenommen")
+            PRINT "Meldung: "; GTK_GET_TEXT$(statusLinks)
+            aeBefehl("aend_ab")
+            aeSehen("Abgelehnt")
+            aeBefehl("aend_alle_an")
+            aeSehen("Alle angenommen")
+            PRINT "Meldung: "; GTK_GET_TEXT$(statusLinks)
+            ' ablehnen holt zurueck, was geloescht war
+            textSetzen("Ein {--altes --}Haus{++ steht++}.")
+            tippStand = GTK_GET_TEXT$(blatt)
+            aeBefehl("aend_alle_ab")
+            aeSehen("Alle abgelehnt")
+            ' eine Marke am Zeilenanfang laesst die Ueberschrift dahinter gelten
+            textSetzen("{++## Kopf++}" + LF + "Text")
+            tippStand = GTK_GET_TEXT$(blatt)
+            aeSehen("Ueberschrift")
+            PRINT "Kopf: "; GTK_TEXT_HAS_TAG(blatt, "h2", 7); " "; GTK_TEXT_HAS_TAG(blatt, "eingefuegt", 7); " "; GTK_TEXT_HAS_TAG(blatt, "zeichen", 0)
+            ' aus: getippt wird wie immer
+            GTK_SET_CHECKED(pVerfolgen, FALSE)
+            aeBefehl("verfolgen")
+            GTK_TEXT_SET_CURSOR(blatt, LEN(letzterText))
+            aeTippen("x")
+            aeSehen("Nicht verfolgt")
+            PRINT "Unten: "; MID$(GTK_GET_TEXT$(statusRechts), INSTR(GTK_GET_TEXT$(statusRechts), " · 1 "))
+            ' was das Programm selbst setzt, bleibt ohne Marken
+            GTK_SET_CHECKED(pVerfolgen, TRUE)
+            aeBefehl("verfolgen")
+            textSetzen("Ganz neu.")
+            aeSehen("Vom Programm")
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(TAKT_MS, "probe")
+END SUB

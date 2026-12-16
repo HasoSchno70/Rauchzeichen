@@ -7,6 +7,7 @@
 
 IMPORT "farbe.dh"
 IMPORT "tabelle.dh"
+IMPORT "aenderungen.dh"
 
 CONST LF = CHR$(10)
 CONST CR = CHR$(13)
@@ -289,7 +290,15 @@ FUNCTION auszeichnungen(text AS STRING) AS ARRAY OF Bereich
     DIM nr AS INTEGER = -1
     FOR EACH roh IN zeilen
         nr = nr + 1
+        DIM weiter AS INTEGER = start + LEN(roh) + 1
         DIM z AS STRING = ohneCr$(roh)
+        ' eine Marke ganz vorn (die Zeile ist eingefuegt oder geloescht, oder
+        ' das Zeilenende davor) gehoert nicht zur Zeile: "## " gilt dahinter
+        WHILE REGEX_TEST(z, "^(\{\+\+|\{--|\+\+\}|--\})")
+            ARRAY_PUSH(b, NEW Bereich("zeichen", start, start + 3))
+            z = MID$(z, 3)
+            start = start + 3
+        WEND
         DIM ende AS INTEGER = start + LEN(z)
         DIM art AS STRING = zeilenArt$(z)
         DIM vorn AS INTEGER = praefixLaenge(z)
@@ -335,8 +344,9 @@ FUNCTION auszeichnungen(text AS STRING) AS ARRAY OF Bereich
         ELSEIF art <> "szene" AND LEN(z) > vorn THEN
             schriftInnen(REPEAT$(CHR$(1), vorn) + MID$(z, vorn), start, b)
         END IF
-        start = start + LEN(roh) + 1
+        start = weiter
     NEXT
+    aenderungenZeigen(text, b)
     ' was ueber mehrere Zeilen geht und was erledigt ist
     IF INSTR(text, "<!--") >= 0 THEN
         DIM ab AS INTEGER = 0
@@ -351,6 +361,22 @@ FUNCTION auszeichnungen(text AS STRING) AS ARRAY OF Bereich
     END IF
     RETURN b
 END FUNCTION
+
+' Eingefuegtes und Geloeschtes, auch ueber Zeilen; die Marken blass
+SUB aenderungenZeigen(text AS STRING, BYREF b AS ARRAY OF Bereich)
+    DIM a AS Aendermarke
+    FOR EACH a IN aenderungenIn(text)
+        ARRAY_PUSH(b, NEW Bereich("zeichen", a.von, a.von + 3))
+        IF a.art = "ersetzt" THEN
+            ARRAY_PUSH(b, NEW Bereich("geloescht", a.von + 3, a.mitte))
+            ARRAY_PUSH(b, NEW Bereich("zeichen", a.mitte, a.mitte + 2))
+            ARRAY_PUSH(b, NEW Bereich("eingefuegt", a.mitte + 2, a.bis - 3))
+        ELSE
+            ARRAY_PUSH(b, NEW Bereich(IIF(a.art = "neu", "eingefuegt", "geloescht"), a.von + 3, a.bis - 3))
+        END IF
+        ARRAY_PUSH(b, NEW Bereich("zeichen", a.bis - 3, a.bis))
+    NEXT
+END SUB
 
 ' Zeilen, die haengend einruecken: Zitat, Brief und Liste mit ihrem Zeichen
 ' vorn. Bricht so eine Zeile um, steht die naechste unter dem Text, nicht

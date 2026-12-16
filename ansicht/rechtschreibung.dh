@@ -220,8 +220,18 @@ END SUB
 ' Gleich nach jeder Aenderung am Blatt (Zeitgeber "tippen", nicht im Signal
 ' selbst). `tippStand` ist der Text davor: nur was eben
 ' hinter der Marke dazukam, wird angesehen -- nie etwas Eingefuegtes oder
-' Zurueckgeholtes. Strg+Z nimmt erst die Berichtigung zurueck.
+' Zurueckgeholtes. Strg+Z nimmt erst die Berichtigung zurueck. Werden
+' Aenderungen verfolgt, kommt danach, was von Hand geschah, in seine Marken.
 SUB tippen()
+    DIM vorher AS STRING = tippStand
+    DIM vonHand AS BOOLEAN = einfuegenKam OR aendVonHand()
+    DIM rueck AS BOOLEAN = aendTaste = "BackSpace"
+    aendTaste = ""
+    tippenHelfen()
+    IF aendVerfolgen AND vonHand THEN aendNachziehen(vorher, rueck)
+END SUB
+
+SUB tippenHelfen()
     DIM t AS STRING = GTK_GET_TEXT$(blatt)
     DIM n AS INTEGER = LEN(t) - LEN(tippStand)
     DIM pos AS INTEGER = GTK_TEXT_GET_CURSOR(blatt)
@@ -414,7 +424,7 @@ FUNCTION rechtZeilen(stelle AS INTEGER) AS ARRAY OF STRING
         NEXT
     END IF
     ' der Strich davor nur, wenn noch keiner da ist
-    FOR EACH z IN tabellenAngebot(stelle)
+    FOR EACH z IN tabellenAngebot(stelle) + aendAngebot(stelle)
         IF z = "-" AND (LEN(aus) = 0 OR aus[MAX(0, LEN(aus) - 1)] = "-") THEN CONTINUE
         ARRAY_PUSH(aus, z)
     NEXT
@@ -447,8 +457,7 @@ SUB rechtNehmen(i AS INTEGER)
     textHolen()
     IF MID$(letzterText, rechtFehler.von, rechtFehler.bis - rechtFehler.von) <> rechtFehler.wort THEN RETURN
     DIM neu AS STRING = rechtVorschlaege[i]
-    GTK_TEXT_REPLACE(blatt, rechtFehler.von, rechtFehler.bis, neu)
-    GTK_TEXT_SET_CURSOR(blatt, rechtFehler.von + LEN(neu))
+    GTK_TEXT_SET_CURSOR(blatt, blattErsetzen(rechtFehler.von, rechtFehler.bis, neu))
     textHolen()
     rechtTippt = -1
     auszeichnen()

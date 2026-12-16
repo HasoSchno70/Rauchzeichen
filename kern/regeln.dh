@@ -184,9 +184,10 @@ END CLASS
 DIM regelBekannt AS MAP OF Absatzregeln
 
 ' Derselbe Text, gleich lang, jede Notiz, Fussnote und Bildzeile nur noch
-' Luecken: der Satz geht ueber sie hinweg
+' Luecken: der Satz geht ueber sie hinweg. Ebenso die Marken verfolgter
+' Aenderungen und was geloescht ist.
 FUNCTION regelText$(text AS STRING) AS STRING
-    RETURN ohneFarben$(notizFrei$(text), REGEL_LUECKE)
+    RETURN ohneFarben$(notizFrei$(aenderungenGedeckt$(text, REGEL_LUECKE)), REGEL_LUECKE)
 END FUNCTION
 
 FUNCTION notizFrei$(text AS STRING) AS STRING

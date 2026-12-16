@@ -59,6 +59,11 @@ FUNCTION farbPaar$(name AS STRING) AS STRING
             RETURN "#f1efe6 #1f3037"
         CASE "tabellenkopf"
             RETURN "#e6e1d2 #293c44"
+        ' verfolgte Aenderungen
+        CASE "eingefuegt"
+            RETURN "#1d6b3c #8fd8a8"
+        CASE "geloescht"
+            RETURN "#b0322a #f0958c"
         CASE "bildgrund"
             RETURN "#f0e8da #25333b"
         CASE "fund"

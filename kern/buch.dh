@@ -463,7 +463,7 @@ FUNCTION buchAusProjekt(p AS Projekt, autor AS STRING, sprache AS STRING, ab AS 
         END IF
         IF dazu THEN
             blockAnfuegen(b, NEW Block("wechsel", []))
-            zeilenAnfuegen(b, SPLIT$(notizenEinzeilig$(szenenText$(p, e)), LF), mitNotizen, mitLuft)
+            zeilenAnfuegen(b, SPLIT$(notizenEinzeilig$(angenommen$(szenenText$(p, e))), LF), mitNotizen, mitLuft)
         END IF
     NEXT
     buchSchliessen(b)
@@ -475,7 +475,7 @@ END FUNCTION
 ' # ganz vorn steht -- sonst gilt die Vorgabe.
 FUNCTION buchAusText(text AS STRING, vorgabe AS STRING, autor AS STRING, sprache AS STRING, mitNotizen AS BOOLEAN = FALSE, mitLuft AS BOOLEAN = FALSE) AS Buchtext
     DIM b AS Buchtext = NEW Buchtext(vorgabe, autor, sprache)
-    DIM zeilen AS ARRAY OF STRING = SPLIT$(notizenEinzeilig$(REPLACE$(text, CR + LF, LF)), LF)
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(notizenEinzeilig$(angenommen$(REPLACE$(text, CR + LF, LF))), LF)
     DIM bau AS Aufbau = manuskriptAufbau(zeilen)
     DIM arten AS ARRAY OF INTEGER = tabellenZeilen(zeilen)
     DIM i AS INTEGER = 0
@@ -502,13 +502,31 @@ END FUNCTION
 
 ' --- Widmung und Impressum -------------------------------------------------------
 
+' Wie viele Aenderungen in den Szenen noch offen sind; ins Buch kommen sie,
+' als waeren sie angenommen
+FUNCTION buchAenderungen(p AS Projekt) AS INTEGER
+    DIM n AS INTEGER = 0
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        IF e.art = "szene" THEN n = n + LEN(aenderungenIn(szenenText$(p, e)))
+    NEXT
+    RETURN n
+END FUNCTION
+
+' Fuer die Zeile nach dem Ausgeben; "" = keine offen
+FUNCTION aenderungenOffen$(n AS INTEGER) AS STRING
+    IF n = 0 THEN RETURN ""
+    IF n = 1 THEN RETURN "Eine Änderung ist noch offen – im Buch steht sie, als wäre sie angenommen"
+    RETURN tausender$(n) + " Änderungen sind noch offen – im Buch stehen sie, als wären sie angenommen"
+END FUNCTION
+
 ' Kurze Texte, die vorn im Buch eine Seite fuer sich haben. Jede Zeile bleibt
 ' eine, eine leere ist Luft; fett, kursiv und die Ausrichtung gelten wie auf dem
 ' Blatt, alles andere wird eine gewoehnliche Zeile. `lage` gilt, wo keine steht.
 FUNCTION vorspann(text AS STRING, lage AS STRING) AS ARRAY OF Block
     DIM aus AS ARRAY OF Block
     DIM roh AS STRING
-    FOR EACH roh IN SPLIT$(notizenEinzeilig$(text), LF)
+    FOR EACH roh IN SPLIT$(notizenEinzeilig$(angenommen$(text)), LF)
         DIM zeile AS STRING = ohneCr$(roh)
         DIM marke AS STRING = REGEX_FIND(zeile, "^[ \t]*(?:[-*+]|[0-9]+[.)])[ \t]")
         DIM l AS ARRAY OF Lauf = [x FOR x IN laeufeAus(zeile) WHERE x.stil <> "fussnote"]

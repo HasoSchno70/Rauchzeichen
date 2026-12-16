@@ -27,7 +27,40 @@ hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text. Wird es
 niedrig, zeigt die Leiste links nur noch die Sinnbilder.
 
-## Stand: Stufe 37 – Tabellen
+## Stand: Stufe 38 – Änderungen verfolgen
+
+**Überarbeiten, ohne das Alte zu verlieren** – für die zweite Fassung, für die
+Lektorin, für alles, was man erst einmal nur vorschlagen will:
+*Bearbeiten → Änderungen → Änderungen verfolgen* oder `Strg+Umschalt+C` (wie in
+LibreOffice). Was danach dazukommt, steht unterstrichen in Grün, was wegkommt,
+bleibt durchgestrichen in Rot stehen. Im Markdown sind es die Zeichen von
+CriticMarkup, die auch andere Programme kennen:
+
+```
+Er {--ging--}{++kam++} heim. Das {++alte ++}Haus stand.
+```
+
+- **Verfolgt wird, was von Hand kommt:** Tippen, Rücktaste, Entf und Einfügen,
+  dazu ein anderes Wort aus dem Thesaurus, ein Vorschlag der Rechtschreibung und
+  Ersetzen, auch im ganzen Projekt. Wer in Neuem tippt oder löscht, ändert nur
+  das Neue; wer in Gelöschtem löscht, trifft das Zeichen daneben. `Strg+Z` nimmt
+  einen Anschlag samt seinen Zeichen in einem Schritt zurück.
+- **Von einer zur nächsten:** `Alt+Bild↓` und `Alt+Bild↑` springen zur nächsten
+  und vorigen Änderung und markieren sie. *Annehmen* und *Ablehnen* gelten der
+  Änderung an der Schreibmarke (oder allen in der Auswahl), danach steht die
+  nächste markiert – im Menü und im Rechtsklick auf eine Änderung. *Alle
+  annehmen* und *Alle ablehnen* räumen den ganzen Text auf.
+- **Die Zeile unten** zählt mit: „verfolgt: 3 Änderungen“.
+- **Ins Buch kommt der angenommene Text**, in jeder Ausgabe; sind noch
+  Änderungen offen, sagt Rauchzeichen es nach dem Ausgeben. Wörter zählen,
+  Suchen, Vorlesen, Rechtschreibung, Grammatik und Stilprüfung sehen ihn
+  ebenso – Gelöschtes wird weder gefunden noch vorgelesen.
+- **Aus Word:** Eine überarbeitete Word-Datei bringt ihre Änderungen mit,
+  auch eingefügte und gelöschte Absätze; Rauchzeichen sagt nach dem Öffnen,
+  wie viele es sind.
+- In Tabellen wird nicht verfolgt: die Spalten blieben sonst nicht untereinander.
+
+Aus Stufe 37 – Tabellen:
 
 **Eine Tabelle im Text** – die Ahnenreihe, der Fahrplan, wer wann wo war:
 *Bearbeiten → Tabelle* oder `Strg+Umschalt+T` setzt eine an die Schreibmarke. Im
@@ -532,8 +565,9 @@ werden soll, mit Teilen, Kapiteln, Szenen, Titel und Autor.
   Szenenwechsel, dazu **Fußnoten und Bilder** mit Unterschrift und Breite.
   Endnoten werden Fußnoten, **Kommentare** stehen danach als Notiz im Text, mit
   dem Namen davor. Mit Bildern fragt Rauchzeichen gleich, wohin der Text soll.
-- **Überarbeitete Texte** kommen im neuen Stand: Eingefügtes ist dabei,
-  Gelöschtes nicht.
+- **Überarbeitete Texte** kommen mit ihren Änderungen: Eingefügtes steht
+  unterstrichen, Gelöschtes durchgestrichen, zum Annehmen oder Ablehnen
+  (*Bearbeiten → Änderungen*).
 - **Ohne Formatvorlagen** geschrieben? Dann gilt als Kapitel, was so aussieht:
   „Kapitel 3“, „Prolog“, oder eine fette oder mittige Zeile auf einer neuen
   Seite. Seltene Leerzeilen zwischen zwei Absätzen werden Szenenwechsel.
@@ -1140,7 +1174,9 @@ Fußnoten vom Text bis in jede Ausgabe und zurück aus Word, `synonyme.dhtest` a
 Wörter: das Nachschlagen, die Reihenfolge und das Beugen, `ausrichtung.dhtest`
 mittige und rechtsbündige Absätze vom Blatt bis in jede Ausgabe, `brief.dhtest`
 Briefe im Text, vom Zeichen und der Eingabetaste bis in jede Ausgabe und zurück aus Word, `tabelle.dhtest`
-Tabellen: Erkennen, Ausrichten, Tab, Eingabe, Reihen und Spalten, jede Ausgabe und das Vorlesen, `statistik.dhtest`
+Tabellen: Erkennen, Ausrichten, Tab, Eingabe, Reihen und Spalten, jede Ausgabe und das Vorlesen, `aenderungen.dhtest`
+verfolgte Änderungen: die Zeichen lesen, Tippen, Löschen und Ersetzen, Annehmen und Ablehnen, und dass Buch, Vorlesen,
+Suche, Zählen und Regeln nur den angenommenen Text sehen, `statistik.dhtest`
 das Mitzählen, Wochen, Monate und die Vorhersage, `notizen.dhtest` das Finden
 und Abhaken der Notizen und dass sie nicht ins Buch kommen, `expose.dhtest` den Entwurf des Exposés und was
 das Auffrischen ersetzt und was es stehen lässt, `farbe.dhtest` das Färben und wo die
@@ -1155,7 +1191,7 @@ seiner Stelle. `programm.dhtest` prüft das ganze Programm mit GTK:
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
 dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
-`--probe-uebersicht` mit der Tabelle, `--probe-tabelle` mit Tabellen im Text, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-daneben` mit dem zweiten Text neben dem Blatt, `--probe-blattbilder` mit den Bildern im Text, `--probe-lage` mit der Ausrichtung, `--probe-statistik` mit der Schreibstatistik, `--probe-notizen` mit der Liste aller Notizen, `--probe-titelei` mit Widmung und Impressum, `--probe-expose` mit dem Exposé, `--probe-farben` mit Schrift und Farbe, `--probe-brett` mit dem Beziehungsbrett, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-Dateien, `--probe-bilder` mit Bildern und Fußnoten, `--probe-synonyme` mit den anderen Wörtern, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
+`--probe-uebersicht` mit der Tabelle, `--probe-tabelle` mit Tabellen im Text, `--probe-aenderungen` mit verfolgten Änderungen, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-daneben` mit dem zweiten Text neben dem Blatt, `--probe-blattbilder` mit den Bildern im Text, `--probe-lage` mit der Ausrichtung, `--probe-statistik` mit der Schreibstatistik, `--probe-notizen` mit der Liste aller Notizen, `--probe-titelei` mit Widmung und Impressum, `--probe-expose` mit dem Exposé, `--probe-farben` mit Schrift und Farbe, `--probe-brett` mit dem Beziehungsbrett, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-Dateien, `--probe-bilder` mit Bildern und Fußnoten, `--probe-synonyme` mit den anderen Wörtern, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
 ganzen Projekt, `--probe-bereiche` mit der Leiste links, `--probe-recherche` mit der
 Recherche (geöffnet wird dabei nichts); `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
@@ -1231,7 +1267,9 @@ und `GTK_CANVAS_SAVE` für das Bild in einer Datei. Die Bilder auf den Karten ze
 34. ~~Beziehungsbrett: wer zu wem wie steht, Kapitel für Kapitel~~
 35. ~~Bilder auf den Karten und auf dem Brett~~
 36. ~~Briefe im Text~~
-37. ~~Tabellen~~ (dieser Stand)
+37. ~~Tabellen~~
+38. ~~Änderungen verfolgen~~ (dieser Stand)
+39. Änderungen als echte Überarbeitung nach Word mitnehmen
 
 ## Lizenz
 

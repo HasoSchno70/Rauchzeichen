@@ -1,0 +1,206 @@
+' Rauchzeichen -- Aenderungen verfolgen auf dem Blatt: beim Tippen markieren,
+' annehmen, ablehnen, von einer zur naechsten. Der Kern steht in
+' kern/aenderungen.dh; ob verfolgt wird, sagt `aendVerfolgen` (main.dh).
+'
+' Verfolgt wird, was von Hand kommt -- eine Taste am Blatt oder Einfuegen --
+' und was ein Wort fuer ein anderes setzt (Synonyme, Berichtigen, Ersetzen,
+' ueber blattErsetzen). Was das Programm selbst am Blatt richtet (Kapitel am
+' Stueck, Notizen abhaken, Formatieren), bleibt, wie es ist.
+
+DIM aendTaste AS STRING = ""          ' die letzte Taste am Blatt ...
+DIM aendTasteZeit AS INTEGER = 0      ' ... und wann
+
+CONST AEND_TASTE_MS = 1000
+
+' Vor GTK: welche Taste (die Ruecktaste trifft das Zeichen davor)
+FUNCTION aendTasteMerken(w AS GTKWIDGET) AS BOOLEAN
+    aendTaste = GTK_EVENT_GET_KEY$()
+    aendTasteZeit = MILLIS()
+    RETURN FALSE
+END FUNCTION
+
+' Kam die letzte Aenderung von Hand? Pfeile und Bild-Tasten aendern nichts.
+FUNCTION aendVonHand() AS BOOLEAN
+    IF aendTaste = "" OR MILLIS() - aendTasteZeit > AEND_TASTE_MS THEN RETURN FALSE
+    RETURN NOT REGEX_TEST(aendTaste, "^(Left|Right|Up|Down|Home|End|Page_Up|Page_Down|KP_.*|Shift.*|Control.*|Alt.*|Escape|Insert|F\d+)$") OR aendTaste = "KP_Enter" OR aendTaste = "KP_Delete"
+END FUNCTION
+
+' Nach jedem Anschlag (aus tippen): was eben geschah, als verfolgte
+' Aenderung, mit dem Anschlag ein Schritt fuer Strg+Z
+SUB aendNachziehen(vorher AS STRING, rueck AS BOOLEAN)
+    DIM jetzt AS STRING = GTK_GET_TEXT$(blatt)
+    IF jetzt = vorher THEN RETURN
+    DIM nach AS INTEGER = GTK_TEXT_GET_CURSOR(blatt)
+    ' in einer Tabelle nicht: die Marken braechten ihre Spalten durcheinander
+    IF tabelleIn(jetzt, nach) <> NIL THEN RETURN
+    DIM v AS Verfolgt = verfolgt(vorher, jetzt, nach, rueck)
+    IF v = NIL THEN RETURN
+    ' ueber die Naht zweier Szenen nicht
+    IF INSTR(v.text, NAHT) >= 0 AND LEN([a FOR a IN aenderungenIn(v.text) WHERE INSTR(MID$(v.text, a.von, a.bis - a.von), NAHT) >= 0]) > 0 THEN RETURN
+    DIM ziel AS STRING = LEFT$(vorher, v.von) + v.text + MID$(vorher, v.bis)
+    IF NOT aendEinSchritt(vorher, ziel) THEN blattAngleichen(GTK_GET_TEXT$(blatt), ziel)
+    GTK_TEXT_SET_CURSOR(blatt, v.marke)
+    tippStand = ziel
+END SUB
+
+' Das Blatt von `jetzt` auf `ziel`, nur wo sie sich unterscheiden
+SUB blattAngleichen(jetzt AS STRING, ziel AS STRING)
+    DIM p AS INTEGER = gleichVorn(jetzt, ziel)
+    DIM s AS INTEGER = gleichHinten(jetzt, ziel, MIN(LEN(jetzt), LEN(ziel)) - p)
+    GTK_TEXT_REPLACE(blatt, p, LEN(jetzt) - s, MID$(ziel, p, LEN(ziel) - p - s))
+END SUB
+
+' Zurueck bis vor den Anschlag (er und was tippen daraus machte, hoechstens
+' drei Schritte) und von dort in einem nach `ziel`. FALSE = ging nicht; dann
+' steht alles wieder wie vorher.
+FUNCTION aendEinSchritt(vorher AS STRING, ziel AS STRING) AS BOOLEAN
+    DIM n AS INTEGER = 0
+    WHILE n < 3
+        IF NOT GTK_TEXT_UNDO(blatt) THEN EXIT WHILE
+        n = n + 1
+        IF GTK_GET_TEXT$(blatt) = vorher THEN
+            blattAngleichen(vorher, ziel)
+            RETURN TRUE
+        END IF
+    WEND
+    WHILE n > 0
+        GTK_TEXT_REDO(blatt)
+        n = n - 1
+    WEND
+    RETURN FALSE
+END FUNCTION
+
+' Ein Wort fuer ein anderes (Synonyme, Berichtigen, Ersetzen): verfolgt, wenn
+' Aenderungen verfolgt werden -- das ganze alte Wort geloescht, das ganze neue
+' eingefuegt, auch wenn sie gleich enden. Liefert, wo das Neue endet.
+FUNCTION blattErsetzen(von AS INTEGER, bis AS INTEGER, neu AS STRING) AS INTEGER
+    DIM t AS STRING = GTK_GET_TEXT$(blatt)
+    IF aendVerfolgen AND bis > von AND tabelleIn(t, von) = NIL THEN
+        DIM ganz AS STRING = ersetztVerfolgt$(t, [von], bis - von, neu)
+        blattAngleichen(t, ganz)
+        tippStand = ganz
+        DIM ende AS INTEGER = LEN(ganz) - (LEN(t) - bis)
+        IF neu <> "" AND MID$(ganz, ende - LEN(NEU_ZU), LEN(NEU_ZU)) = NEU_ZU THEN ende = ende - LEN(NEU_ZU)
+        RETURN ende
+    END IF
+    IF aendVerfolgen THEN
+        DIM ziel AS STRING = LEFT$(t, von) + neu + MID$(t, bis)
+        DIM v AS Verfolgt = verfolgt(t, ziel, von + LEN(neu), FALSE)
+        IF v <> NIL AND tabelleIn(t, von) = NIL THEN
+            GTK_TEXT_REPLACE(blatt, v.von, v.bis, v.text)
+            tippStand = GTK_GET_TEXT$(blatt)
+            RETURN v.marke
+        END IF
+    END IF
+    GTK_TEXT_REPLACE(blatt, von, bis, neu)
+    RETURN von + LEN(neu)
+END FUNCTION
+
+FUNCTION aendBefehl(tag AS STRING) AS BOOLEAN
+    SELECT CASE tag
+        CASE "verfolgen"
+            aendVerfolgen = GTK_GET_CHECKED(pVerfolgen)
+            melden(IIF(aendVerfolgen, "Änderungen werden verfolgt: Neues unterstrichen, Gelöschtes durchgestrichen", "Änderungen werden nicht mehr verfolgt"))
+            zaehlerAktualisieren()
+        CASE "aend_vor"
+            aendSpringen(TRUE)
+        CASE "aend_zurueck"
+            aendSpringen(FALSE)
+        CASE "aend_an"
+            aendEntscheiden(TRUE, FALSE)
+        CASE "aend_ab"
+            aendEntscheiden(FALSE, FALSE)
+        CASE "aend_alle_an"
+            aendEntscheiden(TRUE, TRUE)
+        CASE "aend_alle_ab"
+            aendEntscheiden(FALSE, TRUE)
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    RETURN TRUE
+END FUNCTION
+
+' Annehmen oder ablehnen: die Aenderung an der Schreibmarke (die die Auswahl
+' beruehrt) oder alle; danach steht die naechste ausgewaehlt
+SUB aendEntscheiden(annehmen AS BOOLEAN, alle AS BOOLEAN)
+    DIM t AS STRING = GTK_GET_TEXT$(blatt)
+    DIM liste AS ARRAY OF Aendermarke
+    IF alle THEN
+        liste = aenderungenIn(t)
+    ELSE
+        liste = aenderungenBei(t, GTK_TEXT_GET_SELECTION_START(blatt), GTK_TEXT_GET_SELECTION_END(blatt))
+    END IF
+    IF LEN(liste) = 0 THEN
+        melden(IIF(alle, "Im Text ist keine Änderung", "Hier ist keine Änderung – Alt+Bild↓ springt zur nächsten"))
+        GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+        RETURN
+    END IF
+    DIM von AS INTEGER = liste[0].von
+    DIM bis AS INTEGER = liste[LEN(liste) - 1].bis
+    IF INSTR(MID$(t, von, bis - von), NAHT) < 0 THEN
+        DIM neu AS STRING = entschieden$(t, liste, annehmen)
+        GTK_TEXT_REPLACE(blatt, von, bis, neu)
+        GTK_TEXT_SET_CURSOR(blatt, von + LEN(neu))
+    ELSE
+        ' ueber Szenen hinweg (Kapitel am Stueck): jede fuer sich
+        DIM i AS INTEGER
+        FOR i = LEN(liste) - 1 TO 0 STEP -1
+            GTK_TEXT_REPLACE(blatt, liste[i].von, liste[i].bis, entschieden$(t, [liste[i]], annehmen))
+        NEXT
+        GTK_TEXT_SET_CURSOR(blatt, von)
+    END IF
+    tippStand = GTK_GET_TEXT$(blatt)
+    textHolen()
+    auszeichnen()
+    DIM n AS INTEGER = LEN(liste)
+    melden(IIF(n = 1, "Eine Änderung", tausender$(n) + " Änderungen") + IIF(annehmen, " angenommen", " abgelehnt"))
+    IF NOT alle THEN aendSpringen(TRUE, TRUE)
+    GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+END SUB
+
+' Zur naechsten (vorigen) Aenderung; sie steht danach ausgewaehlt
+SUB aendSpringen(vor AS BOOLEAN, still AS BOOLEAN = FALSE)
+    DIM t AS STRING = GTK_GET_TEXT$(blatt)
+    DIM a0 AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
+    DIM b0 AS INTEGER = GTK_TEXT_GET_SELECTION_END(blatt)
+    DIM liste AS ARRAY OF Aendermarke = aenderungenIn(t)
+    DIM ziel AS Aendermarke = NIL
+    DIM a AS Aendermarke
+    FOR EACH a IN liste
+        IF vor THEN
+            IF a.von >= b0 THEN
+                ziel = a
+                EXIT FOR
+            END IF
+        ELSEIF a.bis <= a0 OR (a0 = b0 AND a.von < a0) THEN
+            ziel = a
+        END IF
+    NEXT
+    IF ziel = NIL THEN
+        IF NOT still THEN melden(IIF(LEN(liste) = 0, "Im Text ist keine Änderung", IIF(vor, "Dahinter ist keine Änderung mehr", "Davor ist keine Änderung mehr")))
+        GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+        RETURN
+    END IF
+    GTK_TEXT_SELECT(blatt, ziel.von, ziel.bis)
+    GTK_TEXT_SCROLL_TO(blatt, ziel.von, 0.35)
+    GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+END SUB
+
+' Im Rechtsklick-Menue, wenn dort eine Aenderung ist
+FUNCTION aendAngebot(stelle AS INTEGER) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    IF stelle < 0 OR LEN(aenderungenBei(letzterText, stelle, stelle)) = 0 THEN RETURN aus
+    DIM t AS STRING = CHR$(9)
+    RETURN ["-", "aend_an" + t + "Änderung annehmen", "aend_ab" + t + "Änderung ablehnen"]
+END FUNCTION
+
+' Fuer die Zeile unten: wie viele es gibt, und ob verfolgt wird
+FUNCTION aendZaehler$(t AS STRING) AS STRING
+    DIM n AS INTEGER = LEN(aenderungenIn(t))
+    IF n = 0 AND NOT aendVerfolgen THEN RETURN ""
+    DIM aus AS STRING = IIF(n = 0, "keine Änderung", IIF(n = 1, "1 Änderung", tausender$(n) + " Änderungen"))
+    IF aendVerfolgen THEN aus = "verfolgt: " + aus
+    RETURN " · " + aus
+END FUNCTION
+
+GTK_CONNECT(blatt, "key-press-event", aendTasteMerken)

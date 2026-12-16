@@ -119,7 +119,7 @@ k = k + p$("berschrift1", "Eins")
 k = k + p$("", r$("Ein ") + r$("Wort", "<w:b/>") + r$(" ", "<w:b/>") + r$("und", "<w:b/>") + r$(" noch", "") + r$(" eins ", "<w:i/>") + r$("und", "<w:b w:val='0'/><w:i w:val='false'/>") + r$(" beides", "<w:b/><w:i/>") + r$(".", "<w:rStyle w:val='Fett'/>"))
 k = k + p$("", "<w:r><w:t>Ein</w:t><w:tab/><w:t>Tab,</w:t><w:br/><w:t>neue</w:t><w:t xml:space='preserve'> </w:t><w:noBreakHyphen/><w:t>Zeile</w:t></w:r>")
 k = k + p$("", r$("Stand ") + "<w:ins w:id='1'>" + r$("neu") + "</w:ins><w:del w:id='2'><w:r><w:delText>alt</w:delText></w:r></w:del>" + r$(" ") + "<w:hyperlink>" + r$("Link") + "</w:hyperlink>" + r$("unsichtbar", "<w:vanish/>") + r$("."))
-' die Absatzmarke ist geloescht: zwei Absaetze werden einer
+' die Absatzmarke ist geloescht: ein geloeschtes Zeilenende zwischen beiden
 k = k + p$("", "Vorn ", "<w:rPr><w:del w:id='3'/></w:rPr>") + p$("", "hinten.")
 k = k + p$("", "<w:r><w:fldChar w:fldCharType='begin'/></w:r><w:r><w:instrText>DATE</w:instrText></w:r><w:r><w:fldChar w:fldCharType='separate'/></w:r>" + r$("heute") + "<w:r><w:fldChar w:fldCharType='end'/></w:r>")
 k = k + p$("Eigene", "Zwei")
@@ -128,10 +128,14 @@ k = k + p$("Zitat", r$("Schräg, ") + r$("gerade", "<w:i w:val='0'/>"))
 k = k + p$("", "- Wer da?") + p$("", "# Raute") + p$("", "5 * 3") + p$("", r$("a*b", "<w:b/>"))
 fremd("f.docx", k, [s])
 lesen("f.docx")
-' nur geloescht und verschoben: gesagt wird es trotzdem
+' nur geloescht und verschoben: es bleibt als Aenderung im Text
 fremd("g.docx", p$("", r$("Da") + "<w:del w:id='1'><w:r><w:delText>weg</w:delText></w:r></w:del>" + r$(".")))
 lesen("g.docx")
 fremd("g.docx", p$("", "<w:moveFrom w:id='1'>" + r$("Einmal.") + "</w:moveFrom>" + r$("Davor. ")) + p$("", "<w:moveTo w:id='2'>" + r$("Einmal.") + "</w:moveTo>"))
+lesen("g.docx")
+' eine eingefuegte Absatzmarke, Fettes in einer Einfuegung, zwei Einfuegungen
+' hintereinander sind eine
+fremd("g.docx", p$("", r$("Erster ") + "<w:ins w:id='1'>" + r$("fetter", "<w:b/>") + "</w:ins><w:ins w:id='2'>" + r$(" Satz") + "</w:ins>" + r$("."), "<w:rPr><w:ins w:id='3'/></w:rPr>") + p$("", "Zweiter."))
 lesen("g.docx")
 --- datei rz.dh
 IMPORT "{sammlung}/_word.dh"
@@ -144,9 +148,10 @@ Ein **Wort und** noch *eins* und **_beides_****.**
 Ein Tab,
 neue -Zeile
 
-Stand neu Link.
+Stand {++neu++}{--alt--} Link.
 
-Vorn hinten.
+Vorn {--
+--}hinten.
 
 heute
 
@@ -161,15 +166,20 @@ heute
 5 * 3
 
 a*b
-(Die Änderungen aus der Überarbeitung sind übernommen.)
+(3 Änderungen aus der Überarbeitung stehen im Text: Bearbeiten → Änderungen nimmt sie an oder lehnt sie ab.)
 [] [] 0
-Da.
-(Die Änderungen aus der Überarbeitung sind übernommen.)
+Da{--weg--}.
+(Eine Änderung aus der Überarbeitung steht im Text: Bearbeiten → Änderungen nimmt sie an oder lehnt sie ab.)
 [] [] 0
-Davor.
+{--Einmal.--}Davor.
 
-Einmal.
-(Die Änderungen aus der Überarbeitung sind übernommen.)
+{++Einmal.++}
+(2 Änderungen aus der Überarbeitung stehen im Text: Bearbeiten → Änderungen nimmt sie an oder lehnt sie ab.)
+[] [] 0
+Erster {++**fetter** Satz++}.{++
+
+++}Zweiter.
+(2 Änderungen aus der Überarbeitung stehen im Text: Bearbeiten → Änderungen nimmt sie an oder lehnt sie ab.)
 
 === fremd: ohne vorlagen wird am aussehen erkannt
 IMPORT "rz.dh"

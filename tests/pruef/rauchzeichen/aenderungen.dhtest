@@ -1,0 +1,190 @@
+' Aenderungen verfolgen: {++eingefuegt++} und {--geloescht--} im Text, wie
+' bei CriticMarkup. Lesen, annehmen, ablehnen, beim Tippen markieren, auf
+' dem Blatt zeigen, aus Word lesen und in jeder Ausgabe angenommen.
+
+=== marken lesen, annehmen und ablehnen
+IMPORT "rz.dh"
+DIM t AS STRING = "Er {++kam++} {--ging--} nach {~~Hause~>Haus~~}. {--Ende" + LF + "Anfang--}" + LF + "{++neu"
+DIM a AS Aendermarke
+FOR EACH a IN aenderungenIn(t)
+    PRINT a.art; " "; a.von; "-"; a.bis; " ["; a.alsAngenommen(t); "] ["; a.alsAbgelehnt(t); "]"
+NEXT
+PRINT "Angenommen: "; zeigMarke$(angenommen$(t), 0)
+PRINT "Abgelehnt: "; zeigMarke$(abgelehnt$(t), 0)
+PRINT "Gedeckt: "; zeigMarke$(aenderungenGedeckt$(t, "_"), 0)
+PRINT "Gleich lang: "; LEN(aenderungenGedeckt$(t, "_")) = LEN(t)
+PRINT "Ohne: "; mitAenderungen("Er {+kam+} {-- ging"); " "; angenommen$("Er {+kam+}")
+PRINT "Bei 5: "; JOIN$([x.art FOR x IN aenderungenBei(t, 5, 5)], ",")
+PRINT "Bei 12: "; JOIN$([x.art FOR x IN aenderungenBei(t, 12, 12)], ",")
+PRINT "Bei 0: "; LEN(aenderungenBei(t, 0, 0))
+DIM l AS ARRAY OF Aendermarke = aenderungenBei(t, 4, 20)
+PRINT "Auswahl: "; JOIN$([x.art FOR x IN l], ","); " an ["; entschieden$(t, l, TRUE); "] ab ["; entschieden$(t, l, FALSE); "]"
+PRINT "Woerter: "; woerter(t); " Zeichen: "; zeichen("a {--bc--}{++d++}")
+--- datei rz.dh
+IMPORT "{sammlung}/_aenderungen.dh"
+--- erwartet
+neu 3-12 [kam] []
+weg 13-23 [] [ging]
+ersetzt 29-46 [Haus] [Hause]
+weg 48-65 [] [Ende
+Anfang]
+Angenommen: |Er kam  nach Haus. ¶{++neu
+Abgelehnt: |Er  ging nach Hause. Ende¶Anfang¶{++neu
+Gedeckt: |Er ___kam___ __________ nach __________Haus___. _______¶_________¶{++neu
+Gleich lang: TRUE
+Ohne: FALSE Er {+kam+}
+Bei 5: neu
+Bei 12: neu
+Bei 0: 0
+Auswahl: neu,weg an [kam ] ab [ ging]
+Woerter: 5 Zeichen: 3
+
+=== tippen, loeschen, ersetzen
+IMPORT "rz.dh"
+PRINT "Tippen"
+tippe("Hund", "Hundx", 5)
+tippe("Hund{++x++}", "Hund{++xy++}", 9)
+tippe("Hund{++x++}", "Hund{++x++}z", 12)
+tippe("{++x++}Hund", "a{++x++}Hund", 1)
+PRINT "Ruecktaste"
+tippe("Hund", "Hun", 3, TRUE)
+tippe("Hun{--d--}", "Hu{--d--}", 2, TRUE)
+tippe("Hun{--d--}", "Hun{--d--", 9, TRUE)
+tippe("Hund{++xy++}", "Hund{++x++}", 8, TRUE)
+tippe("Hund{++x++}", "Hund{++++}", 7, TRUE)
+PRINT "Entf"
+tippe("Hund", "und", 0)
+tippe("{--H--}und", "{--H--}nd", 7)
+tippe("{--H--}und", "{--H-}und", 5)
+' vor schon Geloeschtem: das Zeichen dahinter
+tippe("a{--b--}c", "a--b--}c", 1)
+PRINT "Ersetzen und umschliessen"
+tippe("Der Hund bellt", "Der Kater bellt", 9)
+tippe("ein Wort hier", "ein **Wort** hier", 12)
+tippe("ein **Wort** hier", "ein Wort hier", 8)
+PRINT "Gleiche Buchstaben"
+tippe("Kaffe", "Kafffe", 4)
+tippe("Kaffee", "Kafee", 3, TRUE)
+PRINT "Zeilen"
+tippe("Eins" + LF + "Zwei", "Eins" + LF + LF + "Zwei", 5)
+tippe("a" + LF + "b", "", 0)
+tippe("{++## Neu" + LF + "++}Alt", "{++## Neu" + LF + "++}Al", 13, TRUE)
+--- datei rz.dh
+IMPORT "{sammlung}/_aenderungen.dh"
+--- erwartet
+Tippen
+  Hund{++x|++}
+  bleibt Hund{++xy|++}
+  Hund{++xz|++}
+  {++a|x++}Hund
+Ruecktaste
+  Hun|{--d--}
+  Hu|{--nd--}
+  Hu|{--nd--}
+  bleibt Hund{++x|++}
+  Hund|
+Entf
+  {--H--}|und
+  {--Hu--}|nd
+  {--Hu--}|nd
+  a{--bc--}|
+Ersetzen und umschliessen
+  Der {--Hund--}{++Kater|++} bellt
+  ein {++**++}Wort{++**|++} hier
+  ein {--**--}Wort{--**--}| hier
+Gleiche Buchstaben
+  Kaf{++f|++}fe
+  Kaf|{--f--}ee
+Zeilen
+  Eins{++¶|++}¶Zwei
+  {--a¶b--}|
+  {++## Neu¶++}Al|{--t--}
+
+=== auszeichnung: marken blass, neues unterstrichen, geloeschtes durchgestrichen
+IMPORT "rz.dh"
+' eine Marke am Zeilenanfang laesst die Ueberschrift dahinter gelten
+DIM t AS STRING = "{++## Kopf++}" + LF + "Ein {--altes--}{++neues++} Haus{~~ist~>war~~}."
+DIM b AS Bereich
+FOR EACH b IN auszeichnungen(t)
+    IF b.tag = "zeichen" OR b.tag = "eingefuegt" OR b.tag = "geloescht" OR b.tag = "h2" THEN PRINT b.tag; " "; b.von; "-"; b.bis; " ["; MID$(t, b.von, b.bis - b.von); "]"
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/_aenderungen.dh"
+--- erwartet
+zeichen 0-3 [{++]
+h2 3-13 [## Kopf++}]
+zeichen 3-6 [## ]
+zeichen 0-3 [{++]
+eingefuegt 3-10 [## Kopf]
+zeichen 10-13 [++}]
+zeichen 18-21 [{--]
+geloescht 21-26 [altes]
+zeichen 26-29 [--}]
+zeichen 29-32 [{++]
+eingefuegt 32-37 [neues]
+zeichen 37-40 [++}]
+zeichen 45-48 [{~~]
+geloescht 48-51 [ist]
+zeichen 51-53 [~>]
+eingefuegt 53-56 [war]
+zeichen 56-59 [~~}]
+
+=== buch, vorlesen, suche, zaehlen und regeln sehen den angenommenen text
+IMPORT "rz.dh"
+DIM t AS STRING = "## Eins" + LF + "Er {--ging--}{++kam++} heim. Das {++alte ++}Haus{--, das--} stand."
+DIM b AS Buchtext = buchAusText(t, "Vorgabe", "", "de")
+DIM k AS Block
+DIM l AS Lauf
+FOR EACH k IN b.bloecke
+    DIM s AS STRING = ""
+    FOR EACH l IN k.laeufe
+        s = s + l.text
+    NEXT
+    PRINT k.art; " "; s
+NEXT
+PRINT "Woerter: "; woerter(t); " Zeichen: "; zeichen(t)
+PRINT "Gefunden: ging "; LEN(fundstellen(t, "ging")); ", kam "; LEN(fundstellen(t, "kam")); ", das "; LEN(fundstellen(t, "das", FALSE, TRUE))
+DIM ls AS Lesesatz
+FOR EACH ls IN lesesaetze(t, 0, -1)
+    PRINT "Gelesen: ["; ls.text; "]"
+NEXT
+PRINT "Regeln: "; REPLACE$(REPLACE$(regelText$(t), REGEL_LUECKE, "_"), LF, "/")
+PRINT "Stil: "; REPLACE$(stilText$(t), LF, "/")
+PRINT "Gleich lang: "; LEN(regelText$(t)) = LEN(t)
+' nach dem Ausgeben: was noch offen ist
+PRINT aenderungenOffen$(LEN(aenderungenIn(t)))
+PRINT aenderungenOffen$(1)
+PRINT "["; aenderungenOffen$(0); "]"
+--- datei rz.dh
+IMPORT "{sammlung}/_aenderungen.dh"
+--- erwartet
+kapitel Eins
+absatz Er kam heim. Das alte Haus stand.
+Woerter: 8 Zeichen: 40
+Gefunden: ging 0, kam 1, das 1
+Gelesen: [Eins]
+Gelesen: [Er kam heim.]
+Gelesen: [Das alte Haus stand.]
+Regeln: ## Eins/Er _____________kam___ heim. Das ___alte ___Haus___________ stand.
+Stil:        /Er              kam    heim. Das    alte    Haus            stand.
+Gleich lang: TRUE
+4 Änderungen sind noch offen – im Buch stehen sie, als wären sie angenommen
+Eine Änderung ist noch offen – im Buch steht sie, als wäre sie angenommen
+[]
+
+=== ersetzen: alt geloescht, neu eingefuegt, im neuen einfach ersetzt
+IMPORT "rz.dh"
+DIM t AS STRING = "a b {++a++} {--a--} {~~c~>a~~} a"
+DIM f AS ARRAY OF INTEGER = fundstellen(t, "a")
+PRINT JOIN$([STR$(i) FOR i IN f], ",")
+PRINT ersetztVerfolgt$(t, f, 1, "x")
+PRINT ersetztVerfolgt$(t, f, 1, "")
+' jede Fundstelle ist danach eine Aenderung fuer sich, Annehmen ergibt das Ersetzte
+PRINT angenommen$(ersetztVerfolgt$(t, f, 1, "x")); " | "; abgelehnt$(ersetztVerfolgt$(t, f, 1, "x"))
+--- datei rz.dh
+IMPORT "{sammlung}/_aenderungen.dh"
+--- erwartet
+0,7,26,31
+{--a--}{++x++} b {++x++} {--a--} {~~c~>x~~} {--a--}{++x++}
+{--a--} b  {--a--} {--c--} {--a--}
+x b x  x x | a b  a c a

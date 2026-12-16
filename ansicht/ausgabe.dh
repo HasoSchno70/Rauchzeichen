@@ -362,6 +362,8 @@ FUNCTION ausgabeNach$(ziel AS STRING) AS STRING
         IF LEN(e.bilder) > 0 THEN ausErgebnis = ausErgebnis + IIF(ausErgebnis = "", "", " · ") + bilderFehlen$(e.bilder)
         IF NOT projektOffen AND lueckenZeile$(letzterText) <> "" THEN ausErgebnis = ausErgebnis + IIF(ausErgebnis = "", "", " · ") + lueckenZeile$(letzterText)
         IF e.offen <> "" THEN ausErgebnis = ausErgebnis + IIF(ausErgebnis = "", "", " · ") + "Noch auszufüllen: " + e.offen
+        DIM offen AS STRING = aenderungenOffen$(IIF(projektOffen, buchAenderungen(buch), LEN(aenderungenIn(letzterText))))
+        IF offen <> "" THEN ausErgebnis = ausErgebnis + IIF(ausErgebnis = "", "", " · ") + offen
     CATCH f
         RETURN f
     END TRY

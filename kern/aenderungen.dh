@@ -1,0 +1,500 @@
+' Rauchzeichen -- Aenderungen verfolgen, ohne Oberflaeche (pruefbar ohne GTK)
+'
+' Im Text stehen sie wie bei CriticMarkup: {++eingefuegt++} und
+' {--geloescht--}; {~~alt~>neu~~} aus anderen Programmen ist beides auf
+' einmal. Sie duerfen ueber Zeilen gehen: auch ein Zeilenende kann
+' eingefuegt oder geloescht sein. Ins Buch kommt der Text, als waeren alle
+' angenommen.
+
+IMPORT "regex"
+
+CONST NEU_AUF = "{++"
+CONST NEU_ZU = "++}"
+CONST WEG_AUF = "{--"
+CONST WEG_ZU = "--}"
+
+' Eine Aenderung im Text, von ihrem "{" bis hinter ihr "}"
+CLASS Aendermarke
+    DIM art AS STRING           ' "neu", "weg" oder "ersetzt"
+    DIM von AS INTEGER
+    DIM bis AS INTEGER
+    DIM mitte AS INTEGER        ' "ersetzt": wo "~>" steht, sonst -1
+    SUB Init(a AS STRING, v AS INTEGER, b AS INTEGER, m AS INTEGER)
+        art = a
+        von = v
+        bis = b
+        mitte = m
+    END SUB
+    ' Was an ihrer Stelle steht, wenn sie angenommen ist
+    FUNCTION alsAngenommen(text AS STRING) AS STRING
+        IF art = "neu" THEN RETURN MID$(text, von + 3, bis - von - 6)
+        IF art = "ersetzt" THEN RETURN MID$(text, mitte + 2, bis - mitte - 5)
+        RETURN ""
+    END FUNCTION
+    ' ... und wenn sie abgelehnt ist
+    FUNCTION alsAbgelehnt(text AS STRING) AS STRING
+        IF art = "weg" THEN RETURN MID$(text, von + 3, bis - von - 6)
+        IF art = "ersetzt" THEN RETURN MID$(text, von + 3, mitte - von - 3)
+        RETURN ""
+    END FUNCTION
+END CLASS
+
+' Alle Aenderungen im Text, der Reihe nach. Eine Marke ohne Ende ist keine.
+FUNCTION aenderungenIn(text AS STRING) AS ARRAY OF Aendermarke
+    DIM aus AS ARRAY OF Aendermarke
+    IF INSTR(text, "{") < 0 THEN RETURN aus
+    DIM ab AS INTEGER = 0
+    WHILE TRUE
+        DIM p AS INTEGER = INSTR(text, "{", ab)
+        IF p < 0 THEN EXIT WHILE
+        DIM auf AS STRING = MID$(text, p, 3)
+        DIM q AS INTEGER = -1
+        IF auf = NEU_AUF THEN
+            q = INSTR(text, NEU_ZU, p + 3)
+            IF q >= 0 THEN ARRAY_PUSH(aus, NEW Aendermarke("neu", p, q + 3, -1))
+        ELSEIF auf = WEG_AUF THEN
+            q = INSTR(text, WEG_ZU, p + 3)
+            IF q >= 0 THEN ARRAY_PUSH(aus, NEW Aendermarke("weg", p, q + 3, -1))
+        ELSEIF auf = "{~~" THEN
+            DIM m AS INTEGER = INSTR(text, "~>", p + 3)
+            IF m >= 0 THEN q = INSTR(text, "~~}", m + 2)
+            IF q >= 0 THEN ARRAY_PUSH(aus, NEW Aendermarke("ersetzt", p, q + 3, m))
+        END IF
+        ab = IIF(q >= 0, q + 3, p + 1)
+    WEND
+    RETURN aus
+END FUNCTION
+
+FUNCTION mitAenderungen(text AS STRING) AS BOOLEAN
+    RETURN LEN(aenderungenIn(text)) > 0
+END FUNCTION
+
+' Der Text, als waeren alle angenommen (oder alle abgelehnt)
+FUNCTION aufgeloest$(text AS STRING, annehmen AS BOOLEAN) AS STRING
+    DIM liste AS ARRAY OF Aendermarke = aenderungenIn(text)
+    IF LEN(liste) = 0 THEN RETURN text
+    DIM aus AS STRING = ""
+    DIM ab AS INTEGER = 0
+    DIM a AS Aendermarke
+    FOR EACH a IN liste
+        aus = aus + MID$(text, ab, a.von - ab) + IIF(annehmen, a.alsAngenommen(text), a.alsAbgelehnt(text))
+        ab = a.bis
+    NEXT
+    RETURN aus + MID$(text, ab)
+END FUNCTION
+
+FUNCTION angenommen$(text AS STRING) AS STRING
+    RETURN aufgeloest$(text, TRUE)
+END FUNCTION
+
+FUNCTION abgelehnt$(text AS STRING) AS STRING
+    RETURN aufgeloest$(text, FALSE)
+END FUNCTION
+
+' Gleich lang wie der Text, aber die Marken und was geloescht ist sind
+' `zeichen` (die Zeilenenden bleiben): so stimmen die Stellen noch, und wer
+' liest oder prueft, sieht nur, was gilt
+FUNCTION aenderungenGedeckt$(text AS STRING, zeichen AS STRING) AS STRING
+    DIM liste AS ARRAY OF Aendermarke = aenderungenIn(text)
+    IF LEN(liste) = 0 THEN RETURN text
+    DIM aus AS STRING = ""
+    DIM ab AS INTEGER = 0
+    DIM a AS Aendermarke
+    DIM drei AS STRING = REPEAT$(zeichen, 3)
+    FOR EACH a IN liste
+        aus = aus + MID$(text, ab, a.von - ab)
+        IF a.art = "neu" THEN
+            aus = aus + drei + a.alsAngenommen(text) + drei
+        ELSEIF a.art = "weg" THEN
+            aus = aus + drei + REGEX_REPLACE(a.alsAbgelehnt(text), "[^\r\n]", zeichen) + drei
+        ELSE
+            aus = aus + drei + REGEX_REPLACE(a.alsAbgelehnt(text), "[^\r\n]", zeichen) + REPEAT$(zeichen, 2) + a.alsAngenommen(text) + drei
+        END IF
+        ab = a.bis
+    NEXT
+    RETURN aus + MID$(text, ab)
+END FUNCTION
+
+' Die Aenderung, in der `pos` steht oder an die sie grenzt; mit einer Auswahl
+' alle, die sie beruehrt
+FUNCTION aenderungenBei(text AS STRING, von AS INTEGER, bis AS INTEGER) AS ARRAY OF Aendermarke
+    DIM aus AS ARRAY OF Aendermarke
+    DIM a AS Aendermarke
+    FOR EACH a IN aenderungenIn(text)
+        IF von = bis THEN
+            IF a.von <= von AND von <= a.bis THEN ARRAY_PUSH(aus, a)
+        ELSEIF a.von < bis AND a.bis > von THEN
+            ARRAY_PUSH(aus, a)
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Was annehmen oder ablehnen aus dem Stueck von..bis macht, das die
+' Aenderungen `liste` enthaelt
+FUNCTION entschieden$(text AS STRING, liste AS ARRAY OF Aendermarke, annehmen AS BOOLEAN) AS STRING
+    IF LEN(liste) = 0 THEN RETURN ""
+    DIM aus AS STRING = ""
+    DIM ab AS INTEGER = liste[0].von
+    DIM a AS Aendermarke
+    FOR EACH a IN liste
+        aus = aus + MID$(text, ab, a.von - ab) + IIF(annehmen, a.alsAngenommen(text), a.alsAbgelehnt(text))
+        ab = a.bis
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' --- Verfolgen ------------------------------------------------------------------------
+
+' Jede Fundstelle (`laenge` Zeichen) durch `durch`, verfolgt: das Alte bleibt
+' geloescht davor stehen. Was selbst erst eingefuegt war, wird einfach ersetzt.
+FUNCTION ersetztVerfolgt$(text AS STRING, funde AS ARRAY OF INTEGER, laenge AS INTEGER, durch AS STRING) AS STRING
+    DIM marken AS ARRAY OF Aendermarke = aenderungenIn(text)
+    DIM aus AS STRING = ""
+    DIM ab AS INTEGER = 0
+    DIM p AS INTEGER
+    FOR EACH p IN funde
+        aus = aus + MID$(text, ab, p - ab)
+        DIM neu AS BOOLEAN = FALSE
+        DIM a AS Aendermarke
+        FOR EACH a IN marken
+            DIM innen AS INTEGER = IIF(a.art = "ersetzt", a.mitte + 2, a.von + 3)
+            IF a.art <> "weg" AND innen <= p AND p + laenge <= a.bis - 3 THEN neu = TRUE
+        NEXT
+        IF neu THEN
+            aus = aus + durch
+        ELSE
+            aus = aus + WEG_AUF + MID$(text, p, laenge) + WEG_ZU + IIF(durch = "", "", NEU_AUF + durch + NEU_ZU)
+        END IF
+        ab = p + laenge
+    NEXT
+    RETURN ohneLeere$(aus + MID$(text, ab))
+END FUNCTION
+
+' Eine Einfuegung, in der nichts mehr steht, ist keine; ein Ersatz ohne Neues
+' ist eine Loeschung
+FUNCTION ohneLeere$(text AS STRING) AS STRING
+    DIM liste AS ARRAY OF Aendermarke = aenderungenIn(text)
+    DIM i AS INTEGER
+    FOR i = LEN(liste) - 1 TO 0 STEP -1
+        DIM a AS Aendermarke = liste[i]
+        IF a.art = "neu" AND a.bis - a.von = LEN(NEU_AUF) + LEN(NEU_ZU) THEN
+            text = LEFT$(text, a.von) + MID$(text, a.bis)
+        ELSEIF a.art = "ersetzt" AND a.mitte + 2 = a.bis - 3 THEN
+            text = LEFT$(text, a.von) + WEG_AUF + MID$(text, a.von + 3, a.mitte - a.von - 3) + WEG_ZU + MID$(text, a.bis)
+        END IF
+    NEXT
+    RETURN text
+END FUNCTION
+
+' Was verfolgt() liefert: in VORHER wird von..bis zu `text`; die Marke steht
+' danach bei `marke`
+CLASS Verfolgt
+    DIM von AS INTEGER
+    DIM bis AS INTEGER
+    DIM text AS STRING
+    DIM marke AS INTEGER
+    SUB Init(v AS INTEGER, b AS INTEGER, t AS STRING, m AS INTEGER)
+        von = v
+        bis = b
+        text = t
+        marke = m
+    END SUB
+END CLASS
+
+' Ein Schritt von vorher nach jetzt: ab `stelle` gingen `weg` Zeichen, `dazu` kam
+CLASS Aenderschritt
+    DIM stelle AS INTEGER
+    DIM weg AS INTEGER
+    DIM dazu AS STRING
+    SUB Init(s AS INTEGER, w AS INTEGER, d AS STRING)
+        stelle = s
+        weg = w
+        dazu = d
+    END SUB
+END CLASS
+
+' Wie viele Zeichen vorn gleich sind (halbierend, nicht Zeichen fuer Zeichen)
+FUNCTION gleichVorn(a AS STRING, b AS STRING) AS INTEGER
+    DIM lo AS INTEGER = 0
+    DIM hi AS INTEGER = MIN(LEN(a), LEN(b))
+    WHILE lo < hi
+        DIM m AS INTEGER = (lo + hi + 1) \ 2
+        IF LEFT$(a, m) = LEFT$(b, m) THEN
+            lo = m
+        ELSE
+            hi = m - 1
+        END IF
+    WEND
+    RETURN lo
+END FUNCTION
+
+' ... und hinten, hoechstens `hoechstens`
+FUNCTION gleichHinten(a AS STRING, b AS STRING, hoechstens AS INTEGER) AS INTEGER
+    DIM lo AS INTEGER = 0
+    DIM hi AS INTEGER = MAX(0, hoechstens)
+    WHILE lo < hi
+        DIM m AS INTEGER = (lo + hi + 1) \ 2
+        IF RIGHT$(a, m) = RIGHT$(b, m) THEN
+            lo = m
+        ELSE
+            hi = m - 1
+        END IF
+    WEND
+    RETURN lo
+END FUNCTION
+
+' Was zwischen vorher und jetzt geschah. Steht die Marke jetzt bei `nach`,
+' kam das Neue vor ihr dazu oder ging hinter ihr weg -- bei gleichen
+' Buchstaben nebeneinander ("Kaffee") waere sonst unklar, welcher es war.
+' Kam etwas um ein Stueck herum dazu (fett: "**" davor und dahinter), sind
+' es zwei Schritte, und das Stueck selbst bleibt.
+FUNCTION aenderschritte(vorher AS STRING, jetzt AS STRING, nach AS INTEGER) AS ARRAY OF Aenderschritt
+    DIM lv AS INTEGER = LEN(vorher)
+    DIM lj AS INTEGER = LEN(jetzt)
+    DIM d AS INTEGER = lj - lv
+    IF d > 0 AND nach >= d AND nach <= lj THEN
+        IF LEFT$(jetzt, nach - d) = LEFT$(vorher, nach - d) AND MID$(jetzt, nach) = MID$(vorher, nach - d) THEN RETURN [NEW Aenderschritt(nach - d, 0, MID$(jetzt, nach - d, d))]
+    ELSEIF d < 0 AND nach >= 0 AND nach <= lj THEN
+        IF LEFT$(jetzt, nach) = LEFT$(vorher, nach) AND MID$(jetzt, nach) = MID$(vorher, nach - d) THEN RETURN [NEW Aenderschritt(nach, -d, "")]
+    END IF
+    DIM p AS INTEGER = gleichVorn(vorher, jetzt)
+    DIM s AS INTEGER = gleichHinten(vorher, jetzt, MIN(lv, lj) - p)
+    DIM w AS INTEGER = lv - p - s
+    DIM n AS INTEGER = lj - p - s
+    DIM alt AS STRING = MID$(vorher, p, w)
+    DIM neu AS STRING = MID$(jetzt, p, n)
+    DIM aus AS ARRAY OF Aenderschritt
+    IF w > 0 AND n > w THEN
+        DIM k AS INTEGER = INSTR(neu, alt)
+        IF k >= 0 THEN
+            IF k > 0 THEN ARRAY_PUSH(aus, NEW Aenderschritt(p, 0, LEFT$(neu, k)))
+            IF n - w - k > 0 THEN ARRAY_PUSH(aus, NEW Aenderschritt(p + w, 0, MID$(neu, k + w)))
+            RETURN aus
+        END IF
+    ELSEIF n > 0 AND w > n THEN
+        DIM kw AS INTEGER = INSTR(alt, neu)
+        IF kw >= 0 THEN
+            IF kw > 0 THEN ARRAY_PUSH(aus, NEW Aenderschritt(p, kw, ""))
+            IF w - n - kw > 0 THEN ARRAY_PUSH(aus, NEW Aenderschritt(p + kw + n, w - n - kw, ""))
+            RETURN aus
+        END IF
+    END IF
+    ARRAY_PUSH(aus, NEW Aenderschritt(p, w, neu))
+    RETURN aus
+END FUNCTION
+
+' Ein Stueck Text, Zeichen fuer Zeichen mit seinem Stand: 0 steht schon,
+' 1 ist eingefuegt, 2 geloescht. `lage[i]`: welches Zeichen an der Stelle i
+' des rohen Stuecks anfaengt (Marken zaehlen zum Zeichen danach).
+CLASS Aenderstueck
+    DIM zeichen AS ARRAY OF STRING
+    DIM stand AS ARRAY OF INTEGER
+    DIM lage AS ARRAY OF INTEGER
+    DIM roh AS ARRAY OF INTEGER         ' beim Zusammensetzen: wo Zeichen i steht
+
+    SUB stLesen(text AS STRING, von AS INTEGER, bis AS INTEGER, marken AS ARRAY OF Aendermarke)
+        DIM i AS INTEGER = von
+        DIM a AS Aendermarke
+        FOR EACH a IN marken
+            IF a.von < von OR a.bis > bis THEN CONTINUE
+            stSchlicht(text, i, a.von, 0)
+            IF a.art = "ersetzt" THEN
+                stOhne(3)
+                stSchlicht(text, a.von + 3, a.mitte, 2)
+                stOhne(2)
+                stSchlicht(text, a.mitte + 2, a.bis - 3, 1)
+            ELSE
+                stOhne(3)
+                stSchlicht(text, a.von + 3, a.bis - 3, IIF(a.art = "neu", 1, 2))
+            END IF
+            stOhne(3)
+            i = a.bis
+        NEXT
+        stSchlicht(text, i, bis, 0)
+        ARRAY_PUSH(lage, LEN(zeichen))
+    END SUB
+
+    SUB stSchlicht(text AS STRING, von AS INTEGER, bis AS INTEGER, s AS INTEGER)
+        DIM i AS INTEGER
+        FOR i = von TO bis - 1
+            ARRAY_PUSH(lage, LEN(zeichen))
+            ARRAY_PUSH(zeichen, MID$(text, i, 1))
+            ARRAY_PUSH(stand, s)
+        NEXT
+    END SUB
+
+    ' Zeichen einer Marke: sie gehoeren zum naechsten Zeichen
+    SUB stOhne(n AS INTEGER)
+        DIM i AS INTEGER
+        FOR i = 1 TO n
+            ARRAY_PUSH(lage, LEN(zeichen))
+        NEXT
+    END SUB
+
+    SUB stWeg(i AS INTEGER)
+        ARRAY_REMOVE_AT(zeichen, i)
+        ARRAY_REMOVE_AT(stand, i)
+    END SUB
+
+    FUNCTION stErstes(i AS INTEGER) AS BOOLEAN
+        RETURN i = 0 OR stand[i - 1] <> stand[i]
+    END FUNCTION
+
+    FUNCTION stLetztes(i AS INTEGER) AS BOOLEAN
+        RETURN i = LEN(stand) - 1 OR stand[i + 1] <> stand[i]
+    END FUNCTION
+
+    ' Wieder als Text, mit Marken um alles, was eingefuegt oder geloescht ist
+    FUNCTION stText() AS STRING
+        DIM aus AS STRING = ""
+        roh = []
+        DIM i AS INTEGER
+        FOR i = 0 TO LEN(zeichen) - 1
+            IF stErstes(i) AND stand[i] > 0 THEN aus = aus + IIF(stand[i] = 1, NEU_AUF, WEG_AUF)
+            ARRAY_PUSH(roh, LEN(aus))
+            aus = aus + zeichen[i]
+            IF stLetztes(i) AND stand[i] > 0 THEN aus = aus + IIF(stand[i] = 1, NEU_ZU, WEG_ZU)
+        NEXT
+        RETURN aus
+    END FUNCTION
+
+    ' Wo die Marke vor Zeichen i steht (nach stText()): vor einer Marke, die
+    ' mit ihm anfaengt -- die Ruecktaste trifft dann das Zeichen davor
+    FUNCTION stVor(i AS INTEGER, ende AS INTEGER) AS INTEGER
+        IF i >= LEN(zeichen) THEN RETURN ende
+        IF i < 0 THEN RETURN 0
+        IF stErstes(i) AND stand[i] > 0 THEN RETURN roh[i] - 3
+        RETURN roh[i]
+    END FUNCTION
+
+    ' ... und hinter Zeichen i: hinter einem Geloeschten auch hinter seiner
+    ' Marke, in einem Eingefuegten vor ihr (es geht darin weiter)
+    FUNCTION stHinter(i AS INTEGER) AS INTEGER
+        IF i < 0 THEN RETURN 0
+        IF stLetztes(i) AND stand[i] = 2 THEN RETURN roh[i] + 4
+        RETURN roh[i] + 1
+    END FUNCTION
+END CLASS
+
+FUNCTION aendZeileVorn(text AS STRING, pos AS INTEGER) AS INTEGER
+    IF pos <= 0 THEN RETURN 0
+    DIM k AS INTEGER = INSTRREV(text, LF, pos - 1)
+    RETURN k + 1
+END FUNCTION
+
+FUNCTION aendZeileHinten(text AS STRING, pos AS INTEGER) AS INTEGER
+    IF pos >= LEN(text) THEN RETURN LEN(text)
+    DIM k AS INTEGER = INSTR(text, LF, pos)
+    RETURN IIF(k < 0, LEN(text), k)
+END FUNCTION
+
+' Was eben am Text geschah (vorher -> jetzt) als verfolgte Aenderung: Neues
+' steht in {++ ++}, Weggenommenes bleibt in {-- --}. Weggenommenes, das
+' selbst erst eingefuegt war, ist wirklich weg. Trifft die Ruecktaste (oder
+' Entf) nur eine Marke oder schon Geloeschtes, gilt sie dem Zeichen davor
+' (dahinter). `nach`: die Marke jetzt; NIL = es ist schon richtig so.
+FUNCTION verfolgt(vorher AS STRING, jetzt AS STRING, nach AS INTEGER, rueck AS BOOLEAN) AS Verfolgt
+    IF vorher = jetzt THEN RETURN NIL
+    DIM schritte AS ARRAY OF Aenderschritt = aenderschritte(vorher, jetzt, nach)
+    DIM n AS INTEGER = LEN(schritte)
+    ' das Stueck darum: eine Zeile davor und dahinter, keine Aenderung halb
+    DIM von AS INTEGER = aendZeileVorn(vorher, aendZeileVorn(vorher, schritte[0].stelle) - 1)
+    DIM bis AS INTEGER = aendZeileHinten(vorher, aendZeileHinten(vorher, schritte[n - 1].stelle + schritte[n - 1].weg) + 1)
+    DIM marken AS ARRAY OF Aendermarke = aenderungenIn(vorher)
+    DIM a AS Aendermarke
+    FOR EACH a IN marken
+        IF a.von < bis AND a.bis > von THEN
+            von = MIN(von, a.von)
+            bis = MAX(bis, a.bis)
+        END IF
+    NEXT
+    DIM st AS Aenderstueck = NEW Aenderstueck()
+    st.stLesen(vorher, von, bis, marken)
+    ' von hinten nach vorn: die Stellen davor bleiben, wie sie waren
+    DIM markeVor AS INTEGER = -1          ' die Marke vor diesem Zeichen ...
+    DIM markeHinter AS INTEGER = -1       ' ... oder hinter diesem
+    DIM schub AS INTEGER = 0              ' so viele Zeichen kamen davor noch dazu
+    DIM k AS INTEGER
+    FOR k = n - 1 TO 0 STEP -1
+        DIM s AS Aenderschritt = schritte[k]
+        DIM vorher_n AS INTEGER = LEN(st.zeichen)
+        DIM la AS INTEGER = st.lage[s.stelle - von]
+        DIM lb AS INTEGER = st.lage[s.stelle - von + s.weg]
+        DIM ende AS INTEGER = lb
+        DIM traf AS BOOLEAN = FALSE
+        DIM j AS INTEGER
+        FOR j = lb - 1 TO la STEP -1
+            IF st.stand[j] = 0 THEN
+                st.stand[j] = 2
+                traf = TRUE
+            ELSEIF st.stand[j] = 1 THEN
+                st.stWeg(j)
+                ende = ende - 1
+                traf = TRUE
+            END IF
+        NEXT
+        IF k < n - 1 THEN
+            ' die Marke gehoert dem hintersten Schritt
+        ELSEIF s.dazu <> "" THEN
+            markeHinter = ende + LEN(s.dazu) - 1
+        ELSEIF traf THEN
+            IF rueck THEN
+                markeVor = la
+            ELSE
+                markeHinter = ende - 1
+                WHILE markeHinter >= la AND st.stand[markeHinter] <> 2
+                    markeHinter = markeHinter - 1
+                WEND
+                IF markeHinter < la THEN
+                    markeHinter = -1
+                    markeVor = la
+                END IF
+            END IF
+        ELSEIF s.weg > 0 THEN
+            ' nur eine Marke oder schon Geloeschtes: das Zeichen daneben
+            IF rueck THEN
+                j = la - 1
+                WHILE j >= 0 AND st.stand[j] = 2
+                    j = j - 1
+                WEND
+            ELSE
+                j = lb
+                WHILE j < LEN(st.stand) AND st.stand[j] = 2
+                    j = j + 1
+                WEND
+            END IF
+            IF j >= 0 AND j < LEN(st.stand) THEN
+                IF st.stand[j] = 1 THEN
+                    st.stWeg(j)
+                    markeVor = j
+                ELSE
+                    st.stand[j] = 2
+                    IF rueck THEN
+                        markeVor = j
+                    ELSE
+                        markeHinter = j
+                    END IF
+                END IF
+            ELSE
+                markeVor = IIF(rueck, la, lb)
+            END IF
+        END IF
+        DIM i AS INTEGER
+        FOR i = 0 TO LEN(s.dazu) - 1
+            ARRAY_INSERT(st.zeichen, ende + i, MID$(s.dazu, i, 1))
+            ARRAY_INSERT(st.stand, ende + i, 1)
+        NEXT
+        IF k < n - 1 THEN schub = schub + LEN(st.zeichen) - vorher_n
+    NEXT
+    DIM neu AS STRING = st.stText()
+    DIM alt AS STRING = MID$(jetzt, von, LEN(jetzt) - von - (LEN(vorher) - bis))
+    IF neu = alt THEN RETURN NIL
+    DIM marke AS INTEGER = nach
+    IF markeHinter >= 0 THEN
+        marke = von + st.stHinter(markeHinter + schub)
+    ELSEIF markeVor >= 0 THEN
+        marke = von + st.stVor(markeVor + schub, LEN(neu))
+    END IF
+    RETURN NEW Verfolgt(von, bis, neu, marke)
+END FUNCTION

@@ -97,7 +97,8 @@ END FUNCTION
 
 FUNCTION leseabsaetze(text AS STRING, von AS INTEGER, bis AS INTEGER) AS ARRAY OF Leseabsatz
     DIM aus AS ARRAY OF Leseabsatz
-    DIM alles AS STRING = REPLACE$(notizFrei$(text), REGEL_LUECKE, " ") ' ohne Notizen, gleich lang
+    ' ohne Notizen und ohne was geloescht ist, gleich lang
+    DIM alles AS STRING = REPLACE$(notizFrei$(aenderungenGedeckt$(text, REGEL_LUECKE)), REGEL_LUECKE, " ")
     IF bis < 0 THEN bis = LEN(alles)
     IF bis <= von THEN RETURN aus
     DIM ab AS INTEGER = von             ' hier beginnt die Zeile

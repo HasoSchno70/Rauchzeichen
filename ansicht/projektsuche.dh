@@ -258,12 +258,12 @@ SUB psErsetzen()
     END IF
     DIM p AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
     DIM durch AS STRING = GTK_GET_TEXT$(psErsetz)
-    GTK_TEXT_REPLACE(blatt, p, p + LEN(GTK_GET_TEXT$(psFeld)), durch)
-    GTK_TEXT_SET_CURSOR(blatt, p + LEN(durch))
+    DIM ende AS INTEGER = blattErsetzen(p, p + LEN(GTK_GET_TEXT$(psFeld)), durch)
+    GTK_TEXT_SET_CURSOR(blatt, ende)
     textHolen()
     auszeichnen()
     stueckFolgen()
-    psSpringen(trefferNach(psFund, stelleVon(offenEintrag), p + LEN(durch) - offenAb(), TRUE))
+    psSpringen(trefferNach(psFund, stelleVon(offenEintrag), ende - offenAb(), TRUE))
 END SUB
 
 ' Schreibt die Szenen um; was auf dem Blatt steht, dort: ein Schritt fuer Rueckgaengig
@@ -324,7 +324,7 @@ FUNCTION psAllesErsetzen() AS BOOLEAN
     DIM such AS STRING = GTK_GET_TEXT$(psFeld)
     DIM durch AS STRING = GTK_GET_TEXT$(psErsetz)
     DIM titel AS ARRAY OF Umschrift = titelUmschriften(psFund, such, GTK_GET_CHECKED(psGenau), GTK_GET_CHECKED(psWort), durch)
-    DIM liste AS ARRAY OF Umschrift = umschriften(psFund, LEN(such), durch)
+    DIM liste AS ARRAY OF Umschrift = umschriften(psFund, LEN(such), durch, aendVerfolgen)
     IF LEN(liste) > 0 THEN
         IF NOT psUmschreiben(liste) THEN RETURN FALSE
     END IF
