@@ -1,0 +1,381 @@
+' Rauchzeichen -- ein Buch als RTF-Datei (.rtf)
+'
+' Das aelteste Format, das fast jedes Schreibprogramm liest: Word, LibreOffice,
+' WordPad, TextEdit, Scrivener, Papyrus. Dieselben Formatvorlagen wie in der
+' Word-Datei (kern/word.dh, dieselben Masse in Twips), Fussnoten, Notizen als
+' Kommentare, Aenderungen als Ueberarbeitung, Listen, Tabellen und Bilder.
+' Weil manches Programm die Vorlagen nicht kennt, steht ihr Aussehen an jedem
+' Absatz noch einmal.
+'
+' Zwei Einrichtungen: lesbar oder als Normseite, wie bei Word.
+' Dieselben Bloecke wie HTML, EPUB und PDF (kern/buch.dh).
+' Ohne Oberflaeche; braucht buch, ausgabe (buchWort$, bildArt$), farbe und bilder.
+
+CONST RTF_SPALTE = BILD_WORD_SPALTE ' so breit ist eine Zeile, in mm
+
+CLASS Rtfbau
+    DIM vorlagen AS MAP OF STRING       ' Schluessel -> "\sN" und alles, was sie ausmacht
+    DIM tafel AS ARRAY OF STRING        ' die Vorlagen, wie sie im Kopf stehen
+    DIM farben AS ARRAY OF STRING       ' "#rrggbb"; Platz + 1 ist die Nummer in der Farbtafel
+    DIM offen AS ARRAY OF STRING        ' Notizen, die auf den naechsten Absatz warten
+    DIM listen AS ARRAY OF INTEGER      ' womit jede Nummernliste anfaengt
+    DIM zahl AS INTEGER                 ' die Nummer in der laufenden Liste
+    DIM zeile AS INTEGER                ' so breit ist der Satzspiegel, in Twips
+    DIM schrift AS STRING               ' Schrift, Groesse und Sprache des Textes
+    DIM wer AS STRING                   ' wer die Ueberarbeitungen machte ...
+    DIM wann AS STRING                  ' ... und wann (Word zaehlt Minuten, Stunden ... in Bits)
+END CLASS
+
+' --- Text -----------------------------------------------------------------------------
+
+' Ein Zeichen jenseits von ASCII: \uN, dahinter ? fuer Leser, die es nicht kennen.
+' Was nicht in 16 Bit passt, wird ein Paar (wie in UTF-16).
+FUNCTION rtfZeichen$(n AS INTEGER) AS STRING
+    IF n > 65535 THEN
+        DIM rest AS INTEGER = n - 65536
+        RETURN rtfZeichen$(55296 + rest \ 1024) + rtfZeichen$(56320 + rest MOD 1024)
+    END IF
+    RETURN "\u" + STR$(IIF(n > 32767, n - 65536, n)) + "?"
+END FUNCTION
+
+FUNCTION rtfText$(t AS STRING) AS STRING
+    DIM s AS STRING = REPLACE$(REPLACE$(REPLACE$(REPLACE$(t, CHR$(13), ""), "\", "\\"), "{", "\{"), "}", "\}")
+    IF REGEX_TEST(s, "[^\x00-\x7f]") THEN
+        DIM gesehen AS MAP OF BOOLEAN
+        DIM c AS STRING
+        FOR EACH c IN REGEX_FIND_ALL(s, "[^\x00-\x7f]")
+            IF MAPHAS(gesehen, c) THEN CONTINUE
+            MAPPUT(gesehen, c, TRUE)
+            s = REPLACE$(s, c, rtfZeichen$(ASC(c)))
+        NEXT
+    END IF
+    RETURN REPLACE$(REPLACE$(s, CHR$(9), "\tab "), LF, "\line ")
+END FUNCTION
+
+' Die Nummer einer Farbe in der Farbtafel; 0 ist "automatisch"
+FUNCTION farbNummerRtf(bau AS Rtfbau, wert AS STRING) AS INTEGER
+    DIM platz AS INTEGER = ARRAY_INDEXOF(bau.farben, LOWER$(wert))
+    IF platz < 0 THEN
+        ARRAY_PUSH(bau.farben, LOWER$(wert))
+        platz = LEN(bau.farben) - 1
+    END IF
+    RETURN platz + 1
+END FUNCTION
+
+' schraeg = die Vorlage setzt schon alles schraeg: dann steht gerade, was
+' hervorgehoben ist
+FUNCTION laufRtf$(bau AS Rtfbau, text AS STRING, stil AS STRING, schraeg AS BOOLEAN = FALSE, farbe AS STRING = "", grund AS STRING = "") AS STRING
+    DIM wie AS STRING = ""
+    IF INSTR(stil, "fett") >= 0 THEN wie = "\b"
+    IF INSTR(stil, "kursiv") >= 0 THEN wie = wie + IIF(schraeg, "\i0", "\i")
+    IF farbe <> "" THEN wie = wie + "\cf" + STR$(farbNummerRtf(bau, farbWert$(SCHRIFTFARBEN, farbe)))
+    IF grund <> "" THEN wie = wie + "\chshdng0\chcbpat" + STR$(farbNummerRtf(bau, farbWert$(GRUNDFARBEN, grund)))
+    IF wie = "" THEN RETURN rtfText$(text)
+    RETURN "{" + wie + " " + rtfText$(text) + "}"
+END FUNCTION
+
+' Ein Absatz mit seiner Vorlage; `dazu` = was er anders hat
+FUNCTION absatzRtf$(bau AS Rtfbau, vorlage AS STRING, dazu AS STRING, innen AS STRING) AS STRING
+    RETURN "\pard\plain" + bau.vorlagen[vorlage] + dazu + " " + innen + "\par" + LF
+END FUNCTION
+
+FUNCTION lageRtf$(lage AS STRING) AS STRING
+    IF lage = "" THEN RETURN ""
+    RETURN IIF(lage = "mitte", "\qc", "\qr")
+END FUNCTION
+
+FUNCTION kommentarRtf$(bau AS Rtfbau, text AS STRING) AS STRING
+    RETURN "{\*\atnid " + rtfText$(LEFT$(bau.wer, 1)) + "}{\*\atnauthor " + rtfText$(bau.wer) + "}\chatn{\*\annotation{\*\atndate " + bau.wann + "}\pard\plain" + bau.vorlagen["CommentText"] + " " + rtfText$(text) + "}"
+END FUNCTION
+
+' Ein Lauf als Ueberarbeitung: eingefuegt oder geloescht. Autor 1 in der
+' Tafel der Ueberarbeiter ist, wer das Buch schrieb.
+FUNCTION aenderungRtf$(bau AS Rtfbau, lauf AS STRING, art AS STRING) AS STRING
+    IF art = "neu" THEN RETURN "{\revised\revauth1\revdttm" + bau.wann + " " + lauf + "}"
+    RETURN "{\deleted\revauthdel1\revdttmdel" + bau.wann + " " + lauf + "}"
+END FUNCTION
+
+' Ein Absatz, dessen Ende eingefuegt oder geloescht ist: das gilt fuer sein \par
+FUNCTION absatzEndeRtf$(bau AS Rtfbau, absatz AS STRING, art AS STRING) AS STRING
+    IF art = "" OR RIGHT$(absatz, 5) <> "\par" + LF THEN RETURN absatz
+    RETURN LEFT$(absatz, LEN(absatz) - 5) + aenderungRtf$(bau, "\par", art) + LF
+END FUNCTION
+
+FUNCTION laeufeRtf$(bau AS Rtfbau, b AS Block, schraeg AS BOOLEAN = FALSE) AS STRING
+    DIM aus AS STRING = ""
+    DIM t AS STRING
+    FOR EACH t IN bau.offen
+        aus = aus + kommentarRtf$(bau, t)
+    NEXT
+    bau.offen = []
+    DIM l AS Lauf
+    FOR EACH l IN b.laeufe
+        IF l.stil = "notiz" THEN
+            aus = aus + kommentarRtf$(bau, l.text)
+        ELSEIF l.stil = "fussnote" THEN
+            aus = aus + "{\super\chftn}{\footnote\pard\plain" + bau.vorlagen["FootnoteText"] + " {\super\chftn} " + laeufeRtf$(bau, NEW Block("note", l.note)) + "}"
+        ELSEIF l.aenderung <> "" THEN
+            aus = aus + aenderungRtf$(bau, laufRtf$(bau, l.text, l.stil, schraeg, l.farbe, l.grund), l.aenderung)
+        ELSE
+            aus = aus + laufRtf$(bau, l.text, l.stil, schraeg, l.farbe, l.grund)
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' --- Bauteile -------------------------------------------------------------------------
+
+' Eine Tabelle: Linien oben, unten und zwischen den Reihen, der Kopf fett und
+' auf jeder Seite wiederholt
+FUNCTION tabelleRtf$(bau AS Rtfbau, k AS Block) AS STRING
+    DIM breit AS INTEGER = bau.zeile \ MAX(1, k.spalten)
+    DIM reihen AS INTEGER = LEN(k.zellen) \ MAX(1, k.spalten)
+    DIM s AS STRING = ""
+    DIM r AS INTEGER
+    DIM j AS INTEGER
+    FOR r = 0 TO reihen - 1
+        DIM reihe AS STRING = "\trowd\trgaph113\trqc" + IIF(r = 0, "\trhdr", "")
+        FOR j = 0 TO k.spalten - 1
+            reihe = reihe + IIF(r = 0, "\clbrdrt\brdrs\brdrw15", "") + "\clbrdrb\brdrs\brdrw" + IIF(r = reihen - 1, "15", "5") + "\cellx" + STR$(breit * (j + 1))
+        NEXT
+        s = s + reihe + LF
+        FOR j = 0 TO k.spalten - 1
+            DIM zelle AS Block = k.zellen[r * k.spalten + j]
+            IF r = 0 THEN zelle = kopfZelle(zelle)
+            DIM lage AS STRING = k.lagen[j]
+            s = s + "\pard\plain\intbl" + bau.vorlagen["Zelle"] + lageRtf$(IIF(lage = "links", "", lage)) + " " + laeufeRtf$(bau, zelle) + "\cell" + LF
+        NEXT
+        s = s + "\row" + LF
+    NEXT
+    RETURN s
+END FUNCTION
+
+' Ein Bild als eigener Absatz, darunter seine Unterschrift. Es steht selbst in
+' der Datei, als Hexadezimalzahlen.
+FUNCTION bildRtf$(b AS Buchtext, bau AS Rtfbau, k AS Block, umbruch AS STRING) AS STRING
+    DIM unter AS STRING = laeufeRtf$(bau, k)
+    DIM datei AS STRING = bildDatei$(b.ordner, k.bild)
+    IF datei = "" THEN RETURN absatzRtf$(bau, "Caption", umbruch, laufRtf$(bau, "[" + buchWort$(b.sprache, "Bild fehlt") + ": " + k.bild + "] ", "kursiv") + unter)
+    DIM w, h AS INTEGER
+    (w, h) = bildMass(datei)
+    DIM breit AS FLOAT = bildWordBreite(w, h, k.breite, RTF_SPALTE)
+    ' 1440 Twips je Zoll, 25,4 mm je Zoll
+    DIM tw AS INTEGER = MAX(1, INT(breit * 1440.0 / 25.4 + 0.5))
+    DIM th AS INTEGER = MAX(1, INT(breit * h / w * 1440.0 / 25.4 + 0.5))
+    DIM hex AS STRING = REGEX_REPLACE(BUFFER_TO_HEX$(FILE_READ_BYTES(datei)), "(.{128})", "\1" + LF)
+    DIM bild AS STRING = "{\*\shppict{\pict" + IIF(bildArt$(datei) = "image/png", "\pngblip", "\jpegblip") + "\picw" + STR$(w) + "\pich" + STR$(h) + "\picwgoal" + STR$(tw) + "\pichgoal" + STR$(th) + LF + hex + "}}"
+    RETURN absatzRtf$(bau, "Bild", umbruch + IIF(unter = "", "", "\keepn"), bild) + IIF(unter = "", "", absatzRtf$(bau, "Caption", "", unter))
+END FUNCTION
+
+' Das Inhaltsverzeichnis: ein Feld, das Word mit Seitenzahlen neu baut; bis
+' dahin stehen die Kapitel schon da
+FUNCTION verzeichnisRtf$(b AS Buchtext, bau AS Rtfbau) AS STRING
+    DIM teile AS BOOLEAN = hatTeile(b)
+    DIM s AS STRING = absatzRtf$(bau, "TOCHeading", "", rtfText$(buchWort$(b.sprache, "Inhalt")))
+    s = s + "{\field\fldedit{\*\fldinst TOC \\o " + CHR$(34) + "1-" + IIF(teile, "2", "1") + CHR$(34) + " \\h \\z \\u }{\fldrslt " + LF
+    DIM k AS Block
+    FOR EACH k IN b.bloecke
+        IF k.art <> "teil" AND k.art <> "kapitel" THEN CONTINUE
+        s = s + absatzRtf$(bau, IIF(teile AND k.art = "kapitel", "TOC2", "TOC1"), "", rtfText$(blockText$(k)))
+    NEXT
+    RETURN s + "}}" + LF
+END FUNCTION
+
+' Widmung oder Impressum auf einer neuen Seite; `lage` hat die Vorlage schon
+FUNCTION vorspannRtf$(bau AS Rtfbau, bloecke AS ARRAY OF Block, vorlage AS STRING, lage AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM vorn AS STRING = "\pagebb"
+    IF vorlage = "Widmung" AND LEN(bloecke) > 0 THEN
+        ' wie bei Word: ein leerer Absatz traegt den Umbruch, der Abstand gilt dahinter
+        aus = absatzRtf$(bau, vorlage, vorn, "")
+        vorn = "\sb2700"
+    END IF
+    DIM k AS Block
+    FOR EACH k IN bloecke
+        DIM innen AS STRING = JOIN$([laufRtf$(bau, l.text, l.stil, FALSE, l.farbe, l.grund) FOR l IN k.laeufe], "")
+        aus = aus + absatzRtf$(bau, vorlage, vorn + IIF(k.lage = lage, "", lageRtf$(k.lage)), innen)
+        vorn = ""
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION dokumentRtf$(b AS Buchtext, bau AS Rtfbau, norm AS BOOLEAN, titelei AS BOOLEAN) AS STRING
+    DIM zeilen AS ARRAY OF STRING
+    DIM teile AS BOOLEAN = hatTeile(b)
+    IF titelei THEN
+        ARRAY_PUSH(zeilen, absatzRtf$(bau, "Title", "", rtfText$(b.titel)))
+        IF b.autor <> "" THEN ARRAY_PUSH(zeilen, absatzRtf$(bau, "Subtitle", "", rtfText$(b.autor)))
+        ARRAY_PUSH(zeilen, vorspannRtf$(bau, impressumBloecke(b), "Impressum", ""))
+        ARRAY_PUSH(zeilen, vorspannRtf$(bau, widmungBloecke(b), "Widmung", "mitte"))
+        IF ueberschriftenAnzahl(b) > 1 THEN ARRAY_PUSH(zeilen, verzeichnisRtf$(b, bau))
+    END IF
+    DIM frisch AS BOOLEAN = TRUE        ' nach einer Ueberschrift oder Luecke: kein Einzug
+    DIM vorher AS STRING = ""
+    DIM neu AS BOOLEAN = titelei        ' der Text faengt auf einer neuen Seite an
+    DIM k AS Block
+    FOR EACH k IN b.bloecke
+        IF k.art = "notiz" THEN
+            ARRAY_PUSH(bau.offen, k.laeufe[0].text)
+            CONTINUE
+        END IF
+        DIM innen AS STRING = ""
+        IF k.art <> "wechsel" AND k.art <> "bild" AND k.art <> "tabelle" THEN innen = laeufeRtf$(bau, k, k.art = "zitat" AND NOT norm)
+        ' Teil und Kapitel fangen von selbst auf einer neuen an
+        DIM umbruch AS STRING = IIF(neu AND k.art <> "teil" AND k.art <> "kapitel", "\pagebb", "")
+        neu = FALSE
+        SELECT CASE k.art
+            CASE "teil", "kapitel"
+                ARRAY_PUSH(zeilen, absatzRtf$(bau, IIF(teile AND k.art = "kapitel", "Heading2", "Heading1"), "", innen))
+            CASE "zwischen"
+                ' mit Teilen eine Ebene tiefer
+                ARRAY_PUSH(zeilen, absatzRtf$(bau, IIF(teile, "Heading3", "Heading2"), umbruch, innen))
+            CASE "wechsel"
+                ARRAY_PUSH(zeilen, absatzRtf$(bau, "Szenenwechsel", "", "* * *"))
+            CASE "bild"
+                ARRAY_PUSH(zeilen, bildRtf$(b, bau, k, umbruch))
+            CASE "tabelle"
+                IF umbruch <> "" OR vorher = "tabelle" THEN ARRAY_PUSH(zeilen, absatzRtf$(bau, "Normal", umbruch, ""))
+                ARRAY_PUSH(zeilen, tabelleRtf$(bau, k))
+            CASE "zitat"
+                ARRAY_PUSH(zeilen, absatzRtf$(bau, "Quote", umbruch + lageRtf$(k.lage), innen))
+            CASE "brief"
+                ARRAY_PUSH(zeilen, absatzRtf$(bau, "Brief", umbruch + lageRtf$(k.lage), innen))
+            CASE "punkt"
+                ARRAY_PUSH(zeilen, absatzRtf$(bau, "ListBullet", umbruch + "\ls1\ilvl0", "{\listtext\pard\plain " + rtfZeichen$(8226) + "\tab}" + innen))
+            CASE "nummer"
+                IF vorher <> "nummer" THEN
+                    ARRAY_PUSH(bau.listen, MAX(1, INT(VAL(k.marke))))
+                    bau.zahl = bau.listen[LEN(bau.listen) - 1]
+                END IF
+                ARRAY_PUSH(zeilen, absatzRtf$(bau, "ListNumber", umbruch + "\ls" + STR$(LEN(bau.listen) + 1) + "\ilvl0", "{\listtext\pard\plain " + STR$(bau.zahl) + ".\tab}" + innen))
+                bau.zahl = bau.zahl + 1
+            CASE ELSE
+                ' wo sich die Ausrichtung aendert, ist eine Zeile Luft und kein Einzug
+                DIM luft AS BOOLEAN = LEFT$(vorher, 6) = "absatz" AND vorher <> blockSorte$(k)
+                ARRAY_PUSH(zeilen, absatzRtf$(bau, IIF(frisch OR luft OR k.lage <> "", "ErsterAbsatz", "Normal"), umbruch + IIF(luft, "\sb" + IIF(norm, "465", "240"), "") + lageRtf$(k.lage), innen))
+        END SELECT
+        IF k.ende <> "" THEN zeilen[LEN(zeilen) - 1] = absatzEndeRtf$(bau, zeilen[LEN(zeilen) - 1], k.ende)
+        frisch = k.art <> "absatz"
+        vorher = blockSorte$(k)
+    NEXT
+    ' auch hinter einer Tabelle am Schluss steht noch ein Absatz
+    IF LEN(bau.offen) > 0 OR vorher = "tabelle" THEN ARRAY_PUSH(zeilen, absatzRtf$(bau, "Normal", "", laeufeRtf$(bau, NEW Block("absatz", []))))
+    RETURN JOIN$(zeilen, "")
+END FUNCTION
+
+' --- Vorlagen -------------------------------------------------------------------------
+
+' Eine Formatvorlage: `nr` ist ihre Nummer (\sN), `basis` und `danach` die von
+' anderen. Die englischen Namen kennt Word und zeigt sie uebersetzt.
+SUB vorlageRtf(bau AS Rtfbau, nr AS INTEGER, schluessel AS STRING, name AS STRING, basis AS INTEGER, danach AS INTEGER, absatz AS STRING, zeichen AS STRING)
+    DIM wie AS STRING = "\s" + STR$(nr) + absatz + bau.schrift + zeichen
+    MAPPUT(bau.vorlagen, schluessel, wie)
+    ARRAY_PUSH(bau.tafel, "{" + wie + IIF(basis >= 0, "\sbasedon" + STR$(basis), "") + "\snext" + STR$(danach) + " " + rtfText$(name) + ";}")
+END SUB
+
+SUB vorlagenRtf(b AS Buchtext, bau AS Rtfbau, norm AS BOOLEAN)
+    DIM teile AS BOOLEAN = hatTeile(b)
+    ' wie hoch eine Zeile ist: genau 0,82 cm auf der Normseite, sonst 140 %
+    DIM zeile AS STRING = IIF(norm, "\sb0\sa0\sl-465\slmult0", "\sb0\sa0\sl336\slmult1")
+    DIM eng AS STRING = "\sl240\slmult1"
+    vorlageRtf(bau, 0, "Normal", "Normal", -1, 0, zeile + IIF(norm, "\fi432", "\fi340"), "")
+    vorlageRtf(bau, 1, "ErsterAbsatz", "Erster Absatz", 0, 0, zeile + "\fi0", "")
+    IF norm THEN
+        vorlageRtf(bau, 2, "Heading1", "heading 1", 0, 1, "\keepn\keep\pagebb\sa465\fi0\sl-465\slmult0\outlinelevel0", "\b")
+        vorlageRtf(bau, 3, "Heading2", "heading 2", 0, 1, IIF(teile, "\keepn\keep\pagebb\sa465", "\keepn\keep\sb465") + "\fi0\sl-465\slmult0\outlinelevel1", "\b")
+        vorlageRtf(bau, 4, "Heading3", "heading 3", 0, 1, "\keepn\keep\sb465\fi0\sl-465\slmult0\outlinelevel2", "\b")
+        vorlageRtf(bau, 5, "Title", "Title", 0, 6, "\sb3720\sa465\sl-465\slmult0\fi0\qc", "\b")
+        vorlageRtf(bau, 6, "Subtitle", "Subtitle", 0, 0, zeile + "\fi0\qc", "")
+        vorlageRtf(bau, 7, "Quote", "Quote", 0, 0, zeile + "\li576\fi0", "")
+        vorlageRtf(bau, 8, "Brief", "Brief", 0, 8, zeile + "\li576\ri576\fi0", "")
+        vorlageRtf(bau, 9, "Szenenwechsel", "Szenenwechsel", 0, 1, zeile + "\fi0\qc", "")
+    ELSE
+        DIM mitte AS STRING = "\keepn\keep\pagebb\sb1200\sa600\fi0\qc"
+        vorlageRtf(bau, 2, "Heading1", "heading 1", 0, 1, mitte + "\outlinelevel0", "\b\fs36")
+        vorlageRtf(bau, 3, "Heading2", "heading 2", 0, 1, IIF(teile, mitte, "\keepn\keep\sb360\sa120\fi0") + "\outlinelevel1", "\b\fs" + IIF(teile, "32", "26"))
+        vorlageRtf(bau, 4, "Heading3", "heading 3", 0, 1, "\keepn\keep\sb360\sa120\fi0\outlinelevel2", "\b\fs26")
+        vorlageRtf(bau, 5, "Title", "Title", 0, 6, "\sb3600\sa240\sl264\slmult1\fi0\qc", "\fs52")
+        vorlageRtf(bau, 6, "Subtitle", "Subtitle", 0, 0, zeile + "\fi0\qc", "\fs26")
+        vorlageRtf(bau, 7, "Quote", "Quote", 0, 0, "\sb120\sa120\sl336\slmult1\li680\ri680\fi0", "\i")
+        vorlageRtf(bau, 8, "Brief", "Brief", 0, 8, "\sb0\sa120\sl336\slmult1\li680\ri680\fi0", "")
+        vorlageRtf(bau, 9, "Szenenwechsel", "Szenenwechsel", 0, 1, "\keepn\sb240\sa240\sl336\slmult1\fi0\qc", "")
+    END IF
+    vorlageRtf(bau, 10, "Widmung", "Widmung", 0, 10, zeile + "\fi0\qc", "")
+    vorlageRtf(bau, 11, "Impressum", "Impressum", 0, 11, zeile + "\fi0", IIF(norm, "", "\fs19"))
+    vorlageRtf(bau, 12, "ListBullet", "List Bullet", 0, 12, zeile + "\fi-340\li567", "")
+    vorlageRtf(bau, 13, "ListNumber", "List Number", 0, 13, zeile + "\fi-453\li680", "")
+    vorlageRtf(bau, 14, "TOCHeading", "TOC Heading", 0, 0, "\pagebb\sa300\fi0", "\b")
+    DIM rechts AS STRING = "\tqr\tldot\tx" + IIF(norm, "8640", "8730")
+    vorlageRtf(bau, 15, "TOC1", "toc 1", 0, 0, zeile + rechts + "\fi0", "")
+    vorlageRtf(bau, 16, "TOC2", "toc 2", 0, 0, zeile + rechts + "\li340\fi0", "")
+    vorlageRtf(bau, 17, "Header", "header", 0, 17, "\tqr\tx8640" + eng + "\fi0", "\fs20")
+    vorlageRtf(bau, 18, "Footer", "footer", 0, 18, eng + "\fi0\qc", "\fs20")
+    vorlageRtf(bau, 19, "CommentText", "annotation text", 0, 19, eng + "\fi0", "\fs20")
+    ' ein Bild braucht seine eigene Hoehe, auch wo jede Zeile gleich hoch ist
+    vorlageRtf(bau, 20, "Bild", "Bild", 0, 21, "\sb240\sa120" + eng + "\fi0\qc", "")
+    vorlageRtf(bau, 21, "Caption", "caption", 0, 1, "\sa240" + eng + "\fi0\qc", IIF(norm, "", "\fs20"))
+    vorlageRtf(bau, 22, "FootnoteText", "footnote text", 0, 22, eng + "\fi0", "\fs" + IIF(norm, "20", "19"))
+    vorlageRtf(bau, 23, "Zelle", "Table Contents", 0, 23, "\sb40\sa40" + eng + "\fi0", "")
+END SUB
+
+' Liste 1 sind die Punkte, ab 2 jede Nummernliste fuer sich
+FUNCTION listenRtf$(bau AS Rtfbau) AS STRING
+    DIM s AS STRING = "{\*\listtable" + LF
+    s = s + "{\list\listtemplateid1\listsimple{\listlevel\levelnfc23\levelnfcn23\leveljc0\leveljcn0\levelfollow0\levelstartat1{\leveltext\'01" + rtfZeichen$(8226) + ";}{\levelnumbers;}\fi-340\li567}{\listname ;}\listid1}" + LF
+    s = s + "{\list\listtemplateid2\listsimple{\listlevel\levelnfc0\levelnfcn0\leveljc0\leveljcn0\levelfollow0\levelstartat1{\leveltext\'02\'00.;}{\levelnumbers\'01;}\fi-453\li680}{\listname ;}\listid2}}" + LF
+    s = s + "{\*\listoverridetable{\listoverride\listid1\listoverridecount0\ls1}"
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(bau.listen) - 1
+        s = s + "{\listoverride\listid2\listoverridecount1{\lfolevel\listoverridestartat\levelstartat" + STR$(bau.listen[i]) + "}\ls" + STR$(i + 2) + "}"
+    NEXT
+    RETURN s + "}" + LF
+END FUNCTION
+
+' --- Zusammenbauen ------------------------------------------------------------------
+
+' Wann, wie Word es in einer Zahl haelt: Minute, Stunde, Tag, Monat, Jahr seit 1900
+FUNCTION rtfZeit$(zeit AS STRING) AS STRING
+    IF NOT REGEX_TEST(zeit, "^\d{4}-\d\d-\d\dT\d\d:\d\d") THEN RETURN "0"
+    DIM jahr AS INTEGER = INT(VAL(LEFT$(zeit, 4)))
+    DIM n AS INTEGER = INT(VAL(MID$(zeit, 14, 2))) + INT(VAL(MID$(zeit, 11, 2))) * 64 + INT(VAL(MID$(zeit, 8, 2))) * 2048 + INT(VAL(MID$(zeit, 5, 2))) * 65536 + (jahr - 1900) * 1048576
+    RETURN STR$(n)
+END FUNCTION
+
+' zeit = wann die Fassung entstand, "2026-12-12T10:00:00Z"
+FUNCTION buchRtf(b AS Buchtext, norm AS BOOLEAN, titelei AS BOOLEAN, zeit AS STRING, familie AS STRING = "Georgia") AS BUFFER
+    DIM bau AS Rtfbau = NEW Rtfbau()
+    bau.wer = IIF(b.autor = "", "Rauchzeichen", b.autor)
+    bau.wann = rtfZeit$(zeit)
+    bau.zeile = IIF(norm, 8640, 8730)
+    DIM sprache AS STRING = IIF(b.sprache = "en", "1033", "1031")
+    bau.schrift = "\f0\fs" + IIF(norm, "24", "23") + "\lang" + sprache
+    vorlagenRtf(b, bau, norm)
+    DIM rumpf AS STRING = dokumentRtf$(b, bau, norm, titelei)
+
+    DIM s AS STRING = "{\rtf1\ansi\ansicpg1252\uc1\deff0\deflang" + sprache + "\deftab709" + LF
+    s = s + "{\fonttbl{\f0\fnil\fcharset0 " + rtfText$(IIF(norm, "Courier New", familie)) + ";}}" + LF
+    s = s + "{\colortbl;"
+    DIM f AS STRING
+    FOR EACH f IN bau.farben
+        s = s + "\red" + STR$(VAL("&H" + MID$(f, 1, 2))) + "\green" + STR$(VAL("&H" + MID$(f, 3, 2))) + "\blue" + STR$(VAL("&H" + MID$(f, 5, 2))) + ";"
+    NEXT
+    s = s + "}" + LF
+    s = s + "{\stylesheet" + LF + JOIN$(bau.tafel, LF) + LF + "{\*\cs30\super footnote reference;}}" + LF
+    s = s + listenRtf$(bau)
+    s = s + "{\*\revtbl {Unknown;}{" + rtfText$(bau.wer) + ";}}" + LF
+    s = s + "{\info{\title " + rtfText$(b.titel) + "}" + IIF(b.autor = "", "", "{\author " + rtfText$(b.autor) + "}")
+    IF REGEX_TEST(zeit, "^\d{4}-\d\d-\d\dT\d\d:\d\d") THEN s = s + "{\creatim\yr" + LEFT$(zeit, 4) + "\mo" + STR$(INT(VAL(MID$(zeit, 5, 2)))) + "\dy" + STR$(INT(VAL(MID$(zeit, 8, 2)))) + "\hr" + STR$(INT(VAL(MID$(zeit, 11, 2)))) + "\min" + STR$(INT(VAL(MID$(zeit, 14, 2)))) + "}"
+    s = s + "{\*\company Rauchzeichen}}" + LF
+    ' A4; eine Normseite: 60 Zeichen zu 7,2 Punkt, 30 Zeilen zu 8,2 mm
+    s = s + "\paperw11906\paperh16838" + IIF(norm, "\margt1814\margr1530\margb960\margl1701\headery850\footery500", "\margt1418\margr1588\margb1588\margl1588\headery709\footery850") + "\widowctrl\ftnbj\ftnnar" + LF
+    s = s + "\sectd" + IIF(titelei, "\titlepg", "") + LF
+    DIM zahl AS STRING = "{\field{\*\fldinst PAGE }{\fldrslt 1}}"
+    IF norm THEN
+        DIM kopf AS STRING = IIF(b.autor = "", b.titel, b.autor + " · " + b.titel)
+        IF LEN(kopf) > 50 THEN kopf = LEFT$(kopf, 49) + "…"
+        s = s + "{\header\pard\plain" + bau.vorlagen["Header"] + " " + rtfText$(kopf) + "\tab " + rtfText$(buchWort$(b.sprache, "Seite")) + " " + zahl + "\par}" + LF
+    ELSE
+        s = s + "{\footer\pard\plain" + bau.vorlagen["Footer"] + " " + zahl + "\par}" + LF
+    END IF
+    RETURN BUFFER_FROM_STRING(s + rumpf + "}" + LF)
+END FUNCTION

@@ -39,12 +39,17 @@ FUNCTION istOdt(p AS STRING) AS BOOLEAN
     RETURN REGEX_TEST(p, "(?i)\.(odt|ott|fodt)$")
 END FUNCTION
 
-FUNCTION odtLesen(datei AS STRING) AS Wordfund
+FUNCTION odtLeser() AS Odtleser
     DIM o AS Odtleser = NEW Odtleser()
     o.z = NEW Wordleser()
     o.z.fund = NEW Wordfund()
     o.z.groesse = 24
     o.z.fund.spalte = 160.0
+    RETURN o
+END FUNCTION
+
+FUNCTION odtLesen(datei AS STRING) AS Wordfund
+    DIM o AS Odtleser = odtLeser()
     DIM inhalt AS XML_HANDLE
     IF LOWER$(RIGHT$(datei, 5)) = ".fodt" THEN
         DIM flach AS STRING = READALL(datei)
@@ -69,6 +74,11 @@ FUNCTION odtLesen(datei AS STRING) AS Wordfund
         inhalt = odtXml(ZIP_READ$(datei, "content.xml"))
         odtVorlagenLesen(o, inhalt)
     END IF
+    RETURN odtAuswerten(o, inhalt)
+END FUNCTION
+
+' Was im Dokument steht; Kopf und Vorlagen sind schon gelesen
+FUNCTION odtAuswerten(o AS Odtleser, inhalt AS XML_HANDLE) AS Wordfund
     IF NOT XML_HAS(inhalt, "office:body/office:text") THEN THROW "In der Datei steht kein Text, den Rauchzeichen lesen kann."
     DIM rumpf AS XML_HANDLE = XML_FIND(inhalt, "office:body/office:text")
     IF XML_HAS(rumpf, "text:tracked-changes") THEN odtAenderungenLesen(o, XML_FIND(rumpf, "text:tracked-changes"))

@@ -5,7 +5,7 @@
 '
 ' Gemerkt wird, was zuletzt bei welchem Buch oder Text daneben stand.
 
-CONST FILTER_NEBEN = "Texte, Word und OpenDocument|*.md;*.txt;*.markdown;*.text;*.docx;*.odt;*.fodt"
+CONST FILTER_NEBEN = "Texte, Word, OpenDocument und RTF|*.md;*.txt;*.markdown;*.text;*.docx;*.odt;*.fodt;*.rtf"
 CONST NB_BLATT_MIN = 480             ' so viel behaelt das Blatt, sonst weicht das Feld rechts
 CONST NB_BLATT_ENG = 400             ' und so viel, wenn es doch offen ist
 

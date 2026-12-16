@@ -1,0 +1,9 @@
+' Gemeinsames der Faelle in rtf.dhtest
+IMPORT "_odt.dh"
+
+SUB rtfZeigen(datei AS STRING)
+    DIM f AS Wordfund = rtfLesen(datei)
+    PRINT "["; f.titel; "] ["; f.autor; "] "; f.kapitel
+    PRINT f.text;
+    PRINT "("; REPLACE$(wordBericht$(f), LF, " / "); ")"
+END SUB

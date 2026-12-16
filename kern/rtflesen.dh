@@ -1,0 +1,895 @@
+' Rauchzeichen -- eine RTF-Datei lesen: aus ihr wird Markdown
+'
+' RTF ist ein Strom aus Gruppen { }, Steuerwoertern (\b, \par, \s3 ...) und
+' Text. Was darin steht, uebersetzt dieser Leser in ein flaches OpenDocument
+' (wie eine .fodt) und gibt es dem Leser fuer ODT (kern/odtlesen.dh): Vorlagen
+' werden Vorlagen, Fett und Kursiv, Farben und versteckter Text Zeichenvorlagen,
+' \footnote eine Fussnote, \annotation ein Kommentar, \revised und \deleted
+' Aenderungen, \ls eine Liste, \intbl \cell \row eine Tabelle, \pict ein Bild.
+' Kopf- und Fusszeilen, Felder (ausser ihrem Ergebnis), Inhaltsverzeichnisse und
+' Zeichnungen bleiben draussen.
+' Ohne Oberflaeche; braucht odtlesen und odt (odtText$, odtKopf$).
+
+' Die Zeichen 128 bis 159 in Windows-1252; der Rest ist wie in Unicode
+DIM RTF_1252 AS ARRAY OF INTEGER = [8364, 129, 8218, 402, 8222, 8230, 8224, 8225, 710, 8240, 352, 8249, 338, 141, 381, 143, 144, 8216, 8217, 8220, 8221, 8226, 8211, 8212, 732, 8482, 353, 8250, 339, 157, 382, 376]
+
+' Was in einer Gruppe gilt; jede { bekommt eine Kopie, } stellt die alte wieder her
+CLASS Rtfstand
+    DIM ziel AS STRING          ' wohin Text geht: "text", "weg", "farben", "vorlagen", "info", "autor", "atnautor", "bild", "feld", "listen", "ueber"
+    DIM fett AS INTEGER         ' -1 = wie die Vorlage
+    DIM kursiv AS INTEGER
+    DIM farbe AS INTEGER        ' Nummer in der Farbtafel, 0 = keine
+    DIM grund AS INTEGER
+    DIM versteckt AS BOOLEAN
+    DIM neu AS BOOLEAN          ' eingefuegt (\revised)
+    DIM weg AS BOOLEAN          ' geloescht (\deleted)
+    DIM uc AS INTEGER           ' wie viele Zeichen hinter \uN fuer alte Leser stehen
+    DIM vorlage AS INTEGER      ' \sN des Absatzes
+    DIM lage AS STRING          ' "", "mitte", "rechts"
+    DIM umbruch AS BOOLEAN
+    DIM intbl AS BOOLEAN
+    DIM ls AS INTEGER           ' Liste, 0 = keine
+    DIM ilvl AS INTEGER
+    DIM ebene AS INTEGER        ' Gliederungsebene, -1 = keine
+END CLASS
+
+FUNCTION rtfKopie(a AS Rtfstand) AS Rtfstand
+    DIM b AS Rtfstand = NEW Rtfstand()
+    b.ziel = a.ziel
+    b.fett = a.fett
+    b.kursiv = a.kursiv
+    b.farbe = a.farbe
+    b.grund = a.grund
+    b.versteckt = a.versteckt
+    b.neu = a.neu
+    b.weg = a.weg
+    b.uc = a.uc
+    b.vorlage = a.vorlage
+    b.lage = a.lage
+    b.umbruch = a.umbruch
+    b.intbl = a.intbl
+    b.ls = a.ls
+    b.ilvl = a.ilvl
+    b.ebene = a.ebene
+    RETURN b
+END FUNCTION
+
+' Wohin die Absaetze gerade gehen: in den Text, eine Fussnote, einen Kommentar
+CLASS Rtfpuffer
+    DIM art AS STRING           ' "haupt", "fussnote", "endnote", "kommentar"
+    DIM tiefe AS INTEGER        ' schliesst sich die Gruppe dieser Tiefe, ist er fertig
+    DIM aus AS ARRAY OF STRING  ' fertige Absaetze
+    DIM lauf AS STRING          ' der Absatz, der gerade entsteht
+    DIM wer AS STRING           ' Kommentar: wer ihn schrieb
+    DIM offen AS STRING         ' die Einfuegung, die gerade laeuft
+    DIM wegLetzt AS INTEGER     ' die letzte Loeschung in diesem Absatz ...
+    DIM wegStelle AS INTEGER    ' ... und wo sie endet: was direkt dahinter geloescht ist, kommt dazu
+END CLASS
+
+' Eine Formatvorlage aus \stylesheet
+CLASS Rtfvorlage
+    DIM nr AS INTEGER
+    DIM art AS STRING           ' "absatz" oder "anders"
+    DIM name AS STRING
+    DIM basis AS INTEGER
+    DIM fett AS INTEGER
+    DIM kursiv AS INTEGER
+    DIM gross AS INTEGER        ' halbe Punkt
+    DIM lage AS STRING
+    DIM umbruch AS BOOLEAN
+    DIM ebene AS INTEGER
+    DIM tiefe AS INTEGER
+END CLASS
+
+CLASS Rtfwandler
+    DIM st AS Rtfstand
+    DIM stapel AS ARRAY OF Rtfstand
+    DIM puffer AS Rtfpuffer
+    DIM puffers AS ARRAY OF Rtfpuffer
+    DIM stern AS BOOLEAN        ' \* davor: ein Ziel, das man auslassen darf
+    DIM springen AS INTEGER     ' Zeichen, die hinter \uN noch auszulassen sind
+    DIM hoch AS INTEGER         ' die erste Haelfte eines Zeichenpaars
+    DIM text AS STRING          ' Text, der noch in keinen Lauf geschrieben ist ...
+    DIM textStand AS Rtfstand   ' ... und wie er aussieht
+    ' Farben
+    DIM farben AS ARRAY OF STRING
+    DIM rot AS INTEGER
+    DIM gruen AS INTEGER
+    DIM blau AS INTEGER
+    DIM farbeDa AS BOOLEAN
+    ' Vorlagen
+    DIM eintrag AS Rtfvorlage
+    DIM vorlagen AS ARRAY OF STRING
+    DIM bekannt AS MAP OF Rtfvorlage
+    DIM gross AS INTEGER        ' Schrift des Textes, halbe Punkt
+    DIM auto AS ARRAY OF STRING
+    DIM autoNamen AS MAP OF STRING
+    ' Aenderungen
+    DIM regionArt AS ARRAY OF STRING
+    DIM regionInnen AS ARRAY OF STRING
+    ' Kopf
+    DIM autor AS STRING         ' der Titel steht im Text, mit der Vorlage Title
+    DIM atnAutor AS STRING
+    DIM feldBefehl AS STRING
+    DIM feldAus AS BOOLEAN      ' das Ergebnis des Feldes faellt weg (ein Verzeichnis)
+    ' Bild
+    DIM bild AS ARRAY OF STRING
+    DIM bildArt AS STRING
+    DIM bildBreite AS INTEGER   ' Twips
+    DIM bildSkala AS INTEGER
+    DIM umbruch AS BOOLEAN      ' \page: der naechste Absatz faengt eine neue Seite an
+    ' Tabelle
+    DIM reihen AS ARRAY OF STRING
+    DIM zellen AS ARRAY OF STRING
+    DIM zelle AS STRING
+    ' Listen
+    DIM listeTiefe AS INTEGER
+    DIM listeLs AS INTEGER
+    DIM listeStart AS STRING
+    DIM gesehen AS MAP OF BOOLEAN
+    DIM lsListe AS MAP OF INTEGER
+    DIM lsStart AS MAP OF INTEGER
+    DIM listArten AS MAP OF STRING
+    DIM listStarts AS MAP OF INTEGER
+    DIM ebenenArt AS ARRAY OF STRING
+    DIM ebenenStart AS ARRAY OF INTEGER
+    DIM ueberListe AS INTEGER
+    DIM ueberStart AS INTEGER
+    DIM listStile AS MAP OF BOOLEAN
+    ' Seite
+    DIM papier AS INTEGER
+    DIM links AS INTEGER
+    DIM rechts AS INTEGER
+END CLASS
+
+FUNCTION istRtf(p AS STRING) AS BOOLEAN
+    RETURN REGEX_TEST(p, "(?i)\.rtf$")
+END FUNCTION
+
+FUNCTION rtfLesen(datei AS STRING) AS Wordfund
+    ' RTF ist 7 Bit; was darueber liegt, nimmt Latin-1 Byte fuer Byte
+    DIM rtf AS STRING = FILE_READ$(datei, "latin1")
+    IF NOT REGEX_TEST(LEFT$(rtf, 100), "^\s*\{\\rtf") THEN THROW "Das ist keine RTF-Datei."
+    DIM o AS Odtleser = odtLeser()
+    DIM inhalt AS XML_HANDLE = odtXml(rtfNachOdt$(rtf))
+    odtKopfLesen(o, inhalt)
+    odtVorlagenLesen(o, inhalt)
+    RETURN odtAuswerten(o, inhalt)
+END FUNCTION
+
+' --- Uebersetzen -----------------------------------------------------------------------
+
+FUNCTION rtfNachOdt$(rtf AS STRING) AS STRING
+    DIM w AS Rtfwandler = NEW Rtfwandler()
+    w.st = NEW Rtfstand()
+    w.st.ziel = "text"
+    w.st.fett = -1
+    w.st.kursiv = -1
+    w.st.uc = 1
+    w.st.ebene = -1
+    w.puffer = NEW Rtfpuffer()
+    w.puffer.art = "haupt"
+    w.puffer.wegLetzt = -1
+    w.gross = 24
+    w.papier = 12240
+    w.links = 1800
+    w.rechts = 1800
+    DIM teile AS ARRAY OF STRING = REGEX_FIND_ALL(rtf, "\\[a-zA-Z]+(?:-?[0-9]+)? ?|\\'[0-9a-fA-F]{2}|\\[^a-zA-Z]|[{}]|[^\\{}\r\n]+")
+    DIM t AS STRING
+    FOR EACH t IN teile
+        IF t = "{" THEN
+            w.springen = 0
+            rtfAuf(w)
+        ELSEIF t = "}" THEN
+            w.springen = 0
+            rtfZu(w)
+        ELSEIF LEFT$(t, 2) = "\'" THEN
+            IF w.springen > 0 THEN
+                w.springen = w.springen - 1
+                CONTINUE
+            END IF
+            DIM n AS INTEGER = VAL("&H" + MID$(t, 2, 2))
+            IF n >= 128 AND n < 160 THEN n = RTF_1252[n - 128]
+            rtfText(w, CHR$(n))
+        ELSEIF LEFT$(t, 1) = "\" THEN
+            IF REGEX_TEST(t, "^\\[a-zA-Z]") THEN
+                IF w.springen > 0 THEN w.springen = w.springen - 1
+                IF RIGHT$(t, 1) = " " THEN t = LEFT$(t, LEN(t) - 1)
+                DIM k AS INTEGER = LEN(t)
+                WHILE k > 2 AND INSTR("0123456789-", MID$(t, k - 1, 1)) >= 0
+                    k = k - 1
+                WEND
+                rtfWort(w, MID$(t, 1, k - 1), MID$(t, k) <> "", INT(VAL(MID$(t, k))))
+            ELSE
+                w.springen = 0
+                rtfZeichen(w, MID$(t, 1, 1))
+            END IF
+        ELSE
+            IF w.springen > 0 THEN
+                DIM weg AS INTEGER = MIN(w.springen, LEN(t))
+                w.springen = w.springen - weg
+                t = MID$(t, weg)
+                IF t = "" THEN CONTINUE
+            END IF
+            rtfText(w, t)
+        END IF
+    NEXT
+    ' was offen blieb
+    WHILE LEN(w.stapel) > 0
+        rtfZu(w)
+    WEND
+    rtfTextZu(w)
+    IF w.puffer.lauf <> "" THEN rtfAbsatzZu(w, "")
+    IF w.puffer.offen <> "" THEN
+        rtfEinfuegungZu(w)
+        rtfAbsatzZu(w, "")
+    END IF
+    rtfTabelleZu(w)
+    rtfListeZu(w)
+    RETURN rtfDokument$(w)
+END FUNCTION
+
+SUB rtfAuf(w AS Rtfwandler)
+    ARRAY_PUSH(w.stapel, w.st)
+    w.st = rtfKopie(w.st)
+    IF w.st.ziel = "vorlagen" THEN
+        ' jede Gruppe in \stylesheet ist eine Vorlage
+        w.eintrag = NEW Rtfvorlage()
+        w.eintrag.art = "absatz"
+        w.eintrag.basis = -1
+        w.eintrag.fett = -1
+        w.eintrag.kursiv = -1
+        w.eintrag.ebene = -1
+        w.eintrag.tiefe = LEN(w.stapel)
+    END IF
+END SUB
+
+SUB rtfZu(w AS Rtfwandler)
+    IF LEN(w.stapel) = 0 THEN RETURN
+    DIM alt AS Rtfstand = w.st
+    w.st = w.stapel[LEN(w.stapel) - 1]
+    ARRAY_REMOVE_AT(w.stapel, LEN(w.stapel) - 1)
+    w.stern = FALSE
+    IF alt.ziel = "bild" AND w.st.ziel <> "bild" THEN rtfBildFertig(w)
+    IF alt.ziel = "feld" AND w.st.ziel <> "feld" THEN w.feldAus = REGEX_TEST(TRIM$(w.feldBefehl), "(?i)^(TOC|PAGE|NUMPAGES|SECTIONPAGES)\b")
+    IF w.eintrag <> NIL THEN
+        IF LEN(w.stapel) < w.eintrag.tiefe THEN rtfVorlageFertig(w)
+    END IF
+    IF w.puffer.art <> "haupt" AND LEN(w.stapel) < w.puffer.tiefe THEN rtfPufferZu(w)
+END SUB
+
+' Ein Zeichen hinter \, das kein Buchstabe ist
+SUB rtfZeichen(w AS Rtfwandler, c AS STRING)
+    SELECT CASE c
+        CASE "\", "{", "}"
+            rtfText(w, c)
+        CASE "~"
+            rtfText(w, CHR$(160))
+        CASE "_"
+            rtfText(w, "-")
+        CASE "*"
+            IF w.st.ziel <> "vorlagen" THEN w.stern = TRUE
+        CASE CHR$(10), CHR$(13)
+            rtfWort(w, "par", FALSE, 0)
+    END SELECT
+END SUB
+
+' Ein Steuerwort, `n` sein Wert (`hat`: ob es einen hat)
+SUB rtfWort(w AS Rtfwandler, wort AS STRING, hat AS BOOLEAN, n AS INTEGER)
+    DIM st AS Rtfstand = w.st
+    DIM an AS BOOLEAN = NOT hat OR n <> 0
+    ' was eine Gruppe zum Ziel macht
+    IF w.stern THEN
+        w.stern = FALSE
+        IF st.ziel = "weg" THEN RETURN
+        IF INSTR("|footnote|annotation|atnauthor|shppict|fldinst|listtable|listoverridetable|", "|" + wort + "|") < 0 THEN
+            st.ziel = "weg"
+            RETURN
+        END IF
+    END IF
+    IF st.ziel = "weg" THEN RETURN
+    SELECT CASE wort
+        ' --- Ziele ---
+        CASE "fonttbl", "header", "headerl", "headerr", "headerf", "footer", "footerl", "footerr", "footerf", "listtext", "pntext", "revtbl", "nonshppict", "atnid", "atndate", "xe", "tc", "txe", "rxe", "filetbl", "rsidtbl", "pgdsctbl", "latentstyles"
+            rtfTextZu(w)
+            st.ziel = "weg"
+        CASE "colortbl"
+            st.ziel = "farben"
+        CASE "stylesheet"
+            st.ziel = "vorlagen"
+        CASE "info"
+            st.ziel = "info"
+        CASE "author"
+            IF st.ziel = "info" THEN st.ziel = "autor"
+        CASE "atnauthor"
+            w.atnAutor = ""
+            st.ziel = "atnautor"
+        CASE "footnote", "annotation"
+            rtfPufferAuf(w, IIF(wort = "footnote", "fussnote", "kommentar"))
+        CASE "ftnalt"
+            IF w.puffer.art = "fussnote" THEN w.puffer.art = "endnote"
+        CASE "pict"
+            IF st.ziel <> "text" THEN
+                st.ziel = "weg"
+                RETURN
+            END IF
+            rtfTextZu(w)
+            st.ziel = "bild"
+            w.bild = []
+            w.bildArt = ""
+            w.bildBreite = 0
+            w.bildSkala = 100
+        CASE "shp", "object"
+            ' Zeichnungen, Textfelder, eingebettete Dinge: fehlen
+            IF st.ziel = "text" THEN
+                rtfTextZu(w)
+                IF NOT st.neu THEN rtfEinfuegungZu(w)
+                w.puffer.lauf = w.puffer.lauf + "<draw:custom-shape/>"
+            END IF
+            st.ziel = "weg"
+        CASE "fldinst"
+            w.feldBefehl = ""
+            st.ziel = "feld"
+        CASE "fldrslt"
+            IF w.feldAus THEN
+                w.feldAus = FALSE
+                rtfTextZu(w)
+                st.ziel = "weg"
+            END IF
+        CASE "listtable"
+            st.ziel = "listen"
+        CASE "listoverridetable"
+            st.ziel = "ueber"
+        ' --- Listen im Kopf ---
+        CASE "list"
+            w.ebenenArt = []
+            w.ebenenStart = []
+        CASE "listlevel"
+            ARRAY_PUSH(w.ebenenArt, "number")
+            ARRAY_PUSH(w.ebenenStart, 1)
+        CASE "levelnfc"
+            IF st.ziel = "listen" AND LEN(w.ebenenArt) > 0 THEN w.ebenenArt[LEN(w.ebenenArt) - 1] = IIF(n = 23 OR n = 255, "bullet", "number")
+        CASE "levelstartat"
+            IF st.ziel = "listen" AND LEN(w.ebenenStart) > 0 THEN w.ebenenStart[LEN(w.ebenenStart) - 1] = n
+            IF st.ziel = "ueber" THEN w.ueberStart = n
+        CASE "listid"
+            IF st.ziel = "listen" THEN
+                DIM i AS INTEGER
+                FOR i = 0 TO LEN(w.ebenenArt) - 1
+                    MAPPUT(w.listArten, STR$(n) + "/" + STR$(i), w.ebenenArt[i])
+                    MAPPUT(w.listStarts, STR$(n) + "/" + STR$(i), w.ebenenStart[i])
+                NEXT
+            ELSEIF st.ziel = "ueber" THEN
+                w.ueberListe = n
+            END IF
+        CASE "listoverride"
+            w.ueberListe = 0
+            w.ueberStart = -1
+        ' --- Farben ---
+        CASE "red"
+            w.rot = n
+            w.farbeDa = TRUE
+        CASE "green"
+            w.gruen = n
+            w.farbeDa = TRUE
+        CASE "blue"
+            w.blau = n
+            w.farbeDa = TRUE
+        ' --- Vorlagen im Kopf ---
+        CASE "s"
+            IF st.ziel = "vorlagen" THEN
+                IF w.eintrag <> NIL THEN w.eintrag.nr = n
+            ELSE
+                st.vorlage = n
+            END IF
+        CASE "cs", "ds", "ts", "tsrowd"
+            IF st.ziel = "vorlagen" AND w.eintrag <> NIL THEN w.eintrag.art = "anders"
+        CASE "sbasedon"
+            IF st.ziel = "vorlagen" AND w.eintrag <> NIL THEN w.eintrag.basis = n
+        ' --- Absatz ---
+        CASE "pard"
+            st.vorlage = 0
+            st.lage = ""
+            st.umbruch = FALSE
+            st.intbl = FALSE
+            st.ls = 0
+            st.ilvl = 0
+            st.ebene = -1
+        CASE "qc", "qr", "ql", "qj", "qd"
+            DIM lage AS STRING = IIF(wort = "qc", "mitte", IIF(wort = "qr", "rechts", ""))
+            IF st.ziel = "vorlagen" THEN
+                IF w.eintrag <> NIL THEN w.eintrag.lage = lage
+            ELSE
+                st.lage = lage
+            END IF
+        CASE "pagebb"
+            IF st.ziel = "vorlagen" THEN
+                IF w.eintrag <> NIL THEN w.eintrag.umbruch = an
+            ELSE
+                st.umbruch = an
+            END IF
+        CASE "outlinelevel"
+            DIM ebene AS INTEGER = IIF(n >= 0 AND n < 9, n, -1)
+            IF st.ziel = "vorlagen" THEN
+                IF w.eintrag <> NIL THEN w.eintrag.ebene = ebene
+            ELSE
+                st.ebene = ebene
+            END IF
+        CASE "intbl"
+            st.intbl = TRUE
+        CASE "itap"
+            IF n > 0 THEN st.intbl = TRUE
+        CASE "ls"
+            IF st.ziel = "ueber" THEN
+                MAPPUT(w.lsListe, STR$(n), w.ueberListe)
+                IF w.ueberStart >= 0 THEN MAPPUT(w.lsStart, STR$(n), w.ueberStart)
+            ELSE
+                st.ls = n
+            END IF
+        CASE "ilvl"
+            st.ilvl = MAX(0, MIN(8, n))
+        ' --- Zeichen ---
+        CASE "plain"
+            st.fett = -1
+            st.kursiv = -1
+            st.farbe = 0
+            st.grund = 0
+            st.versteckt = FALSE
+        CASE "b"
+            IF st.ziel = "vorlagen" THEN
+                IF w.eintrag <> NIL THEN w.eintrag.fett = IIF(an, 1, 0)
+            ELSE
+                st.fett = IIF(an, 1, 0)
+            END IF
+        CASE "i"
+            IF st.ziel = "vorlagen" THEN
+                IF w.eintrag <> NIL THEN w.eintrag.kursiv = IIF(an, 1, 0)
+            ELSE
+                st.kursiv = IIF(an, 1, 0)
+            END IF
+        CASE "fs"
+            IF st.ziel = "vorlagen" AND w.eintrag <> NIL THEN w.eintrag.gross = n
+        CASE "cf"
+            st.farbe = n
+        CASE "cb", "chcbpat", "highlight"
+            st.grund = n
+        CASE "v"
+            st.versteckt = an
+        CASE "revised"
+            st.neu = an
+        CASE "deleted"
+            st.weg = an
+        CASE "uc"
+            st.uc = MAX(0, n)
+        CASE "u"
+            DIM code AS INTEGER = IIF(n < 0, n + 65536, n)
+            w.springen = st.uc
+            IF code >= 55296 AND code < 56320 THEN
+                w.hoch = code
+                RETURN
+            END IF
+            IF code >= 56320 AND code < 57344 AND w.hoch > 0 THEN code = 65536 + (w.hoch - 55296) * 1024 + (code - 56320)
+            w.hoch = 0
+            rtfText(w, CHR$(code))
+        ' --- Text ---
+        CASE "par"
+            IF st.ziel = "text" THEN rtfAbsatzZu(w, IIF(st.weg, "weg", IIF(st.neu, "neu", "")))
+        CASE "sect"
+            IF st.ziel = "text" AND (w.puffer.lauf <> "" OR w.text <> "") THEN rtfAbsatzZu(w, "")
+        CASE "page"
+            IF st.ziel = "text" THEN
+                IF w.puffer.lauf <> "" OR w.text <> "" THEN rtfAbsatzZu(w, "")
+                w.umbruch = TRUE
+            END IF
+        CASE "line"
+            rtfText(w, LF)
+        CASE "tab"
+            rtfText(w, CHR$(9))
+        CASE "emdash"
+            rtfText(w, "—")
+        CASE "endash"
+            rtfText(w, "–")
+        CASE "bullet"
+            rtfText(w, "•")
+        CASE "lquote"
+            rtfText(w, "‘")
+        CASE "rquote"
+            rtfText(w, "’")
+        CASE "ldblquote"
+            rtfText(w, "“")
+        CASE "rdblquote"
+            rtfText(w, "”")
+        CASE "emspace", "enspace", "qmspace"
+            rtfText(w, " ")
+        CASE "cell", "nestcell"
+            IF st.ziel = "text" AND w.puffer.art = "haupt" THEN rtfZelle(w)
+        CASE "row", "nestrow"
+            IF st.ziel = "text" AND w.puffer.art = "haupt" THEN rtfReihe(w)
+        ' --- Bild ---
+        CASE "pngblip"
+            w.bildArt = "png"
+        CASE "jpegblip"
+            w.bildArt = "jpg"
+        CASE "emfblip", "wmetafile", "macpict", "dibitmap", "wbitmap", "pmmetafile"
+            w.bildArt = "anders"
+        CASE "picwgoal"
+            w.bildBreite = n
+        CASE "picscalex"
+            w.bildSkala = n
+        ' --- Seite ---
+        CASE "paperw"
+            w.papier = n
+        CASE "margl"
+            w.links = n
+        CASE "margr"
+            w.rechts = n
+    END SELECT
+END SUB
+
+' Text, je nachdem, wohin er gerade geht
+SUB rtfText(w AS Rtfwandler, s AS STRING)
+    DIM st AS Rtfstand = w.st
+    SELECT CASE st.ziel
+        CASE "text"
+            IF st.versteckt THEN RETURN
+            IF w.text <> "" THEN
+                IF NOT rtfGleich(w.textStand, st) THEN rtfTextZu(w)
+            END IF
+            IF w.text = "" THEN w.textStand = rtfKopie(st)
+            w.text = w.text + s
+        CASE "autor"
+            w.autor = w.autor + s
+        CASE "atnautor"
+            w.atnAutor = w.atnAutor + s
+        CASE "feld"
+            w.feldBefehl = w.feldBefehl + s
+        CASE "bild"
+            ARRAY_PUSH(w.bild, s)
+        CASE "vorlagen"
+            IF w.eintrag <> NIL THEN w.eintrag.name = w.eintrag.name + s
+        CASE "farben"
+            DIM i AS INTEGER
+            FOR i = 0 TO LEN(s) - 1
+                IF MID$(s, i, 1) <> ";" THEN CONTINUE
+                ARRAY_PUSH(w.farben, IIF(w.farbeDa, "#" + RIGHT$("0" + HEX$(w.rot), 2) + RIGHT$("0" + HEX$(w.gruen), 2) + RIGHT$("0" + HEX$(w.blau), 2), ""))
+                w.farbeDa = FALSE
+                w.rot = 0
+                w.gruen = 0
+                w.blau = 0
+            NEXT
+    END SELECT
+END SUB
+
+' Sieht Text in beiden Lagen gleich aus?
+FUNCTION rtfGleich(a AS Rtfstand, b AS Rtfstand) AS BOOLEAN
+    RETURN a.fett = b.fett AND a.kursiv = b.kursiv AND a.farbe = b.farbe AND a.grund = b.grund AND a.neu = b.neu AND a.weg = b.weg AND a.vorlage = b.vorlage
+END FUNCTION
+
+' Der Text, der noch wartet, wird ein Lauf
+SUB rtfTextZu(w AS Rtfwandler)
+    IF w.text = "" THEN RETURN
+    DIM t AS STRING = w.text
+    DIM st AS Rtfstand = w.textStand
+    w.text = ""
+    ' was die Vorlage schon tut, muss der Lauf nicht noch einmal sagen
+    DIM v AS Rtfvorlage = NIL
+    IF MAPHAS(w.bekannt, STR$(st.vorlage)) THEN v = w.bekannt[STR$(st.vorlage)]
+    DIM vf AS INTEGER = 0
+    DIM vk AS INTEGER = 0
+    IF v <> NIL THEN
+        vf = MAX(0, v.fett)
+        vk = MAX(0, v.kursiv)
+    END IF
+    DIM wie AS STRING = ""
+    IF st.fett >= 0 AND st.fett <> vf THEN wie = " fo:font-weight=" + CHR$(34) + IIF(st.fett = 1, "bold", "normal") + CHR$(34)
+    IF st.kursiv >= 0 AND st.kursiv <> vk THEN wie = wie + " fo:font-style=" + CHR$(34) + IIF(st.kursiv = 1, "italic", "normal") + CHR$(34)
+    IF st.farbe > 0 AND st.farbe < LEN(w.farben) THEN
+        IF w.farben[st.farbe] <> "" THEN wie = wie + " fo:color=" + CHR$(34) + w.farben[st.farbe] + CHR$(34)
+    END IF
+    IF st.grund > 0 AND st.grund < LEN(w.farben) THEN
+        IF w.farben[st.grund] <> "" THEN wie = wie + " fo:background-color=" + CHR$(34) + w.farben[st.grund] + CHR$(34)
+    END IF
+    DIM xml AS STRING = odtText$(t)
+    IF wie <> "" THEN xml = o$("<text:span text:style-name='") + rtfAuto$(w, "text", "", wie) + o$("'>") + xml + "</text:span>"
+    rtfLauf(w, xml, st.neu, st.weg)
+END SUB
+
+' Ein Lauf in den Absatz, mit seiner Aenderung
+SUB rtfLauf(w AS Rtfwandler, xml AS STRING, neu AS BOOLEAN, weg AS BOOLEAN)
+    DIM p AS Rtfpuffer = w.puffer
+    IF weg THEN
+        rtfEinfuegungZu(w)
+        IF p.wegLetzt >= 0 AND LEN(p.lauf) = p.wegStelle THEN
+            w.regionInnen[p.wegLetzt] = w.regionInnen[p.wegLetzt] + xml
+        ELSE
+            p.lauf = p.lauf + o$("<text:change text:change-id='rc") + STR$(rtfRegion(w, "weg", xml) + 1) + o$("'/>")
+            p.wegLetzt = LEN(w.regionArt) - 1
+        END IF
+        p.wegStelle = LEN(p.lauf)
+    ELSEIF neu THEN
+        IF p.offen = "" THEN
+            p.offen = "rc" + STR$(rtfRegion(w, "neu", "") + 1)
+            p.lauf = p.lauf + o$("<text:change-start text:change-id='") + p.offen + o$("'/>")
+        END IF
+        p.lauf = p.lauf + xml
+    ELSE
+        rtfEinfuegungZu(w)
+        p.lauf = p.lauf + xml
+    END IF
+END SUB
+
+' Eine Aenderung; ihr Platz in der Liste
+FUNCTION rtfRegion(w AS Rtfwandler, art AS STRING, innen AS STRING) AS INTEGER
+    ARRAY_PUSH(w.regionArt, art)
+    ARRAY_PUSH(w.regionInnen, innen)
+    RETURN LEN(w.regionArt) - 1
+END FUNCTION
+
+SUB rtfEinfuegungZu(w AS Rtfwandler)
+    IF w.puffer.offen = "" THEN RETURN
+    w.puffer.lauf = w.puffer.lauf + o$("<text:change-end text:change-id='") + w.puffer.offen + o$("'/>")
+    w.puffer.offen = ""
+END SUB
+
+' Eine automatische Vorlage fuer das, was ein Lauf oder Absatz anders hat
+FUNCTION rtfAuto$(w AS Rtfwandler, familie AS STRING, eltern AS STRING, wie AS STRING) AS STRING
+    DIM schluessel AS STRING = familie + "|" + eltern + "|" + wie
+    IF MAPHAS(w.autoNamen, schluessel) THEN RETURN w.autoNamen[schluessel]
+    DIM name AS STRING = IIF(familie = "text", "RT", "RP") + STR$(LEN(w.auto) + 1)
+    IF familie = "text" THEN
+        ARRAY_PUSH(w.auto, o$("<style:style style:name='") + name + o$("' style:family='text'><style:text-properties") + wie + "/></style:style>")
+    ELSE
+        ARRAY_PUSH(w.auto, o$("<style:style style:name='") + name + o$("' style:family='paragraph' style:parent-style-name='") + eltern + o$("'><style:paragraph-properties") + wie + "/></style:style>")
+    END IF
+    MAPPUT(w.autoNamen, schluessel, name)
+    RETURN name
+END FUNCTION
+
+FUNCTION rtfVorlagenName$(w AS Rtfwandler, nr AS INTEGER) AS STRING
+    IF nr = 0 OR NOT MAPHAS(w.bekannt, STR$(nr)) THEN RETURN "Standard"
+    RETURN "S" + STR$(nr)
+END FUNCTION
+
+' Der Absatz ist zu Ende; `ende` = "neu" oder "weg", wenn sein Ende ueberarbeitet ist
+SUB rtfAbsatzZu(w AS Rtfwandler, ende AS STRING)
+    rtfTextZu(w)
+    DIM p AS Rtfpuffer = w.puffer
+    DIM st AS Rtfstand = w.st
+    IF ende = "weg" THEN
+        ' das Ende ist geloescht: der naechste Absatz geht in diesem weiter
+        rtfEinfuegungZu(w)
+        p.lauf = p.lauf + o$("<text:change text:change-id='rc") + STR$(rtfRegion(w, "absatzweg", "") + 1) + o$("'/>")
+        RETURN
+    END IF
+    IF ende = "neu" THEN
+        IF p.offen = "" THEN
+            p.offen = "rc" + STR$(rtfRegion(w, "neu", "") + 1)
+            p.lauf = p.lauf + o$("<text:change-start text:change-id='") + p.offen + o$("'/>")
+        END IF
+    ELSE
+        rtfEinfuegungZu(w)
+    END IF
+    DIM name AS STRING = rtfVorlagenName$(w, st.vorlage)
+    DIM wie AS STRING = ""
+    IF st.lage <> "" THEN wie = " fo:text-align=" + CHR$(34) + IIF(st.lage = "mitte", "center", "end") + CHR$(34)
+    IF (st.umbruch OR w.umbruch) AND p.art = "haupt" THEN wie = wie + " fo:break-before=" + CHR$(34) + "page" + CHR$(34)
+    IF p.art = "haupt" THEN w.umbruch = FALSE
+    IF wie <> "" THEN name = rtfAuto$(w, "absatz", name, wie)
+    DIM xml AS STRING
+    IF st.ebene >= 0 THEN
+        xml = o$("<text:h text:style-name='") + name + o$("' text:outline-level='") + STR$(st.ebene + 1) + o$("'>") + p.lauf + "</text:h>"
+    ELSE
+        xml = o$("<text:p text:style-name='") + name + o$("'>") + p.lauf + "</text:p>"
+    END IF
+    p.lauf = ""
+    p.wegLetzt = -1
+    IF p.art <> "haupt" THEN
+        ARRAY_PUSH(p.aus, xml)
+    ELSEIF st.intbl THEN
+        rtfListeZu(w)
+        w.zelle = w.zelle + xml
+    ELSE
+        rtfTabelleZu(w)
+        IF st.ls > 0 THEN
+            rtfListe(w, st.ls, st.ilvl, xml)
+        ELSE
+            rtfListeZu(w)
+            ARRAY_PUSH(p.aus, xml)
+        END IF
+    END IF
+END SUB
+
+' --- Fussnoten und Kommentare --------------------------------------------------------
+
+SUB rtfPufferAuf(w AS Rtfwandler, art AS STRING)
+    rtfTextZu(w)
+    ARRAY_PUSH(w.puffers, w.puffer)
+    w.puffer = NEW Rtfpuffer()
+    w.puffer.art = art
+    w.puffer.tiefe = LEN(w.stapel)
+    w.puffer.wegLetzt = -1
+    IF art = "kommentar" THEN
+        w.puffer.wer = TRIM$(w.atnAutor)
+        w.atnAutor = ""
+    END IF
+END SUB
+
+SUB rtfPufferZu(w AS Rtfwandler)
+    rtfTextZu(w)
+    IF w.puffer.lauf <> "" THEN rtfAbsatzZu(w, "")
+    DIM p AS Rtfpuffer = w.puffer
+    w.puffer = w.puffers[LEN(w.puffers) - 1]
+    ARRAY_REMOVE_AT(w.puffers, LEN(w.puffers) - 1)
+    DIM innen AS STRING = JOIN$(p.aus, "")
+    ' was danach kommt, ist nur eingefuegt, wenn es selbst in der Einfuegung steht
+    IF NOT w.st.neu THEN rtfEinfuegungZu(w)
+    IF p.art = "kommentar" THEN
+        w.puffer.lauf = w.puffer.lauf + "<office:annotation>" + IIF(p.wer = "", "", "<dc:creator>" + xmlText$(p.wer) + "</dc:creator>") + innen + "</office:annotation>"
+    ELSE
+        w.puffer.lauf = w.puffer.lauf + o$("<text:note text:note-class='") + IIF(p.art = "endnote", "endnote", "footnote") + o$("'><text:note-body>") + innen + "</text:note-body></text:note>"
+    END IF
+END SUB
+
+' --- Bilder ----------------------------------------------------------------------------
+
+SUB rtfBildFertig(w AS Rtfwandler)
+    DIM xml AS STRING = "<draw:custom-shape/>"
+    IF w.bildArt = "png" OR w.bildArt = "jpg" THEN
+        TRY
+            DIM daten AS BUFFER = BUFFER_FROM_HEX(JOIN$(w.bild, ""))
+            DIM mm AS FLOAT = w.bildBreite * MAX(1, w.bildSkala) / 100.0 * 25.4 / 1440.0
+            xml = o$("<draw:frame svg:width='") + STR$(INT(mm * 100.0 + 0.5) / 100.0) + o$("mm'><draw:image><office:binary-data>") + BUFFER_TO_BASE64$(daten) + "</office:binary-data></draw:image></draw:frame>"
+        CATCH e
+        END TRY
+    END IF
+    w.bild = []
+    IF NOT w.st.neu THEN rtfEinfuegungZu(w)
+    w.puffer.lauf = w.puffer.lauf + xml
+END SUB
+
+' --- Tabellen --------------------------------------------------------------------------
+
+SUB rtfZelle(w AS Rtfwandler)
+    rtfTextZu(w)
+    IF w.puffer.lauf <> "" OR w.zelle = "" THEN
+        DIM war AS BOOLEAN = w.st.intbl
+        w.st.intbl = TRUE
+        rtfAbsatzZu(w, "")
+        w.st.intbl = war
+    END IF
+    ARRAY_PUSH(w.zellen, o$("<table:table-cell office:value-type='string'>") + w.zelle + "</table:table-cell>")
+    w.zelle = ""
+END SUB
+
+SUB rtfReihe(w AS Rtfwandler)
+    rtfTextZu(w)
+    IF LEN(w.zellen) = 0 THEN RETURN
+    ARRAY_PUSH(w.reihen, "<table:table-row>" + JOIN$(w.zellen, "") + "</table:table-row>")
+    w.zellen = []
+END SUB
+
+SUB rtfTabelleZu(w AS Rtfwandler)
+    IF LEN(w.zellen) > 0 THEN rtfReihe(w)
+    IF LEN(w.reihen) = 0 THEN RETURN
+    rtfListeZu(w)
+    ARRAY_PUSH(w.puffer.aus, "<table:table>" + JOIN$(w.reihen, "") + "</table:table>")
+    w.reihen = []
+END SUB
+
+' --- Listen ----------------------------------------------------------------------------
+
+SUB rtfListe(w AS Rtfwandler, ls AS INTEGER, ilvl AS INTEGER, xml AS STRING)
+    DIM aus AS ARRAY OF STRING = w.puffer.aus
+    IF w.listeTiefe > 0 AND ls <> w.listeLs THEN rtfListeZu(w)
+    IF w.listeTiefe = 0 THEN
+        DIM weiter AS BOOLEAN = MAPHAS(w.gesehen, STR$(ls))
+        MAPPUT(w.gesehen, STR$(ls), TRUE)
+        DIM liste AS INTEGER = ls
+        IF MAPHAS(w.lsListe, STR$(ls)) THEN liste = w.lsListe[STR$(ls)]
+        DIM ab AS INTEGER = 1
+        IF MAPHAS(w.listStarts, STR$(liste) + "/0") THEN ab = w.listStarts[STR$(liste) + "/0"]
+        IF MAPHAS(w.lsStart, STR$(ls)) THEN ab = w.lsStart[STR$(ls)]
+        w.listeStart = IIF(weiter, "", o$(" text:start-value='") + STR$(ab) + CHR$(34))
+        ARRAY_PUSH(w.puffer.aus, o$("<text:list text:style-name='") + rtfListenStil$(w, ls, liste) + CHR$(34) + IIF(weiter, o$(" text:continue-numbering='true'"), "") + ">")
+        w.listeTiefe = 1
+        w.listeLs = ls
+    END IF
+    WHILE w.listeTiefe > ilvl + 1
+        ARRAY_PUSH(w.puffer.aus, "</text:list></text:list-item>")
+        w.listeTiefe = w.listeTiefe - 1
+    WEND
+    WHILE w.listeTiefe < ilvl + 1
+        ARRAY_PUSH(w.puffer.aus, "<text:list-item><text:list>")
+        w.listeTiefe = w.listeTiefe + 1
+    WEND
+    ARRAY_PUSH(w.puffer.aus, "<text:list-item" + IIF(ilvl = 0, w.listeStart, "") + ">" + xml + "</text:list-item>")
+    IF ilvl = 0 THEN w.listeStart = ""
+END SUB
+
+SUB rtfListeZu(w AS Rtfwandler)
+    WHILE w.listeTiefe > 1
+        ARRAY_PUSH(w.puffer.aus, "</text:list></text:list-item>")
+        w.listeTiefe = w.listeTiefe - 1
+    WEND
+    IF w.listeTiefe = 1 THEN ARRAY_PUSH(w.puffer.aus, "</text:list>")
+    w.listeTiefe = 0
+END SUB
+
+' Die Listenvorlage einer \lsN: je Stufe Punkte oder Zahlen
+FUNCTION rtfListenStil$(w AS Rtfwandler, ls AS INTEGER, liste AS INTEGER) AS STRING
+    DIM name AS STRING = "RL" + STR$(ls)
+    IF MAPHAS(w.listStile, name) THEN RETURN name
+    MAPPUT(w.listStile, name, TRUE)
+    DIM s AS STRING = o$("<text:list-style style:name='") + name + CHR$(34) + ">"
+    DIM i AS INTEGER
+    FOR i = 0 TO 8
+        DIM art AS STRING = "bullet"
+        IF MAPHAS(w.listArten, STR$(liste) + "/" + STR$(i)) THEN art = w.listArten[STR$(liste) + "/" + STR$(i)]
+        IF art = "bullet" THEN
+            s = s + o$("<text:list-level-style-bullet text:level='") + STR$(i + 1) + o$("' text:bullet-char='•'/>")
+        ELSE
+            s = s + o$("<text:list-level-style-number text:level='") + STR$(i + 1) + o$("' style:num-format='1'/>")
+        END IF
+    NEXT
+    ARRAY_PUSH(w.auto, s + "</text:list-style>")
+    RETURN name
+END FUNCTION
+
+' --- Vorlagen --------------------------------------------------------------------------
+
+SUB rtfVorlageFertig(w AS Rtfwandler)
+    DIM v AS Rtfvorlage = w.eintrag
+    w.eintrag = NIL
+    IF v.art <> "absatz" THEN RETURN
+    v.name = TRIM$(REGEX_REPLACE(v.name, ";\s*$", ""))
+    IF v.name = "" THEN RETURN
+    MAPPUT(w.bekannt, STR$(v.nr), v)
+    IF v.nr = 0 AND v.gross > 0 THEN w.gross = v.gross
+END SUB
+
+FUNCTION rtfVorlagenXml$(w AS Rtfwandler) AS STRING
+    DIM s AS STRING = o$("<style:default-style style:family='paragraph'><style:text-properties fo:font-size='") + STR$(w.gross / 2.0) + o$("pt'/></style:default-style>")
+    DIM nr AS STRING
+    FOR EACH nr IN MAPKEYS(w.bekannt)
+        DIM v AS Rtfvorlage = w.bekannt[nr]
+        DIM name AS STRING = rtfVorlagenName$(w, v.nr)
+        s = s + o$("<style:style style:name='") + name + o$("' style:display-name='") + xmlText$(v.name) + o$("' style:family='paragraph'")
+        IF v.basis >= 0 AND v.basis <> v.nr THEN s = s + o$(" style:parent-style-name='") + rtfVorlagenName$(w, v.basis) + CHR$(34)
+        IF v.ebene >= 0 THEN s = s + o$(" style:default-outline-level='") + STR$(v.ebene + 1) + CHR$(34)
+        s = s + "><style:paragraph-properties"
+        IF v.lage <> "" THEN s = s + o$(" fo:text-align='") + IIF(v.lage = "mitte", "center", "end") + CHR$(34)
+        IF v.umbruch THEN s = s + o$(" fo:break-before='page'")
+        s = s + "/><style:text-properties"
+        IF v.fett >= 0 THEN s = s + o$(" fo:font-weight='") + IIF(v.fett = 1, "bold", "normal") + CHR$(34)
+        IF v.kursiv >= 0 THEN s = s + o$(" fo:font-style='") + IIF(v.kursiv = 1, "italic", "normal") + CHR$(34)
+        IF v.gross > 0 THEN s = s + o$(" fo:font-size='") + STR$(v.gross / 2.0) + o$("pt'")
+        s = s + "/></style:style>"
+    NEXT
+    RETURN s
+END FUNCTION
+
+' --- Das Dokument ----------------------------------------------------------------------
+
+FUNCTION rtfDokument$(w AS Rtfwandler) AS STRING
+    DIM s AS STRING = odtKopf$("document")
+    s = s + "<office:meta>" + IIF(TRIM$(w.autor) = "", "", "<meta:initial-creator>" + xmlText$(TRIM$(w.autor)) + "</meta:initial-creator>") + "</office:meta>"
+    s = s + "<office:styles>" + rtfVorlagenXml$(w) + "</office:styles>"
+    ' die Breite der Zeile, fuer die Groesse der Bilder
+    DIM mm AS STRING = STR$(INT((w.papier - w.links - w.rechts) * 25.4 / 1440.0 * 100.0) / 100.0)
+    s = s + o$("<office:automatic-styles><style:page-layout style:name='Seite'><style:page-layout-properties fo:page-width='") + mm + o$("mm' fo:margin-left='0mm' fo:margin-right='0mm'/></style:page-layout>") + JOIN$(w.auto, "") + "</office:automatic-styles>"
+    s = s + "<office:body><office:text>"
+    IF LEN(w.regionArt) > 0 THEN
+        s = s + "<text:tracked-changes>"
+        DIM i AS INTEGER
+        FOR i = 0 TO LEN(w.regionArt) - 1
+            DIM art AS STRING = w.regionArt[i]
+            DIM was AS STRING = IIF(art = "neu", "insertion", "deletion")
+            DIM innen AS STRING = ""
+            IF art = "weg" THEN innen = "<text:p>" + w.regionInnen[i] + "</text:p>"
+            IF art = "absatzweg" THEN innen = "<text:p/><text:p/>"
+            s = s + o$("<text:changed-region text:id='rc") + STR$(i + 1) + o$("'><text:") + was + "><office:change-info/>" + innen + "</text:" + was + "></text:changed-region>"
+        NEXT
+        s = s + "</text:tracked-changes>"
+    END IF
+    RETURN s + JOIN$(w.puffer.aus, "") + "</office:text></office:body></office:document>"
+END FUNCTION

@@ -1,0 +1,481 @@
+# Pruefungen fuer Rauchzeichen: RTF schreiben (kern/rtf.dh) und lesen
+# (kern/rtflesen.dh) -- eigene, und solche, wie Word und LibreOffice sie schreiben
+#
+# Aufruf: dhrt test tests/pruef/rauchzeichen/rtf.dhtest
+
+=== hin und zurueck: teile, auszeichnung, listen, notizen
+IMPORT "rz.dh"
+DIM t AS STRING = READALL("buch.md")
+t = TRIM$(REPLACE$(t, CHR$(13), "")) + LF
+DIM b AS Buchtext = buchAusText(t, "", "Elanda & Söhne", "de", TRUE)
+DIM n AS INTEGER
+FOR n = 0 TO 3
+    FILE_WRITE_BYTES("x.rtf", buchRtf(b, n MOD 2 = 1, n < 2, "2026-12-16T10:00:00Z"))
+    DIM f AS Wordfund = rtfLesen("x.rtf")
+    PRINT wordText$(f) = IIF(n < 2, t, REPLACE$(t, "# Salz & <Rauch>" + LF + LF, "")); " "; f.titel; "|"; f.autor; "|"; f.kapitel; "|"; f.kommentare; "|"; wordBericht$(f)
+NEXT
+IF wordText$(f) <> t THEN WRITEALL("anders.md", wordText$(f))
+' ohne Notizen: keine Kommentare; RTF ist reines ASCII
+FILE_WRITE_BYTES("y.rtf", buchRtf(buchAusText(t, "", "", "en"), FALSE, TRUE, "2026-12-16T10:00:00Z"))
+DIM y AS STRING = READALL("y.rtf")
+PRINT INSTR(y, "Wind"); " "; INSTR(y, "\annotation"); " "; REGEX_TEST(y, "[^\x00-\x7f]")
+--- datei rz.dh
+IMPORT "{sammlung}/_rtf.dh"
+--- datei buch.md
+# Salz & <Rauch>
+
+# Das Tal
+
+## Der Nebel
+
+Als Rauk aus der **Höhle** trat, war das Tal *verschwunden*<!-- zu schnell? -->. Er **_lief_** davon.
+
+<!-- hier fehlt der Wind -->
+„Nein“, sagte sie.
+
+* * *
+
+> Ein Zitat mit *Schräge*
+> in zwei Absätzen
+
+- Salz
+- Brot
+
+### Zwischentitel
+
+1. eins
+2. zwei
+
+Text dazwischen.
+
+3. drei
+4. vier
+
+# Der Berg
+
+## Oben
+
+Schluss.
+--- erwartet
+TRUE Salz & <Rauch>|Elanda & Söhne|2|2|2 Kommentare stehen als Notiz im Text.
+TRUE Salz & <Rauch>|Elanda & Söhne|2|2|2 Kommentare stehen als Notiz im Text.
+TRUE |Elanda & Söhne|2|2|2 Kommentare stehen als Notiz im Text.
+TRUE |Elanda & Söhne|2|2|2 Kommentare stehen als Notiz im Text.
+-1 -1 FALSE
+
+=== was in der datei steht: kopf, vorlagen, verzeichnis, seite
+IMPORT "rz.dh"
+DIM b AS Buchtext = buchAusText("# Titel" + LF + "# Teil A" + LF + "## Eins" + LF + "Text" + LF + "## Zwei" + LF + "Text", "", "Mira", "en")
+DIM n AS INTEGER
+FOR n = 0 TO 1
+    FILE_WRITE_BYTES("x.rtf", buchRtf(b, n = 1, TRUE, "2026-12-16T10:05:00Z", "Palatino Linotype"))
+    DIM s AS STRING = READALL("x.rtf")
+    PRINT "== "; IIF(n = 1, "Normseite", "lesbar")
+    PRINT LEFT$(s, INSTR(s, LF))
+    PRINT "Schrift: "; REGEX_FIND(s, "\{\\fonttbl[^\n]*")
+    PRINT "Vorlagen: "; JOIN$([MID$(m, INSTR(m, " ") + 1, LEN(m) - INSTR(m, " ") - 2) FOR m IN REGEX_FIND_ALL(s, "\\snext\d+ [^;]+;")], ", ")
+    PRINT "Ueberschriften: "; JOIN$([REGEX_FIND(m, "\\s\d+") + REGEX_FIND(m, "\\outlinelevel\d") + " " + REGEX_REPLACE(m, "^\S* |\\par$", "") FOR m IN REGEX_FIND_ALL(s, "(?m)^\\pard\\plain\\s[234]\\.*\\par$")], " | ")
+    PRINT "Verzeichnis: "; REGEX_FIND(s, "\\fldinst TOC[^}]*"); "| "; JOIN$([REGEX_FIND(m, "\\s1[56]") + " " + REGEX_REPLACE(m, "^\S* |\\par$", "") FOR m IN REGEX_FIND_ALL(s, "(?m)^\\pard\\plain\\s1[56]\\.*\\par$")], " | ")
+    PRINT "Seite: "; REGEX_FIND(s, "\\paperw.*"); " | "; REGEX_FIND(s, "\{\\(header|footer)\\pard\\plain\\s\d+[^ ]* .*")
+    PRINT "Titelseite: "; INSTR(s, "\sectd\titlepg") >= 0; " | "; REGEX_FIND(s, "\{\\info.*")
+    PRINT "Listen: "; INSTR(s, "\listtable") >= 0; " "; REGEX_FIND(s, "\{\\\*\\revtbl[^\n]*")
+NEXT
+' Text, wie RTF ihn will: maskiert, ausserhalb von ASCII als \u, Tab und Zeile als Befehl
+PRINT rtfText$("a\{b}" + CHR$(9) + "c" + LF + "äöü € 😀 " + CHR$(13))
+PRINT rtfZeit$("2026-12-16T10:05:00Z"); " "; rtfZeit$("1900-01-01T00:00:00Z"); " "; rtfZeit$("kaputt")
+--- datei rz.dh
+IMPORT "{sammlung}/_rtf.dh"
+--- erwartet
+== lesbar
+{\rtf1\ansi\ansicpg1252\uc1\deff0\deflang1033\deftab709
+Schrift: {\fonttbl{\f0\fnil\fcharset0 Palatino Linotype;}}
+Vorlagen: Normal, Erster Absatz, heading 1, heading 2, heading 3, Title, Subtitle, Quote, Brief, Szenenwechsel, Widmung, Impressum, List Bullet, List Number, TOC Heading, toc 1, toc 2, header, footer, annotation text, Bild, caption, footnote text, Table Contents
+Ueberschriften: \s2\outlinelevel0 Teil A | \s3\outlinelevel1 Eins | \s3\outlinelevel1 Zwei
+Verzeichnis: \fldinst TOC \\o "1-2" \\h \\z \\u | \s15 Teil A | \s16 Eins | \s16 Zwei
+Seite: \paperw11906\paperh16838\margt1418\margr1588\margb1588\margl1588\headery709\footery850\widowctrl\ftnbj\ftnnar | {\footer\pard\plain\s18\sl240\slmult1\fi0\qc\f0\fs23\lang1033\fs20 {\field{\*\fldinst PAGE }{\fldrslt 1}}\par}
+Titelseite: TRUE | {\info{\title Titel}{\author Mira}{\creatim\yr2026\mo12\dy16\hr10\min5}{\*\company Rauchzeichen}}
+Listen: TRUE {\*\revtbl {Unknown;}{Mira;}}
+== Normseite
+{\rtf1\ansi\ansicpg1252\uc1\deff0\deflang1033\deftab709
+Schrift: {\fonttbl{\f0\fnil\fcharset0 Courier New;}}
+Vorlagen: Normal, Erster Absatz, heading 1, heading 2, heading 3, Title, Subtitle, Quote, Brief, Szenenwechsel, Widmung, Impressum, List Bullet, List Number, TOC Heading, toc 1, toc 2, header, footer, annotation text, Bild, caption, footnote text, Table Contents
+Ueberschriften: \s2\outlinelevel0 Teil A | \s3\outlinelevel1 Eins | \s3\outlinelevel1 Zwei
+Verzeichnis: \fldinst TOC \\o "1-2" \\h \\z \\u | \s15 Teil A | \s16 Eins | \s16 Zwei
+Seite: \paperw11906\paperh16838\margt1814\margr1530\margb960\margl1701\headery850\footery500\widowctrl\ftnbj\ftnnar | {\header\pard\plain\s17\tqr\tx8640\sl240\slmult1\fi0\f0\fs24\lang1033\fs20 Mira \u183? Titel\tab Page {\field{\*\fldinst PAGE }{\fldrslt 1}}\par}
+Titelseite: TRUE | {\info{\title Titel}{\author Mira}{\creatim\yr2026\mo12\dy16\hr10\min5}{\*\company Rauchzeichen}}
+Listen: TRUE {\*\revtbl {Unknown;}{Mira;}}
+a\\\{b\}\tab c\line \u228?\u246?\u252? \u8364? \u-10179?\u-8704? 
+132940421 67584 0
+
+=== aenderungen: als ueberarbeitung nach rtf und zurueck
+IMPORT "rz.dh"
+FUNCTION eng$(x AS STRING) AS STRING
+    RETURN REPLACE$(REGEX_REPLACE(x, " +", " "), " " + LF, LF)
+END FUNCTION
+DIM t AS STRING = JOIN$(["# Titel", "", "## Eins", "", "Er {--ging--}{++kam++} heim. Das {++**alte** ++}Haus stand.", "", "Vorn {--weg", "", "ganz--} hinten.", "", "Erster.{++", "", "Zweiter.++}", "", "{++## Neu++}", "", "{~~alt~>neu~~} und {--> Zitat weg--}"], LF) + LF
+DIM b AS Buchtext = buchAusText(t, "", "Mira", "de", FALSE, FALSE, TRUE)
+FILE_WRITE_BYTES("x.rtf", buchRtf(b, FALSE, TRUE, "2026-12-16T10:00:00Z"))
+DIM d AS STRING = READALL("x.rtf")
+PRINT "eingefuegt "; LEN(REGEX_FIND_ALL(d, "\{\\revised\\revauth1\\revdttm\d+ ")); " geloescht "; LEN(REGEX_FIND_ALL(d, "\{\\deleted\\revauthdel1\\revdttmdel\d+ ")); " Absatzenden "; LEN(REGEX_FIND_ALL(d, "rev[a-z]*\d+ \\par\}")); " "; REGEX_FIND(d, "\{\\\*\\revtbl[^\n]*")
+PRINT "Wann: "; LEN(REGEX_FIND_ALL(d, "revdttm(del)?" + rtfZeit$("2026-12-16T10:00:00Z") + " "))
+PRINT REGEX_FIND(d, "(?m)^.*Vorn .*$")
+DIM f AS Wordfund = rtfLesen("x.rtf")
+PRINT f.text;
+PRINT wordBericht$(f)
+FILE_WRITE_BYTES("y.rtf", buchRtf(buchAusText(t, "", "Mira", "de"), FALSE, TRUE, "2026-12-16T10:00:00Z"))
+PRINT INSTR(READALL("y.rtf"), "\revised"); " "; INSTR(READALL("y.rtf"), "\deleted")
+PRINT "Angenommen gleich: "; eng$(angenommen$(f.text)) = eng$(rtfLesen("y.rtf").text)
+--- datei rz.dh
+IMPORT "{sammlung}/_rtf.dh"
+--- erwartet
+eingefuegt 7 geloescht 6 Absatzenden 2 {\*\revtbl {Unknown;}{Mira;}}
+Wann: 13
+\pard\plain\s0\sb0\sa0\sl336\slmult1\fi340\f0\fs23\lang1031 Vorn {\deleted\revauthdel1\revdttmdel132940416 weg}{\deleted\revauthdel1\revdttmdel132940416 \par}
+## Eins
+
+Er {--ging--}{++kam++} heim. Das {++**alte** ++}Haus stand.
+
+Vorn {--weg
+ganz--} hinten.
+
+Erster.{++
+
+Zweiter.++}
+
+## {++Neu++}
+
+{--alt--}{++neu++} und {--> Zitat weg--}
+9 Änderungen aus der Überarbeitung stehen im Text: Bearbeiten → Änderungen nimmt sie an oder lehnt sie ab.
+-1 -1
+Angenommen gleich: TRUE
+
+=== bilder, fussnoten, tabelle, farben, widmung hin und zurueck
+IMPORT "rz.dh"
+DIM bild AS IMAGE = IMAGE_NEW(400, 200, RGB(120, 60, 30))
+DIR_CREATE("bilder")
+IMAGE_SAVE(bild, "bilder/tal.png", FALSE)
+DIM t AS STRING = JOIN$(["# Titel", "", "## Eins", "", "Ein [roter]{.rot} Satz und [gelb hinterlegt]{.auf-gelb}.^[Eine *Fußnote*.]", "", "![Das Tal](bilder/tal.png){width=50%}", "", "![](bilder/fehlt.png)", "", "| Name | Zahl |", "|:--|--:|", "| Rauk | 3 |", "| Mira | 12 |", "", ":-: Mitte", "", "-: Rechts", "", ">> Liebe Mira,", ">> bis bald.", "", "1. eins", "2. zwei"], LF) + LF
+DIM b AS Buchtext = buchAusText(t, "", "Rauk", "de")
+b.ordner = "."
+b.widmung = "_Für Mira_"
+b.impressum = "© 2026 Rauk" + LF + LF + ":-: Mitte"
+FILE_WRITE_BYTES("x.rtf", buchRtf(b, FALSE, TRUE, "2026-12-16T10:00:00Z"))
+DIM d AS STRING = READALL("x.rtf")
+PRINT REGEX_FIND(d, "\{\\\*\\shppict\{\\pict[^\n]*"); " "; BUFFER_TO_HEX$(FILE_READ_BYTES("bilder/tal.png")) = REPLACE$(REGEX_REPLACE(REGEX_FIND(d, "pichgoal\d+\n[0-9a-f\n]+"), "^[^\n]*\n", ""), LF, "")
+PRINT REGEX_FIND(d, "\{\\colortbl[^\n]*"); " | "; REGEX_FIND(d, "\{\\cf\d [^}]*\}"); " | "; REGEX_FIND(d, "\{\\chshdng0\\chcbpat\d [^}]*\}")
+PRINT REGEX_REPLACE(REGEX_FIND(d, "\{\\super\\chftn\}\{\\footnote[^\n]*\\par"), "\\par$", ""); " | "; REGEX_FIND(d, "\\trowd[^\n]*")
+DIM f AS Wordfund = rtfLesen("x.rtf")
+PRINT "Widmung: "; f.widmung; " | Impressum: "; REPLACE$(f.impressum, LF, "/")
+wordBilderHolen(f, "x.rtf", "neu")
+PRINT f.text;
+PRINT "("; REPLACE$(wordBericht$(f), LF, " / "); ") "; JOIN$(DIR_LIST("neu/bilder"), " ")
+--- datei rz.dh
+IMPORT "{sammlung}/_rtf.dh"
+--- erwartet
+{\*\shppict{\pict\pngblip\picw400\pich200\picwgoal4337\pichgoal2169 TRUE
+{\colortbl;\red179\green38\blue30;\red255\green240\blue163;} | {\cf1 roter} | {\chshdng0\chcbpat2 gelb hinterlegt}
+{\super\chftn}{\footnote\pard\plain\s22\sl240\slmult1\fi0\f0\fs23\lang1031\fs19 {\super\chftn} Eine {\i Fu\u223?note}.} | \trowd\trgaph113\trqc\trhdr\clbrdrt\brdrs\brdrw15\clbrdrb\brdrs\brdrw5\cellx4365\clbrdrt\brdrs\brdrw15\clbrdrb\brdrs\brdrw5\cellx8730
+Widmung: *Für Mira* | Impressum: © 2026 Rauk//:-: Mitte
+## Eins
+
+Ein [roter]{.rot} Satz und [gelb hinterlegt]{.auf-gelb}.^[Eine *Fußnote*.]
+
+![Das Tal](bilder/Bild-1.png){width=50%}
+
+:-: *[Bild fehlt: bilder/fehlt.png]*
+
+| **Name** | **Zahl** |
+| -------- | -------- |
+| Rauk     | 3        |
+| Mira     | 12       |
+
+:-: Mitte
+
+-: Rechts
+
+>> Liebe Mira,
+>> bis bald.
+
+1. eins
+2. zwei
+() Bild-1.png
+
+=== fremd: wie word -- vorlagen, felder, kommentare, listen, tabellen, bilder, zeichnungen
+IMPORT "rz.dh"
+rtfZeigen("wie_word.rtf")
+--- datei rz.dh
+IMPORT "{sammlung}/_rtf.dh"
+--- datei wie_word.rtf
+{\rtf1\adeflang1025\ansi\ansicpg1252\uc1\adeff31507\deff0\stshfdbch31505\deflang1031\deflangfe1031
+{\fonttbl{\f0\fbidi \froman\fcharset0\fprq2{\*\panose 02020603050405020304}Times New Roman;}{\f3\fbidi \froman\fcharset2\fprq2 Symbol;}}
+{\colortbl;\red0\green0\blue0;\red0\green0\blue255;\red255\green0\blue0;\red255\green255\blue0;}
+{\stylesheet{\ql \li0\ri0\sa160\sl259\slmult1\widctlpar\wrapdefault\aspalpha\aspnum\faauto\adjustright\rin0\lin0\itap0 \rtlch\fcs1 \af31507\afs22\alang1025 \ltrch\fcs0 \fs22\lang1031\langfe1033\cgrid\langnp1031\langfenp1033 \snext0 \sqformat \spriority0 Normal;}
+{\s1\ql \li0\ri0\sb240\keepn\widctlpar\wrapdefault\aspalpha\aspnum\faauto\outlinelevel0\adjustright\rin0\lin0\itap0 \rtlch\fcs1 \af31503\afs32\alang1025 \ltrch\fcs0 \fs32\cf19\lang1031\langfe1033\loch\f31502\hich\af31502\dbch\af31501\cgrid\langnp1031\langfenp1033 \sbasedon0 \snext0 \slink15 \sqformat \spriority9 \styrsid1 heading 1;}
+{\*\cs10 \additive \ssemihidden \sunhideused \spriority1 Default Paragraph Font;}
+{\*\ts11\tsrowd\trftsWidthB3\trpaddl108\trpaddr108\trpaddfl3\trpaddft3\trpaddfb3\trpaddfr3\tblind0\tblindtype3\tsvertalt\tsbrdrt\tsbrdrl\tsbrdrb\tsbrdrr\tsbrdrdgl\tsbrdrdgr\tsbrdrh\tsbrdrv \ql \li0\ri0\sa160\sl259\slmult1\widctlpar\wrapdefault\aspalpha\aspnum\faauto\adjustright\rin0\lin0\itap0 \rtlch\fcs1 \af31507\afs22\alang1025 \ltrch\fcs0 \fs22\lang1031\langfe1033\cgrid\langnp1031\langfenp1033 \snext11 \ssemihidden \sunhideused Normal Table;}
+{\s2\ql \li720\ri720\widctlpar\wrapdefault\aspalpha\aspnum\faauto\adjustright\rin720\lin720\itap0 \i\fs22\lang1031 \sbasedon0 \snext0 \sqformat Quote;}
+{\s3\qc \li0\ri0\sa160\widctlpar\outlinelevel0\itap0 \fs56 \sbasedon0 \snext0 \sqformat Title;}}
+{\*\listtable{\list\listtemplateid-1\listhybrid{\listlevel\levelnfc23\levelnfcn23\leveljc0\leveljcn0\levelfollow0\levelstartat1\levelspace360\levelindent0{\leveltext\leveltemplateid67567617\'01\u-3913 ?;}{\levelnumbers;}\f3\fbias0 \fi-360\li720\lin720 }{\listname ;}\listid100}
+{\list\listtemplateid-2\listhybrid{\listlevel\levelnfc0\levelnfcn0\leveljc0\leveljcn0\levelfollow0\levelstartat1{\leveltext\'02\'00.;}{\levelnumbers\'01;}\fi-360\li720\lin720 }{\listname ;}\listid200}}
+{\*\listoverridetable{\listoverride\listid100\listoverridecount0\ls1}{\listoverride\listid200\listoverridecount0\ls2}}
+{\*\revtbl {Unknown;}{Hans M\'fcller;}}
+{\info{\title Der K\'f6nig}{\author Hans M\'fcller}{\operator Hans}{\creatim\yr2026\mo12\dy16\hr9\min5}}
+\paperw11906\paperh16838\margl1417\margr1417\margt1417\margb1134\gutter0\ltrsect
+\widowctrl\ftnbj\aenddoc\trackmoves0\trackformatting1\donotembedsysfont1\relyonvml0\donotembedlingdata0\grfdocevents0\validatexml1\showplaceholdtext0\ignoremixedcontent0\saveinvalidxml0\showxmlerrors1\noxlattoyen
+\sectd \ltrsect\linex0\headery708\footery708\colsx708\endnhere\sectlinegrid360\sectdefaultcl\sftnbj
+{\header \ltrpar \pard\plain \ltrpar\s20\qc \li0\ri0\widctlpar\itap0 \rtlch\fcs1 \af31507 \ltrch\fcs0 {\rtlch\fcs1 \af31507 \ltrch\fcs0 \insrsid1 Kopfzeile weg}{\par }}
+\pard\plain \ltrpar\s3\qc \li0\ri0\sa160\widctlpar\outlinelevel0\itap0 \fs56 {\insrsid1 Der K\'f6nig}{\par }
+\pard\plain \ltrpar\s1\ql \li0\ri0\sb240\keepn\widctlpar\outlinelevel0\itap0 \b\fs32 {\insrsid1 Erstes Kapitel}{\par }
+\pard\plain \ltrpar\ql \li0\ri0\sa160\sl259\slmult1\widctlpar\itap0 \fs22\lang1031 {\insrsid1 Es war einmal ein }{\b\insrsid1 gro\'dfer}{\insrsid1  K\'f6nig, der }{\i\insrsid1 sehr}{\insrsid1  alt war.\~Er sagte: \ldblquote Ja\rdblquote \emdash  und ging.}{\deleted\revauthdel1\revdttmdel1194532165 \insrsid1  Leise.}{\revised\revauth1\revdttm1194532165 \insrsid1  Laut.}{\cs16\super\chftn {\footnote \ltrpar \pard\plain \ltrpar\s21\ql \li0\ri0\widctlpar\itap0 \fs20 {\cs16\super\chftn }{ Siehe Anhang.}}}{\*\atnid HM}{\*\atnauthor Hans M\'fcller}\chatn {\*\annotation{\*\atnref 0}{\*\atndate 1194532165}\pard\plain \s22\ql \fs20 {\field{\*\fldinst {\chatn }}{\fldrslt }}{ Pr\'fcfen!}}{\v versteckt}{\cf3 rot}{\*\atnid AB}{\*\atnauthor Anna Berg}\chatn {\*\annotation{\*\atndate 1194532165}\pard\plain \s22\ql \fs20 { Gut so.}}{\par }
+\pard\plain \ltrpar\ql \li0\ri0\sa160\widctlpar\itap0 {\field{\*\fldinst { HYPERLINK "https://example.org" }}{\fldrslt {\cf2\ul Verweis}}}{ und }{\field{\*\fldinst { PAGE }}{\fldrslt {1}}}{\par }
+\pard\plain \ltrpar\s2\ql \li720\ri720\widctlpar\itap0 \i {Ein Zitat.}{\par }
+{\listtext\pard\plain \ltrpar \f3\fs22 \loch\af3\hich\af3\dbch\af0\insrsid1 \loch\af3\hich\af3\dbch\af0\insrsid1 \u-3913\'b7\tab}\pard\plain \ltrpar\ql \fi-360\li720\ri0\sa160\widctlpar\ls1\itap0 {Apfel}{\par }
+{\listtext\pard\plain \f3 \u-3913\'b7\tab}\pard\plain \ltrpar\ql \fi-360\li720\ri0\sa160\widctlpar\ls1\itap0 {Birne}{\par }
+{\listtext\pard\plain 1.\tab}\pard\plain \ltrpar\ql \fi-360\li720\widctlpar\ls2\itap0 {Eins}{\par }
+{\listtext\pard\plain 2.\tab}\pard\plain \ltrpar\ql \fi-360\li720\widctlpar\ls2\itap0 {Zwei}{\par }
+\trowd \irow0\irowband0\ltrrow\ts11\trgaph108\trleft-108\trbrdrt\brdrs\brdrw10 \trbrdrb\brdrs\brdrw10 \trftsWidth1\clvertalt\clbrdrt\brdrs\brdrw10 \cltxlrtb\clftsWidth3\clwWidth4531\cellx4423\clvertalt\cltxlrtb\clftsWidth3\clwWidth4531\cellx8954\pard\plain \ltrpar\ql \li0\ri0\widctlpar\intbl\wrapdefault\itap0 {\b Name}{\cell }{\b Alter}{\cell }\pard\plain \ltrpar\ql \li0\ri0\sa160\widctlpar\intbl\itap0 {\trowd \irow0\irowband0\ltrrow\ts11\trgaph108\cellx4423\cellx8954\row }
+\trowd \irow1\irowband1\lastrow \ltrrow\ts11\trgaph108\cellx4423\cellx8954\pard\plain \ltrpar\ql \li0\ri0\widctlpar\intbl\wrapdefault\itap0 {Anna}{\par }{Berg}{\cell }\pard\plain \ltrpar\qr \li0\ri0\widctlpar\intbl\itap0 {42}{\cell }\pard\plain \ltrpar\ql \li0\ri0\sa160\widctlpar\intbl\itap0 {\trowd \irow1\irowband1\lastrow \ltrrow\ts11\trgaph108\cellx4423\cellx8954\row }
+\pard\plain \ltrpar\ql \li0\ri0\sa160\widctlpar\itap0 {Danach.}{\par }
+\pard\plain \ltrpar\qc \li0\ri0\sa160\widctlpar\itap0 {\*\shppict{\pict{\*\picprop\shplid1025{\sp{\sn shapeType}{\sv 75}}}\picscalex50\picscaley50\piccropl0\piccropr0\piccropt0\piccropb0\picw100\pich50\picwgoal2000\pichgoal1000\pngblip\bliptag1
+89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201e1e1d0b30000000049454e44ae426082}}{\nonshppict{\pict\picw100\pich50\wmetafile8 0100090000}}{\par }
+\pard\plain \ltrpar\ql \li0\ri0\sa160\widctlpar\itap0 {\shp{\*\shpinst\shpleft0\shptop0{\sp{\sn shapeType}{\sv 1}}{\shptxt Textfeld}}}{Nach der Zeichnung.}{\par }
+\pard\plain \ltrpar\ql \li0\ri0\sa160\widctlpar\itap0 \page {Neue Seite.}{\par }
+\pard\plain \ltrpar\ql\itap0 {\deleted\revauthdel1\revdttmdel1194532165 Ganz weg.\par }\pard\plain \ltrpar\ql\itap0 {Bleibt.}{\par }
+\pard\plain \ltrpar\ql\itap0 {Alt}{\revised\revauth1\revdttm1194532165 \par Neu dazu.}{\par }
+}
+--- erwartet
+[Der König] [Hans Müller] 1
+## Erstes Kapitel
+
+Es war einmal ein **großer** König, der *sehr* alt war. Er sagte: “Ja”— und ging.{-- Leise.--}{++ Laut.++}^[Siehe Anhang.]<!-- Prüfen! -->[rot]{.rot}<!-- Anna Berg: Gut so. -->
+
+[Verweis]{.blau} und
+
+> Ein Zitat.
+
+- Apfel
+- Birne
+1. Eins
+2. Zwei
+
+| **Name**  | **Alter** |
+| --------- | --------- |
+| Anna Berg | 42        |
+
+Danach.
+
+![](wordbild/0)
+
+Nach der Zeichnung.
+
+Neue Seite.
+
+{--Ganz weg.
+--}Bleibt.
+
+Alt{++
+
+Neu dazu.++}
+(2 Kommentare stehen als Notiz im Text. / 4 Änderungen aus der Überarbeitung stehen im Text: Bearbeiten → Änderungen nimmt sie an oder lehnt sie ab. / Ein Bild oder Textfeld fehlt.)
+
+=== fremd: wie libreoffice -- noten, kommentare, ersatzzeichen, listen mit stufen, verzeichnis
+IMPORT "rz.dh"
+rtfZeigen("wie_lo.rtf")
+--- datei rz.dh
+IMPORT "{sammlung}/_rtf.dh"
+--- datei wie_lo.rtf
+{\rtf1\ansi\deff4\adeflang1025
+{\fonttbl{\f0\froman\fprq2\fcharset0 Times New Roman;}{\f4\fswiss\fprq0\fcharset128 Georgia;}}
+{\colortbl;\red0\green0\blue0;\red179\green38\blue30;}
+{\stylesheet{\s0\snext0\sl336\slmult1\fi340\sb0\sa0\f4\fs23\lang1031 Normal;}
+{\*\cs15\snext15\super Fu\u223\'dfnotenzeichen;}
+{\s1\sbasedon0\snext26\sl240\slmult1\qc\keep\fi0\sb1200\sa600\keepn\outlinelevel0\f4\fs36\lang1031\b\pagebb heading 1;}
+{\s26\sbasedon0\snext0\sl336\slmult1\fi0\sb0\sa0\f4\fs23\lang1031 Erster Absatz;}
+{\s27\sbasedon0\snext28\sl264\slmult1\qc\fi0\sb3600\sa240\f4\fs52\lang1031 Title;}
+{\s29\sbasedon0\snext0\sl336\slmult1\fi0\li680\ri680\sb120\sa120\f4\fs23\lang1031\i Quotations;}
+{\s34\sbasedon0\snext34\sl336\slmult1\fi-340\li567\sb0\sa0\f4\fs23\lang1031 List Bullet;}
+{\s35\sbasedon0\snext35\sl336\slmult1\fi-453\li680\sb0\sa0\f4\fs23\lang1031 List Number;}
+{\s45\sbasedon0\snext45\sl240\slmult1\fi0\sb0\sa0\f4\fs19\lang1031 footnote text;}
+{\s46\sbasedon0\snext46\sl240\slmult1\fi0\sb40\sa40\f4\fs23\lang1031 Table Contents;}
+{\s37\sbasedon0\snext0\sl240\slmult1\fi0\sa300\f4\fs23\lang1031\b\pagebb Contents Heading;}
+{\s38\sbasedon0\snext38\sl336\slmult1\tldot\tqr\tx8730\fi0\f4\fs23\lang1031 Contents 1;}
+}{\*\listtable{\list\listtemplateid1
+{\listlevel\levelnfc23\leveljc0\levelstartat1\levelfollow0{\leveltext \'01\u8226 ?;}{\levelnumbers;}\fi-340\li567}
+{\listlevel\levelnfc23\leveljc0\levelstartat1\levelfollow0{\leveltext \'01\u8226 ?;}{\levelnumbers;}\fi-360\li1080}\listid1}
+{\list\listtemplateid2
+{\listlevel\levelnfc0\leveljc0\levelstartat3\levelfollow0{\leveltext \'02\'00.;}{\levelnumbers\'01;}\fi-453\li680}\listid2}
+}{\listoverridetable{\listoverride\listid1\listoverridecount0\ls2}{\listoverride\listid2\listoverridecount0\ls3}}{\*\generator LibreOffice/25.8.3.2$Windows_X86_64 LibreOffice_project/x}{\info{\title Titel}{\author Mira}{\creatim\yr2026\mo12\dy16\hr10\min0}{\revtim\yr0\mo0\dy0\hr0\min0}{\printim\yr0\mo0\dy0\hr0\min0}}{\*\revtbl {Unknown;}{Mira;}}
+\deftab709
+\hyphauto1\viewscale100\formprot\formshade\paperh16838\paperw11906\margl1588\margr1588\margt1418\margb720\sectd\sbknone\sftnnar\titlepg{\footerf\pard\plain \s42\qc\ltrpar
+\par }{\footer\pard\plain \s42\qc\ltrpar{
+{\field{\*\fldinst  PAGE }{\fldrslt 7}}}
+\par }\ftnbj\ftnstart1\ftnrstcont\ftnnar\aenddoc
+{\*\ftnsep}\pgndec\pard\plain \s27\sl264\slmult1\qc\fi0\sb3600\sa240\f4\fs52\lang1031\ltrpar{
+Titel}
+\par \pard\plain \s37\b\pagebb\ltrpar{
+Inhalt}
+\par \pard\plain \s38\ltrpar
+{\field{\*\fldinst { TOC \\o "1-1" \\h}}{\fldrslt {{
+Eins}
+\par \pard\plain \s38\ltrpar{
+Zwei}
+\par }}}\pard\plain \s1\sl240\slmult1\qc\keep\fi0\sb1200\sa600\keepn\f4\fs36\lang1031\b\pagebb\sl240\slmult1\ltrpar{
+Eins}
+\par \pard\plain \s26\sl336\slmult1\fi0\sb0\sa0\f4\fs23\lang1031\ltrpar{
+Er }{\deleted\revauthdel1\revdttmdel1743553152 
+ging}{\revised\revauth1\revdttm1743553152 
+kam}{
+ heim. Das }{\revised\revauth1\revdttm1743553152 \b
+alte}{\revised\revauth1\revdttm1743553152 
+ }{
+Haus }{\i
+stand}{\cf2
+ rot}{
+ hier \u8211\'96 \u8222\'84gut\u8220\'93 \uc0 \u-10179\uc1 \u-8704\'3f.}{
+{\*\atnid M}{\*\atnauthor Mira}\chatn{\*\annotation{\*\atndate 1743553152}\ltrpar\sl240\slmult1{\f3\fs24
+eine Notiz}}}{{\super \chftn{\*\footnote \chftn\pard\plain \s45\sl240\slmult1\fi0\sb0\sa0\f4\fs19\lang1031{
+ }{
+Eine Fu\u223\'dfnote mit }{\i
+Wort}{
+.}
+}}
+}
+\par \pard\plain \s0\sl336\slmult1\widctlpar\fi340\ltrpar\cf0\kerning1\rtlch\af7\afs24\alang1081\ltrch\hich\af4\afs23\alang1031\loch\f4\fs23\lang1031{
+Vorn }{\deleted\revauthdel1\revdttmdel1743553152 
+weg}
+\par \pard\plain \s0\sl336\slmult1\widctlpar\fi340\ltrpar{\deleted\revauthdel1\revdttmdel1743553152 
+ganz}{
+ hinten.{\*\bkmkstart Marke}{\*\bkmkend Marke}}
+\par \pard\plain \s34\sl336\slmult1\fi-340\li567\lin567\sb0\sa0\f4\fs23\lang1031{\listtext\pard\plain  \u8226\'95\tab}\ilvl0\ls2 \fi-340\li1134\lin1134\ltrpar{
+Punkt eins}
+\par \pard\plain \s34\fi-340\li567{\listtext\pard\plain  \u8226\'95\tab}\ilvl1\ls2 \ltrpar{
+Darunter}
+\par \pard\plain \s34\fi-340\li567{\listtext\pard\plain  \u8226\'95\tab}\ilvl0\ls2 \ltrpar{
+Punkt zwei}
+\par \pard\plain \s35\sl336\slmult1\fi-453\li680\lin680\sb0\sa0\f4\fs23\lang1031{\listtext\pard\plain  3.\tab}\ilvl0\ls3 \ltrpar{
+drei}
+\par \pard\plain \s35\fi-453\li680{\listtext\pard\plain  4.\tab}\ilvl0\ls3 \ltrpar{
+vier}
+\par \pard\plain \s29\sl336\slmult1\fi0\li680\lin680\ri680\rin680\sb120\sa120\f4\fs23\lang1031\i\sl336\slmult1\ql\ltrpar{
+Ein Zitat mit }{\i0
+Schr\u228\'e4ge}
+\par \pard\plain \s35\fi-453\li680{\listtext\pard\plain  5.\tab}\ilvl0\ls3 \ltrpar{
+f\u252\'fcnf}
+\par \trowd\trqc\ltrrow\clbrdrt\brdrs\brdrw15\brdrcf1\clbrdrb\brdrs\brdrw5\brdrcf1\cellx4365\clbrdrt\brdrs\brdrw15\clbrdrb\brdrs\brdrw5\cellx8730\pard\plain \s46\sl240\slmult1\fi0\sb40\sa40\f4\fs23\lang1031\intbl\ltrpar{\b
+Kopf}\cell\pard\plain \s46\intbl\qr\ltrpar{\b
+B}\cell\row\pard \trowd\trqc\ltrrow\cellx4365\cellx8730\pard\plain \s46\intbl\ltrpar{
+a}\cell\pard\plain \s46\intbl\qr\ltrpar{
+b}\cell\row\pard \pard\plain \s0\ltrpar{
+Danach.}
+\par }
+--- erwartet
+[Titel] [Mira] 1
+## Eins
+
+Er {--ging--}{++kam++} heim. Das {++**alte** ++}Haus *stand* [rot]{.rot} hier – „gut“ 😀.<!-- eine Notiz -->^[Eine Fußnote mit *Wort*.]
+
+Vorn {--weg--}
+
+{--ganz--} hinten.
+
+- Punkt eins
+  - Darunter
+- Punkt zwei
+3. drei
+4. vier
+
+> Ein Zitat mit *Schräge*
+
+5. fünf
+
+| **Kopf** | **B** |
+| -------- | ----- |
+| a        | b     |
+
+Danach.
+(Ein Kommentar steht als Notiz im Text. / 5 Änderungen aus der Überarbeitung stehen im Text: Bearbeiten → Änderungen nimmt sie an oder lehnt sie ab.)
+
+=== zeichen: windows-1252, unicode mit ersatz, maskiertes, versteckter text, unbekannte ziele
+IMPORT "rz.dh"
+DIM f AS Wordfund = rtfLesen("zeichen.rtf")
+' das Bild ist halb so breit wie die schmale Seite
+wordBilderHolen(f, "zeichen.rtf", "neu")
+PRINT f.text;
+PRINT "("; REPLACE$(wordBericht$(f), LF, " / "); ")"
+--- datei rz.dh
+IMPORT "{sammlung}/_rtf.dh"
+--- datei zeichen.rtf
+{\rtf1\ansi\ansicpg1252\deff0{\fonttbl{\f0 Arial;}}
+\paperw7710\margl1588\margr1588
+\pard\plain\qc {\*\shppict{\pict\pngblip\picw1\pich1\picwgoal2267\pichgoal2267
+89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201e1e1d0b30000000049454e44ae426082}}\par
+\pard\plain W\'e4hrung: \'80 \'93zitiert\'94 \'85 \'96 \'a7\par
+\pard\plain \u8364\'80 \uc2\u8364\'80\'80 \uc0\u8364  zwei\par
+\pard\plain {\uc2 \u12354\'82\'a0}x {\u12354\'3f}y\par
+\pard\plain a\\b \{c\} d\~e f\-g h\_i\tab j\line k\par
+\pard\plain \emdash\endash\bullet\lquote\rquote\ldblquote\rdblquote\par
+\pard\plain sicht{\v bar}lich {\b fett {\plain normal} wieder}\par
+\pard\plain Zei\
+le\par
+\pard\plain {\*\unbekannt soll weg}{\*\shppict{\pict\pngblip 00}}{\nonshppict{\pict\wmetafile8 0100}}ende\par
+\pard\plain {\*\fldinst irgendwas}{\field{\*\fldinst {HYPERLINK "x"}}{\fldrslt Verweis}}\par
+\pard\plain Am Ende{\super\chftn}{\footnote\ftnalt\pard\plain {\super\chftn} eine Endnote.} und {\pict\emfblip\picwgoal1440 89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201e1e1d0b30000000049454e44ae426082}ein Bild.\par
+}
+--- erwartet
+![](bilder/Bild-1.png){width=50%}
+
+Währung: € “zitiert” … – §
+
+€ € € zwei
+
+あx あ?y
+
+a\b {c} d e fg h-i j
+k
+
+—–•‘’“”
+
+sichtlich **fett** normal **wieder**
+
+Zei
+
+le
+
+ende
+
+Verweis
+
+Am Ende^[eine Endnote.] und ein Bild.
+(Eine Endnote ist jetzt eine Fußnote. / 2 Bilder oder Textfelder fehlen.)
+
+=== keine rtf-datei: gesagt wird, was zu tun ist
+IMPORT "rz.dh"
+SUB versuch(datei AS STRING)
+    TRY
+        DIM f AS Wordfund = rtfLesen(datei)
+        PRINT datei; ": gelesen ["; f.text; "]"
+    CATCH e
+        PRINT datei; ": "; e
+    END TRY
+END SUB
+WRITEALL("text.rtf", "nur Text")
+versuch("text.rtf")
+FILE_WRITE_BYTES("word.rtf", buchDocx(buchAusText("Hallo", "", "", "de"), FALSE, FALSE, "2026-12-16T10:00:00Z"))
+versuch("word.rtf")
+WRITEALL("leer.rtf", "")
+versuch("leer.rtf")
+WRITEALL("nichts.rtf", "{\rtf1\ansi }")
+versuch("nichts.rtf")
+WRITEALL("offen.rtf", "{\rtf1 {\b halb")
+versuch("offen.rtf")
+PRINT istRtf("a/B.RTF"); " "; istRtf("x.rtfd"); " "; istRtf("rtf.md")
+--- datei rz.dh
+IMPORT "{sammlung}/_rtf.dh"
+--- erwartet
+text.rtf: Das ist keine RTF-Datei.
+word.rtf: Das ist keine RTF-Datei.
+leer.rtf: Das ist keine RTF-Datei.
+nichts.rtf: gelesen []
+offen.rtf: gelesen [**halb**
+]
+TRUE FALSE FALSE

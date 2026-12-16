@@ -1,5 +1,5 @@
 ' Rauchzeichen -- die Probe fuer Word-Dateien (--probe-word): ausgeben mit
-' seinen zwei Schaltern, ein .docx als Text und als Buch oeffnen, dazu ODT. Wie probe.dh
+' seinen zwei Schaltern, ein .docx als Text und als Buch oeffnen, dazu ODT und RTF. Wie probe.dh
 ' ohne Dialoge; was sie fragen wuerden, ruft die Probe selbst.
 
 SUB wordStand(was AS STRING)
@@ -66,6 +66,15 @@ SUB probeWordSchritt()
             PRINT istFremd("a/B.ODT"); " "; istFremd("c.fodt"); " "; istFremd("d.ods"); " "; fremdName$(o); " "; fremdName$("x.docx")
             ' eine .odt als Text
             PRINT wordAlsText(fremdLesen(o), o, "kapitel"); " "; REPLACE$(letzterText, LF, "/"); " ["; namensWunsch; "] "; LEFT$(GTK_GET_TEXT$(statusLinks), 27)
+            ' und als RTF
+            ausWaehlen(ausArt, 6)
+            wordStand("RTF")
+            PRINT ausgabeSpeichernNach(datenOrdner + "/kapitel"); " ";
+            DIM r AS STRING = ausgabeName$(datenOrdner + "/kapitel", "rtf")
+            DIM h AS Wordfund = rtfLesen(r)
+            PRINT BASENAME(r); ": ["; h.titel; "] ["; h.autor; "] "; REPLACE$(h.text, LF, "/"); " "; LEFT$(READALL(r), 6)
+            PRINT istFremd("a/B.RTF"); " "; istFremd("c.rtfd"); " "; fremdName$(r)
+            PRINT wordAlsText(fremdLesen(r), r, "kapitel"); " "; REPLACE$(letzterText, LF, "/"); " "; LEFT$(GTK_GET_TEXT$(statusLinks), 18)
             beiSignal("beenden", "activate")
             RETURN
     END SELECT

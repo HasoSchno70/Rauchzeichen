@@ -12,7 +12,8 @@ DIM AUS_HINWEISE AS ARRAY OF STRING = [
     "Für E-Book-Reader, Tablet und Telefon. Die Schrift stellt ein, wer liest.",
     "Eine einzige Datei für den Browser.",
     "Für Lektorat und Verlag: eine .docx mit Formatvorlagen, auch für LibreOffice.",
-    "Das offene Format von LibreOffice: eine .odt mit Formatvorlagen."]
+    "Das offene Format von LibreOffice: eine .odt mit Formatvorlagen.",
+    "Das älteste Format, das fast jedes Schreibprogramm öffnet: WordPad, TextEdit, Papyrus, Scrivener."]
 
 FUNCTION ausgabeSichtbar() AS BOOLEAN
     RETURN rechts = "ausgabe" AND NOT fokus
@@ -342,7 +343,7 @@ FUNCTION ausgabeBuch() AS Buchtext
     RETURN b
 END FUNCTION
 
-' Gehen offene Aenderungen als Ueberarbeitung mit? Nur nach Word und ODT
+' Gehen offene Aenderungen als Ueberarbeitung mit? Nur nach Word, ODT und RTF
 FUNCTION ausAenderungenMit() AS BOOLEAN
     RETURN textdatei(ausJetzt.art) AND ausJetzt.aenderungen
 END FUNCTION
@@ -453,7 +454,7 @@ SUB vorschauOeffnen()
         DOC_OPEN(datei)
         melden("Vorschau geöffnet " + uhrzeit$())
     CATCH e
-        GTK_MESSAGE$(fenster, IIF(ausJetzt.art = "epub" OR textdatei(ausJetzt.art), "Auf diesem Rechner öffnet kein Programm " + IIF(ausJetzt.art = "epub", "EPUB", IIF(ausJetzt.art = "odt", "ODT", "Word")) + "-Dateien. Speichern geht trotzdem.", "Die Vorschau ließ sich nicht öffnen:" + LF + e), "info")
+        GTK_MESSAGE$(fenster, IIF(ausJetzt.art = "epub" OR textdatei(ausJetzt.art), "Auf diesem Rechner öffnet kein Programm " + IIF(ausJetzt.art = "epub", "EPUB", IIF(ausJetzt.art = "odt", "ODT", IIF(ausJetzt.art = "rtf", "RTF", "Word"))) + "-Dateien. Speichern geht trotzdem.", "Die Vorschau ließ sich nicht öffnen:" + LF + e), "info")
     END TRY
 END SUB
 
@@ -514,7 +515,7 @@ FUNCTION ausgabeBefehl(tag AS STRING) AS BOOLEAN
         CASE "ausgabe_speichern"
             IF ausgabeBereit() THEN
                 DIM e AS STRING = ausgabeEndung$(ausJetzt.art)
-                DIM ziel AS STRING = ablageWahl$("Als Buch ausgeben", ausgabeTitel$() + e, IIF(e = ".docx", "Word", IIF(e = ".odt", "OpenDocument", UPPER$(MID$(e, 1)))) + "|*" + e, "ausgabe", offenOrdner$())
+                DIM ziel AS STRING = ablageWahl$("Als Buch ausgeben", ausgabeTitel$() + e, IIF(e = ".docx", "Word", IIF(e = ".odt", "OpenDocument", IIF(e = ".rtf", "RTF", UPPER$(MID$(e, 1))))) + "|*" + e, "ausgabe", offenOrdner$())
                 IF ziel <> "" THEN ausgabeSpeichernNach(ziel)
             END IF
         CASE ELSE

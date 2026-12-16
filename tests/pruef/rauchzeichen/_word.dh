@@ -14,6 +14,8 @@ IMPORT "../../../kern/word.dh"
 IMPORT "../../../kern/odt.dh"
 IMPORT "../../../kern/wordlesen.dh"
 IMPORT "../../../kern/odtlesen.dh"
+IMPORT "../../../kern/rtf.dh"
+IMPORT "../../../kern/rtflesen.dh"
 
 CONST LF = CHR$(10)
 

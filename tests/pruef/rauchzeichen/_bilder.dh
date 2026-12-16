@@ -25,6 +25,7 @@ IMPORT "../../../kern/satz.dh"
 IMPORT "../../../kern/vorlagen.dh"
 IMPORT "../../../kern/word.dh"
 IMPORT "../../../kern/odt.dh"
+IMPORT "../../../kern/rtf.dh"
 IMPORT "../../../kern/wordlesen.dh"
 IMPORT "../../../kern/ausgeben.dh"
 

@@ -1,4 +1,4 @@
-' Rauchzeichen -- ein Buch als Datei ausgeben: PDF, Normseiten, EPUB, HTML, Word, ODT
+' Rauchzeichen -- ein Buch als Datei ausgeben: PDF, Normseiten, EPUB, HTML, Word, ODT, RTF
 '
 ' Die Arten teilen sich die Wahl (was im Feld rechts einzustellen ist)
 ' und das Schreiben. Geschrieben wird neben das Ziel und dann umbenannt, wie
@@ -8,7 +8,7 @@
 
 IMPORT "zeit"
 
-DIM AUSGABE_ARTEN AS ARRAY OF STRING = ["pdf", "norm", "epub", "html", "docx", "odt"]
+DIM AUSGABE_ARTEN AS ARRAY OF STRING = ["pdf", "norm", "epub", "html", "docx", "odt", "rtf"]
 ' Kennung (Breite x Hoehe in mm) und Name; die ersten drei kann jedes Drachenhauch
 CONST ALTE_PAPIERE = 3
 DIM ALLE_PAPIERE AS ARRAY OF STRING = [
@@ -43,7 +43,7 @@ CLASS Ausgabewahl
     DIM blocksatz AS BOOLEAN
     DIM trennen AS BOOLEAN
     DIM titelei AS BOOLEAN          ' Titelseite und Inhaltsverzeichnis (PDF, HTML, Word)
-    DIM alsNorm AS BOOLEAN          ' Word und ODT (textdatei): eingerichtet wie eine Normseite
+    DIM alsNorm AS BOOLEAN          ' Word, ODT und RTF (textdatei): eingerichtet wie eine Normseite
     DIM notizen AS BOOLEAN          ' Word: Notizen als Kommentare
     DIM aenderungen AS BOOLEAN      ' Word: offene Aenderungen als Ueberarbeitung
     DIM farben AS BOOLEAN           ' Schriftfarben und was dahinter ist
@@ -92,7 +92,7 @@ END FUNCTION
 
 ' Eine Datei zum Weiterbearbeiten: dort gelten Normseite, Notizen und Aenderungen
 FUNCTION textdatei(art AS STRING) AS BOOLEAN
-    RETURN art = "docx" OR art = "odt"
+    RETURN art = "docx" OR art = "odt" OR art = "rtf"
 END FUNCTION
 
 FUNCTION ausgabeEndung$(art AS STRING) AS STRING
@@ -166,6 +166,8 @@ FUNCTION buchAusgeben(b AS Buchtext, w AS Ausgabewahl, umschlag AS STRING, muste
         FILE_WRITE_BYTES(zwischen, buchDocx(b, w.alsNorm, w.titelei, weltzeit$(), wordSchrift$(w.schrift, schriften)))
     ELSEIF w.art = "odt" THEN
         FILE_WRITE_BYTES(zwischen, buchOdt(b, w.alsNorm, w.titelei, weltzeit$(), wordSchrift$(w.schrift, schriften)))
+    ELSEIF w.art = "rtf" THEN
+        FILE_WRITE_BYTES(zwischen, buchRtf(b, w.alsNorm, w.titelei, weltzeit$(), wordSchrift$(w.schrift, schriften)))
     ELSE
         DIM art AS Satzart
         IF w.art = "norm" THEN

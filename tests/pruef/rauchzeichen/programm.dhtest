@@ -1998,6 +1998,10 @@ ODT: ODT – für LibreOffice | Word TRUE TRUE TRUE, Titelei TRUE, Seite FALSE
 TRUE kapitel.odt: [Salz] [Elanda Asche] ## Zwei//b//* * *//c/ application/vnd.oasis.opendocument.text
 TRUE TRUE FALSE OpenDocument Word
 TRUE # Salz//## Zwei//b//* * *//c/ [kapitel] Aus OpenDocument übernommen
+RTF: RTF – für jedes Schreibprogramm | Word TRUE TRUE TRUE, Titelei TRUE, Seite FALSE
+TRUE kapitel.rtf: [Salz] [Elanda Asche] ## Zwei//b//* * *//c/ {\rtf1
+TRUE FALSE RTF
+TRUE # Salz//## Zwei//b//* * *//c/ Aus RTF übernommen
 Ende.
 
 === ein ganzes kapitel auf dem blatt: schreiben, suchen, korrektur, umbauen

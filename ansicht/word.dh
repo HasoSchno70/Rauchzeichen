@@ -1,5 +1,5 @@
-' Rauchzeichen -- Word- und OpenDocument-Dateien oeffnen (kern/wordlesen.dh,
-' kern/odtlesen.dh lesen sie)
+' Rauchzeichen -- Word-, OpenDocument- und RTF-Dateien oeffnen (kern/wordlesen.dh,
+' kern/odtlesen.dh und kern/rtflesen.dh lesen sie)
 '
 ' Das Original bleibt, wie es ist: sein Inhalt kommt als neuer Text ohne Namen
 ' auf das Blatt, oder er wird ein Projekt in einem eigenen Ordner. Hat er
@@ -12,17 +12,19 @@ END FUNCTION
 
 ' Eine Datei aus einem anderen Schreibprogramm, die Rauchzeichen uebernimmt
 FUNCTION istFremd(p AS STRING) AS BOOLEAN
-    RETURN istWord(p) OR istOdt(p)
+    RETURN istWord(p) OR istOdt(p) OR istRtf(p)
 END FUNCTION
 
 FUNCTION fremdLesen(p AS STRING) AS Wordfund
     IF istOdt(p) THEN RETURN odtLesen(p)
+    IF istRtf(p) THEN RETURN rtfLesen(p)
     RETURN wordLesen(p)
 END FUNCTION
 
 ' Woher sie kommt, fuer die Meldungen
 FUNCTION fremdName$(p AS STRING) AS STRING
     IF istOdt(p) THEN RETURN "OpenDocument"
+    IF istRtf(p) THEN RETURN "RTF"
     RETURN "Word"
 END FUNCTION
 
