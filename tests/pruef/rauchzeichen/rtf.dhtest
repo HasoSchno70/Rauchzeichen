@@ -238,7 +238,13 @@ IMPORT "{sammlung}/_rtf.dh"
 \pard\plain \ltrpar\ql \li0\ri0\sa160\widctlpar\itap0 {Danach.}{\par }
 \pard\plain \ltrpar\qc \li0\ri0\sa160\widctlpar\itap0 {\*\shppict{\pict{\*\picprop\shplid1025{\sp{\sn shapeType}{\sv 75}}}\picscalex50\picscaley50\piccropl0\piccropr0\piccropt0\piccropb0\picw100\pich50\picwgoal2000\pichgoal1000\pngblip\bliptag1
 89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201e1e1d0b30000000049454e44ae426082}}{\nonshppict{\pict\picw100\pich50\wmetafile8 0100090000}}{\par }
-\pard\plain \ltrpar\ql \li0\ri0\sa160\widctlpar\itap0 {\shp{\*\shpinst\shpleft0\shptop0{\sp{\sn shapeType}{\sv 1}}{\shptxt Textfeld}}}{Nach der Zeichnung.}{\par }
+\pard\plain \ltrpar\ql \li0\ri0\sa160\widctlpar\itap0 {\shp{\*\shpinst\shpleft0\shptop0\shpright2000\shpbottom1000{\sp{\sn shapeType}{\sv 202}}{\sp{\sn fFilled}{\sv 0}}{\shptxt \pard\plain \ltrpar\s1\ql {Im }{\b Feld}\par \pard\plain \ltrpar\ql {zweite Zeile}\par }}{\shprslt{\*\do\dobxcolumn\dobypara\dodhgt8192\dptxbx{\dptxbxtext\pard\plain {Im Feld}\par }}}}{Nach der Zeichnung.}{\par }
+\pard\plain \ltrpar\ql\itap0 {\shpgrp{\*\shpinst\shpleft0\shptop0\shpright9000\shpbottom2000{\sp{\sn shapeType}{\sv 0}}{\shp{\*\shpinst\shpleft0\shptop0\shpright9000\shpbottom0{\sp{\sn shapeType}{\sv 20}}}}{\shp{\*\shpinst\shpleft0\shptop500\shpright9000\shpbottom2000{\sp{\sn shapeType}{\sv 202}}{\shptxt \pard\plain {Gruppentext}\par }}}}{\shprslt{\*\do\dobxcolumn\dpgroup\dpcount2\dptxbx{\dptxbxtext Gruppentext}\dpendgroup}}}{\par }
+\pard\plain \ltrpar\ql\itap0 {\shp{\*\shpinst\shpleft0\shptop0\shpright9000\shpbottom1000{\sp{\sn shapeType}{\sv 20}}}{\shprslt{\*\do\dobxcolumn\dpline}}}{\par }
+\pard\plain \ltrpar\ql\itap0 {Zwischen.}{\par }
+\pard\plain \ltrpar\ql\itap0 {\shp{\*\shpinst\shpleft0\shptop0\shpright9000\shpbottom20{\sp{\sn shapeType}{\sv 1}}}}{\par }
+\pard\plain \ltrpar\ql\itap0 {\shp{\*\shpinst\shpleft0\shptop0\shpright3000\shpbottom3000{\sp{\sn shapeType}{\sv 3}}}{\shprslt{\*\do\dobxcolumn\dpellipse}}}{\shp{\*\shpinst\shpleft0\shptop0\shpright1000\shpbottom500{\sp{\sn shapeType}{\sv 75}}{\sp{\sn pib}{\sv {\pict\picw100\pich50\picwgoal1000\pichgoal500\pngblip
+89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201e1e1d0b30000000049454e44ae426082}}}}{\shprslt{\pict\wmetafile8 0100}}}{\shp{\*\shpinst\shpright1000\shpbottom500{\sp{\sn shapeType}{\sv 75}}{\sp{\sn fillBlip}{\sv {\pict\pngblip\picwgoal2000 89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201e1e1d0b30000000049454e44ae426082}}}{\sp{\sn pib}{\sv {\pict\pngblip\picw0\pich0 }}}}}{\par }
 \pard\plain \ltrpar\ql \li0\ri0\sa160\widctlpar\itap0 \page {Neue Seite.}{\par }
 \pard\plain \ltrpar\ql\itap0 {\deleted\revauthdel1\revdttmdel1194532165 Ganz weg.\par }\pard\plain \ltrpar\ql\itap0 {Bleibt.}{\par }
 \pard\plain \ltrpar\ql\itap0 {Alt}{\revised\revauth1\revdttm1194532165 \par Neu dazu.}{\par }
@@ -266,7 +272,23 @@ Danach.
 
 ![](wordbild/0)
 
+Im Feld
+
+zweite Zeile
+
 Nach der Zeichnung.
+
+Gruppentext
+
+* * *
+
+Zwischen.
+
+* * *
+
+![](wordbild/1)
+
+![](wordbild/2)
 
 Neue Seite.
 
@@ -276,7 +298,7 @@ Neue Seite.
 Alt{++
 
 Neu dazu.++}
-(2 Kommentare stehen als Notiz im Text. / 4 Änderungen aus der Überarbeitung stehen im Text: Bearbeiten → Änderungen nimmt sie an oder lehnt sie ab. / Ein Bild oder Textfeld fehlt.)
+(2 Kommentare stehen als Notiz im Text. / 4 Änderungen aus der Überarbeitung stehen im Text: Bearbeiten → Änderungen nimmt sie an oder lehnt sie ab. / 2 Textfelder stehen jetzt als Absätze im Text. / 2 Bilder oder Zeichnungen fehlen.)
 
 === fremd: wie libreoffice -- noten, kommentare, ersatzzeichen, listen mit stufen, verzeichnis
 IMPORT "rz.dh"
@@ -446,7 +468,7 @@ ende
 Verweis
 
 Am Ende^[eine Endnote.] und ein Bild.
-(Eine Endnote ist jetzt eine Fußnote. / 2 Bilder oder Textfelder fehlen.)
+(Eine Endnote ist jetzt eine Fußnote. / 2 Bilder oder Zeichnungen fehlen.)
 
 === keine rtf-datei: gesagt wird, was zu tun ist
 IMPORT "rz.dh"

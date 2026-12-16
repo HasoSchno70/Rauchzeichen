@@ -368,7 +368,7 @@ Text zwei.
 Im Rahmen.
 
 Im Feld.
-(Ein Kommentar steht als Notiz im Text. / Ein Bild oder Textfeld fehlt.)
+(Ein Kommentar steht als Notiz im Text. / Ein Bild oder eine Zeichnung fehlt.)
 [] [] 0
 1
 
@@ -385,7 +385,7 @@ Im Feld.
 7
 
 8
-(Ein Bild oder Textfeld fehlt.)
+(Ein Bild oder eine Zeichnung fehlt.)
 
 === keine word-datei: gesagt wird, was zu tun ist
 IMPORT "rz.dh"
@@ -522,7 +522,7 @@ Im Absatz.
 ![](bilder/Bild-1.png)
 
 Ende.
-(Eine Endnote ist jetzt eine Fußnote. / Eine Fußnote an einer Überschrift steht als Notiz darunter. / 3 Bilder oder Textfelder fehlen.) 1
+(Eine Endnote ist jetzt eine Fußnote. / Eine Fußnote an einer Überschrift steht als Notiz darunter. / 3 Bilder oder Zeichnungen fehlen.) 1
 
 === widmung und impressum: hin und zurueck, und in einem einzelnen text
 IMPORT "rz.dh"
@@ -707,3 +707,174 @@ Ohne:
   absatz Neu dazu.|
   wechsel 
   absatz Bleibt.|
+
+=== fremd: textfelder, gruppen, diagramme, smartart, linien
+IMPORT "rz.dh"
+' Textfelder und Zeichnungen, wie Word sie schreibt
+FUNCTION anker$(innen AS STRING, cm AS FLOAT = 5.0) AS STRING
+    RETURN "<w:drawing><wp:anchor><wp:extent cx='" + STR$(INT(cm * 360000)) + "' cy='1'/><a:graphic><a:graphicData uri='x'>" + innen + "</a:graphicData></a:graphic></wp:anchor></w:drawing>"
+END FUNCTION
+FUNCTION feld$(innen AS STRING) AS STRING
+    RETURN "<wps:wsp><wps:cNvSpPr txBox='1'/><wps:spPr/><wps:txbx><w:txbxContent>" + innen + "</w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp>"
+END FUNCTION
+FUNCTION wahl$(neu AS STRING, alt AS STRING, braucht AS STRING = "wps") AS STRING
+    RETURN "<w:r><mc:AlternateContent><mc:Choice Requires='" + braucht + "'>" + neu + "</mc:Choice><mc:Fallback>" + alt + "</mc:Fallback></mc:AlternateContent></w:r>"
+END FUNCTION
+FUNCTION bildstueck$(id AS STRING) AS STRING
+    RETURN "<pic:pic><pic:blipFill><a:blip r:embed='" + id + "'/></pic:blipFill></pic:pic>"
+END FUNCTION
+DIM raum AS STRING = " xmlns:w='" + WORD_XMLNS + "' xmlns:wp='wp' xmlns:a='a' xmlns:r='r' xmlns:v='v' xmlns:o='o' xmlns:mc='mc' xmlns:wps='wps' xmlns:wpg='wpg' xmlns:pic='pic' xmlns:c='c' xmlns:dgm='dgm' xmlns:w14='w14' xmlns:cx='cx' xmlns:x='x'"
+DIM b AS IMAGE = IMAGE_NEW(1200, 800, RGB(120, 60, 30))
+IMAGE_SAVE(b, "tal.png", FALSE)
+DIM inhalt AS STRING = p$("", "Gesucht: der Dieb") + p$("berschrift1", "Belohnung")
+DIM k AS STRING = p$("berschrift1", "Eins")
+' ein Textfeld vor dem Text, die Fassung fuer alte Programme bleibt draussen
+k = k + p$("", wahl$(anker$(feld$(inhalt)), "<w:pict><v:shape><v:textbox><w:txbxContent>" + inhalt + "</w:txbxContent></v:textbox></v:shape></w:pict>") + r$("Der Text daneben."))
+' mitten im Text: dahinter; ein Absatz nur mit einem Textfeld ist keine Leerzeile
+k = k + p$("", r$("Davor ") + wahl$(anker$(feld$(p$("", "Mitten"))), "") + r$("und danach."))
+k = k + p$("", wahl$(anker$(feld$(p$("", "Allein"))), ""))
+' eine Gruppe: Bild, Textfeld, verkettetes Textfeld, Bild als Fuellung, Tinte, eine Linie
+DIM gruppe AS STRING = "<wpg:wgp><wpg:cNvGrpSpPr/><wpg:grpSpPr/>" + bildstueck$("r1") + feld$(p$("", "Bildtext")) + "<wps:wsp><wps:linkedTxbx id='1' seq='1'/><wps:bodyPr/></wps:wsp>"
+gruppe = gruppe + "<wps:wsp><wps:spPr><a:blipFill><a:blip r:embed='r1'/></a:blipFill></wps:spPr></wps:wsp><w14:contentPart r:id='x'/><wps:wsp><wps:spPr><a:prstGeom prst='line'/></wps:spPr><wps:bodyPr/></wps:wsp></wpg:wgp>"
+k = k + p$("", wahl$(anker$(gruppe), "", "wpg"))
+' ein leeres Textfeld zaehlt nicht; was es nicht gibt, fehlt
+k = k + p$("", wahl$(anker$(feld$(p$("", ""))), "") + r$("Leeres Feld.")) + p$("", "<w:r>" + anker$("<x:unbekannt/>") + "</w:r>") + p$("", "<w:r>" + anker$("<c:chart r:id='rX'/>") + "</w:r>")
+' ein Diagramm und SmartArt
+k = k + p$("", "<w:r>" + anker$("<c:chart r:id='r5'/>", 15.0) + "</w:r>") + p$("", "<w:r>" + anker$("<dgm:relIds r:dm='r6' r:lo='r7'/>") + "</w:r>")
+k = k + p$("", "<w:r>" + anker$("<c:chart r:id='r8'/>", 15.0) + "</w:r>") + p$("", "<w:r>" + anker$("<c:chart r:id='r4'/>", 15.0) + "</w:r>")
+' Tinte steht nur in der zweiten Wahl als Bild; ein neues Diagramm fehlt
+k = k + p$("", wahl$("<w14:contentPart r:id='x'/>", "<w:drawing><wp:inline><wp:extent cx='720000' cy='1'/><a:graphic><a:graphicData>" + bildstueck$("r1") + "</a:graphicData></a:graphic></wp:inline></w:drawing>", "aink"))
+k = k + p$("", wahl$(anker$("<cx:chart r:id='r9'/>"), "<w:drawing>" + anker$(feld$(p$("", "Dieses Diagramm ist in Ihrer Version nicht verfügbar."))) + "</w:drawing>", "cx1"))
+' VML: eine Linie, WordArt
+k = k + p$("", "Vor der Linie.") + p$("", "<w:r><w:pict><v:rect o:hr='t' o:hrstd='t'/></w:pict></w:r>") + p$("", "Nach der Linie.")
+' DrawingML: ein flaches Rechteck und eine Linie fuer sich, ein Rechteck fehlt
+FUNCTION form$(prst AS STRING, cx AS INTEGER, cy AS INTEGER) AS STRING
+    RETURN p$("", wahl$(anker$("<wps:wsp><wps:spPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='" + STR$(cx) + "' cy='" + STR$(cy) + "'/></a:xfrm><a:prstGeom prst='" + prst + "'/></wps:spPr><wps:bodyPr/></wps:wsp>"), ""))
+END FUNCTION
+k = k + form$("rect", 5731560, 19080) + p$("", "Nach dem Strich.") + form$("straightConnector1", 100, 100) + p$("", "Nach dem Verbinder.") + form$("rect", 1800000, 1080000)
+k = k + p$("", "<w:r><w:pict><v:group><v:shape><v:textbox><w:txbxContent>" + p$("", "In der VML-Gruppe") + "</w:txbxContent></v:textbox></v:shape><v:oval/></v:group></w:pict></w:r>")
+k = k + p$("", "<w:r><w:pict><v:shapetype/><v:shape><v:textpath string='Ende gut'/></v:shape></w:pict></w:r>")
+DIM a AS Archiv = NEW Archiv()
+a.Text("_rels/.rels", w$("<Relationships><Relationship Id='b' Type='x/officeDocument' Target='word/document.xml'/></Relationships>"))
+a.Text("word/document.xml", w$("<w:document" + raum + "><w:body>" + k + "<w:sectPr><w:pgSz w:w='11906'/><w:pgMar w:left='1440' w:right='1440'/></w:sectPr></w:body></w:document>"))
+a.Text("word/styles.xml", w$("<w:styles" + raum + ">" + stil$("berschrift1", "heading 1", "", "<w:pPr><w:outlineLvl w:val='0'/></w:pPr>") + "</w:styles>"))
+a.Text("word/_rels/document.xml.rels", w$("<Relationships><Relationship Id='r1' Type='x/image' Target='media/a.png'/><Relationship Id='r5' Type='x/chart' Target='charts/chart1.xml'/><Relationship Id='r6' Type='x/diagramData' Target='diagrams/data1.xml'/><Relationship Id='r8' Type='x/chart' Target='charts/chart2.xml'/><Relationship Id='r4' Type='x/chart' Target='charts/chart3.xml'/></Relationships>"))
+a.Datei("word/media/a.png", FILE_READ_BYTES("tal.png"), FALSE)
+FUNCTION pt$(i AS INTEGER, v AS STRING) AS STRING
+    RETURN "<c:pt idx='" + STR$(i) + "'><c:v>" + v + "</c:v></c:pt>"
+END FUNCTION
+DIM kat AS STRING = "<c:cat><c:strRef><c:f>T!$A$2:$A$4</c:f><c:strCache><c:ptCount val='3'/>" + pt$(0, "2024") + pt$(1, "2025") + pt$(2, "Rest | alt") + "</c:strCache></c:strRef></c:cat>"
+DIM s1 AS STRING = "<c:ser><c:idx val='0'/><c:tx><c:strRef><c:f>T!$B$1</c:f><c:strCache><c:ptCount val='1'/>" + pt$(0, "Äpfel") + "</c:strCache></c:strRef></c:tx>" + kat + "<c:val><c:numRef><c:f>T!$B$2:$B$4</c:f><c:numCache><c:formatCode>General</c:formatCode><c:ptCount val='3'/>" + pt$(0, "4.3") + pt$(1, "2.2999999999999998") + pt$(2, "12") + "</c:numCache></c:numRef></c:val></c:ser>"
+DIM s2 AS STRING = "<c:ser><c:idx val='1'/><c:tx><c:v>Birnen</c:v></c:tx>" + kat + "<c:val><c:numRef><c:numCache><c:ptCount val='3'/>" + pt$(0, "1") + pt$(2, "-0.5") + "</c:numCache></c:numRef></c:val></c:ser>"
+a.Text("word/charts/chart1.xml", w$("<c:chartSpace" + raum + "><c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:p><a:r><a:t>Ernte</a:t></a:r></a:p><a:p><a:r><a:t>in Tonnen</a:t></a:r></a:p></c:rich></c:tx></c:title><c:plotArea><c:layout/><c:barChart><c:barDir val='col'/>" + s1 + "</c:barChart><c:lineChart>" + s2 + "</c:lineChart><c:catAx/></c:plotArea></c:chart></c:chartSpace>"))
+a.Text("word/charts/chart2.xml", w$("<c:chartSpace" + raum + "><c:chart><c:plotArea><c:pieChart><c:ser><c:cat><c:strLit><c:ptCount val='2'/>" + pt$(0, "Ja") + pt$(1, "Nein") + "</c:strLit></c:cat><c:val><c:numLit><c:formatCode>0%</c:formatCode><c:ptCount val='2'/>" + pt$(0, "0.25") + pt$(1, "0.75") + "</c:numLit></c:val></c:ser></c:pieChart></c:plotArea></c:chart></c:chartSpace>"))
+' Punkte ohne Namen und Rubriken
+DIM xy AS STRING = "<c:xVal><c:numRef><c:numCache><c:ptCount val='2'/>" + pt$(0, "1.5") + pt$(1, "3") + "</c:numCache></c:numRef></c:xVal>"
+a.Text("word/charts/chart3.xml", w$("<c:chartSpace" + raum + "><c:chart><c:plotArea><c:scatterChart><c:ser>" + xy + "<c:yVal><c:numRef><c:numCache><c:ptCount val='2'/>" + pt$(0, "7") + pt$(1, "8") + "</c:numCache></c:numRef></c:yVal></c:ser><c:ser>" + xy + "<c:yVal><c:numRef><c:numCache><c:ptCount val='2'/>" + pt$(1, "9") + "</c:numCache></c:numRef></c:yVal></c:ser></c:scatterChart></c:plotArea></c:chart></c:chartSpace>"))
+FUNCTION punkt$(nr AS STRING, text AS STRING, art AS STRING = "") AS STRING
+    RETURN "<dgm:pt modelId='" + nr + "'" + IIF(art = "", "", " type='" + art + "'") + "><dgm:prSet/><dgm:spPr/><dgm:t><a:bodyPr/><a:p>" + IIF(text = "", "", "<a:r><a:t>" + text + "</a:t></a:r>") + "</a:p></dgm:t></dgm:pt>"
+END FUNCTION
+FUNCTION zug$(von AS STRING, nach AS STRING, ord AS INTEGER, art AS STRING = "") AS STRING
+    RETURN "<dgm:cxn modelId='c" + nach + "'" + IIF(art = "", "", " type='" + art + "'") + " srcId='" + von + "' destId='" + nach + "' srcOrd='" + STR$(ord) + "' destOrd='0'/>"
+END FUNCTION
+DIM pts AS STRING = punkt$("0", "", "doc") + punkt$("1", "Anfang") + punkt$("2", "Mitte") + punkt$("3", "Unterpunkt") + punkt$("4", "", "parTrans") + punkt$("5", "", "sibTrans") + punkt$("6", "Darstellung", "pres") + punkt$("7", "") + punkt$("8", "Unter dem Leeren")
+DIM zuege AS STRING = zug$("0", "2", 1) + zug$("0", "1", 0) + zug$("2", "3", 0) + zug$("1", "6", 0, "presOf") + zug$("0", "7", 10) + zug$("7", "8", 0)
+a.Text("word/diagrams/data1.xml", w$("<dgm:dataModel" + raum + "><dgm:ptLst>" + pts + "</dgm:ptLst><dgm:cxnLst>" + zuege + "</dgm:cxnLst><dgm:bg/></dgm:dataModel>"))
+FILE_WRITE_BYTES("z.docx", zipBauen(a))
+lesen("z.docx")
+' ein Absatz nur mit einem Textfeld zwischen vielen ist kein Szenenwechsel
+k = ""
+DIM i AS INTEGER
+FOR i = 1 TO 8
+    k = k + p$("", STR$(i)) + IIF(i = 4, p$("", wahl$(anker$(feld$(p$("", "Im Feld"))), "")), "")
+NEXT
+fremd("g.docx", k)
+lesen("g.docx")
+--- datei rz.dh
+IMPORT "{sammlung}/_word.dh"
+--- erwartet
+[] [] 1
+## Eins
+
+Gesucht: der Dieb
+
+Belohnung
+
+Der Text daneben.
+
+Davor und danach.
+
+Mitten
+
+Allein
+
+![](wordbild/0)
+
+Bildtext
+
+![](wordbild/1)
+
+Leeres Feld.
+
+**Ernte in Tonnen**
+
+|             | Äpfel | Birnen |
+| ----------- | ----: | -----: |
+| 2024        |   4,3 |      1 |
+| 2025        |   2,3 |        |
+| Rest \| alt |    12 |   -0,5 |
+
+- Anfang
+- Mitte
+  - Unterpunkt
+- Unter dem Leeren
+
+|      | Wert |
+| ---- | ---: |
+| Ja   | 25 % |
+| Nein | 75 % |
+
+|     | Reihe 1 | Reihe 2 |
+| --- | ------: | ------: |
+| 1,5 |       7 |         |
+| 3   |       8 |       9 |
+
+![](wordbild/2)
+
+Vor der Linie.
+
+* * *
+
+Nach der Linie.
+
+* * *
+
+Nach dem Strich.
+
+* * *
+
+Nach dem Verbinder.
+
+In der VML-Gruppe
+
+Ende gut
+(6 Textfelder stehen jetzt als Absätze im Text. / 3 Diagramme stehen jetzt als Tabellen im Text. / Eine SmartArt-Grafik steht jetzt als Liste im Text. / 7 Bilder oder Zeichnungen fehlen.)
+[] [] 0
+1
+
+2
+
+3
+
+4
+
+Im Feld
+
+5
+
+6
+
+7
+
+8
+(Ein Textfeld steht jetzt als Absatz im Text.)

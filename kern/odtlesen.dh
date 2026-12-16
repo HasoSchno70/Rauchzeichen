@@ -329,7 +329,7 @@ SUB odtAbsatz(o AS Odtleser, p AS XML_HANDLE)
     DIM a AS Wordabsatz = NEW Wordabsatz()
     a.umbruch = z.umbruch OR s.umbruch = 1
     z.umbruch = FALSE
-    DIM bilder AS INTEGER = z.fund.bilder + LEN(z.fund.abbildungen)
+    DIM bilder AS INTEGER = wordStuecke(z)
     z.farbe = ""
     z.grund = ""
     IF MAPHAS(o.farben, "p:" + name) THEN z.farbe = o.farben["p:" + name]
@@ -338,7 +338,7 @@ SUB odtAbsatz(o AS Odtleser, p AS XML_HANDLE)
     ' eine Einfuegung, die ueber das Ende hinausgeht, hat es mit eingefuegt
     a.neuEnde = o.offen <> ""
     IF a.neuEnde THEN z.fund.ueberarbeitet = TRUE
-    IF z.fund.bilder + LEN(z.fund.abbildungen) > bilder AND LEN([l FOR l IN z.laeufe WHERE l.notiz OR TRIM$(l.text) <> ""]) = 0 THEN
+    IF wordStuecke(z) > bilder AND LEN([l FOR l IN z.laeufe WHERE l.notiz OR TRIM$(l.text) <> ""]) = 0 THEN
         z.laeufe = []
         davorAblegen(z)
         RETURN
@@ -384,7 +384,9 @@ SUB odtLaeufe(o AS Odtleser, k AS XML_HANDLE, fett AS INTEGER, kursiv AS INTEGER
                 odtAenderung(o, c)
             CASE "draw:frame", "draw:a", "draw:g"
                 odtRahmen(o, c)
-            CASE "draw:custom-shape", "draw:rect", "draw:ellipse", "draw:line", "draw:polygon", "draw:path", "draw:control", "draw:object"
+            CASE "draw:custom-shape", "draw:rect", "draw:ellipse", "draw:line", "draw:polyline", "draw:polygon", "draw:path", "draw:circle", "draw:regular-polygon", "draw:connector", "draw:caption", "draw:measure"
+                odtForm(o, c, TRUE)
+            CASE "draw:control", "draw:object"
                 z.fund.bilder = z.fund.bilder + 1
             CASE "text:list"
                 ' eine Liste mitten im Absatz (in einer Aenderung): ihre Zeilen
@@ -492,21 +494,26 @@ END SUB
 SUB odtRahmen(o AS Odtleser, k AS XML_HANDLE)
     DIM z AS Wordleser = o.z
     IF XML_NAME$(k) <> "draw:frame" THEN
+        ' eine Gruppe oder ein Verweis
         DIM i AS INTEGER
         FOR i = 0 TO XML_CHILD_COUNT(k) - 1
-            IF XML_NAME$(XML_CHILD(k, i)) = "draw:frame" THEN odtRahmen(o, XML_CHILD(k, i))
+            DIM c AS XML_HANDLE = XML_CHILD(k, i)
+            SELECT CASE XML_NAME$(c)
+                CASE "draw:frame", "draw:g", "draw:a"
+                    odtRahmen(o, c)
+                CASE "draw:custom-shape", "draw:rect", "draw:ellipse", "draw:line", "draw:polyline", "draw:polygon", "draw:path", "draw:circle", "draw:regular-polygon", "draw:connector", "draw:caption", "draw:measure"
+                    odtForm(o, c, FALSE)
+            END SELECT
         NEXT
         RETURN
     END IF
     IF XML_HAS(k, "draw:text-box") THEN
         ' was im Rahmen steht, kommt vor oder hinter den Absatz
-        DIM innen AS ARRAY OF Wordabsatz = odtUnter(o, XML_FIND(k, "draw:text-box"))
-        DIM leer AS BOOLEAN = LEN([l FOR l IN z.laeufe WHERE l.notiz OR TRIM$(l.text) <> ""]) = 0
-        IF leer THEN
-            z.davor = z.davor + innen
-        ELSE
-            z.danach = z.danach + innen
-        END IF
+        textfeldAblegen(z, odtUnter(o, XML_FIND(k, "draw:text-box")))
+        RETURN
+    END IF
+    IF XML_HAS(k, "draw:object") THEN
+        odtObjekt(o, k)
         RETURN
     END IF
     IF NOT XML_HAS(k, "draw:image") THEN
@@ -534,6 +541,100 @@ SUB odtRahmen(o AS Odtleser, k AS XML_HANDLE)
     a.marke = STR$(LEN(z.fund.abbildungen))
     ARRAY_PUSH(z.fund.abbildungen, b)
     ARRAY_PUSH(IIF(LEN([l FOR l IN z.laeufe WHERE l.notiz OR TRIM$(l.text) <> ""]) = 0, z.davor, z.danach), a)
+END SUB
+
+' Eine gezeichnete Form: was in ihr steht, wird Absaetze wie ein Textfeld; eine
+' Linie fuer sich (`allein`, nicht in einer Gruppe) ein Szenenwechsel
+SUB odtForm(o AS Odtleser, k AS XML_HANDLE, allein AS BOOLEAN)
+    DIM z AS Wordleser = o.z
+    IF XML_HAS(k, "text:p") OR XML_HAS(k, "text:h") OR XML_HAS(k, "text:list") THEN
+        DIM innen AS ARRAY OF Wordabsatz = odtUnter(o, k)
+        IF LEN([a FOR a IN innen WHERE a.art <> "leer"]) > 0 THEN
+            textfeldAblegen(z, innen)
+            RETURN
+        END IF
+    END IF
+    IF allein AND (XML_NAME$(k) = "draw:line" OR odtMass(XML_ATTR$(k, "svg:height", "0")) * 20.0 < odtMass(XML_ATTR$(k, "svg:width", "0"))) THEN
+        DIM w AS Wordabsatz = NEW Wordabsatz()
+        w.art = "wechsel"
+        nebenAblegen(z, [w])
+        RETURN
+    END IF
+    z.fund.bilder = z.fund.bilder + 1
+END SUB
+
+' Ein eingebettetes Objekt: ein Diagramm wird eine Tabelle aus seinen Zahlen,
+' alles andere (Formeln, Tabellen aus Calc) fehlt
+SUB odtObjekt(o AS Odtleser, k AS XML_HANDLE)
+    DIM z AS Wordleser = o.z
+    DIM ob AS XML_HANDLE = XML_FIND(k, "draw:object")
+    DIM d AS XML_HANDLE
+    DIM da AS BOOLEAN = FALSE
+    IF XML_HAS(ob, "office:document") THEN
+        d = XML_FIND(ob, "office:document")
+        da = TRUE
+    ELSEIF o.archiv <> "" THEN
+        TRY
+            d = odtXml(ZIP_READ$(o.archiv, REGEX_REPLACE(XML_ATTR$(ob, "xlink:href", ""), "^\./", "") + "/content.xml"))
+            da = TRUE
+        CATCH e
+            da = FALSE
+        END TRY
+    END IF
+    IF da THEN da = XML_HAS(d, "office:body/office:chart/chart:chart/table:table")
+    IF NOT da THEN
+        z.fund.bilder = z.fund.bilder + 1
+        RETURN
+    END IF
+    DIM ch AS XML_HANDLE = XML_FIND(d, "office:body/office:chart/chart:chart")
+    DIM titel AS STRING = ""
+    IF XML_HAS(ch, "chart:title") THEN titel = TRIM$(REGEX_REPLACE(odtInhalt$(XML_FIND(ch, "chart:title")), "\s+", " "))
+    DIM reihen AS ARRAY OF ARRAY OF STRING
+    odtDiagrammReihen(XML_FIND(ch, "table:table"), reihen)
+    DIM spalten AS INTEGER = 0
+    DIM r AS ARRAY OF STRING
+    FOR EACH r IN reihen
+        spalten = MAX(spalten, LEN(r))
+    NEXT
+    IF LEN(reihen) < 2 OR spalten < 2 THEN
+        z.fund.bilder = z.fund.bilder + 1
+        RETURN
+    END IF
+    DIM zellen AS ARRAY OF STRING
+    DIM j AS INTEGER
+    FOR EACH r IN reihen
+        FOR j = 0 TO spalten - 1
+            ARRAY_PUSH(zellen, IIF(j < LEN(r), r[j], ""))
+        NEXT
+    NEXT
+    diagrammAblegen(z, titel, zellen, spalten)
+END SUB
+
+' Die Reihen der Tabelle eines Diagramms, Kopf zuerst
+SUB odtDiagrammReihen(k AS XML_HANDLE, BYREF reihen AS ARRAY OF ARRAY OF STRING)
+    DIM i AS INTEGER
+    FOR i = 0 TO XML_CHILD_COUNT(k) - 1
+        DIM c AS XML_HANDLE = XML_CHILD(k, i)
+        SELECT CASE XML_NAME$(c)
+            CASE "table:table-header-rows", "table:table-rows", "table:table-row-group"
+                odtDiagrammReihen(c, reihen)
+            CASE "table:table-row"
+                DIM reihe AS ARRAY OF STRING
+                DIM j AS INTEGER
+                FOR j = 0 TO XML_CHILD_COUNT(c) - 1
+                    DIM zelle AS XML_HANDLE = XML_CHILD(c, j)
+                    IF XML_NAME$(zelle) <> "table:table-cell" THEN CONTINUE
+                    DIM art AS STRING = XML_ATTR$(zelle, "office:value-type", "")
+                    DIM text AS STRING = TRIM$(REGEX_REPLACE(odtInhalt$(zelle), "\s+", " "))
+                    IF art = "float" OR art = "percentage" THEN text = diagrammZahl$(XML_ATTR$(zelle, "office:value", text), IIF(art = "percentage", "%", ""), TRUE)
+                    DIM n AS INTEGER
+                    FOR n = 1 TO MAX(1, INT(VAL(XML_ATTR$(zelle, "table:number-columns-repeated", "1"))))
+                        ARRAY_PUSH(reihe, text)
+                    NEXT
+                NEXT
+                ARRAY_PUSH(reihen, reihe)
+        END SELECT
+    NEXT
 END SUB
 
 ' Woran man ein Bild erkennt: seine ersten Bytes; "" = an nichts

@@ -27,7 +27,27 @@ hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text. Wird es
 niedrig, zeigt die Leiste links nur noch die Sinnbilder.
 
-## Stand: Stufe 41 – RTF
+## Stand: Stufe 42 – Textfelder und Zeichnungen
+
+**Was neben dem Text steht, kommt mit:** Beim Öffnen einer Word-, ODT- oder
+RTF-Datei gehen Textfelder, Diagramme und SmartArt nicht mehr verloren.
+
+- **Textfelder** und Formen mit Text werden Absätze, vor oder hinter dem Absatz,
+  in dem sie verankert sind – auch in Gruppen, im alten Word-Format (VML) und als
+  WordArt. Eine Überschrift darin wird kein Kapitel.
+- **Diagramme** werden Tabellen mit den Zahlen, die zuletzt in der Datei standen:
+  je Rubrik eine Reihe, je Datenreihe eine Spalte, der Titel fett darüber, die
+  Zahlen rechtsbündig und so geschrieben, wie man es hier tut (4,3 und 25 %).
+  Das gilt für Word wie für LibreOffice; ein RTF kennt nur das Bild des
+  Diagramms und bringt das mit.
+- **SmartArt** wird eine Liste mit ihren Stufen.
+- **Eine Linie** für sich zwischen zwei Absätzen – die waagrechte Linie aus Word,
+  ein gezogener Strich – wird ein Szenenwechsel.
+- **Bilder in Gruppen und Formen** kommen mit; nur was bloß gezeichnet ist
+  (Kreise, Pfeile), fehlt weiter. Nach dem Öffnen sagt Rauchzeichen, was
+  zum Textfeld, zur Tabelle oder zur Liste geworden ist und was fehlt.
+
+Aus Stufe 41 – RTF:
 
 **Das Format, das jedes Schreibprogramm kennt:** Rauchzeichen öffnet und
 speichert jetzt auch RTF (`.rtf`) – für WordPad, TextEdit, Papyrus, Scrivener
@@ -46,7 +66,8 @@ und alles, was älter ist als Word mit `.docx`.
   Fett, Kursiv und Farben, Listen mit Stufen und Startwert, Fußnoten und
   Endnoten, Kommentare, Änderungen, Tabellen und Bilder (PNG und JPEG);
   Verborgenes, Felder, Kopf- und Fußzeilen und Inhaltsverzeichnisse bleiben
-  draußen, Zeichnungen und andere Bildformate meldet Rauchzeichen als fehlend.
+  draußen, Zeichnungen ohne Text und andere Bildformate meldet Rauchzeichen als
+  fehlend.
 - Was keine RTF-Datei ist, öffnet es nicht, und sagt das.
 
 Aus Stufe 40 – OpenDocument (ODT):
@@ -66,8 +87,8 @@ auch OpenDocument-Texte (`.odt`, dazu die Vorlage `.ott` und die flache
   Autor, Kapitel, Fett und Kursiv, Farben, Listen samt Startwert, Fußnoten (eine
   Endnote wird eine), Kommentare (als Notiz mit Namen), Änderungen, Tabellen,
   Bilder auch in Rahmen mit Unterschrift und in der flachen Datei, Widmung und
-  Impressum kommen mit; Verborgenes, Inhaltsverzeichnisse und Zeichnungen bleiben
-  draußen, und Rauchzeichen sagt, was fehlt.
+  Impressum kommen mit; Verborgenes und Inhaltsverzeichnisse bleiben draußen,
+  und Rauchzeichen sagt, was fehlt.
 - Eine Tabelle oder Präsentation aus LibreOffice öffnet es nicht, und sagt das.
 
 Aus Stufe 39 – Änderungen nach Word:
@@ -630,7 +651,7 @@ werden soll, mit Teilen, Kapiteln, Szenen, Titel und Autor.
 - **Ohne Formatvorlagen** geschrieben? Dann gilt als Kapitel, was so aussieht:
   „Kapitel 3“, „Prolog“, oder eine fette oder mittige Zeile auf einer neuen
   Seite. Seltene Leerzeilen zwischen zwei Absätzen werden Szenenwechsel.
-- **Es fehlen** Textfelder, Zeichnungen und das Aussehen bis auf die Farben;
+- **Es fehlen** Zeichnungen ohne Text und das Aussehen bis auf die Farben;
   Tabellen bleiben Tabellen, verbundene Zellen aber nicht: was darin steht,
   kommt in eine einzelne Zelle.
   Was anders ist als in der Datei, sagt Rauchzeichen nach dem Öffnen.
@@ -1335,8 +1356,8 @@ und `GTK_CANVAS_SAVE` für das Bild in einer Datei. Die Bilder auf den Karten ze
 38. ~~Änderungen verfolgen~~
 39. ~~Änderungen als echte Überarbeitung nach Word mitnehmen~~
 40. ~~OpenDocument (ODT) öffnen und speichern~~
-41. ~~RTF öffnen und speichern~~ (dieser Stand)
-42. Aus Word auch Textfelder und Zeichnungen übernehmen
+41. ~~RTF öffnen und speichern~~
+42. ~~Aus Word auch Textfelder und Zeichnungen übernehmen~~ (dieser Stand)
 
 ## Lizenz
 

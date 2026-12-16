@@ -4,8 +4,9 @@
 ' Fussnoten und Bilder mit ihrer Unterschrift. Endnoten werden Fussnoten,
 ' Kommentare Notizen im Text. Was ueberarbeitet ist, bleibt als Aenderung im
 ' Text: {++eingefuegt++}, {--geloescht--} (kern/aenderungen.dh).
-' Textfelder, Zeichnungen und das Aussehen fallen weg; was fehlt, sagt
-' wordBericht$.
+' Textfelder werden Absaetze vor oder hinter dem, in dem sie stehen, ein
+' Diagramm eine Tabelle, SmartArt eine Liste. Was nur gezeichnet ist und das
+' Aussehen fallen weg; was fehlt oder anders ist, sagt wordBericht$.
 '
 ' Im Text heissen die Bilder erst "wordbild/0", "wordbild/1" ...; wohin sie
 ' kommen, weiss erst, wer ihn speichert (wordBilderHolen).
@@ -39,7 +40,10 @@ CLASS Wordfund
     DIM kommentare AS INTEGER       ' was zu sagen ist
     DIM endnoten AS INTEGER         ' die jetzt Fussnoten sind
     DIM kopfnoten AS INTEGER        ' Fussnoten an Ueberschriften: dort sind sie Notizen
-    DIM bilder AS INTEGER           ' die fehlen
+    DIM bilder AS INTEGER           ' Bilder und Zeichnungen, die fehlen
+    DIM textfelder AS INTEGER       ' die jetzt Absaetze sind
+    DIM diagramme AS INTEGER        ' die jetzt Tabellen sind
+    DIM smartart AS INTEGER         ' die jetzt Listen sind
     DIM abbildungen AS ARRAY OF Wordbild
     DIM spalte AS FLOAT             ' so breit ist eine Zeile, in mm
     DIM ueberarbeitet AS BOOLEAN
@@ -94,6 +98,7 @@ END CLASS
 
 CLASS Wordleser
     DIM fund AS Wordfund
+    DIM datei AS STRING             ' die Word-Datei; "" = keine (ODT, RTF)
     DIM stile AS MAP OF Wordstil
     DIM vorgabe AS STRING           ' die Vorlage eines Absatzes, der keine nennt
     DIM listen AS MAP OF Wordliste  ' "numId/Stufe"
@@ -127,6 +132,7 @@ END FUNCTION
 FUNCTION wordLesen(datei AS STRING) AS Wordfund
     DIM z AS Wordleser = NEW Wordleser()
     z.fund = NEW Wordfund()
+    z.datei = datei
     DIM teile AS ARRAY OF STRING
     ' der Kopf zuerst: am Ende einer .doc haengt auch ein ZIP
     DIM inhalt AS BUFFER = FILE_READ_BYTES(datei)
@@ -368,7 +374,7 @@ SUB absatzLesen(z AS Wordleser, p AS XML_HANDLE)
     s.kursiv = -1
     s.gross = 0
     DIM id AS STRING = wordWert$(p, "w:pPr/w:pStyle")
-    DIM bilder AS INTEGER = z.fund.bilder + LEN(z.fund.abbildungen)
+    DIM bilder AS INTEGER = wordStuecke(z)
     DIM v AS Wordstil = stilGanz(z, IIF(id = "", z.vorgabe, id))
     s.name = v.name
     stilDazu(s, v)
@@ -388,8 +394,8 @@ SUB absatzLesen(z AS Wordleser, p AS XML_HANDLE)
     END IF
     a.neuEnde = XML_HAS(p, "w:pPr/w:rPr/w:ins") OR XML_HAS(p, "w:pPr/w:rPr/w:moveTo")
     IF a.neuEnde THEN z.fund.ueberarbeitet = TRUE
-    ' ein Absatz, in dem nur ein Bild stand, ist keine Leerzeile
-    IF z.fund.bilder + LEN(z.fund.abbildungen) > bilder AND LEN([l FOR l IN z.laeufe WHERE l.notiz OR TRIM$(l.text) <> ""]) = 0 THEN
+    ' ein Absatz, in dem nur ein Bild oder Textfeld stand, ist keine Leerzeile
+    IF wordStuecke(z) > bilder AND LEN([l FOR l IN z.laeufe WHERE l.notiz OR TRIM$(l.text) <> ""]) = 0 THEN
         z.laeufe = []
         davorAblegen(z)
         RETURN
@@ -401,6 +407,12 @@ SUB davorAblegen(z AS Wordleser)
     z.absaetze = z.absaetze + z.davor
     z.davor = []
 END SUB
+
+' Was neben dem Text eines Absatzes steht: Bilder, Textfelder, Diagramme --
+' und was davon fehlt
+FUNCTION wordStuecke(z AS Wordleser) AS INTEGER
+    RETURN z.fund.bilder + LEN(z.davor) + LEN(z.danach)
+END FUNCTION
 
 ' Das erste `name` irgendwo unter k: sein `merkmal`, "" = gibt es nicht
 FUNCTION wordTief$(k AS XML_HANDLE, name AS STRING, merkmal AS STRING) AS STRING
@@ -414,8 +426,9 @@ FUNCTION wordTief$(k AS XML_HANDLE, name AS STRING, merkmal AS STRING) AS STRING
 END FUNCTION
 
 ' Ein Bild kommt auf eine eigene Zeile: vor den Absatz, wenn es vor seinem Text
-' steht, sonst dahinter. Was kein Foto ist, fehlt.
-SUB bildLesen(z AS Wordleser, k AS XML_HANDLE)
+' steht, sonst dahinter. Was kein Foto ist, fehlt. `breite` in mm, -1 = wie
+' es unter k steht
+SUB bildLesen(z AS Wordleser, k AS XML_HANDLE, breite AS FLOAT = -1.0)
     DIM id AS STRING = wordTief$(k, "a:blip", "r:embed")
     IF id = "" THEN id = wordTief$(k, "v:imagedata", "r:id")
     DIM teil AS STRING = ""
@@ -426,12 +439,435 @@ SUB bildLesen(z AS Wordleser, k AS XML_HANDLE)
     END IF
     DIM b AS Wordbild = NEW Wordbild()
     b.teil = teil
-    b.breite = VAL(wordTief$(k, "wp:extent", "cx")) / 36000.0
+    b.breite = IIF(breite < 0.0, VAL(wordTief$(k, "wp:extent", "cx")) / 36000.0, breite)
     DIM a AS Wordabsatz = NEW Wordabsatz()
     a.art = "bild"
     a.marke = STR$(LEN(z.fund.abbildungen))
     ARRAY_PUSH(z.fund.abbildungen, b)
-    ARRAY_PUSH(IIF(LEN([l FOR l IN z.laeufe WHERE l.notiz OR TRIM$(l.text) <> ""]) = 0, z.davor, z.danach), a)
+    nebenAblegen(z, [a])
+END SUB
+
+' Vor den Absatz, solange noch kein Text von ihm da ist, sonst dahinter
+SUB nebenAblegen(z AS Wordleser, stuecke AS ARRAY OF Wordabsatz)
+    IF LEN([l FOR l IN z.laeufe WHERE l.notiz OR TRIM$(l.text) <> ""]) = 0 THEN
+        z.davor = z.davor + stuecke
+    ELSE
+        z.danach = z.danach + stuecke
+    END IF
+END SUB
+
+' --- Textfelder und Zeichnungen ---------------------------------------------------
+
+' Was in einem Lauf gezeichnet steht (w:drawing, w:pict, w:object und
+' mc:AlternateContent, in dem Word dasselbe zweimal schreibt: neu und fuer
+' alte Programme)
+SUB zeichnungLesen(z AS Wordleser, k AS XML_HANDLE)
+    DIM i AS INTEGER
+    DIM j AS INTEGER
+    DIM c AS XML_HANDLE
+    SELECT CASE XML_NAME$(k)
+        CASE "mc:AlternateContent"
+            ' die erste Wahl, die eine Zeichnung ist; Tinte steht nur in der zweiten als Bild
+            FOR i = 0 TO XML_CHILD_COUNT(k) - 1
+                c = XML_CHILD(k, i)
+                IF XML_NAME$(c) = "mc:Fallback" OR XML_HAS(c, "w:drawing") OR XML_HAS(c, "w:pict") OR XML_HAS(c, "w:object") THEN
+                    FOR j = 0 TO XML_CHILD_COUNT(c) - 1
+                        zeichnungLesen(z, XML_CHILD(c, j))
+                    NEXT
+                    RETURN
+                END IF
+            NEXT
+            z.fund.bilder = z.fund.bilder + 1
+        CASE "w:drawing"
+            DIM gefunden AS BOOLEAN = FALSE
+            FOR i = 0 TO XML_CHILD_COUNT(k) - 1
+                c = XML_CHILD(k, i)
+                IF XML_HAS(c, "a:graphic/a:graphicData") THEN
+                    gefunden = TRUE
+                    DIM breite AS FLOAT = 0.0
+                    IF XML_HAS(c, "wp:extent") THEN breite = VAL(XML_ATTR$(XML_FIND(c, "wp:extent"), "cx", "0")) / 36000.0
+                    DIM d AS XML_HANDLE = XML_FIND(c, "a:graphic/a:graphicData")
+                    DIM erkannt AS BOOLEAN = FALSE
+                    FOR j = 0 TO XML_CHILD_COUNT(d) - 1
+                        IF grafikLesen(z, XML_CHILD(d, j), breite) THEN erkannt = TRUE
+                    NEXT
+                    IF NOT erkannt THEN z.fund.bilder = z.fund.bilder + 1
+                END IF
+            NEXT
+            IF NOT gefunden THEN bildLesen(z, k)
+        CASE "w:pict"
+            IF NOT vmlLesen(z, k) THEN bildLesen(z, k)
+        CASE "w:object"
+            bildLesen(z, k)
+    END SELECT
+END SUB
+
+' Ein Stueck einer Zeichnung nach DrawingML; FALSE = keins, das es hier gibt
+' (die Eigenschaften einer Gruppe)
+FUNCTION grafikLesen(z AS Wordleser, c AS XML_HANDLE, breite AS FLOAT) AS BOOLEAN
+    DIM i AS INTEGER
+    SELECT CASE XML_NAME$(c)
+        CASE "pic:pic"
+            bildLesen(z, c, breite)
+        CASE "wps:wsp"
+            IF XML_HAS(c, "wps:txbx/w:txbxContent") THEN
+                textfeldLesen(z, XML_FIND(c, "wps:txbx/w:txbxContent"))
+            ELSEIF XML_HAS(c, "wps:linkedTxbx") THEN
+                ' setzt nur den Text eines anderen fort; der steht schon dort
+            ELSEIF wordTief$(c, "a:blip", "r:embed") <> "" THEN
+                bildLesen(z, c, breite)
+            ELSEIF breite > 0.0 AND wordStrich(c) THEN
+                ' eine Linie fuer sich ist ein Szenenwechsel
+                DIM w AS Wordabsatz = NEW Wordabsatz()
+                w.art = "wechsel"
+                nebenAblegen(z, [w])
+            ELSE
+                z.fund.bilder = z.fund.bilder + 1
+            END IF
+        CASE "wpg:wgp", "wpg:grpSp", "wpc:wpc"
+            ' in einer Gruppe hat jedes Stueck seine Groesse in ihrem Mass
+            FOR i = 0 TO XML_CHILD_COUNT(c) - 1
+                grafikLesen(z, XML_CHILD(c, i), 0.0)
+            NEXT
+        CASE "c:chart"
+            diagrammLesen(z, XML_ATTR$(c, "r:id", ""))
+        CASE "dgm:relIds"
+            smartArtLesen(z, XML_ATTR$(c, "r:dm", ""))
+        CASE "cx:chart", "lc:lockedCanvas", "a14:contentPart", "w14:contentPart"
+            z.fund.bilder = z.fund.bilder + 1
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    RETURN TRUE
+END FUNCTION
+
+' Ist die Form ein Strich: eine Linie oder ein Rechteck, zwanzigmal breiter als hoch?
+FUNCTION wordStrich(c AS XML_HANDLE) AS BOOLEAN
+    DIM form AS STRING = wordTief$(c, "a:prstGeom", "prst")
+    IF form = "line" OR LEFT$(form, 17) = "straightConnector" THEN RETURN TRUE
+    IF form <> "rect" OR NOT XML_HAS(c, "wps:spPr/a:xfrm/a:ext") THEN RETURN FALSE
+    DIM m AS XML_HANDLE = XML_FIND(c, "wps:spPr/a:xfrm/a:ext")
+    RETURN VAL(XML_ATTR$(m, "cy", "0")) * 20.0 < VAL(XML_ATTR$(m, "cx", "0"))
+END FUNCTION
+
+' Eine Zeichnung im alten Format (VML); FALSE = nichts darin, was eine ist
+FUNCTION vmlLesen(z AS Wordleser, k AS XML_HANDLE) AS BOOLEAN
+    DIM i AS INTEGER
+    DIM etwas AS BOOLEAN = FALSE
+    FOR i = 0 TO XML_CHILD_COUNT(k) - 1
+        DIM c AS XML_HANDLE = XML_CHILD(k, i)
+        SELECT CASE XML_NAME$(c)
+            CASE "v:group"
+                vmlLesen(z, c)
+                etwas = TRUE
+            CASE "v:shape", "v:rect", "v:roundrect", "v:oval", "v:line", "v:polyline", "v:arc", "v:curve", "v:image"
+                etwas = TRUE
+                IF XML_HAS(c, "v:textbox/w:txbxContent") THEN
+                    textfeldLesen(z, XML_FIND(c, "v:textbox/w:txbxContent"))
+                ELSEIF XML_HAS(c, "v:textpath") THEN
+                    ' WordArt: ihr Text als Absatz
+                    DIM wa AS Wordabsatz = NEW Wordabsatz()
+                    wa.art = "absatz"
+                    wa.roh = TRIM$(XML_ATTR$(XML_FIND(c, "v:textpath"), "string", ""))
+                    wa.text = wa.roh
+                    IF wa.roh <> "" THEN
+                        z.fund.textfelder = z.fund.textfelder + 1
+                        nebenAblegen(z, [wa])
+                    END IF
+                ELSEIF XML_ATTR$(c, "o:hr", "") = "t" THEN
+                    ' eine waagrechte Linie zwischen zwei Absaetzen
+                    DIM w AS Wordabsatz = NEW Wordabsatz()
+                    w.art = "wechsel"
+                    nebenAblegen(z, [w])
+                ELSE
+                    bildLesen(z, c, 0.0)
+                END IF
+        END SELECT
+    NEXT
+    RETURN etwas
+END FUNCTION
+
+' Was in einem Textfeld steht, wird zu Absaetzen neben dem, in dem es
+' verankert ist. Ein Textfeld ist nie ein Kapitel.
+SUB textfeldLesen(z AS Wordleser, k AS XML_HANDLE)
+    DIM laeufe AS ARRAY OF Wordlauf = z.laeufe
+    DIM absaetze AS ARRAY OF Wordabsatz = z.absaetze
+    DIM davor AS ARRAY OF Wordabsatz = z.davor
+    DIM danach AS ARRAY OF Wordabsatz = z.danach
+    DIM felder AS ARRAY OF STRING = z.felder
+    DIM umbruch AS BOOLEAN = z.umbruch
+    DIM farbe AS STRING = z.farbe
+    DIM grund AS STRING = z.grund
+    DIM aenderung AS STRING = z.aenderung
+    z.laeufe = []
+    z.absaetze = []
+    z.davor = []
+    z.danach = []
+    z.felder = []
+    z.umbruch = FALSE
+    z.aenderung = ""
+    blockLesen(z, k)
+    IF LEN(z.laeufe) > 0 THEN absatzFertig(z, NIL, NEW Wordabsatz())
+    davorAblegen(z)
+    DIM innen AS ARRAY OF Wordabsatz = z.absaetze
+    z.laeufe = laeufe
+    z.absaetze = absaetze
+    z.davor = davor
+    z.danach = danach
+    z.felder = felder
+    z.umbruch = umbruch
+    z.farbe = farbe
+    z.grund = grund
+    z.aenderung = aenderung
+    textfeldAblegen(z, innen)
+END SUB
+
+' Die Absaetze eines Textfelds neben den Absatz, in dem es steht (auch fuer
+' ODT). Ein Rahmen um ein Bild und seine Unterschrift ist keins.
+SUB textfeldAblegen(z AS Wordleser, innen AS ARRAY OF Wordabsatz)
+    DIM a AS Wordabsatz
+    FOR EACH a IN innen
+        IF a.art = "kopf" OR a.art = "titel" THEN
+            a.art = "absatz"
+            a.text = a.text + a.marke
+            a.marke = ""
+        END IF
+    NEXT
+    IF LEN([a FOR a IN innen WHERE a.art <> "leer"]) = 0 THEN RETURN
+    IF LEN([a FOR a IN innen WHERE a.art = "bild"]) = 0 THEN z.fund.textfelder = z.fund.textfelder + 1
+    nebenAblegen(z, innen)
+END SUB
+
+' Ein Teil der Word-Datei, auf den `id` zeigt; FALSE = gibt es nicht
+FUNCTION wordTeil(z AS Wordleser, id AS STRING, BYREF x AS XML_HANDLE) AS BOOLEAN
+    TRY
+        x = XML_PARSE(ZIP_READ$(z.datei, z.bezuege[id]))
+    CATCH e
+        RETURN FALSE
+    END TRY
+    RETURN TRUE
+END FUNCTION
+
+' Aller Text unter k (a:t), Absaetze mit einem Leerzeichen dazwischen
+FUNCTION grafikText$(k AS XML_HANDLE) AS STRING
+    IF XML_NAME$(k) = "a:t" OR XML_NAME$(k) = "c:v" THEN RETURN XML_TEXT$(k)
+    DIM s AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO XML_CHILD_COUNT(k) - 1
+        DIM c AS XML_HANDLE = XML_CHILD(k, i)
+        DIM t AS STRING = grafikText$(c)
+        IF XML_NAME$(c) = "a:p" AND s <> "" AND t <> "" THEN s = s + " "
+        s = s + t
+    NEXT
+    RETURN TRIM$(REGEX_REPLACE(s, "\s+", " "))
+END FUNCTION
+
+' Ein Diagramm wird eine Tabelle: je Rubrik eine Reihe, je Datenreihe eine
+' Spalte, so wie die Zahlen zuletzt in Word standen. Sein Titel steht darueber.
+SUB diagrammLesen(z AS Wordleser, id AS STRING)
+    DIM x AS XML_HANDLE
+    IF NOT wordTeil(z, id, x) THEN
+        z.fund.bilder = z.fund.bilder + 1
+        RETURN
+    END IF
+    DIM namen AS ARRAY OF STRING
+    DIM rubriken AS ARRAY OF STRING
+    DIM werte AS ARRAY OF MAP OF STRING
+    IF XML_HAS(x, "c:chart/c:plotArea") THEN
+        DIM flaeche AS XML_HANDLE = XML_FIND(x, "c:chart/c:plotArea")
+        DIM i AS INTEGER
+        DIM j AS INTEGER
+        FOR i = 0 TO XML_CHILD_COUNT(flaeche) - 1
+            DIM art AS XML_HANDLE = XML_CHILD(flaeche, i)
+            IF NOT REGEX_TEST(XML_NAME$(art), "^c:\w+Chart$") THEN CONTINUE
+            FOR j = 0 TO XML_NAME_COUNT(art, "c:ser") - 1
+                DIM r AS XML_HANDLE = XML_AT(art, "c:ser", j)
+                DIM name AS STRING = ""
+                IF XML_HAS(r, "c:tx") THEN name = grafikText$(XML_FIND(r, "c:tx"))
+                ARRAY_PUSH(namen, name)
+                DIM w AS MAP OF STRING
+                IF XML_HAS(r, "c:val") THEN
+                    w = diagrammPunkte(XML_FIND(r, "c:val"))
+                ELSEIF XML_HAS(r, "c:yVal") THEN
+                    w = diagrammPunkte(XML_FIND(r, "c:yVal"))
+                END IF
+                ARRAY_PUSH(werte, w)
+                IF LEN(rubriken) = 0 THEN
+                    DIM kat AS MAP OF STRING
+                    IF XML_HAS(r, "c:cat") THEN
+                        kat = diagrammPunkte(XML_FIND(r, "c:cat"))
+                    ELSEIF XML_HAS(r, "c:xVal") THEN
+                        kat = diagrammPunkte(XML_FIND(r, "c:xVal"))
+                    END IF
+                    DIM n AS INTEGER = 0
+                    DIM s AS STRING
+                    FOR EACH s IN MAPKEYS(kat)
+                        n = MAX(n, INT(VAL(s)) + 1)
+                    NEXT
+                    FOR EACH s IN MAPKEYS(w)
+                        n = MAX(n, INT(VAL(s)) + 1)
+                    NEXT
+                    DIM p AS INTEGER
+                    FOR p = 0 TO n - 1
+                        ARRAY_PUSH(rubriken, IIF(MAPHAS(kat, STR$(p)), kat[STR$(p)], ""))
+                    NEXT
+                END IF
+            NEXT
+        NEXT
+    END IF
+    IF LEN(namen) = 0 OR LEN(rubriken) = 0 THEN
+        z.fund.bilder = z.fund.bilder + 1
+        RETURN
+    END IF
+    ' eine Reihe ohne Namen
+    DIM nr AS INTEGER
+    FOR nr = 0 TO LEN(namen) - 1
+        IF namen[nr] = "" THEN namen[nr] = IIF(LEN(namen) = 1, "Wert", "Reihe " + STR$(nr + 1))
+    NEXT
+    DIM zellen AS ARRAY OF STRING = [""] + namen
+    DIM q AS INTEGER
+    DIM k AS INTEGER
+    FOR q = 0 TO LEN(rubriken) - 1
+        ARRAY_PUSH(zellen, rubriken[q])
+        FOR k = 0 TO LEN(namen) - 1
+            ARRAY_PUSH(zellen, IIF(MAPHAS(werte[k], STR$(q)), werte[k][STR$(q)], ""))
+        NEXT
+    NEXT
+    DIM titel AS STRING = ""
+    IF XML_HAS(x, "c:chart/c:title") THEN titel = grafikText$(XML_FIND(x, "c:chart/c:title"))
+    diagrammAblegen(z, titel, zellen, LEN(namen) + 1)
+END SUB
+
+' Ein Diagramm als Tabelle neben den Absatz (auch fuer ODT): `zellen` Reihe fuer
+' Reihe, die erste ist der Kopf; die Zahlen stehen rechts
+SUB diagrammAblegen(z AS Wordleser, titel AS STRING, zellen AS ARRAY OF STRING, spalten AS INTEGER)
+    DIM tab AS Tabelle = tabelleLeer(spalten, LEN(zellen) \ spalten - 1, LF)
+    tab.zellen = [REPLACE$(zl, "|", "\|") FOR zl IN zellen]
+    DIM k AS INTEGER
+    FOR k = 1 TO spalten - 1
+        tab.lagen[k] = "rechts"
+    NEXT
+    DIM stuecke AS ARRAY OF Wordabsatz
+    IF titel <> "" THEN
+        DIM ueber AS Wordabsatz = NEW Wordabsatz()
+        ueber.art = "absatz"
+        ueber.text = "**" + titel + "**"
+        ueber.roh = titel
+        ARRAY_PUSH(stuecke, ueber)
+    END IF
+    DIM a AS Wordabsatz = NEW Wordabsatz()
+    a.art = "tabelle"
+    a.text = tabellenText$(tab)
+    a.roh = JOIN$(zellen, " ")
+    ARRAY_PUSH(stuecke, a)
+    z.fund.diagramme = z.fund.diagramme + 1
+    nebenAblegen(z, stuecke)
+END SUB
+
+' Die Punkte einer Reihe, wie Word sie sich gemerkt hat: Platz -> Text
+FUNCTION diagrammPunkte(k AS XML_HANDLE) AS MAP OF STRING
+    DIM aus AS MAP OF STRING
+    DIM name AS STRING = XML_NAME$(k)
+    IF name = "c:strCache" OR name = "c:numCache" OR name = "c:strLit" OR name = "c:numLit" OR name = "c:lvl" THEN
+        DIM format AS STRING = IIF(XML_HAS(k, "c:formatCode"), XML_TEXT$(k, "c:formatCode"), "")
+        DIM i AS INTEGER
+        FOR i = 0 TO XML_NAME_COUNT(k, "c:pt") - 1
+            DIM p AS XML_HANDLE = XML_AT(k, "c:pt", i)
+            IF XML_HAS(p, "c:v") THEN MAPPUT(aus, XML_ATTR$(p, "idx", STR$(i)), diagrammZahl$(XML_TEXT$(p, "c:v"), XML_ATTR$(p, "formatCode", format), name = "c:numCache" OR name = "c:numLit"))
+        NEXT
+        RETURN aus
+    END IF
+    ' der erste Speicher darunter (bei Rubriken in mehreren Stufen die unterste)
+    DIM j AS INTEGER
+    FOR j = 0 TO XML_CHILD_COUNT(k) - 1
+        aus = diagrammPunkte(XML_CHILD(k, j))
+        IF LEN(MAPKEYS(aus)) > 0 THEN RETURN aus
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Eine Zahl, wie man sie hier schreibt: 4,5 und 25 %
+FUNCTION diagrammZahl$(v AS STRING, format AS STRING, zahl AS BOOLEAN) AS STRING
+    v = TRIM$(v)
+    IF NOT zahl OR NOT REGEX_TEST(v, "^-?[0-9]+(\.[0-9]+)?([eE][-+]?[0-9]+)?$") THEN RETURN v
+    DIM x AS FLOAT = VAL(v)
+    DIM hinten AS STRING = ""
+    IF INSTR(format, "%") >= 0 THEN
+        x = x * 100.0
+        hinten = " %"
+    END IF
+    x = ROUND(x, 6)
+    IF x = FLOOR(x) AND ABS(x) < 1000000000000.0 THEN RETURN STR$(INT(x)) + hinten
+    RETURN REPLACE$(STR$(x), ".", ",") + hinten
+END FUNCTION
+
+' SmartArt wird eine Liste: was unter einem Punkt haengt, ruckt ein
+SUB smartArtLesen(z AS Wordleser, id AS STRING)
+    DIM x AS XML_HANDLE
+    DIM da AS BOOLEAN = wordTeil(z, id, x)
+    IF da THEN da = XML_HAS(x, "dgm:ptLst")
+    IF NOT da THEN
+        z.fund.bilder = z.fund.bilder + 1
+        RETURN
+    END IF
+    DIM texte AS MAP OF STRING      ' Punkt -> sein Text
+    DIM arten AS MAP OF STRING
+    DIM wurzel AS STRING = ""
+    DIM i AS INTEGER
+    DIM pl AS XML_HANDLE = XML_FIND(x, "dgm:ptLst")
+    FOR i = 0 TO XML_NAME_COUNT(pl, "dgm:pt") - 1
+        DIM p AS XML_HANDLE = XML_AT(pl, "dgm:pt", i)
+        DIM nr AS STRING = XML_ATTR$(p, "modelId", "")
+        DIM art AS STRING = XML_ATTR$(p, "type", "node")
+        MAPPUT(arten, nr, art)
+        MAPPUT(texte, nr, IIF(XML_HAS(p, "dgm:t"), grafikText$(XML_FIND(p, "dgm:t")), ""))
+        IF art = "doc" AND wurzel = "" THEN wurzel = nr
+    NEXT
+    ' wer unter wem haengt, in seiner Reihenfolge: "Platz|Punkt"
+    DIM kinder AS MAP OF ARRAY OF STRING
+    IF XML_HAS(x, "dgm:cxnLst") THEN
+        DIM cl AS XML_HANDLE = XML_FIND(x, "dgm:cxnLst")
+        FOR i = 0 TO XML_NAME_COUNT(cl, "dgm:cxn") - 1
+            DIM c AS XML_HANDLE = XML_AT(cl, "dgm:cxn", i)
+            IF XML_ATTR$(c, "type", "parOf") <> "parOf" THEN CONTINUE
+            DIM von AS STRING = XML_ATTR$(c, "srcId", "")
+            IF NOT MAPHAS(kinder, von) THEN MAPPUT(kinder, von, [])
+            DIM liste AS ARRAY OF STRING = kinder[von]
+            ARRAY_PUSH(liste, RIGHT$("000000" + XML_ATTR$(c, "srcOrd", "0"), 6) + "|" + XML_ATTR$(c, "destId", ""))
+            MAPPUT(kinder, von, liste)
+        NEXT
+    END IF
+    DIM stuecke AS ARRAY OF Wordabsatz
+    smartArtPunkte(wurzel, 0, kinder, texte, arten, stuecke)
+    IF LEN(stuecke) = 0 THEN
+        z.fund.bilder = z.fund.bilder + 1
+        RETURN
+    END IF
+    z.fund.smartart = z.fund.smartart + 1
+    nebenAblegen(z, stuecke)
+END SUB
+
+SUB smartArtPunkte(von AS STRING, stufe AS INTEGER, kinder AS MAP OF ARRAY OF STRING, texte AS MAP OF STRING, arten AS MAP OF STRING, BYREF stuecke AS ARRAY OF Wordabsatz)
+    IF NOT MAPHAS(kinder, von) THEN RETURN
+    DIM liste AS ARRAY OF STRING = kinder[von]
+    SORT(liste)
+    DIM e AS STRING
+    FOR EACH e IN liste
+        DIM nr AS STRING = MID$(e, INSTR(e, "|") + 1)
+        IF NOT MAPHAS(arten, nr) THEN CONTINUE
+        DIM text AS STRING = texte[nr]
+        IF text = "" THEN
+            smartArtPunkte(nr, stufe, kinder, texte, arten, stuecke)
+        ELSE
+            DIM a AS Wordabsatz = NEW Wordabsatz()
+            a.art = "liste"
+            a.marke = REPEAT$(" ", 2 * MIN(stufe, 4)) + "- "
+            a.text = text
+            a.roh = text
+            ARRAY_PUSH(stuecke, a)
+            smartArtPunkte(nr, stufe + 1, kinder, texte, arten, stuecke)
+        END IF
+    NEXT
 END SUB
 
 SUB laufDazu(z AS Wordleser, text AS STRING, fett AS BOOLEAN, kursiv AS BOOLEAN, notiz AS BOOLEAN, fussnote AS BOOLEAN = FALSE)
@@ -543,7 +979,7 @@ SUB laufLesen(z AS Wordleser, r AS XML_HANDLE, s AS Wordstil)
                 CASE "w:noBreakHyphen"
                     laufDazu(z, "-", fett = 1, kursiv = 1, FALSE)
                 CASE "w:drawing", "w:pict", "w:object", "mc:AlternateContent"
-                    bildLesen(z, c)
+                    zeichnungLesen(z, c)
                 CASE "w:commentReference"
                     IF MAPHAS(z.kommentare, XML_ATTR$(c, "w:id", "")) THEN
                         z.fund.kommentare = z.fund.kommentare + 1
@@ -1187,6 +1623,9 @@ FUNCTION wordBericht$(f AS Wordfund) AS STRING
     ELSEIF f.ueberarbeitet THEN
         ARRAY_PUSH(s, "Die Änderungen aus der Überarbeitung sind übernommen.")
     END IF
-    IF f.bilder > 0 THEN ARRAY_PUSH(s, wordZahl$(f.bilder, "Ein Bild oder Textfeld fehlt.", "Bilder oder Textfelder fehlen."))
+    IF f.textfelder > 0 THEN ARRAY_PUSH(s, wordZahl$(f.textfelder, "Ein Textfeld steht jetzt als Absatz im Text.", "Textfelder stehen jetzt als Absätze im Text."))
+    IF f.diagramme > 0 THEN ARRAY_PUSH(s, wordZahl$(f.diagramme, "Ein Diagramm steht jetzt als Tabelle im Text.", "Diagramme stehen jetzt als Tabellen im Text."))
+    IF f.smartart > 0 THEN ARRAY_PUSH(s, wordZahl$(f.smartart, "Eine SmartArt-Grafik steht jetzt als Liste im Text.", "SmartArt-Grafiken stehen jetzt als Listen im Text."))
+    IF f.bilder > 0 THEN ARRAY_PUSH(s, wordZahl$(f.bilder, "Ein Bild oder eine Zeichnung fehlt.", "Bilder oder Zeichnungen fehlen."))
     RETURN JOIN$(s, LF)
 END FUNCTION

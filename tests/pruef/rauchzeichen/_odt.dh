@@ -4,7 +4,7 @@ IMPORT "_word.dh"
 FUNCTION odtRaum$() AS STRING
     DIM s AS STRING = ""
     DIM n AS STRING
-    FOR EACH n IN ["office", "style", "text", "table", "draw", "fo:xsl-fo-compatible", "svg:svg-compatible", "meta"]
+    FOR EACH n IN ["office", "style", "text", "table", "draw", "fo:xsl-fo-compatible", "svg:svg-compatible", "meta", "chart"]
         DIM teil AS ARRAY OF STRING = SPLIT$(n, ":")
         s = s + " xmlns:" + teil[0] + "='" + ODT_NS + teil[LEN(teil) - 1] + ":1.0'"
     NEXT

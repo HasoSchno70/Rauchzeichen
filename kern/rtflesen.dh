@@ -5,9 +5,11 @@
 ' (wie eine .fodt) und gibt es dem Leser fuer ODT (kern/odtlesen.dh): Vorlagen
 ' werden Vorlagen, Fett und Kursiv, Farben und versteckter Text Zeichenvorlagen,
 ' \footnote eine Fussnote, \annotation ein Kommentar, \revised und \deleted
-' Aenderungen, \ls eine Liste, \intbl \cell \row eine Tabelle, \pict ein Bild.
-' Kopf- und Fusszeilen, Felder (ausser ihrem Ergebnis), Inhaltsverzeichnisse und
-' Zeichnungen bleiben draussen.
+' Aenderungen, \ls eine Liste, \intbl \cell \row eine Tabelle, \pict ein Bild,
+' \shp mit \shptxt ein Textfeld (ohne Text ein Bild, eine Linie oder eine
+' Zeichnung, die fehlt).
+' Kopf- und Fusszeilen, Felder (ausser ihrem Ergebnis) und Inhaltsverzeichnisse
+' bleiben draussen.
 ' Ohne Oberflaeche; braucht odtlesen und odt (odtText$, odtKopf$).
 
 ' Die Zeichen 128 bis 159 in Windows-1252; der Rest ist wie in Unicode
@@ -15,7 +17,7 @@ DIM RTF_1252 AS ARRAY OF INTEGER = [8364, 129, 8218, 402, 8222, 8230, 8224, 8225
 
 ' Was in einer Gruppe gilt; jede { bekommt eine Kopie, } stellt die alte wieder her
 CLASS Rtfstand
-    DIM ziel AS STRING          ' wohin Text geht: "text", "weg", "farben", "vorlagen", "info", "autor", "atnautor", "bild", "feld", "listen", "ueber"
+    DIM ziel AS STRING          ' wohin Text geht: "text", "weg", "farben", "vorlagen", "info", "autor", "atnautor", "bild", "feld", "listen", "ueber", "form", "sn", "sv"
     DIM fett AS INTEGER         ' -1 = wie die Vorlage
     DIM kursiv AS INTEGER
     DIM farbe AS INTEGER        ' Nummer in der Farbtafel, 0 = keine
@@ -56,7 +58,7 @@ END FUNCTION
 
 ' Wohin die Absaetze gerade gehen: in den Text, eine Fussnote, einen Kommentar
 CLASS Rtfpuffer
-    DIM art AS STRING           ' "haupt", "fussnote", "endnote", "kommentar"
+    DIM art AS STRING           ' "haupt", "fussnote", "endnote", "kommentar", "textfeld"
     DIM tiefe AS INTEGER        ' schliesst sich die Gruppe dieser Tiefe, ist er fertig
     DIM aus AS ARRAY OF STRING  ' fertige Absaetze
     DIM lauf AS STRING          ' der Absatz, der gerade entsteht
@@ -118,6 +120,15 @@ CLASS Rtfwandler
     DIM bildBreite AS INTEGER   ' Twips
     DIM bildSkala AS INTEGER
     DIM umbruch AS BOOLEAN      ' \page: der naechste Absatz faengt eine neue Seite an
+    ' Zeichnung (\shp)
+    DIM formTiefe AS INTEGER    ' schliesst sich die Gruppe dieser Tiefe, ist sie fertig; 0 = keine
+    DIM gruppeTiefe AS INTEGER  ' dasselbe fuer eine Gruppe (\shpgrp)
+    DIM formTyp AS INTEGER      ' shapeType: 20 = Linie
+    DIM formText AS BOOLEAN     ' es stand Text in ihr
+    DIM formBild AS STRING      ' das Bild in ihr, als ODF
+    DIM formLage AS ARRAY OF INTEGER    ' \shpleft \shptop \shpright \shpbottom
+    DIM formSn AS STRING        ' die Eigenschaft, die gerade gelesen wird ...
+    DIM formSv AS STRING        ' ... und ihr Wert
     ' Tabelle
     DIM reihen AS ARRAY OF STRING
     DIM zellen AS ARRAY OF STRING
@@ -251,11 +262,14 @@ SUB rtfZu(w AS Rtfwandler)
     ARRAY_REMOVE_AT(w.stapel, LEN(w.stapel) - 1)
     w.stern = FALSE
     IF alt.ziel = "bild" AND w.st.ziel <> "bild" THEN rtfBildFertig(w)
+    IF alt.ziel = "sv" AND w.st.ziel <> "sv" AND w.formSn = "shapeType" THEN w.formTyp = INT(VAL(TRIM$(w.formSv)))
     IF alt.ziel = "feld" AND w.st.ziel <> "feld" THEN w.feldAus = REGEX_TEST(TRIM$(w.feldBefehl), "(?i)^(TOC|PAGE|NUMPAGES|SECTIONPAGES)\b")
     IF w.eintrag <> NIL THEN
         IF LEN(w.stapel) < w.eintrag.tiefe THEN rtfVorlageFertig(w)
     END IF
     IF w.puffer.art <> "haupt" AND LEN(w.stapel) < w.puffer.tiefe THEN rtfPufferZu(w)
+    IF w.formTiefe > 0 AND LEN(w.stapel) < w.formTiefe THEN rtfFormFertig(w)
+    IF w.gruppeTiefe > 0 AND LEN(w.stapel) < w.gruppeTiefe THEN w.gruppeTiefe = 0
 END SUB
 
 ' Ein Zeichen hinter \, das kein Buchstabe ist
@@ -282,7 +296,7 @@ SUB rtfWort(w AS Rtfwandler, wort AS STRING, hat AS BOOLEAN, n AS INTEGER)
     IF w.stern THEN
         w.stern = FALSE
         IF st.ziel = "weg" THEN RETURN
-        IF INSTR("|footnote|annotation|atnauthor|shppict|fldinst|listtable|listoverridetable|", "|" + wort + "|") < 0 THEN
+        IF INSTR("|footnote|annotation|atnauthor|shppict|fldinst|listtable|listoverridetable|shpinst|", "|" + wort + "|") < 0 THEN
             st.ziel = "weg"
             RETURN
         END IF
@@ -309,6 +323,7 @@ SUB rtfWort(w AS Rtfwandler, wort AS STRING, hat AS BOOLEAN, n AS INTEGER)
         CASE "ftnalt"
             IF w.puffer.art = "fussnote" THEN w.puffer.art = "endnote"
         CASE "pict"
+            IF st.ziel = "sv" AND (w.formSn = "pib" OR w.formSn = "fillBlip") THEN st.ziel = "text"
             IF st.ziel <> "text" THEN
                 st.ziel = "weg"
                 RETURN
@@ -319,14 +334,60 @@ SUB rtfWort(w AS Rtfwandler, wort AS STRING, hat AS BOOLEAN, n AS INTEGER)
             w.bildArt = ""
             w.bildBreite = 0
             w.bildSkala = 100
-        CASE "shp", "object"
-            ' Zeichnungen, Textfelder, eingebettete Dinge: fehlen
+        CASE "object"
+            ' eingebettete Dinge: fehlen
             IF st.ziel = "text" THEN
                 rtfTextZu(w)
                 IF NOT st.neu THEN rtfEinfuegungZu(w)
                 w.puffer.lauf = w.puffer.lauf + "<draw:custom-shape/>"
             END IF
             st.ziel = "weg"
+        CASE "shp", "shpgrp"
+            ' eine Zeichnung: im Text oder in einer Gruppe. Was in ihr nicht Text
+            ' (\shptxt) oder Bild ist, faellt weg -- auch \shprslt, was alte Leser
+            ' statt ihrer zeigen
+            IF (st.ziel = "text" OR (st.ziel = "form" AND w.gruppeTiefe > 0)) AND w.formTiefe = 0 THEN
+                IF st.ziel = "text" THEN
+                    rtfTextZu(w)
+                    IF NOT st.neu THEN rtfEinfuegungZu(w)
+                END IF
+                IF wort = "shpgrp" THEN
+                    IF w.gruppeTiefe = 0 THEN w.gruppeTiefe = LEN(w.stapel)
+                ELSE
+                    w.formTiefe = LEN(w.stapel)
+                    w.formTyp = 0
+                    w.formText = FALSE
+                    w.formBild = ""
+                    w.formLage = [0, 0, 0, 0]
+                END IF
+                st.ziel = "form"
+            ELSE
+                st.ziel = "weg"
+            END IF
+        CASE "shpinst"
+            IF st.ziel <> "form" THEN st.ziel = "weg"
+        CASE "shpleft", "shptop", "shpright", "shpbottom"
+            IF w.formTiefe > 0 THEN w.formLage[INSTR("ltrb", MID$(wort, 3, 1))] = n
+        CASE "sp"
+            IF st.ziel = "form" THEN st.ziel = "sp"
+        CASE "sn"
+            IF st.ziel = "sp" THEN
+                w.formSn = ""
+                st.ziel = "sn"
+            END IF
+        CASE "sv"
+            IF st.ziel = "sp" THEN
+                w.formSv = ""
+                st.ziel = "sv"
+            END IF
+        CASE "shptxt"
+            IF st.ziel = "form" AND w.formTiefe > 0 THEN
+                w.formText = TRUE
+                rtfPufferAuf(w, "textfeld")
+                st.ziel = "text"
+            ELSE
+                st.ziel = "weg"
+            END IF
         CASE "fldinst"
             w.feldBefehl = ""
             st.ziel = "feld"
@@ -543,6 +604,10 @@ SUB rtfText(w AS Rtfwandler, s AS STRING)
             w.atnAutor = w.atnAutor + s
         CASE "feld"
             w.feldBefehl = w.feldBefehl + s
+        CASE "sn"
+            w.formSn = w.formSn + s
+        CASE "sv"
+            w.formSv = w.formSv + s
         CASE "bild"
             ARRAY_PUSH(w.bild, s)
         CASE "vorlagen"
@@ -723,10 +788,31 @@ SUB rtfPufferZu(w AS Rtfwandler)
     DIM innen AS STRING = JOIN$(p.aus, "")
     ' was danach kommt, ist nur eingefuegt, wenn es selbst in der Einfuegung steht
     IF NOT w.st.neu THEN rtfEinfuegungZu(w)
-    IF p.art = "kommentar" THEN
+    IF p.art = "textfeld" THEN
+        w.puffer.lauf = w.puffer.lauf + "<draw:frame><draw:text-box>" + innen + "</draw:text-box></draw:frame>"
+    ELSEIF p.art = "kommentar" THEN
         w.puffer.lauf = w.puffer.lauf + "<office:annotation>" + IIF(p.wer = "", "", "<dc:creator>" + xmlText$(p.wer) + "</dc:creator>") + innen + "</office:annotation>"
     ELSE
         w.puffer.lauf = w.puffer.lauf + o$("<text:note text:note-class='") + IIF(p.art = "endnote", "endnote", "footnote") + o$("'><text:note-body>") + innen + "</text:note-body></text:note>"
+    END IF
+END SUB
+
+' --- Zeichnungen -----------------------------------------------------------------------
+
+' Eine Zeichnung ist zu Ende: ihr Text steht schon da; sonst ihr Bild, eine Linie
+' fuer sich oder eine Zeichnung, die fehlt
+SUB rtfFormFertig(w AS Rtfwandler)
+    w.formTiefe = 0
+    IF w.formText THEN RETURN
+    IF NOT w.st.neu THEN rtfEinfuegungZu(w)
+    DIM breit AS INTEGER = ABS(w.formLage[2] - w.formLage[0])
+    DIM hoch AS INTEGER = ABS(w.formLage[3] - w.formLage[1])
+    IF w.formBild <> "" THEN
+        w.puffer.lauf = w.puffer.lauf + w.formBild
+    ELSEIF w.gruppeTiefe = 0 AND (w.formTyp = 20 OR (breit > 0 AND hoch * 20 < breit)) THEN
+        w.puffer.lauf = w.puffer.lauf + "<draw:line/>"
+    ELSE
+        w.puffer.lauf = w.puffer.lauf + "<draw:custom-shape/>"
     END IF
 END SUB
 
@@ -738,11 +824,16 @@ SUB rtfBildFertig(w AS Rtfwandler)
         TRY
             DIM daten AS BUFFER = BUFFER_FROM_HEX(JOIN$(w.bild, ""))
             DIM mm AS FLOAT = w.bildBreite * MAX(1, w.bildSkala) / 100.0 * 25.4 / 1440.0
-            xml = o$("<draw:frame svg:width='") + STR$(INT(mm * 100.0 + 0.5) / 100.0) + o$("mm'><draw:image><office:binary-data>") + BUFFER_TO_BASE64$(daten) + "</office:binary-data></draw:image></draw:frame>"
+            IF BUFFER_LEN(daten) > 0 THEN xml = o$("<draw:frame svg:width='") + STR$(INT(mm * 100.0 + 0.5) / 100.0) + o$("mm'><draw:image><office:binary-data>") + BUFFER_TO_BASE64$(daten) + "</office:binary-data></draw:image></draw:frame>"
         CATCH e
         END TRY
     END IF
     w.bild = []
+    IF w.formTiefe > 0 THEN
+        ' das Bild einer Zeichnung; ein leeres davor zaehlt nicht
+        IF xml <> "<draw:custom-shape/>" OR w.formBild = "" THEN w.formBild = xml
+        RETURN
+    END IF
     IF NOT w.st.neu THEN rtfEinfuegungZu(w)
     w.puffer.lauf = w.puffer.lauf + xml
 END SUB

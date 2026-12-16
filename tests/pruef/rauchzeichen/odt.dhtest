@@ -328,11 +328,11 @@ Text im Absatz.
 ![](bilder/Bild-1.png){width=45%}
 
 Schluss.
-(5 Änderungen aus der Überarbeitung stehen im Text: Bearbeiten → Änderungen nimmt sie an oder lehnt sie ab. / 3 Bilder oder Textfelder fehlen.) Bild-1.png
+(5 Änderungen aus der Überarbeitung stehen im Text: Bearbeiten → Änderungen nimmt sie an oder lehnt sie ab. / 3 Bilder oder Zeichnungen fehlen.) Bild-1.png
 ![](bilder/Bild-1.png){width=25%}
 
 Ende.
-(Ein Bild oder Textfeld fehlt.) Bild-1.png
+(Ein Bild oder eine Zeichnung fehlt.) Bild-1.png
 
 === keine odt-datei: gesagt wird, was zu tun ist
 IMPORT "rz.dh"
@@ -368,3 +368,117 @@ ohne.odt: Das ist keine OpenDocument-Datei (.odt).
 kaputt.fodt: Das ist keine OpenDocument-Datei (.fodt).
 leer.odt: In der Datei steht kein Text, den Rauchzeichen lesen kann.
 TRUE TRUE TRUE FALSE
+
+=== fremd: formen mit text, gruppen, diagramme, linien
+IMPORT "rz.dh"
+DIM bild AS IMAGE = IMAGE_NEW(300, 150, RGB(20, 90, 160))
+IMAGE_SAVE(bild, "see.png", FALSE)
+FUNCTION zelle$(art AS STRING, wert AS STRING, text AS STRING, dazu AS STRING = "") AS STRING
+    RETURN "<table:table-cell" + IIF(art = "", "", " office:value-type='" + art + "' office:value='" + wert + "'") + dazu + ">" + op$("", text) + "</table:table-cell>"
+END FUNCTION
+' die Tabelle eines Diagramms, wie LibreOffice sie schreibt
+DIM tafel AS STRING = "<table:table table:name='local-table'><table:table-header-columns><table:table-column/></table:table-header-columns><table:table-columns><table:table-column table:number-columns-repeated='2'/></table:table-columns>"
+tafel = tafel + "<table:table-header-rows><table:table-row><table:table-cell><text:p/></table:table-cell>" + zelle$("string", "", "Äpfel") + zelle$("string", "", "Birnen") + "</table:table-row></table:table-header-rows>"
+tafel = tafel + "<table:table-rows><table:table-row>" + zelle$("string", "", "2024") + zelle$("float", "4.3", "4.3") + zelle$("float", "2", "2") + "</table:table-row>"
+tafel = tafel + "<table:table-row>" + zelle$("string", "", "2025") + zelle$("percentage", "0.125", "12,5 %", " table:number-columns-repeated='2'") + "</table:table-row></table:table-rows></table:table>"
+DIM diagramm AS STRING = "<office:body><office:chart><chart:chart chart:class='chart:bar'><chart:title><text:p>Die <text:span>Ernte</text:span></text:p></chart:title><chart:plot-area/>" + tafel + "</chart:chart></office:chart></office:body>"
+WRITEALL("objekt1.xml", o$("<?xml version='1.0' encoding='UTF-8'?><office:document-content" + odtRaum$() + ">" + diagramm + "</office:document-content>"))
+WRITEALL("objekt2.xml", o$("<?xml version='1.0' encoding='UTF-8'?><office:document-content" + odtRaum$() + "><office:body><office:formula/></office:body></office:document-content>"))
+DIM form AS STRING = "<draw:custom-shape svg:width='6cm' svg:height='3cm'>" + op$("", "In der Form") + oh$(1, "Kein Kapitel") + "<draw:enhanced-geometry/></draw:custom-shape>"
+DIM k AS STRING = oh$(1, "Eins") + op$("", form + "Daneben.")
+k = k + op$("", "Davor " + form + "danach.")
+k = k + op$("", "<draw:frame><draw:text-box>" + oh$(2, "Im Rahmen") + "</draw:text-box></draw:frame>Nach dem Rahmen.")
+k = k + op$("", "<draw:g><draw:frame svg:width='4cm'><draw:image xlink:href='Pictures/see.png'/></draw:frame><draw:custom-shape svg:width='6cm' svg:height='3cm'>" + op$("", "Gruppentext") + "</draw:custom-shape><draw:rect svg:width='10cm' svg:height='0.05cm'/></draw:g>")
+k = k + op$("", "<draw:frame svg:width='15cm'><draw:object xlink:href='./Object 1'/><draw:image xlink:href='./ObjectReplacements/Object 1'/></draw:frame>")
+k = k + op$("", "<draw:frame><draw:object xlink:href='./Object 2'/></draw:frame>") + op$("", "<draw:frame><draw:object xlink:href='./Object 3'/></draw:frame>")
+k = k + op$("", "Vor der Linie.") + op$("", "<draw:rect svg:width='15.9cm' svg:height='0.054cm'><text:p/></draw:rect>") + op$("", "Nach der Linie.")
+k = k + op$("", "<draw:line svg:x1='0cm' svg:y1='0cm' svg:x2='5cm' svg:y2='0cm'/>") + op$("", "Nach dem Strich.") + op$("", "<draw:ellipse svg:width='3cm' svg:height='3cm'/>")
+odtFremd("x.odt", k, "", "", "", ODT_ART, ["Pictures/see.png|see.png", "Object 1/content.xml|objekt1.xml", "Object 2/content.xml|objekt2.xml"])
+DIM f AS Wordfund = odtLesen("x.odt")
+wordBilderHolen(f, "x.odt", "neu")
+PRINT f.text;
+PRINT "("; REPLACE$(wordBericht$(f), LF, " / "); ") "; JOIN$(DIR_LIST("neu/bilder"), " ")
+' flach: das Diagramm steht in der Datei
+odtFlach("y.fodt", op$("", "<draw:frame><draw:object><office:document>" + diagramm + "</office:document></draw:object></draw:frame>") + op$("", "Ende."))
+odtZeigen("y.fodt")
+' ein Absatz nur mit einer Form zwischen vielen ist kein Szenenwechsel
+k = ""
+DIM i AS INTEGER
+FOR i = 1 TO 8
+    k = k + op$("", STR$(i)) + IIF(i = 4, op$("", form), "")
+NEXT
+odtFlach("g.fodt", k)
+odtZeigen("g.fodt")
+--- datei rz.dh
+IMPORT "{sammlung}/_odt.dh"
+--- erwartet
+## Eins
+
+In der Form
+
+Kein Kapitel
+
+Daneben.
+
+Davor danach.
+
+In der Form
+
+Kein Kapitel
+
+Im Rahmen
+
+Nach dem Rahmen.
+
+![](bilder/Bild-1.png){width=25%}
+
+Gruppentext
+
+**Die Ernte**
+
+|      |  Äpfel | Birnen |
+| ---- | -----: | -----: |
+| 2024 |    4,3 |      2 |
+| 2025 | 12,5 % | 12,5 % |
+
+Vor der Linie.
+
+* * *
+
+Nach der Linie.
+
+* * *
+
+Nach dem Strich.
+(4 Textfelder stehen jetzt als Absätze im Text. / Ein Diagramm steht jetzt als Tabelle im Text. / 4 Bilder oder Zeichnungen fehlen.) Bild-1.png
+[] [] 0
+**Die Ernte**
+
+|      |  Äpfel | Birnen |
+| ---- | -----: | -----: |
+| 2024 |    4,3 |      2 |
+| 2025 | 12,5 % | 12,5 % |
+
+Ende.
+(Ein Diagramm steht jetzt als Tabelle im Text.)
+[] [] 0
+1
+
+2
+
+3
+
+4
+
+In der Form
+
+Kein Kapitel
+
+5
+
+6
+
+7
+
+8
+(Ein Textfeld steht jetzt als Absatz im Text.)
