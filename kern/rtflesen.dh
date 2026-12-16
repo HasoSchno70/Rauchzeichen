@@ -159,7 +159,11 @@ END FUNCTION
 
 FUNCTION rtfLesen(datei AS STRING) AS Wordfund
     ' RTF ist 7 Bit; was darueber liegt, nimmt Latin-1 Byte fuer Byte
-    DIM rtf AS STRING = FILE_READ$(datei, "latin1")
+    RETURN rtfAusText(FILE_READ$(datei, "latin1"))
+END FUNCTION
+
+' Dasselbe aus dem Text einer RTF-Datei (Byte fuer Byte als Zeichen)
+FUNCTION rtfAusText(rtf AS STRING) AS Wordfund
     IF NOT REGEX_TEST(LEFT$(rtf, 100), "^\s*\{\\rtf") THEN THROW "Das ist keine RTF-Datei."
     DIM o AS Odtleser = odtLeser()
     DIM inhalt AS XML_HANDLE = odtXml(rtfNachOdt$(rtf))

@@ -1,0 +1,679 @@
+' Rauchzeichen -- ein Scrivener-Projekt uebernehmen
+'
+' Ein Scrivener-Projekt ist ein Ordner "Mein Buch.scriv" (auf dem Mac ein
+' Paket). Darin beschreibt "Mein Buch.scrivx" die Gliederung (Binder), jedes
+' Stueck darin hat seine Dateien:
+'
+'   Scrivener 3:        Files/Data/<UUID>/content.rtf, notes.rtf, synopsis.txt,
+'                       content.comments, content.<Endung> (Bilder, PDF)
+'   Scrivener 2:        Files/Docs/<ID>.rtf, <ID>_notes.rtf, <ID>_synopsis.txt
+'   Schnappschuesse:    Snapshots/<UUID>.snapshots/<Zeitpunkt>.rtf und index.xml
+'                       (oder Files/Data/<UUID>/snapshots/)
+'
+' Daraus wird ein Projekt in einem neuen Ordner: der Entwurf (Draft) wird die
+' Gliederung -- ein Ordner mit Unterordnern ein Teil, ein Ordner mit Texten ein
+' Kapitel, ein Text eine Szene, ein einzelner Text oben ein Kapitel mit einer
+' Szene. Synopse, Notizen und Status gehen an die Szene, ein Label wird ihr
+' Handlungsstrang, Schnappschuesse werden Fassungen. Ordner wie "Figuren" und
+' "Orte" werden Karten, die Recherche bleibt Recherche. Der Papierkorb und
+' Webseiten bleiben draussen; was fehlt, sagt der Bericht.
+'
+' Die Texte liest der RTF-Leser (kern/rtflesen.dh). Vorher wird hier, was
+' nur Scrivener kennt, zu gewoehnlichem RTF: verknuepfte Kommentare und
+' Fussnoten (ein Feld "scrivcmt://ID", ihr Text in content.comments), Fussnoten
+' und Anmerkungen im Text ({\Scrv_fn=...\end_Scrv_fn}, {\Scrv_annot ...}) und
+' die Marken der Formatvorlagen (<$Scr_Ps::0>) fallen weg.
+'
+' Ohne Oberflaeche; braucht projekt, karten, recherche, fassungen, wordlesen,
+' rtflesen und bilder.
+
+IMPORT "xml"
+
+CLASS Scrivfund
+    DIM projekt AS Projekt
+    DIM texte AS Wordfund           ' was die Texte zusammen meldeten
+    DIM teile AS INTEGER
+    DIM kapitel AS INTEGER
+    DIM szenen AS INTEGER
+    DIM karten AS INTEGER
+    DIM recherche AS INTEGER
+    DIM fassungen AS INTEGER
+    DIM ausgenommen AS INTEGER      ' in Scrivener nicht zum Kompilieren
+    DIM papierkorb AS INTEGER       ' was dort lag, bleibt draussen
+    DIM uebergangen AS INTEGER      ' Webseiten und Dateien, die die Recherche nicht nimmt
+    DIM noten AS INTEGER            ' verknuepfte Kommentare und Fussnoten ohne Text
+    DIM unlesbar AS INTEGER         ' Texte, die sich nicht lesen liessen
+END CLASS
+
+CLASS Scrivleser
+    DIM ordner AS STRING            ' das .scriv
+    DIM staende AS MAP OF STRING    ' StatusID -> Stand in Rauchzeichen
+    DIM labels AS MAP OF STRING     ' LabelID -> Name
+    DIM fund AS Scrivfund
+    DIM p AS Projekt
+    DIM karten AS ARRAY OF Karte
+    DIM liste AS ARRAY OF Recherche
+    DIM vorab AS STRING             ' Synopse und Notizen eines Ordners: fuer die naechste Szene
+END CLASS
+
+' Die .scrivx selbst oder der Ordner .scriv
+FUNCTION istScrivener(p AS STRING) AS BOOLEAN
+    IF REGEX_TEST(p, "(?i)\.scrivx$") THEN RETURN TRUE
+    RETURN REGEX_TEST(p, "(?i)\.scriv[/\\]?$") AND DIR_EXISTS(p)
+END FUNCTION
+
+' Wo die Gliederung steht
+FUNCTION scrivenerDatei$(p AS STRING) AS STRING
+    IF REGEX_TEST(p, "(?i)\.scrivx$") THEN
+        IF NOT FILE_EXISTS(p) THEN THROW "Die Datei gibt es nicht."
+        RETURN p
+    END IF
+    DIM o AS STRING = REGEX_REPLACE(p, "[/\\]$", "")
+    IF DIR_EXISTS(o) THEN
+        DIM namen AS ARRAY OF STRING = DIR_LIST(o, "*.scrivx")
+        IF LEN(namen) > 0 THEN
+            SORT(namen)
+            RETURN o + "/" + namen[0]
+        END IF
+    END IF
+    THROW "Darin liegt keine .scrivx-Datei. Ist das ein Projekt von Scrivener?"
+END FUNCTION
+
+' Der Name des Projekts: wie der Ordner, ohne .scriv
+FUNCTION scrivenerName$(datei AS STRING) AS STRING
+    DIM o AS STRING = BASENAME(PATH_DIR(datei))
+    IF REGEX_TEST(o, "(?i)\.scriv$") THEN RETURN LEFT$(o, LEN(o) - 6)
+    RETURN REGEX_REPLACE(BASENAME(datei), "(?i)\.scrivx$", "")
+END FUNCTION
+
+' --- Die Gliederung ---------------------------------------------------------------
+
+FUNCTION scrivKinder(k AS XML_HANDLE) AS ARRAY OF XML_HANDLE
+    DIM aus AS ARRAY OF XML_HANDLE
+    IF NOT XML_HAS(k, "Children") THEN RETURN aus
+    DIM c AS XML_HANDLE = XML_FIND(k, "Children")
+    DIM i AS INTEGER
+    FOR i = 0 TO XML_CHILD_COUNT(c) - 1
+        IF XML_NAME$(XML_CHILD(c, i)) = "BinderItem" THEN ARRAY_PUSH(aus, XML_CHILD(c, i))
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION scrivTitel$(k AS XML_HANDLE) AS STRING
+    IF NOT XML_HAS(k, "Title") THEN RETURN titelSauber$("", "Ohne Titel")
+    RETURN titelSauber$(XML_TEXT$(k, "Title"), "Ohne Titel")
+END FUNCTION
+
+FUNCTION scrivArt$(k AS XML_HANDLE) AS STRING
+    RETURN XML_ATTR$(k, "Type", "Text")
+END FUNCTION
+
+FUNCTION scrivMeta$(k AS XML_HANDLE, name AS STRING) AS STRING
+    IF NOT XML_HAS(k, "MetaData/" + name) THEN RETURN ""
+    RETURN TRIM$(XML_TEXT$(k, "MetaData/" + name))
+END FUNCTION
+
+FUNCTION scrivId$(k AS XML_HANDLE) AS STRING
+    DIM id AS STRING = XML_ATTR$(k, "UUID", "")
+    IF id = "" THEN id = XML_ATTR$(k, "ID", "")
+    ' nie aus dem Projekt hinaus
+    IF NOT REGEX_TEST(id, "^[A-Za-z0-9_-]+$") THEN RETURN ""
+    RETURN id
+END FUNCTION
+
+' Wie tief darunter noch Ordner liegen: 0 = keine Kinder
+FUNCTION scrivHoehe(k AS XML_HANDLE) AS INTEGER
+    DIM h AS INTEGER = 0
+    DIM c AS XML_HANDLE
+    FOR EACH c IN scrivKinder(k)
+        h = MAX(h, scrivHoehe(c) + 1)
+    NEXT
+    RETURN h
+END FUNCTION
+
+' Wie viele Stuecke darin liegen, ohne es selbst
+FUNCTION scrivAnzahl(k AS XML_HANDLE) AS INTEGER
+    DIM n AS INTEGER = 0
+    DIM c AS XML_HANDLE
+    FOR EACH c IN scrivKinder(k)
+        n = n + 1 + scrivAnzahl(c)
+    NEXT
+    RETURN n
+END FUNCTION
+
+' Die Datei eines Stuecks; "" = es hat keine
+FUNCTION scrivDatei$(s AS Scrivleser, k AS XML_HANDLE, name AS STRING) AS STRING
+    DIM id AS STRING = scrivId$(k)
+    IF id = "" THEN RETURN ""
+    DIM d AS STRING = s.ordner + "/Files/Data/" + id + "/" + name
+    IF FILE_EXISTS(d) THEN RETURN d
+    SELECT CASE name
+        CASE "content.rtf"
+            d = s.ordner + "/Files/Docs/" + id + ".rtf"
+        CASE "notes.rtf"
+            d = s.ordner + "/Files/Docs/" + id + "_notes.rtf"
+        CASE "synopsis.txt"
+            d = s.ordner + "/Files/Docs/" + id + "_synopsis.txt"
+        CASE ELSE
+            RETURN ""
+    END SELECT
+    RETURN IIF(FILE_EXISTS(d), d, "")
+END FUNCTION
+
+' Ein Bild, ein PDF ...: content.<Endung>; "" = keins
+FUNCTION scrivAnhang$(s AS Scrivleser, k AS XML_HANDLE) AS STRING
+    DIM id AS STRING = scrivId$(k)
+    IF id = "" THEN RETURN ""
+    DIM n AS STRING
+    DIM o AS STRING = s.ordner + "/Files/Data/" + id
+    IF DIR_EXISTS(o) THEN
+        FOR EACH n IN DIR_LIST(o, "content.*")
+            IF NOT REGEX_TEST(n, "(?i)\.(rtf|comments|styles|txt|plist|xml)$") THEN RETURN o + "/" + n
+        NEXT
+    END IF
+    o = s.ordner + "/Files/Docs"
+    IF DIR_EXISTS(o) THEN
+        FOR EACH n IN DIR_LIST(o, id + ".*")
+            IF NOT REGEX_TEST(n, "(?i)\.(rtf|txt|plist|xml)$") THEN RETURN o + "/" + n
+        NEXT
+    END IF
+    RETURN ""
+END FUNCTION
+
+' --- Status und Labels -----------------------------------------------------------
+
+' Was ein Status in Scrivener in Rauchzeichen ist; "" = nichts Bekanntes
+FUNCTION scrivStand$(name AS STRING) AS STRING
+    DIM n AS STRING = LOWER$(TRIM$(name))
+    IF REGEX_TEST(n, "final|done|erledigt|fertig|endfassung|endgültig|abgeschlossen|complete") THEN RETURN "fertig"
+    IF REGEX_TEST(n, "revis|überarbeit|ueberarbeit|second|zweit") THEN RETURN "ueberarbeiten"
+    IF REGEX_TEST(n, "draft|entwurf|rohfassung|first") THEN RETURN "entwurf"
+    IF REGEX_TEST(n, "to ?do|idee|idea|zu erledigen|geplant|offen|konzept|concept") THEN RETURN "idee"
+    RETURN ""
+END FUNCTION
+
+' "Label" -> ID -> Name, je Eintrag mit einer ID; -1 heisst "keins"
+FUNCTION scrivListe(x AS XML_HANDLE, pfad AS STRING) AS MAP OF STRING
+    DIM ziel AS MAP OF STRING
+    IF NOT XML_HAS(x, pfad) THEN RETURN ziel
+    DIM l AS XML_HANDLE = XML_FIND(x, pfad)
+    DIM i AS INTEGER
+    FOR i = 0 TO XML_CHILD_COUNT(l) - 1
+        DIM c AS XML_HANDLE = XML_CHILD(l, i)
+        DIM id AS STRING = XML_ATTR$(c, "ID", "")
+        IF id = "" OR id = "-1" THEN CONTINUE
+        MAPPUT(ziel, id, titelSauber$(XML_TEXT$(c), ""))
+    NEXT
+    RETURN ziel
+END FUNCTION
+
+' --- Texte ----------------------------------------------------------------------
+
+' Von "anfang" bis "ende" steht etwas, das "vorn" ... "hinten" werden soll;
+' `innen` putzt, was dazwischen steht
+FUNCTION scrivUmfassen$(rtf AS STRING, anfang AS STRING, ende AS STRING, vorn AS STRING, hinten AS STRING, putzen AS STRING = "") AS STRING
+    DIM aus AS STRING = ""
+    DIM a AS INTEGER = INSTR(rtf, anfang)
+    WHILE a >= 0
+        DIM b AS INTEGER = INSTR(rtf, ende, a + LEN(anfang))
+        IF b < 0 THEN EXIT WHILE
+        DIM innen AS STRING = MID$(rtf, a + LEN(anfang), b - a - LEN(anfang))
+        IF putzen <> "" THEN innen = REGEX_REPLACE(innen, putzen, "")
+        aus = aus + LEFT$(rtf, a) + vorn + innen + hinten
+        rtf = MID$(rtf, b + LEN(ende))
+        a = INSTR(rtf, anfang)
+    WEND
+    RETURN aus + rtf
+END FUNCTION
+
+' Wo die Gruppe endet, die bei `start` mit { beginnt (hinter ihrer })
+FUNCTION scrivGruppeEnde(rtf AS STRING, start AS INTEGER) AS INTEGER
+    DIM tiefe AS INTEGER = 0
+    DIM i AS INTEGER = start
+    WHILE i < LEN(rtf)
+        DIM c AS STRING = MID$(rtf, i, 1)
+        IF c = "\" THEN
+            i = i + 2
+            CONTINUE
+        END IF
+        IF c = "{" THEN tiefe = tiefe + 1
+        IF c = "}" THEN
+            tiefe = tiefe - 1
+            IF tiefe = 0 THEN RETURN i + 1
+        END IF
+        i = i + 1
+    WEND
+    RETURN LEN(rtf)
+END FUNCTION
+
+' Der Text einer kleinen RTF-Datei in einer Zeile, ohne Auszeichnung
+FUNCTION scrivKlartext$(rtf AS STRING) AS STRING
+    DIM t AS STRING = rtf
+    IF REGEX_TEST(LEFT$(rtf, 100), "^\s*\{\\rtf") THEN
+        TRY
+            t = rtfAusText(rtf).text
+        CATCH e
+            t = ""
+        END TRY
+    END IF
+    RETURN TRIM$(REGEX_REPLACE(t, "\s+", " "))
+END FUNCTION
+
+' Die verknuepften Kommentare und Fussnoten eines Stuecks, als RTF zum Einsetzen
+FUNCTION scrivNoten(s AS Scrivleser, k AS XML_HANDLE) AS MAP OF STRING
+    DIM aus AS MAP OF STRING
+    DIM d AS STRING = scrivDatei$(s, k, "content.comments")
+    IF d = "" THEN RETURN aus
+    DIM x AS XML_HANDLE
+    TRY
+        x = XML_PARSE(READALL(d))
+    CATCH e
+        RETURN aus
+    END TRY
+    DIM i AS INTEGER
+    FOR i = 0 TO XML_CHILD_COUNT(x) - 1
+        DIM c AS XML_HANDLE = XML_CHILD(x, i)
+        IF XML_NAME$(c) <> "Comment" THEN CONTINUE
+        DIM t AS STRING = scrivKlartext$(XML_TEXT$(c))
+        IF t = "" THEN CONTINUE
+        IF LOWER$(XML_ATTR$(c, "Footnote", "")) = "yes" THEN
+            MAPPUT(aus, XML_ATTR$(c, "ID", ""), "{\footnote\pard " + rtfText$(t) + "\par}")
+        ELSE
+            MAPPUT(aus, XML_ATTR$(c, "ID", ""), "{\*\annotation\pard " + rtfText$(t) + "\par}")
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Was nur Scrivener kennt, als gewoehnliches RTF
+FUNCTION scrivRtf$(s AS Scrivleser, rtf AS STRING, noten AS MAP OF STRING) AS STRING
+    rtf = REGEX_REPLACE(rtf, "<!?\$Scr_[A-Za-z]+::\d+>", "")
+    ' im Text: als RTF und als Zeichen, wie man sie eintippen kann
+    rtf = scrivUmfassen$(rtf, "{\Scrv_fn=", "\end_Scrv_fn}", "{\footnote\pard ", "\par}")
+    rtf = scrivUmfassen$(rtf, "\{\\Scrv_fn=", "\\end_Scrv_fn\}", "{\footnote\pard ", "\par}")
+    DIM farbe AS STRING = "^\s*(\\\\?color=\\?\{[^}]*\\?\}\s*)?(\\\\?text=)?"
+    rtf = scrivUmfassen$(rtf, "{\Scrv_annot", "\end_Scrv_annot}", "{\*\annotation\pard ", "\par}", farbe)
+    rtf = scrivUmfassen$(rtf, "\{\\Scrv_annot", "\\end_Scrv_annot\}", "{\*\annotation\pard ", "\par}", farbe)
+    rtf = REGEX_REPLACE(rtf, "\\(end_)?Scrv_[A-Za-z]+=?", "")
+    ' verknuepfte: hinter das Feld, an dem sie haengen
+    DIM aus AS STRING = ""
+    DIM a AS INTEGER = INSTR(rtf, "scrivcmt://")
+    WHILE a >= 0
+        DIM feld AS INTEGER = INSTRREV(rtf, "{\field", a)
+        IF feld < 0 THEN EXIT WHILE
+        DIM ende AS INTEGER = scrivGruppeEnde(rtf, feld)
+        DIM id AS STRING = REGEX_REPLACE(MID$(rtf, a + 11, 80), "(?s)^([A-Za-z0-9_-]*).*$", "\1")
+        DIM dazu AS STRING = ""
+        IF MAPHAS(noten, id) THEN
+            dazu = noten[id]
+        ELSE
+            s.fund.noten = s.fund.noten + 1
+        END IF
+        aus = aus + LEFT$(rtf, ende) + dazu
+        rtf = MID$(rtf, ende)
+        a = INSTR(rtf, "scrivcmt://")
+    WEND
+    RETURN aus + rtf
+END FUNCTION
+
+' Liest eine RTF-Datei aus dem Projekt; NIL = es gibt sie nicht oder sie ist kaputt.
+' Ihre Bilder kommen gleich ins Projekt.
+FUNCTION scrivLesen(s AS Scrivleser, datei AS STRING, noten AS MAP OF STRING) AS Wordfund
+    IF datei = "" THEN RETURN NIL
+    DIM f AS Wordfund
+    TRY
+        f = rtfAusText(scrivRtf$(s, FILE_READ$(datei, "latin1"), noten))
+        wordBilderHolen(f, datei, s.p.ordner)
+    CATCH e
+        s.fund.unlesbar = s.fund.unlesbar + 1
+        RETURN NIL
+    END TRY
+    RETURN f
+END FUNCTION
+
+' Was ein gelesener Text zu sagen hat, zu den anderen
+SUB scrivMelden(s AS Scrivleser, f AS Wordfund)
+    DIM g AS Wordfund = s.fund.texte
+    g.kommentare = g.kommentare + f.kommentare
+    g.endnoten = g.endnoten + f.endnoten
+    g.kopfnoten = g.kopfnoten + f.kopfnoten
+    g.bilder = g.bilder + f.bilder
+    g.textfelder = g.textfelder + f.textfelder
+    g.diagramme = g.diagramme + f.diagramme
+    g.smartart = g.smartart + f.smartart
+    g.aenderungen = g.aenderungen + f.aenderungen
+    IF f.ueberarbeitet THEN g.ueberarbeitet = TRUE
+END SUB
+
+' Der Text eines Stuecks als Markdown; "" = keiner
+FUNCTION scrivText$(s AS Scrivleser, k AS XML_HANDLE) AS STRING
+    DIM f AS Wordfund = scrivLesen(s, scrivDatei$(s, k, "content.rtf"), scrivNoten(s, k))
+    IF f = NIL THEN RETURN ""
+    scrivMelden(s, f)
+    RETURN ohneRand$(f.text)
+END FUNCTION
+
+' Synopse und Notizen; die Notizen ohne Leerzeilen
+FUNCTION scrivSynopse$(s AS Scrivleser, k AS XML_HANDLE) AS STRING
+    DIM d AS STRING = scrivDatei$(s, k, "synopsis.txt")
+    IF d = "" THEN RETURN ""
+    RETURN ohneRand$(READALL(d))
+END FUNCTION
+
+FUNCTION scrivNotizen$(s AS Scrivleser, k AS XML_HANDLE) AS STRING
+    DIM leer AS MAP OF STRING
+    DIM f AS Wordfund = scrivLesen(s, scrivDatei$(s, k, "notes.rtf"), leer)
+    IF f = NIL THEN RETURN ""
+    RETURN REGEX_REPLACE(ohneRand$(f.text), "\n\s*\n+", LF)
+END FUNCTION
+
+' --- Zeitpunkte ------------------------------------------------------------------
+
+' Tage seit dem 1. 1. 1970, fuer jedes Datum (H. Hinnant)
+FUNCTION scrivTage(j AS INTEGER, m AS INTEGER, t AS INTEGER) AS INTEGER
+    IF m <= 2 THEN j = j - 1
+    DIM era AS INTEGER = IIF(j >= 0, j, j - 399) \ 400
+    DIM yoe AS INTEGER = j - era * 400
+    DIM doy AS INTEGER = (153 * (m + IIF(m > 2, -3, 9)) + 2) \ 5 + t - 1
+    DIM doe AS INTEGER = yoe * 365 + yoe \ 4 - yoe \ 100 + doy
+    RETURN era * 146097 + doe - 719468
+END FUNCTION
+
+' "2020-01-19 21:27:36 -0700" oder "2020-01-19-20-27-36-0800": derselbe
+' Augenblick ist dieselbe Zahl (Sekunden, Weltzeit); -1 = kein Zeitpunkt
+FUNCTION scrivAugenblick(t AS STRING) AS INTEGER
+    DIM muster AS STRING = "^.*?(\d{4})-(\d\d)-(\d\d)[ T-](\d\d)[:-](\d\d)[:-](\d\d)(?:\s*([+-])(\d\d)(\d\d))?.*$"
+    IF NOT REGEX_TEST(t, muster) THEN RETURN -1
+    DIM m AS ARRAY OF STRING = SPLIT$(REGEX_REPLACE(t, muster, "\1|\2|\3|\4|\5|\6|\7|\8|\9"), "|")
+    DIM s AS INTEGER = scrivTage(INT(VAL(m[0])), INT(VAL(m[1])), INT(VAL(m[2]))) * 86400 + INT(VAL(m[3])) * 3600 + INT(VAL(m[4])) * 60 + INT(VAL(m[5]))
+    IF m[6] <> "" THEN s = s - IIF(m[6] = "-", -1, 1) * (INT(VAL(m[7])) * 3600 + INT(VAL(m[8])) * 60)
+    RETURN s
+END FUNCTION
+
+' --- Ablegen ---------------------------------------------------------------------
+
+' Eine Szene aus einem Stueck; nurMitText: ohne Text keine
+SUB scrivSzene(s AS Scrivleser, k AS XML_HANDLE, titel AS STRING, nurMitText AS BOOLEAN)
+    DIM inhalt AS STRING = scrivText$(s, k)
+    IF nurMitText AND inhalt = "" THEN
+        ' ein Ordner: was er zu sagen hat, steht bei seiner ersten Szene
+        DIM dazu AS STRING = TRIM$(scrivSynopse$(s, k) + LF + scrivNotizen$(s, k))
+        IF dazu <> "" THEN s.vorab = TRIM$(s.vorab + LF + "Zu „" + titel + "“: " + dazu)
+        RETURN
+    END IF
+    DIM p AS Projekt = s.p
+    DIM e AS Eintrag = p.liste[szeneEinfuegenBei(p, titel, IIF(inhalt = "", "", inhalt + LF), -1)]
+    s.fund.szenen = s.fund.szenen + 1
+    e.kurz = scrivSynopse$(s, k)
+    e.notiz = TRIM$(s.vorab + LF + scrivNotizen$(s, k))
+    s.vorab = ""
+    DIM status AS STRING = scrivMeta$(k, "StatusID")
+    IF MAPHAS(s.staende, status) THEN e.stand = s.staende[status]
+    DIM label AS STRING = scrivMeta$(k, "LabelID")
+    IF MAPHAS(s.labels, label) THEN
+        IF s.labels[label] <> "" THEN
+            IF strangStelle(p, s.labels[label]) < 0 THEN ARRAY_PUSH(p.straenge, NEW Strang(s.labels[label]))
+            strangDazu(p, e, p.straenge[strangStelle(p, s.labels[label])])
+        END IF
+    END IF
+    IF LOWER$(scrivMeta$(k, "IncludeInCompile")) = "no" THEN
+        e.notiz = TRIM$("In Scrivener nicht zum Kompilieren vorgesehen." + LF + e.notiz)
+        s.fund.ausgenommen = s.fund.ausgenommen + 1
+    END IF
+    scrivSchnappschuesse(s, k, e)
+END SUB
+
+' Die Schnappschuesse eines Stuecks werden Fassungen seiner Szene
+SUB scrivSchnappschuesse(s AS Scrivleser, k AS XML_HANDLE, e AS Eintrag)
+    DIM id AS STRING = scrivId$(k)
+    IF id = "" THEN RETURN
+    DIM o AS STRING = s.ordner + "/Snapshots/" + id + ".snapshots"
+    IF NOT DIR_EXISTS(o) THEN o = s.ordner + "/Files/Data/" + id + "/snapshots"
+    IF NOT DIR_EXISTS(o) THEN RETURN
+    ' die Namen stehen im Verzeichnis, nach dem Augenblick
+    DIM namen AS MAP OF STRING
+    IF FILE_EXISTS(o + "/index.xml") THEN
+        TRY
+            DIM x AS XML_HANDLE = XML_PARSE(READALL(o + "/index.xml"))
+            DIM i AS INTEGER
+            FOR i = 0 TO XML_CHILD_COUNT(x) - 1
+                DIM c AS XML_HANDLE = XML_CHILD(x, i)
+                IF NOT XML_HAS(c, "Date") THEN CONTINUE
+                DIM da AS INTEGER = scrivAugenblick(XML_TEXT$(c, "Date"))
+                IF da >= 0 AND XML_HAS(c, "Title") THEN MAPPUT(namen, STR$(da), titelSauber$(XML_TEXT$(c, "Title"), ""))
+            NEXT
+        CATCH fehler
+        END TRY
+    END IF
+    DIM liste AS ARRAY OF Szenenfassung = fassungenLaden(s.p, e)
+    DIM dateien AS ARRAY OF STRING = DIR_LIST(o, "*.rtf")
+    SORT(dateien)
+    DIM leer AS MAP OF STRING
+    DIM n AS STRING
+    FOR EACH n IN dateien
+        IF NOT REGEX_TEST(n, "^\d{4}-\d\d-\d\d-\d\d-\d\d-\d\d") THEN CONTINUE
+        DIM wann AS STRING = REGEX_REPLACE(LEFT$(n, 19), "^(.{10})-(\d\d)-(\d\d)-(\d\d)$", "\1 \2:\3:\4")
+        DIM f AS Wordfund = scrivLesen(s, o + "/" + n, leer)
+        IF f = NIL THEN CONTINUE
+        DIM name AS STRING = ""
+        DIM augenblick AS STRING = STR$(scrivAugenblick(n))
+        IF MAPHAS(namen, augenblick) THEN name = namen[augenblick]
+        DIM vorher AS INTEGER = LEN(liste)
+        fassungFesthalten(s.p, e, liste, ohneRand$(f.text) + LF, name, wann)
+        IF LEN(liste) > vorher THEN s.fund.fassungen = s.fund.fassungen + 1
+    NEXT
+END SUB
+
+' Alles darunter als Szenen, der Reihe nach; ein Stueck mit Kindern bringt
+' seinen eigenen Text zuerst
+SUB scrivKapitel(s AS Scrivleser, k AS XML_HANDLE)
+    DIM c AS XML_HANDLE
+    FOR EACH c IN scrivKinder(k)
+        IF LEN(scrivKinder(c)) > 0 THEN
+            scrivSzene(s, c, scrivTitel$(c), TRUE)
+            scrivKapitel(s, c)
+        ELSEIF scrivArt$(c) = "Folder" THEN
+            scrivSzene(s, c, scrivTitel$(c), TRUE)
+        ELSE
+            scrivSzene(s, c, scrivTitel$(c), FALSE)
+        END IF
+    NEXT
+END SUB
+
+SUB scrivUeberschrift(s AS Scrivleser, art AS STRING, titel AS STRING)
+    ueberschriftEinfuegen(s.p, art, titel, -1)
+    IF art = "teil" THEN
+        s.fund.teile = s.fund.teile + 1
+    ELSE
+        s.fund.kapitel = s.fund.kapitel + 1
+    END IF
+END SUB
+
+' Ein Stueck oben im Entwurf (oder in einem Teil: dann gibt es keine Teile mehr)
+SUB scrivOben(s AS Scrivleser, k AS XML_HANDLE, teile AS BOOLEAN)
+    DIM h AS INTEGER = scrivHoehe(k)
+    DIM titel AS STRING = scrivTitel$(k)
+    IF h >= 2 AND teile THEN
+        scrivUeberschrift(s, "teil", titel)
+        scrivSzene(s, k, titel, TRUE)
+        DIM c AS XML_HANDLE
+        FOR EACH c IN scrivKinder(k)
+            scrivOben(s, c, FALSE)
+        NEXT
+    ELSEIF h >= 1 OR scrivArt$(k) = "Folder" THEN
+        scrivUeberschrift(s, "kapitel", titel)
+        scrivSzene(s, k, titel, TRUE)
+        scrivKapitel(s, k)
+    ELSE
+        ' ein Text allein: ein Kapitel mit einer Szene
+        scrivUeberschrift(s, "kapitel", titel)
+        scrivSzene(s, k, titel, FALSE)
+    END IF
+END SUB
+
+' Ordner ausserhalb des Entwurfs, die Karten werden: "figur", "ort", "ding" oder ""
+FUNCTION scrivKartenArt$(titel AS STRING) AS STRING
+    DIM t AS STRING = LOWER$(TRIM$(titel))
+    IF REGEX_TEST(t, "^(characters?|charaktere?|figuren|personen|cast|people)$") THEN RETURN "figur"
+    IF REGEX_TEST(t, "^(places|locations|settings|orte|schauplätze|schauplaetze|handlungsorte)$") THEN RETURN "ort"
+    IF REGEX_TEST(t, "^(objects|items|things|dinge|gegenstände|gegenstaende|artefacts|artifacts)$") THEN RETURN "ding"
+    RETURN ""
+END FUNCTION
+
+' Was ausserhalb des Entwurfs liegt: Karten (art) oder Recherche (art = "")
+SUB scrivSammlung(s AS Scrivleser, k AS XML_HANDLE, art AS STRING)
+    DIM typ AS STRING = scrivArt$(k)
+    DIM titel AS STRING = scrivTitel$(k)
+    SELECT CASE typ
+        CASE "Text", "Folder", "ResearchFolder"
+            DIM text AS STRING = scrivText$(s, k)
+            DIM kurz AS STRING = scrivSynopse$(s, k)
+            IF kurz <> "" THEN text = TRIM$(kurz + LF + LF + text)
+            DIM notizen AS STRING = scrivNotizen$(s, k)
+            IF notizen <> "" THEN text = TRIM$(text + LF + LF + notizen)
+            ' ein Ordner ohne eigenen Text ist nur ein Ordner
+            IF typ <> "Text" AND text = "" THEN
+            ELSEIF art <> "" THEN
+                DIM karte AS Karte = NEW Karte(art, titel)
+                karte.text = IIF(text = "", "", text + LF)
+                karteSpeichern(s.p, karte)
+                karteEinordnen(s.karten, karte)
+                s.fund.karten = s.fund.karten + 1
+            ELSE
+                DIM r AS Recherche = NEW Recherche("notiz", titel)
+                r.text = IIF(text = "", "", text + LF)
+                rechercheSpeichern(s.p, r)
+                rechercheEinordnen(s.liste, r)
+                s.fund.recherche = s.fund.recherche + 1
+            END IF
+        CASE "Image", "PDF", "Other"
+            scrivDateiAufnehmen(s, k, titel)
+        CASE ELSE
+            ' Webseiten und was es sonst noch gibt
+            s.fund.uebergangen = s.fund.uebergangen + 1
+    END SELECT
+    DIM c AS XML_HANDLE
+    FOR EACH c IN scrivKinder(k)
+        DIM unter AS STRING = art
+        IF unter = "" AND LEN(scrivKinder(c)) > 0 THEN unter = scrivKartenArt$(scrivTitel$(c))
+        scrivSammlung(s, c, unter)
+    NEXT
+END SUB
+
+' Ein Bild oder Dokument in die Recherche, unter seinem Titel; was sie nicht
+' nimmt (oder eine Datei, die fehlt), bleibt draussen
+SUB scrivDateiAufnehmen(s AS Scrivleser, k AS XML_HANDLE, titel AS STRING)
+    DIM quelle AS STRING = scrivAnhang$(s, k)
+    DIM e AS STRING = endungVon$(quelle)
+    DIM marke AS STRING = TEMPFILE$("rauchzeichen")
+    DIM lager AS STRING = marke + "-anhang"
+    DIR_CREATE(lager)
+    TRY
+        DIM kopie AS STRING = lager + "/" + dateiStamm$(titel) + "." + e
+        FILE_COPY(quelle, kopie)
+        DIM r AS Recherche = rechercheAufnehmen(s.p, s.liste, kopie)
+        r.titel = titel
+        rechercheSpeichern(s.p, r)
+        s.fund.recherche = s.fund.recherche + 1
+    CATCH fehler
+        s.fund.uebergangen = s.fund.uebergangen + 1
+    END TRY
+    DIR_DELETE(lager, TRUE)
+    FILE_DELETE(marke)
+END SUB
+
+' --- Uebernehmen -----------------------------------------------------------------
+
+' Liest das Projekt `quelle` (.scrivx oder .scriv) und legt es in `ziel` an,
+' einem Ordner, der leer ist oder noch nicht da
+FUNCTION scrivenerAlsBuch(quelle AS STRING, ziel AS STRING) AS Scrivfund
+    DIM datei AS STRING = scrivenerDatei$(quelle)
+    DIM x AS XML_HANDLE
+    TRY
+        x = XML_PARSE(READALL(datei))
+    CATCH e
+        THROW "Die Gliederung (" + BASENAME(datei) + ") ließ sich nicht lesen: " + e
+    END TRY
+    IF NOT XML_HAS(x, "Binder") THEN THROW "Das ist keine Gliederung von Scrivener: in " + BASENAME(datei) + " fehlt der Binder."
+    ordnerBereiten(ziel)
+    DIM s AS Scrivleser = NEW Scrivleser()
+    s.ordner = PATH_DIR(datei)
+    s.fund = NEW Scrivfund()
+    s.fund.texte = NEW Wordfund()
+    s.p = NEW Projekt(ziel, titelSauber$(scrivenerName$(datei), BASENAME(ziel)))
+    s.fund.projekt = s.p
+    ' Titel, Autor und Ziel, wo das Projekt sie nennt
+    IF XML_HAS(x, "ProjectProperties/ProjectTitle") THEN s.p.titel = titelSauber$(XML_TEXT$(x, "ProjectProperties/ProjectTitle"), s.p.titel)
+    IF XML_HAS(x, "ProjectProperties/FullName") THEN s.p.autor = titelSauber$(XML_TEXT$(x, "ProjectProperties/FullName"), "")
+    IF XML_HAS(x, "ProjectTargets/DraftTarget") THEN
+        DIM zt AS XML_HANDLE = XML_FIND(x, "ProjectTargets/DraftTarget")
+        IF LOWER$(XML_ATTR$(zt, "Type", "Words")) = "words" THEN s.p.ziel = MAX(0, INT(VAL(XML_TEXT$(zt))))
+    END IF
+    DIM namen AS MAP OF STRING = scrivListe(x, "StatusSettings/StatusItems")
+    DIM id AS STRING
+    FOR EACH id IN MAPKEYS(namen)
+        MAPPUT(s.staende, id, scrivStand$(namen[id]))
+    NEXT
+    s.labels = scrivListe(x, "LabelSettings/Labels")
+
+    DIM b AS XML_HANDLE = XML_FIND(x, "Binder")
+    DIM i AS INTEGER
+    DIM k AS XML_HANDLE
+    ' erst der Entwurf: Karten und Recherche duerfen dann von seinen Szenen wissen
+    FOR i = 0 TO XML_CHILD_COUNT(b) - 1
+        k = XML_CHILD(b, i)
+        IF XML_NAME$(k) = "BinderItem" AND scrivArt$(k) = "DraftFolder" THEN
+            scrivSzene(s, k, scrivTitel$(k), TRUE)
+            DIM c AS XML_HANDLE
+            FOR EACH c IN scrivKinder(k)
+                scrivOben(s, c, TRUE)
+            NEXT
+        END IF
+    NEXT
+    FOR i = 0 TO XML_CHILD_COUNT(b) - 1
+        k = XML_CHILD(b, i)
+        IF XML_NAME$(k) <> "BinderItem" THEN CONTINUE
+        SELECT CASE scrivArt$(k)
+            CASE "DraftFolder"
+            CASE "TrashFolder"
+                s.fund.papierkorb = s.fund.papierkorb + scrivAnzahl(k)
+            CASE "ResearchFolder"
+                scrivSammlung(s, k, "")
+            CASE ELSE
+                scrivSammlung(s, k, scrivKartenArt$(scrivTitel$(k)))
+        END SELECT
+    NEXT
+    IF szenenAnzahl(s.p) = 0 THEN
+        szeneEinfuegenBei(s.p, "Szene 1", "", -1)
+    END IF
+    projektSpeichern(s.p)
+    RETURN s.fund
+END FUNCTION
+
+' Was beim Uebernehmen geschah, in ganzen Saetzen
+FUNCTION scrivenerBericht$(f AS Scrivfund) AS STRING
+    DIM s AS ARRAY OF STRING
+    DIM teile AS ARRAY OF STRING
+    IF f.teile > 0 THEN ARRAY_PUSH(teile, wordZahl$(f.teile, "ein Teil", "Teile"))
+    IF f.kapitel > 0 THEN ARRAY_PUSH(teile, wordZahl$(f.kapitel, "ein Kapitel", "Kapitel"))
+    IF f.szenen > 0 THEN ARRAY_PUSH(teile, wordZahl$(f.szenen, "eine Szene", "Szenen"))
+    DIM was AS STRING = JOIN$(teile, ", ")
+    IF LEN(teile) > 1 THEN was = REGEX_REPLACE(was, ", ([^,]*)$", " und \1")
+    IF f.szenen = 0 THEN
+        ARRAY_PUSH(s, "Im Entwurf von Scrivener stand kein Text; das Buch fängt mit einer leeren Szene an.")
+    ELSE
+        ARRAY_PUSH(s, "Übernommen: " + was + ".")
+    END IF
+    IF f.karten > 0 THEN ARRAY_PUSH(s, wordZahl$(f.karten, "Eine Karte", "Karten") + " für Figuren, Orte und Dinge.")
+    IF f.recherche > 0 THEN ARRAY_PUSH(s, wordZahl$(f.recherche, "Ein Eintrag", "Einträge") + " in der Recherche.")
+    IF f.fassungen > 0 THEN ARRAY_PUSH(s, wordZahl$(f.fassungen, "Ein Schnappschuss ist jetzt eine Fassung.", "Schnappschüsse sind jetzt Fassungen."))
+    IF LEN(f.projekt.straenge) > 0 THEN ARRAY_PUSH(s, "Die Labels sind jetzt " + wordZahl$(LEN(f.projekt.straenge), "ein Handlungsstrang.", "Handlungsstränge."))
+    IF f.ausgenommen > 0 THEN ARRAY_PUSH(s, wordZahl$(f.ausgenommen, "Eine Szene war", "Szenen waren") + " in Scrivener nicht zum Kompilieren vorgesehen; das steht in " + IIF(f.ausgenommen = 1, "ihrer Notiz.", "ihren Notizen."))
+    DIM text AS STRING = wordBericht$(f.texte)
+    IF text <> "" THEN ARRAY_PUSH(s, text)
+    IF f.noten > 0 THEN ARRAY_PUSH(s, wordZahl$(f.noten, "Ein Kommentar oder eine Fußnote fehlt", "Kommentare oder Fußnoten fehlen") + ": der Text dazu war nicht zu finden.")
+    IF f.unlesbar > 0 THEN ARRAY_PUSH(s, wordZahl$(f.unlesbar, "Ein Text ließ", "Texte ließen") + " sich nicht lesen.")
+    IF f.uebergangen > 0 THEN ARRAY_PUSH(s, wordZahl$(f.uebergangen, "Eine Webseite oder Datei bleibt", "Webseiten und Dateien bleiben") + " draußen.")
+    IF f.papierkorb > 0 THEN ARRAY_PUSH(s, wordZahl$(f.papierkorb, "Ein Eintrag aus dem Papierkorb von Scrivener bleibt", "Einträge aus dem Papierkorb von Scrivener bleiben") + " draußen.")
+    RETURN JOIN$(s, LF)
+END FUNCTION

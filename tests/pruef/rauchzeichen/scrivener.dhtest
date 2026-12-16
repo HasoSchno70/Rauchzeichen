@@ -1,0 +1,281 @@
+# Pruefungen fuer Rauchzeichen: Projekte aus Scrivener uebernehmen
+# (kern/scrivener.dh) -- so, wie Scrivener 3 und 2 sie anlegen
+#
+# Aufruf: dhrt test tests/pruef/rauchzeichen/scrivener.dhtest
+
+=== scrivener 3: gliederung, synopse, notizen, status, labels, kommentare, fussnoten, bilder, schnappschuesse, karten, recherche, papierkorb
+IMPORT "rz.dh"
+DIM o AS STRING = "Test.scriv"
+DIM s1 AS STRING = bi$("S1", "Text", "Die Br&#252;cke", "<LabelID>2</LabelID><StatusID>1</StatusID><IncludeInCompile>Yes</IncludeInCompile>", bi$("S5", "Text", "Rückblick", "<StatusID>3</StatusID><LabelID>5</LabelID>"))
+DIM s2 AS STRING = bi$("S2", "Text", "Der Nebel", "<StatusID>4</StatusID><LabelID>2</LabelID><IncludeInCompile>No</IncludeInCompile>")
+DIM c1 AS STRING = bi$("C1", "Folder", "Ankunft", "<IncludeInCompile>Yes</IncludeInCompile>", s1 + s2 + bi$("L1", "Folder", "Lose Blätter"))
+DIM s3 AS STRING = bi$("S3", "Text", "Zwischenspiel", "<LabelID>3</LabelID>")
+DIM p1 AS STRING = bi$("P1", "Folder", "Erster Teil", "", c1 + s3)
+DIM s4 AS STRING = bi$("S4", "Text", "Epilog", "<StatusID>0</StatusID><LabelID>-1</LabelID>")
+DIM f2 AS STRING = bi$("F2", "Folder", "Leer")
+DIM draft AS STRING = bi$("D0", "DraftFolder", "Manuskript", "", p1 + s4 + f2)
+DIM r AS STRING = bi$("R0", "ResearchFolder", "Recherche", "", bi$("R1", "Text", "Rauchzeichen geben") + bi$("R2", "Image", "Karte: Tal", "<FileExtension>png</FileExtension>") + bi$("R3", "WebArchive", "Eine Seite") + bi$("R4", "Other", "Musik") + bi$("R7", "Image", "Verschollen") + bi$("R5", "Folder", "Places", "", bi$("R6", "Text", "Hafen")))
+DIM fig AS STRING = bi$("K0", "Folder", "Figuren", "", bi$("K1", "Text", "Elanda Thorne"))
+DIM orte AS STRING = bi$("O0", "Folder", "Orte", "", bi$("O1", "Text", "Glockental"))
+DIM dinge AS STRING = bi$("G0", "Folder", "Items", "", bi$("G1", "Text", "Glocke"))
+DIM korb AS STRING = bi$("T0", "TrashFolder", "Papierkorb", "", bi$("T1", "Text", "Alt") + bi$("T2", "Folder", "Weg", "", bi$("T3", "Text", "Noch älter")))
+DIM einst AS STRING = "<LabelSettings><Title>Label</Title><DefaultLabelID>-1</DefaultLabelID><Labels><Label ID='-1'>No Label</Label><Label ID='2' Color='0.9 0.2 0.2'>Rauks Suche</Label><Label ID='3'>Elandas Weg</Label><Label ID='4'>Ungenutzt</Label><Label ID='5'> </Label></Labels></LabelSettings>" + LF
+einst = einst + "<StatusSettings><Title>Status</Title><StatusItems><Status ID='-1'>No Status</Status><Status ID='0'>To Do</Status><Status ID='1'>First Draft</Status><Status ID='2'>Revised Draft</Status><Status ID='3'>Final Draft</Status><Status ID='4'>Done</Status></StatusItems></StatusSettings>" + LF
+einst = einst + "<ProjectTargets Notify='No'><DraftTarget Type='Words' CountIncludedOnly='Yes'>80000</DraftTarget><SessionTarget Type='Words'>1000</SessionTarget></ProjectTargets>" + LF
+gliederung(o, "Test", draft + r + fig + orte + dinge + korb, einst)
+stueck(o, "S1", "content.rtf", cocoa$("<$Scr_Ps::0>Rauk stand auf der {\b Br\'fccke}.<!$Scr_Ps::0>\" + LF + "Der {\field{\*\fldinst{HYPERLINK `scrivcmt://F1`}}{\fldrslt {\i Nebel}}} kam{\field{\*\fldinst{HYPERLINK `scrivcmt://K1`}}{\fldrslt  schnell}}.{\Scrv_fn=Eine Fu\'dfnote im Text.\end_Scrv_fn} Und {\Scrv_annot \color={0.5,0.5,0.5} \text=noch zu pr\'fcfen\end_Scrv_annot} weiter{\field{\*\fldinst{HYPERLINK `scrivcmt://X9`}}{\fldrslt  fort}}{\field{\*\fldinst{HYPERLINK `scrivcmt://P1`}}{\fldrslt  hin}}.\" + LF + "{{\pict\pngblip\picw1\pich1\picwgoal1440\pichgoal1440 " + SCRIV_PNG + "}}\" + LF))
+stueck(o, "S1", "content.comments", "<?xml version='1.0' encoding='UTF-8'?>" + LF + "<Comments Version='1.0'><Comment ID='F1' Footnote='Yes' Color='0.9 0.9 0.9'><![CDATA[{\rtf1\ansi{\fonttbl\f0\fswiss Helvetica;}\f0\fs24 Ein Brief (3:18) *eilig*.}]]></Comment><Comment ID='K1' Footnote='No' Color='1 0.9 0.5'><![CDATA[{\rtf1\ansi\f0\fs24 Zu schnell?\par Lieber langsam.}]]></Comment><Comment ID='P1'><![CDATA[Nur Text.]]></Comment></Comments>")
+stueck(o, "S1", "synopsis.txt", "Rauk kommt an." + CR + LF + "Der Nebel steigt.")
+stueck(o, "S1", "notes.rtf", cocoa$("Erste Notiz.\" + LF + "\" + LF + "Zweite Notiz."))
+stueck(o, "S2", "content.rtf", cocoa$("Grau und still."))
+stueck(o, "S3", "content.rtf", cocoa$("Dazwischen.\{\\Scrv_fn=Getippt.\\end_Scrv_fn\} Und \{\\Scrv_annot \\color=\{0,0,0\} \\text=angemerkt\\end_Scrv_annot\}."))
+stueck(o, "S5", "content.rtf", cocoa$("Damals."))
+stueck(o, "S4", "content.rtf", cocoa$("Am Ende.{\Scrv_fn=offen}"))
+stueck(o, "L1", "synopsis.txt", "Was noch fehlt.")
+stueck(o, "C1", "synopsis.txt", "Wer kommt an.")
+stueck(o, "P1", "notes.rtf", cocoa$("Teil eins."))
+stueck(o, "D0", "content.rtf", cocoa$(""))
+stueck(o, "D0", "synopsis.txt", "Das ganze Buch.")
+stueck(o, "R1", "content.rtf", cocoa$("Rauch steigt am besten bei {\i Windstille}."))
+stueck(o, "R1", "synopsis.txt", "Wie es geht.")
+DIR_CREATE(o + "/Files/Data/R2")
+WRITEALL(o + "/Files/Data/R2/content.comments", "<Comments/>")
+stueck(o, "R4", "content.exe", "MZ")
+stueck(o, "R6", "content.rtf", cocoa$("Am Wasser."))
+stueck(o, "G1", "content.rtf", cocoa$("Aus Bronze."))
+FILE_WRITE_BYTES(o + "/Files/Data/R2/content.png", BUFFER_FROM_HEX(SCRIV_PNG))
+stueck(o, "K1", "content.rtf", cocoa$("Name: Elanda\" + LF + "Rolle: Heldin"))
+stueck(o, "K1", "notes.rtf", cocoa$("\'c4lter, als sie aussieht."))
+stueck(o, "O1", "content.rtf", cocoa$("Ein Tal voller Glocken."))
+stueck(o, "T1", "content.rtf", cocoa$("Weg damit."))
+DIR_CREATE(o + "/Snapshots")
+DIR_CREATE(o + "/Snapshots/S4.snapshots")
+WRITEALL(o + "/Snapshots/S4.snapshots/index.xml", "<?xml version='1.0' encoding='UTF-8'?><Snapshots Version='1.0'><Snapshot><Title>Erster Wurf</Title><Date>2026-11-20 05:27:36 +0100</Date></Snapshot></Snapshots>")
+WRITEALL(o + "/Snapshots/S4.snapshots/2026-11-19-20-27-36-0800.rtf", cocoa$("Am Anfang vom Ende."))
+WRITEALL(o + "/Snapshots/S4.snapshots/2026-11-20-08-00-00+0100.rtf", cocoa$("Fast am Ende."))
+WRITEALL(o + "/Snapshots/S4.snapshots/zuletzt.rtf", cocoa$("Kein Zeitpunkt."))
+scrivZeigen(scrivenerAlsBuch(o, "Buch"))
+--- datei rz.dh
+IMPORT "{sammlung}/_scrivener.dh"
+--- erwartet
+Titel: Test
+Ziel: 80000
+Strang: Rauks Suche
+Strang: Elandas Weg
+
+# Erster Teil
+
+## Ankunft
+- [Die Brücke](szenen/Die Brücke.md)
+  Stand: Entwurf
+  > Rauk kommt an.
+  > Der Nebel steigt.
+  Notiz: Zu „Manuskript“: Das ganze Buch.
+  Notiz: Zu „Erster Teil“: Teil eins.
+  Notiz: Zu „Ankunft“: Wer kommt an.
+  Notiz: Erste Notiz.
+  Notiz: Zweite Notiz.
+  Strang: Rauks Suche
+- [Rückblick](szenen/Rückblick.md)
+  Stand: Fertig
+- [Der Nebel](szenen/Der Nebel.md)
+  Stand: Fertig
+  Notiz: In Scrivener nicht zum Kompilieren vorgesehen.
+  Strang: Rauks Suche
+
+## Zwischenspiel
+- [Zwischenspiel](szenen/Zwischenspiel.md)
+  Notiz: Zu „Lose Blätter“: Was noch fehlt.
+  Strang: Elandas Weg
+
+## Epilog
+- [Epilog](szenen/Epilog.md)
+  Stand: Idee
+
+## Leer
+== szenen/Die Brücke.md
+Rauk stand auf der **Brücke**.
+
+Der *Nebel*^[Ein Brief (3:18) *eilig*.] kam schnell<!-- Zu schnell? Lieber langsam. -->.^[Eine Fußnote im Text.] Und <!-- noch zu prüfen --> weiter fort hin<!-- Nur Text. -->.
+
+![](bilder/Bild-1.png){width=15%}
+== szenen/Rückblick.md
+Damals.
+== szenen/Der Nebel.md
+Grau und still.
+== szenen/Zwischenspiel.md
+Dazwischen.^[Getippt.] Und <!-- angemerkt -->.
+== szenen/Epilog.md
+Am Ende.offen
+== karten/Elanda Thorne.md
+# Elanda Thorne
+Art: Figur
+
+Name: Elanda
+
+Rolle: Heldin
+
+Älter, als sie aussieht.
+== karten/Glocke.md
+# Glocke
+Art: Ding
+
+Aus Bronze.
+== karten/Glockental.md
+# Glockental
+Art: Ort
+
+Ein Tal voller Glocken.
+== karten/Hafen.md
+# Hafen
+Art: Ort
+
+Am Wasser.
+== recherche/Karte Tal.md
+# Karte: Tal
+Art: Bild
+Datei: recherche/dateien/Karte Tal.png
+
+== recherche/Rauchzeichen geben.md
+# Rauchzeichen geben
+Art: Notiz
+
+Wie es geht.
+
+Rauch steigt am besten bei *Windstille*.
+== recherche/dateien/Karte Tal.png
+== bilder/Bild-1.png
+== fassungen/Epilog/2026-11-19 20.27.36.md
+Fassung: Erster Wurf
+Vom: 2026-11-19 20:27:36
+
+Am Anfang vom Ende.
+== fassungen/Epilog/2026-11-20 08.00.00.md
+Vom: 2026-11-20 08:00:00
+
+Fast am Ende.
+(Übernommen: ein Teil, 4 Kapitel und 5 Szenen. / 4 Karten für Figuren, Orte und Dinge. / 2 Einträge in der Recherche. / 2 Schnappschüsse sind jetzt Fassungen. / Die Labels sind jetzt 2 Handlungsstränge. / Eine Szene war in Scrivener nicht zum Kompilieren vorgesehen; das steht in ihrer Notiz. / 4 Kommentare stehen als Notiz im Text. / Ein Kommentar oder eine Fußnote fehlt: der Text dazu war nicht zu finden. / 3 Webseiten und Dateien bleiben draußen. / 3 Einträge aus dem Papierkorb von Scrivener bleiben draußen.)
+
+=== scrivener 2: files/docs mit nummern, ein pdf; ein entwurf nur aus texten ohne dateien
+IMPORT "rz.dh"
+' Scrivener 2: Files/Docs/<ID>.rtf, die Stuecke mit ID statt UUID
+DIM o AS STRING = "Alt.scriv"
+DIM binder AS STRING = "<BinderItem ID='0' Type='DraftFolder'><Title>Entwurf</Title><Children>"
+binder = binder + "<BinderItem ID='5' Type='Text'><Title>Prolog</Title><MetaData><StatusID>2</StatusID></MetaData></BinderItem>"
+binder = binder + "<BinderItem ID='6' Type='Text'><Title>Kapitel 1</Title><Children><BinderItem ID='7' Type='Text'><Title>Morgen</Title></BinderItem></Children></BinderItem><BinderItem ID='../9' Type='Text'><Title>Draußen</Title></BinderItem>"
+binder = binder + "</Children></BinderItem><BinderItem ID='1' Type='ResearchFolder'><Title>Recherche</Title><Children><BinderItem ID='8' Type='PDF'><Title>Quelle</Title></BinderItem></Children></BinderItem>"
+gliederung(o, "Alt", binder, "<StatusSettings><StatusItems><Status ID='2'>Überarbeitet</Status></StatusItems></StatusSettings><ProjectProperties><ProjectTitle>Das alte Buch</ProjectTitle><FullName>Elanda Asche</FullName></ProjectProperties>")
+DIR_CREATE(o + "/Files")
+DIR_CREATE(o + "/Files/Docs")
+WRITEALL(o + "/Files/Docs/5.rtf", "{\rtf1\ansi\ansicpg1252\deff0{\fonttbl{\f0 Times;}}\f0 Es war {\i einmal}.\par Dann nicht mehr.}")
+WRITEALL(o + "/Files/Docs/5_synopsis.txt", "Der Anfang.")
+WRITEALL(o + "/Files/Docs/5_notes.rtf", "{\rtf1\ansi Nur eine Notiz.}")
+WRITEALL(o + "/Files/Docs/6.rtf", "Kapiteltext ohne RTF.")
+WRITEALL(o + "/Files/Docs/7.rtf", "{\rtf1\ansi Fr\'fch am Morgen.}")
+WRITEALL(o + "/Files/Docs/8.pdf", "%PDF-1.4 probe")
+WRITEALL(o + "/Files/9.rtf", "{\rtf1\ansi Geheim.}")
+DIR_CREATE(o + "/Files/Data")
+DIR_CREATE(o + "/Files/Data/7")
+DIR_CREATE(o + "/Files/Data/7/snapshots")
+WRITEALL(o + "/Files/Data/7/snapshots/2026-10-01-09-30-00+0200.rtf", "{\rtf1\ansi Fr\'fch.}")
+scrivZeigen(scrivenerAlsBuch(o + "/Alt.scrivx", "Buch2"))
+' nur Texte im Entwurf, gar keine Dateien
+gliederung("Leer.scriv", "Leer", bi$("D", "DraftFolder", "Draft", "", bi$("A", "Text", "Eins") + bi$("B", "Text", "")))
+scrivZeigen(scrivenerAlsBuch("Leer.scriv", "Buch3"))
+--- datei rz.dh
+IMPORT "{sammlung}/_scrivener.dh"
+--- erwartet
+Titel: Das alte Buch
+Autor: Elanda Asche
+
+## Prolog
+- [Prolog](szenen/Prolog.md)
+  Stand: Überarbeiten
+  > Der Anfang.
+  Notiz: Nur eine Notiz.
+
+## Kapitel 1
+- [Morgen](szenen/Morgen.md)
+
+## Draußen
+- [Draußen](szenen/Draußen.md)
+== szenen/Prolog.md
+Es war *einmal*.
+
+Dann nicht mehr.
+== szenen/Morgen.md
+Früh am Morgen.
+== szenen/Draußen.md
+== recherche/Quelle.md
+# Quelle
+Art: Dokument
+Datei: recherche/dateien/Quelle.pdf
+
+== recherche/dateien/Quelle.pdf
+== fassungen/Morgen/2026-10-01 09.30.00.md
+Vom: 2026-10-01 09:30:00
+
+Früh.
+(Übernommen: 3 Kapitel und 3 Szenen. / Ein Eintrag in der Recherche. / Ein Schnappschuss ist jetzt eine Fassung. / Ein Text ließ sich nicht lesen.)
+Titel: Leer
+
+## Eins
+- [Eins](szenen/Eins.md)
+
+## Ohne Titel
+- [Ohne Titel](szenen/Ohne Titel.md)
+== szenen/Eins.md
+== szenen/Ohne Titel.md
+(Übernommen: 2 Kapitel und 2 Szenen.)
+
+=== fehler: ordner nicht leer, keine scrivx, kein binder, kaputte gliederung
+IMPORT "rz.dh"
+gliederung("Leer.scriv", "Leer", bi$("D", "DraftFolder", "Draft", "", bi$("A", "Text", "Eins")))
+DIR_CREATE("Voll")
+WRITEALL("Voll/da.txt", "x")
+TRY
+    scrivenerAlsBuch("Leer.scriv", "Voll")
+CATCH e
+    PRINT "Fehler: "; e
+END TRY
+TRY
+    scrivenerAlsBuch("Buch3", "Buch4")
+CATCH e
+    PRINT "Fehler: "; e
+END TRY
+WRITEALL("kaputt.scrivx", "<ScrivenerProject><Kein/></ScrivenerProject>")
+TRY
+    scrivenerAlsBuch("kaputt.scrivx", "Buch5")
+CATCH e
+    PRINT "Fehler: "; e
+END TRY
+WRITEALL("kaputt2.scrivx", "<ScrivenerProject><Binder>")
+TRY
+    scrivenerAlsBuch("kaputt2.scrivx", "Buch5")
+CATCH e
+    PRINT "Fehler: "; e
+END TRY
+PRINT istScrivener("Leer.scriv"); istScrivener("Leer.scriv/"); istScrivener("x/Y.SCRIVX"); istScrivener("Buch3"); istScrivener("nicht.scriv")
+TRY
+    scrivenerAlsBuch("Ohne.scriv/gibt es nicht.scrivx", "Buch7")
+CATCH e
+    PRINT "Fehler: "; e
+END TRY
+PRINT LEN(DIR_LIST("Voll")); " "; DIR_EXISTS("Buch4"); " "; DIR_EXISTS("Buch5")
+' ohne Entwurf: eine leere Szene
+gliederung("Ohne.scriv", "anders", bi$("R", "ResearchFolder", "Research"))
+scrivZeigen(scrivenerAlsBuch("Ohne.scriv", "Buch6"))
+--- datei rz.dh
+IMPORT "{sammlung}/_scrivener.dh"
+--- erwartet
+Fehler: der Ordner ist nicht leer
+Fehler: Darin liegt keine .scrivx-Datei. Ist das ein Projekt von Scrivener?
+Fehler: Das ist keine Gliederung von Scrivener: in kaputt.scrivx fehlt der Binder.
+Fehler: Die Gliederung (kaputt2.scrivx) ließ sich nicht lesen: XML_PARSE: Zeile 1: <Binder> wurde nie geschlossen
+TRUETRUETRUEFALSEFALSE
+Fehler: Die Datei gibt es nicht.
+1 FALSE FALSE
+Titel: Ohne
+- [Szene 1](szenen/Szene 1.md)
+== szenen/Szene 1.md
+(Im Entwurf von Scrivener stand kein Text; das Buch fängt mit einer leeren Szene an.)

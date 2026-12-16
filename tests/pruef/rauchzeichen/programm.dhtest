@@ -1967,7 +1967,7 @@ Leer eingefügt: nicht  @6
 Gesichert: [recht] an=ja woerterbuch= aus=- mitlanguagetool=nein languagetool= java= ganz=ja tippen=ja anfuehrung=deutsch synonyme=  
 Ende.
 
-=== word-dateien: ausgeben, als text und als buch oeffnen
+=== word-dateien: ausgeben, als text und als buch oeffnen, scrivener
 IMPORT "rz.dh"
 --- datei rz.dh
 IMPORT "{sammlung}/../../../main.dh"
@@ -2002,6 +2002,10 @@ RTF: RTF – für jedes Schreibprogramm | Word TRUE TRUE TRUE, Titelei TRUE, Sei
 TRUE kapitel.rtf: [Salz] [Elanda Asche] ## Zwei//b//* * *//c/ {\rtf1
 TRUE FALSE RTF
 TRUE # Salz//## Zwei//b//* * *//c/ Aus RTF übernommen
+TRUE TRUE FALSE
+Nebel | kapitel Ankunft, szene Die Brücke, szene Der Nebel | entwurf Rauk kommt an.
+Text A ist **fett**./ | Elanda | Aus Scrivener übernommen: 2 Szenen
+Übernommen: ein Kapitel und 2 Szenen. / Eine Karte für Figuren, Orte und Dinge.
 Ende.
 
 === ein ganzes kapitel auf dem blatt: schreiben, suchen, korrektur, umbauen

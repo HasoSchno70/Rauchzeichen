@@ -1,0 +1,80 @@
+' Gemeinsames der Faelle in scrivener.dhtest: Scrivener-Projekte, wie
+' Scrivener 3 sie anlegt (Files/Data/<UUID>/...), und was daraus wird
+IMPORT "_rtf.dh"
+IMPORT "../../../kern/recherche.dh"
+IMPORT "../../../kern/zeitangabe.dh"
+IMPORT "../../../kern/fassungen.dh"
+IMPORT "../../../kern/scrivener.dh"
+
+' ein Bild, 1 x 1 Punkte
+CONST SCRIV_PNG = "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201e1e1d0b30000000049454e44ae426082"
+
+' ` steht fuer "
+FUNCTION sq$(s AS STRING) AS STRING
+    RETURN REPLACE$(s, "`", CHR$(34))
+END FUNCTION
+
+' Ein Text, wie ihn Scrivener auf dem Mac schreibt
+FUNCTION cocoa$(innen AS STRING) AS STRING
+    RETURN "{\rtf1\ansi\ansicpg1252\cocoartf2639" + LF + "\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fswiss\fcharset0 Helvetica;}" + LF + "{\colortbl;\red255\green255\blue255;}" + LF + "{\*\expandedcolortbl;;}" + LF + "\pard\tx560\tx1120\tx1680\pardirnatural\partightenfactor0" + LF + LF + "\f0\fs24 \cf0 " + sq$(innen) + "}"
+END FUNCTION
+
+' Eine Datei eines Stuecks
+SUB stueck(ordner AS STRING, id AS STRING, name AS STRING, inhalt AS STRING)
+    DIM o AS STRING = ordner + "/Files/Data/" + id
+    IF NOT DIR_EXISTS(ordner + "/Files") THEN DIR_CREATE(ordner + "/Files")
+    IF NOT DIR_EXISTS(ordner + "/Files/Data") THEN DIR_CREATE(ordner + "/Files/Data")
+    IF NOT DIR_EXISTS(o) THEN DIR_CREATE(o)
+    WRITEALL(o + "/" + name, inhalt)
+END SUB
+
+' Ein Eintrag im Binder
+FUNCTION bi$(id AS STRING, typ AS STRING, titel AS STRING, meta AS STRING = "", kinder AS STRING = "") AS STRING
+    DIM t AS STRING = IIF(titel = "", "", "<Title>" + titel + "</Title>")
+    DIM m AS STRING = IIF(meta = "", "", "<MetaData>" + meta + "</MetaData>")
+    DIM k AS STRING = IIF(kinder = "", "", "<Children>" + kinder + "</Children>")
+    RETURN "<BinderItem UUID='" + id + "' Type='" + typ + "' Created='2026-12-01 10:00:00 +0100' Modified='2026-12-02 10:00:00 +0100'>" + t + m + "<TextSettings><TextSelection>0,0</TextSelection></TextSettings>" + k + "</BinderItem>"
+END FUNCTION
+
+' Die Gliederung; `dazu` steht hinter dem Binder (Labels, Status ...)
+SUB gliederung(ordner AS STRING, name AS STRING, binder AS STRING, dazu AS STRING = "")
+    IF NOT DIR_EXISTS(ordner) THEN DIR_CREATE(ordner)
+    WRITEALL(ordner + "/" + name + ".scrivx", "<?xml version='1.0' encoding='UTF-8' standalone='no'?>" + LF + "<ScrivenerProject Template='No' Version='2.0' Identifier='3A1C' Creator='SCRMAC-3.3.1-15624' Device='Probe' Author='Probe' Modified='2026-12-02 10:00:00 +0100' ModID='1'>" + LF + "<Binder>" + binder + "</Binder>" + LF + dazu + "</ScrivenerProject>" + LF)
+END SUB
+
+' Was im Projektordner steht, Datei fuer Datei
+SUB scrivZeigen(f AS Scrivfund)
+    DIM p AS Projekt = f.projekt
+    PRINT READALL(projektDatei$(p));
+    DIM n AS STRING
+    DIM e AS Eintrag
+    FOR EACH e IN p.liste
+        IF e.art <> "szene" THEN CONTINUE
+        PRINT "== "; e.datei
+        PRINT READALL(szenenPfad$(p, e));
+    NEXT
+    DIM o AS STRING
+    FOR EACH o IN ["karten", "recherche", "recherche/dateien", "bilder"]
+        IF NOT DIR_EXISTS(p.ordner + "/" + o) THEN CONTINUE
+        DIM namen AS ARRAY OF STRING = DIR_LIST(p.ordner + "/" + o, "", FALSE, "files")
+        SORT(namen)
+        FOR EACH n IN namen
+            PRINT "== "; o; "/"; n
+            IF RIGHT$(n, 3) = ".md" THEN PRINT READALL(p.ordner + "/" + o + "/" + n);
+        NEXT
+    NEXT
+    IF DIR_EXISTS(p.ordner + "/fassungen") THEN
+        DIM d AS STRING
+        DIM ordner AS ARRAY OF STRING = DIR_LIST(p.ordner + "/fassungen", "", FALSE, "dirs")
+        SORT(ordner)
+        FOR EACH d IN ordner
+            DIM dateien AS ARRAY OF STRING = DIR_LIST(p.ordner + "/fassungen/" + d, "*.md")
+            SORT(dateien)
+            FOR EACH n IN dateien
+                PRINT "== fassungen/"; d; "/"; n
+                PRINT READALL(p.ordner + "/fassungen/" + d + "/" + n);
+            NEXT
+        NEXT
+    END IF
+    PRINT "("; REPLACE$(scrivenerBericht$(f), LF, " / "); ")"
+END SUB

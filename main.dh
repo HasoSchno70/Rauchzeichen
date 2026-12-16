@@ -132,6 +132,7 @@ IMPORT "kern/wordlesen.dh"
 IMPORT "kern/odtlesen.dh"
 IMPORT "kern/rtf.dh"
 IMPORT "kern/rtflesen.dh"
+IMPORT "kern/scrivener.dh"
 IMPORT "kern/trennung.dh"
 IMPORT "kern/synonyme.dh"
 IMPORT "kern/satz.dh"
@@ -144,7 +145,7 @@ IMPORT "ansicht/stil.dh"
 
 CONST PROGRAMM = "Rauchzeichen"
 CONST FASSUNG = "0.9"
-CONST FILTER = "Texte, Projekte, Word, OpenDocument und RTF|*.md;*.txt;*.markdown;*.text;*.rauch;*.docx;*.odt;*.ott;*.fodt;*.rtf"
+CONST FILTER = "Texte, Projekte, Word, OpenDocument, RTF und Scrivener|*.md;*.txt;*.markdown;*.text;*.rauch;*.docx;*.odt;*.ott;*.fodt;*.rtf;*.scrivx"
 CONST FILTER_TEXT = "Text und Markdown|*.md;*.txt;*.markdown;*.text"
 CONST TAKT_MS = 250
 CONST AUSZEICHNEN_MS = 120      ' so lange nach dem Tippen wird neu ausgezeichnet
@@ -1512,6 +1513,7 @@ END FUNCTION
 FUNCTION ladenAus(p AS STRING) AS BOOLEAN
     IF istProjekt(p) THEN RETURN projektOeffnen(p)
     IF istFremd(p) THEN RETURN wordOeffnen(p)
+    IF istScrivener(p) THEN RETURN scrivenerOeffnen(p)
     DIM inhalt AS STRING = ""
     TRY
         inhalt = READALL(p)
@@ -2080,7 +2082,8 @@ leseAnsicht()
 IF startDatei <> "" AND DIR_EXISTS(startDatei) AND FILE_EXISTS(startDatei + "/" + PROJEKT_DATEI) THEN startDatei = startDatei + "/" + PROJEKT_DATEI
 
 IF startDatei <> "" THEN
-    IF FILE_EXISTS(startDatei) THEN
+    ' ein Ordner .scriv ist ein Projekt von Scrivener, keine neue Datei
+    IF FILE_EXISTS(startDatei) OR istScrivener(startDatei) THEN
         IF NOT ladenAus(startDatei) THEN textSetzen("")
     ELSE
         ' eine neue Datei unter diesem Namen

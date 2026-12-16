@@ -1,5 +1,6 @@
 ' Rauchzeichen -- Word-, OpenDocument- und RTF-Dateien oeffnen (kern/wordlesen.dh,
-' kern/odtlesen.dh und kern/rtflesen.dh lesen sie)
+' kern/odtlesen.dh und kern/rtflesen.dh lesen sie), dazu Projekte aus Scrivener
+' (kern/scrivener.dh)
 '
 ' Das Original bleibt, wie es ist: sein Inhalt kommt als neuer Text ohne Namen
 ' auf das Blatt, oder er wird ein Projekt in einem eigenen Ordner. Hat er
@@ -119,4 +120,43 @@ FUNCTION wordAlsBuch(f AS Wordfund, datei AS STRING, ordner AS STRING) AS BOOLEA
     melden("Aus " + fremdName$(datei) + " übernommen: " + tausender$(szenenAnzahl(p)) + IIF(szenenAnzahl(p) = 1, " Szene", " Szenen"))
     siSichern()
     RETURN TRUE
+END FUNCTION
+
+' Ein Projekt aus Scrivener (die .scrivx oder ihr Ordner .scriv) wird immer
+' ein Buch in einem neuen Ordner; das Original bleibt, wie es ist
+FUNCTION scrivenerOeffnen(p AS STRING) AS BOOLEAN
+    DIM datei AS STRING
+    TRY
+        datei = scrivenerDatei$(p)
+    CATCH e
+        GTK_MESSAGE$(fenster, "„" + BASENAME(p) + "“ ließ sich nicht öffnen:" + LF + e, "error")
+        RETURN FALSE
+    END TRY
+    DIM name AS STRING = scrivenerName$(datei)
+    ' neben das .scriv, nicht hinein
+    DIM ordner AS STRING = ablageWahl$("Name und Ort des Projektordners für „" + name + "“", name, "", "text", PATH_DIR(PATH_DIR(datei)))
+    IF ordner = "" THEN RETURN FALSE
+    DIM f AS Scrivfund = scrivenerAlsProjekt(datei, ordner)
+    IF f = NIL THEN RETURN FALSE
+    GTK_MESSAGE$(fenster, "„" + name + "“ aus Scrivener übernommen." + LF + LF + scrivenerBericht$(f), "info")
+    RETURN TRUE
+END FUNCTION
+
+' Legt das Buch an und oeffnet es; NIL = es ging nicht (schon gesagt)
+FUNCTION scrivenerAlsProjekt(datei AS STRING, ordner AS STRING) AS Scrivfund
+    siSichern()
+    DIM f AS Scrivfund
+    DIM b AS Projekt
+    TRY
+        f = scrivenerAlsBuch(datei, ordner)
+        b = projektLaden(projektDatei$(f.projekt))
+    CATCH e
+        GTK_MESSAGE$(fenster, "„" + scrivenerName$(datei) + "“ ließ sich nicht aus Scrivener übernehmen:" + LF + e, "error")
+        RETURN NIL
+    END TRY
+    projektUebernehmen(b, nachbarSzene(b, -1, TRUE))
+    letztesFesthalten()
+    melden("Aus Scrivener übernommen: " + tausender$(szenenAnzahl(b)) + IIF(szenenAnzahl(b) = 1, " Szene", " Szenen"))
+    siSichern()
+    RETURN f
 END FUNCTION

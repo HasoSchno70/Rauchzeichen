@@ -27,7 +27,39 @@ hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text. Wird es
 niedrig, zeigt die Leiste links nur noch die Sinnbilder.
 
-## Stand: Stufe 42 – Textfelder und Zeichnungen
+## Stand: Stufe 43 – Scrivener
+
+**Ein Buch aus Scrivener übernehmen:** Rauchzeichen öffnet jetzt auch Projekte
+von Scrivener 3 und 2 – den Ordner `.scriv` (als Start-Argument) oder die
+`.scrivx` darin (*Öffnen*, Strg+O). Daraus wird ein neues Projekt in einem
+Ordner, den man wählt; das Projekt in Scrivener bleibt, wie es ist.
+
+- **Die Gliederung:** Der Entwurf (*Draft*) wird das Buch. Ein Ordner mit
+  Unterordnern wird ein Teil, ein Ordner mit Texten ein Kapitel, jeder Text eine
+  Szene; ein Text mit Texten darunter bringt erst seinen eigenen, dann die
+  darunter. Ein einzelner Text oben wird ein Kapitel mit einer Szene.
+- **Was an der Szene hängt:** Die Synopse wird die Kurzbeschreibung, die
+  Notizen werden Notizen, der Status wird der Stand (*First Draft* → Entwurf,
+  *Revised* → Überarbeiten, *Final*/*Done* → Fertig, *To Do* → Idee), ein
+  Label wird ihr Handlungsstrang. Was in Scrivener nicht mitkompiliert werden
+  sollte, sagt eine Notiz. Synopse und Notizen eines Ordners stehen bei seiner
+  ersten Szene.
+- **Im Text:** Fett, Kursiv, Bilder und alles, was der RTF-Leser kann, dazu
+  die Fußnoten und Kommentare von Scrivener – verknüpfte (aus
+  `content.comments`) wie die im Text (`{\Scrv_fn=…}`, `{\Scrv_annot …}`).
+  Die Marken der Formatvorlagen fallen weg.
+- **Schnappschüsse** werden Fassungen der Szene, mit ihrem Namen und ihrer Zeit.
+- **Außerhalb des Entwurfs:** Ordner wie *Figuren*/*Characters*, *Orte*/
+  *Places* und *Dinge*/*Items* werden Karten, die Recherche bleibt Recherche –
+  Texte als Notizen, Bilder und PDFs als Dateien. Webseiten, der Papierkorb
+  und Dateien, die die Recherche nicht nimmt, bleiben draußen.
+- **Danach** sagt Rauchzeichen, was übernommen wurde und was fehlt.
+- **Noch nicht:** Papyrus (sein Format ist nicht offen; über RTF geht es),
+  Stichwörter, Sammlungen, eigene Metadaten und die Einstellungen zum
+  Kompilieren. Titel, Autor und Ziel liest Rauchzeichen nur, wo das Projekt sie
+  nennt.
+
+Aus Stufe 42 – Textfelder und Zeichnungen:
 
 **Was neben dem Text steht, kommt mit:** Beim Öffnen einer Word-, ODT- oder
 RTF-Datei gehen Textfelder, Diagramme und SmartArt nicht mehr verloren.
@@ -1240,6 +1272,8 @@ ordnen, `zeitstrahl.dhtest` Handlungsstränge, Reihen, Linien und das Ziehen,
 Änderungen als Überarbeitung hin und zurück, `odt.dhtest` dasselbe für
 OpenDocument, mit Dateien, wie LibreOffice sie schreibt, `rtf.dhtest` dasselbe
 für RTF, mit Dateien wie aus Word und LibreOffice und allen Sonderzeichen,
+`scrivener.dhtest` Projekte aus Scrivener 3 und 2 mit Gliederung, Synopsen,
+Status, Labels, Fußnoten, Kommentaren, Schnappschüssen, Karten und Recherche,
 `sicherung.dhtest` wann eine Sicherung entsteht, welche bleiben und was beim
 Zurückholen geschieht, `vergleich.dhtest` was zwischen zwei Texten weg und was neu ist,
 `zuletzt.dhtest` die Liste hinter der Startseite und die Einbände,
@@ -1276,7 +1310,7 @@ seiner Stelle. `programm.dhtest` prüft das ganze Programm mit GTK:
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
 dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
-`--probe-uebersicht` mit der Tabelle, `--probe-tabelle` mit Tabellen im Text, `--probe-aenderungen` mit verfolgten Änderungen, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-daneben` mit dem zweiten Text neben dem Blatt, `--probe-blattbilder` mit den Bildern im Text, `--probe-lage` mit der Ausrichtung, `--probe-statistik` mit der Schreibstatistik, `--probe-notizen` mit der Liste aller Notizen, `--probe-titelei` mit Widmung und Impressum, `--probe-expose` mit dem Exposé, `--probe-farben` mit Schrift und Farbe, `--probe-brett` mit dem Beziehungsbrett, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-, ODT- und RTF-Dateien, `--probe-bilder` mit Bildern und Fußnoten, `--probe-synonyme` mit den anderen Wörtern, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
+`--probe-uebersicht` mit der Tabelle, `--probe-tabelle` mit Tabellen im Text, `--probe-aenderungen` mit verfolgten Änderungen, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-daneben` mit dem zweiten Text neben dem Blatt, `--probe-blattbilder` mit den Bildern im Text, `--probe-lage` mit der Ausrichtung, `--probe-statistik` mit der Schreibstatistik, `--probe-notizen` mit der Liste aller Notizen, `--probe-titelei` mit Widmung und Impressum, `--probe-expose` mit dem Exposé, `--probe-farben` mit Schrift und Farbe, `--probe-brett` mit dem Beziehungsbrett, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-, ODT- und RTF-Dateien und einem Projekt aus Scrivener, `--probe-bilder` mit Bildern und Fußnoten, `--probe-synonyme` mit den anderen Wörtern, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
 ganzen Projekt, `--probe-bereiche` mit der Leiste links, `--probe-recherche` mit der
 Recherche (geöffnet wird dabei nichts); `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
@@ -1357,7 +1391,8 @@ und `GTK_CANVAS_SAVE` für das Bild in einer Datei. Die Bilder auf den Karten ze
 39. ~~Änderungen als echte Überarbeitung nach Word mitnehmen~~
 40. ~~OpenDocument (ODT) öffnen und speichern~~
 41. ~~RTF öffnen und speichern~~
-42. ~~Aus Word auch Textfelder und Zeichnungen übernehmen~~ (dieser Stand)
+42. ~~Aus Word auch Textfelder und Zeichnungen übernehmen~~
+43. ~~Scrivener-Projekte übernehmen~~ (dieser Stand)
 
 ## Lizenz
 

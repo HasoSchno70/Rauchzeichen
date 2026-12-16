@@ -1,5 +1,6 @@
 ' Rauchzeichen -- die Probe fuer Word-Dateien (--probe-word): ausgeben mit
-' seinen zwei Schaltern, ein .docx als Text und als Buch oeffnen, dazu ODT und RTF. Wie probe.dh
+' seinen zwei Schaltern, ein .docx als Text und als Buch oeffnen, dazu ODT und RTF
+' und ein Projekt aus Scrivener. Wie probe.dh
 ' ohne Dialoge; was sie fragen wuerden, ruft die Probe selbst.
 
 SUB wordStand(was AS STRING)
@@ -75,6 +76,27 @@ SUB probeWordSchritt()
             PRINT BASENAME(r); ": ["; h.titel; "] ["; h.autor; "] "; REPLACE$(h.text, LF, "/"); " "; LEFT$(READALL(r), 6)
             PRINT istFremd("a/B.RTF"); " "; istFremd("c.rtfd"); " "; fremdName$(r)
             PRINT wordAlsText(fremdLesen(r), r, "kapitel"); " "; REPLACE$(letzterText, LF, "/"); " "; LEFT$(GTK_GET_TEXT$(statusLinks), 18)
+        CASE 4
+            ' ein Projekt aus Scrivener: Gliederung, Synopse, Status, Figuren
+            DIM sv AS STRING = datenOrdner + "/Nebel.scriv"
+            DIR_CREATE(sv)
+            DIR_CREATE(sv + "/Files")
+            DIR_CREATE(sv + "/Files/Data")
+            DIM binder AS STRING = "<BinderItem UUID='D' Type='DraftFolder'><Title>Draft</Title><Children><BinderItem UUID='K' Type='Folder'><Title>Ankunft</Title><Children>"
+            binder = binder + "<BinderItem UUID='A' Type='Text'><Title>Die Brücke</Title><MetaData><StatusID>1</StatusID></MetaData></BinderItem><BinderItem UUID='B' Type='Text'><Title>Der Nebel</Title></BinderItem>"
+            binder = binder + "</Children></BinderItem></Children></BinderItem><BinderItem UUID='F' Type='Folder'><Title>Characters</Title><Children><BinderItem UUID='E' Type='Text'><Title>Elanda</Title></BinderItem></Children></BinderItem>"
+            WRITEALL(sv + "/Nebel.scrivx", "<?xml version='1.0' encoding='UTF-8'?><ScrivenerProject Version='2.0'><Binder>" + binder + "</Binder><StatusSettings><StatusItems><Status ID='1'>First Draft</Status></StatusItems></StatusSettings></ScrivenerProject>")
+            DIM id AS STRING
+            FOR EACH id IN ["A", "B", "E"]
+                DIR_CREATE(sv + "/Files/Data/" + id)
+                WRITEALL(sv + "/Files/Data/" + id + "/content.rtf", "{\rtf1\ansi\ansicpg1252\cocoartf2639 {\fonttbl\f0\fswiss Helvetica;}\f0\fs24 Text " + id + " ist {\b fett}.}")
+            NEXT
+            WRITEALL(sv + "/Files/Data/A/synopsis.txt", "Rauk kommt an.")
+            PRINT istScrivener(sv); " "; istScrivener(sv + "/Nebel.scrivx"); " "; istScrivener(datenOrdner)
+            DIM sf AS Scrivfund = scrivenerAlsProjekt(sv + "/Nebel.scrivx", datenOrdner + "/Nebel")
+            PRINT buch.titel; " | "; JOIN$([e.art + " " + e.titel FOR e IN buch.liste], ", "); " | "; buch.liste[1].stand; " "; buch.liste[1].kurz
+            PRINT REPLACE$(letzterText, LF, "/"); " | "; JOIN$([k.name FOR k IN karten], ", "); " | "; GTK_GET_TEXT$(statusLinks)
+            PRINT REPLACE$(scrivenerBericht$(sf), LF, " / ")
             beiSignal("beenden", "activate")
             RETURN
     END SELECT
