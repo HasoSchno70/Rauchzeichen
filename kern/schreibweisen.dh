@@ -20,6 +20,7 @@ CLASS Schreibform
     DIM text AS STRING
     DIM anzahl AS INTEGER
     DIM szenen AS INTEGER
+    DIM titel AS INTEGER             ' in wie vielen Titeln (mitgezaehlt in anzahl)
 END CLASS
 
 CLASS Schreibgruppe
@@ -125,7 +126,7 @@ END FUNCTION
 ' Wie oft und in wie vielen Texten die Form steht, so gezaehlt wie ersetzt
 ' wird; `klein`: die Texte klein geschrieben, wo sie gar nicht steht, sucht
 ' niemand genauer
-FUNCTION swForm(text AS STRING, texte AS ARRAY OF STRING, klein AS ARRAY OF STRING) AS Schreibform
+FUNCTION swForm(text AS STRING, texte AS ARRAY OF STRING, klein AS ARRAY OF STRING, titel AS ARRAY OF STRING) AS Schreibform
     DIM f AS Schreibform = NEW Schreibform()
     f.text = text
     DIM such AS STRING = LOWER$(text)
@@ -135,6 +136,12 @@ FUNCTION swForm(text AS STRING, texte AS ARRAY OF STRING, klein AS ARRAY OF STRI
         DIM n AS INTEGER = LEN(fundstellen(texte[i], text, FALSE, TRUE))
         f.anzahl = f.anzahl + n
         IF n > 0 THEN f.szenen = f.szenen + 1
+    NEXT
+    DIM t AS STRING
+    FOR EACH t IN titel
+        DIM m AS INTEGER = LEN(fundstellen(t, text, FALSE, TRUE))
+        f.anzahl = f.anzahl + m
+        IF m > 0 THEN f.titel = f.titel + 1
     NEXT
     RETURN f
 END FUNCTION
@@ -182,10 +189,11 @@ FUNCTION swGetrennt(formen AS ARRAY OF STRING, kennt AS FUNCREF) AS ARRAY OF ARR
     RETURN reihen
 END FUNCTION
 
-' Alle Gruppen verschieden geschriebener Woerter in den Texten. `namen`: die
-' Namen der Karten; `kennt(wort)`: kennt das Woerterbuch es?
-FUNCTION schreibweisen(texte AS ARRAY OF STRING, namen AS ARRAY OF STRING, kennt AS FUNCREF) AS ARRAY OF Schreibgruppe
-    DIM zahl AS MAP OF INTEGER = swWoerter(texte)
+' Alle Gruppen verschieden geschriebener Woerter in den Texten und den
+' Titeln. `namen`: die Namen der Karten; `kennt(wort)`: kennt das
+' Woerterbuch es?
+FUNCTION schreibweisen(texte AS ARRAY OF STRING, titel AS ARRAY OF STRING, namen AS ARRAY OF STRING, kennt AS FUNCREF) AS ARRAY OF Schreibgruppe
+    DIM zahl AS MAP OF INTEGER = swWoerter(texte + titel)
     DIM gruppen AS ARRAY OF Schreibgruppe
     ' nach Schluessel sammeln
     DIM je AS MAP OF INTEGER
@@ -209,7 +217,7 @@ FUNCTION schreibweisen(texte AS ARRAY OF STRING, namen AS ARRAY OF STRING, kennt
         DIM formen AS ARRAY OF STRING = swFormenVon(liste, zahl)
         DIM teil AS ARRAY OF STRING
         FOR EACH teil IN swGetrennt(formen, kennt)
-            IF LEN(teil) >= 2 THEN ARRAY_PUSH(gruppen, swGruppe(teil, texte, klein, namenKlein, "schreibung", kennt))
+            IF LEN(teil) >= 2 THEN ARRAY_PUSH(gruppen, swGruppe(teil, texte, klein, titel, namenKlein, "schreibung", kennt))
         NEXT
     NEXT
     ' Namen der Karten, im Text mit einem Buchstaben anders
@@ -237,7 +245,7 @@ FUNCTION schreibweisen(texte AS ARRAY OF STRING, namen AS ARRAY OF STRING, kennt
             ARRAY_PUSH(nahe, w)
         NEXT
         IF LEN(nahe) = 0 THEN CONTINUE
-        DIM ng AS Schreibgruppe = swGruppe([n] + swFormenVon(nahe, zahl), texte, klein, [nk], "name", kennt)
+        DIM ng AS Schreibgruppe = swGruppe([n] + swFormenVon(nahe, zahl), texte, klein, titel, [nk], "name", kennt)
         IF ng.formen[0].anzahl > 0 THEN ARRAY_PUSH(gruppen, ng)
     NEXT
     ' was am haeufigsten anders steht, zuerst
@@ -257,10 +265,10 @@ END FUNCTION
 
 ' Eine Gruppe aus ihren Formen: der Name einer Karte zuerst, sonst die
 ' haeufigste; gleich oft: die das Woerterbuch kennt
-FUNCTION swGruppe(formen AS ARRAY OF STRING, texte AS ARRAY OF STRING, klein AS ARRAY OF STRING, namenKlein AS ARRAY OF STRING, art AS STRING, kennt AS FUNCREF) AS Schreibgruppe
+FUNCTION swGruppe(formen AS ARRAY OF STRING, texte AS ARRAY OF STRING, klein AS ARRAY OF STRING, titel AS ARRAY OF STRING, namenKlein AS ARRAY OF STRING, art AS STRING, kennt AS FUNCREF) AS Schreibgruppe
     DIM g AS Schreibgruppe = NEW Schreibgruppe()
     g.art = art
-    DIM liste AS ARRAY OF Schreibform = [swForm(f, texte, klein) FOR f IN formen]
+    DIM liste AS ARRAY OF Schreibform = [swForm(f, texte, klein, titel) FOR f IN formen]
     DIM rang AS MAP OF INTEGER
     DIM f AS Schreibform
     FOR EACH f IN liste
@@ -313,6 +321,18 @@ FUNCTION einheitUmschriften(szenen AS ARRAY OF Eintrag, texte AS ARRAY OF STRING
     FOR i = 0 TO LEN(szenen) - 1
         DIM neu AS STRING = einheitlich$(texte[i], formen, ziel, verfolgt)
         IF neu <> texte[i] THEN ARRAY_PUSH(aus, NEW Umschrift(szenen[i], texte[i], neu))
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Je Eintrag, dessen Titel sich aendert, der Titel davor und danach; ein
+' Titel, der leer wuerde, bleibt
+FUNCTION einheitTitel(eintraege AS ARRAY OF Eintrag, formen AS ARRAY OF STRING, ziel AS STRING) AS ARRAY OF Umschrift
+    DIM aus AS ARRAY OF Umschrift
+    DIM e AS Eintrag
+    FOR EACH e IN eintraege
+        DIM neu AS STRING = titelSauber$(einheitlich$(e.titel, formen, ziel, FALSE), e.titel)
+        IF neu <> e.titel THEN ARRAY_PUSH(aus, NEW Umschrift(e, e.titel, neu))
     NEXT
     RETURN aus
 END FUNCTION

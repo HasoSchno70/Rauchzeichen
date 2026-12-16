@@ -53,14 +53,15 @@ dass dasselbe Wort mal so, mal so dasteht – *E-Mail* und *Email*,
   nächsten Szenen und am Ende wieder vorn – im Kapitel am Stück bleibt das
   Kapitel auf dem Blatt.
 - **Alle angleichen** setzt nach einer Rückfrage die geltende Form an jede
-  Stelle, in allen Szenen; wo ein Wort groß anfängt, fängt auch die neue
-  Form groß an. Mit *Änderungen verfolgen* bleibt das Alte als gelöscht
+  Stelle, in allen Szenen und in den Titeln der Teile, Kapitel und Szenen;
+  wo ein Wort groß anfängt, fängt auch die neue Form groß an. Die Titel
+  zählen in der Liste mit („3-mal in 2 Szenen und in einem Titel“). Mit *Änderungen verfolgen* bleibt das Alte als gelöscht
   stehen. *Letztes Angleichen zurücknehmen* holt es zurück, außer in Szenen,
   die man seither geändert hat.
 - **ß und ss:** Kennt das Wörterbuch beide Formen (*Masse*, *Maße*), sind es
   zwei Wörter und keine Schreibweisen.
-- **Noch nicht:** Titel von Szenen und Kapiteln bleiben, wie sie sind; Wörter
-  aus zwei Teilen erkennt Rauchzeichen nur, wenn beide groß anfangen. Was man
+- **Noch nicht:** Wörter aus zwei Teilen erkennt Rauchzeichen nur, wenn
+  beide groß anfangen; der Titel des Buchs bleibt, wie er ist. Was man
   nach dem Öffnen schreibt, zählt erst nach *Neu prüfen*.
 
 Aus Stufe 44 – Druckfertig für den Selbstverlag:
@@ -1351,7 +1352,7 @@ Status, Labels, Fußnoten, Kommentaren, Schnappschüssen, Karten und Recherche,
 `druck.dhtest` die Druckvorlage mit Bund, rechten Kapiteln und Prüfung, den
 Umschlag mit Rücken, Bild und Klappentext, am gezeichneten Bild gemessen,
 `schreibweisen.dhtest` welche Schreibweisen als dasselbe Wort gelten, die
-Namen der Karten, welche Form vorn steht, das Angleichen und die nächste Stelle,
+Namen der Karten, welche Form vorn steht, das Angleichen auch der Titel und die nächste Stelle,
 `sicherung.dhtest` wann eine Sicherung entsteht, welche bleiben und was beim
 Zurückholen geschieht, `vergleich.dhtest` was zwischen zwei Texten weg und was neu ist,
 `zuletzt.dhtest` die Liste hinter der Startseite und die Einbände,

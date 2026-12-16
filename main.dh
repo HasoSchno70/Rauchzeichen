@@ -768,6 +768,7 @@ DIM swZiel AS INTEGER = 0           ' die Form darin, die gelten soll
 DIM swOffen AS BOOLEAN = FALSE      ' war das Feld schon offen (dann ist geprueft)
 DIM swAmZeigen AS BOOLEAN = FALSE   ' die Listen werden gerade gefuellt: ihre Signale zaehlen nicht
 DIM swUmschriften AS ARRAY OF Umschrift ' das letzte Angleichen, zum Zuruecknehmen
+DIM swTitelUmschriften AS ARRAY OF Umschrift ' und die Titel, die es umbenannt hat
 
 ' --- GTK finden ----------------------------------------------------------
 ' Zuerst, was GTK_INIT selbst findet (neben dem Modul, DHRT_GTK_PATH, Suchweg),

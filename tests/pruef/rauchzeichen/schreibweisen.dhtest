@@ -201,3 +201,32 @@ IMPORT "{sammlung}/_schreibweisen.dh"
 0 2 5
 -1 -1 0
 -1 -1 0
+
+=== titel zaehlen mit
+IMPORT "sw.dh"
+' eine Form, die nur in einem Titel steht, gibt es auch
+DIM g AS Schreibgruppe
+FOR EACH g IN schreibweisen(["Die E-Mail kam. Noch eine E-Mail.", "Nichts."], ["Die Email", "Kapitel eins", "Email und Email"], [], FUNCTION(w) FALSE)
+    PRINT JOIN$([f.text + " " + STR$(f.anzahl) + " " + STR$(f.szenen) + "+" + STR$(f.titel) FOR f IN g.formen], " · ")
+NEXT
+--- datei sw.dh
+IMPORT "{sammlung}/_schreibweisen.dh"
+--- erwartet
+Email 3 0+2 · E-Mail 2 1+0
+
+=== titel angleichen
+IMPORT "sw.dh"
+DIM e AS ARRAY OF Eintrag = [NEW Eintrag("kapitel", "Die Email", ""), NEW Eintrag("szene", "Ohne", "a.md"), NEW Eintrag("szene", "Email: Antwort", "b.md"), NEW Eintrag("szene", "Email", "c.md")]
+DIM u AS Umschrift
+FOR EACH u IN einheitTitel(e, ["Email"], "E-Mail")
+    PRINT u.eintrag.art; ": "; u.vorher; " -> "; u.nachher
+NEXT
+' ein Titel, der leer wuerde, bleibt
+PRINT LEN(einheitTitel([NEW Eintrag("szene", "Email", "a.md")], ["Email"], " "))
+--- datei sw.dh
+IMPORT "{sammlung}/_schreibweisen.dh"
+--- erwartet
+kapitel: Die Email -> Die E-Mail
+szene: Email: Antwort -> E-Mail: Antwort
+szene: Email -> E-Mail
+0

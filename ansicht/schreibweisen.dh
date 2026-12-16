@@ -5,7 +5,8 @@
 ' laesst sich zuruecknehmen. "Naechste Stelle" zeigt, wo eine andere steht.
 '
 ' Geprueft wird beim Oeffnen und nach dem Angleichen; was man dazwischen
-' schreibt, zaehlt erst mit "Neu pruefen".
+' schreibt, zaehlt erst mit "Neu pruefen". Die Titel der Szenen, Kapitel und
+' Teile zaehlen mit und werden mit angeglichen (wie F2).
 
 FUNCTION swSichtbar() AS BOOLEAN
     RETURN projektOffen AND rechts = "schreibweisen" AND NOT fokus
@@ -15,6 +16,11 @@ END FUNCTION
 ' was auf dem Blatt steht, vom Blatt (szenenText$)
 FUNCTION swSzenen() AS ARRAY OF Eintrag
     RETURN [e FOR e IN buch.liste WHERE e.art = "szene"]
+END FUNCTION
+
+' Alles, was einen Titel hat: Teile, Kapitel und Szenen
+FUNCTION swTitelEintraege() AS ARRAY OF Eintrag
+    RETURN [e FOR e IN buch.liste WHERE e.titel <> ""]
 END FUNCTION
 
 FUNCTION swTexte(szenen AS ARRAY OF Eintrag) AS ARRAY OF STRING
@@ -45,7 +51,7 @@ SUB swPruefen()
     textHolen()
     DIM vorher AS STRING = ""
     IF swWahl >= 0 AND swWahl < LEN(swGruppen) THEN vorher = swGruppen[swWahl].formen[0].text
-    swGruppen = schreibweisen(swTexte(swSzenen()), stilNamen(), FUNCTION(w) swKennt(w))
+    swGruppen = schreibweisen(swTexte(swSzenen()), [e.titel FOR e IN swTitelEintraege()], stilNamen(), FUNCTION(w) swKennt(w))
     swWahl = IIF(LEN(swGruppen) > 0, 0, -1)
     DIM i AS INTEGER
     FOR i = 0 TO LEN(swGruppen) - 1
@@ -119,9 +125,17 @@ SUB swFormenZeigen()
     swKnoepfeZeigen()
 END SUB
 
-' "12-mal in 5 Szenen"
+' "12-mal in 5 Szenen", "3-mal in 2 Szenen und in einem Titel"
 FUNCTION swWo$(f AS Schreibform) AS STRING
-    RETURN tausender$(f.anzahl) + "-mal in " + tausender$(f.szenen) + IIF(f.szenen = 1, " Szene", " Szenen")
+    RETURN tausender$(f.anzahl) + "-mal " + swOrte$(f.szenen, f.titel)
+END FUNCTION
+
+' "in 5 Szenen", "in 2 Szenen und in einem Titel", "in 2 Titeln"
+FUNCTION swOrte$(szenen AS INTEGER, titel AS INTEGER) AS STRING
+    DIM teile AS ARRAY OF STRING
+    IF szenen > 0 OR titel = 0 THEN ARRAY_PUSH(teile, "in " + tausender$(szenen) + IIF(szenen = 1, " Szene", " Szenen"))
+    IF titel > 0 THEN ARRAY_PUSH(teile, "in " + titelZahl$(titel))
+    RETURN JOIN$(teile, " und ")
 END FUNCTION
 
 SUB swKnoepfeZeigen()
@@ -129,7 +143,7 @@ SUB swKnoepfeZeigen()
     GTK_SET_TEXT(swAlle, IIF(da, "Alle zu „" + swZielText$() + "“ …", "Alle angleichen …"))
     GTK_SET_PROPERTY(swAlle, "sensitive", da)
     GTK_SET_PROPERTY(swWeiter, "sensitive", da)
-    GTK_SET_PROPERTY(swZurueck, "visible", LEN(swUmschriften) > 0)
+    GTK_SET_PROPERTY(swZurueck, "visible", LEN(swUmschriften) > 0 OR LEN(swTitelUmschriften) > 0)
 END SUB
 
 FUNCTION swZielText$() AS STRING
@@ -158,6 +172,7 @@ END SUB
 SUB swVergessen()
     swGruppen = []
     swUmschriften = []
+    swTitelUmschriften = []
     swOffen = FALSE                  ' im naechsten Buch gleich neu pruefen
 END SUB
 
@@ -173,7 +188,12 @@ SUB swNaechsteStelle()
     DIM i, stelle, laenge AS INTEGER
     (i, stelle, laenge) = swNaechste(swTexte(szenen), ab, bis, swAndere())
     IF i < 0 THEN
-        melden("Nirgends mehr anders geschrieben")
+        DIM inTiteln AS INTEGER = 0
+        DIM f AS Schreibform
+        FOR EACH f IN swGruppen[swWahl].formen
+            IF f.text <> swZielText$() THEN inTiteln = inTiteln + f.titel
+        NEXT
+        melden(IIF(inTiteln > 0, "Im Text nirgends mehr anders geschrieben, nur noch in Titeln", "Nirgends mehr anders geschrieben"))
         RETURN
     END IF
     DIM ziel AS Eintrag = szenen[i]
@@ -197,7 +217,7 @@ FUNCTION swFrage$() AS STRING
     DIM letztes AS STRING = teile[LEN(teile) - 1]
     ARRAY_REMOVE_AT(teile, LEN(teile) - 1)
     DIM was AS STRING = IIF(LEN(teile) = 0, letztes, JOIN$(teile, ", ") + " und " + letztes)
-    RETURN "Im ganzen Buch " + was + " durch „" + swZielText$() + "“ ersetzen?" + LF + "Titel bleiben, wie sie sind."
+    RETURN "Im ganzen Buch " + was + " durch „" + swZielText$() + "“ ersetzen?" + LF + "Auch in den Titeln der Szenen und Kapitel."
 END FUNCTION
 
 FUNCTION swAngleichen() AS BOOLEAN
@@ -205,15 +225,19 @@ FUNCTION swAngleichen() AS BOOLEAN
     textHolen()
     DIM szenen AS ARRAY OF Eintrag = swSzenen()
     DIM liste AS ARRAY OF Umschrift = einheitUmschriften(szenen, swTexte(szenen), swAndere(), swZielText$(), aendVerfolgen)
-    IF LEN(liste) = 0 THEN
+    DIM titel AS ARRAY OF Umschrift = einheitTitel(swTitelEintraege(), swAndere(), swZielText$())
+    IF LEN(liste) = 0 AND LEN(titel) = 0 THEN
         melden("Nichts anzugleichen")
         RETURN FALSE
     END IF
     DIM ziel AS STRING = swZielText$()
-    IF NOT psUmschreiben(liste) THEN RETURN FALSE
+    IF LEN(liste) > 0 THEN
+        IF NOT psUmschreiben(liste) THEN RETURN FALSE
+    END IF
     swUmschriften = liste
+    swTitelUmschriften = psTitelSetzen(titel)
     swPruefen()
-    melden("„" + ziel + "“ in " + tausender$(LEN(liste)) + IIF(LEN(liste) = 1, " Szene", " Szenen") + " angeglichen")
+    melden("„" + ziel + "“ " + swOrte$(LEN(liste), LEN(swTitelUmschriften)) + " angeglichen")
     RETURN TRUE
 END FUNCTION
 
@@ -225,6 +249,9 @@ SUB swZuruecknehmen()
         IF NOT psUmschreiben(liste) THEN RETURN
     END IF
     swUmschriften = []
+    ' die Titel, die noch so heissen, wie das Angleichen sie nannte
+    psTitelSetzen([NEW Umschrift(u.eintrag, u.nachher, u.vorher) FOR u IN swTitelUmschriften])
+    swTitelUmschriften = []
     swPruefen()
     melden(IIF(bleibt = 0, "Angleichen zurückgenommen", IIF(bleibt = 1, "Zurückgenommen, außer in einer Szene, die seither geändert ist", "Zurückgenommen, außer in " + tausender$(bleibt) + " Szenen, die seither geändert sind")))
 END SUB

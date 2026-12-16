@@ -1709,48 +1709,48 @@ TRUE
 Rechts: schreibweisen
 Gesichert: []
 Offen: TRUE | 4 Wörter stehen im Buch verschieden geschrieben. | Alle zu „E-Mail“ … TRUE TRUE FALSE TRUE
-  > E-Mail (5) · Email (3) 3
+  > E-Mail (5) · Email (4) 4
     Anna-Lena (2) · Annalena (1) 1
     Café (2) · Cafe (1) 1
     Elanda (1) · Elenda (1) (Karte) 1
-  Formen:TRUE >E-Mail 5-mal in 4 Szenen Email 3-mal in 3 Szenen
+  Formen:TRUE >E-Mail 5-mal in 4 Szenen Email 4-mal in 3 Szenen und in einem Titel
 Gewaehlt: TRUE | 4 Wörter stehen im Buch verschieden geschrieben. | Alle zu „Annalena“ … TRUE TRUE FALSE TRUE
-    E-Mail (5) · Email (3) 3
+    E-Mail (5) · Email (4) 4
   > Anna-Lena (2) · Annalena (1) 1
     Café (2) · Cafe (1) 1
     Elanda (1) · Elenda (1) (Karte) 1
   Formen:TRUE Anna-Lena 2-mal in 2 Szenen >Annalena 1-mal in 1 Szene
 Im ganzen Buch „Anna-Lena“ 2-mal durch „Annalena“ ersetzen?
-Titel bleiben, wie sie sind.
+Auch in den Titeln der Szenen und Kapitel.
 Im ganzen Buch „Café“ 2-mal durch „Cafe“ ersetzen?
-Titel bleiben, wie sie sind.
+Auch in den Titeln der Szenen und Kapitel.
 Im ganzen Buch „Cafe“ einmal durch „Café“ ersetzen?
-Titel bleiben, wie sie sind.
+Auch in den Titeln der Szenen und Kapitel.
 Nur die Gruppe: Anna-Lena 0
-Naechste: Anna-Lena schrieb eine E-Mail. Die Email 35 [Email]
-Naechste: Annalena sah Elenda. Email, E-Mail und 21 [Email]
-Naechste: Am Ende rief Anna-Lena Email! Eine 24 [Email]
-Naechste: Anna-Lena schrieb eine E-Mail. Die Email 35 [Email]
-Naechste: Annalena sah Elenda. Email, E-Mail und 21 [Email]
+Naechste: Brief 35 [Email]
+Naechste: Die Email 21 [Email]
+Naechste: Ende 24 [Email]
+Naechste: Brief 35 [Email]
+Naechste: Die Email 21 [Email]
 Uebersicht: FALSE
-kapitel:Auf | szene:Anna-Lena schrieb eine E-Mail. Die Email | szene:Annalena sah Elenda. Email, E-Mail und | szene:Nichts. Keine E-Mail | kapitel:Ab | szene:Am Ende rief Anna-Lena Email! Eine
-Im Kapitel TRUE: Anna-Lena schrieb eine E-Mail. Die Email 78 [Email]
-Im Kapitel TRUE: Anna-Lena schrieb eine E-Mail. Die Email 171 [Email]
-Im Kapitel TRUE: Am Ende rief Anna-Lena Email! Eine 61 [Email]
-Getippt: 3
-Nach dem Zeichnen: 3
+kapitel:Auf | szene:Brief | szene:Die Email | szene:Leer | kapitel:Ab | szene:Ende
+Im Kapitel TRUE: Brief 43 [Email]
+Im Kapitel TRUE: Brief 107 [Email]
+Im Kapitel TRUE: Ende 31 [Email]
+Getippt: 4
+Nach dem Zeichnen: 4
 Neu geprueft: TRUE | 4 Wörter stehen im Buch verschieden geschrieben. | Alle zu „E-Mail“ … TRUE TRUE FALSE TRUE
-  > E-Mail (5) · Email (4) 4
+  > E-Mail (5) · Email (5) 5
     Anna-Lena (2) · Annalena (1) 1
     Café (2) · Cafe (1) 1
     Elanda (1) · Elenda (1) (Karte) 1
-  Formen:TRUE >E-Mail 5-mal in 4 Szenen Email 4-mal in 3 Szenen
+  Formen:TRUE >E-Mail 5-mal in 4 Szenen Email 5-mal in 3 Szenen und in einem Titel
 Vorher:
   Anna-Lena schrieb eine E-Mail. Die Email kam an. Elanda las sie.
   Noch eine Email. Annalena sah Elenda. Email, E-Mail und noch eine E-Mail.
   Nichts. Keine E-Mail.
   Am Ende rief Anna-Lena: Email! Eine E-Mail. Das Café, das Café, das Cafe.
-TRUE „E-Mail“ in 3 Szenen angeglichen
+TRUE „E-Mail“ in 3 Szenen und in einem Titel angeglichen
 Nachher:
   Anna-Lena schrieb eine E-Mail. Die E-Mail kam an. Elanda las sie.
   Noch eine E-Mail. Annalena sah Elenda. E-Mail, E-Mail und noch eine E-Mail.
@@ -1770,7 +1770,7 @@ Zurueck:
   Nichts. Keine E-Mail.
   Am Ende rief Anna-Lena: E-Mail! Eine E-Mail. Das Café, das Café, das Cafe.
 Zurueck: TRUE | 4 Wörter stehen im Buch verschieden geschrieben. | Alle zu „Anna-Lena“ … TRUE TRUE FALSE TRUE
-    E-Mail (6) · Email (3) 3
+    E-Mail (6) · Email (4) 4
   > Anna-Lena (2) · Annalena (1) 1
     Café (2) · Cafe (1) 1
     Elanda (1) · Elenda (1) (Karte) 1
@@ -1790,16 +1790,25 @@ Geschlossen: [] FALSE FALSE
 Im Fokus: FALSE
 Zu: FALSE 0 0
 TRUE
-Neues Buch: TRUE | 2 Wörter stehen im Buch verschieden geschrieben. | Alle zu „Café“ … TRUE TRUE FALSE TRUE
-  > Café (1) · Cafe (1) 1
-    E-Mail (2) · Email (1) 1
-  Formen:TRUE >Café 1-mal in 1 Szene Cafe 1-mal in 1 Szene
+Neues Buch: TRUE | 2 Wörter stehen im Buch verschieden geschrieben. | Alle zu „E-Mail“ … TRUE TRUE FALSE TRUE
+  > E-Mail (4) · Email (2) 2
+    Cafe (2) · Café (1) 1
+  Formen:TRUE >E-Mail 4-mal in 1 Szene und in einem Titel Email 2-mal in 1 Szene und in einem Titel
+Mit eigenem Titel: TRUE | 2 Wörter stehen im Buch verschieden geschrieben. | Alle zu „E-Mail“ … TRUE TRUE FALSE TRUE
+    Café (1) · Cafe (1) 1
+  > E-Mail (3) · Email (1) 1
+  Formen:TRUE >E-Mail 3-mal in 1 Szene und in einem Titel Email 1-mal in 1 Szene
 Weiter: Nirgends mehr anders geschrieben
+Weiter: Im Text nirgends mehr anders geschrieben, nur noch in Titeln | Email, Die E-Mail
 TRUE „Café“ in 1 Szene angeglichen
+TRUE „E-Mail“ in einem Titel angeglichen | E-Mail, Die E-Mail
+Nach dem Titel: TRUE | Im ganzen Buch ist jedes Wort gleich geschrieben. | Alle angleichen … FALSE FALSE TRUE TRUE
+Angleichen zurückgenommen | Email, Die E-Mail
+TRUE „E-Mail“ in einem Titel angeglichen | E-Mail, Die E-Mail
 TRUE
 Drittes Buch: TRUE | Ein Wort steht im Buch verschieden geschrieben. | Alle zu „Anna Lena“ … TRUE TRUE FALSE TRUE
-  > Anna Lena (1) · Annalena (1) 1
-  Formen:TRUE >Anna Lena 1-mal in 1 Szene Annalena 1-mal in 1 Szene
+  > Anna Lena (2) · Annalena (2) 2
+  Formen:TRUE >Anna Lena 2-mal in 1 Szene und in einem Titel Annalena 2-mal in 1 Szene und in einem Titel
 Ende.
 
 === suche im ganzen projekt

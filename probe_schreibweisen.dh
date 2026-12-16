@@ -32,6 +32,30 @@ SUB swPlatte(was AS STRING)
     NEXT
 END SUB
 
+' Den Szenen der Reihe nach eigene Titel geben, wie mit F2
+SUB swTitelGeben(namen AS ARRAY OF STRING)
+    DIM szenen AS ARRAY OF Eintrag = swSzenen()
+    DIM liste AS ARRAY OF Umschrift
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(namen) - 1
+        ARRAY_PUSH(liste, NEW Umschrift(szenen[i], szenen[i].titel, namen[i]))
+    NEXT
+    psTitelSetzen(liste)
+END SUB
+
+' Die Gruppe, deren erste Form so heisst
+FUNCTION swGruppeVon(text AS STRING) AS INTEGER
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(swGruppen) - 1
+        IF swGruppen[i].formen[0].text = text THEN RETURN i
+    NEXT
+    RETURN -1
+END FUNCTION
+
+FUNCTION swTitelListe$() AS STRING
+    RETURN JOIN$([e.titel FOR e IN buch.liste], ", ")
+END FUNCTION
+
 SUB swWaehlen(gruppe AS INTEGER, form AS INTEGER)
     GTK_SET_SELECTED(swLeiste, gruppe)
     beiSignal("sw_wahl", "row-selected")
@@ -50,6 +74,7 @@ SUB probeSchreibweisenSchritt()
             GTK_SET_TEXT(blatt, "# Der Rauch" + LF + "## Auf" + LF + "Anna-Lena schrieb eine E-Mail. Die Email kam an. Elanda las sie." + LF + "* * *" + LF + "Annalena sah Elenda. Email, E-Mail und noch eine E-Mail." + LF + "* * *" + LF + "Nichts. Keine E-Mail." + LF + "## Ab" + LF + "Am Ende rief Anna-Lena: Email! Eine E-Mail. Das Café, das Café, das Cafe." + LF)
         CASE 2
             PRINT projektNeu(datenOrdner + "/Buch", TRUE)
+            swTitelGeben(["Brief", "Die Email", "Leer", "Ende"])
             karteNeu("figur", "Elanda")
             GTK_SET_CHECKED(pSw, TRUE)
             beiSignal("sw_menue", "activate")
@@ -144,18 +169,34 @@ SUB probeSchreibweisenSchritt()
             projektSchliessen()
             PRINT "Zu: "; GTK_GET_PROPERTY_BOOL(swFeld, "visible"); " "; LEN(swGruppen); " "; LEN(swUmschriften)
             ' ein anderes Buch: gleich neu geprueft
-            GTK_SET_TEXT(blatt, "# Neu" + LF + "## Eins" + LF + "Email und E-Mail und E-Mail. Cafe und Café." + LF)
+            GTK_SET_TEXT(blatt, "# Neu" + LF + "## Kapitel" + LF + "Email und E-Mail und E-Mail. Cafe und Café." + LF)
             PRINT projektNeu(datenOrdner + "/Buch2", TRUE)
             GTK_SET_CHECKED(pSw, TRUE)
             beiSignal("sw_menue", "activate")
             swLesen("Neues Buch")
-            ' inzwischen ueberall gleich geschrieben
+            swTitelGeben(["Die E-Mail"])
+            beiSignal("sw_neu", "clicked")
+            swLesen("Mit eigenem Titel")
+            ' im Text inzwischen ueberall gleich; im Titel steht nur die geltende
             GTK_SET_TEXT(blatt, "E-Mail und E-Mail und E-Mail. Cafe und Café.")
-            swWaehlen(1, 0)
+            swWaehlen(swGruppeVon("E-Mail"), 0)
             beiSignal("sw_weiter", "clicked")
             PRINT "Weiter: "; GTK_GET_TEXT$(statusLinks)
-            swWaehlen(0, 0)
+            ' das Kapitel heisst anders: nur noch dort
+            psTitelSetzen([NEW Umschrift(buch.liste[0], buch.liste[0].titel, "Email")])
+            beiSignal("sw_neu", "clicked")
+            swWaehlen(swGruppeVon("E-Mail"), 0)
+            beiSignal("sw_weiter", "clicked")
+            PRINT "Weiter: "; GTK_GET_TEXT$(statusLinks); " | "; swTitelListe$()
+            swWaehlen(swGruppeVon("Café"), 0)
             PRINT swAngleichen(); " "; GTK_GET_TEXT$(statusLinks)
+            swWaehlen(swGruppeVon("E-Mail"), 0)
+            PRINT swAngleichen(); " "; GTK_GET_TEXT$(statusLinks); " | "; swTitelListe$()
+            swLesen("Nach dem Titel")
+            beiSignal("sw_zurueck", "clicked")
+            PRINT GTK_GET_TEXT$(statusLinks); " | "; swTitelListe$()
+            swWaehlen(swGruppeVon("E-Mail"), 0)
+            PRINT swAngleichen(); " "; GTK_GET_TEXT$(statusLinks); " | "; swTitelListe$()
             ' ein drittes Buch, ohne das zweite vorher zu schliessen
             GTK_SET_TEXT(blatt, "# Drei" + LF + "## Eins" + LF + "Anna Lena und Annalena." + LF)
             PRINT projektNeu(datenOrdner + "/Buch3", TRUE)
