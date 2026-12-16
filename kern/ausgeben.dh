@@ -45,6 +45,7 @@ CLASS Ausgabewahl
     DIM titelei AS BOOLEAN          ' Titelseite und Inhaltsverzeichnis (PDF, HTML, Word)
     DIM alsNorm AS BOOLEAN          ' Word: eingerichtet wie eine Normseite
     DIM notizen AS BOOLEAN          ' Word: Notizen als Kommentare
+    DIM aenderungen AS BOOLEAN      ' Word: offene Aenderungen als Ueberarbeitung
     DIM farben AS BOOLEAN           ' Schriftfarben und was dahinter ist
 END CLASS
 

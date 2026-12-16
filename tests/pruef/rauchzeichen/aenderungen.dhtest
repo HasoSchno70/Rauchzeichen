@@ -151,6 +151,7 @@ NEXT
 PRINT "Regeln: "; REPLACE$(REPLACE$(regelText$(t), REGEL_LUECKE, "_"), LF, "/")
 PRINT "Stil: "; REPLACE$(stilText$(t), LF, "/")
 PRINT "Gleich lang: "; LEN(regelText$(t)) = LEN(t)
+PRINT "Name: "; namensvorschlag$("{--Alter--}{++Neuer++} Anfang" + LF + "Text")
 ' nach dem Ausgeben: was noch offen ist
 PRINT aenderungenOffen$(LEN(aenderungenIn(t)))
 PRINT aenderungenOffen$(1)
@@ -168,6 +169,7 @@ Gelesen: [Das alte Haus stand.]
 Regeln: ## Eins/Er _____________kam___ heim. Das ___alte ___Haus___________ stand.
 Stil:        /Er              kam    heim. Das    alte    Haus            stand.
 Gleich lang: TRUE
+Name: Neuer Anfang.md
 4 Änderungen sind noch offen – im Buch stehen sie, als wären sie angenommen
 Eine Änderung ist noch offen – im Buch steht sie, als wäre sie angenommen
 []

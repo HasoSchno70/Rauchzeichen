@@ -5,6 +5,8 @@
 ' Kapitel im Navigationsbereich, und wer den Verlagsstil will, aendert eine
 ' Vorlage statt tausend Absaetze. Notizen koennen als Kommentare mitgehen.
 ' Fussnoten sind die von Word, Bilder stehen mit ihrer Unterschrift im Text.
+' Gehen Aenderungen mit (kern/aenderungen.dh), sind sie Word Ueberarbeitungen:
+' Eingefuegtes und Geloeschtes, auch Absatzenden, zum Annehmen oder Ablehnen.
 '
 ' Zwei Einrichtungen: lesbar (Georgia, Kapitel auf neuer Seite) oder als
 ' Normseite (Schreibmaschine, 30 Zeilen zu 60 Zeichen, Kopfzeile).
@@ -34,7 +36,34 @@ CLASS Wordbau
     DIM noten AS ARRAY OF Lauf          ' Fussnoten; die Nummer ist der Platz + 1
     DIM bilder AS ARRAY OF STRING       ' Dateien; Platz + 1 steht in ihrem Namen
     DIM zeichnungen AS INTEGER          ' wie oft eines vorkommt
+    DIM aenderungen AS INTEGER          ' wie viele Ueberarbeitungen schon stehen
+    DIM wer AS STRING                   ' und von wem ...
+    DIM wann AS STRING                  ' ... und wann (wie `zeit` in buchDocx)
 END CLASS
+
+' Die Angaben einer Ueberarbeitung: Nummer, wer, wann
+FUNCTION aenderungKennDocx$(bau AS Wordbau) AS STRING
+    bau.aenderungen = bau.aenderungen + 1
+    DIM q AS STRING = CHR$(34)
+    RETURN " w:id=" + q + STR$(1000 + bau.aenderungen) + q + " w:author=" + q + xmlText$(bau.wer) + q + " w:date=" + q + bau.wann + q
+END FUNCTION
+
+' Ein Lauf als Ueberarbeitung: eingefuegt oder geloescht
+FUNCTION aenderungDocx$(bau AS Wordbau, lauf AS STRING, art AS STRING) AS STRING
+    IF art = "neu" THEN RETURN "<w:ins" + aenderungKennDocx$(bau) + ">" + lauf + "</w:ins>"
+    lauf = REPLACE$(REPLACE$(lauf, w$("<w:t xml:space='preserve'>"), w$("<w:delText xml:space='preserve'>")), "</w:t>", "</w:delText>")
+    RETURN "<w:del" + aenderungKennDocx$(bau) + ">" + lauf + "</w:del>"
+END FUNCTION
+
+' Ein Absatz, dessen Ende eingefuegt oder geloescht ist: das steht in seinen
+' Eigenschaften, ganz hinten
+FUNCTION absatzEndeDocx$(bau AS Wordbau, absatz AS STRING, art AS STRING) AS STRING
+    IF art = "" OR LEFT$(absatz, 5) <> "<w:p>" THEN RETURN absatz
+    DIM marke AS STRING = "<w:rPr><w:" + IIF(art = "neu", "ins", "del") + aenderungKennDocx$(bau) + "/></w:rPr>"
+    DIM k AS INTEGER = INSTR(absatz, "</w:pPr>")
+    IF k >= 0 THEN RETURN LEFT$(absatz, k) + marke + MID$(absatz, k)
+    RETURN "<w:p><w:pPr>" + marke + "</w:pPr>" + MID$(absatz, 5)
+END FUNCTION
 
 FUNCTION kommentarDocx$(bau AS Wordbau, text AS STRING) AS STRING
     ARRAY_PUSH(bau.kommentare, text)
@@ -84,6 +113,8 @@ FUNCTION laeufeDocx$(bau AS Wordbau, b AS Block, schraeg AS BOOLEAN = FALSE) AS 
         ELSEIF l.stil = "fussnote" THEN
             ARRAY_PUSH(bau.noten, l)
             aus = aus + notenZahlDocx$("<w:footnoteReference w:id='" + STR$(LEN(bau.noten)) + "'/>")
+        ELSEIF l.aenderung <> "" THEN
+            aus = aus + aenderungDocx$(bau, laufDocx$(l.text, l.stil, schraeg, l.farbe, l.grund), l.aenderung)
         ELSE
             aus = aus + laufDocx$(l.text, l.stil, schraeg, l.farbe, l.grund)
         END IF
@@ -247,6 +278,7 @@ FUNCTION dokumentDocx$(b AS Buchtext, bau AS Wordbau, norm AS BOOLEAN, titelei A
                 DIM luft AS BOOLEAN = LEFT$(vorher, 6) = "absatz" AND vorher <> blockSorte$(k)
                 ARRAY_PUSH(zeilen, absatzDocx$(IIF(frisch OR luft OR k.lage <> "", "ErsterAbsatz", ""), umbruch + IIF(luft, "<w:spacing w:before='" + IIF(norm, "465", "240") + "'/>", "") + lageDocx$(k.lage), innen))
         END SELECT
+        IF k.ende <> "" THEN zeilen[LEN(zeilen) - 1] = absatzEndeDocx$(bau, zeilen[LEN(zeilen) - 1], k.ende)
         frisch = k.art <> "absatz"
         vorher = blockSorte$(k)
     NEXT
@@ -362,6 +394,8 @@ END FUNCTION
 ' zeit = wann die Fassung entstand, "2026-12-12T10:00:00Z"
 FUNCTION buchDocx(b AS Buchtext, norm AS BOOLEAN, titelei AS BOOLEAN, zeit AS STRING, familie AS STRING = "Georgia") AS BUFFER
     DIM bau AS Wordbau = NEW Wordbau()
+    bau.wer = IIF(b.autor = "", "Rauchzeichen", b.autor)
+    bau.wann = zeit
     DIM text AS STRING = dokumentDocx$(b, bau, norm, titelei)
     DIM mitKommentaren AS BOOLEAN = LEN(bau.kommentare) > 0
     DIM mitNoten AS BOOLEAN = LEN(bau.noten) > 0

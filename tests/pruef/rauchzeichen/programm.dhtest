@@ -146,6 +146,7 @@ trennen=ja
 titelei=ja
 wordnorm=nein
 wordnotizen=nein
+wordaenderungen=ja
 farben=ja
 
 [recht]
@@ -1575,7 +1576,7 @@ PDF: TRUE PDF – gesetztes Buch [Pfeffer] [ Elanda  Asche ] Deutsch | Umfang FA
   7 Seiten | TRUE
 Danach: TRUE PDF – gesetztes Buch [Pfeffer] [ Elanda  Asche ] Deutsch | Umfang FALSE , Seite TRUE, Bild FALSE, Titelei TRUE
   6 Wörter | TRUE
-TRUE pdf|a6|serif|9.0|FALSE|TRUE|TRUE|FALSE|FALSE|TRUE|de|-1|FALSE
+TRUE pdf|a6|serif|9.0|FALSE|TRUE|TRUE|FALSE|FALSE|TRUE|TRUE|de|-1|FALSE
 Bild: bild.png TRUE
 Vorschau: Pfeffer.epub TRUE mimetype META-INF/container.xml buch/stil.css buch/umschlag.png buch/umschlag.xhtml buch/titel.xhtml buch/text001.xhtml buch/text002.xhtml buch/text003.xhtml buch/verzeichnis.xhtml buch/verzeichnis.ncx buch/inhalt.opf
 Neues Blatt: TRUE EPUB – für Lesegeräte [] [ Elanda  Asche ] Deutsch | Umfang FALSE , Seite FALSE, Bild TRUE, Titelei FALSE
@@ -3302,7 +3303,11 @@ Meldung: 2 Änderungen angenommen
 Alle abgelehnt: Ein altes Haus[].
 Ueberschrift: []{++## Kopf++}/Text
 Kopf: TRUE TRUE TRUE
-Nicht verfolgt: {++## Kopf++}/Textx[]
-Unten:  · 1 Änderung
+Word mit Haken: TRUE | 2 Änderungen stehen als Überarbeitung darin
+Word ohne: FALSE | 2 Änderungen sind noch offen – im Buch stehen sie, als wären sie angenommen
+HTML: FALSE TRUE | 2 Änderungen sind noch offen – im Buch stehen sie, als wären sie angenommen
+Titel: Neuer Titel
+Nicht verfolgt: Er {--ging--}{++kam++} heim.x[]
+Unten: 4 Wörter · 13 Zeichen · ca. 1 Min. Lesezeit · 2 Änderungen
 Vom Programm: []Ganz neu.
 Ende.

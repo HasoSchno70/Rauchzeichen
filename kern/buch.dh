@@ -20,6 +20,7 @@ CLASS Lauf
     DIM nr AS INTEGER               ' und ihre Zahl, ab 1 durch das ganze Buch
     DIM farbe AS STRING             ' der Schrift, "" = keine (kern/farbe.dh)
     DIM grund AS STRING             ' und dahinter
+    DIM aenderung AS STRING         ' "neu" oder "weg", wenn Aenderungen mitgehen (Word), sonst ""
     SUB Init(t AS STRING, s AS STRING)
         text = t
         stil = s
@@ -37,6 +38,7 @@ CLASS Block
     DIM spalten AS INTEGER          ' nur "tabelle": wie viele
     DIM lagen AS ARRAY OF STRING    ' und wie jede steht: "", "links", "mitte", "rechts"
     DIM zellen AS ARRAY OF Block    ' und ihre Zellen (Bloecke "zelle"), Reihe fuer Reihe, vorn der Kopf
+    DIM ende AS STRING              ' wenn Aenderungen mitgehen: sein Ende ist "neu" oder "weg"
     SUB Init(a AS STRING, l AS ARRAY OF Lauf)
         art = a
         laeufe = l
@@ -70,11 +72,12 @@ END FUNCTION
 
 DIM LAUF_STILE AS ARRAY OF STRING = ["", "fett", "kursiv", "fett-kursiv"]
 
-SUB laufAblegen(aus AS ARRAY OF Lauf, BYREF text AS STRING, stil AS INTEGER, farbe AS STRING, grund AS STRING)
+SUB laufAblegen(aus AS ARRAY OF Lauf, BYREF text AS STRING, stil AS INTEGER, farbe AS STRING, grund AS STRING, aenderung AS STRING = "")
     IF text = "" THEN RETURN
     DIM l AS Lauf = NEW Lauf(text, LAUF_STILE[stil])
     l.farbe = farbe
     l.grund = grund
+    l.aenderung = aenderung
     ARRAY_PUSH(aus, l)
     text = ""
 END SUB
@@ -84,6 +87,7 @@ FUNCTION laufWie(text AS STRING, stil AS STRING, l AS Lauf) AS Lauf
     DIM neu AS Lauf = NEW Lauf(text, stil)
     neu.farbe = l.farbe
     neu.grund = l.grund
+    neu.aenderung = l.aenderung
     RETURN neu
 END FUNCTION
 
@@ -131,6 +135,7 @@ FUNCTION laeufeAus(zeile AS STRING, mitNotizen AS BOOLEAN = FALSE) AS ARRAY OF L
     DIM wie[n] AS INTEGER               ' 1 = fett, 2 = kursiv, 4 = faellt weg
     DIM farben[n] AS STRING
     DIM gruende[n] AS STRING
+    DIM aend[n] AS STRING               ' "neu", "weg" (nur wenn Aenderungen mitgehen)
     DIM b AS Bereich
     DIM i AS INTEGER
     DIM notizen AS MAP OF STRING        ' Anfang -> was darin steht
@@ -159,6 +164,10 @@ FUNCTION laeufeAus(zeile AS STRING, mitNotizen AS BOOLEAN = FALSE) AS ARRAY OF L
             FOR i = b.von TO b.bis - 1
                 gruende[i] = MID$(b.tag, 2)
             NEXT
+        ELSEIF b.tag = "eingefuegt" OR b.tag = "geloescht" THEN
+            FOR i = b.von TO b.bis - 1
+                aend[i] = IIF(b.tag = "eingefuegt", "neu", "weg")
+            NEXT
         END IF
     NEXT
     DIM leer AS BOOLEAN = TRUE          ' gerade stand ein Leerzeichen (oder noch nichts)
@@ -166,10 +175,11 @@ FUNCTION laeufeAus(zeile AS STRING, mitNotizen AS BOOLEAN = FALSE) AS ARRAY OF L
     DIM stil AS INTEGER = 0
     DIM farbe AS STRING = ""
     DIM grund AS STRING = ""
+    DIM aenderung AS STRING = ""
     FOR i = 0 TO n - 1
         IF mitNotizen THEN
             IF MAPHAS(notizen, STR$(i)) THEN
-                laufAblegen(aus, jetzt, stil, farbe, grund)
+                laufAblegen(aus, jetzt, stil, farbe, grund, aenderung)
                 IF notizen[STR$(i)] <> "" THEN ARRAY_PUSH(aus, NEW Lauf(notizen[STR$(i)], "notiz"))
             END IF
         END IF
@@ -178,7 +188,7 @@ FUNCTION laeufeAus(zeile AS STRING, mitNotizen AS BOOLEAN = FALSE) AS ARRAY OF L
             IF LEN(note) > 0 THEN
                 ' ihre Zahl steht dicht am Wort, auch wenn davor ein Leerzeichen ist
                 jetzt = RTRIM$(jetzt)
-                laufAblegen(aus, jetzt, stil, farbe, grund)
+                laufAblegen(aus, jetzt, stil, farbe, grund, aenderung)
                 DIM f AS Lauf = NEW Lauf("", "fussnote")
                 f.note = note
                 ARRAY_PUSH(aus, f)
@@ -189,18 +199,19 @@ FUNCTION laeufeAus(zeile AS STRING, mitNotizen AS BOOLEAN = FALSE) AS ARRAY OF L
             DIM z AS STRING = MID$(zeile, i, 1)
             IF z = CHR$(9) THEN z = " "
             IF NOT (z = " " AND leer) THEN
-                IF wie[i] <> stil OR farben[i] <> farbe OR gruende[i] <> grund THEN
-                    laufAblegen(aus, jetzt, stil, farbe, grund)
+                IF wie[i] <> stil OR farben[i] <> farbe OR gruende[i] <> grund OR aend[i] <> aenderung THEN
+                    laufAblegen(aus, jetzt, stil, farbe, grund, aenderung)
                     stil = wie[i]
                     farbe = farben[i]
                     grund = gruende[i]
+                    aenderung = aend[i]
                 END IF
                 jetzt = jetzt + z
                 leer = z = " "
             END IF
         END IF
     NEXT
-    laufAblegen(aus, jetzt, stil, farbe, grund)
+    laufAblegen(aus, jetzt, stil, farbe, grund, aenderung)
     ' hinten kein Leerzeichen
     FOR i = LEN(aus) - 1 TO 0 STEP -1
         IF aus[i].stil <> "notiz" AND aus[i].stil <> "fussnote" THEN
@@ -213,6 +224,8 @@ FUNCTION laeufeAus(zeile AS STRING, mitNotizen AS BOOLEAN = FALSE) AS ARRAY OF L
 END FUNCTION
 
 FUNCTION ueberschriftBlock(art AS STRING, titel AS STRING) AS Block
+    ' mit Aenderungen (Word): Neues und Geloeschtes auch im Titel
+    IF mitAenderungen(titel) THEN RETURN NEW Block(art, laeufeAus(titel))
     RETURN NEW Block(art, [NEW Lauf(titel, "")])
 END FUNCTION
 
@@ -314,7 +327,9 @@ FUNCTION zeilenStueck(zeilen AS ARRAY OF STRING, ab AS INTEGER, n AS INTEGER) AS
 END FUNCTION
 
 ' Die Bloecke einer Folge von Zeilen, Tabellen am Stueck
-SUB zeilenAnfuegen(b AS Buchtext, zeilen AS ARRAY OF STRING, mitNotizen AS BOOLEAN, mitLuft AS BOOLEAN)
+SUB zeilenAnfuegen(b AS Buchtext, roh AS ARRAY OF STRING, mitNotizen AS BOOLEAN, mitLuft AS BOOLEAN)
+    DIM enden AS ARRAY OF STRING = [zeilenEnde$(z) FOR z IN roh]
+    DIM zeilen AS ARRAY OF STRING = [ohneZeilenEnde$(z) FOR z IN roh]
     DIM arten AS ARRAY OF INTEGER = tabellenZeilen(zeilen)
     DIM i AS INTEGER = 0
     WHILE i < LEN(zeilen)
@@ -323,11 +338,36 @@ SUB zeilenAnfuegen(b AS Buchtext, zeilen AS ARRAY OF STRING, mitNotizen AS BOOLE
             blockAnfuegen(b, tabellenBlock(tabelleAus(zeilenStueck(zeilen, i, n)), mitNotizen))
             i = i + n
         ELSE
+            DIM vorher AS INTEGER = LEN(b.bloecke)
             blockAnfuegen(b, zeilenBlock(ohneCr$(zeilen[i]), mitNotizen, mitLuft))
+            endeSetzen(b, vorher, enden[i])
             i = i + 1
         END IF
     WEND
 END SUB
+
+' Der Block, der eben fuer eine Zeile dazukam, bekommt, wie ihr Ende geaendert ist
+SUB endeSetzen(b AS Buchtext, vorher AS INTEGER, ende AS STRING)
+    IF ende <> "" AND LEN(b.bloecke) > vorher THEN b.bloecke[LEN(b.bloecke) - 1].ende = ende
+END SUB
+
+' Die Zeilen eines Textes fuers Buch: Aenderungen angenommen -- oder, fuer
+' Word, mitgenommen, jede in ihrer Zeile. Dann steht eine Marke vorn hinter
+' dem, was die Zeile zur Ueberschrift, zum Zitat oder zur Liste macht.
+FUNCTION buchZeilen(text AS STRING, mitAenderungen AS BOOLEAN) AS ARRAY OF STRING
+    IF NOT mitAenderungen THEN RETURN SPLIT$(notizenEinzeilig$(angenommen$(REPLACE$(text, CR + LF, LF))), LF)
+    DIM aus AS ARRAY OF STRING
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(notizenEinzeilig$(aenderungenZeilenweise$(text)), LF)
+        DIM auf AS STRING = LEFT$(z, 3)
+        IF auf = NEU_AUF OR auf = WEG_AUF THEN
+            DIM vorn AS STRING = REGEX_FIND(MID$(z, 3), "^(#{1,6}[ \t]|>>?[ \t]?|[ \t]*(?:[-*+]|[0-9]+[.)])[ \t])")
+            IF vorn <> "" THEN z = vorn + auf + MID$(z, 3 + LEN(vorn))
+        END IF
+        ARRAY_PUSH(aus, z)
+    NEXT
+    RETURN aus
+END FUNCTION
 
 ' Womit ein Block beisammen steht: vor und hinter Zitaten, Listen und
 ' ausgerichteten Absaetzen ist eine Zeile Luft. Im Zitat nicht: "-: Goethe"
@@ -431,7 +471,7 @@ END FUNCTION
 ' Ein Projekt, ganz oder nur der Abschnitt ab Eintrag `ab` (ein Teil, ein
 ' Kapitel, eine Szene; -1 = alles). Mit `nurFertig` bleiben Szenen ohne den
 ' Stand "fertig" draussen, und Kapitel, die dann leer sind, auch.
-FUNCTION buchAusProjekt(p AS Projekt, autor AS STRING, sprache AS STRING, ab AS INTEGER = -1, nurFertig AS BOOLEAN = FALSE, mitNotizen AS BOOLEAN = FALSE, mitLuft AS BOOLEAN = FALSE) AS Buchtext
+FUNCTION buchAusProjekt(p AS Projekt, autor AS STRING, sprache AS STRING, ab AS INTEGER = -1, nurFertig AS BOOLEAN = FALSE, mitNotizen AS BOOLEAN = FALSE, mitLuft AS BOOLEAN = FALSE, mitAenderungen AS BOOLEAN = FALSE) AS Buchtext
     DIM b AS Buchtext = NEW Buchtext(p.titel, autor, sprache)
     b.ordner = p.ordner
     DIM von AS INTEGER = 0
@@ -463,7 +503,7 @@ FUNCTION buchAusProjekt(p AS Projekt, autor AS STRING, sprache AS STRING, ab AS 
         END IF
         IF dazu THEN
             blockAnfuegen(b, NEW Block("wechsel", []))
-            zeilenAnfuegen(b, SPLIT$(notizenEinzeilig$(angenommen$(szenenText$(p, e))), LF), mitNotizen, mitLuft)
+            zeilenAnfuegen(b, buchZeilen(szenenText$(p, e), mitAenderungen), mitNotizen, mitLuft)
         END IF
     NEXT
     buchSchliessen(b)
@@ -473,9 +513,11 @@ END FUNCTION
 ' Ein einzelner Text. Seine Ueberschriften gelten wie beim Anlegen eines
 ' Projekts (manuskriptAufbau): der Titel steht in `titel`, wenn eine einzige
 ' # ganz vorn steht -- sonst gilt die Vorgabe.
-FUNCTION buchAusText(text AS STRING, vorgabe AS STRING, autor AS STRING, sprache AS STRING, mitNotizen AS BOOLEAN = FALSE, mitLuft AS BOOLEAN = FALSE) AS Buchtext
+FUNCTION buchAusText(text AS STRING, vorgabe AS STRING, autor AS STRING, sprache AS STRING, mitNotizen AS BOOLEAN = FALSE, mitLuft AS BOOLEAN = FALSE, mitAenderungen AS BOOLEAN = FALSE) AS Buchtext
     DIM b AS Buchtext = NEW Buchtext(vorgabe, autor, sprache)
-    DIM zeilen AS ARRAY OF STRING = SPLIT$(notizenEinzeilig$(angenommen$(REPLACE$(text, CR + LF, LF))), LF)
+    DIM roh AS ARRAY OF STRING = buchZeilen(text, mitAenderungen)
+    DIM enden AS ARRAY OF STRING = [zeilenEnde$(z) FOR z IN roh]
+    DIM zeilen AS ARRAY OF STRING = [ohneZeilenEnde$(z) FOR z IN roh]
     DIM bau AS Aufbau = manuskriptAufbau(zeilen)
     DIM arten AS ARRAY OF INTEGER = tabellenZeilen(zeilen)
     DIM i AS INTEGER = 0
@@ -487,13 +529,15 @@ FUNCTION buchAusText(text AS STRING, vorgabe AS STRING, autor AS STRING, sprache
             i = i + lang
             CONTINUE
         END IF
+        DIM vorher AS INTEGER = LEN(b.bloecke)
         IF i = bau.titelZeile THEN
-            b.titel = kapitelTitel$(zeilen[i])
+            b.titel = kapitelTitel$(angenommen$(zeilen[i]))
         ELSEIF art = "h1" OR art = "h2" THEN
             blockAnfuegen(b, ueberschriftBlock(IIF(bau.mitTeilen AND art = "h1", "teil", "kapitel"), kapitelTitel$(zeilen[i])))
         ELSE
             blockAnfuegen(b, zeilenBlock(zeilen[i], mitNotizen, mitLuft))
         END IF
+        endeSetzen(b, vorher, enden[i])
         i = i + 1
     WEND
     buchSchliessen(b)
@@ -513,9 +557,11 @@ FUNCTION buchAenderungen(p AS Projekt) AS INTEGER
     RETURN n
 END FUNCTION
 
-' Fuer die Zeile nach dem Ausgeben; "" = keine offen
-FUNCTION aenderungenOffen$(n AS INTEGER) AS STRING
+' Fuer die Zeile nach dem Ausgeben; "" = keine offen. `mit`: sie gingen als
+' Ueberarbeitung mit (Word)
+FUNCTION aenderungenOffen$(n AS INTEGER, mit AS BOOLEAN = FALSE) AS STRING
     IF n = 0 THEN RETURN ""
+    IF mit THEN RETURN IIF(n = 1, "Eine Änderung steht", tausender$(n) + " Änderungen stehen") + " als Überarbeitung darin"
     IF n = 1 THEN RETURN "Eine Änderung ist noch offen – im Buch steht sie, als wäre sie angenommen"
     RETURN tausender$(n) + " Änderungen sind noch offen – im Buch stehen sie, als wären sie angenommen"
 END FUNCTION

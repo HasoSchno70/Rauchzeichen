@@ -65,7 +65,7 @@ END FUNCTION
 ' Dateiname fuer "Speichern unter" aus der ersten Zeile mit Text:
 ' "# Der Drache im Nebel" -> "Der Drache im Nebel.md"
 FUNCTION namensvorschlag$(t AS STRING) AS STRING
-    DIM zeilen AS ARRAY OF STRING = SPLIT$(REGEX_REPLACE(REPLACE$(ohneFarben$(t), CHR$(13), ""), "(?s)<!--.*?-->", ""), CHR$(10))
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(REGEX_REPLACE(REPLACE$(ohneFarben$(angenommen$(t)), CHR$(13), ""), "(?s)<!--.*?-->", ""), CHR$(10))
     DIM z AS STRING
     FOR EACH z IN zeilen
         z = REGEX_REPLACE(z, "\^\[[^\[\]]*\]|^\s*!\[.*\]\(.*\).*$", "")      ' Fussnote, Bild: kein Name, und oben schon Notizen

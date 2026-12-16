@@ -27,7 +27,22 @@ hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text. Wird es
 niedrig, zeigt die Leiste links nur noch die Sinnbilder.
 
-## Stand: Stufe 38 – Änderungen verfolgen
+## Stand: Stufe 39 – Änderungen nach Word
+
+**Für das Lektorat in Word:** Was im Text noch nicht angenommen ist, geht beim
+Speichern als Word-Datei als echte **Überarbeitung** mit – Eingefügtes
+unterstrichen, Gelöschtes durchgestrichen, mit Name und Datum, auch eingefügte
+und gelöschte Absätze. In Word (und LibreOffice) lässt sich jede einzeln annehmen
+oder ablehnen, und was zurückkommt, liest Rauchzeichen wieder als Änderungen ein.
+
+- Das Häkchen **Änderungen als Überarbeitung** steht unter *Buch → Ausgeben* im
+  Teil *Word* und ist vorgegeben. Ohne Haken ist in der Word-Datei alles
+  angenommen.
+- Nach dem Speichern sagt die Zeile unten, wie viele Änderungen darin stehen.
+- PDF, EPUB, Webseite und Druck bekommen weiter den angenommenen Text, ebenso
+  der Titel des Buchs und der vorgeschlagene Dateiname.
+
+Aus Stufe 38 – Änderungen verfolgen:
 
 **Überarbeiten, ohne das Alte zu verlieren** – für die zweite Fassung, für die
 Lektorin, für alles, was man erst einmal nur vorschlagen will:
@@ -51,8 +66,9 @@ Er {--ging--}{++kam++} heim. Das {++alte ++}Haus stand.
   nächste markiert – im Menü und im Rechtsklick auf eine Änderung. *Alle
   annehmen* und *Alle ablehnen* räumen den ganzen Text auf.
 - **Die Zeile unten** zählt mit: „verfolgt: 3 Änderungen“.
-- **Ins Buch kommt der angenommene Text**, in jeder Ausgabe; sind noch
-  Änderungen offen, sagt Rauchzeichen es nach dem Ausgeben. Wörter zählen,
+- **Ins Buch kommt der angenommene Text**; sind noch Änderungen offen, sagt
+  Rauchzeichen es nach dem Ausgeben. Nach Word gehen sie als Überarbeitung mit
+  (Stufe 39). Wörter zählen,
   Suchen, Vorlesen, Rechtschreibung, Grammatik und Stilprüfung sehen ihn
   ebenso – Gelöschtes wird weder gefunden noch vorgelesen.
 - **Aus Word:** Eine überarbeitete Word-Datei bringt ihre Änderungen mit,
@@ -587,6 +603,8 @@ Navigationsbereich, und wer den Stil eines Verlags braucht, ändert eine Vorlage
   Schreibmaschinenschrift, Name, Titel und Seitenzahl oben.
 - **Notizen als Kommentare**: die Notizen aus dem Text stehen am Rand. Ohne
   diesen Haken gehen sie nicht mit.
+- **Änderungen als Überarbeitung**: was noch nicht angenommen ist, steht in Word
+  als Überarbeitung, zum Annehmen oder Ablehnen.
 - Das **Inhaltsverzeichnis** ist ein Feld. Word trägt die Seitenzahlen beim
   Öffnen ein; LibreOffice erst nach *Extras → Verzeichnisse aktualisieren*.
 
@@ -1154,7 +1172,8 @@ je Szene und das Schreibziel, `stil.dhtest` die Stilprüfung,
 `zeitangabe.dhtest` welche Zeitangaben verstanden werden und wie sie sich
 ordnen, `zeitstrahl.dhtest` Handlungsstränge, Reihen, Linien und das Ziehen,
 `fassungen.dhtest` das Festhalten, Benennen und Entfernen von Fassungen,
-`word.dhtest` was in einer Word-Datei steht und was aus fremden wird,
+`word.dhtest` was in einer Word-Datei steht und was aus fremden wird, auch
+Änderungen als Überarbeitung hin und zurück,
 `sicherung.dhtest` wann eine Sicherung entsteht, welche bleiben und was beim
 Zurückholen geschieht, `vergleich.dhtest` was zwischen zwei Texten weg und was neu ist,
 `zuletzt.dhtest` die Liste hinter der Startseite und die Einbände,
@@ -1268,8 +1287,8 @@ und `GTK_CANVAS_SAVE` für das Bild in einer Datei. Die Bilder auf den Karten ze
 35. ~~Bilder auf den Karten und auf dem Brett~~
 36. ~~Briefe im Text~~
 37. ~~Tabellen~~
-38. ~~Änderungen verfolgen~~ (dieser Stand)
-39. Änderungen als echte Überarbeitung nach Word mitnehmen
+38. ~~Änderungen verfolgen~~
+39. ~~Änderungen als echte Überarbeitung nach Word mitnehmen~~ (dieser Stand)
 
 ## Lizenz
 

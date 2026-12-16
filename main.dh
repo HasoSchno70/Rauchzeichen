@@ -684,6 +684,7 @@ ausJetzt.trennen = einstJa("ausgabe.trennen", TRUE)
 ausJetzt.titelei = einstJa("ausgabe.titelei", TRUE)
 ausJetzt.alsNorm = einstJa("ausgabe.wordnorm", FALSE)
 ausJetzt.notizen = einstJa("ausgabe.wordnotizen", FALSE)
+ausJetzt.aenderungen = einstJa("ausgabe.wordaenderungen", TRUE)
 ausJetzt.farben = einstJa("ausgabe.farben", TRUE)
 DIM exAn AS BOOLEAN = FALSE         ' auf dem Blatt steht ein Expose (ansicht/expose.dh)
 DIM exKarten AS ARRAY OF Karte       ' die Karten seines Buchs und wer es schreibt: deren Namen sind keine Tippfehler

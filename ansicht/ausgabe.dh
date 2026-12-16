@@ -104,6 +104,7 @@ SUB ausgabeZeigen()
     GTK_SET_CHECKED(ausTitelei, w.titelei)
     GTK_SET_CHECKED(ausNorm, w.alsNorm)
     GTK_SET_CHECKED(ausNotizen, w.notizen)
+    GTK_SET_CHECKED(ausAenderungen, w.aenderungen)
     GTK_SET_CHECKED(ausFertig, ausNur)
     GTK_SET_PROPERTY(ausTrennen, "sensitive", trennDatei$(ausgabeSprache$(), trennOrdner()) <> "")
     GTK_SET_SELECTED(ausSprache, ARRAY_INDEXOF(BUCH_SPRACHEN, ausgabeSprache$()))
@@ -196,7 +197,8 @@ END SUB
 ' Der Titel eines einzelnen Textes: seine eine Ueberschrift ganz vorn, sonst
 ' der Name der Datei oder sein Anfang
 FUNCTION textTitel$() AS STRING
-    DIM zeilen AS ARRAY OF STRING = SPLIT$(langeNotizenGedeckt$(letzterText), LF)
+    ' Aenderungen, als waeren sie angenommen: so steht er im Buch
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(langeNotizenGedeckt$(angenommen$(letzterText)), LF)
     DIM bau AS Aufbau = manuskriptAufbau(zeilen)
     IF bau.titelZeile >= 0 THEN RETURN kapitelTitel$(zeilen[bau.titelZeile])
     ' seine einzige # ist kein Titel ueber Kapiteln (manuskriptAufbau)
@@ -236,6 +238,7 @@ SUB ausgabeLesen()
     w.titelei = GTK_GET_CHECKED(ausTitelei)
     w.alsNorm = GTK_GET_CHECKED(ausNorm)
     w.notizen = GTK_GET_CHECKED(ausNotizen)
+    w.aenderungen = GTK_GET_CHECKED(ausAenderungen)
     w.farben = GTK_GET_CHECKED(ausFarben)
     ausNur = GTK_GET_CHECKED(ausFertig)
     DIM sprache AS STRING = ausgabeSprache$()
@@ -259,7 +262,7 @@ FUNCTION wahlKennung$() AS STRING
     DIM w AS Ausgabewahl = ausJetzt
     DIM ab AS INTEGER = -1
     IF projektOffen AND ausAb <> NIL THEN ab = stelleVon(ausAb)
-    RETURN JOIN$([w.art, papierMass$(w), w.schrift, STR$(w.punkt), STR$(w.blocksatz), STR$(w.trennen), STR$(w.titelei), STR$(w.alsNorm), STR$(w.notizen), STR$(w.farben), ausgabeSprache$(), STR$(ab), STR$(ausNur)], "|")
+    RETURN JOIN$([w.art, papierMass$(w), w.schrift, STR$(w.punkt), STR$(w.blocksatz), STR$(w.trennen), STR$(w.titelei), STR$(w.alsNorm), STR$(w.notizen), STR$(w.aenderungen), STR$(w.farben), ausgabeSprache$(), STR$(ab), STR$(ausNur)], "|")
 END FUNCTION
 
 SUB ausgabeGetippt()
@@ -322,6 +325,7 @@ SUB ausgabeMerken()
     einstSetzenJa("ausgabe.titelei", titelei)
     einstSetzenJa("ausgabe.wordnorm", alsNorm)
     einstSetzenJa("ausgabe.wordnotizen", ausJetzt.notizen)
+    einstSetzenJa("ausgabe.wordaenderungen", ausJetzt.aenderungen)
     einstSetzenJa("ausgabe.farben", ausJetzt.farben)
 END SUB
 
@@ -329,11 +333,17 @@ END SUB
 
 FUNCTION ausgabeBuch() AS Buchtext
     DIM mitNotizen AS BOOLEAN = ausJetzt.art = "docx" AND ausJetzt.notizen
-    IF projektOffen THEN RETURN buchAusProjekt(buch, ausgabeAutor$(), buch.sprache, IIF(ausAb = NIL, -1, stelleVon(ausAb)), ausNur, mitNotizen)
-    DIM b AS Buchtext = buchAusText(letzterText, textTitel$(), ausgabeAutor$(), ausgabeSprache$(), mitNotizen)
+    DIM mitAend AS BOOLEAN = ausAenderungenMit()
+    IF projektOffen THEN RETURN buchAusProjekt(buch, ausgabeAutor$(), buch.sprache, IIF(ausAb = NIL, -1, stelleVon(ausAb)), ausNur, mitNotizen, FALSE, mitAend)
+    DIM b AS Buchtext = buchAusText(letzterText, textTitel$(), ausgabeAutor$(), ausgabeSprache$(), mitNotizen, FALSE, mitAend)
     IF ausTitel <> "" THEN b.titel = ausTitel
     b.ordner = blattOrdner$()
     RETURN b
+END FUNCTION
+
+' Gehen offene Aenderungen als Ueberarbeitung mit? Nur nach Word
+FUNCTION ausAenderungenMit() AS BOOLEAN
+    RETURN ausJetzt.art = "docx" AND ausJetzt.aenderungen
 END FUNCTION
 
 FUNCTION ausgabeMuster(sprache AS STRING) AS Trennmuster
@@ -362,7 +372,7 @@ FUNCTION ausgabeNach$(ziel AS STRING) AS STRING
         IF LEN(e.bilder) > 0 THEN ausErgebnis = ausErgebnis + IIF(ausErgebnis = "", "", " · ") + bilderFehlen$(e.bilder)
         IF NOT projektOffen AND lueckenZeile$(letzterText) <> "" THEN ausErgebnis = ausErgebnis + IIF(ausErgebnis = "", "", " · ") + lueckenZeile$(letzterText)
         IF e.offen <> "" THEN ausErgebnis = ausErgebnis + IIF(ausErgebnis = "", "", " · ") + "Noch auszufüllen: " + e.offen
-        DIM offen AS STRING = aenderungenOffen$(IIF(projektOffen, buchAenderungen(buch), LEN(aenderungenIn(letzterText))))
+        DIM offen AS STRING = aenderungenOffen$(IIF(projektOffen, buchAenderungen(buch), LEN(aenderungenIn(letzterText))), ausAenderungenMit())
         IF offen <> "" THEN ausErgebnis = ausErgebnis + IIF(ausErgebnis = "", "", " · ") + offen
     CATCH f
         RETURN f

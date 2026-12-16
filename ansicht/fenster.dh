@@ -2207,6 +2207,7 @@ GTK_ADD(ausBildTeil, ausBildZeile)
 DIM ausWordTeil AS GTKWIDGET = ausAbschnitt("WORD")
 DIM ausNorm AS GTKWIDGET = ausKasten("Als Normseite einrichten", "30 Zeilen zu 60 Zeichen in Schreibmaschinenschrift, Name und Titel oben", ausWordTeil)
 DIM ausNotizen AS GTKWIDGET = ausKasten("Notizen als Kommentare", "Die Notizen aus dem Text stehen in Word am Rand. Ohne Haken gehen sie nicht mit.", ausWordTeil)
+DIM ausAenderungen AS GTKWIDGET = ausKasten("Änderungen als Überarbeitung", "Was noch nicht angenommen ist, steht in Word unterstrichen und durchgestrichen, zum Annehmen oder Ablehnen. Ohne Haken ist alles angenommen.", ausWordTeil)
 
 
 ' Nur ein Projekt hat Platz dafuer; sie stehen in seiner Gliederung

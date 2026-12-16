@@ -139,13 +139,35 @@ SUB probeAenderungenSchritt()
             tippStand = GTK_GET_TEXT$(blatt)
             aeSehen("Ueberschrift")
             PRINT "Kopf: "; GTK_TEXT_HAS_TAG(blatt, "h2", 7); " "; GTK_TEXT_HAS_TAG(blatt, "eingefuegt", 7); " "; GTK_TEXT_HAS_TAG(blatt, "zeichen", 0)
+            ' nach Word: mit dem Haken als Ueberarbeitung, ohne angenommen; ins
+            ' PDF und HTML immer angenommen
+            textSetzen("Er {--ging--}{++kam++} heim.")
+            tippStand = GTK_GET_TEXT$(blatt)
+            textHolen()
+            GTK_SET_SELECTED(ausArt, ARRAY_INDEXOF(AUSGABE_ARTEN, "docx"))
+            GTK_SET_CHECKED(ausAenderungen, TRUE)
+            ausgabeLesen()
+            PRINT "Word mit Haken: "; ausgabeNach$(datenOrdner + "/mit.docx"); INSTR(ZIP_READ$(datenOrdner + "/mit.docx", "word/document.xml"), "<w:del ") >= 0; " | "; ausErgebnis
+            GTK_SET_CHECKED(ausAenderungen, FALSE)
+            ausgabeLesen()
+            PRINT "Word ohne: "; ausgabeNach$(datenOrdner + "/ohne.docx"); INSTR(ZIP_READ$(datenOrdner + "/ohne.docx", "word/document.xml"), "<w:del ") >= 0; " | "; ausErgebnis
+            GTK_SET_CHECKED(ausAenderungen, TRUE)
+            GTK_SET_SELECTED(ausArt, ARRAY_INDEXOF(AUSGABE_ARTEN, "html"))
+            ausgabeLesen()
+            PRINT "HTML: "; ausgabeNach$(datenOrdner + "/x.html"); INSTR(READALL(datenOrdner + "/x.html"), "ging") >= 0; " "; INSTR(READALL(datenOrdner + "/x.html"), "kam") >= 0; " | "; ausErgebnis
+            ' der Titel des Buchs, wie er angenommen heisst
+            textSetzen("# {--Alter--}{++Neuer++} Titel" + LF + LF + "## Eins" + LF + LF + "Text.")
+            textHolen()
+            PRINT "Titel: "; textTitel$()
+            textSetzen("Er {--ging--}{++kam++} heim.")
+            textHolen()
             ' aus: getippt wird wie immer
             GTK_SET_CHECKED(pVerfolgen, FALSE)
             aeBefehl("verfolgen")
             GTK_TEXT_SET_CURSOR(blatt, LEN(letzterText))
             aeTippen("x")
             aeSehen("Nicht verfolgt")
-            PRINT "Unten: "; MID$(GTK_GET_TEXT$(statusRechts), INSTR(GTK_GET_TEXT$(statusRechts), " · 1 "))
+            PRINT "Unten: "; GTK_GET_TEXT$(statusRechts)
             ' was das Programm selbst setzt, bleibt ohne Marken
             GTK_SET_CHECKED(pVerfolgen, TRUE)
             aeBefehl("verfolgen")

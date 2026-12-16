@@ -284,6 +284,58 @@ FUNCTION aenderschritte(vorher AS STRING, jetzt AS STRING, nach AS INTEGER) AS A
     RETURN aus
 END FUNCTION
 
+' --- Fuer die Ausgabe: Zeile fuer Zeile ------------------------------------------
+
+' Am Ende einer Zeile, wenn ihr Zeilenende eingefuegt oder geloescht ist
+DIM ZEILE_NEU AS STRING = CHR$(&HE011)
+DIM ZEILE_WEG AS STRING = CHR$(&HE012)
+
+' Derselbe Text, jede Aenderung in ihrer Zeile: was ueber ein Zeilenende geht,
+' wird dort geschlossen und dahinter wieder geoeffnet, und das Zeilenende selbst
+' traegt ZEILE_NEU oder ZEILE_WEG. Ein Ersatz wird Geloeschtes und Eingefuegtes.
+FUNCTION aenderungenZeilenweise$(text AS STRING) AS STRING
+    text = REPLACE$(text, CR + LF, LF)
+    DIM liste AS ARRAY OF Aendermarke = aenderungenIn(text)
+    IF LEN(liste) = 0 THEN RETURN text
+    DIM aus AS STRING = ""
+    DIM ab AS INTEGER = 0
+    DIM a AS Aendermarke
+    FOR EACH a IN liste
+        aus = aus + MID$(text, ab, a.von - ab)
+        IF a.art = "ersetzt" THEN
+            aus = aus + zeilenStuecke$(MID$(text, a.von + 3, a.mitte - a.von - 3), "weg") + zeilenStuecke$(MID$(text, a.mitte + 2, a.bis - a.mitte - 5), "neu")
+        ELSE
+            aus = aus + zeilenStuecke$(MID$(text, a.von + 3, a.bis - a.von - 6), a.art)
+        END IF
+        ab = a.bis
+    NEXT
+    RETURN aus + MID$(text, ab)
+END FUNCTION
+
+FUNCTION zeilenStuecke$(innen AS STRING, art AS STRING) AS STRING
+    DIM teile AS ARRAY OF STRING = SPLIT$(innen, LF)
+    DIM aus AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(teile) - 1
+        IF teile[i] <> "" THEN aus = aus + IIF(art = "neu", NEU_AUF + teile[i] + NEU_ZU, WEG_AUF + teile[i] + WEG_ZU)
+        IF i < LEN(teile) - 1 THEN aus = aus + IIF(art = "neu", ZEILE_NEU, ZEILE_WEG) + LF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Wie das Ende der Zeile geaendert ist: "neu", "weg" oder ""
+FUNCTION zeilenEnde$(zeile AS STRING) AS STRING
+    DIM z AS STRING = RIGHT$(zeile, 1)
+    IF z = ZEILE_NEU THEN RETURN "neu"
+    IF z = ZEILE_WEG THEN RETURN "weg"
+    RETURN ""
+END FUNCTION
+
+FUNCTION ohneZeilenEnde$(zeile AS STRING) AS STRING
+    IF zeilenEnde$(zeile) = "" THEN RETURN zeile
+    RETURN LEFT$(zeile, LEN(zeile) - 1)
+END FUNCTION
+
 ' Ein Stueck Text, Zeichen fuer Zeichen mit seinem Stand: 0 steht schon,
 ' 1 ist eingefuegt, 2 geloescht. `lage[i]`: welches Zeichen an der Stelle i
 ' des rohen Stuecks anfaengt (Marken zaehlen zum Zeichen danach).
