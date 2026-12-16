@@ -1,0 +1,18 @@
+' Gemeinsames der Faelle in schreibweisen.dhtest
+IMPORT "regex"
+IMPORT "../../../kern/text.dh"
+IMPORT "../../../kern/datei.dh"
+IMPORT "../../../kern/markdown.dh"
+IMPORT "../../../kern/suche.dh"
+IMPORT "../../../kern/projekt.dh"
+IMPORT "../../../kern/projektsuche.dh"
+IMPORT "../../../kern/schreibweisen.dh"
+CONST LF = CHR$(10)
+DIM bekannt AS ARRAY OF STRING
+SUB gruppen(texte AS ARRAY OF STRING, namen AS ARRAY OF STRING)
+    DIM g AS Schreibgruppe
+    FOR EACH g IN schreibweisen(texte, namen, FUNCTION(w) ARRAY_INDEXOF(bekannt, w) >= 0)
+        PRINT g.art; IIF(g.karte, " Karte", ""); ": "; gruppenZeile$(g); " – "; JOIN$([STR$(f.szenen) FOR f IN g.formen], "/"); " anders "; swAnders(g)
+    NEXT
+    PRINT "."
+END SUB

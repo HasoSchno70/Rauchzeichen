@@ -25,7 +25,7 @@ END FUNCTION
 
 ' Beim ersten Mal: das gewaehlte Woerterbuch, sonst ein deutsches
 SUB rechtBereit()
-    IF NOT (rechtAn OR rechts = "korrektur") OR rechtGriff >= 0 OR rechtVersucht THEN RETURN
+    IF NOT (rechtAn OR rechts = "korrektur" OR rechts = "schreibweisen") OR rechtGriff >= 0 OR rechtVersucht THEN RETURN
     rechtVersucht = TRUE
     DIM k AS STRING
     IF rechtWahl <> "" THEN

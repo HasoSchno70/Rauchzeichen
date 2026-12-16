@@ -1,0 +1,349 @@
+' Rauchzeichen -- Schreibweisen im ganzen Buch vereinheitlichen
+'
+' Sucht Woerter, die im Buch verschieden geschrieben sind: mit und ohne
+' Bindestrich oder Leerzeichen (E-Mail, Email; Anna-Lena, Annalena, Anna
+' Lena), mit Umlaut oder ohne (Müller, Mueller), mit ß oder ss, mit ph oder f,
+' mit Akzent oder ohne (Café, Cafe). Dazu Namen von Karten, die im Text einen
+' Buchstaben anders haben (Elanda, Elenda). Gross und klein allein ist keine
+' andere Schreibweise: am Satzanfang steht jedes Wort gross.
+'
+' Gezaehlt und ersetzt wird wie beim Suchen im Projekt mit "Nur ganze
+' Woerter" (fundstellen), Gross und klein gleich; ein grosser Anfang bleibt
+' beim Ersetzen gross.
+' Ohne Oberflaeche.
+
+CONST SW_MIN = 3                ' kuerzere Woerter bleiben aussen vor
+CONST SW_NAME_MIN = 5           ' Namen so lang und laenger vergleicht der Abgleich mit den Karten
+CONST SW_WORT = "[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*"
+
+CLASS Schreibform
+    DIM text AS STRING
+    DIM anzahl AS INTEGER
+    DIM szenen AS INTEGER
+END CLASS
+
+CLASS Schreibgruppe
+    DIM formen AS ARRAY OF Schreibform    ' die erste ist der Vorschlag
+    DIM karte AS BOOLEAN                    ' die erste heisst wie eine Karte
+    DIM art AS STRING                       ' "schreibung" oder "name"
+END CLASS
+
+' Ein Wort, wie es aussieht, wenn man Schreibweisen nicht unterscheidet
+FUNCTION swSchluessel$(wort AS STRING) AS STRING
+    RETURN REPLACE$(swOhneSz$(wort), "ß", "ss")
+END FUNCTION
+
+' Dasselbe, aber ß bleibt ß: Masse und Maße sind zwei Woerter
+FUNCTION swOhneSz$(wort AS STRING) AS STRING
+    DIM s AS STRING = REGEX_REPLACE(LOWER$(wort), "[-'’ ]", "")
+    s = REPLACE$(REPLACE$(REPLACE$(s, "ä", "ae"), "ö", "oe"), "ü", "ue")
+    s = REGEX_REPLACE(s, "[àáâãå]", "a")
+    s = REGEX_REPLACE(s, "[èéêë]", "e")
+    s = REGEX_REPLACE(s, "[ìíîï]", "i")
+    s = REGEX_REPLACE(s, "[òóôõø]", "o")
+    s = REGEX_REPLACE(s, "[ùúû]", "u")
+    s = REPLACE$(REPLACE$(s, "ç", "c"), "ñ", "n")
+    RETURN REPLACE$(s, "ph", "f")
+END FUNCTION
+
+FUNCTION swGrosse(text AS STRING) AS INTEGER
+    RETURN LEN(REGEX_FIND_ALL(text, "\p{Lu}"))
+END FUNCTION
+
+FUNCTION swGross(text AS STRING) AS BOOLEAN
+    DIM a AS STRING = LEFT$(text, 1)
+    RETURN a <> LOWER$(a)
+END FUNCTION
+
+' Was im Text Wort ist: ohne Bildwege und ohne Geloeschtes
+FUNCTION swWortText$(text AS STRING) AS STRING
+    RETURN aenderungenGedeckt$(ohneBildwege$(text, " "), " ")
+END FUNCTION
+
+' Unterscheiden sich a und b (klein) um genau einen Buchstaben -- anders,
+' dazu, weg oder zwei Nachbarn vertauscht?
+FUNCTION swNah(a AS STRING, b AS STRING) AS BOOLEAN
+    IF LEN(a) = LEN(b) THEN
+        DIM erst AS INTEGER = -1
+        DIM anders AS INTEGER = 0
+        DIM i AS INTEGER
+        FOR i = 0 TO LEN(a) - 1
+            IF MID$(a, i, 1) <> MID$(b, i, 1) THEN
+                IF anders = 0 THEN erst = i
+                anders = anders + 1
+            END IF
+        NEXT
+        IF anders = 1 THEN RETURN TRUE
+        IF anders = 2 AND erst + 1 < LEN(a) THEN RETURN MID$(a, erst, 1) = MID$(b, erst + 1, 1) AND MID$(a, erst + 1, 1) = MID$(b, erst, 1)
+        RETURN FALSE
+    END IF
+    IF ABS(LEN(a) - LEN(b)) <> 1 THEN RETURN FALSE
+    DIM lang AS STRING = IIF(LEN(a) > LEN(b), a, b)
+    DIM kurz AS STRING = IIF(LEN(a) > LEN(b), b, a)
+    DIM k AS INTEGER
+    FOR k = 0 TO LEN(kurz) - 1
+        IF MID$(lang, k, 1) <> MID$(kurz, k, 1) THEN RETURN MID$(lang, k + 1) = MID$(kurz, k)
+    NEXT
+    RETURN TRUE
+END FUNCTION
+
+' Die Woerter aller Texte, gezaehlt je Schreibung; Paare grosser Woerter mit
+' einem Leerzeichen dazwischen ("Anna Lena") zaehlen auch, wenn es sie
+' zusammen als ein Wort gibt
+FUNCTION swWoerter(texte AS ARRAY OF STRING) AS MAP OF INTEGER
+    DIM alle AS MAP OF INTEGER
+    DIM paare AS ARRAY OF STRING
+    DIM text AS STRING
+    FOR EACH text IN texte
+        DIM t AS STRING = swWortText$(text)
+        DIM w AS ARRAY OF STRING = REGEX_FIND_ALL(t, SW_WORT)
+        DIM zwischen AS ARRAY OF STRING = REGEX_SPLIT(t, SW_WORT)
+        DIM i AS INTEGER
+        FOR i = 0 TO LEN(w) - 1
+            MAPPUT(alle, w[i], IIF(MAPHAS(alle, w[i]), alle[w[i]], 0) + 1)
+            IF i + 1 < LEN(w) THEN
+                IF zwischen[i + 1] = " " AND swGross(w[i]) AND swGross(w[i + 1]) THEN ARRAY_PUSH(paare, w[i] + " " + w[i + 1])
+            END IF
+        NEXT
+    NEXT
+    ' nur was Buchstaben hat; je Schreibung einmal umgeformt
+    DIM zahl AS MAP OF INTEGER
+    DIM einzeln AS MAP OF INTEGER        ' Schluessel der einzelnen Woerter
+    DIM x AS STRING
+    FOR EACH x IN MAPKEYS(alle)
+        IF NOT REGEX_TEST(x, "\p{L}") THEN CONTINUE
+        MAPPUT(zahl, x, alle[x])
+        MAPPUT(einzeln, swSchluessel$(x), 1)
+    NEXT
+    DIM p AS STRING
+    FOR EACH p IN paare
+        IF MAPHAS(einzeln, swSchluessel$(p)) THEN MAPPUT(zahl, p, IIF(MAPHAS(zahl, p), zahl[p], 0) + 1)
+    NEXT
+    RETURN zahl
+END FUNCTION
+
+' Wie oft und in wie vielen Texten die Form steht, so gezaehlt wie ersetzt
+' wird; `klein`: die Texte klein geschrieben, wo sie gar nicht steht, sucht
+' niemand genauer
+FUNCTION swForm(text AS STRING, texte AS ARRAY OF STRING, klein AS ARRAY OF STRING) AS Schreibform
+    DIM f AS Schreibform = NEW Schreibform()
+    f.text = text
+    DIM such AS STRING = LOWER$(text)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(texte) - 1
+        IF INSTR(klein[i], such) < 0 THEN CONTINUE
+        DIM n AS INTEGER = LEN(fundstellen(texte[i], text, FALSE, TRUE))
+        f.anzahl = f.anzahl + n
+        IF n > 0 THEN f.szenen = f.szenen + 1
+    NEXT
+    RETURN f
+END FUNCTION
+
+' Die Schreibungen eines Schluessels, die sich nicht nur in Gross und klein
+' unterscheiden; je Wort die haeufigste, gleich oft die mit weniger grossen
+' Buchstaben ("dass" vor "Dass", "Elenda" vor "ELENDA")
+FUNCTION swFormenVon(liste AS ARRAY OF STRING, zahl AS MAP OF INTEGER) AS ARRAY OF STRING
+    DIM best AS MAP OF STRING
+    DIM w AS STRING
+    FOR EACH w IN liste
+        DIM k AS STRING = LOWER$(w)
+        IF NOT MAPHAS(best, k) THEN
+            MAPPUT(best, k, w)
+        ELSEIF zahl[w] > zahl[best[k]] OR (zahl[w] = zahl[best[k]] AND swGrosse(w) < swGrosse(best[k])) THEN
+            MAPPUT(best, k, w)
+        END IF
+    NEXT
+    DIM aus AS ARRAY OF STRING
+    FOR EACH w IN liste
+        IF best[LOWER$(w)] = w THEN ARRAY_PUSH(aus, w)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' ß gegen ss: hat jede Seite ein Wort, das das Woerterbuch kennt, sind es
+' zwei Woerter (Masse, Maße) -- dann zaehlt jede Seite fuer sich
+FUNCTION swGetrennt(formen AS ARRAY OF STRING, kennt AS FUNCREF) AS ARRAY OF ARRAY OF STRING
+    DIM teile AS MAP OF INTEGER
+    DIM reihen AS ARRAY OF ARRAY OF STRING
+    DIM f AS STRING
+    FOR EACH f IN formen
+        DIM k AS STRING = swOhneSz$(f)
+        IF NOT MAPHAS(teile, k) THEN
+            MAPPUT(teile, k, LEN(reihen))
+            DIM neu AS ARRAY OF STRING
+            ARRAY_PUSH(reihen, neu)
+        END IF
+        ARRAY_PUSH(reihen[teile[k]], f)
+    NEXT
+    DIM r AS ARRAY OF STRING
+    FOR EACH r IN reihen
+        IF LEN([x FOR x IN r WHERE kennt(x)]) = 0 THEN RETURN [formen]
+    NEXT
+    RETURN reihen
+END FUNCTION
+
+' Alle Gruppen verschieden geschriebener Woerter in den Texten. `namen`: die
+' Namen der Karten; `kennt(wort)`: kennt das Woerterbuch es?
+FUNCTION schreibweisen(texte AS ARRAY OF STRING, namen AS ARRAY OF STRING, kennt AS FUNCREF) AS ARRAY OF Schreibgruppe
+    DIM zahl AS MAP OF INTEGER = swWoerter(texte)
+    DIM gruppen AS ARRAY OF Schreibgruppe
+    ' nach Schluessel sammeln
+    DIM je AS MAP OF INTEGER
+    DIM listen AS ARRAY OF ARRAY OF STRING
+    DIM w AS STRING
+    FOR EACH w IN MAPKEYS(zahl)
+        DIM k AS STRING = swSchluessel$(w)
+        IF LEN(k) < SW_MIN THEN CONTINUE
+        IF NOT MAPHAS(je, k) THEN
+            MAPPUT(je, k, LEN(listen))
+            DIM leer AS ARRAY OF STRING
+            ARRAY_PUSH(listen, leer)
+        END IF
+        ARRAY_PUSH(listen[je[k]], w)
+    NEXT
+    DIM namenKlein AS ARRAY OF STRING = [LOWER$(n) FOR n IN namen]
+    DIM klein AS ARRAY OF STRING = [LOWER$(t) FOR t IN texte]
+    DIM liste AS ARRAY OF STRING
+    FOR EACH liste IN listen
+        SORT(liste)
+        DIM formen AS ARRAY OF STRING = swFormenVon(liste, zahl)
+        DIM teil AS ARRAY OF STRING
+        FOR EACH teil IN swGetrennt(formen, kennt)
+            IF LEN(teil) >= 2 THEN ARRAY_PUSH(gruppen, swGruppe(teil, texte, klein, namenKlein, "schreibung", kennt))
+        NEXT
+    NEXT
+    ' Namen der Karten, im Text mit einem Buchstaben anders
+    DIM teileDerNamen AS ARRAY OF STRING
+    DIM n AS STRING
+    FOR EACH n IN namen
+        DIM stueck AS STRING
+        FOR EACH stueck IN SPLIT$(n, " ")
+            IF LEN(stueck) >= SW_NAME_MIN AND ARRAY_INDEXOF(teileDerNamen, stueck) < 0 THEN ARRAY_PUSH(teileDerNamen, stueck)
+        NEXT
+    NEXT
+    DIM teileKlein AS ARRAY OF STRING = [LOWER$(x) FOR x IN teileDerNamen]
+    DIM alle AS ARRAY OF STRING = MAPKEYS(zahl)
+    SORT(alle)
+    FOR EACH n IN teileDerNamen
+        DIM nk AS STRING = LOWER$(n)
+        DIM nahe AS ARRAY OF STRING
+        FOR EACH w IN alle
+            DIM wk AS STRING = LOWER$(w)
+            IF NOT swGross(w) OR LEFT$(wk, 1) <> LEFT$(nk, 1) OR ARRAY_INDEXOF(teileKlein, wk) >= 0 THEN CONTINUE
+            ' Elandas ist Elanda, nur gebeugt
+            IF LEFT$(wk, LEN(nk)) = nk OR swSchluessel$(wk) = swSchluessel$(nk) THEN CONTINUE
+            IF NOT swNah(wk, nk) THEN CONTINUE
+            IF kennt(w) THEN CONTINUE
+            ARRAY_PUSH(nahe, w)
+        NEXT
+        IF LEN(nahe) = 0 THEN CONTINUE
+        DIM ng AS Schreibgruppe = swGruppe([n] + swFormenVon(nahe, zahl), texte, klein, [nk], "name", kennt)
+        IF ng.formen[0].anzahl > 0 THEN ARRAY_PUSH(gruppen, ng)
+    NEXT
+    ' was am haeufigsten anders steht, zuerst
+    SORT(gruppen, FUNCTION(a, b) IIF(swAnders(a) = swAnders(b), IIF(a.formen[0].text < b.formen[0].text, -1, 1), swAnders(b) - swAnders(a)))
+    RETURN gruppen
+END FUNCTION
+
+' Wie oft etwas anderes steht als der Vorschlag
+FUNCTION swAnders(g AS Schreibgruppe) AS INTEGER
+    DIM n AS INTEGER = 0
+    DIM i AS INTEGER
+    FOR i = 1 TO LEN(g.formen) - 1
+        n = n + g.formen[i].anzahl
+    NEXT
+    RETURN n
+END FUNCTION
+
+' Eine Gruppe aus ihren Formen: der Name einer Karte zuerst, sonst die
+' haeufigste; gleich oft: die das Woerterbuch kennt
+FUNCTION swGruppe(formen AS ARRAY OF STRING, texte AS ARRAY OF STRING, klein AS ARRAY OF STRING, namenKlein AS ARRAY OF STRING, art AS STRING, kennt AS FUNCREF) AS Schreibgruppe
+    DIM g AS Schreibgruppe = NEW Schreibgruppe()
+    g.art = art
+    DIM liste AS ARRAY OF Schreibform = [swForm(f, texte, klein) FOR f IN formen]
+    DIM rang AS MAP OF INTEGER
+    DIM f AS Schreibform
+    FOR EACH f IN liste
+        MAPPUT(rang, f.text, f.anzahl * 2 + IIF(kennt(f.text), 1, 0))
+    NEXT
+    SORT(liste, FUNCTION(a, b) IIF(rang[a.text] = rang[b.text], IIF(a.text < b.text, -1, 1), rang[b.text] - rang[a.text]))
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(liste) - 1
+        IF ARRAY_INDEXOF(namenKlein, LOWER$(liste[i].text)) >= 0 THEN
+            g.karte = TRUE
+            DIM vorn AS Schreibform = liste[i]
+            ARRAY_REMOVE_AT(liste, i)
+            ARRAY_INSERT(liste, 0, vorn)
+            EXIT FOR
+        END IF
+    NEXT
+    g.formen = liste
+    RETURN g
+END FUNCTION
+
+' --- Vereinheitlichen ------------------------------------------------------------
+
+' Der Text mit `ziel` an jeder Stelle einer der `formen`; wo eine gross
+' anfaengt, faengt auch das Ziel gross an. `verfolgt`: das Alte bleibt
+' geloescht davor stehen.
+FUNCTION einheitlich$(text AS STRING, formen AS ARRAY OF STRING, ziel AS STRING, verfolgt AS BOOLEAN) AS STRING
+    DIM gross AS STRING = UPPER$(LEFT$(ziel, 1)) + MID$(ziel, 1)
+    DIM f AS STRING
+    FOR EACH f IN formen
+        IF LOWER$(f) = LOWER$(ziel) THEN CONTINUE
+        ' erst die Stellen, die gross anfangen, dann der Rest
+        DIM stellen AS ARRAY OF INTEGER = [p FOR p IN fundstellen(text, f, FALSE, TRUE) WHERE swGross(MID$(text, p, 1))]
+        text = swErsetzt$(text, stellen, LEN(f), gross, verfolgt)
+        text = swErsetzt$(text, fundstellen(text, f, FALSE, TRUE), LEN(f), ziel, verfolgt)
+    NEXT
+    RETURN text
+END FUNCTION
+
+FUNCTION swErsetzt$(text AS STRING, stellen AS ARRAY OF INTEGER, laenge AS INTEGER, durch AS STRING, verfolgt AS BOOLEAN) AS STRING
+    IF LEN(stellen) = 0 THEN RETURN text
+    IF verfolgt THEN RETURN ersetztVerfolgt$(text, stellen, laenge, durch)
+    RETURN ersetzt$(text, stellen, laenge, durch)
+END FUNCTION
+
+' Je Szene, die sich aendert, ihr Text davor und danach. `texte`: der Text
+' jeder der `szenen`, so wie er jetzt ist.
+FUNCTION einheitUmschriften(szenen AS ARRAY OF Eintrag, texte AS ARRAY OF STRING, formen AS ARRAY OF STRING, ziel AS STRING, verfolgt AS BOOLEAN) AS ARRAY OF Umschrift
+    DIM aus AS ARRAY OF Umschrift
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(szenen) - 1
+        DIM neu AS STRING = einheitlich$(texte[i], formen, ziel, verfolgt)
+        IF neu <> texte[i] THEN ARRAY_PUSH(aus, NEW Umschrift(szenen[i], texte[i], neu))
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Die naechste Stelle einer der `formen` hinter `pos` im Text `ab`, sonst in
+' den Texten danach und am Ende wieder von vorn: (Text, Stelle, Laenge);
+' (-1, -1, 0) = es gibt keine
+FUNCTION swNaechste(texte AS ARRAY OF STRING, ab AS INTEGER, pos AS INTEGER, formen AS ARRAY OF STRING) AS TUPLE
+    DIM runde AS INTEGER
+    FOR runde = 0 TO LEN(texte)
+        DIM i AS INTEGER = (ab + runde) MOD MAX(1, LEN(texte))
+        IF i >= LEN(texte) THEN EXIT FOR
+        DIM best AS INTEGER = -1
+        DIM laenge AS INTEGER = 0
+        DIM f AS STRING
+        FOR EACH f IN formen
+            DIM p AS INTEGER
+            FOR EACH p IN fundstellen(texte[i], f, FALSE, TRUE)
+                IF runde = 0 AND p < pos THEN CONTINUE
+                IF best < 0 OR p < best THEN
+                    best = p
+                    laenge = LEN(f)
+                END IF
+            NEXT
+        NEXT
+        IF best >= 0 THEN RETURN (i, best, laenge)
+    NEXT
+    RETURN (-1, -1, 0)
+END FUNCTION
+
+' "E-Mail (12) · Email (3)"
+FUNCTION gruppenZeile$(g AS Schreibgruppe) AS STRING
+    RETURN JOIN$([f.text + " (" + tausender$(f.anzahl) + ")" FOR f IN g.formen], " · ")
+END FUNCTION

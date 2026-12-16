@@ -1,0 +1,267 @@
+' Rauchzeichen -- Schreibweisen vereinheitlichen, in der Oberflaeche
+' (Strg+Umschalt+F4): rechts die Woerter, die im Buch verschieden geschrieben
+' sind, darunter die Formen des gewaehlten. Die markierte Form gilt: "Alle
+' angleichen" setzt sie an jede Stelle der anderen, in allen Szenen, und
+' laesst sich zuruecknehmen. "Naechste Stelle" zeigt, wo eine andere steht.
+'
+' Geprueft wird beim Oeffnen und nach dem Angleichen; was man dazwischen
+' schreibt, zaehlt erst mit "Neu pruefen".
+
+FUNCTION swSichtbar() AS BOOLEAN
+    RETURN projektOffen AND rechts = "schreibweisen" AND NOT fokus
+END FUNCTION
+
+' Die Szenen in der Reihenfolge des Buchs und ihr Text, wie er jetzt ist:
+' was auf dem Blatt steht, vom Blatt (szenenText$)
+FUNCTION swSzenen() AS ARRAY OF Eintrag
+    RETURN [e FOR e IN buch.liste WHERE e.art = "szene"]
+END FUNCTION
+
+FUNCTION swTexte(szenen AS ARRAY OF Eintrag) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM e AS Eintrag
+    FOR EACH e IN szenen
+        IF e = offenEintrag THEN
+            ARRAY_PUSH(aus, offenText$())
+        ELSE
+            TRY
+                ARRAY_PUSH(aus, szenenText$(buch, e))
+            CATCH f
+                ARRAY_PUSH(aus, "")          ' nicht lesbar: dort gibt es nichts anzugleichen
+            END TRY
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Kennt das Woerterbuch das Wort? Ohne Woerterbuch keines.
+FUNCTION swKennt(wort AS STRING) AS BOOLEAN
+    IF rechtGriff < 0 THEN RETURN FALSE
+    RETURN SPELL_CHECK(rechtGriff, wort)
+END FUNCTION
+
+' Das ganze Buch neu durchsehen; die gewaehlte Gruppe bleibt, wenn es sie noch gibt
+SUB swPruefen()
+    textHolen()
+    DIM vorher AS STRING = ""
+    IF swWahl >= 0 AND swWahl < LEN(swGruppen) THEN vorher = swGruppen[swWahl].formen[0].text
+    swGruppen = schreibweisen(swTexte(swSzenen()), stilNamen(), FUNCTION(w) swKennt(w))
+    swWahl = IIF(LEN(swGruppen) > 0, 0, -1)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(swGruppen) - 1
+        IF swGruppen[i].formen[0].text = vorher THEN swWahl = i
+    NEXT
+    swListeZeigen()
+END SUB
+
+' Je Gruppe eine Zeile: die Formen, die erste fett, dahinter wie oft es anders steht
+SUB swListeZeigen()
+    swAmZeigen = TRUE
+    GTK_LISTBOX_CLEAR(swLeiste)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(swGruppen) - 1
+        DIM g AS Schreibgruppe = swGruppen[i]
+        DIM zeile AS GTKWIDGET = GTK_BOX(FALSE, 8)
+        DIM teile AS ARRAY OF STRING = [xmlText$(f.text) FOR f IN g.formen]
+        teile[0] = "<b>" + teile[0] + "</b>"
+        DIM l AS GTKWIDGET = GTK_LABEL(JOIN$(teile, " · "))
+        GTK_SET_PROPERTY(l, "use-markup", TRUE)
+        GTK_SET_PROPERTY(l, "xalign", 0.0)
+        GTK_SET_PROPERTY(l, "ellipsize", "end")
+        GTK_ADD(zeile, l, expand: TRUE)
+        IF g.karte THEN
+            DIM k AS GTKWIDGET = GTK_LABEL("Karte")
+            GTK_ADD_CLASS(k, "zahl")
+            GTK_ADD(zeile, k)
+        END IF
+        DIM z AS GTKWIDGET = GTK_LABEL(tausender$(swAnders(g)))
+        GTK_ADD_CLASS(z, "zahl")
+        GTK_SET_PROPERTY(z, "tooltip-text", "So oft steht es anders")
+        GTK_ADD(zeile, z)
+        GTK_ADD(swLeiste, zeile)
+        GTK_SHOW(zeile)
+    NEXT
+    IF swWahl >= 0 THEN GTK_SET_SELECTED(swLeiste, swWahl)
+    swAmZeigen = FALSE
+    GTK_SET_TEXT(swSumme, swSummeText$())
+    swFormenZeigen()
+END SUB
+
+FUNCTION swSummeText$() AS STRING
+    IF LEN(swGruppen) = 0 THEN RETURN "Im ganzen Buch ist jedes Wort gleich geschrieben."
+    RETURN IIF(LEN(swGruppen) = 1, "Ein Wort steht", tausender$(LEN(swGruppen)) + " Wörter stehen") + " im Buch verschieden geschrieben."
+END FUNCTION
+
+' Die Formen der gewaehlten Gruppe; die markierte gilt, anfangs die erste
+SUB swFormenZeigen()
+    swZiel = 0
+    swAmZeigen = TRUE
+    GTK_LISTBOX_CLEAR(swFormen)
+    DIM da AS BOOLEAN = swWahl >= 0 AND swWahl < LEN(swGruppen)
+    IF da THEN
+        DIM f AS Schreibform
+        FOR EACH f IN swGruppen[swWahl].formen
+            DIM zeile AS GTKWIDGET = GTK_BOX(FALSE, 8)
+            DIM l AS GTKWIDGET = GTK_LABEL(f.text)
+            GTK_SET_PROPERTY(l, "xalign", 0.0)
+            GTK_SET_PROPERTY(l, "ellipsize", "end")
+            GTK_ADD(zeile, l, expand: TRUE)
+            DIM z AS GTKWIDGET = GTK_LABEL(swWo$(f))
+            GTK_ADD_CLASS(z, "zahl")
+            GTK_ADD(zeile, z)
+            GTK_ADD(swFormen, zeile)
+            GTK_SHOW(zeile)
+        NEXT
+        GTK_SET_SELECTED(swFormen, 0)
+    END IF
+    swAmZeigen = FALSE
+    GTK_SET_PROPERTY(swFormenTeil, "visible", da)
+    swKnoepfeZeigen()
+END SUB
+
+' "12-mal in 5 Szenen"
+FUNCTION swWo$(f AS Schreibform) AS STRING
+    RETURN tausender$(f.anzahl) + "-mal in " + tausender$(f.szenen) + IIF(f.szenen = 1, " Szene", " Szenen")
+END FUNCTION
+
+SUB swKnoepfeZeigen()
+    DIM da AS BOOLEAN = swWahl >= 0 AND swWahl < LEN(swGruppen)
+    GTK_SET_TEXT(swAlle, IIF(da, "Alle zu „" + swZielText$() + "“ …", "Alle angleichen …"))
+    GTK_SET_PROPERTY(swAlle, "sensitive", da)
+    GTK_SET_PROPERTY(swWeiter, "sensitive", da)
+    GTK_SET_PROPERTY(swZurueck, "visible", LEN(swUmschriften) > 0)
+END SUB
+
+FUNCTION swZielText$() AS STRING
+    RETURN swGruppen[swWahl].formen[swZiel].text
+END FUNCTION
+
+' Die Formen, die angeglichen werden: alle ausser der markierten
+FUNCTION swAndere() AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(swGruppen[swWahl].formen) - 1
+        IF i <> swZiel THEN ARRAY_PUSH(aus, swGruppen[swWahl].formen[i].text)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+SUB swAnsicht()
+    DIM jetzt AS BOOLEAN = swSichtbar()
+    GTK_SET_PROPERTY(swFeld, "visible", jetzt)
+    GTK_SET_CHECKED(pSw, rechts = "schreibweisen")
+    IF jetzt AND NOT swOffen THEN swPruefen()
+    swOffen = jetzt
+END SUB
+
+' Ein anderes Projekt oder keines
+SUB swVergessen()
+    swGruppen = []
+    swUmschriften = []
+    swOffen = FALSE                  ' im naechsten Buch gleich neu pruefen
+END SUB
+
+' --- Zeigen und angleichen -----------------------------------------------------------------
+
+' Zur naechsten Stelle einer anderen Form hinter der Auswahl, auch in der naechsten Szene
+SUB swNaechsteStelle()
+    IF swWahl < 0 OR swWahl >= LEN(swGruppen) THEN RETURN
+    textHolen()
+    DIM bis AS INTEGER = auswahlBis()          ' schon in der offenen Szene gezaehlt
+    DIM szenen AS ARRAY OF Eintrag = swSzenen()
+    DIM ab AS INTEGER = MAX(0, ARRAY_INDEXOF(szenen, offenEintrag))
+    DIM i, stelle, laenge AS INTEGER
+    (i, stelle, laenge) = swNaechste(swTexte(szenen), ab, bis, swAndere())
+    IF i < 0 THEN
+        melden("Nirgends mehr anders geschrieben")
+        RETURN
+    END IF
+    DIM ziel AS Eintrag = szenen[i]
+    uebersichtSetzen(FALSE)
+    IF ziel <> offenEintrag AND stueckVon(ziel) < 0 THEN
+        IF NOT szeneOeffnen(ziel) THEN RETURN
+    END IF
+    stelle = blattSzeneAb(ziel) + stelle
+    GTK_TEXT_SELECT(blatt, stelle, stelle + laenge)
+    GTK_TEXT_SCROLL_TO(blatt, stelle, 0.35)
+END SUB
+
+' "„Email“ 2-mal und „eMail“ einmal durch „E-Mail“ ersetzen?"
+FUNCTION swFrage$() AS STRING
+    DIM teile AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(swGruppen[swWahl].formen) - 1
+        DIM f AS Schreibform = swGruppen[swWahl].formen[i]
+        IF i <> swZiel THEN ARRAY_PUSH(teile, "„" + f.text + "“ " + IIF(f.anzahl = 1, "einmal", tausender$(f.anzahl) + "-mal"))
+    NEXT
+    DIM letztes AS STRING = teile[LEN(teile) - 1]
+    ARRAY_REMOVE_AT(teile, LEN(teile) - 1)
+    DIM was AS STRING = IIF(LEN(teile) = 0, letztes, JOIN$(teile, ", ") + " und " + letztes)
+    RETURN "Im ganzen Buch " + was + " durch „" + swZielText$() + "“ ersetzen?" + LF + "Titel bleiben, wie sie sind."
+END FUNCTION
+
+FUNCTION swAngleichen() AS BOOLEAN
+    IF swWahl < 0 OR swWahl >= LEN(swGruppen) THEN RETURN FALSE
+    textHolen()
+    DIM szenen AS ARRAY OF Eintrag = swSzenen()
+    DIM liste AS ARRAY OF Umschrift = einheitUmschriften(szenen, swTexte(szenen), swAndere(), swZielText$(), aendVerfolgen)
+    IF LEN(liste) = 0 THEN
+        melden("Nichts anzugleichen")
+        RETURN FALSE
+    END IF
+    DIM ziel AS STRING = swZielText$()
+    IF NOT psUmschreiben(liste) THEN RETURN FALSE
+    swUmschriften = liste
+    swPruefen()
+    melden("„" + ziel + "“ in " + tausender$(LEN(liste)) + IIF(LEN(liste) = 1, " Szene", " Szenen") + " angeglichen")
+    RETURN TRUE
+END FUNCTION
+
+SUB swZuruecknehmen()
+    textHolen()
+    DIM liste AS ARRAY OF Umschrift = umkehrungen(buch, swUmschriften, offenEintrag, offenText$())
+    DIM bleibt AS INTEGER = LEN(swUmschriften) - LEN(liste)
+    IF LEN(liste) > 0 THEN
+        IF NOT psUmschreiben(liste) THEN RETURN
+    END IF
+    swUmschriften = []
+    swPruefen()
+    melden(IIF(bleibt = 0, "Angleichen zurückgenommen", IIF(bleibt = 1, "Zurückgenommen, außer in einer Szene, die seither geändert ist", "Zurückgenommen, außer in " + tausender$(bleibt) + " Szenen, die seither geändert sind")))
+END SUB
+
+FUNCTION swBefehl(tag AS STRING) AS BOOLEAN
+    IF LEFT$(tag, 3) <> "sw_" THEN RETURN FALSE
+    SELECT CASE tag
+        CASE "sw_menue"
+            rechtsSetzen("schreibweisen", GTK_GET_CHECKED(pSw))
+        CASE "sw_zu"
+            rechtsSetzen("schreibweisen", FALSE)
+        CASE "sw_wahl"
+            IF swAmZeigen THEN RETURN TRUE
+            DIM z AS INTEGER = GTK_GET_SELECTED(swLeiste)
+            IF z >= 0 THEN
+                swWahl = z
+                swFormenZeigen()
+            END IF
+        CASE "sw_ziel"
+            IF swAmZeigen THEN RETURN TRUE
+            DIM n AS INTEGER = GTK_GET_SELECTED(swFormen)
+            IF n >= 0 THEN
+                swZiel = n
+                swKnoepfeZeigen()
+            END IF
+        CASE "sw_weiter"
+            swNaechsteStelle()
+        CASE "sw_neu"
+            swPruefen()
+        CASE "sw_alle"
+            IF swWahl >= 0 AND swWahl < LEN(swGruppen) THEN
+                IF GTK_MESSAGE$(fenster, swFrage$(), "question") = "yes" THEN swAngleichen()
+            END IF
+        CASE "sw_zurueck"
+            swZuruecknehmen()
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    RETURN TRUE
+END FUNCTION

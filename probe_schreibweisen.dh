@@ -1,0 +1,170 @@
+' Rauchzeichen -- die Probe fuer die Schreibweisen (--probe-schreibweisen):
+' Feld oeffnen, Gruppen und Formen waehlen, zu den Stellen springen,
+' angleichen und zuruecknehmen. Wie probe.dh ohne Dialoge, mit Protokoll.
+
+SUB swLesen(was AS STRING)
+    PRINT was; ": "; GTK_GET_PROPERTY_BOOL(swFeld, "visible"); " | "; GTK_GET_TEXT$(swSumme); " | "; GTK_GET_TEXT$(swAlle); " "; GTK_GET_PROPERTY_BOOL(swAlle, "sensitive"); " "; GTK_GET_PROPERTY_BOOL(swWeiter, "sensitive"); " "; GTK_GET_PROPERTY_BOOL(swZurueck, "visible"); " "; GTK_GET_CHECKED(pSw)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(swGruppen) - 1
+        PRINT IIF(GTK_GET_SELECTED(swLeiste) = i, "  > ", "    "); gruppenZeile$(swGruppen[i]); IIF(swGruppen[i].karte, " (Karte)", ""); " "; swAnders(swGruppen[i])
+    NEXT
+    IF swWahl >= 0 THEN
+        PRINT "  Formen:"; GTK_GET_PROPERTY_BOOL(swFormenTeil, "visible");
+        FOR i = 0 TO LEN(swGruppen[swWahl].formen) - 1
+            PRINT IIF(GTK_GET_SELECTED(swFormen) = i, " >", " "); swGruppen[swWahl].formen[i].text; " "; swWo$(swGruppen[swWahl].formen[i]);
+        NEXT
+        PRINT
+    END IF
+END SUB
+
+' Welche Szene offen ist und was darauf ausgewaehlt
+SUB swBlatt(was AS STRING)
+    DIM a AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
+    PRINT was; ": "; offenEintrag.titel; " "; a; " ["; MID$(letzterText, a, GTK_TEXT_GET_SELECTION_END(blatt) - a); "]"
+END SUB
+
+' Die Dateien der Szenen, wie sie auf der Platte stehen
+SUB swPlatte(was AS STRING)
+    DIM e AS Eintrag
+    PRINT was; ":"
+    FOR EACH e IN buch.liste
+        IF e.art = "szene" THEN PRINT "  "; REPLACE$(TRIM$(szenenText$(buch, e)), LF, "/")
+    NEXT
+END SUB
+
+SUB swWaehlen(gruppe AS INTEGER, form AS INTEGER)
+    GTK_SET_SELECTED(swLeiste, gruppe)
+    beiSignal("sw_wahl", "row-selected")
+    IF form < 0 THEN RETURN
+    GTK_SET_SELECTED(swFormen, form)
+    beiSignal("sw_ziel", "row-selected")
+END SUB
+
+SUB probeSchreibweisenSchritt()
+    schritt = schritt + 1
+    SELECT CASE schritt
+        CASE 1
+            ' ohne Projekt gibt es kein Buch, das einheitlich sein koennte
+            beiSignal("sw_menue", "activate")
+            PRINT "Ohne Projekt: ["; rechts; "] "; GTK_GET_PROPERTY_BOOL(pSw, "sensitive"); " "; GTK_GET_PROPERTY_BOOL(swFeld, "visible")
+            GTK_SET_TEXT(blatt, "# Der Rauch" + LF + "## Auf" + LF + "Anna-Lena schrieb eine E-Mail. Die Email kam an. Elanda las sie." + LF + "* * *" + LF + "Annalena sah Elenda. Email, E-Mail und noch eine E-Mail." + LF + "* * *" + LF + "Nichts. Keine E-Mail." + LF + "## Ab" + LF + "Am Ende rief Anna-Lena: Email! Eine E-Mail. Das Café, das Café, das Cafe." + LF)
+        CASE 2
+            PRINT projektNeu(datenOrdner + "/Buch", TRUE)
+            karteNeu("figur", "Elanda")
+            GTK_SET_CHECKED(pSw, TRUE)
+            beiSignal("sw_menue", "activate")
+            PRINT "Rechts: "; rechts
+            einstellungenSichern()
+            PRINT "Gesichert: ["; einstText$("ansicht.rechts", "?"); "]"
+            swLesen("Offen")
+            ' eine andere Gruppe, eine andere Form
+            swWaehlen(1, 1)
+            swLesen("Gewaehlt")
+            PRINT swFrage$()
+            swWaehlen(2, 1)
+            PRINT swFrage$()
+            swWaehlen(2, 0)
+            PRINT swFrage$()
+            ' eine andere Gruppe: wieder gilt ihre erste Form
+            swWaehlen(2, 1)
+            swWaehlen(1, -1)
+            PRINT "Nur die Gruppe: "; swZielText$(); " "; GTK_GET_SELECTED(swFormen)
+            ' von Stelle zu Stelle, auch in die naechste Szene und wieder nach vorn
+            swWaehlen(0, 0)
+            GTK_TEXT_SET_CURSOR(blatt, 0)
+            DIM i AS INTEGER
+            FOR i = 1 TO 5
+                beiSignal("sw_weiter", "clicked")
+                swBlatt("Naechste")
+            NEXT
+            ' aus der Uebersicht heraus kommt der Text wieder nach vorn
+            uebersichtSetzen(TRUE)
+            beiSignal("sw_weiter", "clicked")
+            PRINT "Uebersicht: "; ueberAn
+            ' ein ganzes Kapitel auf dem Blatt: es bleibt
+            PRINT JOIN$([e.art + ":" + e.titel FOR e IN buch.liste], " | ")
+            projektKlick(0)
+            GTK_TEXT_SET_CURSOR(blatt, 0)
+            FOR i = 1 TO 3
+                beiSignal("sw_weiter", "clicked")
+                swBlatt("Im Kapitel " + STR$(amStueck()))
+            NEXT
+            projektKlick(2)
+            ' was inzwischen geschrieben ist, zaehlt erst nach "Neu pruefen"
+            swWaehlen(0, 1)
+            GTK_TEXT_SET_CURSOR(blatt, 0)
+            GTK_TEXT_INSERT(blatt, "Noch eine Email. ")
+            textHolen()
+            PRINT "Getippt: "; swGruppen[swWahl].formen[1].anzahl
+            ansichtAnwenden()
+            PRINT "Nach dem Zeichnen: "; swGruppen[swWahl].formen[1].anzahl
+            beiSignal("sw_neu", "clicked")
+            swLesen("Neu geprueft")
+        CASE 3
+            ' Email wird E-Mail, am Satzanfang wie mitten drin
+            swWaehlen(0, 0)
+            swPlatte("Vorher")
+            PRINT swAngleichen(); " "; GTK_GET_TEXT$(statusLinks)
+            swPlatte("Nachher")
+            PRINT "Blatt: "; letzterText
+            swLesen("Nachher")
+            ' eine Szene ist seither anders: sie bleibt
+            szeneOeffnen(buch.liste[nachbarSzene(buch, LEN(buch.liste), FALSE)])
+            GTK_TEXT_INSERT(blatt, "Neu. ")
+            textHolen()
+            beiSignal("sw_zurueck", "clicked")
+            PRINT GTK_GET_TEXT$(statusLinks)
+            swPlatte("Zurueck")
+            swLesen("Zurueck")
+        CASE 4
+            ' mit Aenderungen verfolgen bleibt das Alte geloescht stehen
+            aendVerfolgen = TRUE
+            swWaehlen(0, 1)
+            PRINT swAngleichen(); " "; GTK_GET_TEXT$(statusLinks)
+            swPlatte("Verfolgt")
+            aendVerfolgen = FALSE
+            ' bis alles gleich ist
+            DIM runden AS INTEGER = 0
+            WHILE LEN(swGruppen) > 0 AND runden < 10
+                swWaehlen(0, 0)
+                swAngleichen()
+                PRINT GTK_GET_TEXT$(swSumme)
+                runden = runden + 1
+            WEND
+            swLesen("Alles gleich")
+            PRINT "Formen zu sehen: "; GTK_GET_PROPERTY_BOOL(swFormenTeil, "visible")
+            beiSignal("sw_zu", "clicked")
+            PRINT "Geschlossen: ["; rechts; "] "; GTK_GET_PROPERTY_BOOL(swFeld, "visible"); " "; GTK_GET_CHECKED(pSw)
+            GTK_SET_CHECKED(pSw, TRUE)
+            beiSignal("sw_menue", "activate")
+            ' im Fokus und ohne Projekt ist das Feld zu
+            fokusSetzen(TRUE)
+            PRINT "Im Fokus: "; GTK_GET_PROPERTY_BOOL(swFeld, "visible")
+            fokusSetzen(FALSE)
+            projektSchliessen()
+            PRINT "Zu: "; GTK_GET_PROPERTY_BOOL(swFeld, "visible"); " "; LEN(swGruppen); " "; LEN(swUmschriften)
+            ' ein anderes Buch: gleich neu geprueft
+            GTK_SET_TEXT(blatt, "# Neu" + LF + "## Eins" + LF + "Email und E-Mail und E-Mail. Cafe und Café." + LF)
+            PRINT projektNeu(datenOrdner + "/Buch2", TRUE)
+            GTK_SET_CHECKED(pSw, TRUE)
+            beiSignal("sw_menue", "activate")
+            swLesen("Neues Buch")
+            ' inzwischen ueberall gleich geschrieben
+            GTK_SET_TEXT(blatt, "E-Mail und E-Mail und E-Mail. Cafe und Café.")
+            swWaehlen(1, 0)
+            beiSignal("sw_weiter", "clicked")
+            PRINT "Weiter: "; GTK_GET_TEXT$(statusLinks)
+            swWaehlen(0, 0)
+            PRINT swAngleichen(); " "; GTK_GET_TEXT$(statusLinks)
+            ' ein drittes Buch, ohne das zweite vorher zu schliessen
+            GTK_SET_TEXT(blatt, "# Drei" + LF + "## Eins" + LF + "Anna Lena und Annalena." + LF)
+            PRINT projektNeu(datenOrdner + "/Buch3", TRUE)
+            swLesen("Drittes Buch")
+            projektSchliessen()
+            pfad = ""
+            textSetzen("Rauk")
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(ruheMs + 4 * TAKT_MS, "probe")
+END SUB

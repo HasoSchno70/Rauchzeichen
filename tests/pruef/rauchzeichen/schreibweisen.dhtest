@@ -1,0 +1,203 @@
+' Schreibweisen vereinheitlichen ohne Oberflaeche: was als dasselbe Wort
+' gilt, welche Gruppen entstehen, welche Form vorn steht, wie ersetzt wird.
+
+=== schluessel und nah
+IMPORT "sw.dh"
+PRINT JOIN$([w + "=" + swSchluessel$(w) FOR w IN ["E-Mail", "Email", "Anna Lena", "Müller", "Mueller", "Straße", "Café", "Delphin", "geht's", "Señor", "Ça", "Bär", "Köln", "voilà", "Île", "Hôtel", "Ragoût"]], " ")
+PRINT swOhneSz$("Straße"); " "; swOhneSz$("Strasse")
+PRINT swNah("elanda", "elenda"); swNah("elanda", "elnada"); swNah("elanda", "eland"); swNah("elanda", "elandra"); swNah("elanda", "xlanda"); swNah("elanda", "elanda")
+PRINT swNah("elanda", "elxndy"); swNah("elanda", "eladna"); swNah("elanda", "elan"); swNah("elanda", "elandaxy"); swNah("ab", "ba"); swNah("elanda", "exlandy")
+--- datei sw.dh
+IMPORT "{sammlung}/_schreibweisen.dh"
+--- erwartet
+E-Mail=email Email=email Anna Lena=annalena Müller=mueller Mueller=mueller Straße=strasse Café=cafe Delphin=delfin geht's=gehts Señor=senor Ça=ca Bär=baer Köln=koeln voilà=voila Île=ile Hôtel=hotel Ragoût=ragout
+straße strasse
+TRUETRUETRUETRUETRUEFALSE
+FALSETRUEFALSEFALSETRUEFALSE
+
+=== mit und ohne bindestrich, leerzeichen, umlaut, akzent
+IMPORT "sw.dh"
+gruppen(["Die E-Mail kam. Eine Email, noch eine E-Mail. Anna-Lena las. Annalena schrieb Anna Lena.", "Müller und Mueller tranken Kaffee im Café, nicht im Cafe. Delphin, Delfin, Delfin.", "Email-Adresse, E-Mail-Adresse. Geht's? Gehts!"], [])
+--- datei sw.dh
+IMPORT "{sammlung}/_schreibweisen.dh"
+--- erwartet
+schreibung: Anna Lena (1) · Anna-Lena (1) · Annalena (1) – 1/1/1 anders 2
+schreibung: E-Mail (3) · Email (2) – 2/2 anders 2
+schreibung: Cafe (1) · Café (1) – 1/1 anders 1
+schreibung: Delfin (2) · Delphin (1) – 1/1 anders 1
+schreibung: E-Mail-Adresse (1) · Email-Adresse (1) – 1/1 anders 1
+schreibung: Geht's (1) · Gehts (1) – 1/1 anders 1
+schreibung: Mueller (1) · Müller (1) – 1/1 anders 1
+.
+
+=== was keine andere schreibweise ist
+IMPORT "sw.dh"
+' gross und klein allein nicht, kurze Woerter nicht, zwei kleine Woerter nicht
+gruppen(["Das das DAS. A-Z und AZ. Er tat es, indem er in dem Haus blieb. Ein Satz. Von 100-200 bis 100200.", "Anna Lena kam. Peter Paul ging."], [])
+' zwei Paare allein auch nicht
+gruppen(["Anna Lena kam. Ann Alena ging."], [])
+' ein Paar zaehlt nur, wenn es das Wort zusammen gibt
+gruppen(["Anna Lena kam. Annalena ging. Peter Paul blieb."], [])
+' nur mit einem Leerzeichen dazwischen, beide gross
+gruppen(["Erst Anna, Lena, dann anna Lena und Anna lena. Annalena ging."], [])
+--- datei sw.dh
+IMPORT "{sammlung}/_schreibweisen.dh"
+--- erwartet
+.
+.
+schreibung: Anna Lena (1) · Annalena (1) – 1/1 anders 1
+.
+.
+
+=== ss und ß
+IMPORT "sw.dh"
+' kennt das Woerterbuch beide, sind es zwei Woerter
+bekannt = ["Masse", "Maße", "Straße", "dass"]
+gruppen(["Die Masse und das Maße. Strasse, Straße, Straße. Er sagte, dass. Daß nicht, daß auch nicht."], [])
+' ohne Woerterbuch steht alles zusammen
+bekannt = []
+gruppen(["Die Masse und das Maße."], [])
+--- datei sw.dh
+IMPORT "{sammlung}/_schreibweisen.dh"
+--- erwartet
+schreibung: Straße (2) · Strasse (1) – 1/1 anders 1
+schreibung: daß (2) · dass (1) – 1/1 anders 1
+.
+schreibung: Masse (1) · Maße (1) – 1/1 anders 1
+.
+
+=== welche form vorn steht
+IMPORT "sw.dh"
+' die haeufigste; gleich oft die, die das Woerterbuch kennt; sonst nach dem Alphabet
+bekannt = ["Delfin", "Café"]
+gruppen(["Delphin, Delfin. Cafe, Café. Email, Email, E-Mail."], [])
+' gross und klein zaehlen zusammen; gezeigt wird die haeufigere, gleich oft die kleine
+gruppen(["Daß. daß. dass, dass, dass. Kaffee-Tasse. kaffee-tasse. Kaffeetasse, Kaffeetasse, Kaffeetasse. Kaffee-tasse, Kaffee-tasse."], [])
+' der Name einer Karte steht vorn, auch wenn er seltener ist
+gruppen(["Annalena, Annalena, Annalena und Anna-Lena."], ["Anna-Lena", "Bruno"])
+--- datei sw.dh
+IMPORT "{sammlung}/_schreibweisen.dh"
+--- erwartet
+schreibung: Café (1) · Cafe (1) – 1/1 anders 1
+schreibung: Delfin (1) · Delphin (1) – 1/1 anders 1
+schreibung: Email (2) · E-Mail (1) – 1/1 anders 1
+.
+schreibung: Kaffee-tasse (4) · Kaffeetasse (3) – 1/1 anders 3
+schreibung: dass (3) · daß (2) – 1/1 anders 2
+.
+schreibung Karte: Anna-Lena (1) · Annalena (3) – 1/1 anders 3
+.
+
+=== namen der karten mit einem buchstaben anders
+IMPORT "sw.dh"
+bekannt = ["Eland"]
+gruppen(["Elanda kam. Elenda ging, ELENDA rief. Elandra auch. Eland ist ein Tier. Elandas Hund. Elan sprang. Ednala. Alanda. Ein elando. Lena, Lene. Thorne und Thorn, Thorne."], ["Elanda Thorne", "Lena"])
+' zwei Karten, die sich aehnlich schreiben, sind zwei Namen
+gruppen(["Elanda und Elenda."], ["Elanda", "Elenda"])
+' ein Name, der im Text gar nicht steht, gibt keine Gruppe
+gruppen(["Elenda ging."], ["Elanda"])
+' was schon eine Schreibweise ist, kommt nicht noch einmal
+gruppen(["Elanda, Élanda, Elända."], ["Elanda"])
+--- datei sw.dh
+IMPORT "{sammlung}/_schreibweisen.dh"
+--- erwartet
+name Karte: Elanda (1) · Elenda (2) · Elandra (1) – 1/1/1 anders 3
+name Karte: Thorne (2) · Thorn (1) – 1/1 anders 1
+.
+.
+.
+schreibung Karte: Elanda (1) · Élanda (1) – 1/1 anders 1
+name Karte: Elanda (1) · Elända (1) – 1/1 anders 1
+.
+
+=== gezaehlt je szene, sortiert nach dem, was anders steht
+IMPORT "sw.dh"
+gruppen(["Email. Café.", "Email, Email. Cafe.", "E-Mail. Cafe, Cafe, Café, Café.", "Nichts.", "Nur eine email.", "Viele Emails."], [])
+--- datei sw.dh
+IMPORT "{sammlung}/_schreibweisen.dh"
+--- erwartet
+schreibung: Cafe (3) · Café (3) – 2/2 anders 3
+schreibung: Email (4) · E-Mail (1) – 3/1 anders 1
+.
+
+=== bildwege und geloeschtes zaehlen nicht
+IMPORT "sw.dh"
+gruppen(["Ein Bild:" + LF + "![Ein Bild](bilder/E-Mail.png)" + LF + "Die Email {--E-Mail--} kam.", "Nur Email."], [])
+gruppen(["Die Email {--Mail--}{++E-Mail++} kam."], [])
+--- datei sw.dh
+IMPORT "{sammlung}/_schreibweisen.dh"
+--- erwartet
+.
+schreibung: E-Mail (1) · Email (1) – 1/1 anders 1
+.
+
+=== angleichen
+IMPORT "sw.dh"
+' gross am Satzanfang bleibt gross, ganze Woerter, Gross und klein gleich
+PRINT einheitlich$("Email und email. EMAIL. Emails. Die Email-Adresse. {--Email--}", ["Email"], "E-Mail", FALSE)
+PRINT einheitlich$("daß Daß dass", ["daß"], "dass", FALSE)
+PRINT einheitlich$("Anna Lena, Annalena und Anna-Lena.", ["Anna Lena", "Annalena"], "Anna-Lena", FALSE)
+' das Ziel selbst bleibt, auch klein geschrieben
+PRINT einheitlich$("Email E-Mail e-mail", ["E-Mail", "Email"], "E-Mail", FALSE)
+' mit Aenderungen verfolgen
+PRINT einheitlich$("Email hier, Email da", ["Email"], "E-Mail", TRUE)
+PRINT einheitlich$("{++Email++} neu", ["Email"], "E-Mail", TRUE)
+PRINT einheitlich$("nichts", ["Email"], "E-Mail", TRUE)
+--- datei sw.dh
+IMPORT "{sammlung}/_schreibweisen.dh"
+--- erwartet
+E-Mail und E-Mail. E-Mail. Emails. Die E-Mail-Adresse. {--Email--}
+dass Dass dass
+Anna-Lena, Anna-Lena und Anna-Lena.
+E-Mail E-Mail e-mail
+{--Email--}{++E-Mail++} hier, {--Email--}{++E-Mail++} da
+{++E-Mail++} neu
+nichts
+
+=== umschriften
+IMPORT "sw.dh"
+DIM s AS ARRAY OF Eintrag = [NEW Eintrag("szene", "Eins", "a.md"), NEW Eintrag("szene", "Zwei", "b.md"), NEW Eintrag("szene", "Drei", "c.md")]
+DIM u AS Umschrift
+FOR EACH u IN einheitUmschriften(s, ["Email da.", "Nichts.", "Eine email, eine Email."], ["Email"], "E-Mail", FALSE)
+    PRINT u.eintrag.titel; ": "; u.vorher; " -> "; u.nachher
+NEXT
+PRINT LEN(einheitUmschriften(s, ["a", "b", "c"], ["Email"], "E-Mail", FALSE))
+--- datei sw.dh
+IMPORT "{sammlung}/_schreibweisen.dh"
+--- erwartet
+Eins: Email da. -> E-Mail da.
+Drei: Eine email, eine Email. -> Eine E-Mail, eine E-Mail.
+0
+
+=== naechste stelle
+IMPORT "sw.dh"
+SUB n(texte AS ARRAY OF STRING, ab AS INTEGER, pos AS INTEGER, formen AS ARRAY OF STRING)
+    DIM a, b, c AS INTEGER
+    (a, b, c) = swNaechste(texte, ab, pos, formen)
+    PRINT a; " "; b; " "; c
+END SUB
+DIM t AS ARRAY OF STRING = ["x Email", "nichts", "Email E-Mail eMail"]
+' hinter der Stelle in derselben Szene, die naehere von zwei Formen
+n(t, 2, 0, ["eMail", "Email"])
+n(t, 2, 3, ["Email", "eMail"])
+n(["x E-Mail Email"], 0, 0, ["Email", "E-Mail"])
+' sonst in der naechsten Szene, am Ende wieder von vorn
+n(t, 0, 5, ["Email"])
+n(["x Email", "nichts"], 0, 5, ["Email"])
+n(["x Email", "nichts"], 1, 0, ["Email"])
+' nur noch davor in derselben
+n(["a Email b"], 0, 4, ["Email"])
+n(["nichts"], 0, 0, ["Email"])
+n([], 0, 0, ["Email"])
+--- datei sw.dh
+IMPORT "{sammlung}/_schreibweisen.dh"
+--- erwartet
+2 0 5
+2 13 5
+0 2 6
+2 0 5
+0 2 5
+0 2 5
+0 2 5
+-1 -1 0
+-1 -1 0

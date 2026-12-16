@@ -27,7 +27,43 @@ hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text. Wird es
 niedrig, zeigt die Leiste links nur noch die Sinnbilder.
 
-## Stand: Stufe 44 – Druckfertig für den Selbstverlag
+## Stand: Stufe 45 – Namen und Begriffe einheitlich
+
+**Ein Wort, eine Schreibweise:** Über ein langes Buch schleicht sich ein,
+dass dasselbe Wort mal so, mal so dasteht – *E-Mail* und *Email*,
+*Anna-Lena* und *Annalena*, *Café* und *Cafe*, *Müller* und *Mueller*.
+*Rechtschreibung* → *Schreibweisen vereinheitlichen* (Strg+Umschalt+F4)
+öffnet rechts ein Feld, das das ganze Buch durchsieht.
+
+- **Was als dieselbe Schreibweise gilt:** mit und ohne Bindestrich,
+  Apostroph oder Leerzeichen (*Anna Lena*, wenn es *Annalena* auch gibt),
+  ä/ae, ö/oe, ü/ue, ß/ss, ph/f und Akzente (*Café*, *Señor*). Groß und klein
+  allein zählt nicht – *Das* am Satzanfang ist kein anderes Wort.
+- **Namen der Karten:** Steht ein Name einer Figur, eines Orts oder einer
+  Sache mit einem Buchstaben anders im Text (*Elenda* statt *Elanda*,
+  vertauscht, einer zu viel oder zu wenig), steht er in der Liste, mit
+  *Karte* daneben. Gebeugte Formen (*Elandas*) und Wörter, die das Wörterbuch
+  kennt, bleiben draußen.
+- **Die Liste:** je Wort eine Zeile mit allen Formen und wie oft sie stehen,
+  oben, was am häufigsten anders steht. Darunter die Formen des gewählten
+  Worts, jeweils mit „12-mal in 5 Szenen“. Vorgeschlagen ist der Name der
+  Karte, sonst die häufigste Form, bei Gleichstand die, die das Wörterbuch
+  kennt; ein Klick auf eine andere Form macht sie zur geltenden.
+- **Nächste Stelle** springt zur nächsten anderen Schreibung, auch in die
+  nächsten Szenen und am Ende wieder vorn – im Kapitel am Stück bleibt das
+  Kapitel auf dem Blatt.
+- **Alle angleichen** setzt nach einer Rückfrage die geltende Form an jede
+  Stelle, in allen Szenen; wo ein Wort groß anfängt, fängt auch die neue
+  Form groß an. Mit *Änderungen verfolgen* bleibt das Alte als gelöscht
+  stehen. *Letztes Angleichen zurücknehmen* holt es zurück, außer in Szenen,
+  die man seither geändert hat.
+- **ß und ss:** Kennt das Wörterbuch beide Formen (*Masse*, *Maße*), sind es
+  zwei Wörter und keine Schreibweisen.
+- **Noch nicht:** Titel von Szenen und Kapiteln bleiben, wie sie sind; Wörter
+  aus zwei Teilen erkennt Rauchzeichen nur, wenn beide groß anfangen. Was man
+  nach dem Öffnen schreibt, zählt erst nach *Neu prüfen*.
+
+Aus Stufe 44 – Druckfertig für den Selbstverlag:
 
 **Ein Buch zum Drucken lassen:** Wer bei KDP, BoD, epubli oder tredition
 selbst verlegt, braucht zwei PDFs: den Innenteil und den Umschlag. Unter
@@ -1314,6 +1350,8 @@ für RTF, mit Dateien wie aus Word und LibreOffice und allen Sonderzeichen,
 Status, Labels, Fußnoten, Kommentaren, Schnappschüssen, Karten und Recherche,
 `druck.dhtest` die Druckvorlage mit Bund, rechten Kapiteln und Prüfung, den
 Umschlag mit Rücken, Bild und Klappentext, am gezeichneten Bild gemessen,
+`schreibweisen.dhtest` welche Schreibweisen als dasselbe Wort gelten, die
+Namen der Karten, welche Form vorn steht, das Angleichen und die nächste Stelle,
 `sicherung.dhtest` wann eine Sicherung entsteht, welche bleiben und was beim
 Zurückholen geschieht, `vergleich.dhtest` was zwischen zwei Texten weg und was neu ist,
 `zuletzt.dhtest` die Liste hinter der Startseite und die Einbände,
@@ -1433,7 +1471,8 @@ und `GTK_CANVAS_SAVE` für das Bild in einer Datei. Die Bilder auf den Karten ze
 41. ~~RTF öffnen und speichern~~
 42. ~~Aus Word auch Textfelder und Zeichnungen übernehmen~~
 43. ~~Scrivener-Projekte übernehmen~~
-44. ~~Druckfertiges PDF fürs Selbstverlegen~~ (dieser Stand)
+44. ~~Druckfertiges PDF fürs Selbstverlegen~~
+45. ~~Namen und Begriffe einheitlich~~ (dieser Stand)
 
 ## Lizenz
 

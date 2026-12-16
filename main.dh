@@ -102,6 +102,7 @@ IMPORT "kern/projekt.dh"
 IMPORT "kern/kapitel.dh"
 IMPORT "kern/daneben.dh"
 IMPORT "kern/projektsuche.dh"
+IMPORT "kern/schreibweisen.dh"
 IMPORT "kern/karten.dh"
 IMPORT "kern/recherche.dh"
 IMPORT "kern/uebersicht.dh"
@@ -184,6 +185,7 @@ DIM probeWord AS BOOLEAN = FALSE
 DIM probeBilder AS BOOLEAN = FALSE
 DIM probeSyn AS BOOLEAN = FALSE
 DIM probeSuche AS BOOLEAN = FALSE
+DIM probeSchreibweisen AS BOOLEAN = FALSE
 DIM probeKapitel AS BOOLEAN = FALSE
 DIM probeVorlesen AS BOOLEAN = FALSE
 DIM probeFormat AS BOOLEAN = FALSE
@@ -291,6 +293,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-suche" THEN
         probe = TRUE
         probeSuche = TRUE
+    ELSEIF ARG$(ai) = "--probe-schreibweisen" THEN
+        probe = TRUE
+        probeSchreibweisen = TRUE
     ELSEIF ARG$(ai) = "--probe-format" THEN
         probe = TRUE
         probeFormat = TRUE
@@ -342,7 +347,7 @@ DIM blattBildFehl AS MAP OF BOOLEAN ' was sich nicht lesen liess, damit es nicht
 DIM autoSichern AS BOOLEAN = einstJa("datei.automatisch", TRUE)
 DIM aendVerfolgen AS BOOLEAN = einstJa("bearbeiten.verfolgen", FALSE)   ' Aenderungen verfolgen (ansicht/aenderungen.dh)
 DIM rechts AS STRING = einstText$("ansicht.rechts", "szene")   ' was rechts steht: "", "karten", "szene", "fassungen", "recherche", "korrektur", "stil", "synonyme", "sicherungen", "ausgabe", "drucken", "statistik", "notizen" oder "suche"
-IF ARRAY_INDEXOF(["ausgabe", "suche", "korrektur", "sicherungen", "drucken", "beziehung"], rechts) >= 0 THEN rechts = ""     ' das geht erst auf Zuruf auf
+IF ARRAY_INDEXOF(["ausgabe", "suche", "korrektur", "sicherungen", "drucken", "beziehung", "schreibweisen"], rechts) >= 0 THEN rechts = ""     ' das geht erst auf Zuruf auf
 DIM fokus AS BOOLEAN = FALSE
 DIM suchOffen AS BOOLEAN = FALSE
 
@@ -756,6 +761,14 @@ DIM psGeplant AS BOOLEAN = FALSE
 DIM psUmschriften AS ARRAY OF Umschrift ' das letzte Ersetzen, zum Zuruecknehmen
 DIM psTitelUmschriften AS ARRAY OF Umschrift ' und die Titel, die es umbenannt hat
 
+' --- Zustand der Schreibweisen (ansicht/schreibweisen.dh) -----------------------
+DIM swGruppen AS ARRAY OF Schreibgruppe
+DIM swWahl AS INTEGER = -1          ' die gewaehlte Gruppe
+DIM swZiel AS INTEGER = 0           ' die Form darin, die gelten soll
+DIM swOffen AS BOOLEAN = FALSE      ' war das Feld schon offen (dann ist geprueft)
+DIM swAmZeigen AS BOOLEAN = FALSE   ' die Listen werden gerade gefuellt: ihre Signale zaehlen nicht
+DIM swUmschriften AS ARRAY OF Umschrift ' das letzte Angleichen, zum Zuruecknehmen
+
 ' --- GTK finden ----------------------------------------------------------
 ' Zuerst, was GTK_INIT selbst findet (neben dem Modul, DHRT_GTK_PATH, Suchweg),
 ' unter Windows dann Programme, die GTK 3 mitbringen.
@@ -977,6 +990,7 @@ SUB ansichtAnwenden()
     stilAktualisieren()
     rechtAktualisieren()
     psAnsicht()
+    swAnsicht()
     randJetzt = -1
     spalteAnpassen()
     fokusAuszeichnen()
@@ -1616,7 +1630,7 @@ SUB einstellungenSichern()
     einstSetzenJa("ansicht.nachzeit", strangNachZeit)
     ausgabeSichern()
     ausgabeMerken()
-    einstSetzen("ansicht.rechts", IIF(ARRAY_INDEXOF(["ausgabe", "suche", "korrektur", "sicherungen", "drucken", "beziehung"], rechts) >= 0, "", rechts))
+    einstSetzen("ansicht.rechts", IIF(ARRAY_INDEXOF(["ausgabe", "suche", "korrektur", "sicherungen", "drucken", "beziehung", "schreibweisen"], rechts) >= 0, "", rechts))
     einstSetzen("ansicht.stil", JOIN$(stilWahl, " "))
     einstSetzenJa("recht.an", rechtAn)
     einstSetzen("recht.woerterbuch", rechtWahl)
@@ -1744,7 +1758,7 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
         absatzSetzen(MID$(tag, 7))
         RETURN FALSE
     END IF
-    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR nbBefehl(tag) OR sicherungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR gramBefehl(tag) OR kkBefehl(tag) OR ausgabeBefehl(tag) OR druckBefehl(tag) OR vorlagenBefehl(tag) OR psBefehl(tag) OR vorleseBefehl(tag) OR bildBefehl(tag) OR tabelleBefehl(tag) OR aendBefehl(tag) OR synBefehl(tag) OR statBefehl(tag) OR noBefehl(tag) OR exposeBefehl(tag) OR farbBefehl(tag) OR beziehungBefehl(tag) THEN RETURN FALSE
+    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR nbBefehl(tag) OR sicherungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR gramBefehl(tag) OR kkBefehl(tag) OR ausgabeBefehl(tag) OR druckBefehl(tag) OR vorlagenBefehl(tag) OR psBefehl(tag) OR swBefehl(tag) OR vorleseBefehl(tag) OR bildBefehl(tag) OR tabelleBefehl(tag) OR aendBefehl(tag) OR synBefehl(tag) OR statBefehl(tag) OR noBefehl(tag) OR exposeBefehl(tag) OR farbBefehl(tag) OR beziehungBefehl(tag) THEN RETURN FALSE
     SELECT CASE tag
         CASE "takt"
             IF textNeu THEN textHolen()
@@ -1958,6 +1972,8 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
                 probeFormatSchritt()
             ELSEIF probeSuche THEN
                 probeSucheSchritt()
+            ELSEIF probeSchreibweisen THEN
+                probeSchreibweisenSchritt()
             ELSEIF probeVorlesen THEN
                 probeVorlesenSchritt()
             ELSEIF probeAusgabe THEN
@@ -2043,6 +2059,7 @@ IMPORT "ansicht/stilpruefung.dh"
 IMPORT "ansicht/rechtschreibung.dh"
 IMPORT "ansicht/grammatik.dh"
 IMPORT "ansicht/korrektur.dh"
+IMPORT "ansicht/schreibweisen.dh"
 IMPORT "ansicht/uebersicht.dh"
 IMPORT "ansicht/pinnwand.dh"
 IMPORT "ansicht/zeitstrahl.dh"
@@ -2143,6 +2160,7 @@ IMPORT "probe_word.dh"
 IMPORT "probe_bilder.dh"
 IMPORT "probe_synonyme.dh"
 IMPORT "probe_suche.dh"
+IMPORT "probe_schreibweisen.dh"
 IMPORT "probe_kapitel.dh"
 IMPORT "probe_vorlesen.dh"
 IMPORT "probe_format.dh"
