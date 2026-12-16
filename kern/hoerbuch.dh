@@ -11,6 +11,9 @@
 ' Braucht vorlesen (Lesesatz, lesesaetze), projekt, markdown (zeilenArt$).
 
 CONST HOER_LISTE = "Wiedergabeliste.m3u"
+' MP3 spielt jedes Geraet, Opus ist halb so gross, WAV ist ungepackt (115 MB je Stunde)
+CONST HOER_FORMATE = ["MP3", "Opus", "WAV"]
+CONST HOER_ENDUNGEN = [".mp3", ".opus", ".wav"]
 
 CLASS Hoerstueck
     DIM name AS STRING              ' "03 Das Hafenamt" -- so heisst die Datei, ohne .wav

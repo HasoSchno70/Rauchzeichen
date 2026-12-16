@@ -92,6 +92,7 @@ IMPORT "gtk"
 IMPORT "regex"
 IMPORT "httpd"
 IMPORT "audio"
+IMPORT "audioenc"
 IMPORT "kern/text.dh"
 IMPORT "kern/datei.dh"
 IMPORT "kern/einstellungen.dh"
@@ -549,7 +550,10 @@ DIM hoerNr AS INTEGER = 0           ' jedes hat seinen eigenen Takt
 DIM hoerPlan AS ARRAY OF Hoerstueck
 DIM hoerStueck AS INTEGER = 0       ' an dieser Datei wird gesprochen
 DIM hoerSatz AS INTEGER = 0         ' und an diesem Satz darin
-DIM hoerTeile AS ARRAY OF BUFFER    ' was davon schon gesprochen ist
+DIM hoerTeile AS ARRAY OF BUFFER    ' was davon schon gesprochen ist (WAV)
+DIM hoerEnc AS AUDIOENC             ' die Datei, in die es geht (MP3, Opus)
+DIM hoerEncOffen AS BOOLEAN = FALSE
+DIM hoerFormatNr AS INTEGER = CLAMP(einstZahl("hoerbuch.format", 0), 0, LEN(HOER_FORMATE) - 1)
 DIM hoerForm AS Wavform             ' NIL bis zum ersten Satz
 DIM hoerOrdner AS STRING = ""
 DIM hoerDateien AS ARRAY OF STRING  ' was fertig ist
@@ -1685,6 +1689,7 @@ SUB einstellungenSichern()
     einstSetzen("recht.synonyme", synEigene)
     einstSetzen("vorlesen.stimme", leseStimme)
     einstSetzen("vorlesen.tempo", STR$(leseTempoNr))
+    einstSetzen("hoerbuch.format", STR$(hoerFormatNr))
     schreibtageMerken()
     einstSetzen("schreiben.tag", schreibtag.tag)
     einstSetzen("schreiben.woerter", STR$(schreibtag.woerter))

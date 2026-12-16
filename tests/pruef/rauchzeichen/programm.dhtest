@@ -170,6 +170,9 @@ synonyme=
 stimme=
 tempo=2
 
+[hoerbuch]
+format=0
+
 [schreiben]
 tag=t
 woerter=18
@@ -2965,7 +2968,7 @@ Sprints: T-0 jetzt 10 10 5 5; T-0 jetzt 2 10 1 5;
 Beim Beenden: 3 3 1 10 0 5
 Ende.
 
-=== hoerbuch: je ueberschrift und kapitel eine datei, ordner, abbrechen, alter takt, offene szene
+=== hoerbuch: je ueberschrift und kapitel eine datei, ordner, abbrechen, alter takt, offene szene, mp3, opus, halbes kapitel
 IMPORT "rz.dh"
 --- datei rz.dh
 IMPORT "{sammlung}/../../../main.dh"
@@ -2979,6 +2982,8 @@ RAUCHZEICHEN_STUMM=30
 --- argumente
 --probe-hoerbuch
 --- erwartet
+Vorgabe: MP3
+Format: WAV
     01 Die Glut: Die Glut (400) Erster Satz. (120) Zweiter Satz. (400) Dritter Satz. (900)
     02 Am Fluss: Am Fluss (400) Vierter Satz. (900) Fünfter Satz. (900)
 Vorher: FALSE | Als _Hörbuch speichern … | Bereit
@@ -2993,21 +2998,30 @@ Ordner: Die Glut (Hörbuch) | 01 Die Glut.wav | 02 Am Fluss.wav | Wiedergabelist
 Zweiter: Die Glut (Hörbuch) 2
 Abgebrochen: FALSE | Als _Hörbuch speichern … | Hörbuch abgebrochen; noch keine Datei fertig
 Leerer Ordner weg: TRUE
+Format: MP3
+Format: MP3
+  Das Format gilt für das nächste Hörbuch; dieses wird MP3. | Wahl: 0
 Alter Takt: 0
 Eigener Takt: TRUE
-Dritter: Dritter | 01 Die Glut.wav | 02 Am Fluss.wav | Wiedergabeliste.m3u
-    01 Die Glut.wav: 44100 Hz, 1 Kanal, 16 Bit, 171108 Byte, 1940 ms
-    02 Am Fluss.wav: 44100 Hz, 1 Kanal, 16 Bit, 201978 Byte, 2290 ms
-    #EXTM3U / #EXTINF:2,Die Glut / 01 Die Glut.wav / #EXTINF:2,Am Fluss / 02 Am Fluss.wav / 
+Dritter: Dritter | 01 Die Glut.mp3 | 02 Am Fluss.mp3 | Wiedergabeliste.m3u
+    01 Die Glut.mp3: TIT2=Die Glut TALB=Die Glut TRCK=1/2 TCON=Hörbuch, 1.9 s
+    02 Am Fluss.mp3: TIT2=Am Fluss TALB=Die Glut TRCK=2/2 TCON=Hörbuch, 2.3 s
+    #EXTM3U / #EXTINF:2,Die Glut / 01 Die Glut.mp3 / #EXTINF:2,Am Fluss / 02 Am Fluss.mp3 / 
     00 Nebel: Nebel. (400) Von Marit Kessler. (900) Für Jonas. (900)
     01 Eins: Eins. (900) A eins. (120) A zwei. (120) A drei. (900) B eins. (900)
     02 Zwei: Zwei. (900) C eins. (900)
-Projekt: Nebel (Hörbuch) | 00 Nebel.wav | 01 Eins.wav | 02 Zwei.wav | Wiedergabeliste.m3u
-    00 Nebel.wav: 44100 Hz, 1 Kanal, 16 Bit, 201978 Byte, 2290 ms
-    01 Eins.wav: 44100 Hz, 1 Kanal, 16 Bit, 272538 Byte, 3090 ms
-    02 Zwei.wav: 44100 Hz, 1 Kanal, 16 Bit, 164052 Byte, 1860 ms
-    #EXTM3U / #EXTINF:2,Nebel / 00 Nebel.wav / #EXTINF:3,Eins / 01 Eins.wav / #EXTINF:2,Zwei / 02 Zwei.wav / 
+Format: Opus
+Projekt: Nebel (Hörbuch) | 00 Nebel.opus | 01 Eins.opus | 02 Zwei.opus | Wiedergabeliste.m3u
+    00 Nebel.opus: 44100 Hz, 2290 ms, TITLE=Nebel ALBUM=Nebel ARTIST=Marit Kessler TRACKNUMBER=1/3 GENRE=Hörbuch
+    01 Eins.opus: 44100 Hz, 3090 ms, TITLE=Eins ALBUM=Nebel ARTIST=Marit Kessler TRACKNUMBER=2/3 GENRE=Hörbuch
+    02 Zwei.opus: 44100 Hz, 1860 ms, TITLE=Zwei ALBUM=Nebel ARTIST=Marit Kessler TRACKNUMBER=3/3 GENRE=Hörbuch
+    #EXTM3U / #EXTINF:2,Nebel / 00 Nebel.opus / #EXTINF:3,Eins / 01 Eins.opus / #EXTINF:2,Zwei / 02 Zwei.opus / 
 Ende: FALSE | Als _Hörbuch speichern … | Hörbuch gespeichert: 3 Dateien, unter einer Minute, in „Nebel (Hörbuch)“
+Format: MP3
+Halbes Kapitel: 00 Nebel.mp3 TRUE
+Halbes weg: TRUE | Ordner weg: TRUE | FALSE
+Format: Opus
+Gemerkt: 1
 Ende.
 
 === alle notizen: abhaken auf dem blatt, in dateien und zur szene, springen, filter

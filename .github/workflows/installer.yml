@@ -83,7 +83,7 @@ jobs:
         shell: pwsh
         run: choco install innosetup --no-progress -y
 
-      - name: Module gtk und grammar
+      - name: Module gtk, grammar und audioenc
         shell: pwsh
         run: dhrt paket hole
 

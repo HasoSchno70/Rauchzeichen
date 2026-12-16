@@ -765,7 +765,13 @@ GTK_SET_SELECTED(leseStimmWahl, 0)
 GTK_SET_SELECTED(leseTempoWahl, leseTempoNr)
 DIM leseTeil AS GTKWIDGET
 DIM kHoer AS GTKWIDGET = knopf("document-save-as-symbolic", "Als Hörbuch speichern: je Kapitel eine Datei, mit dieser Stimme und diesem Tempo", "hoer_menue")
-FOR EACH leseTeil IN [kLeseZurueck, kLeseLos, kLesePause, kLeseVor, leseStand, leseWahl, kHoer, knopf("window-close-symbolic", "Schluss (Esc)", "lesen_zu")]
+DIM hoerFormatWahl AS GTKWIDGET = GTK_DROPDOWN(HOER_FORMATE)
+GTK_SET_PROPERTY(hoerFormatWahl, "tooltip-text", "Format des Hörbuchs: MP3 spielt jedes Gerät, Opus ist halb so groß, WAV ist ungepackt und viermal so groß wie MP3")
+GTK_SET_SELECTED(hoerFormatWahl, hoerFormatNr)
+GTK_ADD_CLASS(hoerFormatWahl, "absatz")
+GTK_SET_PROPERTY(hoerFormatWahl, "focus-on-click", FALSE)
+GTK_CONNECT(hoerFormatWahl, "changed", "hoer_format")
+FOR EACH leseTeil IN [kLeseZurueck, kLeseLos, kLesePause, kLeseVor, leseStand, leseWahl, hoerFormatWahl, kHoer, knopf("window-close-symbolic", "Schluss (Esc)", "lesen_zu")]
     GTK_ADD(leseLeiste, leseTeil)
 NEXT
 FOR EACH leseTeil IN [leseStimmWahl, leseTempoWahl]

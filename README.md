@@ -27,12 +27,29 @@ hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text. Wird es
 niedrig, zeigt die Leiste links nur noch die Sinnbilder.
 
-## Stand: Stufe 47 – Vorlesen als Hörbuch-Datei
+## Stand: Stufe 48 – Das Hörbuch als MP3 und Opus
+
+**Klein genug fürs Telefon:** Neben dem Knopf für das Hörbuch in der Leiste
+des Vorlesens (`Strg+L`) steht jetzt, in welchem Format es entsteht:
+
+- **MP3** (die Vorgabe) spielt jedes Gerät ab, auch alte Autoradios; eine
+  Stunde sind etwa 28 MB.
+- **Opus** klingt bei derselben Größe besser und ist nur halb so groß, rund
+  14 MB je Stunde; Telefone, Browser und VLC spielen es ab.
+- **WAV** wie bisher, ungepackt, etwa 115 MB je Stunde.
+
+Jede Datei trägt den Titel des Kapitels, das Buch als Album, den Autor
+und die Nummer („3/12“), so dass ein Abspieler sie richtig ordnet. Die
+Sätze gehen gleich beim Sprechen in die Datei; ein abgebrochenes, halbes
+Kapitel bleibt nicht liegen. Dahinter steckt das Modul `audioenc` von
+Drachenhauch (LAME für MP3, libopus für Opus).
+
+Aus Stufe 47 – Vorlesen als Hörbuch-Datei:
 
 **Das Buch zum Mitnehmen:** *Ansicht* → *Als Hörbuch speichern …* oder der
 Knopf in der Leiste des Vorlesens (`Strg+L`) spricht das ganze Buch mit
 derselben Stimme und demselben Tempo und legt es in einen neuen Ordner:
-je Kapitel eine WAV-Datei, durchnummeriert, dazu eine Wiedergabeliste
+je Kapitel eine Datei, durchnummeriert, dazu eine Wiedergabeliste
 (`Wiedergabeliste.m3u`), die jeder Abspieler kennt.
 
 ![Das Hörbuch entsteht, unten steht, wie weit es ist](screenshot-hoerbuch.png)
@@ -52,9 +69,7 @@ je Kapitel eine WAV-Datei, durchnummeriert, dazu eine Wiedergabeliste
   hört auf; was fertig ist, bleibt liegen.
 - **Gibt es den Ordner schon,** kommt ein neuer mit Nummer daneben; nichts
   wird überschrieben.
-- **Noch nicht:** MP3 oder Ogg. Die Dateien sind WAV in der Güte der Stimme
-  (bei den Stimmen von Windows 16 kHz, mono), etwa 115 MB je Stunde. Wer sie kleiner braucht, wandelt
-  sie mit einem Programm wie Audacity oder fre:ac.
+- **In der Güte der Stimme:** bei den Stimmen von Windows 16 kHz, mono.
 
 Aus Stufe 46 – Schreibsprints und Tagesverlauf:
 
@@ -1353,7 +1368,7 @@ Aus Stufe 1:
 ## Starten
 
 ```
-dhrt paket hole                 # einmal: die Module gtk und grammar nach pakete/
+dhrt paket hole                 # einmal: die Module gtk, grammar und audioenc nach pakete/
 dhrt run main.dh                # die Startseite: Entwurf, letzte Datei oder leeres Blatt
 dhrt run main.dh -- text.md     # eine Datei öffnen (gibt es sie nicht: neu anlegen)
 dhrt run main.dh -- Mein-Buch   # ein Projekt: sein Ordner oder projekt.rauch darin
@@ -1366,7 +1381,7 @@ Voraussetzungen:
   Debian liest erst die Fassung danach.
 - Das **Modul `gtk`** ab `modul-gtk-7`; `dhrt paket hole` holt es für Windows,
   Linux und macOS. Wer schon ein älteres in `pakete/` hat: `dhrt paket hole --erneuern`.
-- Das **Modul `grammar`**, geholt auf demselben Weg.
+- Die **Module `grammar` und `audioenc`**, geholt auf demselben Weg.
 - **GTK 3**: unter Linux fast immer da (`libgtk-3-0`), unter macOS
   `brew install gtk+3`. Unter Windows findet Rauchzeichen GTK neben dem
   Modul, in `DHRT_GTK_PATH` oder in einem Programm, das es mitbringt
@@ -1552,7 +1567,8 @@ und `GTK_CANVAS_SAVE` für das Bild in einer Datei. Die Bilder auf den Karten ze
 44. ~~Druckfertiges PDF fürs Selbstverlegen~~
 45. ~~Namen und Begriffe einheitlich~~
 46. ~~Schreibsprints und wann am Tag geschrieben wird~~
-47. ~~Vorlesen als Hörbuch-Datei~~ (dieser Stand)
+47. ~~Vorlesen als Hörbuch-Datei~~
+48. ~~Das Hörbuch als MP3 und Opus~~ (dieser Stand)
 
 ## Lizenz
 
@@ -1561,3 +1577,5 @@ Das Wörterbuch der Grammatik stammt aus dem
 [german-pos-dict](https://github.com/languagetool-org/german-pos-dict) (Morphy
 von Wolfgang Lezius, erweitert um Formen von korrekturen.de, gepflegt von
 Daniel Naber) und steht unter CC BY-SA 4.0.
+Das Modul `audioenc` enthält [LAME](https://lame.sourceforge.io) für MP3
+unter der LGPL, dazu libopus und libogg unter BSD-Lizenzen.

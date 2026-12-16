@@ -1,9 +1,50 @@
 ' Rauchzeichen -- die Probe fuer das Hoerbuch (--probe-hoerbuch): ein Text mit
-' Ueberschriften, ein Ordner, den es schon gibt, Abbrechen, ein alter Takt, ein
-' Projekt mit ungesicherter Szene. Gesprochen wird nichts: RAUCHZEICHEN_STUMM
+' Ueberschriften als WAV, ein Ordner, den es schon gibt, Abbrechen, ein alter
+' Takt, ein MP3-Hoerbuch, ein Projekt mit ungesicherter Szene als Opus, ein
+' Abbruch mitten im Kapitel. Gesprochen wird nichts: RAUCHZEICHEN_STUMM
 ' macht aus jedem Satz einen Ton dieser Laenge in ms.
 
 DIM phWarten AS BOOLEAN = FALSE     ' bis das Hoerbuch fertig ist
+
+' ID3v2.3, wie audioenc ihn schreibt: Text in UTF-16 hinter Kodierung und BOM
+FUNCTION phId3$(b AS BUFFER) AS STRING
+    IF BUFFER_INDEXOF(b, BUFFER_FROM_STRING("ID3")) <> 0 THEN RETURN "kein ID3"
+    DIM ende AS INTEGER = 10 + BUFFER_GET(b, 6) * 2097152 + BUFFER_GET(b, 7) * 16384 + BUFFER_GET(b, 8) * 128 + BUFFER_GET(b, 9)
+    DIM p AS INTEGER = 10
+    DIM aus AS ARRAY OF STRING
+    WHILE p + 10 < ende AND BUFFER_GET(b, p) <> 0
+        DIM n AS INTEGER = BUFFER_GET_U32(b, p + 4, "be")
+        DIM text AS STRING = ""
+        DIM j AS INTEGER
+        FOR j = p + 13 TO p + 10 + n - 2 STEP 2
+            text = text + CHR$(BUFFER_GET_U16(b, j))
+        NEXT
+        ARRAY_PUSH(aus, BUFFER_TO_STRING$(BUFFER_SLICE(b, p, p + 4)) + "=" + text)
+        p = p + 10 + n
+    WEND
+    RETURN JOIN$(aus, " ")
+END FUNCTION
+
+' Opus: die Kommentare und die Laenge aus der letzten Seite
+FUNCTION phOpus$(b AS BUFFER) AS STRING
+    DIM kopf AS INTEGER = BUFFER_INDEXOF(b, BUFFER_FROM_STRING("OpusHead"))
+    DIM tags AS INTEGER = BUFFER_INDEXOF(b, BUFFER_FROM_STRING("OpusTags"))
+    IF kopf < 0 OR tags < 0 THEN RETURN "kein Opus"
+    DIM p AS INTEGER = tags + 12 + BUFFER_GET_U32(b, tags + 8)
+    DIM anzahl AS INTEGER = BUFFER_GET_U32(b, p)
+    p = p + 4
+    DIM aus AS ARRAY OF STRING
+    DIM k AS INTEGER
+    FOR k = 1 TO anzahl
+        ARRAY_PUSH(aus, BUFFER_TO_STRING$(BUFFER_SLICE(b, p + 4, p + 4 + BUFFER_GET_U32(b, p))))
+        p = p + 4 + BUFFER_GET_U32(b, p)
+    NEXT
+    DIM i AS INTEGER = 0
+    WHILE BUFFER_INDEXOF(b, BUFFER_FROM_STRING("OggS"), i + 1) >= 0
+        i = BUFFER_INDEXOF(b, BUFFER_FROM_STRING("OggS"), i + 1)
+    WEND
+    RETURN STR$(BUFFER_GET_U32(b, kopf + 12)) + " Hz, " + STR$((BUFFER_GET_U32(b, i + 6) - BUFFER_GET_U16(b, kopf + 10)) \ 48) + " ms, " + JOIN$(aus, " ")
+END FUNCTION
 
 SUB phOrdner(was AS STRING, ordner AS STRING)
     DIM namen AS ARRAY OF STRING = DIR_LIST(ordner)
@@ -15,6 +56,13 @@ SUB phOrdner(was AS STRING, ordner AS STRING)
             DIM f AS Wavform = NEW Wavform()
             DIM d AS BUFFER = wavDaten(FILE_READ_BYTES(ordner + "/" + n), f)
             PRINT "    "; n; ": "; f.rate; " Hz, "; f.kanaele; " Kanal, "; f.bits; " Bit, "; BUFFER_LEN(d); " Byte, "; wavMs(f, BUFFER_LEN(d)); " ms"
+        ELSEIF LOWER$(RIGHT$(n, 4)) = ".mp3" THEN
+            ' was dhrt daraus liest: LAME fuellt den letzten Rahmen auf
+            DIM ton AS SOUND = LOADSOUND(ordner + "/" + n)
+            PRINT "    "; n; ": "; phId3$(FILE_READ_BYTES(ordner + "/" + n)); ", "; INT(AUDIO_SOUND_DURATION(ton) * 10) / 10; " s"
+            SOUND_FREE(ton)
+        ELSEIF LOWER$(RIGHT$(n, 5)) = ".opus" THEN
+            PRINT "    "; n; ": "; phOpus$(FILE_READ_BYTES(ordner + "/" + n))
         END IF
     NEXT
     IF FILE_EXISTS(ordner + "/" + HOER_LISTE) THEN PRINT "    "; REPLACE$(REPLACE$(READALL(ordner + "/" + HOER_LISTE), CR, ""), LF, " / ")
@@ -25,6 +73,12 @@ SUB phPlan()
     FOR EACH h IN hoerbuchPlan()
         PRINT "    "; h.name; ": "; JOIN$([s.text + " (" + STR$(s.ruhe) + ")" FOR s IN h.saetze], " ")
     NEXT
+END SUB
+
+SUB phFormat(nr AS INTEGER)
+    GTK_SET_SELECTED(hoerFormatWahl, nr)
+    beiSignal("hoer_format", "changed")
+    PRINT "Format: "; HOER_FORMATE[hoerFormatNr]
 END SUB
 
 SUB phStand(was AS STRING)
@@ -43,6 +97,8 @@ SUB probeHoerbuchSchritt()
             ' ein einzelner Text: je Ueberschrift eine Datei, die ohne Saetze faellt weg
             GTK_SET_TEXT(blatt, "# Die Glut" + LF + "Erster Satz. Zweiter Satz." + LF + LF + "Dritter Satz." + LF + "## Am Fluss" + LF + "Vierter <!-- nicht --> Satz." + LF + "* * *" + LF + "Fünfter Satz." + LF + "## Leer" + LF + "<!-- nur eine Notiz -->" + LF)
         CASE 2
+            PRINT "Vorgabe: "; HOER_FORMATE[hoerFormatNr]
+            phFormat(2)
             phPlan()
             phStand("Vorher")
             hoerbuchNach(datenOrdner + "/Die Glut (Hörbuch).wav")
@@ -62,8 +118,12 @@ SUB probeHoerbuchSchritt()
             beiSignal("hoer_menue", "activate")
             phStand("Abgebrochen")
             PRINT "Leerer Ordner weg: "; NOT DIR_EXISTS(hoerOrdner)
-            ' ein dritter; der Takt des zweiten tut nichts mehr
+            ' ein dritter, als MP3; der Takt des zweiten tut nichts mehr
+            phFormat(0)
             hoerbuchNach(datenOrdner + "/Dritter")
+            ' waehrenddessen bleibt das Format
+            phFormat(1)
+            PRINT "  "; GTK_GET_TEXT$(statusLinks); " | Wahl: "; GTK_GET_SELECTED(hoerFormatWahl)
             beiSignal("hoer_takt:" + STR$(hoerNr - 1), "timeout")
             PRINT "Alter Takt: "; hoerGesprochen
             beiSignal("hoer_takt:" + STR$(hoerNr), "timeout")
@@ -84,11 +144,24 @@ SUB probeHoerbuchSchritt()
             beiSignal("getippt", "changed")
         CASE 6
             phPlan()
+            phFormat(1)
             hoerbuchNach(datenOrdner + "/Nebel (Hörbuch)")
             phWarten = TRUE
         CASE 7
             phOrdner("Projekt", hoerOrdner)
             phStand("Ende")
+            ' abgebrochen mitten im ersten Kapitel: das halbe faellt weg
+            phFormat(0)
+            hoerbuchNach(datenOrdner + "/Vierter")
+            hoerEinSatz()
+            DIM halb AS STRING = hoerOrdner + "/" + hoerDateiName$()
+            PRINT "Halbes Kapitel: "; BASENAME(halb); " "; FILE_EXISTS(halb)
+            beiSignal("hoer_menue", "activate")
+            PRINT "Halbes weg: "; NOT FILE_EXISTS(halb); " | Ordner weg: "; NOT DIR_EXISTS(hoerOrdner); " | "; hoerEncOffen
+            ' das Format bleibt fuer das naechste Mal
+            phFormat(1)
+            einstellungenSichern()
+            PRINT "Gemerkt: "; einstZahl("hoerbuch.format", -1)
             beiSignal("beenden", "activate")
             RETURN
     END SELECT

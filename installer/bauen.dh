@@ -114,7 +114,7 @@ PRINT "Rauchzeichen "; fassung
 DIM stufe AS STRING = ausgabe + "/Rauchzeichen"
 IF DIR_EXISTS(stufe) THEN DIR_DELETE(stufe, TRUE)
 DIR_CREATE(stufe)
-IF NOT DIR_EXISTS(wurzel + "/pakete/gtk") OR NOT DIR_EXISTS(wurzel + "/pakete/grammar") THEN mussLaufen(PROCESS_START("dhrt", "paket", "hole"), "dhrt paket hole", TRUE)
+IF NOT DIR_EXISTS(wurzel + "/pakete/gtk") OR NOT DIR_EXISTS(wurzel + "/pakete/grammar") OR NOT DIR_EXISTS(wurzel + "/pakete/audioenc") THEN mussLaufen(PROCESS_START("dhrt", "paket", "hole"), "dhrt paket hole", TRUE)
 mussLaufen(PROCESS_START("dhrt", "--export", wurzel + "/main.dh", stufe + "/Rauchzeichen.exe", "--fenster", "--symbol", hier + "/rauchzeichen.ico"), "Der Export", FALSE)
 PRINT "Programm: "; FILE_SIZE(stufe + "/Rauchzeichen.exe") \ 1048576; " MB"
 PRINT "GTK: "; gtkSammeln$(gtk, stufe + "/gtk3")
@@ -124,6 +124,7 @@ FILE_COPY(wurzel + "/LICENSE-MIT", stufe + "/LIZENZ-MIT.txt")
 FILE_COPY(wurzel + "/LICENSE-APACHE", stufe + "/LIZENZ-APACHE.txt")
 FILE_COPY(hier + "/FREMDES.txt", stufe + "/FREMDES.txt")
 FILE_COPY(wurzel + "/pakete/grammar/LICENSE", stufe + "/LIZENZ-WOERTERBUCH.txt")
+FILE_COPY(wurzel + "/pakete/audioenc/LICENSE", stufe + "/LIZENZ-AUDIOENC.txt")
 IF quellen <> "" THEN FILE_COPY(quellen, stufe + "/gtk3/PAKETE.txt")
 DIM rust AS STRING = PATH_DIR(SYSTEM_EXE_PATH$()) + "/THIRD-PARTY-NOTICES-IDE.txt"
 IF FILE_EXISTS(rust) THEN

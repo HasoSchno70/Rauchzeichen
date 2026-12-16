@@ -1,9 +1,12 @@
 ' Rauchzeichen -- das Buch als Hoerbuch speichern (Ansicht -> Als Hoerbuch
 ' speichern, oder der Knopf in der Leiste des Vorlesens): je Kapitel eine
-' WAV-Datei in einem neuen Ordner, dazu eine Wiedergabeliste. Gesprochen wird
+' Datei in einem neuen Ordner, dazu eine Wiedergabeliste. MP3 und Opus
+' schreibt das Modul audioenc Satz fuer Satz, mit Titel, Buch, Autor und
+' Nummer; WAV sammelt das Kapitel und schreibt es am Ende. Gesprochen wird
 ' mit der Stimme und dem Tempo des Vorlesens, Satz fuer Satz in kleinen
 ' Schritten, damit man weiterschreiben kann. Derselbe Griff bricht ab; was
-' fertig ist, bleibt. Was in welche Datei kommt: kern/hoerbuch.dh.
+' fertig ist, bleibt, das halbe Kapitel nicht. Was in welche Datei kommt:
+' kern/hoerbuch.dh.
 '
 ' RAUCHZEICHEN_STUMM: statt der Stimme ein Ton, so viele ms je Satz (Pruefungen)
 
@@ -56,7 +59,10 @@ SUB hoerbuchNach(ziel AS STRING)
         RETURN
     END IF
     ' der Name eines Ordners, nicht der einer Datei
-    IF LOWER$(RIGHT$(ziel, 4)) = ".wav" OR LOWER$(RIGHT$(ziel, 4)) = ".m3u" THEN ziel = LEFT$(ziel, LEN(ziel) - 4)
+    DIM endung AS STRING
+    FOR EACH endung IN [".wav", ".m3u", ".mp3", ".opus", ".ogg"]
+        IF LOWER$(RIGHT$(ziel, LEN(endung))) = endung THEN ziel = LEFT$(ziel, LEN(ziel) - LEN(endung))
+    NEXT
     hoerOrdner = hoerFreierOrdner$(ziel)
     TRY
         DIR_CREATE(hoerOrdner)
@@ -104,25 +110,59 @@ END FUNCTION
 SUB hoerSchritt()
     DIM ab AS INTEGER = MILLIS()
     WHILE hoerAn AND MILLIS() - ab < HOER_SCHRITT_MS
-        DIM h AS Hoerstueck = hoerPlan[hoerStueck]
-        DIM s AS Lesesatz = h.saetze[hoerSatz]
-        ARRAY_PUSH(hoerTeile, hoerSprechen(s.text))
-        ARRAY_PUSH(hoerTeile, wavStille(hoerForm, s.ruhe))
-        hoerSatz = hoerSatz + 1
-        hoerGesprochen = hoerGesprochen + 1
-        IF hoerSatz >= LEN(h.saetze) THEN hoerDateiFertig()
+        hoerEinSatz()
     WEND
+END SUB
+
+' Die Datei des Kapitels, das gerade gesprochen wird
+FUNCTION hoerDateiName$() AS STRING
+    RETURN hoerPlan[hoerStueck].name + HOER_ENDUNGEN[hoerFormatNr]
+END FUNCTION
+
+SUB hoerEinSatz()
+    DIM h AS Hoerstueck = hoerPlan[hoerStueck]
+    DIM s AS Lesesatz = h.saetze[hoerSatz]
+    DIM d AS BUFFER = hoerSprechen(s.text)
+    IF HOER_FORMATE[hoerFormatNr] = "WAV" THEN
+        ARRAY_PUSH(hoerTeile, d)
+        ARRAY_PUSH(hoerTeile, wavStille(hoerForm, s.ruhe))
+    ELSE
+        IF NOT hoerEncOffen THEN hoerEncAnlegen()
+        AUDIOENC_WRITE(hoerEnc, d)
+        AUDIOENC_WRITE(hoerEnc, wavStille(hoerForm, s.ruhe))
+    END IF
+    hoerSatz = hoerSatz + 1
+    hoerGesprochen = hoerGesprochen + 1
+    IF hoerSatz >= LEN(h.saetze) THEN hoerDateiFertig()
+END SUB
+
+' MP3 oder Opus: die Datei, sobald die Stimme sagt, wie sie spricht
+SUB hoerEncAnlegen()
+    IF hoerForm.bits <> 16 THEN THROW "Die Stimme spricht mit " + STR$(hoerForm.bits) + " Bit; MP3 und Opus gehen nur mit 16 Bit. Als WAV geht es."
+    hoerEnc = AUDIOENC_OPEN(hoerOrdner + "/" + hoerDateiName$(), hoerForm.rate, hoerForm.kanaele)
+    hoerEncOffen = TRUE
+    AUDIOENC_SET_TAG(hoerEnc, "title", hoerPlan[hoerStueck].titel)
+    AUDIOENC_SET_TAG(hoerEnc, "album", IIF(projektOffen, buch.titel, textTitel$()))
+    IF projektOffen THEN AUDIOENC_SET_TAG(hoerEnc, "artist", buch.autor)
+    AUDIOENC_SET_TAG(hoerEnc, "track", STR$(hoerStueck + 1) + "/" + STR$(LEN(hoerPlan)))
+    AUDIOENC_SET_TAG(hoerEnc, "genre", "Hörbuch")
 END SUB
 
 SUB hoerDateiFertig()
     DIM h AS Hoerstueck = hoerPlan[hoerStueck]
-    DIM daten AS BUFFER = wavZusammen(hoerTeile)
-    hoerTeile = []
-    DIM name AS STRING = h.name + ".wav"
-    FILE_WRITE_BYTES(hoerOrdner + "/" + name, BUFFER_CONCAT(wavKopf(hoerForm, BUFFER_LEN(daten)), daten))
+    DIM name AS STRING = hoerDateiName$()
+    IF HOER_FORMATE[hoerFormatNr] = "WAV" THEN
+        DIM daten AS BUFFER = wavZusammen(hoerTeile)
+        hoerTeile = []
+        FILE_WRITE_BYTES(hoerOrdner + "/" + name, BUFFER_CONCAT(wavKopf(hoerForm, BUFFER_LEN(daten)), daten))
+        ARRAY_PUSH(hoerMs, wavMs(hoerForm, BUFFER_LEN(daten)))
+    ELSE
+        ARRAY_PUSH(hoerMs, INT(AUDIOENC_SECONDS(hoerEnc) * 1000 + 0.5))
+        AUDIOENC_FREE(hoerEnc)
+        hoerEncOffen = FALSE
+    END IF
     ARRAY_PUSH(hoerDateien, name)
     ARRAY_PUSH(hoerTitel, h.titel)
-    ARRAY_PUSH(hoerMs, wavMs(hoerForm, BUFFER_LEN(daten)))
     sicherSchreiben(hoerOrdner + "/" + HOER_LISTE, hoerListe$(hoerDateien, hoerTitel, hoerMs))
     hoerStueck = hoerStueck + 1
     hoerSatz = 0
@@ -146,6 +186,15 @@ SUB hoerAbbrechen()
     hoerAn = FALSE
     hoerTeile = []
     hoerAufraeumen()
+    ' ein halbes Kapitel taeuschte vor, es sei fertig
+    IF hoerEncOffen THEN
+        hoerEncOffen = FALSE
+        TRY
+            AUDIOENC_FREE(hoerEnc)
+            FILE_DELETE(hoerOrdner + "/" + hoerDateiName$())
+        CATCH e
+        END TRY
+    END IF
     ' ein leerer Ordner bliebe nur liegen
     TRY
         IF LEN(DIR_LIST(hoerOrdner)) = 0 THEN DIR_DELETE(hoerOrdner)
@@ -179,6 +228,19 @@ FUNCTION hoerBefehl(tag AS STRING) AS BOOLEAN
     END IF
     IF tag = "hoer_menue" THEN
         hoerbuchFragen()
+        RETURN TRUE
+    END IF
+    IF tag = "hoer_format" THEN
+        IF setzend THEN RETURN TRUE
+        ' waehrend eines Hoerbuchs bleibt es bei dem, womit es anfing
+        IF hoerAn THEN
+            setzend = TRUE
+            GTK_SET_SELECTED(hoerFormatWahl, hoerFormatNr)
+            setzend = FALSE
+            melden("Das Format gilt für das nächste Hörbuch; dieses wird " + HOER_FORMATE[hoerFormatNr] + ".")
+            RETURN TRUE
+        END IF
+        hoerFormatNr = CLAMP(GTK_GET_SELECTED(hoerFormatWahl), 0, LEN(HOER_FORMATE) - 1)
         RETURN TRUE
     END IF
     RETURN FALSE
