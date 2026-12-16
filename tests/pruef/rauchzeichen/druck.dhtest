@@ -277,6 +277,126 @@ lang: TRUE, vorn unten frei: TRUE
 de: liest sich von unten nach oben, in der Mitte: TRUE
 en: liest sich von oben nach unten, in der Mitte: TRUE
 
+=== strichcode: die isbn aus dem impressum, gelesen wie ein scanner
+IMPORT "rz.dh"
+SCREEN(200, 100, "druck")
+DIM t AS STRING
+FOR EACH t IN ["Druck: Ich" + LF + "ISBN: 978-3-16-148410-0" + LF + "1. Auflage", "ISBN-13 9783161484100", "isbn 3-16-148410-X", "ISBN: [Nummer, falls es eine gibt]", "ISBN 978-3-16-148410-1", "ISBN 3-16-148410-1", "ISBN 978-3-16-14841-0", "ISBN 123-3-16-148410-0", "ISBN 979-10-90636-07-1"]
+    DIM i AS STRING = isbnImText$(t)
+    PRINT "["; i; "] "; isbnFehler$(i); " "; isbn13$(i)
+NEXT
+PRINT isbnFehler$("3-16-14X410-0")
+' gezeichnet und wieder gelesen: Laeufe von hell und dunkel, in Einheiten
+DIM b AS Buchtext = buchMit(1, 100)
+DIM s AS Satz = satzAnlegen(b, buchseite("50x40", "serif", 11.0, FALSE, FALSE, NIL), buchSchriften([]))
+strichcodeSetzen(s, "9783161484100", "978-3-16-148410-0", 45.0, 38.0)
+CONST PX = 40.0
+DIM bild AS IMAGE = PDF_PREVIEW(s.p, 1, INT(50.0 * PX))
+FUNCTION reihe$(bild AS IMAGE, ymm AS FLOAT) AS STRING
+    DIM aus AS STRING = ""
+    DIM x AS INTEGER
+    FOR x = 0 TO IMAGE_WIDTH(bild) - 1
+        aus = aus + IIF(dunkel(IMAGE_GET_PIXEL(bild, x, INT(ymm * PX)) BAND &HFFFFFF), "1", "0")
+    NEXT
+    RETURN aus
+END FUNCTION
+FUNCTION einheiten$(r AS STRING) AS STRING
+    DIM a AS INTEGER = INSTR(r, "1")
+    DIM e AS INTEGER = INSTRREV(r, "1")
+    IF a < 0 THEN RETURN ""
+    DIM aus AS STRING = ""
+    DIM i AS INTEGER = a
+    WHILE i <= e
+        DIM j AS INTEGER = i
+        WHILE j <= e AND MID$(r, j, 1) = MID$(r, i, 1)
+            j = j + 1
+        WEND
+        aus = aus + REPEAT$(MID$(r, i, 1), INT((j - i) / (0.33 * PX) + 0.5))
+        i = j
+    WEND
+    RETURN aus
+END FUNCTION
+' gelesen nur mit der Tafel L: R ist L umgekehrt hell/dunkel, G ist R rueckwaerts
+DIM L AS ARRAY OF STRING = ["0001101", "0011001", "0010011", "0111101", "0100011", "0110001", "0101111", "0111011", "0110111", "0001011"]
+FUNCTION umgekehrt$(x AS STRING) AS STRING
+    RETURN REPLACE$(REPLACE$(REPLACE$(x, "0", "x"), "1", "0"), "x", "1")
+END FUNCTION
+FUNCTION rueckwaerts$(x AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = LEN(x) - 1 TO 0 STEP -1
+        aus = aus + MID$(x, i, 1)
+    NEXT
+    RETURN aus
+END FUNCTION
+DIM m AS STRING = einheiten$(reihe$(bild, 38.0 - 32.35 + 15.0))
+PRINT "Einheiten: "; LEN(m); ", Rahmen: "; LEFT$(m, 3); " "; MID$(m, 45, 5); " "; RIGHT$(m, 3)
+DIM ziffern AS STRING = ""
+DIM paritaet AS STRING = ""
+DIM k AS INTEGER
+FOR k = 0 TO 11
+    DIM stueck AS STRING = MID$(m, IIF(k < 6, 3, 50) + 7 * (k MOD 6), 7)
+    DIM d AS INTEGER
+    FOR d = 0 TO 9
+        IF k < 6 AND stueck = L[d] THEN
+            ziffern = ziffern + STR$(d)
+            paritaet = paritaet + "L"
+        ELSEIF k < 6 AND stueck = rueckwaerts$(umgekehrt$(L[d])) THEN
+            ziffern = ziffern + STR$(d)
+            paritaet = paritaet + "G"
+        ELSEIF k >= 6 AND stueck = umgekehrt$(L[d]) THEN
+            ziffern = ziffern + STR$(d)
+        END IF
+    NEXT
+NEXT
+DIM ERSTE AS ARRAY OF STRING = ["LLLLLL", "LLGLGG", "LLGGLG", "LLGGGL", "LGLLGG", "LGGLLG", "LGGGLG", "LGLGGL", "LGLGLG", "LGGLGL"]
+PRINT "gelesen: "; ARRAY_INDEXOF(ERSTE, paritaet); ziffern
+' unter den Strichen reichen nur die drei Waechter weiter, je zwei Striche
+PRINT "Waechter: "; einheiten$(reihe$(bild, 38.0 - 32.35 + 5.0 + 22.85 + 1.0))
+' darueber "ISBN ...", darunter die Ziffern (tinte rechnet mit PX_JE_MM)
+CONST F = PX / PX_JE_MM
+PRINT "oben: "; tinte(bild, 10.0 * F, (38.0 - 32.35 + 0.5) * F, 44.0 * F, (38.0 - 32.35 + 4.5) * F, TRUE) > 1000; ", unten: "; tinte(bild, 12.0 * F, (38.0 - 2.5) * F, 44.0 * F, (38.0 - 0.2) * F, TRUE) > 1000; ", vorn die 9: "; tinte(bild, (45.0 - 37.29) * F, (38.0 - 4.0) * F, (45.0 - 37.29 + 3.5) * F, (38.0 - 0.5) * F, TRUE) > 200
+' auf dem Umschlag: unten rechts auf der Rueckseite, auch auf dunklem Grund weiss
+bildMalen("titel.png", 300, 400, RGB(20, 20, 60), RGB(20, 20, 60))
+b.impressum = "© 2026 Ich" + LF + "ISBN 978-3-16-148410-0"
+DIM u AS Umschlag = umschlagPdf(b, "a5", "serif", buchSchriften([]), 200, 11.44, 3.2, "titel.png")
+DIM z AS STRING
+FOR EACH z IN u.hinweise
+    PRINT z
+NEXT
+bild = ansicht(u.p, 1)
+DIM rx AS FLOAT = 3.2 + 148.0 - 6.4
+DIM uy AS FLOAT = 3.2 + 210.0 - 6.4
+PRINT u.isbn; ", Feld: "; farbeBei$(bild, rx - 37.0, uy - 1.0); " "; farbeBei$(bild, rx - 1.0, uy - 32.0); ", daneben: "; farbeBei$(bild, rx - 38.0, uy - 1.0); " "; farbeBei$(bild, rx + 1.0, uy - 1.0); ", Striche: "; tinte(bild, rx - 37.0, uy - 25.0, rx, uy - 10.0, TRUE) > 1000
+' eine falsche Nummer: kein Strichcode, der Platz bleibt frei
+b.impressum = "ISBN 978-3-16-148410-1"
+u = umschlagPdf(b, "a5", "serif", buchSchriften([]), 200, 11.44, 3.2, "")
+PRINT u.hinweise[LEN(u.hinweise) - 1]
+bild = ansicht(u.p, 1)
+PRINT "["; u.isbn; "] frei: "; tinte(bild, rx - 55.0, uy - 35.0, rx, uy, TRUE) = 0
+--- datei rz.dh
+IMPORT "{sammlung}/_druck.dh"
+--- erwartet
+[978-3-16-148410-0]  9783161484100
+[9783161484100]  9783161484100
+[3-16-148410-X]  9783161484100
+[] sie hat 0 Stellen statt 13 
+[978-3-16-148410-1] die Prüfziffer passt nicht 
+[3-16-148410-1] die Prüfziffer passt nicht 
+[978-3-16-14841-0] sie hat 12 Stellen statt 13 
+[123-3-16-148410-0] sie beginnt nicht mit 978 oder 979 
+[979-10-90636-07-1]  9791090636071
+nur die letzte Stelle darf ein X sein
+Einheiten: 95, Rahmen: 101 01010 101
+gelesen: 9783161484100
+Waechter: 10100000000000000000000000000000000000000000001010000000000000000000000000000000000000000000101
+oben: TRUE, unten: TRUE, vorn die 9: TRUE
+Das Titelbild hat vorn nur 47 dpi; gut sind 300. Bei 151,2 mm × 216,4 mm braucht es 1786 × 2556 Punkte.
+Unten rechts auf der Rückseite steht der Strichcode der ISBN 9783161484100. Beim Hochladen angeben, dass der Umschlag ihn schon hat.
+9783161484100, Feld: FFFFFF FFFFFF, daneben: 14143C 14143C, Striche: TRUE
+Die ISBN im Impressum (978-3-16-148410-1) stimmt nicht: die Prüfziffer passt nicht. Ohne Strichcode bleibt unten rechts auf der Rückseite Platz für den des Druckdienstes.
+[] frei: TRUE
+
 === ausgeben: innenteil und umschlag, pruefung im ergebnis, nur fuer pdf
 IMPORT "rz.dh"
 bildMalen("titel.png", 600, 800, RGB(200, 200, 200), RGB(240, 240, 240))

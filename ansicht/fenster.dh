@@ -2275,7 +2275,7 @@ DIM ausUmschlag AS GTKWIDGET = ausKasten("Umschlag dazu", IIF(BUCH_FREI, "Ein zw
 GTK_SET_PROPERTY(ausUmschlag, "sensitive", BUCH_FREI)
 DIM ausKlappeTeil AS GTKWIDGET = GTK_BOX(TRUE, 4)
 ueberschrift("KLAPPENTEXT", ausKlappeTeil)
-GTK_ADD(ausKlappeTeil, ausZeile("Hinten auf dem Umschlag. Unten rechts bleibt Platz für den Strichcode der ISBN.", "lesbarkeit"))
+GTK_ADD(ausKlappeTeil, ausZeile("Hinten auf dem Umschlag. Steht im Impressum eine ISBN, kommt unten rechts ihr Strichcode dazu; sonst bleibt dort Platz für den des Druckdienstes.", "lesbarkeit"))
 DIM ausKlappe AS GTKWIDGET = schreibfeld(ausKlappeTeil, "ausgabe_getippt", 140)
 GTK_ADD(ausDruckMehr, ausKlappeTeil)
 

@@ -100,9 +100,13 @@ Abschnitt *Drucken lassen*.
   Autor und Titel darauf, wenn er breit genug ist – deutsch von unten nach oben, englisch von oben
   nach unten.
 - **Hinten der Klappentext:** ein eigenes Feld, bei einem Projekt in seiner
-  Gliederung gesichert. Unten rechts bleibt Platz für den Strichcode der
-  ISBN, den der Druckdienst eindruckt; was nicht mehr darauf passt, wird
-  gemeldet.
+  Gliederung gesichert; was nicht mehr darauf passt, wird gemeldet.
+- **Der Strichcode:** Steht im Impressum eine ISBN (`ISBN 978-3-…`, auch
+  eine alte zehnstellige), setzt Rauchzeichen ihren Strichcode (EAN-13) unten
+  rechts auf die Rückseite – in voller Größe, schwarz auf einem weißen Feld,
+  darüber die ISBN, darunter die Ziffern. Eine Nummer, deren Prüfziffer nicht
+  stimmt, wird gemeldet; ohne ISBN bleibt der Platz frei für den Strichcode,
+  den der Druckdienst eindruckt.
 - **Noch nicht:** PDF/X, CMYK (die Farben bleiben RGB, die Dienste rechnen
   um), Schnittmarken, Klappen und feste Einbände. Die Maße von BoD, epubli und
   anderen trägt man selbst ein; Rauchzeichen kennt nur die von KDP.

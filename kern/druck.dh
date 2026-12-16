@@ -11,8 +11,8 @@
 ' Der Umschlag ist ein eigenes PDF: Rueckseite, Ruecken und Vorderseite
 ' nebeneinander, ringsum der Beschnitt. Die Vorderseite ist das Titelbild,
 ' ohne eines stehen dort Titel und Autor. Auf dem Ruecken stehen sie, wenn er
-' breit genug ist, hinten der Klappentext; unten rechts bleibt Platz fuer den
-' Strichcode der ISBN, den der Dienst selbst eindruckt.
+' breit genug ist, hinten der Klappentext; unten rechts der Strichcode der
+' ISBN aus dem Impressum, ohne eine bleibt dort Platz, den der Dienst fuellt.
 '
 ' Ohne Oberflaeche; braucht satz, bilder, buch, ausgabe.
 
@@ -181,6 +181,7 @@ CLASS Umschlag
     DIM hoehe AS FLOAT
     DIM ruecken AS FLOAT
     DIM rueckenSchrift AS BOOLEAN   ' steht auf dem Ruecken etwas?
+    DIM isbn AS STRING              ' die 13 Ziffern des Strichcodes, "" = keiner
     DIM hinweise AS ARRAY OF STRING
 END CLASS
 
@@ -269,6 +270,132 @@ FUNCTION passendeGroesse(s AS Satz, text AS STRING, schrift AS STRING, groesse A
     RETURN g
 END FUNCTION
 
+' --- Der Strichcode der ISBN -------------------------------------------------------
+'
+' Steht im Impressum eine ISBN, kommt ihr Strichcode (EAN-13) unten rechts
+' auf die Rueckseite: schwarz auf einem weissen Feld, in voller Groesse
+' (0,33 mm je Einheit), darueber "ISBN ...", darunter die Ziffern.
+
+CONST EAN_MODUL = 0.33              ' mm je Einheit
+CONST EAN_HOCH = 22.85              ' mm, die Striche; die Waechter 5 Einheiten laenger
+CONST EAN_RUHE_LINKS = 11           ' Einheiten frei links und rechts
+CONST EAN_RUHE_RECHTS = 7
+
+' je Ziffer: links ungerade (L), links gerade (G), rechts (R)
+DIM EAN_L AS ARRAY OF STRING = ["0001101", "0011001", "0010011", "0111101", "0100011", "0110001", "0101111", "0111011", "0110111", "0001011"]
+DIM EAN_G AS ARRAY OF STRING = ["0100111", "0110011", "0011011", "0100001", "0011101", "0111001", "0000101", "0010001", "0001001", "0010111"]
+DIM EAN_R AS ARRAY OF STRING = ["1110010", "1100110", "1101100", "1000010", "1011100", "1001110", "1010000", "1000100", "1001000", "1110100"]
+' die erste Ziffer steckt im Wechsel von L und G der linken Haelfte
+DIM EAN_ERSTE AS ARRAY OF STRING = ["LLLLLL", "LLGLGG", "LLGGLG", "LLGGGL", "LGLLGG", "LGGLLG", "LGGGLG", "LGLGGL", "LGLGLG", "LGGLGL"]
+
+' Die ISBN, wie sie im Text steht ("978-3-16-148410-0"); "" = keine
+FUNCTION isbnImText$(text AS STRING) AS STRING
+    DIM t AS STRING = REGEX_FIND(text, "(?i)\bISBN(-1[03])?:?[ \t]*[0-9][0-9 \-]{7,}[0-9Xx]")
+    IF t = "" THEN RETURN ""
+    RETURN TRIM$(REGEX_REPLACE(t, "(?i)^ISBN(-1[03])?:?", ""))
+END FUNCTION
+
+' Die Pruefziffer zu 12 Ziffern (EAN-13 und ISBN-13)
+FUNCTION eanPruefziffer(ziffern AS STRING) AS INTEGER
+    DIM summe AS INTEGER = 0
+    DIM i AS INTEGER
+    FOR i = 0 TO 11
+        summe = summe + VAL(MID$(ziffern, i, 1)) * IIF(i MOD 2 = 0, 1, 3)
+    NEXT
+    RETURN (10 - summe MOD 10) MOD 10
+END FUNCTION
+
+' Was an dieser ISBN nicht stimmt; "" = sie stimmt
+FUNCTION isbnFehler$(isbn AS STRING) AS STRING
+    DIM z AS STRING = UPPER$(REGEX_REPLACE(isbn, "[ \-]", ""))
+    IF LEN(z) = 10 THEN
+        IF NOT REGEX_TEST(z, "^[0-9]{9}[0-9X]$") THEN RETURN "nur die letzte Stelle darf ein X sein"
+        DIM summe AS INTEGER = 0
+        DIM i AS INTEGER
+        FOR i = 0 TO 9
+            summe = summe + IIF(MID$(z, i, 1) = "X", 10, VAL(MID$(z, i, 1))) * (10 - i)
+        NEXT
+        IF summe MOD 11 <> 0 THEN RETURN "die Prüfziffer passt nicht"
+        RETURN ""
+    END IF
+    IF LEN(z) <> 13 THEN RETURN "sie hat " + STR$(LEN(z)) + " Stellen statt 13"
+    IF NOT REGEX_TEST(z, "^97[89][0-9]{10}$") THEN RETURN "sie beginnt nicht mit 978 oder 979"
+    IF eanPruefziffer(z) <> VAL(RIGHT$(z, 1)) THEN RETURN "die Prüfziffer passt nicht"
+    RETURN ""
+END FUNCTION
+
+' Die 13 Ziffern des Strichcodes; eine alte zehnstellige ISBN bekommt 978
+' davor und eine neue Pruefziffer. "" = die ISBN stimmt nicht
+FUNCTION isbn13$(isbn AS STRING) AS STRING
+    IF isbnFehler$(isbn) <> "" THEN RETURN ""
+    DIM z AS STRING = UPPER$(REGEX_REPLACE(isbn, "[ \-]", ""))
+    IF LEN(z) = 13 THEN RETURN z
+    z = "978" + LEFT$(z, 9)
+    RETURN z + STR$(eanPruefziffer(z))
+END FUNCTION
+
+' Die 95 Einheiten des Strichcodes, "1" = Strich
+FUNCTION eanMuster$(ziffern AS STRING) AS STRING
+    DIM folge AS STRING = EAN_ERSTE[VAL(LEFT$(ziffern, 1))]
+    DIM aus AS STRING = "101"
+    DIM i AS INTEGER
+    FOR i = 1 TO 6
+        DIM d AS INTEGER = VAL(MID$(ziffern, i, 1))
+        aus = aus + IIF(MID$(folge, i - 1, 1) = "L", EAN_L[d], EAN_G[d])
+    NEXT
+    aus = aus + "01010"
+    FOR i = 7 TO 12
+        aus = aus + EAN_R[VAL(MID$(ziffern, i, 1))]
+    NEXT
+    RETURN aus + "101"
+END FUNCTION
+
+' So gross ist das weisse Feld des Strichcodes, in mm (Breite, Hoehe)
+FUNCTION strichcodeMass() AS TUPLE
+    RETURN ((EAN_RUHE_LINKS + 95 + EAN_RUHE_RECHTS) * EAN_MODUL, EAN_HOCH + 9.5)
+END FUNCTION
+
+' Der Strichcode zu `ziffern` (13), das weisse Feld mit der rechten unteren
+' Ecke bei (bisRechts, bisUnten) mm; oben steht "ISBN " + anzeige
+SUB strichcodeSetzen(s AS Satz, ziffern AS STRING, anzeige AS STRING, bisRechts AS FLOAT, bisUnten AS FLOAT)
+    DIM fb, fh AS FLOAT
+    (fb, fh) = strichcodeMass()
+    DIM x0 AS FLOAT = bisRechts - fb
+    DIM y0 AS FLOAT = bisUnten - fh
+    PDF_SET_COLOR(s.p, &HFFFFFF)
+    PDF_RECT_FILL(s.p, x0, y0, fb, fh)
+    PDF_SET_COLOR(s.p, 0)
+    DIM links AS FLOAT = x0 + EAN_RUHE_LINKS * EAN_MODUL
+    DIM oben AS FLOAT = y0 + 5.0
+    DIM oberzeile AS STRING = "ISBN " + anzeige
+    umschlagText(s, oberzeile, "sans", 7.0, links + (95 * EAN_MODUL - wortVon(s, oberzeile, "sans", 7.0, FALSE).breite) / 2.0, y0 + 1.5)
+    ' die Striche, je Lauf ein Rechteck; die Waechter (vorn, Mitte, hinten) reichen tiefer
+    DIM muster AS STRING = eanMuster$(ziffern)
+    DIM i AS INTEGER = 0
+    WHILE i < 95
+        IF MID$(muster, i, 1) = "1" THEN
+            DIM j AS INTEGER = i
+            WHILE j < 95 AND MID$(muster, j, 1) = "1"
+                j = j + 1
+            WEND
+            DIM waechter AS BOOLEAN = i < 3 OR (i >= 45 AND i < 50) OR i >= 92
+            PDF_RECT_FILL(s.p, links + i * EAN_MODUL, oben, (j - i) * EAN_MODUL, EAN_HOCH + IIF(waechter, 5 * EAN_MODUL, 0.0))
+            i = j
+        ELSE
+            i = i + 1
+        END IF
+    WEND
+    ' die Ziffern: die erste vor dem Code, dann je sechs unter den Haelften
+    DIM zy AS FLOAT = oben + EAN_HOCH + 0.3
+    DIM d AS STRING = LEFT$(ziffern, 1)
+    umschlagText(s, d, "sans", 9.0, links - 1.5 * EAN_MODUL - wortVon(s, d, "sans", 9.0, FALSE).breite, zy)
+    FOR i = 1 TO 12
+        d = MID$(ziffern, i, 1)
+        DIM mitte AS FLOAT = links + (IIF(i <= 6, 3, 50) + 7 * ((i - 1) MOD 6) + 3.5) * EAN_MODUL
+        umschlagText(s, d, "sans", 9.0, mitte - wortVon(s, d, "sans", 9.0, FALSE).breite / 2.0, zy)
+    NEXT
+END SUB
+
 ' Der Umschlag zum Innenteil mit `seiten` Seiten im Papier `papier` (wie
 ' der Satz es nennt). bild: das Titelbild, "" = keins.
 FUNCTION umschlagPdf(b AS Buchtext, papier AS STRING, schrift AS STRING, schriften AS ARRAY OF Buchschrift, seiten AS INTEGER, ruecken AS FLOAT, beschnitt AS FLOAT, bild AS STRING) AS Umschlag
@@ -344,6 +471,17 @@ FUNCTION umschlagPdf(b AS Buchtext, papier AS STRING, schrift AS STRING, schrift
     FOR i = 0 TO LEN(zeilen) - 1
         umschlagText(s, zeilen[i], schrift, kg, beschnitt + DRUCK_SICHER, oben + i * kz)
     NEXT
+    ' unten rechts der Strichcode, wenn das Impressum eine ISBN nennt
+    DIM isbn AS STRING = isbnImText$(b.impressum)
+    IF isbn <> "" THEN
+        IF isbnFehler$(isbn) <> "" THEN
+            ARRAY_PUSH(u.hinweise, "Die ISBN im Impressum (" + isbn + ") stimmt nicht: " + isbnFehler$(isbn) + ". Ohne Strichcode bleibt unten rechts auf der Rückseite Platz für den des Druckdienstes.")
+        ELSE
+            u.isbn = isbn13$(isbn)
+            strichcodeSetzen(s, u.isbn, IIF(LEN(REGEX_REPLACE(isbn, "[ \-]", "")) = 13, isbn, u.isbn), beschnitt + bw - DRUCK_SICHER, beschnitt + bh - DRUCK_SICHER)
+            ARRAY_PUSH(u.hinweise, "Unten rechts auf der Rückseite steht der Strichcode der ISBN " + u.isbn + ". Beim Hochladen angeben, dass der Umschlag ihn schon hat.")
+        END IF
+    END IF
     IF s.fehlend <> "" THEN ARRAY_PUSH(u.hinweise, "Diese Zeichen hat auf dem Umschlag keine Schrift: " + LEFT$(s.fehlend, 20))
     RETURN u
 END FUNCTION
