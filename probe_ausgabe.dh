@@ -70,7 +70,18 @@ SUB probeAusgabeSchritt()
             PRINT "Druck: "; GTK_GET_PROPERTY_BOOL(ausDruckTeil, "visible"); " "; GTK_GET_PROPERTY_BOOL(ausDruckMehr, "visible")
             ausHaken(ausDruck, TRUE)
             PRINT "Druck: "; GTK_GET_PROPERTY_BOOL(ausDruckMehr, "visible"); " "; GTK_GET_TEXT$(ausDienst); " "; GTK_GET_PROPERTY_BOOL(ausDienstZeile, "visible"); ", Klappentext "; GTK_GET_PROPERTY_BOOL(ausKlappeTeil, "visible"); ", Bild "; GTK_GET_PROPERTY_BOOL(ausBildTeil, "visible")
+            ' BoD und epubli: den Ruecken aus ihrem Rechner, ihren Beschnitt vorgeschlagen
             ausWaehlen(ausDienst, 2)
+            PRINT "BoD: "; GTK_GET_PROPERTY_BOOL(ausDienstZeile, "visible"); " "; ausJetzt.dienst; " "; ausJetzt.beschnitt; " "; GTK_GET_VALUE(ausBeschnitt)
+            ausWaehlen(ausDienst, 3)
+            PRINT "epubli: "; GTK_GET_PROPERTY_BOOL(ausDienstZeile, "visible"); " "; ausJetzt.dienst; " "; ausJetzt.beschnitt; " "; GTK_GET_VALUE(ausBeschnitt)
+            ' was man danach eintraegt, bleibt
+            GTK_SET_VALUE(ausBeschnitt, 3.5)
+            beiSignal("ausgabe_wahl", "value-changed")
+            PRINT "epubli: "; ausJetzt.beschnitt
+            ' ein anderer Dienst laesst den Beschnitt, wie er war
+            ausWaehlen(ausDienst, 4)
+            PRINT "eigen: "; ausJetzt.beschnitt
             GTK_SET_VALUE(ausRuecken, 6.5)
             beiSignal("ausgabe_wahl", "value-changed")
             GTK_SET_VALUE(ausBeschnitt, 4.0)

@@ -95,8 +95,10 @@ Abschnitt *Drucken lassen*.
   Rücken und Rückseite bekommen die Farbe des Bilds im Mittel, die Schrift
   darauf ist hell oder dunkel, wie es sich abhebt.
 - **Der Rücken:** Seine Breite rechnet Rauchzeichen aus der Zahl der Seiten
-  und dem Papier (KDP weiß oder cremefarben); für einen anderen Dienst trägt
-  man Rücken und Beschnitt so ein, wie er sie nennt. Ab 79 Seiten stehen
+  und dem Papier (KDP weiß oder cremefarben). BoD und epubli nennen sie nur
+  in ihrem Coverrechner: von dort trägt man sie ein, den Beschnitt schlägt
+  Rauchzeichen vor (BoD 5 mm, epubli 3 mm). Für einen anderen Dienst trägt
+  man beides so ein, wie er es nennt. Ab 79 Seiten stehen
   Autor und Titel darauf, wenn er breit genug ist – deutsch von unten nach oben, englisch von oben
   nach unten.
 - **Hinten der Klappentext:** ein eigenes Feld, bei einem Projekt in seiner
@@ -106,10 +108,13 @@ Abschnitt *Drucken lassen*.
   rechts auf die Rückseite – in voller Größe, schwarz auf einem weißen Feld,
   darüber die ISBN, darunter die Ziffern. Eine Nummer, deren Prüfziffer nicht
   stimmt, wird gemeldet; ohne ISBN bleibt der Platz frei für den Strichcode,
-  den der Druckdienst eindruckt.
+  den der Druckdienst eindruckt. BoD verlangt ihn auf der Rückseite; epubli
+  druckt ihn selbst, dazu unten links einen Code für die Druckerei – für
+  epubli setzt Rauchzeichen darum keinen, und die Prüfung meldet, wenn auf
+  der letzten Seite etwas steht (dort druckt epubli unten rechts noch einen).
 - **Noch nicht:** PDF/X, CMYK (die Farben bleiben RGB, die Dienste rechnen
-  um), Schnittmarken, Klappen und feste Einbände. Die Maße von BoD, epubli und
-  anderen trägt man selbst ein; Rauchzeichen kennt nur die von KDP.
+  um), Schnittmarken, Klappen und feste Einbände. Die Rückenbreite rechnet
+  Rauchzeichen nur für KDP selbst aus.
 
 Aus Stufe 43 – Scrivener:
 

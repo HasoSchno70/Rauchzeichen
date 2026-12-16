@@ -26,11 +26,15 @@ CONST DRUCK_SICHER = 6.4            ' mm Abstand der Schrift auf dem Umschlag vo
 CONST DRUCK_STRICHCODE_B = 55.0     ' mm, unten rechts auf der Rueckseite frei (KDP: 2 x 1,2 Zoll)
 CONST DRUCK_STRICHCODE_H = 35.0
 
-' Kennung|Name|mm Papier je Seite|mm Beschnitt am Umschlag; 0 = selbst angeben
+' Kennung|Name|mm Papier je Seite|mm Beschnitt am Umschlag|Vorgabe fuer den
+' Beschnitt; 0 = selbst angeben. BoD und epubli nennen den Ruecken nur in
+' ihrem Coverrechner; den Beschnitt nennen sie selbst (BoD 5 mm, epubli 3 mm).
 DIM DRUCK_DIENSTE AS ARRAY OF STRING = [
-    "kdp-weiss|KDP – weißes Papier|0.0572|3.2",
-    "kdp-creme|KDP – cremefarbenes Papier|0.0635|3.2",
-    "eigen|Anderer Dienst – Maße selbst angeben|0|0"]
+    "kdp-weiss|KDP – weißes Papier|0.0572|3.2|0",
+    "kdp-creme|KDP – cremefarbenes Papier|0.0635|3.2|0",
+    "bod|BoD – Rücken aus dem Coverrechner|0|0|5",
+    "epubli|epubli – Rücken aus dem Coverrechner|0|0|3",
+    "eigen|Anderer Dienst – Maße selbst angeben|0|0|0"]
 
 FUNCTION druckDienste(teil AS INTEGER) AS ARRAY OF STRING
     RETURN [SPLIT$(d, "|")[teil] FOR d IN DRUCK_DIENSTE]
@@ -49,6 +53,16 @@ FUNCTION rueckenMm(dienst AS STRING, seiten AS INTEGER, eigen AS FLOAT) AS FLOAT
     DIM je AS FLOAT = druckDienstWert(dienst, 2)
     IF je <= 0.0 THEN RETURN eigen
     RETURN seiten * je
+END FUNCTION
+
+' Traegt man Ruecken und Beschnitt selbst ein?
+FUNCTION masseSelbst(dienst AS STRING) AS BOOLEAN
+    RETURN druckDienstWert(dienst, 2) <= 0.0
+END FUNCTION
+
+' Was der Dienst als Beschnitt nennt, wenn man ihn waehlt; 0 = nichts
+FUNCTION beschnittVorgabe(dienst AS STRING) AS FLOAT
+    RETURN druckDienstWert(dienst, 4)
 END FUNCTION
 
 FUNCTION beschnittMm(dienst AS STRING, eigen AS FLOAT) AS FLOAT
@@ -164,6 +178,11 @@ FUNCTION druckPruefung(s AS Satz, dienst AS STRING) AS ARRAY OF STRING
     NEXT
     IF LEN(schwach) > 0 THEN ARRAY_PUSH(aus, "Zu wenige Punkte für den Druck, gut sind " + STR$(INT(BILD_DRUCK_DPI)) + " dpi: " + JOIN$(schwach, ", ") + ".")
     IF s.fehlend <> "" THEN ARRAY_PUSH(aus, "Diese Zeichen hat keine Schrift, im Buch steht ein Kästchen: " + LEFT$(s.fehlend, 20))
+    ' epubli druckt auf die letzte Seite unten rechts einen Code fuer die Druckerei
+    IF dienst = "epubli" AND n > 0 THEN
+        DIM letzte AS Seite = s.seiten[n - 1]
+        IF LEN(letzte.stuecke) > 0 OR LEN(letzte.bilder) > 0 THEN ARRAY_PUSH(aus, "Auf die letzte Seite druckt epubli unten rechts einen Code für die Druckerei; hier steht auf ihr noch etwas. In der Vorschau nachsehen, ob er etwas verdeckt.")
+    END IF
     RETURN aus
 END FUNCTION
 
@@ -398,7 +417,7 @@ END SUB
 
 ' Der Umschlag zum Innenteil mit `seiten` Seiten im Papier `papier` (wie
 ' der Satz es nennt). bild: das Titelbild, "" = keins.
-FUNCTION umschlagPdf(b AS Buchtext, papier AS STRING, schrift AS STRING, schriften AS ARRAY OF Buchschrift, seiten AS INTEGER, ruecken AS FLOAT, beschnitt AS FLOAT, bild AS STRING) AS Umschlag
+FUNCTION umschlagPdf(b AS Buchtext, papier AS STRING, schrift AS STRING, schriften AS ARRAY OF Buchschrift, seiten AS INTEGER, ruecken AS FLOAT, beschnitt AS FLOAT, bild AS STRING, dienst AS STRING = "") AS Umschlag
     DIM u AS Umschlag = NEW Umschlag()
     DIM bw, bh AS FLOAT
     (bw, bh) = papierMm(papier)
@@ -471,15 +490,20 @@ FUNCTION umschlagPdf(b AS Buchtext, papier AS STRING, schrift AS STRING, schrift
     FOR i = 0 TO LEN(zeilen) - 1
         umschlagText(s, zeilen[i], schrift, kg, beschnitt + DRUCK_SICHER, oben + i * kz)
     NEXT
-    ' unten rechts der Strichcode, wenn das Impressum eine ISBN nennt
+    ' unten rechts der Strichcode, wenn das Impressum eine ISBN nennt; epubli
+    ' druckt ihn selbst, BoD verlangt ihn
     DIM isbn AS STRING = isbnImText$(b.impressum)
-    IF isbn <> "" THEN
+    IF dienst = "epubli" THEN
+        ARRAY_PUSH(u.hinweise, "epubli druckt die ISBN samt Strichcode selbst auf die Rückseite, unten links dazu einen Code für die Druckerei; Rauchzeichen setzt darum keinen Strichcode, und unten bleibt Platz.")
+    ELSEIF isbn = "" AND dienst = "bod" THEN
+        ARRAY_PUSH(u.hinweise, "BoD verlangt den Strichcode der ISBN auf der Rückseite. Steht die ISBN, die BoD vergibt, im Impressum, setzt Rauchzeichen ihn unten rechts.")
+    ELSEIF isbn <> "" THEN
         IF isbnFehler$(isbn) <> "" THEN
             ARRAY_PUSH(u.hinweise, "Die ISBN im Impressum (" + isbn + ") stimmt nicht: " + isbnFehler$(isbn) + ". Ohne Strichcode bleibt unten rechts auf der Rückseite Platz für den des Druckdienstes.")
         ELSE
             u.isbn = isbn13$(isbn)
             strichcodeSetzen(s, u.isbn, IIF(LEN(REGEX_REPLACE(isbn, "[ \-]", "")) = 13, isbn, u.isbn), beschnitt + bw - DRUCK_SICHER, beschnitt + bh - DRUCK_SICHER)
-            ARRAY_PUSH(u.hinweise, "Unten rechts auf der Rückseite steht der Strichcode der ISBN " + u.isbn + ". Beim Hochladen angeben, dass der Umschlag ihn schon hat.")
+            ARRAY_PUSH(u.hinweise, "Unten rechts auf der Rückseite steht der Strichcode der ISBN " + u.isbn + "." + IIF(dienst = "bod", "", " Beim Hochladen angeben, dass der Umschlag ihn schon hat."))
         END IF
     END IF
     IF s.fehlend <> "" THEN ARRAY_PUSH(u.hinweise, "Diese Zeichen hat auf dem Umschlag keine Schrift: " + LEFT$(s.fehlend, 20))

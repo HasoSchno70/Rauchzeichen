@@ -51,8 +51,8 @@ CLASS Ausgabewahl
     ' PDF zum Drucken lassen (kern/druck.dh)
     DIM druck AS BOOLEAN            ' gespiegelt, Kapitel rechts, mit Pruefung
     DIM dienst AS STRING            ' eine aus DRUCK_DIENSTE
-    DIM ruecken AS FLOAT            ' mm, nur "eigen"
-    DIM beschnitt AS FLOAT          ' mm, nur "eigen"
+    DIM ruecken AS FLOAT            ' mm, wo man die Masse selbst angibt (masseSelbst)
+    DIM beschnitt AS FLOAT          ' mm, ebenso
     DIM umschlag AS BOOLEAN         ' dazu ein PDF fuer den Umschlag
 END CLASS
 
@@ -199,7 +199,7 @@ FUNCTION buchAusgeben(b AS Buchtext, w AS Ausgabewahl, umschlag AS STRING, muste
         e.seiten = LEN(s.seiten)
         e.fehlend = s.fehlend
         IF w.art = "pdf" AND w.druck AND w.umschlag THEN
-            DIM u AS Umschlag = umschlagPdf(b, papierMass$(w), w.schrift, schriften, e.seiten, rueckenMm(w.dienst, e.seiten, w.ruecken), beschnittMm(w.dienst, w.beschnitt), umschlag)
+            DIM u AS Umschlag = umschlagPdf(b, papierMass$(w), w.schrift, schriften, e.seiten, rueckenMm(w.dienst, e.seiten, w.ruecken), beschnittMm(w.dienst, w.beschnitt), umschlag, w.dienst)
             e.umschlag = umschlagName$(ziel)
             DIM uz AS STRING = e.umschlag + ".rauchzeichen-tmp"
             PDF_SAVE(u.p, uz)

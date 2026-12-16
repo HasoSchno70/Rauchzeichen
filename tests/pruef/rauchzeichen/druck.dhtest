@@ -39,7 +39,7 @@ schmal: 15,9 mm 6,4 mm
 12,0 mm 0,1 mm
 Ruecken: 11,4 mm 12,7 mm 7,0 mm
 Beschnitt: 3,2 mm 5,0 mm
-kdp-weiss kdp-creme eigen | KDP – weißes Papier | KDP – cremefarbenes Papier | Anderer Dienst – Maße selbst angeben
+kdp-weiss kdp-creme bod epubli eigen | KDP – weißes Papier | KDP – cremefarbenes Papier | BoD – Rücken aus dem Coverrechner | epubli – Rücken aus dem Coverrechner | Anderer Dienst – Maße selbst angeben
 
 === innenteil: kapitel rechts, leere seiten ohne zahl, gerade zahl, bund waechst mit dem buch
 IMPORT "rz.dh"
@@ -397,6 +397,80 @@ Unten rechts auf der Rückseite steht der Strichcode der ISBN 9783161484100. Bei
 Die ISBN im Impressum (978-3-16-148410-1) stimmt nicht: die Prüfziffer passt nicht. Ohne Strichcode bleibt unten rechts auf der Rückseite Platz für den des Druckdienstes.
 [] frei: TRUE
 
+=== bod und epubli: ruecken selbst, beschnitt vorgeschlagen, strichcode, letzte seite
+IMPORT "rz.dh"
+SCREEN(200, 100, "druck")
+DIM d AS STRING
+FOR EACH d IN druckDienste(0)
+    PRINT d; ": selbst "; masseSelbst(d); ", Vorgabe "; beschnittVorgabe(d); ", Ruecken "; rueckenMm(d, 200, 9.5); ", Beschnitt "; beschnittMm(d, 4.0)
+NEXT
+' auf dem Umschlag: BoD verlangt den Strichcode, epubli druckt ihn selbst
+DIM b AS Buchtext = buchMit(10, 100)
+' der Klappentext so lang, dass er bis an den Platz unten reicht
+b.klappentext = REPEAT$("Ein Mann geht, er bleibt stehen, dann geht er weiter. ", 90)
+DIM rx AS FLOAT = 5.0 + 148.0 - 6.4
+DIM uy AS FLOAT = 5.0 + 210.0 - 6.4
+DIM u AS Umschlag
+DIM z AS STRING
+DIM impressum AS STRING
+FOR EACH d IN ["bod", "epubli", "kdp-weiss"]
+    FOR EACH impressum IN ["", "ISBN 978-3-16-148410-0"]
+        b.impressum = impressum
+        u = umschlagPdf(b, "a5", "serif", buchSchriften([]), 200, 11.44, 5.0, "", d)
+        DIM bild AS IMAGE = ansicht(u.p, 1)
+        PRINT d; " ["; u.isbn; "] unten rechts Tinte: "; tinte(bild, rx - 55.0, uy - 35.0, rx, uy, TRUE) > 0; ", unten links frei: "; tinte(bild, 5.0 + 6.4, uy - 35.0, 5.0 + 6.4 + 55.0, uy, TRUE) = 0
+        FOR EACH z IN u.hinweise
+            PRINT "  "; z
+        NEXT
+    NEXT
+NEXT
+' die letzte Seite: epubli druckt unten rechts einen Code darauf
+DIM s AS Satz = vorlageSatz(buchMit(30, 100), buchseite("a6", "serif", 10.0, TRUE, FALSE, NIL), buchSchriften([]))
+PRINT "letzte Seite leer: "; LEN(s.seiten[LEN(s.seiten) - 1].stuecke) = 0
+FOR EACH d IN ["epubli", "bod"]
+    PRINT d; ": "; JOIN$([x FOR x IN druckPruefung(s, d) WHERE INSTR(x, "letzte Seite") >= 0], " ")
+NEXT
+' leer geraeumt: kein Hinweis; ein Bild allein reicht wieder fuer einen
+DIM letzte AS Seite = s.seiten[LEN(s.seiten) - 1]
+letzte.stuecke = []
+PRINT "leer: "; LEN([x FOR x IN druckPruefung(s, "epubli") WHERE INSTR(x, "letzte Seite") >= 0])
+bildMalen("klein.png", 300, 200, RGB(0, 0, 0), RGB(255, 255, 255))
+DIM bs AS Bildstelle = NEW Bildstelle()
+bs.datei = "klein.png"
+bs.breite = 20.0
+ARRAY_PUSH(letzte.bilder, bs)
+PRINT "Bild: "; LEN([x FOR x IN druckPruefung(s, "epubli") WHERE INSTR(x, "letzte Seite") >= 0])
+--- datei rz.dh
+IMPORT "{sammlung}/_druck.dh"
+--- erwartet
+kdp-weiss: selbst FALSE, Vorgabe 0.0, Ruecken 11.44, Beschnitt 3.2
+kdp-creme: selbst FALSE, Vorgabe 0.0, Ruecken 12.7, Beschnitt 3.2
+bod: selbst TRUE, Vorgabe 5.0, Ruecken 9.5, Beschnitt 4.0
+epubli: selbst TRUE, Vorgabe 3.0, Ruecken 9.5, Beschnitt 4.0
+eigen: selbst TRUE, Vorgabe 0.0, Ruecken 9.5, Beschnitt 4.0
+bod [] unten rechts Tinte: FALSE, unten links frei: TRUE
+  Der Klappentext passt nicht ganz auf die Rückseite (Zeilen zu viel: 42).
+  BoD verlangt den Strichcode der ISBN auf der Rückseite. Steht die ISBN, die BoD vergibt, im Impressum, setzt Rauchzeichen ihn unten rechts.
+bod [9783161484100] unten rechts Tinte: TRUE, unten links frei: TRUE
+  Der Klappentext passt nicht ganz auf die Rückseite (Zeilen zu viel: 42).
+  Unten rechts auf der Rückseite steht der Strichcode der ISBN 9783161484100.
+epubli [] unten rechts Tinte: FALSE, unten links frei: TRUE
+  Der Klappentext passt nicht ganz auf die Rückseite (Zeilen zu viel: 42).
+  epubli druckt die ISBN samt Strichcode selbst auf die Rückseite, unten links dazu einen Code für die Druckerei; Rauchzeichen setzt darum keinen Strichcode, und unten bleibt Platz.
+epubli [] unten rechts Tinte: FALSE, unten links frei: TRUE
+  Der Klappentext passt nicht ganz auf die Rückseite (Zeilen zu viel: 42).
+  epubli druckt die ISBN samt Strichcode selbst auf die Rückseite, unten links dazu einen Code für die Druckerei; Rauchzeichen setzt darum keinen Strichcode, und unten bleibt Platz.
+kdp-weiss [] unten rechts Tinte: FALSE, unten links frei: TRUE
+  Der Klappentext passt nicht ganz auf die Rückseite (Zeilen zu viel: 42).
+kdp-weiss [9783161484100] unten rechts Tinte: TRUE, unten links frei: TRUE
+  Der Klappentext passt nicht ganz auf die Rückseite (Zeilen zu viel: 42).
+  Unten rechts auf der Rückseite steht der Strichcode der ISBN 9783161484100. Beim Hochladen angeben, dass der Umschlag ihn schon hat.
+letzte Seite leer: FALSE
+epubli: Auf die letzte Seite druckt epubli unten rechts einen Code für die Druckerei; hier steht auf ihr noch etwas. In der Vorschau nachsehen, ob er etwas verdeckt.
+bod: 
+leer: 0
+Bild: 1
+
 === ausgeben: innenteil und umschlag, pruefung im ergebnis, nur fuer pdf
 IMPORT "rz.dh"
 bildMalen("titel.png", 600, 800, RGB(200, 200, 200), RGB(240, 240, 240))
@@ -419,6 +493,11 @@ w.ruecken = 4.5
 w.beschnitt = 5.0
 e = buchAusgeben(b, w, "", NIL, buchSchriften([]), "Zwei.pdf")
 PRINT e.pruefung[LEN(e.pruefung) - 2]
+' epubli: der Umschlag weiss, wo gedruckt wird
+w.dienst = "epubli"
+e = buchAusgeben(b, w, "", NIL, buchSchriften([]), "Zwei.pdf")
+PRINT LEFT$(e.pruefung[LEN(e.pruefung) - 1], 40)
+w.dienst = "eigen"
 PRINT "--"
 ' ohne Umschlag keiner, ohne Druckvorlage keine Pruefung, und Normseiten wissen davon nichts
 w.umschlag = FALSE
@@ -446,6 +525,7 @@ Das Titelbild hat vorn nur 94 dpi; gut sind 300. Bei 151,2 mm × 216,4 mm brauch
 Unter 79 Seiten bleibt der Rücken ohne Schrift.
 --
 Der Umschlag ist 310,5 mm × 220,0 mm groß, mit 5,0 mm Beschnitt; der Rücken 4,5 mm breit.
+epubli druckt die ISBN samt Strichcode s
 --
 TRUE FALSE TRUE
 TRUE 0

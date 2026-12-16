@@ -1595,6 +1595,10 @@ Danach: TRUE PDF – gesetztes Buch [Pfeffer] [ Elanda  Asche ] Deutsch | Umfang
 TRUE pdf|a6|serif|9.0|FALSE|TRUE|TRUE|FALSE|FALSE|TRUE|TRUE|FALSE|kdp-weiss|10.0|3.0|TRUE|de|-1|FALSE
 Druck: TRUE FALSE
 Druck: TRUE KDP – weißes Papier FALSE, Klappentext TRUE, Bild TRUE
+BoD: TRUE bod 5.0 5.0
+epubli: TRUE epubli 3.0 3.0
+epubli: 3.5
+eigen: 3.5
 Druck: TRUE eigen 6.5 4.0 [Hinten drauf.] [Hinten drauf.]
 TRUE TRUE Gespeichert: fuenf.pdf, dazu der Umschlag
 10 Seiten /  / Mit 10 Seiten ist das Buch zu dünn: gedruckt wird meist erst ab 24. / Rand innen am Bund 16,7 mm, außen 10,7 mm. / Leere Seiten: 5 – wie im Buchdruck üblich: Rückseiten in der Titelei, vor Kapiteln, die rechts beginnen, und am Schluss. / Der Umschlag ist 224,5 mm × 156,0 mm groß, mit 4,0 mm Beschnitt; der Rücken 6,5 mm breit. / Unter 79 Seiten bleibt der Rücken ohne Schrift.
