@@ -11,7 +11,8 @@ DIM AUS_HINWEISE AS ARRAY OF STRING = [
     "Für Verlage: 30 Zeilen zu höchstens 60 Zeichen, Schreibmaschinenschrift, Titel und Seitenzahl oben.",
     "Für E-Book-Reader, Tablet und Telefon. Die Schrift stellt ein, wer liest.",
     "Eine einzige Datei für den Browser.",
-    "Für Lektorat und Verlag: eine .docx mit Formatvorlagen, auch für LibreOffice."]
+    "Für Lektorat und Verlag: eine .docx mit Formatvorlagen, auch für LibreOffice.",
+    "Das offene Format von LibreOffice: eine .odt mit Formatvorlagen."]
 
 FUNCTION ausgabeSichtbar() AS BOOLEAN
     RETURN rechts = "ausgabe" AND NOT fokus
@@ -76,14 +77,14 @@ SUB ausgabeZeigen()
     GTK_SET_PROPERTY(ausExposeTeil, "visible", projektOffen)
     GTK_SET_PROPERTY(ausSeitenTeil, "visible", w.art = "pdf")
     ' eine Normseite hat ihre Schrift, und sie ist schwarz; im E-Book und im Browser waehlt, wer liest
-    GTK_SET_PROPERTY(ausSchriftTeil, "visible", w.art <> "norm" AND NOT (w.art = "docx" AND w.alsNorm))
-    GTK_SET_PROPERTY(ausSchriftZeile, "visible", w.art = "pdf" OR w.art = "docx")
+    GTK_SET_PROPERTY(ausSchriftTeil, "visible", w.art <> "norm" AND NOT (textdatei(w.art) AND w.alsNorm))
+    GTK_SET_PROPERTY(ausSchriftZeile, "visible", w.art = "pdf" OR textdatei(w.art))
     GTK_SET_PROPERTY(ausPunkt, "visible", w.art = "pdf")
-    IF w.art = "pdf" OR w.art = "docx" THEN schriftenHolen()
+    IF w.art = "pdf" OR textdatei(w.art) THEN schriftenHolen()
     GTK_SET_CHECKED(ausFarben, w.farben)
     GTK_SET_PROPERTY(ausBildTeil, "visible", w.art = "epub")
-    GTK_SET_PROPERTY(ausTitelei, "visible", w.art = "pdf" OR w.art = "html" OR w.art = "docx")
-    GTK_SET_PROPERTY(ausWordTeil, "visible", w.art = "docx")
+    GTK_SET_PROPERTY(ausTitelei, "visible", w.art = "pdf" OR w.art = "html" OR textdatei(w.art))
+    GTK_SET_PROPERTY(ausWordTeil, "visible", textdatei(w.art))
     IF projektOffen THEN
         vorspannEintragen(ausWidmung, buch.widmung)
         vorspannEintragen(ausImpressum, buch.impressum)
@@ -332,7 +333,7 @@ END SUB
 ' --- Ausgeben ---------------------------------------------------------------------------
 
 FUNCTION ausgabeBuch() AS Buchtext
-    DIM mitNotizen AS BOOLEAN = ausJetzt.art = "docx" AND ausJetzt.notizen
+    DIM mitNotizen AS BOOLEAN = textdatei(ausJetzt.art) AND ausJetzt.notizen
     DIM mitAend AS BOOLEAN = ausAenderungenMit()
     IF projektOffen THEN RETURN buchAusProjekt(buch, ausgabeAutor$(), buch.sprache, IIF(ausAb = NIL, -1, stelleVon(ausAb)), ausNur, mitNotizen, FALSE, mitAend)
     DIM b AS Buchtext = buchAusText(letzterText, textTitel$(), ausgabeAutor$(), ausgabeSprache$(), mitNotizen, FALSE, mitAend)
@@ -341,9 +342,9 @@ FUNCTION ausgabeBuch() AS Buchtext
     RETURN b
 END FUNCTION
 
-' Gehen offene Aenderungen als Ueberarbeitung mit? Nur nach Word
+' Gehen offene Aenderungen als Ueberarbeitung mit? Nur nach Word und ODT
 FUNCTION ausAenderungenMit() AS BOOLEAN
-    RETURN ausJetzt.art = "docx" AND ausJetzt.aenderungen
+    RETURN textdatei(ausJetzt.art) AND ausJetzt.aenderungen
 END FUNCTION
 
 FUNCTION ausgabeMuster(sprache AS STRING) AS Trennmuster
@@ -452,7 +453,7 @@ SUB vorschauOeffnen()
         DOC_OPEN(datei)
         melden("Vorschau geöffnet " + uhrzeit$())
     CATCH e
-        GTK_MESSAGE$(fenster, IIF(ausJetzt.art = "epub" OR ausJetzt.art = "docx", "Auf diesem Rechner öffnet kein Programm " + IIF(ausJetzt.art = "epub", "EPUB", "Word") + "-Dateien. Speichern geht trotzdem.", "Die Vorschau ließ sich nicht öffnen:" + LF + e), "info")
+        GTK_MESSAGE$(fenster, IIF(ausJetzt.art = "epub" OR textdatei(ausJetzt.art), "Auf diesem Rechner öffnet kein Programm " + IIF(ausJetzt.art = "epub", "EPUB", IIF(ausJetzt.art = "odt", "ODT", "Word")) + "-Dateien. Speichern geht trotzdem.", "Die Vorschau ließ sich nicht öffnen:" + LF + e), "info")
     END TRY
 END SUB
 
@@ -513,7 +514,7 @@ FUNCTION ausgabeBefehl(tag AS STRING) AS BOOLEAN
         CASE "ausgabe_speichern"
             IF ausgabeBereit() THEN
                 DIM e AS STRING = ausgabeEndung$(ausJetzt.art)
-                DIM ziel AS STRING = ablageWahl$("Als Buch ausgeben", ausgabeTitel$() + e, IIF(e = ".docx", "Word", UPPER$(MID$(e, 1))) + "|*" + e, "ausgabe", offenOrdner$())
+                DIM ziel AS STRING = ablageWahl$("Als Buch ausgeben", ausgabeTitel$() + e, IIF(e = ".docx", "Word", IIF(e = ".odt", "OpenDocument", UPPER$(MID$(e, 1)))) + "|*" + e, "ausgabe", offenOrdner$())
                 IF ziel <> "" THEN ausgabeSpeichernNach(ziel)
             END IF
         CASE ELSE

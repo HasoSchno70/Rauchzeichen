@@ -1,4 +1,5 @@
-' Rauchzeichen -- Word-Dateien oeffnen (kern/wordlesen.dh liest sie)
+' Rauchzeichen -- Word- und OpenDocument-Dateien oeffnen (kern/wordlesen.dh,
+' kern/odtlesen.dh lesen sie)
 '
 ' Das Original bleibt, wie es ist: sein Inhalt kommt als neuer Text ohne Namen
 ' auf das Blatt, oder er wird ein Projekt in einem eigenen Ordner. Hat er
@@ -9,10 +10,26 @@ FUNCTION istWord(p AS STRING) AS BOOLEAN
     RETURN REGEX_TEST(p, "(?i)\.(docx|docm|dotx|doc)$")
 END FUNCTION
 
+' Eine Datei aus einem anderen Schreibprogramm, die Rauchzeichen uebernimmt
+FUNCTION istFremd(p AS STRING) AS BOOLEAN
+    RETURN istWord(p) OR istOdt(p)
+END FUNCTION
+
+FUNCTION fremdLesen(p AS STRING) AS Wordfund
+    IF istOdt(p) THEN RETURN odtLesen(p)
+    RETURN wordLesen(p)
+END FUNCTION
+
+' Woher sie kommt, fuer die Meldungen
+FUNCTION fremdName$(p AS STRING) AS STRING
+    IF istOdt(p) THEN RETURN "OpenDocument"
+    RETURN "Word"
+END FUNCTION
+
 FUNCTION wordOeffnen(p AS STRING) AS BOOLEAN
     DIM f AS Wordfund
     TRY
-        f = wordLesen(p)
+        f = fremdLesen(p)
     CATCH e
         GTK_MESSAGE$(fenster, "„" + BASENAME(p) + "“ ließ sich nicht öffnen:" + LF + e, "error")
         RETURN FALSE
@@ -33,7 +50,7 @@ FUNCTION wordOeffnen(p AS STRING) AS BOOLEAN
         END SELECT
     END IF
     DIM bericht AS STRING = wordBericht$(f)
-    IF bericht <> "" THEN GTK_MESSAGE$(fenster, "Aus Word übernommen." + LF + LF + bericht, "info")
+    IF bericht <> "" THEN GTK_MESSAGE$(fenster, "Aus " + fremdName$(p) + " übernommen." + LF + LF + bericht, "info")
     RETURN TRUE
 END FUNCTION
 
@@ -63,7 +80,7 @@ FUNCTION wordAlsText(f AS Wordfund, datei AS STRING, stamm AS STRING) AS BOOLEAN
     geaendert = (letzterText <> "")
     entwurfSichern()
     titelAktualisieren()
-    melden("Aus Word übernommen " + uhrzeit$())
+    melden("Aus " + fremdName$(datei) + " übernommen " + uhrzeit$())
     siSichern()
     RETURN TRUE
 END FUNCTION
@@ -97,7 +114,7 @@ FUNCTION wordAlsBuch(f AS Wordfund, datei AS STRING, ordner AS STRING) AS BOOLEA
     END TRY
     projektUebernehmen(p, nachbarSzene(p, -1, TRUE))
     letztesFesthalten()
-    melden("Aus Word übernommen: " + tausender$(szenenAnzahl(p)) + IIF(szenenAnzahl(p) = 1, " Szene", " Szenen"))
+    melden("Aus " + fremdName$(datei) + " übernommen: " + tausender$(szenenAnzahl(p)) + IIF(szenenAnzahl(p) = 1, " Szene", " Szenen"))
     siSichern()
     RETURN TRUE
 END FUNCTION

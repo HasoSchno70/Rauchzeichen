@@ -11,7 +11,9 @@ IMPORT "../../../kern/buch.dh"
 IMPORT "../../../kern/zip.dh"
 IMPORT "../../../kern/ausgabe.dh"
 IMPORT "../../../kern/word.dh"
+IMPORT "../../../kern/odt.dh"
 IMPORT "../../../kern/wordlesen.dh"
+IMPORT "../../../kern/odtlesen.dh"
 
 CONST LF = CHR$(10)
 

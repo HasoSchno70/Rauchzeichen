@@ -1,0 +1,370 @@
+# Pruefungen fuer Rauchzeichen: OpenDocument-Texte schreiben (kern/odt.dh) und
+# lesen (kern/odtlesen.dh) -- eigene, und solche, wie LibreOffice sie schreibt
+#
+# Aufruf: dhrt test tests/pruef/rauchzeichen/odt.dhtest
+
+=== hin und zurueck: teile, auszeichnung, listen, notizen
+IMPORT "rz.dh"
+DIM t AS STRING = READALL("buch.md")
+t = TRIM$(REPLACE$(t, CHR$(13), "")) + LF
+DIM b AS Buchtext = buchAusText(t, "", "Elanda & Söhne", "de", TRUE)
+DIM n AS INTEGER
+FOR n = 0 TO 3
+    FILE_WRITE_BYTES("x.odt", buchOdt(b, n MOD 2 = 1, n < 2, "2026-12-16T10:00:00Z"))
+    DIM f AS Wordfund = odtLesen("x.odt")
+    PRINT wordText$(f) = IIF(n < 2, t, REPLACE$(t, "# Salz & <Rauch>" + LF + LF, "")); " "; f.titel; "|"; f.autor; "|"; f.kapitel; "|"; f.kommentare; "|"; wordBericht$(f)
+NEXT
+IF wordText$(f) <> t THEN WRITEALL("anders.md", wordText$(f))
+' ohne Notizen: keine Kommentare
+FILE_WRITE_BYTES("y.odt", buchOdt(buchAusText(t, "", "", "en"), FALSE, TRUE, "2026-12-16T10:00:00Z"))
+PRINT INSTR(ZIP_READ$("y.odt", "content.xml"), "Wind"); " "; INSTR(ZIP_READ$("y.odt", "content.xml"), "office:annotation")
+--- datei rz.dh
+IMPORT "{sammlung}/_odt.dh"
+--- datei buch.md
+# Salz & <Rauch>
+
+# Das Tal
+
+## Der Nebel
+
+Als Rauk aus der **Höhle** trat, war das Tal *verschwunden*<!-- zu schnell? -->. Er **_lief_** davon.
+
+<!-- hier fehlt der Wind -->
+„Nein“, sagte sie.
+
+* * *
+
+> Ein Zitat mit *Schräge*
+> in zwei Absätzen
+
+- Salz
+- Brot
+
+### Zwischentitel
+
+1. eins
+2. zwei
+
+Text dazwischen.
+
+3. drei
+4. vier
+
+# Der Berg
+
+## Oben
+
+Schluss.
+--- erwartet
+TRUE Salz & <Rauch>|Elanda & Söhne|2|2|2 Kommentare stehen als Notiz im Text.
+TRUE Salz & <Rauch>|Elanda & Söhne|2|2|2 Kommentare stehen als Notiz im Text.
+TRUE |Elanda & Söhne|2|2|2 Kommentare stehen als Notiz im Text.
+TRUE |Elanda & Söhne|2|2|2 Kommentare stehen als Notiz im Text.
+-1 -1
+
+=== was in der datei steht: mimetype, vorlagen, verzeichnis, seite
+IMPORT "rz.dh"
+DIM b AS Buchtext = buchAusText("# Titel" + LF + "# Teil A" + LF + "## Eins" + LF + "Text" + LF + "## Zwei" + LF + "Text", "", "Mira", "en")
+DIM n AS INTEGER
+FOR n = 0 TO 1
+    FILE_WRITE_BYTES("x.odt", buchOdt(b, n = 1, TRUE, "2026-12-16T10:00:00Z", "Palatino Linotype"))
+    PRINT "== "; IIF(n = 1, "Normseite", "lesbar")
+    PRINT JOIN$(ZIP_LIST("x.odt"), " ")
+    PRINT ZIP_READ$("x.odt", "mimetype")
+    DIM c AS STRING = ZIP_READ$("x.odt", "content.xml")
+    DIM s AS STRING = ZIP_READ$("x.odt", "styles.xml")
+    ' alles ist XML, das sich lesen laesst
+    DIM teil AS STRING
+    FOR EACH teil IN ["content.xml", "styles.xml", "meta.xml", "META-INF/manifest.xml"]
+        DIM x AS XML_HANDLE = XML_PARSE(ZIP_READ$("x.odt", teil))
+    NEXT
+    PRINT "Vorlagen: "; JOIN$(REGEX_FIND_ALL(s, "style:display-name=.[^\x22]+"), ", ")
+    PRINT "Ueberschriften: "; JOIN$(REGEX_FIND_ALL(c, "<text:h [^>]*>"), " ")
+    PRINT "Verzeichnis: "; JOIN$([MID$(m, 37, 1) + " " + REGEX_REPLACE(m, "<[^>]+>", "") FOR m IN REGEX_FIND_ALL(c, "<text:p text:style-name=.Contents_20_[12].>[^<]*</text:p>")], " | ")
+    PRINT "Schrift: "; REGEX_FIND(s, "style:font-name=.[^\x22]+"); " "; REGEX_FIND(s, "fo:language=.[a-z]+. fo:country=.[A-Z]+.")
+    PRINT "Seite: "; REGEX_FIND(s, "<style:(header|footer)><text:p[^>]*>.*?</text:p>")
+    PRINT "Titelseite: "; INSTR(s, "style:master-page-name=" + CHR$(34) + "Titelseite") >= 0
+    PRINT "Wer: "; REGEX_FIND(ZIP_READ$("x.odt", "meta.xml"), "<dc:creator>[^<]*</dc:creator>")
+NEXT
+' Leerraum, wie ODT ihn will: mehrere Leerzeichen, Tab, Zeilenwechsel
+PRINT odtText$(" a   b" + CHR$(9) + "c<&>" + LF + "d ")
+--- datei rz.dh
+IMPORT "{sammlung}/_odt.dh"
+--- erwartet
+== lesbar
+mimetype content.xml styles.xml meta.xml META-INF/manifest.xml
+application/vnd.oasis.opendocument.text
+Vorlagen: style:display-name="Erster Absatz, style:display-name="Title, style:display-name="Subtitle, style:display-name="Heading 1, style:display-name="Heading 2, style:display-name="Heading 3, style:display-name="Quotations, style:display-name="List Paragraph, style:display-name="Contents Heading, style:display-name="Contents 1, style:display-name="Contents 2, style:display-name="Header, style:display-name="Footer, style:display-name="Caption, style:display-name="Footnote, style:display-name="Table Contents, style:display-name="Table Heading, style:display-name="Index Link, style:display-name="Footnote Symbol, style:display-name="Footnote anchor
+Ueberschriften: <text:h text:style-name="Heading_20_1" text:outline-level="1"> <text:h text:style-name="Heading_20_2" text:outline-level="2"> <text:h text:style-name="Heading_20_2" text:outline-level="2">
+Verzeichnis: 1 Teil A | 2 Eins | 2 Zwei
+Schrift: style:font-name="Palatino Linotype fo:language="en" fo:country="US"
+Seite: <style:footer><text:p text:style-name="Footer"><text:page-number text:select-page="current">1</text:page-number></text:p>
+Titelseite: TRUE
+Wer: <dc:creator>Mira</dc:creator>
+== Normseite
+mimetype content.xml styles.xml meta.xml META-INF/manifest.xml
+application/vnd.oasis.opendocument.text
+Vorlagen: style:display-name="Erster Absatz, style:display-name="Title, style:display-name="Subtitle, style:display-name="Heading 1, style:display-name="Heading 2, style:display-name="Heading 3, style:display-name="Quotations, style:display-name="List Paragraph, style:display-name="Contents Heading, style:display-name="Contents 1, style:display-name="Contents 2, style:display-name="Header, style:display-name="Footer, style:display-name="Caption, style:display-name="Footnote, style:display-name="Table Contents, style:display-name="Table Heading, style:display-name="Index Link, style:display-name="Footnote Symbol, style:display-name="Footnote anchor
+Ueberschriften: <text:h text:style-name="Heading_20_1" text:outline-level="1"> <text:h text:style-name="Heading_20_2" text:outline-level="2"> <text:h text:style-name="Heading_20_2" text:outline-level="2">
+Verzeichnis: 1 Teil A | 2 Eins | 2 Zwei
+Schrift: style:font-name="Courier New fo:language="en" fo:country="US"
+Seite: <style:header><text:p text:style-name="Header">Mira · Titel<text:tab/>Page <text:page-number text:select-page="current">1</text:page-number></text:p>
+Titelseite: TRUE
+Wer: <dc:creator>Mira</dc:creator>
+<text:s text:c="1"/>a <text:s text:c="2"/>b<text:tab/>c&lt;&amp;&gt;<text:line-break/>d 
+
+=== aenderungen: als aenderungen nach odt und zurueck
+IMPORT "rz.dh"
+FUNCTION eng$(x AS STRING) AS STRING
+    RETURN REPLACE$(REGEX_REPLACE(x, " +", " "), " " + LF, LF)
+END FUNCTION
+DIM t AS STRING = JOIN$(["# Titel", "", "## Eins", "", "Er {--ging--}{++kam++} heim. Das {++**alte** ++}Haus stand.", "", "Vorn {--weg", "", "ganz--} hinten.", "", "Erster.{++", "", "Zweiter.++}", "", "{++## Neu++}", "", "{~~alt~>neu~~} und {--> Zitat weg--}"], LF) + LF
+DIM b AS Buchtext = buchAusText(t, "", "Mira", "de", FALSE, FALSE, TRUE)
+FILE_WRITE_BYTES("x.odt", buchOdt(b, FALSE, TRUE, "2026-12-16T10:00:00Z"))
+DIM d AS STRING = ZIP_READ$("x.odt", "content.xml")
+PRINT "eingefuegt "; LEN(REGEX_FIND_ALL(d, "<text:insertion>")); " geloescht "; LEN(REGEX_FIND_ALL(d, "<text:deletion>")); " Anfaenge "; LEN(REGEX_FIND_ALL(d, "<text:change-start ")); " Enden "; LEN(REGEX_FIND_ALL(d, "<text:change-end ")); " Stellen "; LEN(REGEX_FIND_ALL(d, "<text:change ")); " Absatzenden weg "; LEN(REGEX_FIND_ALL(d, "<text:p/><text:p/>"))
+PRINT "Von Mira: "; LEN(REGEX_FIND_ALL(d, "<dc:creator>Mira</dc:creator><dc:date>2026-12-16T10:00:00</dc:date>"))
+' der zusammengelegte Absatz: das Ende dazwischen ist geloescht
+PRINT REGEX_REPLACE(REGEX_FIND(d, "<text:p [^>]*>Vorn .*?</text:p>"), "<text:span [^>]*>|</text:span>", "")
+DIM f AS Wordfund = odtLesen("x.odt")
+PRINT f.text;
+PRINT wordBericht$(f)
+FILE_WRITE_BYTES("y.odt", buchOdt(buchAusText(t, "", "Mira", "de"), FALSE, TRUE, "2026-12-16T10:00:00Z"))
+PRINT INSTR(ZIP_READ$("y.odt", "content.xml"), "tracked-changes")
+PRINT "Angenommen gleich: "; eng$(angenommen$(f.text)) = eng$(odtLesen("y.odt").text)
+--- datei rz.dh
+IMPORT "{sammlung}/_odt.dh"
+--- erwartet
+eingefuegt 7 geloescht 6 Anfaenge 7 Enden 7 Stellen 6 Absatzenden weg 1
+Von Mira: 13
+<text:p text:style-name="Standard">Vorn <text:change text:change-id="ct5"/><text:change text:change-id="ct7"/><text:change text:change-id="ct6"/><text:s text:c="1"/>hinten.</text:p>
+## Eins
+
+Er {--ging--}{++kam++} heim. Das {++**alte** ++}Haus stand.
+
+Vorn {--weg
+ganz--} hinten.
+
+Erster.{++
+
+Zweiter.++}
+
+## {++Neu++}
+
+{--alt--}{++neu++} und {--> Zitat weg--}
+9 Änderungen aus der Überarbeitung stehen im Text: Bearbeiten → Änderungen nimmt sie an oder lehnt sie ab.
+-1
+Angenommen gleich: TRUE
+
+=== bilder, fussnoten, tabelle, farben, widmung hin und zurueck
+IMPORT "rz.dh"
+DIM bild AS IMAGE = IMAGE_NEW(400, 200, RGB(120, 60, 30))
+DIR_CREATE("bilder")
+IMAGE_SAVE(bild, "bilder/tal.png", FALSE)
+DIM t AS STRING = JOIN$(["# Titel", "", "## Eins", "", "Ein [roter]{.rot} Satz und [gelb hinterlegt]{.auf-gelb}.^[Eine *Fußnote*.]", "", "![Das Tal](bilder/tal.png){width=50%}", "", "![](bilder/fehlt.png)", "", "| Name | Zahl |", "|:--|--:|", "| Rauk | 3 |", "| Mira | 12 |", "", ":-: Mitte", "", "-: Rechts", "", ">> Liebe Mira,", ">> bis bald."], LF) + LF
+DIM b AS Buchtext = buchAusText(t, "", "Rauk", "de")
+b.ordner = "."
+b.widmung = "_Für Mira_"
+b.impressum = "© 2026 Rauk" + LF + LF + ":-: Mitte"
+FILE_WRITE_BYTES("x.odt", buchOdt(b, FALSE, TRUE, "2026-12-16T10:00:00Z"))
+PRINT JOIN$([z FOR z IN ZIP_LIST("x.odt") WHERE LEFT$(z, 8) = "Pictures"], " "); " "; INSTR(ZIP_READ$("x.odt", "META-INF/manifest.xml"), "Pictures/bild1.png") >= 0
+DIM f AS Wordfund = odtLesen("x.odt")
+PRINT "Widmung: "; f.widmung; " | Impressum: "; REPLACE$(f.impressum, LF, "/")
+wordBilderHolen(f, "x.odt", "neu")
+PRINT f.text;
+PRINT "("; REPLACE$(wordBericht$(f), LF, " / "); ") "; JOIN$(DIR_LIST("neu/bilder"), " ")
+--- datei rz.dh
+IMPORT "{sammlung}/_odt.dh"
+--- erwartet
+Pictures/bild1.png TRUE
+Widmung: *Für Mira* | Impressum: © 2026 Rauk//:-: Mitte
+## Eins
+
+Ein [roter]{.rot} Satz und [gelb hinterlegt]{.auf-gelb}.^[Eine *Fußnote*.]
+
+![Das Tal](bilder/Bild-1.png){width=50%}
+
+:-: *[Bild fehlt: bilder/fehlt.png]*
+
+| **Name** | **Zahl** |
+| -------- | -------- |
+| Rauk     | 3        |
+| Mira     | 12       |
+
+:-: Mitte
+
+-: Rechts
+
+>> Liebe Mira,
+>> bis bald.
+() Bild-1.png
+
+=== fremd: wie libreoffice -- vorlagen, spans, leerraum, noten, kommentare, listen
+IMPORT "rz.dh"
+DIM v AS STRING = pv$("Standard", "", "", "", "fo:font-size='12pt'") + pv$("Heading", "", "Standard", "", "fo:font-size='14pt'") + pv$("Heading_20_1", "Heading 1", "Heading", "", "fo:font-weight='bold'", " style:default-outline-level='1'") + pv$("Heading_20_2", "Heading 2", "Heading", "", "", " style:default-outline-level='2'") + pv$("Title", "Title", "Heading", "fo:text-align='center'") + pv$("Quotations", "", "Standard") + pv$("Text_20_body", "Text body", "Standard")
+v = v + "<text:list-style style:name='Numbering_20_123' style:display-name='Numbering 123'><text:list-level-style-number text:level='1' style:num-format='1'/><text:list-level-style-number text:level='2' style:num-format='a'/></text:list-style><text:list-style style:name='L1'><text:list-level-style-bullet text:level='1' text:bullet-char='•'/></text:list-style>"
+DIM e AS STRING = pv$("P1", "", "Text_20_body", "fo:break-before='page'") + pv$("P2", "", "Text_20_body", "fo:text-align='center'") + tv$("T1", "fo:font-weight='bold'") + tv$("T2", "fo:font-style='italic'") + tv$("T3", "fo:color='#c9211e'") + tv$("T4", "text:display='none'") + tv$("T5", "fo:font-weight='bold' fo:font-style='italic'")
+DIM k AS STRING = op$("Title", "Der <text:span text:style-name='T2'>lange</text:span> Weg") + op$("Text_20_body", "Elanda Asche")
+k = k + oh$(1, "Kapitel eins", "Heading_20_1")
+k = k + op$("P1", "Er ging " + os$("T1", "schnell") + " <text:s text:c='2'/>und " + os$("T2", "leise") + "<text:tab/>fort." + os$("T4", "versteckt") + "<text:soft-page-break/>")
+k = k + op$("Text_20_body", "Eine" + os$("T3", " rote ") + "Zeile<text:line-break/>und weiter.<text:note text:id='ftn1' text:note-class='footnote'><text:note-citation>1</text:note-citation><text:note-body>" + op$("Footnote", "Siehe " + os$("T2", "dort")) + "</text:note-body></text:note>")
+k = k + op$("Text_20_body", "Hier<office:annotation><dc:creator>Lektor Bär</dc:creator><dc:date>2026-12-01T10:00:00</dc:date>" + op$("", "Zu kurz?") + op$("", "Zwei Zeilen.") + "</office:annotation> endet es.<text:note text:id='e1' text:note-class='endnote'><text:note-citation>i</text:note-citation><text:note-body>" + op$("Endnote", "Am Ende.") + "</text:note-body></text:note>")
+k = k + op$("Text_20_body", "Text mit " + os$("T5", "beidem") + " und <text:a xlink:href='https://x'>einem Link</text:a>.")
+k = k + "<text:list text:style-name='Numbering_20_123'><text:list-item>" + op$("", "eins") + "</text:list-item><text:list-item>" + op$("", "zwei") + "<text:list><text:list-item>" + op$("", "unten") + "</text:list-item></text:list></text:list-item></text:list>"
+k = k + op$("Text_20_body", "Dazwischen.")
+k = k + "<text:list text:style-name='Numbering_20_123' text:continue-numbering='true'><text:list-item>" + op$("", "drei") + "</text:list-item></text:list>"
+k = k + "<text:list text:style-name='Numbering_20_123'><text:list-item text:start-value='7'>" + op$("", "sieben") + "</text:list-item></text:list>"
+k = k + "<text:list text:style-name='L1'><text:list-item>" + op$("", "Punkt") + "</text:list-item><text:list-header>" + op$("", "ohne Punkt") + "</text:list-header></text:list>"
+k = k + op$("Quotations", "Ein Zitat.") + op$("P2", "Mitte") + oh$(2, "Unten", "Heading_20_2") + op$("Text_20_body", "Schluss.")
+k = k + "<text:table-of-content><text:index-body>" + op$("Contents_20_1", "Kapitel eins<text:tab/>1") + "</text:index-body></text:table-of-content>"
+k = k + "<text:section text:name='S1'>" + op$("Text_20_body", "Im Bereich.") + "</text:section>"
+odtFremd("x.odt", k, v, e, "Elanda Asche")
+odtZeigen("x.odt")
+' flach, mit Einrueckung zwischen den Absaetzen
+odtFlach("x.fodt", REPLACE$(k, "</text:p>", "</text:p>" + LF + "   "), v, e, "Elanda Asche")
+PRINT wordText$(odtLesen("x.fodt")) = wordText$(odtLesen("x.odt"))
+--- datei rz.dh
+IMPORT "{sammlung}/_odt.dh"
+--- erwartet
+[Der lange Weg] [Elanda Asche] 1
+## Kapitel eins
+
+Er ging **schnell** und *leise* fort.
+
+Eine [rote]{.rot} Zeile
+und weiter.^[Siehe *dort*]
+
+Hier<!-- Lektor Bär: Zu kurz? / Zwei Zeilen. --> endet es.^[Am Ende.]
+
+Text mit **_beidem_** und einem Link.
+
+1. eins
+2. zwei
+  1. unten
+
+Dazwischen.
+
+3. drei
+7. sieben
+- Punkt
+
+ohne Punkt
+
+> Ein Zitat.
+
+:-: Mitte
+
+### Unten
+
+Schluss.
+
+Im Bereich.
+(Ein Kommentar steht als Notiz im Text. / Eine Endnote ist jetzt eine Fußnote.)
+TRUE
+
+=== fremd: aenderungen, tabellen, bilder in rahmen, zeichnungen
+IMPORT "rz.dh"
+DIM bild AS IMAGE = IMAGE_NEW(300, 150, RGB(20, 90, 160))
+IMAGE_SAVE(bild, "see.png", FALSE)
+DIM info AS STRING = "<office:change-info><dc:creator>Bär</dc:creator><dc:date>2026-12-01T10:00:00</dc:date></office:change-info>"
+DIM ae AS STRING = "<text:tracked-changes><text:changed-region text:id='c1'><text:insertion>" + info + "</text:insertion></text:changed-region><text:changed-region text:id='c2'><text:deletion>" + info + op$("", "alt ") + "</text:deletion></text:changed-region><text:changed-region text:id='c3'><text:deletion>" + info + op$("", "Ende eins") + op$("", "Anfang zwei") + "</text:deletion></text:changed-region><text:changed-region text:id='c4'><text:format-change>" + info + "</text:format-change></text:changed-region><text:changed-region text:id='c5'><text:insertion>" + info + "</text:insertion></text:changed-region><text:changed-region text:id='c6'><text:insertion>" + info + "</text:insertion></text:changed-region></text:tracked-changes>"
+DIM k AS STRING = ae + op$("", "Ein <text:change text:change-id='c2'/>neuer <text:change-start text:change-id='c1'/>schöner<text:change-end text:change-id='c1'/> Satz.")
+k = k + op$("", "Eins <text:change text:change-id='c3'/> zwei.")
+k = k + op$("", "<text:change-start text:change-id='c4'/>Nur das Aussehen<text:change-end text:change-id='c4'/>.")
+k = k + op$("", "Vorher.<text:change-start text:change-id='c5'/>") + op$("", "Ganz neu.") + oh$(1, "Neu<text:change-end text:change-id='c5'/>")
+' ein Absatz, geteilt: nur sein Ende ist neu, dahinter ein Zitat
+k = k + op$("", "Er sagte:<text:change-start text:change-id='c6'/>") + op$("Quotations", "<text:change-end text:change-id='c6'/>Komm.")
+k = k + "<table:table table:name='T'><table:table-column table:number-columns-repeated='3'/><table:table-header-rows><table:table-row><table:table-cell>" + op$("", "Name") + "</table:table-cell><table:table-cell>" + op$("", "Ort") + "</table:table-cell><table:table-cell table:number-columns-repeated='5'/></table:table-row></table:table-header-rows><table:table-row><table:table-cell>" + op$("", "Rauk") + "</table:table-cell><table:table-cell>" + op$("", "Tal | Fluss") + op$("", "zwei") + "</table:table-cell></table:table-row><table:table-row table:number-rows-repeated='3'><table:table-cell/></table:table-row></table:table>"
+k = k + "<table:table><table:table-row><table:table-cell>" + op$("", "Nur ein Rahmen.") + "</table:table-cell></table:table-row></table:table>"
+DIM rahmen AS STRING = "<draw:frame svg:width='7.5cm'><draw:image xlink:href='Pictures/see.png'/></draw:frame>"
+k = k + op$("", rahmen)
+k = k + op$("", "<draw:frame svg:width='16cm'><draw:text-box>" + op$("Illustration", "<draw:frame svg:width='16cm'><draw:image xlink:href='./Pictures/see.png'/></draw:frame>Abbildung <text:sequence text:name='Illustration'>1</text:sequence>: Der See") + "</draw:text-box></draw:frame>")
+k = k + op$("", "Text " + rahmen + " im Absatz.")
+k = k + op$("", "<draw:frame><draw:image xlink:href='Pictures/x.svm'/></draw:frame><draw:custom-shape/>") + op$("", "<draw:frame><draw:object xlink:href='./Object 1'/></draw:frame>") + op$("", "Schluss.")
+odtFremd("x.odt", k, pv$("Illustration", "", "Standard") + pv$("Quotations", "", "Standard"), "", "", ODT_ART, ["Pictures/see.png|see.png", "Pictures/x.svm|see.png"])
+DIM f AS Wordfund = odtLesen("x.odt")
+wordBilderHolen(f, "x.odt", "neu")
+PRINT f.text;
+PRINT "("; REPLACE$(wordBericht$(f), LF, " / "); ") "; JOIN$(DIR_LIST("neu/bilder"), " ")
+' flach: Bilder als Base64
+DIM b64 AS STRING = BUFFER_TO_BASE64$(FILE_READ_BYTES("see.png"))
+odtFlach("y.fodt", op$("", "<draw:frame svg:width='4cm'><draw:image><office:binary-data>" + LEFT$(b64, 40) + LF + "    " + MID$(b64, 40, 20) + " " + MID$(b64, 60) + "</office:binary-data></draw:image></draw:frame>") + op$("", "<draw:frame><draw:image><office:binary-data>AAAA</office:binary-data></draw:image></draw:frame>") + op$("", "Ende."))
+f = odtLesen("y.fodt")
+wordBilderHolen(f, "y.fodt", "flach")
+PRINT f.text;
+PRINT "("; REPLACE$(wordBericht$(f), LF, " / "); ") "; JOIN$(DIR_LIST("flach/bilder"), " ")
+--- datei rz.dh
+IMPORT "{sammlung}/_odt.dh"
+--- erwartet
+Ein {--alt --}neuer {++schöner++} Satz.
+
+Eins {--Ende eins
+Anfang zwei--} zwei.
+
+Nur das Aussehen.
+
+Vorher.{++
+
+Ganz neu.
+
+## Neu++}
+
+Er sagte:{++
+
+> ++}Komm.
+
+| Name | Ort               |
+| ---- | ----------------- |
+| Rauk | Tal \| Fluss zwei |
+
+Nur ein Rahmen.
+
+![](bilder/Bild-1.png){width=45%}
+
+![Abbildung 1: Der See](bilder/Bild-1.png){width=100%}
+
+Text im Absatz.
+
+![](bilder/Bild-1.png){width=45%}
+
+Schluss.
+(5 Änderungen aus der Überarbeitung stehen im Text: Bearbeiten → Änderungen nimmt sie an oder lehnt sie ab. / 3 Bilder oder Textfelder fehlen.) Bild-1.png
+![](bilder/Bild-1.png){width=25%}
+
+Ende.
+(Ein Bild oder Textfeld fehlt.) Bild-1.png
+
+=== keine odt-datei: gesagt wird, was zu tun ist
+IMPORT "rz.dh"
+SUB versuch(datei AS STRING)
+    TRY
+        DIM f AS Wordfund = odtLesen(datei)
+        PRINT datei; ": gelesen "; f.text
+    CATCH e
+        PRINT datei; ": "; e
+    END TRY
+END SUB
+WRITEALL("text.odt", "nur Text")
+versuch("text.odt")
+odtFremd("tabelle.ods", op$("", "x"), "", "", "", "application/vnd.oasis.opendocument.spreadsheet")
+versuch("tabelle.ods")
+DIM a AS Archiv = NEW Archiv()
+a.Text("styles.xml", "<x/>")
+FILE_WRITE_BYTES("ohne.odt", zipBauen(a))
+versuch("ohne.odt")
+WRITEALL("kaputt.fodt", "<html></html>")
+versuch("kaputt.fodt")
+a = NEW Archiv()
+a.Text("content.xml", o$("<office:document-content" + odtRaum$() + "><office:body><office:spreadsheet/></office:body></office:document-content>"))
+FILE_WRITE_BYTES("leer.odt", zipBauen(a))
+versuch("leer.odt")
+PRINT istOdt("a/B.ODT"); " "; istOdt("x.fodt"); " "; istOdt("v.ott"); " "; istOdt("odt.md")
+--- datei rz.dh
+IMPORT "{sammlung}/_odt.dh"
+--- erwartet
+text.odt: Das ist keine OpenDocument-Datei (.odt).
+tabelle.ods: Das ist kein Text, sondern ein anderes OpenDocument (eine Tabelle, eine Präsentation …).
+ohne.odt: Das ist keine OpenDocument-Datei (.odt).
+kaputt.fodt: Das ist keine OpenDocument-Datei (.fodt).
+leer.odt: In der Datei steht kein Text, den Rauchzeichen lesen kann.
+TRUE TRUE TRUE FALSE

@@ -27,7 +27,28 @@ hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text. Wird es
 niedrig, zeigt die Leiste links nur noch die Sinnbilder.
 
-## Stand: Stufe 39 – Änderungen nach Word
+## Stand: Stufe 40 – OpenDocument (ODT)
+
+**Das offene Format von LibreOffice:** Rauchzeichen öffnet und speichert jetzt
+auch OpenDocument-Texte (`.odt`, dazu die Vorlage `.ott` und die flache
+`.fodt`), mit allem, was es für Word schon kann.
+
+- **Speichern:** Unter *Buch → Ausgeben* steht *ODT – für LibreOffice* neben
+  Word. Dieselben Schalter gelten: als Normseite, Notizen als Kommentare,
+  Änderungen als Überarbeitung (LibreOffice zeigt sie unter *Bearbeiten →
+  Änderungen verfolgen*). Die Datei hat echte Formatvorlagen (*Heading 1*,
+  *Title*, *Quotations*, *Brief*, *Widmung* …), ein Inhaltsverzeichnis, das
+  LibreOffice auffrischt, Fußnoten, Listen, Tabellen, Bilder, Farben, Kopf- und
+  Fußzeilen.
+- **Öffnen:** wie eine Word-Datei, über *Öffnen* oder als Text daneben. Titel und
+  Autor, Kapitel, Fett und Kursiv, Farben, Listen samt Startwert, Fußnoten (eine
+  Endnote wird eine), Kommentare (als Notiz mit Namen), Änderungen, Tabellen,
+  Bilder auch in Rahmen mit Unterschrift und in der flachen Datei, Widmung und
+  Impressum kommen mit; Verborgenes, Inhaltsverzeichnisse und Zeichnungen bleiben
+  draußen, und Rauchzeichen sagt, was fehlt.
+- Eine Tabelle oder Präsentation aus LibreOffice öffnet es nicht, und sagt das.
+
+Aus Stufe 39 – Änderungen nach Word:
 
 **Für das Lektorat in Word:** Was im Text noch nicht angenommen ist, geht beim
 Speichern als Word-Datei als echte **Überarbeitung** mit – Eingefügtes
@@ -1173,7 +1194,8 @@ je Szene und das Schreibziel, `stil.dhtest` die Stilprüfung,
 ordnen, `zeitstrahl.dhtest` Handlungsstränge, Reihen, Linien und das Ziehen,
 `fassungen.dhtest` das Festhalten, Benennen und Entfernen von Fassungen,
 `word.dhtest` was in einer Word-Datei steht und was aus fremden wird, auch
-Änderungen als Überarbeitung hin und zurück,
+Änderungen als Überarbeitung hin und zurück, `odt.dhtest` dasselbe für
+OpenDocument, mit Dateien, wie LibreOffice sie schreibt,
 `sicherung.dhtest` wann eine Sicherung entsteht, welche bleiben und was beim
 Zurückholen geschieht, `vergleich.dhtest` was zwischen zwei Texten weg und was neu ist,
 `zuletzt.dhtest` die Liste hinter der Startseite und die Einbände,
@@ -1210,7 +1232,7 @@ seiner Stelle. `programm.dhtest` prüft das ganze Programm mit GTK:
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
 dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
-`--probe-uebersicht` mit der Tabelle, `--probe-tabelle` mit Tabellen im Text, `--probe-aenderungen` mit verfolgten Änderungen, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-daneben` mit dem zweiten Text neben dem Blatt, `--probe-blattbilder` mit den Bildern im Text, `--probe-lage` mit der Ausrichtung, `--probe-statistik` mit der Schreibstatistik, `--probe-notizen` mit der Liste aller Notizen, `--probe-titelei` mit Widmung und Impressum, `--probe-expose` mit dem Exposé, `--probe-farben` mit Schrift und Farbe, `--probe-brett` mit dem Beziehungsbrett, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-Dateien, `--probe-bilder` mit Bildern und Fußnoten, `--probe-synonyme` mit den anderen Wörtern, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
+`--probe-uebersicht` mit der Tabelle, `--probe-tabelle` mit Tabellen im Text, `--probe-aenderungen` mit verfolgten Änderungen, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-daneben` mit dem zweiten Text neben dem Blatt, `--probe-blattbilder` mit den Bildern im Text, `--probe-lage` mit der Ausrichtung, `--probe-statistik` mit der Schreibstatistik, `--probe-notizen` mit der Liste aller Notizen, `--probe-titelei` mit Widmung und Impressum, `--probe-expose` mit dem Exposé, `--probe-farben` mit Schrift und Farbe, `--probe-brett` mit dem Beziehungsbrett, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word- und ODT-Dateien, `--probe-bilder` mit Bildern und Fußnoten, `--probe-synonyme` mit den anderen Wörtern, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
 ganzen Projekt, `--probe-bereiche` mit der Leiste links, `--probe-recherche` mit der
 Recherche (geöffnet wird dabei nichts); `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
@@ -1288,7 +1310,10 @@ und `GTK_CANVAS_SAVE` für das Bild in einer Datei. Die Bilder auf den Karten ze
 36. ~~Briefe im Text~~
 37. ~~Tabellen~~
 38. ~~Änderungen verfolgen~~
-39. ~~Änderungen als echte Überarbeitung nach Word mitnehmen~~ (dieser Stand)
+39. ~~Änderungen als echte Überarbeitung nach Word mitnehmen~~
+40. ~~OpenDocument (ODT) öffnen und speichern~~ (dieser Stand)
+41. RTF öffnen und speichern
+42. Aus Word auch Textfelder und Zeichnungen übernehmen
 
 ## Lizenz
 

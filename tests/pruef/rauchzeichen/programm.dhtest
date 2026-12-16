@@ -1548,7 +1548,7 @@ IMPORT "{sammlung}/../../../main.dh"
 navigator=ja
 [ausgabe]
 schrift=serif
-art=odt
+art=doc
 punkt=viel
 --- datei daten/bild.png
 kein echtes Bild
@@ -1994,6 +1994,10 @@ TRUE Salz / Elanda Asche Aus Word übernommen: 3 Szenen
 kapitel Eins, szene a, kapitel Zwei, szene b, szene c | a<!-- gut? -->/ []
 Titel: Salz / Autor: Elanda Asche /  / #
 TRUE kapitel.docx: [Salz] [Elanda Asche] ## Zwei//b//* * *//c/ header.xml
+ODT: ODT – für LibreOffice | Word TRUE TRUE TRUE, Titelei TRUE, Seite FALSE
+TRUE kapitel.odt: [Salz] [Elanda Asche] ## Zwei//b//* * *//c/ application/vnd.oasis.opendocument.text
+TRUE TRUE FALSE OpenDocument Word
+TRUE # Salz//## Zwei//b//* * *//c/ [kapitel] Aus OpenDocument übernommen
 Ende.
 
 === ein ganzes kapitel auf dem blatt: schreiben, suchen, korrektur, umbauen

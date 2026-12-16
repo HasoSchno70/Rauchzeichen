@@ -1,0 +1,635 @@
+' Rauchzeichen -- einen OpenDocument-Text lesen (.odt, .ott, .fodt): aus ihm
+' wird Markdown
+'
+' Derselbe Weg wie bei Word (kern/wordlesen.dh): die Absaetze kommen in einen
+' Wordleser, und wordOrdnen findet Titel, Kapitel und Szenenwechsel. Was ein
+' Absatz ist und wie er aussieht, sagen hier die Vorlagen von OpenDocument;
+' Aenderungen stehen vorn im Dokument und werden {++ ++} und {-- --},
+' Kommentare Notizen, Fuss- und Endnoten Fussnoten. Bilder, auch in Rahmen
+' mit ihrer Unterschrift, kommen mit; Zeichnungen fehlen.
+' Ohne Oberflaeche; braucht wordlesen.
+
+CLASS Odtleser
+    DIM z AS Wordleser
+    DIM farben AS MAP OF STRING         ' Zeichenvorlage -> Schriftfarbe "#rrggbb"
+    DIM gruende AS MAP OF STRING        ' und was dahinter ist
+    DIM aenderungen AS MAP OF STRING    ' Aenderung -> "neu", "weg" oder "" (nur das Aussehen)
+    DIM geloescht AS MAP OF INTEGER     ' Aenderung -> ihr Platz in `weg`
+    DIM weg AS ARRAY OF XML_HANDLE      ' was geloescht ist
+    DIM offen AS STRING                 ' die Einfuegung, in der der Text gerade steht
+    DIM tiefe AS INTEGER                ' wie tief die Liste ist, in der er steht (0 = keine)
+    DIM liste AS STRING                 ' und ihre Vorlage
+    DIM archiv AS STRING                ' die Datei, "" = flach (.fodt)
+END CLASS
+
+' --- Der Rahmen ----------------------------------------------------------------------
+
+' XML_TEXT$ kennt nur den Text eines Elements samt seiner Kinder; in ODF steht
+' Text aber zwischen den Elementen. Jedes Stueck bekommt darum ein eigenes,
+' <rz:t>, und ein Zeichen an beiden Enden haelt seine Leerzeichen fest.
+' Einrueckungen (mit Zeilenwechsel, ohne Text) bleiben draussen.
+FUNCTION odtXml(s AS STRING) AS XML_HANDLE
+    DIM rand AS STRING = CHR$(WORD_RAND)
+    s = REGEX_REPLACE(s, ">([^<]*[^\s<][^<]*)<", "><rz:t>" + rand + "\1" + rand + "</rz:t><")
+    s = REGEX_REPLACE(s, ">([ \t]+)<", "><rz:t>" + rand + "\1" + rand + "</rz:t><")
+    RETURN XML_PARSE(s)
+END FUNCTION
+
+FUNCTION istOdt(p AS STRING) AS BOOLEAN
+    RETURN REGEX_TEST(p, "(?i)\.(odt|ott|fodt)$")
+END FUNCTION
+
+FUNCTION odtLesen(datei AS STRING) AS Wordfund
+    DIM o AS Odtleser = NEW Odtleser()
+    o.z = NEW Wordleser()
+    o.z.fund = NEW Wordfund()
+    o.z.groesse = 24
+    o.z.fund.spalte = 160.0
+    DIM inhalt AS XML_HANDLE
+    IF LOWER$(RIGHT$(datei, 5)) = ".fodt" THEN
+        DIM flach AS STRING = READALL(datei)
+        IF NOT REGEX_TEST(LEFT$(flach, 2000), "<office:document\b") THEN THROW "Das ist keine OpenDocument-Datei (.fodt)."
+        inhalt = odtXml(flach)
+        odtKopfLesen(o, inhalt)
+        odtVorlagenLesen(o, inhalt)
+    ELSE
+        DIM teile AS ARRAY OF STRING
+        TRY
+            teile = ZIP_LIST(datei)
+        CATCH e
+            THROW "Das ist keine OpenDocument-Datei (.odt)."
+        END TRY
+        IF ARRAY_INDEXOF(teile, "content.xml") < 0 THEN THROW "Das ist keine OpenDocument-Datei (.odt)."
+        IF ARRAY_INDEXOF(teile, "mimetype") >= 0 THEN
+            IF INSTR(ZIP_READ$(datei, "mimetype"), "opendocument.text") < 0 THEN THROW "Das ist kein Text, sondern ein anderes OpenDocument (eine Tabelle, eine Präsentation …)."
+        END IF
+        o.archiv = datei
+        IF ARRAY_INDEXOF(teile, "meta.xml") >= 0 THEN odtKopfLesen(o, odtXml(ZIP_READ$(datei, "meta.xml")))
+        IF ARRAY_INDEXOF(teile, "styles.xml") >= 0 THEN odtVorlagenLesen(o, odtXml(ZIP_READ$(datei, "styles.xml")))
+        inhalt = odtXml(ZIP_READ$(datei, "content.xml"))
+        odtVorlagenLesen(o, inhalt)
+    END IF
+    IF NOT XML_HAS(inhalt, "office:body/office:text") THEN THROW "In der Datei steht kein Text, den Rauchzeichen lesen kann."
+    DIM rumpf AS XML_HANDLE = XML_FIND(inhalt, "office:body/office:text")
+    IF XML_HAS(rumpf, "text:tracked-changes") THEN odtAenderungenLesen(o, XML_FIND(rumpf, "text:tracked-changes"))
+    odtBloecke(o, rumpf)
+    IF LEN(o.z.laeufe) > 0 THEN absatzFertig(o.z, NIL, NEW Wordabsatz())
+    davorAblegen(o.z)
+    wordOrdnen(o.z)
+    RETURN o.z.fund
+END FUNCTION
+
+' Wer es schrieb (der Titel steht im Text)
+SUB odtKopfLesen(o AS Odtleser, x AS XML_HANDLE)
+    DIM m AS XML_HANDLE = x
+    IF XML_HAS(x, "office:meta") THEN m = XML_FIND(x, "office:meta")
+    DIM wer AS STRING = ""
+    IF XML_HAS(m, "meta:initial-creator") THEN wer = odtInhalt$(XML_FIND(m, "meta:initial-creator"))
+    IF wer = "" AND XML_HAS(m, "dc:creator") THEN wer = odtInhalt$(XML_FIND(m, "dc:creator"))
+    o.z.fund.autor = TRIM$(wer)
+END SUB
+
+' Der Text eines Elements ohne die Randzeichen
+FUNCTION odtInhalt$(k AS XML_HANDLE) AS STRING
+    RETURN REPLACE$(XML_TEXT$(k), CHR$(WORD_RAND), "")
+END FUNCTION
+
+' --- Vorlagen ---------------------------------------------------------------------------
+
+' Ein Mass in mm: "2.5cm", "12mm", "1in", "72pt"
+FUNCTION odtMass(t AS STRING) AS FLOAT
+    DIM zahl AS FLOAT = VAL(REGEX_FIND(t, "^-?[0-9.]+"))
+    IF RIGHT$(t, 2) = "cm" THEN RETURN zahl * 10.0
+    IF RIGHT$(t, 2) = "in" THEN RETURN zahl * 25.4
+    IF RIGHT$(t, 2) = "pt" THEN RETURN zahl * 25.4 / 72.0
+    IF RIGHT$(t, 2) = "pc" THEN RETURN zahl * 25.4 / 6.0
+    RETURN zahl
+END FUNCTION
+
+' Der Name, unter dem die Regeln von wordlesen eine Vorlage kennen
+FUNCTION odtName$(name AS STRING) AS STRING
+    DIM n AS STRING = LOWER$(TRIM$(REPLACE$(name, "_20_", " ")))
+    IF REGEX_TEST(n, "^(quotations?|zitat)$") THEN RETURN "quote"
+    IF REGEX_TEST(n, "^(illustration|abbildung|figure|drawing|zeichnung|text|table|tabelle)$") THEN RETURN "caption"
+    IF REGEX_TEST(n, "^(contents|inhaltsverzeichnis) ") OR REGEX_TEST(n, "^(contents heading|inhaltsverzeichnis.?überschrift)$") THEN RETURN "toc " + n
+    RETURN n
+END FUNCTION
+
+FUNCTION odtVorlage(o AS Odtleser, k AS XML_HANDLE) AS Wordstil
+    DIM s AS Wordstil = NEW Wordstil()
+    s.ebene = -1
+    s.fett = -1
+    s.kursiv = -1
+    s.mitte = -1
+    s.umbruch = -1
+    s.name = odtName$(XML_ATTR$(k, "style:display-name", XML_ATTR$(k, "style:name", "")))
+    DIM eltern AS STRING = XML_ATTR$(k, "style:parent-style-name", "")
+    DIM familie AS STRING = XML_ATTR$(k, "style:family", "paragraph")
+    IF eltern <> "" THEN s.basis = IIF(familie = "text", "t:", "p:") + eltern
+    DIM stufe AS STRING = XML_ATTR$(k, "style:default-outline-level", "")
+    IF stufe <> "" AND stufe <> "0" THEN s.ebene = INT(VAL(stufe)) - 1
+    IF s.ebene < 0 AND REGEX_TEST(s.name, "^(heading|überschrift) [1-9]$") THEN s.ebene = INT(VAL(RIGHT$(s.name, 1))) - 1
+    IF XML_HAS(k, "style:paragraph-properties") THEN
+        DIM a AS XML_HANDLE = XML_FIND(k, "style:paragraph-properties")
+        DIM lage AS STRING = XML_ATTR$(a, "fo:text-align", "")
+        IF lage <> "" THEN s.mitte = IIF(lage = "center", 1, IIF(lage = "end" OR lage = "right", 2, 0))
+        IF XML_ATTR$(a, "fo:break-before", "") = "page" THEN s.umbruch = 1
+    END IF
+    ' eine eigene Seitenvorlage faengt eine neue Seite an
+    IF XML_ATTR$(k, "style:master-page-name", "") <> "" THEN s.umbruch = 1
+    IF XML_HAS(k, "style:text-properties") THEN
+        DIM t AS XML_HANDLE = XML_FIND(k, "style:text-properties")
+        DIM dick AS STRING = XML_ATTR$(t, "fo:font-weight", "")
+        IF dick <> "" THEN s.fett = IIF(dick = "bold" OR VAL(dick) >= 600, 1, 0)
+        DIM schraeg AS STRING = XML_ATTR$(t, "fo:font-style", "")
+        IF schraeg <> "" THEN s.kursiv = IIF(schraeg = "italic" OR schraeg = "oblique", 1, 0)
+        DIM gross AS STRING = XML_ATTR$(t, "fo:font-size", "")
+        IF RIGHT$(gross, 2) = "pt" THEN s.gross = INT(VAL(gross) * 2.0 + 0.5)
+        ' versteckter Text; eine Zeichenvorlage hat keine Liste, das Feld ist frei
+        IF XML_ATTR$(t, "text:display", "") = "none" THEN s.liste = "versteckt"
+        DIM name AS STRING = IIF(familie = "text", "t:", "p:") + XML_ATTR$(k, "style:name", "")
+        DIM farbe AS STRING = XML_ATTR$(t, "fo:color", "")
+        IF farbe <> "" THEN MAPPUT(o.farben, name, naechsteFarbe$(SCHRIFTFARBEN, farbe, TRUE))
+        DIM grund AS STRING = XML_ATTR$(t, "fo:background-color", "")
+        IF grund <> "" AND grund <> "transparent" THEN MAPPUT(o.gruende, name, naechsteFarbe$(GRUNDFARBEN, grund, FALSE))
+    END IF
+    RETURN s
+END FUNCTION
+
+SUB odtVorlagenLesen(o AS Odtleser, x AS XML_HANDLE)
+    DIM teil AS STRING
+    FOR EACH teil IN ["office:styles", "office:automatic-styles"]
+        IF NOT XML_HAS(x, teil) THEN CONTINUE
+        DIM v AS XML_HANDLE = XML_FIND(x, teil)
+        DIM i AS INTEGER
+        FOR i = 0 TO XML_CHILD_COUNT(v) - 1
+            DIM k AS XML_HANDLE = XML_CHILD(v, i)
+            SELECT CASE XML_NAME$(k)
+                CASE "style:style"
+                    DIM familie AS STRING = XML_ATTR$(k, "style:family", "")
+                    IF familie <> "paragraph" AND familie <> "text" THEN CONTINUE
+                    DIM vs AS Wordstil = odtVorlage(o, k)
+                    ' "P3" sagt nichts; es gilt der Name der Vorlage dahinter (odtStil)
+                    IF teil = "office:automatic-styles" THEN vs.name = ""
+                    MAPPUT(o.z.stile, IIF(familie = "text", "t:", "p:") + XML_ATTR$(k, "style:name", ""), vs)
+                CASE "style:default-style"
+                    IF XML_ATTR$(k, "style:family", "") = "paragraph" THEN
+                        DIM d AS Wordstil = odtVorlage(o, k)
+                        IF d.gross > 0 THEN o.z.groesse = d.gross
+                    END IF
+                CASE "text:list-style"
+                    odtListeLesen(o, k)
+                CASE "style:page-layout"
+                    IF XML_HAS(k, "style:page-layout-properties") THEN
+                        DIM s AS XML_HANDLE = XML_FIND(k, "style:page-layout-properties")
+                        DIM breit AS FLOAT = odtMass(XML_ATTR$(s, "fo:page-width", "0")) - odtMass(XML_ATTR$(s, "fo:margin-left", "0")) - odtMass(XML_ATTR$(s, "fo:margin-right", "0"))
+                        IF breit > 40.0 THEN o.z.fund.spalte = breit
+                    END IF
+            END SELECT
+        NEXT
+    NEXT
+    ' die Vorlage, die ein Absatz ohne eigene hat
+    IF MAPHAS(o.z.stile, "p:Standard") THEN o.z.vorgabe = "p:Standard"
+END SUB
+
+' Eine Listenvorlage: je Stufe Punkte oder Zahlen
+SUB odtListeLesen(o AS Odtleser, k AS XML_HANDLE)
+    DIM name AS STRING = "odt:" + XML_ATTR$(k, "style:name", "")
+    DIM i AS INTEGER
+    FOR i = 0 TO XML_CHILD_COUNT(k) - 1
+        DIM v AS XML_HANDLE = XML_CHILD(k, i)
+        DIM l AS Wordliste = NEW Wordliste()
+        SELECT CASE XML_NAME$(v)
+            CASE "text:list-level-style-number"
+                l.art = IIF(XML_ATTR$(v, "style:num-format", "1") = "", "none", "decimal")
+            CASE "text:list-level-style-bullet", "text:list-level-style-image"
+                l.art = "bullet"
+            CASE ELSE
+                CONTINUE
+        END SELECT
+        l.muster = "%1"
+        l.anfang = INT(VAL(XML_ATTR$(v, "text:start-value", "1")))
+        l.neu = -1
+        l.zaehler = name + "/"
+        MAPPUT(o.z.listen, name + "/" + STR$(INT(VAL(XML_ATTR$(v, "text:level", "1"))) - 1), l)
+    NEXT
+END SUB
+
+' Die Aenderungen vorn im Dokument: was eingefuegt und was geloescht ist
+SUB odtAenderungenLesen(o AS Odtleser, k AS XML_HANDLE)
+    DIM i AS INTEGER
+    FOR i = 0 TO XML_CHILD_COUNT(k) - 1
+        DIM r AS XML_HANDLE = XML_CHILD(k, i)
+        IF XML_NAME$(r) <> "text:changed-region" THEN CONTINUE
+        DIM id AS STRING = XML_ATTR$(r, "text:id", XML_ATTR$(r, "xml:id", ""))
+        IF XML_HAS(r, "text:insertion") THEN
+            MAPPUT(o.aenderungen, id, "neu")
+        ELSEIF XML_HAS(r, "text:deletion") THEN
+            MAPPUT(o.aenderungen, id, "weg")
+            MAPPUT(o.geloescht, id, LEN(o.weg))
+            ARRAY_PUSH(o.weg, XML_FIND(r, "text:deletion"))
+        ELSE
+            MAPPUT(o.aenderungen, id, "")
+        END IF
+    NEXT
+END SUB
+
+' --- Der Text -------------------------------------------------------------------------------
+
+SUB odtBloecke(o AS Odtleser, k AS XML_HANDLE)
+    DIM i AS INTEGER
+    FOR i = 0 TO XML_CHILD_COUNT(k) - 1
+        DIM c AS XML_HANDLE = XML_CHILD(k, i)
+        SELECT CASE XML_NAME$(c)
+            CASE "text:p", "text:h"
+                odtAbsatz(o, c)
+            CASE "text:list"
+                odtListe(o, c)
+            CASE "table:table"
+                odtTabelle(o, c)
+            CASE "text:section", "text:deletion"
+                odtBloecke(o, c)
+            CASE "text:soft-page-break"
+                ' nur, wo LibreOffice zuletzt umbrach
+            CASE "text:change-start", "text:change-end", "text:change"
+                odtAenderung(o, c)
+        END SELECT
+    NEXT
+END SUB
+
+' Eine Vorlage mit allem, was sie von ihren Vorgaengern hat, und dem Namen der
+' ersten, die einen hat
+FUNCTION odtStil(z AS Wordleser, id AS STRING) AS Wordstil
+    DIM s AS Wordstil = stilGanz(z, id)
+    DIM runde AS INTEGER
+    FOR runde = 1 TO 12
+        IF s.name <> "" OR id = "" OR NOT MAPHAS(z.stile, id) THEN EXIT FOR
+        s.name = z.stile[id].name
+        id = z.stile[id].basis
+    NEXT
+    RETURN s
+END FUNCTION
+
+SUB odtListe(o AS Odtleser, l AS XML_HANDLE)
+    DIM vorher AS STRING = o.liste
+    DIM name AS STRING = XML_ATTR$(l, "text:style-name", "")
+    IF name <> "" THEN o.liste = "odt:" + name
+    ' eine neue Liste zaehlt von vorn, ausser sie sagt, dass sie weiterzaehlt
+    IF o.tiefe = 0 AND XML_ATTR$(l, "text:continue-numbering", "") <> "true" AND XML_ATTR$(l, "text:continue-list", "") = "" THEN
+        DIM platz AS STRING
+        FOR EACH platz IN MAPKEYS(o.z.zaehler)
+            IF LEFT$(platz, LEN(o.liste) + 1) = o.liste + "/" THEN MAPREMOVE(o.z.zaehler, platz)
+        NEXT
+    END IF
+    o.tiefe = o.tiefe + 1
+    DIM i AS INTEGER
+    FOR i = 0 TO XML_CHILD_COUNT(l) - 1
+        DIM p AS XML_HANDLE = XML_CHILD(l, i)
+        IF XML_NAME$(p) <> "text:list-item" AND XML_NAME$(p) <> "text:list-header" THEN CONTINUE
+        DIM ab AS STRING = XML_ATTR$(p, "text:start-value", "")
+        DIM schluessel AS STRING = o.liste + "/" + STR$(o.tiefe - 1)
+        IF ab <> "" AND MAPHAS(o.z.listen, schluessel) THEN o.z.listen[schluessel].neu = INT(VAL(ab))
+        IF XML_NAME$(p) = "text:list-header" THEN
+            ' ein Eintrag ohne Punkt und Zahl
+            DIM war AS INTEGER = o.tiefe
+            o.tiefe = 0
+            odtBloecke(o, p)
+            o.tiefe = war
+        ELSE
+            odtBloecke(o, p)
+        END IF
+    NEXT
+    o.tiefe = o.tiefe - 1
+    o.liste = vorher
+END SUB
+
+SUB odtAbsatz(o AS Odtleser, p AS XML_HANDLE)
+    DIM z AS Wordleser = o.z
+    DIM name AS STRING = XML_ATTR$(p, "text:style-name", "")
+    DIM s AS Wordstil = odtStil(z, IIF(name = "", z.vorgabe, "p:" + name))
+    IF XML_NAME$(p) = "text:h" THEN
+        DIM stufe AS INTEGER = INT(VAL(XML_ATTR$(p, "text:outline-level", "1")))
+        s.ebene = MAX(0, stufe - 1)
+    END IF
+    s.liste = ""
+    IF o.tiefe > 0 THEN
+        s.liste = o.liste
+        s.stufe = o.tiefe - 1
+    END IF
+    DIM a AS Wordabsatz = NEW Wordabsatz()
+    a.umbruch = z.umbruch OR s.umbruch = 1
+    z.umbruch = FALSE
+    DIM bilder AS INTEGER = z.fund.bilder + LEN(z.fund.abbildungen)
+    z.farbe = ""
+    z.grund = ""
+    IF MAPHAS(o.farben, "p:" + name) THEN z.farbe = o.farben["p:" + name]
+    IF MAPHAS(o.gruende, "p:" + name) THEN z.grund = o.gruende["p:" + name]
+    odtLaeufe(o, p, s.fett, s.kursiv)
+    ' eine Einfuegung, die ueber das Ende hinausgeht, hat es mit eingefuegt
+    a.neuEnde = o.offen <> ""
+    IF a.neuEnde THEN z.fund.ueberarbeitet = TRUE
+    IF z.fund.bilder + LEN(z.fund.abbildungen) > bilder AND LEN([l FOR l IN z.laeufe WHERE l.notiz OR TRIM$(l.text) <> ""]) = 0 THEN
+        z.laeufe = []
+        davorAblegen(z)
+        RETURN
+    END IF
+    absatzFertig(z, s, a)
+END SUB
+
+' Was in einem Absatz steht; `fett` und `kursiv` gelten, wo nichts anderes steht
+SUB odtLaeufe(o AS Odtleser, k AS XML_HANDLE, fett AS INTEGER, kursiv AS INTEGER)
+    DIM z AS Wordleser = o.z
+    DIM i AS INTEGER
+    FOR i = 0 TO XML_CHILD_COUNT(k) - 1
+        DIM c AS XML_HANDLE = XML_CHILD(k, i)
+        SELECT CASE XML_NAME$(c)
+            CASE "rz:t"
+                ' ODF laesst Leerraum zusammenfallen; dafuer gibt es <text:s/>
+                laufDazu(z, REGEX_REPLACE(odtInhalt$(c), "[ \t\r\n]+", " "), fett = 1, kursiv = 1, FALSE)
+            CASE "text:s"
+                laufDazu(z, REPEAT$(" ", MAX(1, INT(VAL(XML_ATTR$(c, "text:c", "1"))))), fett = 1, kursiv = 1, FALSE)
+            CASE "text:tab"
+                laufDazu(z, " ", fett = 1, kursiv = 1, FALSE)
+            CASE "text:line-break"
+                laufDazu(z, LF, fett = 1, kursiv = 1, FALSE)
+            CASE "text:span"
+                DIM name AS STRING = "t:" + XML_ATTR$(c, "text:style-name", "")
+                DIM v AS Wordstil = stilGanz(z, name)
+                IF v.liste = "versteckt" THEN CONTINUE
+                DIM farbe AS STRING = z.farbe
+                DIM grund AS STRING = z.grund
+                IF MAPHAS(o.farben, name) THEN z.farbe = o.farben[name]
+                IF MAPHAS(o.gruende, name) THEN z.grund = o.gruende[name]
+                odtLaeufe(o, c, IIF(v.fett >= 0, v.fett, fett), IIF(v.kursiv >= 0, v.kursiv, kursiv))
+                z.farbe = farbe
+                z.grund = grund
+            CASE "text:a", "text:meta", "text:ruby-base", "text:ruby", "text:sequence", "text:chapter", "text:page-number", "text:date", "text:time", "text:title", "text:author-name", "text:initial-creator", "text:sender-firstname", "text:variable-get", "text:user-field-get", "text:bibliography-mark", "text:reference-ref", "text:bookmark-ref", "text:sequence-ref", "text:note-ref", "text:placeholder", "text:conditional-text", "text:file-name", "text:word-count", "text:page-count"
+                ' Felder: ihr Ergebnis, wie es zuletzt stand
+                odtLaeufe(o, c, fett, kursiv)
+            CASE "text:note"
+                odtNote(o, c)
+            CASE "office:annotation"
+                odtKommentar(o, c)
+            CASE "text:change-start", "text:change-end", "text:change"
+                odtAenderung(o, c)
+            CASE "draw:frame", "draw:a", "draw:g"
+                odtRahmen(o, c)
+            CASE "draw:custom-shape", "draw:rect", "draw:ellipse", "draw:line", "draw:polygon", "draw:path", "draw:control", "draw:object"
+                z.fund.bilder = z.fund.bilder + 1
+            CASE "text:list"
+                ' eine Liste mitten im Absatz (in einer Aenderung): ihre Zeilen
+                odtLaeufe(o, c, fett, kursiv)
+            CASE "text:list-item", "text:p", "text:h"
+                IF i > 0 THEN laufDazu(z, LF, FALSE, FALSE, FALSE)
+                odtLaeufe(o, c, fett, kursiv)
+        END SELECT
+    NEXT
+END SUB
+
+' Fuss- und Endnoten: eine Fussnote im Text
+SUB odtNote(o AS Odtleser, n AS XML_HANDLE)
+    IF NOT XML_HAS(n, "text:note-body") THEN RETURN
+    DIM t AS STRING = JOIN$([TRIM$(a.text) FOR a IN odtUnter(o, XML_FIND(n, "text:note-body")) WHERE a.roh <> ""], " / ")
+    IF t = "" THEN RETURN
+    IF XML_ATTR$(n, "text:note-class", "footnote") = "endnote" THEN o.z.fund.endnoten = o.z.fund.endnoten + 1
+    laufDazu(o.z, t, FALSE, FALSE, TRUE, TRUE)
+END SUB
+
+' Ein Kommentar: eine Notiz, und wer ihn schrieb, wenn das nicht der Autor ist
+SUB odtKommentar(o AS Odtleser, k AS XML_HANDLE)
+    DIM t AS STRING = JOIN$([TRIM$(a.roh) FOR a IN odtUnter(o, k) WHERE a.roh <> ""], " / ")
+    IF t = "" THEN RETURN
+    DIM wer AS STRING = ""
+    IF XML_HAS(k, "dc:creator") THEN wer = TRIM$(odtInhalt$(XML_FIND(k, "dc:creator")))
+    IF wer <> "" AND wer <> o.z.fund.autor THEN t = wer + ": " + t
+    o.z.fund.kommentare = o.z.fund.kommentare + 1
+    laufDazu(o.z, t, FALSE, FALSE, TRUE)
+END SUB
+
+' Absaetze in einem Absatz (Fussnote, Kommentar, Rahmen, Zelle): fuer sich
+' gelesen, der Absatz drumherum bleibt, wie er war
+FUNCTION odtUnter(o AS Odtleser, k AS XML_HANDLE) AS ARRAY OF Wordabsatz
+    DIM z AS Wordleser = o.z
+    DIM laeufe AS ARRAY OF Wordlauf = z.laeufe
+    DIM absaetze AS ARRAY OF Wordabsatz = z.absaetze
+    DIM davor AS ARRAY OF Wordabsatz = z.davor
+    DIM danach AS ARRAY OF Wordabsatz = z.danach
+    DIM umbruch AS BOOLEAN = z.umbruch
+    DIM farbe AS STRING = z.farbe
+    DIM grund AS STRING = z.grund
+    DIM tiefe AS INTEGER = o.tiefe
+    z.laeufe = []
+    z.absaetze = []
+    z.davor = []
+    z.danach = []
+    z.umbruch = FALSE
+    o.tiefe = 0
+    odtBloecke(o, k)
+    IF LEN(z.laeufe) > 0 THEN absatzFertig(z, NIL, NEW Wordabsatz())
+    davorAblegen(z)
+    DIM aus AS ARRAY OF Wordabsatz = z.absaetze
+    z.laeufe = laeufe
+    z.absaetze = absaetze
+    z.davor = davor
+    z.danach = danach
+    z.umbruch = umbruch
+    z.farbe = farbe
+    z.grund = grund
+    o.tiefe = tiefe
+    RETURN aus
+END FUNCTION
+
+' Eine Aenderung: Einfuegungen haben Anfang und Ende (auch in verschiedenen
+' Absaetzen), Geloeschtes steht vorn und kommt an seine Stelle
+SUB odtAenderung(o AS Odtleser, c AS XML_HANDLE)
+    DIM z AS Wordleser = o.z
+    DIM id AS STRING = XML_ATTR$(c, "text:change-id", "")
+    IF NOT MAPHAS(o.aenderungen, id) THEN RETURN
+    DIM art AS STRING = o.aenderungen[id]
+    IF art = "" THEN RETURN
+    z.fund.ueberarbeitet = TRUE
+    SELECT CASE XML_NAME$(c)
+        CASE "text:change-start"
+            IF art = "neu" THEN
+                o.offen = id
+                z.aenderung = "neu"
+            END IF
+        CASE "text:change-end"
+            IF id = o.offen THEN
+                o.offen = ""
+                z.aenderung = ""
+            END IF
+        CASE "text:change"
+            IF art <> "weg" OR NOT MAPHAS(o.geloescht, id) THEN RETURN
+            DIM d AS XML_HANDLE = o.weg[o.geloescht[id]]
+            DIM war AS STRING = z.aenderung
+            z.aenderung = "weg"
+            ' mehrere Absaetze: ihre Enden sind mit geloescht
+            DIM erster AS BOOLEAN = TRUE
+            DIM i AS INTEGER
+            FOR i = 0 TO XML_CHILD_COUNT(d) - 1
+                DIM p AS XML_HANDLE = XML_CHILD(d, i)
+                IF XML_NAME$(p) <> "text:p" AND XML_NAME$(p) <> "text:h" AND XML_NAME$(p) <> "text:list" THEN CONTINUE
+                IF NOT erster THEN laufDazu(z, LF, FALSE, FALSE, FALSE)
+                erster = FALSE
+                odtLaeufe(o, p, -1, -1)
+            NEXT
+            z.aenderung = war
+    END SELECT
+END SUB
+
+' Ein Rahmen: ein Bild, oder ein Textrahmen mit Bild und Unterschrift darin
+SUB odtRahmen(o AS Odtleser, k AS XML_HANDLE)
+    DIM z AS Wordleser = o.z
+    IF XML_NAME$(k) <> "draw:frame" THEN
+        DIM i AS INTEGER
+        FOR i = 0 TO XML_CHILD_COUNT(k) - 1
+            IF XML_NAME$(XML_CHILD(k, i)) = "draw:frame" THEN odtRahmen(o, XML_CHILD(k, i))
+        NEXT
+        RETURN
+    END IF
+    IF XML_HAS(k, "draw:text-box") THEN
+        ' was im Rahmen steht, kommt vor oder hinter den Absatz
+        DIM innen AS ARRAY OF Wordabsatz = odtUnter(o, XML_FIND(k, "draw:text-box"))
+        DIM leer AS BOOLEAN = LEN([l FOR l IN z.laeufe WHERE l.notiz OR TRIM$(l.text) <> ""]) = 0
+        IF leer THEN
+            z.davor = z.davor + innen
+        ELSE
+            z.danach = z.danach + innen
+        END IF
+        RETURN
+    END IF
+    IF NOT XML_HAS(k, "draw:image") THEN
+        z.fund.bilder = z.fund.bilder + 1
+        RETURN
+    END IF
+    DIM bild AS XML_HANDLE = XML_FIND(k, "draw:image")
+    DIM b AS Wordbild = NEW Wordbild()
+    b.teil = REGEX_REPLACE(XML_ATTR$(bild, "xlink:href", ""), "^\./", "")
+    IF XML_HAS(bild, "office:binary-data") THEN
+        ' flach: das Bild steht als Base64 in der Datei
+        b.daten = BUFFER_FROM_BASE64(odtInhalt$(XML_FIND(bild, "office:binary-data")))
+        b.teil = "bild" + bildEndung$(b.daten)
+    ELSEIF o.archiv = "" OR NOT REGEX_TEST(b.teil, "(?i)\.(png|jpe?g|bmp|gif|tiff?|webp)$") THEN
+        z.fund.bilder = z.fund.bilder + 1
+        RETURN
+    END IF
+    IF b.teil = "bild" THEN
+        z.fund.bilder = z.fund.bilder + 1
+        RETURN
+    END IF
+    b.breite = odtMass(XML_ATTR$(k, "svg:width", "0"))
+    DIM a AS Wordabsatz = NEW Wordabsatz()
+    a.art = "bild"
+    a.marke = STR$(LEN(z.fund.abbildungen))
+    ARRAY_PUSH(z.fund.abbildungen, b)
+    ARRAY_PUSH(IIF(LEN([l FOR l IN z.laeufe WHERE l.notiz OR TRIM$(l.text) <> ""]) = 0, z.davor, z.danach), a)
+END SUB
+
+' Woran man ein Bild erkennt: seine ersten Bytes; "" = an nichts
+FUNCTION bildEndung$(b AS BUFFER) AS STRING
+    IF BUFFER_LEN(b) < 4 THEN RETURN ""
+    IF BUFFER_GET(b, 0) = 137 AND BUFFER_GET(b, 1) = 80 THEN RETURN ".png"
+    IF BUFFER_GET(b, 0) = 255 AND BUFFER_GET(b, 1) = 216 THEN RETURN ".jpg"
+    IF BUFFER_GET(b, 0) = 71 AND BUFFER_GET(b, 1) = 73 THEN RETURN ".gif"
+    IF BUFFER_GET(b, 0) = 66 AND BUFFER_GET(b, 1) = 77 THEN RETURN ".bmp"
+    RETURN ""
+END FUNCTION
+
+' Eine Tabelle wie bei Word (tabelleLesen): die erste Reihe ist ihr Kopf, eine
+' Tabelle mit einer einzigen Zelle bloss ein Rahmen
+SUB odtTabelle(o AS Odtleser, t AS XML_HANDLE)
+    DIM z AS Wordleser = o.z
+    DIM reihen AS ARRAY OF XML_HANDLE
+    odtReihen(t, reihen)
+    DIM spalten AS INTEGER = 1
+    DIM r AS XML_HANDLE
+    FOR EACH r IN reihen
+        spalten = MAX(spalten, LEN(odtZellen(r)))
+    NEXT
+    IF LEN(reihen) = 1 AND spalten = 1 THEN
+        DIM eine AS ARRAY OF XML_HANDLE = odtZellen(reihen[0])
+        IF LEN(eine) = 1 THEN odtBloecke(o, eine[0])
+        RETURN
+    END IF
+    DIM bilder AS ARRAY OF Wordabsatz
+    DIM zellen AS ARRAY OF STRING
+    DIM roh AS ARRAY OF STRING
+    DIM b AS Wordabsatz
+    FOR EACH r IN reihen
+        DIM reihe AS ARRAY OF STRING = []
+        DIM leer AS BOOLEAN = TRUE
+        DIM welche AS ARRAY OF XML_HANDLE = odtZellen(r)
+        DIM j AS INTEGER
+        FOR j = 0 TO spalten - 1
+            DIM text AS STRING = ""
+            IF j < LEN(welche) THEN
+                DIM innen AS ARRAY OF Wordabsatz = odtUnter(o, welche[j])
+                text = REGEX_REPLACE(JOIN$([x.text FOR x IN innen WHERE x.text <> "" AND x.art <> "bild"], " "), "\s*\n\s*", " ")
+                DIM nackt AS STRING = JOIN$([x.roh FOR x IN innen WHERE x.roh <> ""], " ")
+                IF TRIM$(nackt) <> "" THEN
+                    leer = FALSE
+                    ARRAY_PUSH(roh, nackt)
+                END IF
+                FOR EACH b IN innen
+                    IF b.art = "bild" THEN ARRAY_PUSH(bilder, b)
+                NEXT
+            END IF
+            ARRAY_PUSH(reihe, REPLACE$(TRIM$(text), "|", "\|"))
+        NEXT
+        IF NOT leer THEN zellen = zellen + reihe
+    NEXT
+    davorAblegen(z)
+    IF LEN(zellen) > 0 THEN
+        DIM anzahl AS INTEGER = LEN(zellen) \ spalten
+        DIM tab AS Tabelle = tabelleLeer(spalten, anzahl - 1, LF)
+        IF anzahl = 1 THEN reiheEntfernen(tab, 1)
+        tab.zellen = zellen
+        DIM a AS Wordabsatz = NEW Wordabsatz()
+        a.art = "tabelle"
+        a.text = tabellenText$(tab)
+        a.roh = JOIN$(roh, " ")
+        ARRAY_PUSH(z.absaetze, a)
+    END IF
+    FOR EACH b IN bilder
+        ARRAY_PUSH(z.absaetze, b)
+    NEXT
+END SUB
+
+' Die Reihen einer Tabelle, auch in Kopf und Gruppen
+SUB odtReihen(k AS XML_HANDLE, BYREF reihen AS ARRAY OF XML_HANDLE)
+    DIM i AS INTEGER
+    FOR i = 0 TO XML_CHILD_COUNT(k) - 1
+        DIM c AS XML_HANDLE = XML_CHILD(k, i)
+        SELECT CASE XML_NAME$(c)
+            CASE "table:table-row"
+                DIM n AS INTEGER
+                FOR n = 1 TO MIN(50, MAX(1, INT(VAL(XML_ATTR$(c, "table:number-rows-repeated", "1")))))
+                    ARRAY_PUSH(reihen, c)
+                NEXT
+            CASE "table:table-header-rows", "table:table-rows", "table:table-row-group"
+                odtReihen(c, reihen)
+        END SELECT
+    NEXT
+END SUB
+
+' Die Zellen einer Reihe; verdeckte (verbundene) sind leer
+FUNCTION odtZellen(r AS XML_HANDLE) AS ARRAY OF XML_HANDLE
+    DIM aus AS ARRAY OF XML_HANDLE
+    DIM i AS INTEGER
+    FOR i = 0 TO XML_CHILD_COUNT(r) - 1
+        DIM c AS XML_HANDLE = XML_CHILD(r, i)
+        IF XML_NAME$(c) <> "table:table-cell" AND XML_NAME$(c) <> "table:covered-table-cell" THEN CONTINUE
+        DIM n AS INTEGER
+        ' eine leere Zelle wiederholt sich oft bis zum Rand der Tabelle
+        FOR n = 1 TO MIN(20, MAX(1, INT(VAL(XML_ATTR$(c, "table:number-columns-repeated", "1")))))
+            ARRAY_PUSH(aus, c)
+        NEXT
+    NEXT
+    ' was rechts leer ist, gehoert nicht dazu
+    WHILE LEN(aus) > 1
+        IF TRIM$(odtInhalt$(aus[LEN(aus) - 1])) <> "" THEN EXIT WHILE
+        ARRAY_REMOVE_AT(aus, LEN(aus) - 1)
+    WEND
+    RETURN aus
+END FUNCTION

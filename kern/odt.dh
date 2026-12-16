@@ -1,0 +1,511 @@
+' Rauchzeichen -- ein Buch als OpenDocument-Text (.odt)
+'
+' Fuer LibreOffice und alle, die das offene Format lesen: dieselben Bloecke wie
+' bei Word (kern/word.dh), dieselben Vorlagen mit den Namen, die LibreOffice
+' selbst hat (Titel, Überschrift 1, Zitat …), Fussnoten, Bilder, Tabellen,
+' Notizen als Kommentare und, wenn sie mitgehen, offene Aenderungen als
+' Aenderungen zum Annehmen oder Ablehnen. Zwei Einrichtungen wie dort: lesbar
+' oder als Normseite.
+' Ohne Oberflaeche; braucht buch, ausgabe (xmlText$, buchWort$, bildArt$),
+' bilder, farbe und zip.
+
+IMPORT "bilder.dh"
+
+CONST ODT_ART = "application/vnd.oasis.opendocument.text"
+CONST ODT_NS = "urn:oasis:names:tc:opendocument:xmlns:"
+CONST ODT_SPALTE = BILD_WORD_SPALTE  ' so breit ist eine Zeile, in mm
+
+' Im Geruest stehen einfache Anfuehrungen; hier werden doppelte daraus. Text
+' kommt nie hindurch (odtText$ schuetzt ihn selbst).
+FUNCTION o$(t AS STRING) AS STRING
+    RETURN REPLACE$(t, "'", CHR$(34))
+END FUNCTION
+
+CLASS Odtbau
+    DIM absatzStile AS MAP OF STRING    ' "Vorlage|umbruch|lage|luft" -> "P3"
+    DIM zeichenStile AS MAP OF STRING   ' "fett|kursiv|farbe|grund" -> "T2"
+    DIM stile AS ARRAY OF STRING        ' wie sie in automatic-styles stehen
+    DIM offen AS ARRAY OF STRING        ' Notizen, die auf den naechsten Absatz warten
+    DIM regionen AS ARRAY OF STRING     ' die Aenderungen, wie sie vorn stehen
+    DIM endeOffen AS STRING             ' eine Einfuegung, die im naechsten Absatz endet
+    DIM noten AS INTEGER
+    DIM bilder AS ARRAY OF STRING       ' Dateien; Platz + 1 steht in ihrem Namen
+    DIM zeichnungen AS INTEGER
+    DIM tabellen AS INTEGER
+    DIM wer AS STRING                   ' wer die Notizen und Aenderungen schrieb
+    DIM wann AS STRING
+END CLASS
+
+' Text, wie ODF ihn will: mehrere Leerzeichen, Tabulator und Zeilenwechsel
+' sind eigene Zeichen, sonst fielen sie zusammen
+FUNCTION odtText$(t AS STRING) AS STRING
+    DIM s AS STRING = xmlText$(REPLACE$(t, CHR$(13), ""))
+    s = REPLACE$(REPLACE$(s, LF, "<text:line-break/>"), CHR$(9), "<text:tab/>")
+    IF INSTR(s, "  ") < 0 AND LEFT$(s, 1) <> " " THEN RETURN s
+    DIM aus AS STRING = ""
+    DIM m AS STRING
+    DIM i AS INTEGER = 0
+    ' ein Leerzeichen bleibt, die weiteren zaehlt <text:s/>; ganz vorn zaehlt jedes
+    WHILE i < LEN(s)
+        IF MID$(s, i, 1) <> " " THEN
+            aus = aus + MID$(s, i, 1)
+            i = i + 1
+            CONTINUE
+        END IF
+        DIM n AS INTEGER = 1
+        WHILE i + n < LEN(s) AND MID$(s, i + n, 1) = " "
+            n = n + 1
+        WEND
+        IF i = 0 THEN
+            aus = aus + o$("<text:s text:c='" + STR$(n) + "'/>")
+        ELSE
+            aus = aus + " " + IIF(n > 1, o$("<text:s text:c='" + STR$(n - 1) + "'/>"), "")
+        END IF
+        i = i + n
+    WEND
+    RETURN aus
+END FUNCTION
+
+' Eine Absatzvorlage mit dem, was dieser Absatz anders hat
+FUNCTION absatzStil$(bau AS Odtbau, vorlage AS STRING, umbruch AS BOOLEAN, lage AS STRING, luft AS STRING) AS STRING
+    IF NOT umbruch AND lage = "" AND luft = "" THEN RETURN vorlage
+    DIM schluessel AS STRING = vorlage + "|" + STR$(umbruch) + "|" + lage + "|" + luft
+    IF MAPHAS(bau.absatzStile, schluessel) THEN RETURN bau.absatzStile[schluessel]
+    DIM name AS STRING = "P" + STR$(LEN(MAPKEYS(bau.absatzStile)) + 1)
+    DIM wie AS STRING = IIF(umbruch, " fo:break-before='page'", "") + IIF(lage = "", "", " fo:text-align='" + IIF(lage = "mitte", "center", "end") + "' fo:text-indent='0cm'") + IIF(luft = "", "", " fo:margin-top='" + luft + "'")
+    ARRAY_PUSH(bau.stile, o$("<style:style style:name='" + name + "' style:family='paragraph' style:parent-style-name='" + vorlage + "'><style:paragraph-properties" + wie + "/></style:style>"))
+    MAPPUT(bau.absatzStile, schluessel, name)
+    RETURN name
+END FUNCTION
+
+' schraeg = die Vorlage setzt schon alles schraeg: dann steht gerade, was
+' hervorgehoben ist. "" = nichts Eigenes.
+FUNCTION zeichenStil$(bau AS Odtbau, stil AS STRING, schraeg AS BOOLEAN, farbe AS STRING, grund AS STRING) AS STRING
+    DIM wie AS STRING = ""
+    IF INSTR(stil, "fett") >= 0 THEN wie = " fo:font-weight='bold' style:font-weight-asian='bold' style:font-weight-complex='bold'"
+    IF INSTR(stil, "kursiv") >= 0 THEN
+        DIM art AS STRING = IIF(schraeg, "normal", "italic")
+        wie = wie + " fo:font-style='" + art + "' style:font-style-asian='" + art + "' style:font-style-complex='" + art + "'"
+    END IF
+    IF farbe <> "" THEN wie = wie + " fo:color='" + LOWER$(farbWert$(SCHRIFTFARBEN, farbe)) + "'"
+    IF grund <> "" THEN wie = wie + " fo:background-color='" + LOWER$(farbWert$(GRUNDFARBEN, grund)) + "'"
+    IF wie = "" THEN RETURN ""
+    IF MAPHAS(bau.zeichenStile, wie) THEN RETURN bau.zeichenStile[wie]
+    DIM name AS STRING = "T" + STR$(LEN(MAPKEYS(bau.zeichenStile)) + 1)
+    ARRAY_PUSH(bau.stile, o$("<style:style style:name='" + name + "' style:family='text'><style:text-properties" + wie + "/></style:style>"))
+    MAPPUT(bau.zeichenStile, wie, name)
+    RETURN name
+END FUNCTION
+
+FUNCTION laufOdt$(bau AS Odtbau, text AS STRING, stil AS STRING, schraeg AS BOOLEAN = FALSE, farbe AS STRING = "", grund AS STRING = "") AS STRING
+    DIM name AS STRING = zeichenStil$(bau, stil, schraeg, farbe, grund)
+    IF name = "" THEN RETURN odtText$(text)
+    RETURN o$("<text:span text:style-name='" + name + "'>") + odtText$(text) + "</text:span>"
+END FUNCTION
+
+FUNCTION absatzOdt$(stil AS STRING, innen AS STRING) AS STRING
+    RETURN o$("<text:p text:style-name='" + stil + "'>") + innen + "</text:p>" + LF
+END FUNCTION
+
+FUNCTION kommentarOdt$(bau AS Odtbau, text AS STRING) AS STRING
+    RETURN "<office:annotation><dc:creator>" + xmlText$(bau.wer) + "</dc:creator><dc:date>" + bau.wann + "</dc:date>" + absatzOdt$("Kommentar", odtText$(text)) + "</office:annotation>"
+END FUNCTION
+
+' Eine Aenderung vorn im Dokument; `innen` = was geloescht ist
+FUNCTION regionOdt$(bau AS Odtbau, art AS STRING, innen AS STRING) AS STRING
+    DIM id AS STRING = "ct" + STR$(LEN(bau.regionen) + 1)
+    DIM was AS STRING = IIF(art = "neu", "insertion", "deletion")
+    ARRAY_PUSH(bau.regionen, o$("<text:changed-region xml:id='" + id + "' text:id='" + id + "'><text:" + was + "><office:change-info><dc:creator>") + xmlText$(bau.wer) + "</dc:creator><dc:date>" + bau.wann + "</dc:date></office:change-info>" + innen + "</text:" + was + "></text:changed-region>" + LF)
+    RETURN id
+END FUNCTION
+
+FUNCTION aenderungOdt$(bau AS Odtbau, lauf AS STRING, art AS STRING, stil AS STRING) AS STRING
+    IF art = "neu" THEN
+        DIM id AS STRING = regionOdt$(bau, "neu", "")
+        RETURN o$("<text:change-start text:change-id='" + id + "'/>") + lauf + o$("<text:change-end text:change-id='" + id + "'/>")
+    END IF
+    RETURN o$("<text:change text:change-id='" + regionOdt$(bau, "weg", absatzOdt$(stil, lauf)) + "'/>")
+END FUNCTION
+
+FUNCTION laeufeOdt$(bau AS Odtbau, b AS Block, stil AS STRING, schraeg AS BOOLEAN = FALSE) AS STRING
+    DIM aus AS STRING = ""
+    DIM t AS STRING
+    FOR EACH t IN bau.offen
+        aus = aus + kommentarOdt$(bau, t)
+    NEXT
+    bau.offen = []
+    DIM l AS Lauf
+    FOR EACH l IN b.laeufe
+        IF l.stil = "notiz" THEN
+            aus = aus + kommentarOdt$(bau, l.text)
+        ELSEIF l.stil = "fussnote" THEN
+            bau.noten = bau.noten + 1
+            DIM nr AS STRING = STR$(bau.noten)
+            aus = aus + o$("<text:note text:id='ftn" + nr + "' text:note-class='footnote'><text:note-citation>" + nr + "</text:note-citation><text:note-body>") + absatzOdt$("Footnote", laeufeOdt$(bau, NEW Block("note", l.note), "Footnote")) + "</text:note-body></text:note>"
+        ELSEIF l.aenderung <> "" THEN
+            aus = aus + aenderungOdt$(bau, laufOdt$(bau, l.text, l.stil, schraeg, l.farbe, l.grund), l.aenderung, stil)
+        ELSE
+            aus = aus + laufOdt$(bau, l.text, l.stil, schraeg, l.farbe, l.grund)
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Eine Tabelle: der Kopf fett und auf jeder Seite wiederholt, Linien zwischen den Reihen
+FUNCTION tabelleOdt$(bau AS Odtbau, k AS Block) AS STRING
+    bau.tabellen = bau.tabellen + 1
+    DIM s AS STRING = o$("<table:table table:name='Tabelle" + STR$(bau.tabellen) + "' table:style-name='Tabelle'><table:table-column table:number-columns-repeated='" + STR$(MAX(1, k.spalten)) + "'/>") + LF
+    DIM reihen AS INTEGER = LEN(k.zellen) \ MAX(1, k.spalten)
+    DIM r AS INTEGER
+    DIM j AS INTEGER
+    FOR r = 0 TO reihen - 1
+        IF r = 0 THEN s = s + "<table:table-header-rows>"
+        s = s + "<table:table-row>"
+        FOR j = 0 TO k.spalten - 1
+            DIM zelle AS Block = k.zellen[r * k.spalten + j]
+            IF r = 0 THEN zelle = kopfZelle(zelle)
+            DIM lage AS STRING = k.lagen[j]
+            DIM stil AS STRING = absatzStil$(bau, IIF(r = 0, "Table_20_Heading", "Table_20_Contents"), FALSE, IIF(lage = "links", "", lage), "")
+            s = s + o$("<table:table-cell table:style-name='" + IIF(r = 0, "Kopfzelle", "Zelle") + "' office:value-type='string'>") + absatzOdt$(stil, laeufeOdt$(bau, zelle, stil)) + "</table:table-cell>"
+        NEXT
+        s = s + "</table:table-row>" + IIF(r = 0, "</table:table-header-rows>", "") + LF
+    NEXT
+    RETURN s + "</table:table>" + LF
+END FUNCTION
+
+FUNCTION bildNameOdt$(bau AS Odtbau, platz AS INTEGER) AS STRING
+    RETURN "Pictures/bild" + STR$(platz + 1) + IIF(bildArt$(bau.bilder[platz]) = "image/png", ".png", ".jpg")
+END FUNCTION
+
+FUNCTION mmOdt$(mm AS FLOAT) AS STRING
+    RETURN STR$(INT(mm * 100.0 + 0.5) / 100.0) + "mm"
+END FUNCTION
+
+' Ein Bild als eigener Absatz, darunter seine Unterschrift
+FUNCTION bildOdt$(b AS Buchtext, bau AS Odtbau, k AS Block, umbruch AS BOOLEAN) AS STRING
+    DIM unter AS STRING = laeufeOdt$(bau, k, "Caption")
+    DIM datei AS STRING = bildDatei$(b.ordner, k.bild)
+    IF datei = "" THEN RETURN absatzOdt$(absatzStil$(bau, "Caption", umbruch, "", ""), laufOdt$(bau, "[" + buchWort$(b.sprache, "Bild fehlt") + ": " + k.bild + "] ", "kursiv") + unter)
+    DIM platz AS INTEGER = ARRAY_INDEXOF(bau.bilder, datei)
+    IF platz < 0 THEN
+        ARRAY_PUSH(bau.bilder, datei)
+        platz = LEN(bau.bilder) - 1
+    END IF
+    bau.zeichnungen = bau.zeichnungen + 1
+    DIM w, h AS INTEGER
+    (w, h) = bildMass(datei)
+    DIM breit AS FLOAT = bildWordBreite(w, h, k.breite, ODT_SPALTE)
+    DIM s AS STRING = o$("<draw:frame draw:style-name='Bildrahmen' draw:name='Bild " + STR$(bau.zeichnungen) + "' text:anchor-type='as-char' svg:width='" + mmOdt$(breit) + "' svg:height='" + mmOdt$(breit * h / w) + "' draw:z-index='0'><draw:image xlink:href='" + bildNameOdt$(bau, platz) + "' xlink:type='simple' xlink:show='embed' xlink:actuate='onLoad' draw:mime-type='" + bildArt$(datei) + "'/>")
+    IF blockText$(k) <> "" THEN s = s + "<svg:desc>" + xmlText$(blockText$(k)) + "</svg:desc>"
+    s = s + "</draw:frame>"
+    RETURN absatzOdt$(absatzStil$(bau, "Bild", umbruch, "", ""), s) + IIF(unter = "", "", absatzOdt$("Caption", unter))
+END FUNCTION
+
+' Das Inhaltsverzeichnis: LibreOffice traegt die Seitenzahlen nach
+' (Extras → Verzeichnisse aktualisieren); die Kapitel stehen schon da.
+FUNCTION verzeichnisOdt$(b AS Buchtext) AS STRING
+    DIM teile AS BOOLEAN = hatTeile(b)
+    DIM titel AS STRING = xmlText$(buchWort$(b.sprache, "Inhalt"))
+    DIM s AS STRING = o$("<text:table-of-content text:style-name='Verzeichnis' text:protected='true' text:name='Inhalt'><text:table-of-content-source text:outline-level='" + IIF(teile, "2", "1") + "' text:use-index-marks='false'><text:index-title-template text:style-name='Contents_20_Heading'>") + titel + "</text:index-title-template>"
+    DIM stufe AS INTEGER
+    FOR stufe = 1 TO IIF(teile, 2, 1)
+        s = s + o$("<text:table-of-content-entry-template text:outline-level='" + STR$(stufe) + "' text:style-name='Contents_20_" + STR$(stufe) + "'><text:index-entry-link-start text:style-name='Index_20_Link'/><text:index-entry-text/><text:index-entry-tab-stop style:type='right' style:leader-char='.'/><text:index-entry-page-number/><text:index-entry-link-end/></text:table-of-content-entry-template>")
+    NEXT
+    s = s + o$("</text:table-of-content-source><text:index-body><text:index-title text:style-name='Verzeichnis' text:name='Inhalt_Titel'>") + absatzOdt$("Contents_20_Heading", titel) + "</text:index-title>" + LF
+    DIM k AS Block
+    FOR EACH k IN b.bloecke
+        IF k.art <> "teil" AND k.art <> "kapitel" THEN CONTINUE
+        s = s + absatzOdt$(IIF(teile AND k.art = "kapitel", "Contents_20_2", "Contents_20_1"), odtText$(blockText$(k)))
+    NEXT
+    RETURN s + "</text:index-body></text:table-of-content>" + LF
+END FUNCTION
+
+' Widmung oder Impressum auf einer neuen Seite; `lage` hat die Vorlage schon
+FUNCTION vorspannOdt$(bau AS Odtbau, bloecke AS ARRAY OF Block, vorlage AS STRING, lage AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM k AS Block
+    DIM vorn AS BOOLEAN = TRUE
+    FOR EACH k IN bloecke
+        DIM innen AS STRING = JOIN$([laufOdt$(bau, l.text, l.stil, FALSE, l.farbe, l.grund) FOR l IN k.laeufe], "")
+        DIM luft AS STRING = IIF(vorn AND vorlage = "Widmung", "4.76cm", "")
+        aus = aus + absatzOdt$(absatzStil$(bau, vorlage, vorn, IIF(k.lage = lage, "", k.lage), luft), innen)
+        vorn = FALSE
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Hinter das erste Absatz-Tag einer Zeile; ein leerer Absatz wird dafuer aufgemacht
+FUNCTION inDenAbsatz$(zeile AS STRING, was AS STRING) AS STRING
+    DIM tag AS STRING = REGEX_FIND(zeile, "<text:(?:p|h)\b[^>]*?/?>")
+    IF tag = "" THEN RETURN zeile
+    DIM k AS INTEGER = INSTR(zeile, tag)
+    IF RIGHT$(tag, 2) = "/>" THEN
+        DIM name AS STRING = IIF(LEFT$(tag, 7) = "<text:h", "text:h", "text:p")
+        RETURN LEFT$(zeile, k) + LEFT$(tag, LEN(tag) - 2) + ">" + was + "</" + name + ">" + MID$(zeile, k + LEN(tag))
+    END IF
+    RETURN LEFT$(zeile, k + LEN(tag)) + was + MID$(zeile, k + LEN(tag))
+END FUNCTION
+
+' Ist eine Zeile genau ein Absatz? Dann sein Tag; sonst ""
+FUNCTION einAbsatz$(zeile AS STRING) AS STRING
+    IF NOT REGEX_TEST(zeile, "^<text:(p|h)\b") THEN RETURN ""
+    DIM name AS STRING = IIF(LEFT$(zeile, 7) = "<text:h", "text:h", "text:p")
+    IF NOT REGEX_TEST(zeile, "</" + name + ">\n$") THEN RETURN ""
+    ' Fussnoten und Kommentare haben eigene Absaetze
+    IF LEN(REGEX_FIND_ALL(zeile, "</text:(?:p|h)>")) - LEN(REGEX_FIND_ALL(zeile, "<text:note-body>|<office:annotation>")) <> 1 THEN RETURN ""
+    RETURN name
+END FUNCTION
+
+' Was ein Absatz mit geloeschtem Ende hat: der naechste geht in ihm weiter, an
+' der Stelle steht die Aenderung. Geht das nicht (eine Tabelle, eine Liste),
+' bleibt das Ende.
+FUNCTION endeWegOdt(bau AS Odtbau, BYREF zeilen AS ARRAY OF STRING, vorn AS INTEGER) AS BOOLEAN
+    IF vorn < 0 OR vorn + 1 >= LEN(zeilen) THEN RETURN FALSE
+    DIM a AS STRING = einAbsatz$(zeilen[vorn])
+    DIM b AS STRING = einAbsatz$(zeilen[vorn + 1])
+    IF a = "" OR b = "" THEN RETURN FALSE
+    DIM erste AS STRING = zeilen[vorn]
+    DIM zweite AS STRING = zeilen[vorn + 1]
+    DIM tag AS STRING = REGEX_FIND(zweite, "^<text:(?:p|h)\b[^>]*?/?>")
+    DIM rest AS STRING = ""
+    IF RIGHT$(tag, 2) <> "/>" THEN rest = MID$(zweite, LEN(tag), LEN(zweite) - LEN(tag) - LEN(b) - 4)
+    DIM id AS STRING = regionOdt$(bau, "weg", "<text:p/><text:p/>")
+    erste = LEFT$(erste, LEN(erste) - LEN(a) - 4)
+    zeilen[vorn] = erste + o$("<text:change text:change-id='" + id + "'/>") + rest + "</" + a + ">" + LF
+    ARRAY_REMOVE_AT(zeilen, vorn + 1)
+    RETURN TRUE
+END FUNCTION
+
+FUNCTION dokumentOdt$(b AS Buchtext, bau AS Odtbau, norm AS BOOLEAN, titelei AS BOOLEAN) AS STRING
+    DIM zeilen AS ARRAY OF STRING
+    DIM teile AS BOOLEAN = hatTeile(b)
+    IF titelei THEN
+        ARRAY_PUSH(zeilen, absatzOdt$("Title", odtText$(b.titel)))
+        IF b.autor <> "" THEN ARRAY_PUSH(zeilen, absatzOdt$("Subtitle", odtText$(b.autor)))
+        ARRAY_PUSH(zeilen, vorspannOdt$(bau, impressumBloecke(b), "Impressum", ""))
+        ARRAY_PUSH(zeilen, vorspannOdt$(bau, widmungBloecke(b), "Widmung", "mitte"))
+        IF ueberschriftenAnzahl(b) > 1 THEN ARRAY_PUSH(zeilen, verzeichnisOdt$(b))
+    END IF
+    DIM frisch AS BOOLEAN = TRUE        ' nach einer Ueberschrift oder Luecke: kein Einzug
+    DIM vorher AS STRING = ""
+    DIM neu AS BOOLEAN = titelei        ' der Text faengt auf einer neuen Seite an
+    DIM liste AS STRING = ""            ' die offene Liste: "punkt", "nummer" oder ""
+    DIM wegVorn AS INTEGER = -1         ' die Zeile, deren Ende geloescht ist
+    DIM k AS Block
+    FOR EACH k IN b.bloecke
+        IF k.art = "notiz" THEN
+            ARRAY_PUSH(bau.offen, k.laeufe[0].text)
+            CONTINUE
+        END IF
+        IF liste <> "" AND (k.art <> liste OR (k.art = "nummer" AND vorher <> "nummer")) THEN
+            ARRAY_PUSH(zeilen, "</text:list>" + LF)
+            liste = ""
+        END IF
+        DIM umbruch AS BOOLEAN = neu AND k.art <> "teil" AND k.art <> "kapitel"
+        neu = FALSE
+        DIM stil AS STRING = ""
+        SELECT CASE k.art
+            CASE "teil", "kapitel"
+                DIM stufe AS STRING = IIF(teile AND k.art = "kapitel", "2", "1")
+                ARRAY_PUSH(zeilen, o$("<text:h text:style-name='Heading_20_" + stufe + "' text:outline-level='" + stufe + "'>") + laeufeOdt$(bau, k, "Heading_20_" + stufe) + "</text:h>" + LF)
+            CASE "zwischen"
+                ' mit Teilen eine Ebene tiefer
+                DIM tiefer AS STRING = IIF(teile, "3", "2")
+                stil = absatzStil$(bau, "Heading_20_" + tiefer, umbruch, "", "")
+                ARRAY_PUSH(zeilen, o$("<text:h text:style-name='" + stil + "' text:outline-level='" + tiefer + "'>") + laeufeOdt$(bau, k, stil) + "</text:h>" + LF)
+            CASE "wechsel"
+                ARRAY_PUSH(zeilen, absatzOdt$("Szenenwechsel", "* * *"))
+            CASE "bild"
+                ARRAY_PUSH(zeilen, bildOdt$(b, bau, k, umbruch))
+            CASE "tabelle"
+                IF umbruch THEN ARRAY_PUSH(zeilen, absatzOdt$(absatzStil$(bau, "Standard", TRUE, "", ""), ""))
+                ARRAY_PUSH(zeilen, tabelleOdt$(bau, k))
+            CASE "zitat", "brief"
+                stil = absatzStil$(bau, IIF(k.art = "zitat", "Quotations", "Brief"), umbruch, k.lage, "")
+                ARRAY_PUSH(zeilen, absatzOdt$(stil, laeufeOdt$(bau, k, stil, k.art = "zitat" AND NOT norm)))
+            CASE "punkt", "nummer"
+                IF liste = "" THEN
+                    ARRAY_PUSH(zeilen, o$("<text:list text:style-name='" + IIF(k.art = "punkt", "Punkte", "Nummern") + "'>") + LF)
+                    liste = k.art
+                END IF
+                stil = absatzStil$(bau, "List_20_Paragraph", umbruch, "", "")
+                DIM anfang AS STRING = IIF(k.art = "nummer" AND vorher <> "nummer", o$(" text:start-value='" + STR$(MAX(1, INT(VAL(k.marke)))) + "'"), "")
+                ARRAY_PUSH(zeilen, "<text:list-item" + anfang + ">" + absatzOdt$(stil, laeufeOdt$(bau, k, stil)) + "</text:list-item>" + LF)
+            CASE ELSE
+                ' wo sich die Ausrichtung aendert, ist eine Zeile Luft und kein Einzug
+                DIM luft AS BOOLEAN = LEFT$(vorher, 6) = "absatz" AND vorher <> blockSorte$(k)
+                stil = absatzStil$(bau, IIF(frisch OR luft OR k.lage <> "", "Erster_20_Absatz", "Standard"), umbruch, k.lage, IIF(luft, IIF(norm, "0.82cm", "0.42cm"), ""))
+                ARRAY_PUSH(zeilen, absatzOdt$(stil, laeufeOdt$(bau, k, stil)))
+        END SELECT
+        ' eine Einfuegung, die am Ende des vorigen Absatzes anfing, endet hier
+        IF bau.endeOffen <> "" THEN
+            zeilen[LEN(zeilen) - 1] = inDenAbsatz$(zeilen[LEN(zeilen) - 1], o$("<text:change-end text:change-id='" + bau.endeOffen + "'/>"))
+            bau.endeOffen = ""
+        END IF
+        IF wegVorn >= 0 THEN
+            endeWegOdt(bau, zeilen, wegVorn)
+            wegVorn = -1
+        END IF
+        IF k.ende = "neu" THEN
+            DIM zeile AS STRING = zeilen[LEN(zeilen) - 1]
+            DIM hinten AS INTEGER = MAX(INSTRREV(zeile, "</text:p>"), INSTRREV(zeile, "</text:h>"))
+            IF hinten >= 0 THEN
+                bau.endeOffen = regionOdt$(bau, "neu", "")
+                zeilen[LEN(zeilen) - 1] = LEFT$(zeile, hinten) + o$("<text:change-start text:change-id='" + bau.endeOffen + "'/>") + MID$(zeile, hinten)
+            END IF
+        ELSEIF k.ende = "weg" THEN
+            wegVorn = LEN(zeilen) - 1
+        END IF
+        frisch = k.art <> "absatz"
+        vorher = blockSorte$(k)
+    NEXT
+    IF liste <> "" THEN ARRAY_PUSH(zeilen, "</text:list>" + LF)
+    ' auch hinter einer Tabelle am Schluss, und wo noch etwas offen ist, steht ein Absatz
+    IF LEN(bau.offen) > 0 OR vorher = "tabelle" OR bau.endeOffen <> "" THEN
+        DIM rest AS STRING = laeufeOdt$(bau, NEW Block("absatz", []), "Standard")
+        IF bau.endeOffen <> "" THEN rest = o$("<text:change-end text:change-id='" + bau.endeOffen + "'/>") + rest
+        ARRAY_PUSH(zeilen, absatzOdt$("Standard", rest))
+    END IF
+    DIM vorn AS STRING = ""
+    IF LEN(bau.regionen) > 0 THEN vorn = o$("<text:tracked-changes text:track-changes='false'>") + LF + JOIN$(bau.regionen, "") + "</text:tracked-changes>" + LF
+    RETURN vorn + JOIN$(zeilen, "")
+END FUNCTION
+
+' --- Vorlagen ----------------------------------------------------------------------
+
+' Eine Absatzvorlage: `name` ist ihr Name in der Datei, `zeigen` der, den
+' LibreOffice anzeigt
+FUNCTION vorlageOdt$(name AS STRING, zeigen AS STRING, basis AS STRING, danach AS STRING, absatz AS STRING, schrift AS STRING, dazu AS STRING = "") AS STRING
+    DIM s AS STRING = "<style:style style:name='" + name + "'" + IIF(zeigen = "", "", " style:display-name='" + zeigen + "'") + " style:family='paragraph'"
+    IF basis <> "" THEN s = s + " style:parent-style-name='" + basis + "'"
+    IF danach <> "" THEN s = s + " style:next-style-name='" + danach + "'"
+    s = s + dazu + ">"
+    ' mit Tabulatoren steht das Ende schon in `absatz`
+    IF absatz <> "" THEN s = s + "<style:paragraph-properties " + absatz + IIF(INSTR(absatz, "<") >= 0, ">", "/>")
+    IF schrift <> "" THEN s = s + "<style:text-properties " + schrift + "/>"
+    RETURN s + "</style:style>" + LF
+END FUNCTION
+
+FUNCTION ueberschriftOdt$(stufe AS INTEGER, absatz AS STRING, gross AS STRING) AS STRING
+    DIM n AS STRING = STR$(stufe)
+    RETURN vorlageOdt$("Heading_20_" + n, "Heading " + n, "Standard", "Erster_20_Absatz", "fo:keep-with-next='always' fo:text-indent='0cm' " + absatz, "fo:font-weight='bold' style:font-weight-asian='bold' style:font-weight-complex='bold'" + IIF(gross = "", "", " fo:font-size='" + gross + "pt'"), " style:default-outline-level='" + n + "' style:class='text'")
+END FUNCTION
+
+FUNCTION vorlagenOdt$(b AS Buchtext, norm AS BOOLEAN, familie AS STRING) AS STRING
+    DIM schrift AS STRING = xmlText$(IIF(norm, "Courier New", familie))
+    DIM sprache AS STRING = IIF(b.sprache = "en", "fo:language='en' fo:country='US'", "fo:language='de' fo:country='DE'")
+    DIM s AS STRING = "<office:font-face-decls><style:font-face style:name='" + schrift + "' svg:font-family='&apos;" + schrift + "&apos;'/></office:font-face-decls>" + LF
+    s = s + "<office:styles><style:default-style style:family='paragraph'><style:paragraph-properties style:tab-stop-distance='1.25cm'/><style:text-properties style:font-name='" + schrift + "' fo:font-size='" + IIF(norm, "12pt", "11.5pt") + "' " + sprache + " fo:hyphenate='false'/></style:default-style>" + LF
+    DIM teile AS BOOLEAN = hatTeile(b)
+    IF norm THEN
+        DIM zeile AS STRING = "fo:line-height='0.82cm' fo:margin-top='0cm' fo:margin-bottom='0cm'"
+        s = s + vorlageOdt$("Standard", "", "", "", zeile + " fo:text-indent='0.76cm' fo:orphans='0' fo:widows='0'", "")
+        s = s + vorlageOdt$("Erster_20_Absatz", "Erster Absatz", "Standard", "Standard", "fo:text-indent='0cm'", "")
+        s = s + vorlageOdt$("Title", "Title", "Standard", "Subtitle", "fo:margin-top='6.56cm' fo:margin-bottom='0.82cm' fo:text-indent='0cm' fo:text-align='center'", "fo:font-weight='bold'", " style:class='chapter' style:master-page-name='Titelseite'")
+        s = s + vorlageOdt$("Subtitle", "Subtitle", "Standard", "Standard", "fo:text-indent='0cm' fo:text-align='center'", "", " style:class='chapter'")
+        s = s + ueberschriftOdt$(1, "fo:break-before='page' fo:margin-bottom='0.82cm'", "")
+        s = s + ueberschriftOdt$(2, IIF(teile, "fo:break-before='page' fo:margin-bottom='0.82cm'", "fo:margin-top='0.82cm'"), "")
+        s = s + ueberschriftOdt$(3, "fo:margin-top='0.82cm'", "")
+        s = s + vorlageOdt$("Quotations", "Quotations", "Standard", "Standard", "fo:margin-left='1.02cm' fo:text-indent='0cm'", "")
+        s = s + vorlageOdt$("Brief", "", "Standard", "Brief", "fo:margin-left='1.02cm' fo:margin-right='1.02cm' fo:text-indent='0cm'", "")
+        s = s + vorlageOdt$("Szenenwechsel", "", "Standard", "Erster_20_Absatz", "fo:text-indent='0cm' fo:text-align='center'", "")
+    ELSE
+        s = s + vorlageOdt$("Standard", "", "", "", "fo:line-height='140%' fo:margin-top='0cm' fo:margin-bottom='0cm' fo:text-indent='0.6cm'", "")
+        s = s + vorlageOdt$("Erster_20_Absatz", "Erster Absatz", "Standard", "Standard", "fo:text-indent='0cm'", "")
+        s = s + vorlageOdt$("Title", "Title", "Standard", "Subtitle", "fo:margin-top='6.35cm' fo:margin-bottom='0.42cm' fo:line-height='110%' fo:text-indent='0cm' fo:text-align='center'", "fo:font-size='26pt'", " style:class='chapter' style:master-page-name='Titelseite'")
+        s = s + vorlageOdt$("Subtitle", "Subtitle", "Standard", "Standard", "fo:text-indent='0cm' fo:text-align='center'", "fo:font-size='13pt'", " style:class='chapter'")
+        DIM mitte AS STRING = "fo:break-before='page' fo:margin-top='2.12cm' fo:margin-bottom='1.06cm' fo:text-align='center'"
+        s = s + ueberschriftOdt$(1, mitte, "18")
+        s = s + ueberschriftOdt$(2, IIF(teile, mitte, "fo:margin-top='0.64cm' fo:margin-bottom='0.21cm'"), IIF(teile, "16", "13"))
+        s = s + ueberschriftOdt$(3, "fo:margin-top='0.64cm' fo:margin-bottom='0.21cm'", "13")
+        s = s + vorlageOdt$("Quotations", "Quotations", "Standard", "Standard", "fo:margin-top='0.21cm' fo:margin-bottom='0.21cm' fo:margin-left='1.2cm' fo:margin-right='1.2cm' fo:text-indent='0cm'", "fo:font-style='italic'")
+        s = s + vorlageOdt$("Brief", "", "Standard", "Brief", "fo:margin-bottom='0.21cm' fo:margin-left='1.2cm' fo:margin-right='1.2cm' fo:text-indent='0cm'", "")
+        s = s + vorlageOdt$("Szenenwechsel", "", "Standard", "Erster_20_Absatz", "fo:keep-with-next='always' fo:margin-top='0.42cm' fo:margin-bottom='0.42cm' fo:text-indent='0cm' fo:text-align='center'", "")
+    END IF
+    s = s + vorlageOdt$("Widmung", "", "Standard", "Widmung", "fo:text-indent='0cm' fo:text-align='center'", "")
+    s = s + vorlageOdt$("Impressum", "", "Standard", "Impressum", "fo:text-indent='0cm'", IIF(norm, "", "fo:font-size='9.5pt'"))
+    s = s + vorlageOdt$("List_20_Paragraph", "List Paragraph", "Standard", "", "fo:text-indent='0cm'", "")
+    s = s + vorlageOdt$("Contents_20_Heading", "Contents Heading", "Standard", "Standard", "fo:break-before='page' fo:margin-bottom='0.53cm' fo:text-indent='0cm'", "fo:font-weight='bold'", " style:class='index'")
+    DIM rechts AS STRING = IIF(norm, "15.24cm", "15.4cm")
+    s = s + vorlageOdt$("Contents_20_1", "Contents 1", "Standard", "Standard", "fo:text-indent='0cm'><style:tab-stops><style:tab-stop style:position='" + rechts + "' style:type='right' style:leader-style='dotted' style:leader-text='.'/></style:tab-stops></style:paragraph-properties", "", " style:class='index'")
+    s = s + vorlageOdt$("Contents_20_2", "Contents 2", "Standard", "Standard", "fo:margin-left='0.6cm' fo:text-indent='0cm'><style:tab-stops><style:tab-stop style:position='" + rechts + "' style:type='right' style:leader-style='dotted' style:leader-text='.'/></style:tab-stops></style:paragraph-properties", "", " style:class='index'")
+    s = s + vorlageOdt$("Header", "Header", "Standard", "", "fo:line-height='100%' fo:text-indent='0cm'><style:tab-stops><style:tab-stop style:position='15.24cm' style:type='right'/></style:tab-stops></style:paragraph-properties", "fo:font-size='10pt'", " style:class='extra'")
+    s = s + vorlageOdt$("Footer", "Footer", "Standard", "", "fo:line-height='100%' fo:text-indent='0cm' fo:text-align='center'", "fo:font-size='10pt'", " style:class='extra'")
+    s = s + vorlageOdt$("Kommentar", "", "Standard", "", "fo:line-height='100%' fo:text-indent='0cm'", "fo:font-size='10pt'")
+    s = s + vorlageOdt$("Bild", "", "Standard", "Caption", "fo:line-height='100%' fo:margin-top='0.42cm' fo:margin-bottom='0.21cm' fo:text-indent='0cm' fo:text-align='center' fo:keep-with-next='always'", "")
+    s = s + vorlageOdt$("Caption", "Caption", "Standard", "Erster_20_Absatz", "fo:line-height='100%' fo:margin-bottom='0.42cm' fo:text-indent='0cm' fo:text-align='center'", IIF(norm, "", "fo:font-size='10pt'"), " style:class='extra'")
+    s = s + vorlageOdt$("Footnote", "Footnote", "Standard", "", "fo:line-height='100%' fo:margin-left='0.4cm' fo:text-indent='-0.4cm'", "fo:font-size='" + IIF(norm, "10pt", "9.5pt") + "'", " style:class='extra'")
+    s = s + vorlageOdt$("Table_20_Contents", "Table Contents", "Standard", "", "fo:line-height='100%' fo:text-indent='0cm'", "", " style:class='extra'")
+    s = s + vorlageOdt$("Table_20_Heading", "Table Heading", "Table_20_Contents", "", "", "fo:font-weight='bold'", " style:class='extra'")
+    s = s + "<style:style style:name='Index_20_Link' style:display-name='Index Link' style:family='text'/>" + LF
+    s = s + "<style:style style:name='Footnote_20_Symbol' style:display-name='Footnote Symbol' style:family='text'/>" + LF
+    s = s + "<style:style style:name='Footnote_20_anchor' style:display-name='Footnote anchor' style:family='text'><style:text-properties style:text-position='super 58%'/></style:style>" + LF
+    s = s + "<text:notes-configuration text:note-class='footnote' text:citation-style-name='Footnote_20_Symbol' text:citation-body-style-name='Footnote_20_anchor' style:num-format='1' text:start-value='0' text:footnotes-position='page' text:start-numbering-at='document'/>" + LF
+    s = s + "<text:list-style style:name='Punkte'><text:list-level-style-bullet text:level='1' text:bullet-char='•'><style:list-level-properties text:list-level-position-and-space-mode='label-alignment'><style:list-level-label-alignment text:label-followed-by='listtab' text:list-tab-stop-position='1cm' fo:text-indent='-0.6cm' fo:margin-left='1cm'/></style:list-level-properties></text:list-level-style-bullet></text:list-style>" + LF
+    s = s + "<text:list-style style:name='Nummern'><text:list-level-style-number text:level='1' style:num-suffix='.' style:num-format='1'><style:list-level-properties text:list-level-position-and-space-mode='label-alignment'><style:list-level-label-alignment text:label-followed-by='listtab' text:list-tab-stop-position='1.2cm' fo:text-indent='-0.8cm' fo:margin-left='1.2cm'/></style:list-level-properties></text:list-level-style-number></text:list-style>" + LF
+    s = s + "</office:styles>" + LF
+    ' die Seite: A4, unten die Seitenzahl -- oder die Kopfzeile der Normseite
+    DIM rand AS STRING = IIF(norm, "fo:margin-top='1.5cm' fo:margin-bottom='1.69cm' fo:margin-left='3cm' fo:margin-right='2.7cm'", "fo:margin-top='2.5cm' fo:margin-bottom='1.5cm' fo:margin-left='2.8cm' fo:margin-right='2.8cm'")
+    s = s + "<office:automatic-styles><style:page-layout style:name='Seite'><style:page-layout-properties fo:page-width='21cm' fo:page-height='29.7cm' style:print-orientation='portrait' " + rand + "/>"
+    s = s + IIF(norm, "<style:header-style><style:header-footer-properties fo:min-height='0cm' fo:margin-bottom='1.2cm'/></style:header-style>", "<style:footer-style><style:header-footer-properties fo:min-height='0cm' fo:margin-top='0.9cm'/></style:footer-style>") + "</style:page-layout>"
+    s = s + "<style:page-layout style:name='Titel'><style:page-layout-properties fo:page-width='21cm' fo:page-height='29.7cm' style:print-orientation='portrait' " + rand + "/></style:page-layout></office:automatic-styles>" + LF
+    DIM zahl AS STRING = "<text:page-number text:select-page='current'>1</text:page-number>"
+    DIM kopf AS STRING = IIF(b.autor = "", b.titel, b.autor + " · " + b.titel)
+    IF LEN(kopf) > 50 THEN kopf = LEFT$(kopf, 49) + "…"
+    s = s + "<office:master-styles><style:master-page style:name='Standard' style:page-layout-name='Seite'>"
+    IF norm THEN
+        s = s + "<style:header><text:p text:style-name='Header'>" + odtText$(kopf) + "<text:tab/>" + xmlText$(buchWort$(b.sprache, "Seite")) + " " + zahl + "</text:p></style:header>"
+    ELSE
+        s = s + "<style:footer><text:p text:style-name='Footer'>" + zahl + "</text:p></style:footer>"
+    END IF
+    s = s + "</style:master-page><style:master-page style:name='Titelseite' style:page-layout-name='Titel' style:next-style-name='Standard'/></office:master-styles>"
+    RETURN o$(s) + LF
+END FUNCTION
+
+' --- Zusammenbauen ------------------------------------------------------------------
+
+FUNCTION odtKopf$(wurzel AS STRING) AS STRING
+    DIM ns AS ARRAY OF STRING = ["office", "style", "text", "table", "draw", "fo:xsl-fo-compatible", "svg:svg-compatible", "meta", "number:datastyle"]
+    DIM s AS STRING = XML_KOPF + LF + "<office:" + wurzel
+    DIM n AS STRING
+    FOR EACH n IN ns
+        DIM teil AS ARRAY OF STRING = SPLIT$(n, ":")
+        s = s + " xmlns:" + teil[0] + "='" + ODT_NS + teil[LEN(teil) - 1] + ":1.0'"
+    NEXT
+    RETURN o$(s + " xmlns:xlink='http://www.w3.org/1999/xlink' xmlns:dc='http://purl.org/dc/elements/1.1/' office:version='1.3'>") + LF
+END FUNCTION
+
+' zeit = wann die Fassung entstand, "2026-12-12T10:00:00Z"
+FUNCTION buchOdt(b AS Buchtext, norm AS BOOLEAN, titelei AS BOOLEAN, zeit AS STRING, familie AS STRING = "Georgia") AS BUFFER
+    DIM bau AS Odtbau = NEW Odtbau()
+    bau.wer = IIF(b.autor = "", "Rauchzeichen", b.autor)
+    bau.wann = REPLACE$(zeit, "Z", "")
+    DIM rumpf AS STRING = dokumentOdt$(b, bau, norm, titelei)
+    ARRAY_PUSH(bau.stile, o$("<style:style style:name='Verzeichnis' style:family='section'><style:section-properties style:editable='false'/></style:style>"))
+    ARRAY_PUSH(bau.stile, o$("<style:style style:name='Bildrahmen' style:family='graphic'><style:graphic-properties style:vertical-pos='top' style:vertical-rel='baseline' style:horizontal-pos='center' style:horizontal-rel='paragraph'/></style:style>"))
+    ARRAY_PUSH(bau.stile, o$("<style:style style:name='Tabelle' style:family='table'><style:table-properties style:width='" + IIF(norm, "15.3cm", "15.4cm") + "' table:align='center' fo:margin-top='0.21cm' fo:margin-bottom='0.21cm'/></style:style>"))
+    ARRAY_PUSH(bau.stile, o$("<style:style style:name='Kopfzelle' style:family='table-cell'><style:table-cell-properties fo:padding='0.1cm' fo:border-top='1pt solid #000000' fo:border-bottom='0.5pt solid #000000' fo:border-left='none' fo:border-right='none'/></style:style>"))
+    ARRAY_PUSH(bau.stile, o$("<style:style style:name='Zelle' style:family='table-cell'><style:table-cell-properties fo:padding='0.1cm' fo:border-top='none' fo:border-bottom='0.5pt solid #000000' fo:border-left='none' fo:border-right='none'/></style:style>"))
+    DIM inhalt AS STRING = odtKopf$("document-content") + "<office:automatic-styles>" + LF + JOIN$(bau.stile, LF) + LF + "</office:automatic-styles>" + LF + "<office:body><office:text>" + LF + rumpf + "</office:text></office:body></office:document-content>" + LF
+
+    DIM a AS Archiv = NEW Archiv()
+    a.Datei("mimetype", BUFFER_FROM_STRING(ODT_ART), FALSE)
+    a.Text("content.xml", inhalt)
+    a.Text("styles.xml", odtKopf$("document-styles") + vorlagenOdt$(b, norm, familie) + "</office:document-styles>" + LF)
+    DIM m AS STRING = odtKopf$("document-meta") + "<office:meta><meta:generator>Rauchzeichen</meta:generator><dc:title>" + xmlText$(b.titel) + "</dc:title>"
+    IF b.autor <> "" THEN m = m + "<meta:initial-creator>" + xmlText$(b.autor) + "</meta:initial-creator><dc:creator>" + xmlText$(b.autor) + "</dc:creator>"
+    m = m + "<meta:creation-date>" + bau.wann + "</meta:creation-date><dc:date>" + bau.wann + "</dc:date><dc:language>" + IIF(b.sprache = "en", "en-US", "de-DE") + "</dc:language></office:meta></office:document-meta>" + LF
+    a.Text("meta.xml", m)
+    DIM liste AS STRING = o$(XML_KOPF + LF + "<manifest:manifest xmlns:manifest='" + ODT_NS + "manifest:1.0' manifest:version='1.3'><manifest:file-entry manifest:full-path='/' manifest:version='1.3' manifest:media-type='" + ODT_ART + "'/>")
+    DIM t AS STRING
+    FOR EACH t IN ["content.xml", "styles.xml", "meta.xml"]
+        liste = liste + o$("<manifest:file-entry manifest:full-path='" + t + "' manifest:media-type='text/xml'/>")
+    NEXT
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(bau.bilder) - 1
+        a.Datei(bildNameOdt$(bau, i), FILE_READ_BYTES(bau.bilder[i]), FALSE)
+        liste = liste + o$("<manifest:file-entry manifest:full-path='" + bildNameOdt$(bau, i) + "' manifest:media-type='" + bildArt$(bau.bilder[i]) + "'/>")
+    NEXT
+    a.Text("META-INF/manifest.xml", liste + "</manifest:manifest>" + LF)
+    RETURN zipBauen(a)
+END FUNCTION

@@ -1,0 +1,69 @@
+' Gemeinsames der Faelle in odt.dhtest
+IMPORT "_word.dh"
+
+FUNCTION odtRaum$() AS STRING
+    DIM s AS STRING = ""
+    DIM n AS STRING
+    FOR EACH n IN ["office", "style", "text", "table", "draw", "fo:xsl-fo-compatible", "svg:svg-compatible", "meta"]
+        DIM teil AS ARRAY OF STRING = SPLIT$(n, ":")
+        s = s + " xmlns:" + teil[0] + "='" + ODT_NS + teil[LEN(teil) - 1] + ":1.0'"
+    NEXT
+    RETURN s + " xmlns:xlink='http://www.w3.org/1999/xlink' xmlns:dc='http://purl.org/dc/elements/1.1/'"
+END FUNCTION
+
+' Ein OpenDocument, wie es ein anderes Programm schriebe: nur das Noetigste.
+' In den Stuecken steht ' statt ". `vorlagen` stehen in styles.xml,
+' `eigene` (automatische) in content.xml.
+SUB odtFremd(datei AS STRING, koerper AS STRING, vorlagen AS STRING = "", eigene AS STRING = "", wer AS STRING = "", art AS STRING = ODT_ART, dazu AS ARRAY OF STRING = [])
+    DIM kopf AS STRING = "<?xml version='1.0' encoding='UTF-8'?>"
+    DIM a AS Archiv = NEW Archiv()
+    a.Datei("mimetype", BUFFER_FROM_STRING(art), FALSE)
+    a.Text("content.xml", o$(kopf + "<office:document-content" + odtRaum$() + "><office:automatic-styles>" + eigene + "</office:automatic-styles><office:body><office:text>" + koerper + "</office:text></office:body></office:document-content>"))
+    a.Text("styles.xml", o$(kopf + "<office:document-styles" + odtRaum$() + "><office:styles>" + vorlagen + "</office:styles></office:document-styles>"))
+    IF wer <> "" THEN a.Text("meta.xml", o$(kopf + "<office:document-meta" + odtRaum$() + "><office:meta><meta:initial-creator>" + wer + "</meta:initial-creator></office:meta></office:document-meta>"))
+    DIM t AS STRING
+    FOR EACH t IN dazu
+        ' "Pictures/a.png|Datei auf der Platte"
+        DIM teil AS ARRAY OF STRING = SPLIT$(t, "|")
+        a.Datei(teil[0], FILE_READ_BYTES(teil[1]), FALSE)
+    NEXT
+    FILE_WRITE_BYTES(datei, zipBauen(a))
+END SUB
+
+' Dasselbe flach, in einer einzigen XML-Datei (.fodt)
+SUB odtFlach(datei AS STRING, koerper AS STRING, vorlagen AS STRING = "", eigene AS STRING = "", wer AS STRING = "")
+    DIM meta AS STRING = IIF(wer = "", "", " <office:meta><meta:initial-creator>" + wer + "</meta:initial-creator></office:meta>" + LF)
+    WRITEALL(datei, o$("<?xml version='1.0' encoding='UTF-8'?>" + LF + "<office:document" + odtRaum$() + " office:mimetype='" + ODT_ART + "'>" + LF + meta + " <office:styles>" + vorlagen + "</office:styles>" + LF + " <office:automatic-styles>" + eigene + "</office:automatic-styles>" + LF + " <office:body>" + LF + "  <office:text>" + LF + koerper + LF + "  </office:text>" + LF + " </office:body>" + LF + "</office:document>"))
+END SUB
+
+' Eine Absatzvorlage; `wie` sind Absatz-, `schrift` Zeicheneigenschaften
+FUNCTION pv$(name AS STRING, zeigen AS STRING = "", eltern AS STRING = "", wie AS STRING = "", schrift AS STRING = "", dazu AS STRING = "") AS STRING
+    DIM s AS STRING = "<style:style style:name='" + name + "' style:family='paragraph'" + IIF(zeigen = "", "", " style:display-name='" + zeigen + "'") + IIF(eltern = "", "", " style:parent-style-name='" + eltern + "'") + dazu + ">"
+    IF wie <> "" THEN s = s + "<style:paragraph-properties " + wie + "/>"
+    IF schrift <> "" THEN s = s + "<style:text-properties " + schrift + "/>"
+    RETURN s + "</style:style>"
+END FUNCTION
+
+' Eine Zeichenvorlage
+FUNCTION tv$(name AS STRING, schrift AS STRING) AS STRING
+    RETURN "<style:style style:name='" + name + "' style:family='text'><style:text-properties " + schrift + "/></style:style>"
+END FUNCTION
+
+FUNCTION op$(stil AS STRING, innen AS STRING) AS STRING
+    RETURN "<text:p" + IIF(stil = "", "", " text:style-name='" + stil + "'") + ">" + innen + "</text:p>"
+END FUNCTION
+
+FUNCTION oh$(stufe AS INTEGER, innen AS STRING, stil AS STRING = "") AS STRING
+    RETURN "<text:h text:outline-level='" + STR$(stufe) + "'" + IIF(stil = "", "", " text:style-name='" + stil + "'") + ">" + innen + "</text:h>"
+END FUNCTION
+
+FUNCTION os$(stil AS STRING, innen AS STRING) AS STRING
+    RETURN "<text:span text:style-name='" + stil + "'>" + innen + "</text:span>"
+END FUNCTION
+
+SUB odtZeigen(datei AS STRING)
+    DIM f AS Wordfund = odtLesen(datei)
+    PRINT "["; f.titel; "] ["; f.autor; "] "; f.kapitel
+    PRINT f.text;
+    PRINT "("; REPLACE$(wordBericht$(f), LF, " / "); ")"
+END SUB

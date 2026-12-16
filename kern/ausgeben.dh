@@ -1,6 +1,6 @@
-' Rauchzeichen -- ein Buch als Datei ausgeben: PDF, Normseiten, EPUB, HTML, Word
+' Rauchzeichen -- ein Buch als Datei ausgeben: PDF, Normseiten, EPUB, HTML, Word, ODT
 '
-' Die fuenf Arten teilen sich die Wahl (was im Feld rechts einzustellen ist)
+' Die Arten teilen sich die Wahl (was im Feld rechts einzustellen ist)
 ' und das Schreiben. Geschrieben wird neben das Ziel und dann umbenannt, wie
 ' bei jeder Datei: eine alte Fassung geht erst, wenn die neue ganz ist.
 ' Ohne Oberflaeche; braucht buch, ausgabe, word, satz, trennung,
@@ -8,7 +8,7 @@
 
 IMPORT "zeit"
 
-DIM AUSGABE_ARTEN AS ARRAY OF STRING = ["pdf", "norm", "epub", "html", "docx"]
+DIM AUSGABE_ARTEN AS ARRAY OF STRING = ["pdf", "norm", "epub", "html", "docx", "odt"]
 ' Kennung (Breite x Hoehe in mm) und Name; die ersten drei kann jedes Drachenhauch
 CONST ALTE_PAPIERE = 3
 DIM ALLE_PAPIERE AS ARRAY OF STRING = [
@@ -43,7 +43,7 @@ CLASS Ausgabewahl
     DIM blocksatz AS BOOLEAN
     DIM trennen AS BOOLEAN
     DIM titelei AS BOOLEAN          ' Titelseite und Inhaltsverzeichnis (PDF, HTML, Word)
-    DIM alsNorm AS BOOLEAN          ' Word: eingerichtet wie eine Normseite
+    DIM alsNorm AS BOOLEAN          ' Word und ODT (textdatei): eingerichtet wie eine Normseite
     DIM notizen AS BOOLEAN          ' Word: Notizen als Kommentare
     DIM aenderungen AS BOOLEAN      ' Word: offene Aenderungen als Ueberarbeitung
     DIM farben AS BOOLEAN           ' Schriftfarben und was dahinter ist
@@ -90,8 +90,13 @@ FUNCTION ausgabewahl(art AS STRING, papier AS STRING, schrift AS STRING, punkt A
     RETURN w
 END FUNCTION
 
+' Eine Datei zum Weiterbearbeiten: dort gelten Normseite, Notizen und Aenderungen
+FUNCTION textdatei(art AS STRING) AS BOOLEAN
+    RETURN art = "docx" OR art = "odt"
+END FUNCTION
+
 FUNCTION ausgabeEndung$(art AS STRING) AS STRING
-    IF art = "epub" OR art = "html" OR art = "docx" THEN RETURN "." + art
+    IF art = "epub" OR art = "html" OR textdatei(art) THEN RETURN "." + art
     RETURN ".pdf"
 END FUNCTION
 
@@ -118,13 +123,13 @@ END FUNCTION
 ' fuer den Verlag, das Impressum ist dort seine Sache.
 FUNCTION mitVorspann(w AS Ausgabewahl) AS BOOLEAN
     IF w.art = "epub" THEN RETURN TRUE
-    IF w.art = "norm" OR (w.art = "docx" AND w.alsNorm) THEN RETURN FALSE
+    IF w.art = "norm" OR (textdatei(w.art) AND w.alsNorm) THEN RETURN FALSE
     RETURN w.titelei
 END FUNCTION
 
 ' Eine Normseite ist Schreibmaschine: die kennt nur Schwarz
 FUNCTION farbig(w AS Ausgabewahl) AS BOOLEAN
-    RETURN w.farben AND w.art <> "norm" AND NOT (w.art = "docx" AND w.alsNorm)
+    RETURN w.farben AND w.art <> "norm" AND NOT (textdatei(w.art) AND w.alsNorm)
 END FUNCTION
 
 ' Der Name der Schrift, wie Word sie kennt; die eingebaute hat dort niemand
@@ -159,6 +164,8 @@ FUNCTION buchAusgeben(b AS Buchtext, w AS Ausgabewahl, umschlag AS STRING, muste
         FILE_WRITE_BYTES(zwischen, buchEpub(b, umschlag, weltzeit$()))
     ELSEIF w.art = "docx" THEN
         FILE_WRITE_BYTES(zwischen, buchDocx(b, w.alsNorm, w.titelei, weltzeit$(), wordSchrift$(w.schrift, schriften)))
+    ELSEIF w.art = "odt" THEN
+        FILE_WRITE_BYTES(zwischen, buchOdt(b, w.alsNorm, w.titelei, weltzeit$(), wordSchrift$(w.schrift, schriften)))
     ELSE
         DIM art AS Satzart
         IF w.art = "norm" THEN

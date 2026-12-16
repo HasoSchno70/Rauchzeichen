@@ -794,10 +794,10 @@ x
 georgia Georgia 4
 serif DejaVu Serif 0
 
-=== ausgeben: fuenf arten, titelbild, unsinn in den einstellungen
+=== ausgeben: alle arten, titelbild, unsinn in den einstellungen
 IMPORT "rz.dh"
 DIM sch AS ARRAY OF Buchschrift = buchSchriften([])
-DIM u AS Ausgabewahl = ausgabewahl("odt", "a3", "comic", 99.0, sch)
+DIM u AS Ausgabewahl = ausgabewahl("doc", "a3", "comic", 99.0, sch)
 PRINT u.art; " "; u.papier; " "; u.schrift; " "; u.punkt; " "; u.titelei
 PRINT ausgabeName$("buch", "epub"); " "; ausgabeName$("Band 2. Teil", "norm"); " "; ausgabeName$("Buch.PDF", "pdf")
 DIM b AS Buchtext = buchAusText("# T" + LF + "## A" + LF + "a" + LF + "## B" + LF + "b", "", "", "de")
@@ -836,6 +836,7 @@ IMPORT "{sammlung}/../../../kern/buch.dh"
 IMPORT "{sammlung}/../../../kern/zip.dh"
 IMPORT "{sammlung}/../../../kern/ausgabe.dh"
 IMPORT "{sammlung}/../../../kern/word.dh"
+IMPORT "{sammlung}/../../../kern/odt.dh"
 IMPORT "{sammlung}/../../../kern/trennung.dh"
 IMPORT "{sammlung}/../../../kern/satz.dh"
 IMPORT "{sammlung}/../../../kern/ausgeben.dh"
@@ -855,6 +856,7 @@ aus_norm.pdf 2 %PDF FALSE
 aus_epub.epub 0 PK FALSE
 aus_html.html 0 <!DO FALSE
 aus_docx.docx 0 PK FALSE
+aus_odt.odt 0 PK FALSE
 TRUE
 []
 titelbild.png TRUE
@@ -1042,6 +1044,7 @@ IMPORT "{sammlung}/../../../kern/buch.dh"
 IMPORT "{sammlung}/../../../kern/zip.dh"
 IMPORT "{sammlung}/../../../kern/ausgabe.dh"
 IMPORT "{sammlung}/../../../kern/word.dh"
+IMPORT "{sammlung}/../../../kern/odt.dh"
 IMPORT "{sammlung}/../../../kern/trennung.dh"
 IMPORT "{sammlung}/../../../kern/satz.dh"
 IMPORT "{sammlung}/../../../kern/ausgeben.dh"
@@ -1086,8 +1089,9 @@ norm FALSE []
 epub TRUE [[Name]]
 html TRUE [[Name]]
 docx TRUE [[Name]]
-docx FALSE
-docx FALSE
+odt TRUE [[Name]]
+odt FALSE
+odt FALSE
 © 2026 [Name]/Alle Rechte vorbehalten.//[Name]/[Straße und Hausnummer]/[Postleitzahl und Ort]/[E-Mail]//Druck und Vertrieb: [Druckerei oder Anbieter]/ISBN: [Nummer, falls es eine gibt]//1. Auflage 2026
 Copyright © 2027 Rauk/All rights reserved.//Rauk/[Street and number]/[Postcode and town]/[Email]//Printed and distributed by: [Printer or service]/ISBN: [Number, if there is one]//First edition, 2027
 5 7

@@ -26,6 +26,7 @@ CONST WORD_PLATZ = "wordbild/"
 CLASS Wordbild
     DIM teil AS STRING              ' sein Platz in der Datei: "word/media/image1.png"
     DIM breite AS FLOAT             ' in mm, 0 = nicht zu sehen
+    DIM daten AS BUFFER             ' steht das Bild nicht als Teil im Archiv (.fodt, RTF): es selbst
 END CLASS
 
 CLASS Wordfund
@@ -806,6 +807,19 @@ SUB absatzAblegen(z AS Wordleser, s AS Wordstil, a AS Wordabsatz)
         CASE "titel", "kopf"
             a.roh = TRIM$(REGEX_REPLACE(a.roh, "\s+", " "))
             a.text = a.roh
+            ' ueberarbeitet: die Aenderungen bleiben, ohne fett und kursiv
+            IF LEN([l FOR l IN laeufe WHERE l.aenderung <> "" AND NOT l.notiz]) > 0 THEN
+                DIM schlicht AS ARRAY OF Wordlauf
+                DIM w AS Wordlauf
+                FOR EACH w IN laeufe
+                    IF w.notiz THEN CONTINUE
+                    DIM nackt AS Wordlauf = NEW Wordlauf()
+                    nackt.text = REGEX_REPLACE(w.text, "\s+", " ")
+                    nackt.aenderung = w.aenderung
+                    ARRAY_PUSH(schlicht, nackt)
+                NEXT
+                a.text = TRIM$(stileMarkdown$(schlicht, FALSE))
+            END IF
             ' was an einer Ueberschrift haengt, kommt als eigene Zeile darunter
             a.marke = kopfNotizen$(laeufe)
         CASE ELSE
@@ -1060,9 +1074,11 @@ SUB wordOrdnen(z AS Wordleser)
         DIM letzte AS INTEGER = LEN(zeilen) - 1
         IF vorher <> "" AND NOT (a.art = vorher AND (a.art = "liste" OR a.art = "zitat" OR a.art = "brief")) THEN ARRAY_PUSH(zeilen, "")
         IF neuDavor AND letzte >= 0 THEN
-            ' was dazwischen steht, ist mit eingefuegt
+            ' was dazwischen steht, ist mit eingefuegt -- auch das Zeichen vorn
+            ' (## > - 3.), sonst gaelte es nicht mehr
             zeilen[letzte] = zeilen[letzte] + NEU_AUF
-            zeile = NEU_ZU + zeile
+            DIM zeichen AS STRING = REGEX_FIND(zeile, "^(#{1,6} |>>? |[ ]*(?:[-*+]|[0-9]+\.) )?(:?-: )?")
+            zeile = zeichen + NEU_ZU + MID$(zeile, LEN(zeichen))
         END IF
         ARRAY_PUSH(zeilen, zeile)
         vorher = a.art
@@ -1108,7 +1124,11 @@ SUB wordBilderHolen(f AS Wordfund, datei AS STRING, ordner AS STRING)
             DIM ort AS STRING = ""
             TRY
                 DIM roh AS STRING = lager + "/Bild-" + STR$(LEN(MAPKEYS(orte)) + 1) + LOWER$(MID$(b.teil, INSTRREV(b.teil, ".")))
-                FILE_WRITE_BYTES(roh, ZIP_READ(datei, b.teil))
+                IF b.daten <> NIL THEN
+                    FILE_WRITE_BYTES(roh, b.daten)
+                ELSE
+                    FILE_WRITE_BYTES(roh, ZIP_READ(datei, b.teil))
+                END IF
                 ort = bildAufnehmen$(ordner, roh)
             CATCH e
                 ort = ""

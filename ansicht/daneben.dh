@@ -5,7 +5,7 @@
 '
 ' Gemerkt wird, was zuletzt bei welchem Buch oder Text daneben stand.
 
-CONST FILTER_NEBEN = "Texte und Word|*.md;*.txt;*.markdown;*.text;*.docx"
+CONST FILTER_NEBEN = "Texte, Word und OpenDocument|*.md;*.txt;*.markdown;*.text;*.docx;*.odt;*.fodt"
 CONST NB_BLATT_MIN = 480             ' so viel behaelt das Blatt, sonst weicht das Feld rechts
 CONST NB_BLATT_ENG = 400             ' und so viel, wenn es doch offen ist
 
@@ -64,8 +64,8 @@ END FUNCTION
 FUNCTION nbDateiSetzen(p AS STRING, leise AS BOOLEAN = FALSE) AS BOOLEAN
     DIM t AS STRING
     TRY
-        IF istWord(p) THEN
-            t = wordText$(wordLesen(p))
+        IF istFremd(p) THEN
+            t = wordText$(fremdLesen(p))
         ELSE
             t = READALL(p)
         END IF
@@ -392,7 +392,7 @@ END SUB
 ' Eine fremde Datei kann nicht aufs Blatt, solange dort ein Buch offen ist
 FUNCTION nbTauschbar() AS BOOLEAN
     IF projektOffen THEN RETURN nbEintrag <> NIL
-    RETURN nbDatei <> "" AND NOT istWord(nbDatei)
+    RETURN nbDatei <> "" AND NOT istFremd(nbDatei)
 END FUNCTION
 
 ' Was auf dem Blatt steht, als ein Eintrag: die Szene oder ihre Ueberschrift

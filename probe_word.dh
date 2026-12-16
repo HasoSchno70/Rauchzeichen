@@ -1,5 +1,5 @@
 ' Rauchzeichen -- die Probe fuer Word-Dateien (--probe-word): ausgeben mit
-' seinen zwei Schaltern, ein .docx als Text und als Buch oeffnen. Wie probe.dh
+' seinen zwei Schaltern, ein .docx als Text und als Buch oeffnen, dazu ODT. Wie probe.dh
 ' ohne Dialoge; was sie fragen wuerden, ruft die Probe selbst.
 
 SUB wordStand(was AS STRING)
@@ -56,6 +56,16 @@ SUB probeWordSchritt()
             ausWaehlen(ausArt, 4)
             ausWaehlen(ausUmfang, 2)
             wordHin("kapitel")
+            ' dasselbe als OpenDocument: dieselben Schalter
+            ausWaehlen(ausArt, 5)
+            wordStand("ODT")
+            PRINT ausgabeSpeichernNach(datenOrdner + "/kapitel"); " ";
+            DIM o AS STRING = ausgabeName$(datenOrdner + "/kapitel", "odt")
+            DIM g AS Wordfund = odtLesen(o)
+            PRINT BASENAME(o); ": ["; g.titel; "] ["; g.autor; "] "; REPLACE$(g.text, LF, "/"); " "; ZIP_READ$(o, "mimetype")
+            PRINT istFremd("a/B.ODT"); " "; istFremd("c.fodt"); " "; istFremd("d.ods"); " "; fremdName$(o); " "; fremdName$("x.docx")
+            ' eine .odt als Text
+            PRINT wordAlsText(fremdLesen(o), o, "kapitel"); " "; REPLACE$(letzterText, LF, "/"); " ["; namensWunsch; "] "; LEFT$(GTK_GET_TEXT$(statusLinks), 27)
             beiSignal("beenden", "activate")
             RETURN
     END SELECT

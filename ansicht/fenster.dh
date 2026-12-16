@@ -128,7 +128,7 @@ DIM kNotizen AS GTKWIDGET = bereichKnopf("checkbox-checked-symbolic", "Notizen",
 DIM kStil AS GTKWIDGET = bereichKnopf("format-text-italic-symbolic", "Stil", "Stilprüfung (F6)", "stil_knopf", "stil")
 DIM kKorr AS GTKWIDGET = bereichKnopf("tools-check-spelling-symbolic", "Korrektur", "Rechtschreibung, Zeichen und Kommas durchgehen (Strg+F4)", "kk_knopf", "korrektur")
 DIM kPs AS GTKWIDGET = bereichKnopf("edit-find-replace-symbolic", "Finden", "Im ganzen Projekt suchen und ersetzen (Strg+Umschalt+F)", "ps_knopf", "suche")
-DIM kBuch AS GTKWIDGET = bereichKnopf("accessories-dictionary-symbolic", "Buch", "Als Buch ausgeben: PDF, Word, EPUB, HTML (Strg+E)", "ausgabe_knopf", "buch")
+DIM kBuch AS GTKWIDGET = bereichKnopf("accessories-dictionary-symbolic", "Buch", "Als Buch ausgeben: PDF, Word, ODT, EPUB, HTML (Strg+E)", "ausgabe_knopf", "buch")
 DIM kFokus AS GTKWIDGET = bereichKnopf("view-fullscreen-symbolic", "Fokus", "Nur die Seite (F11)", "fokus_knopf", "")
 DIM kNacht AS GTKWIDGET = bereichKnopf("weather-clear-night-symbolic", "Nacht", "Dunkel (Strg+Umschalt+N)", "nacht_knopf", "", thema = "nacht")
 ' Auf einem niedrigen Bildschirm bleiben nur die Sinnbilder (leisteAnpassen);
@@ -2126,7 +2126,7 @@ FUNCTION ausZeile(titel AS STRING, hinweis AS STRING) AS GTKWIDGET
     RETURN l
 END FUNCTION
 
-DIM ausArt AS GTKWIDGET = ausWahl(["PDF – gesetztes Buch", "PDF – Normseiten", "EPUB – für Lesegeräte", "HTML – eine Webseite", "Word – zum Weiterbearbeiten"], "Was entstehen soll", ausSaeule)
+DIM ausArt AS GTKWIDGET = ausWahl(["PDF – gesetztes Buch", "PDF – Normseiten", "EPUB – für Lesegeräte", "HTML – eine Webseite", "Word – zum Weiterbearbeiten", "ODT – für LibreOffice"], "Was entstehen soll", ausSaeule)
 DIM ausHinweis AS GTKWIDGET = ausZeile("", "lesbarkeit")
 GTK_ADD(ausSaeule, ausHinweis)
 DIM ausTitelTeil AS GTKWIDGET = ausAbschnitt("TITEL UND AUTOR")
@@ -2204,10 +2204,10 @@ GTK_ADD(ausBildZeile, ausBildWeg)
 GTK_ADD(ausBildZeile, knopf("document-open-symbolic", "Titelbild wählen: JPG oder PNG, hochkant", "ausgabe_bild"))
 GTK_ADD(ausBildTeil, ausBildZeile)
 
-DIM ausWordTeil AS GTKWIDGET = ausAbschnitt("WORD")
+DIM ausWordTeil AS GTKWIDGET = ausAbschnitt("WORD UND ODT")
 DIM ausNorm AS GTKWIDGET = ausKasten("Als Normseite einrichten", "30 Zeilen zu 60 Zeichen in Schreibmaschinenschrift, Name und Titel oben", ausWordTeil)
-DIM ausNotizen AS GTKWIDGET = ausKasten("Notizen als Kommentare", "Die Notizen aus dem Text stehen in Word am Rand. Ohne Haken gehen sie nicht mit.", ausWordTeil)
-DIM ausAenderungen AS GTKWIDGET = ausKasten("Änderungen als Überarbeitung", "Was noch nicht angenommen ist, steht in Word unterstrichen und durchgestrichen, zum Annehmen oder Ablehnen. Ohne Haken ist alles angenommen.", ausWordTeil)
+DIM ausNotizen AS GTKWIDGET = ausKasten("Notizen als Kommentare", "Die Notizen aus dem Text stehen in Word und LibreOffice am Rand. Ohne Haken gehen sie nicht mit.", ausWordTeil)
+DIM ausAenderungen AS GTKWIDGET = ausKasten("Änderungen als Überarbeitung", "Was noch nicht angenommen ist, steht in Word und LibreOffice unterstrichen und durchgestrichen, zum Annehmen oder Ablehnen. Ohne Haken ist alles angenommen.", ausWordTeil)
 
 
 ' Nur ein Projekt hat Platz dafuer; sie stehen in seiner Gliederung
