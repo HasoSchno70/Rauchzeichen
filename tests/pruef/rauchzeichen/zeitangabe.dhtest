@@ -42,7 +42,35 @@ Mitternacht, Tag 3 -> Tag 3 | tag | 1439 Mitternacht |  | TRUE
 im Morgengrauen, Tag 2 -> Tag 2 | tag | 330 im Morgengrauen |  | TRUE
 spät, Tag 2 -> Tag 2 | tag | 1290 spät |  | TRUE
 Tag 2, später -> Tag 2 | tag | -1  |  | TRUE
-Weihnachten 1923 -> 1923 | jahr | -1  |  | TRUE
+Weihnachten 1923 -> 25. Dezember 1923 | tag | -1  | Dienstag | TRUE
+
+=== feste feiertage als tag
+IMPORT "rz.dh"
+DIM t AS STRING
+FOR EACH t IN ["Heiligabend 1923", "am Heiligen Abend", "Weihnachtsabend 1923", "in der Heiligen Nacht 1923", "Christnacht", "1. Weihnachtstag 1923, früh", "am zweiten Weihnachtsfeiertag 1923", "Stephanstag", "Weihnachten", "Silvester 1923, kurz vor Mitternacht", "Silvesterabend 1923", "Silvesternacht", "Neujahr 1924", "Neujahrsmorgen 1924", "Neujahrstag, 14 Uhr", "Weihnachtsferien 1923"]
+    DIM z AS Zeitangabe = zeitLesen(t)
+    PRINT t; " -> "; zeitTitel$(z); " | "; z.genau; " | "; z.minute; " "; z.uhr; " | "; zeitWochentag$(z)
+NEXT
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/zeitangabe.dh"
+--- erwartet
+Heiligabend 1923 -> 24. Dezember 1923 | tag | -1  | Montag
+am Heiligen Abend -> 24. Dezember | tag | -1  | 
+Weihnachtsabend 1923 -> 24. Dezember 1923 | tag | 1140 abends | Montag
+in der Heiligen Nacht 1923 -> 24. Dezember 1923 | tag | 1380 nachts | Montag
+Christnacht -> 24. Dezember | tag | 1380 nachts | 
+1. Weihnachtstag 1923, früh -> 25. Dezember 1923 | tag | 360 früh | Dienstag
+am zweiten Weihnachtsfeiertag 1923 -> 26. Dezember 1923 | tag | -1  | Mittwoch
+Stephanstag -> 26. Dezember | tag | -1  | 
+Weihnachten -> 25. Dezember | tag | -1  | 
+Silvester 1923, kurz vor Mitternacht -> 31. Dezember 1923 | tag | 1439 Mitternacht | Montag
+Silvesterabend 1923 -> 31. Dezember 1923 | tag | 1140 abends | Montag
+Silvesternacht -> 31. Dezember | tag | 1380 nachts | 
+Neujahr 1924 -> 1. Januar 1924 | tag | -1  | Dienstag
+Neujahrsmorgen 1924 -> 1. Januar 1924 | tag | 420 morgens | Dienstag
+Neujahrstag, 14 Uhr -> 1. Januar | tag | 840 14 Uhr | 
+Weihnachtsferien 1923 -> 1923 | jahr | -1  | 
 
 === was kein tag ist
 IMPORT "rz.dh"

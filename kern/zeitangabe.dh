@@ -21,6 +21,12 @@ DIM ZEIT_MINUTEN AS ARRAY OF INTEGER = [1439, 900, 600, 720, 1140, 1380, 300, 33
 ' Woerter, in denen eine Tageszeit steckt, ohne eine zu sein
 CONST ZEIT_KEINE = "\w*weihnacht\w*"
 
+' Feste Feiertage als Tag (Muster fuer das ganze Wort, das laengere zuerst);
+' wer "Silvesternacht" schreibt, meint auch die Tageszeit -- sie steht vorn,
+' damit ein Jahr dahinter noch zum Datum gehoert
+DIM ZEIT_FESTE AS ARRAY OF STRING = ["\bweihnachtsabend\b", "\bheilig(?:e[nr]?)? ?abend\b", "\b(?:christnacht|weihnachtsnacht|heilige[nr]? nacht)\b", "\b(?:erste[nmrs]?|1\.) ?weihnachts(?:feier)?tag\b", "\b(?:zweite[nmrs]?|2\.) ?weihnachts(?:feier)?tag\b", "\bstephanstag\b", "\b(?:weihnachten|weihnachts(?:feier)?tag)\b", "\bsilvesterabend\b", "\bsilvesternacht\b", "\bsilvester(?:tag)?\b", "\bneujahrsmorgen\b", "\bneujahr(?:stag)?\b"]
+DIM ZEIT_FESTTAGE AS ARRAY OF STRING = ["abends 24.12.", "24.12.", "nachts 24.12.", "25.12.", "26.12.", "26.12.", "25.12.", "abends 31.12.", "nachts 31.12.", "31.12.", "morgens 1.1.", "1.1."]
+
 CONST MONATSWORT = "(jan(?:uar)?|jän(?:ner)?|feb(?:ruar)?|mär(?:z)?|apr(?:il)?|mai|juni?|juli?|aug(?:ust)?|sept?(?:ember)?|okt(?:ober)?|nov(?:ember)?|dez(?:ember)?)\b\.?"
 CONST VORSATZWORT = "(?:\b(anfang|mitte|ende)\s+)?"
 
@@ -70,6 +76,14 @@ FUNCTION zeitLesen(text AS STRING) AS Zeitangabe
     DIM z AS Zeitangabe = NEW Zeitangabe()
     DIM s AS STRING = LOWER$(TRIM$(REGEX_REPLACE(text, "\s+", " ")))
     IF s = "" THEN RETURN z
+    ' "Heiligabend 1923" ist der 24.12.1923, nicht "1923, abends"
+    DIM f AS INTEGER
+    FOR f = 0 TO LEN(ZEIT_FESTE) - 1
+        IF REGEX_TEST(s, ZEIT_FESTE[f]) THEN
+            s = TRIM$(REGEX_REPLACE(REGEX_REPLACE_ONCE(s, ZEIT_FESTE[f], " " + ZEIT_FESTTAGE[f] + " "), "\s+", " "))
+            EXIT FOR
+        END IF
+    NEXT
     s = uhrzeitLesen$(z, s)
     DIM monat AS STRING = VORSATZWORT + "\b" + MONATSWORT
     DIM bereich AS STRING = "(?: ?(?:-|–|/|bis|und|auf|auf den) ?\d{1,2}\.)?"
