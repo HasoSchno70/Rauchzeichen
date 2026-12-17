@@ -11,9 +11,11 @@ DIM probeDatei AS STRING = datenOrdner + "/geschichte.md"
 ' Beantwortet die naechste Frage (fragen in ansicht/dialoge.dh), sobald sie
 ' dasteht: mit dem Knopf an Stelle `probeAntwort`
 DIM probeAntwort AS INTEGER
+DIM probeAntwortBis AS INTEGER
 FUNCTION probeAntworten() AS BOOLEAN
     IF GTK_DIALOG_RUNNING() = NIL THEN
-        GTK_TIMEOUT(20, probeAntworten)
+        ' kommt keine, wartet er nicht ewig (und beantwortet keine spaetere)
+        IF MILLIS() < probeAntwortBis THEN GTK_TIMEOUT(20, probeAntworten)
     ELSE
         GTK_DIALOG_RESPOND(GTK_DIALOG_RUNNING(), probeAntwort)
     END IF
@@ -21,6 +23,7 @@ FUNCTION probeAntworten() AS BOOLEAN
 END FUNCTION
 SUB antwortenMit(knopf AS INTEGER)
     probeAntwort = knopf
+    probeAntwortBis = MILLIS() + 2000
     GTK_TIMEOUT(20, probeAntworten)
 END SUB
 

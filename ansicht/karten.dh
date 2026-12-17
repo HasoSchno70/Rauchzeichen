@@ -431,7 +431,26 @@ SUB kartenMarkeFolgen()
     IF karten[i] <> karteOffen THEN karteZeigen(karten[i])
 END SUB
 
+' Die Karte, die in der Liste gewaehlt ist (der Rechtsklick waehlt sie), zeigen;
+' FALSE = dort steht keine (eine Ueberschrift)
+FUNCTION karteAusLeiste() AS BOOLEAN
+    DIM z AS INTEGER = GTK_GET_SELECTED(kartenLeiste)
+    IF NOT projektOffen OR z < 0 OR z >= LEN(kartenZeilen) THEN RETURN FALSE
+    IF kartenZeilen[z] < 0 THEN
+        kartenWahlZeigen()
+        RETURN FALSE
+    END IF
+    DIM k AS Karte = karten[kartenZeilen[z]]
+    IF k <> karteOffen THEN karteZeigen(k)
+    RETURN karteOffen = k
+END FUNCTION
+
 FUNCTION kartenBefehl(tag AS STRING) AS BOOLEAN
+    ' aus dem Menue der Liste: erst die Karte unter dem Klick
+    IF LEFT$(tag, 13) = "karte_rechts:" THEN
+        IF karteAusLeiste() THEN kartenBefehl(MID$(tag, 13))
+        RETURN TRUE
+    END IF
     SELECT CASE tag
         CASE "karten_knopf", "karten_menue"
             rechtsSetzen("karten", GTK_GET_CHECKED(IIF(tag = "karten_menue", pKarten, kKarten)))

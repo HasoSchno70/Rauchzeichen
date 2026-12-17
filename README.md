@@ -22,6 +22,12 @@ schließt es. Was ein Projekt braucht, ist blass, solange keines offen ist.
 Übersicht; Figuren, Orte und Dinge leuchten im Text und in den Karten in
 ihren Farben, ebenso der Stand jeder Szene.
 
+**Die rechte Maustaste** öffnet in der Gliederung, in der Liste der Karten und
+in der Recherche ein Menü für die Zeile darunter: in der Gliederung Neues
+dahinter, Umbenennen, Verschieben und Entfernen; in den Karten Bild und
+Papierkorb; in der Recherche Öffnen, ins Blatt setzen und Papierkorb. Karte
+und Eintrag gehen dabei erst auf, damit man sieht, wem es gilt.
+
 **Das Fenster** geht beim ersten Mal so groß auf, wie es der Bildschirm
 hergibt, und merkt sich danach, wie man es hinstellt – auch, ob es maximiert
 war; eine Größe, die nicht mehr auf den Bildschirm passt, gilt nicht. Wird es eng, gibt die
@@ -1531,7 +1537,8 @@ Zeile, ohne den Text anzufassen; was zu sehen ist, prüfen die Proben mit
 `GTK_SNAPSHOT`. Das Beziehungsbrett bekam eine Fläche zum Zeichnen (`GTK_CANVAS`, `GTK_DRAW_LINE`,
 `GTK_DRAW_TEXT` …), dazu Maus und Tasten (`GTK_EVENT_GET_X`, `GTK_EVENT_GET_KEY$`)
 und `GTK_CANVAS_SAVE` für das Bild in einer Datei. Die Bilder auf den Karten zeichnet
-`GTK_DRAW_IMAGE`.
+`GTK_DRAW_IMAGE`. Für die Menüs der rechten Maustaste wählt
+`GTK_CONTEXT_MENU` auch in einer Liste die Zeile unter dem Klick.
 
 ## Wie es weitergeht
 

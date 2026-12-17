@@ -207,6 +207,11 @@ SUB probeProjektSchritt()
                 IF buch.liste[k].titel = "Der Nebel lag schwer über dem Tal" THEN projektKlick(k)
             NEXT
         CASE 4
+            ' ein Rechtsklick in der Gliederung waehlt die Zeile darunter, das Menue gilt ihr
+            GTK_SET_SELECTED(projektLeiste, 2)
+            GTK_EVENT_SEND(projektLeiste, "button-press-event", 10, 3, button: 3)
+            PRINT "Rechtsklick: "; GTK_GET_PROPERTY_BOOL(projektKontext, "visible"); " "; GTK_GET_SELECTED(projektLeiste); " "; buch.liste[gewaehlt()].titel; ", offen "; offenEintrag.titel
+            GTK_SET_PROPERTY(projektKontext, "visible", FALSE)
             beiSignal("beenden", "activate")
             RETURN
     END SELECT

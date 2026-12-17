@@ -149,6 +149,25 @@ SUB probeKartenSchritt()
             kartenSicht("Wieder offen")
             kartenZeigen("Wieder offen")
         CASE 6
+            ' Rechtsklick in der Liste: die Zeile darunter (oben eine Ueberschrift)
+            GTK_SET_SELECTED(kartenLeiste, 1)
+            GTK_EVENT_SEND(kartenLeiste, "button-press-event", 10, 3, button: 3)
+            PRINT "Rechtsklick: "; GTK_GET_PROPERTY_BOOL(kartenKontext, "visible"); " "; GTK_GET_SELECTED(kartenLeiste)
+            GTK_SET_PROPERTY(kartenKontext, "visible", FALSE)
+            beiSignal("karte_rechts:karte_weg", "activate")
+            PRINT "Auf der Ueberschrift: "; karteOffen.name; " "; LEN(karten)
+            ' auf einer anderen Karte: erst sie zeigen, dann fragen -- abgebrochen
+            DIM z AS INTEGER
+            FOR z = 0 TO LEN(kartenZeilen) - 1
+                IF kartenZeilen[z] >= 0 THEN
+                    IF karten[kartenZeilen[z]] <> karteOffen THEN EXIT FOR
+                END IF
+            NEXT
+            GTK_SET_SELECTED(kartenLeiste, z)
+            antwortenMit(0)
+            beiSignal("karte_rechts:karte_weg", "activate")
+            PRINT "Rechts auf eine andere: "; karteOffen.name; " "; LEN(karten)
+        CASE 7
             beiSignal("beenden", "activate")
             RETURN
     END SELECT

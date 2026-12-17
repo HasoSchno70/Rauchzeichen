@@ -518,7 +518,21 @@ END SUB
 
 ' --- Befehle -------------------------------------------------------------------------------------------------
 
+' Den Eintrag, der in der Liste gewaehlt ist (der Rechtsklick waehlt ihn), zeigen
+FUNCTION rechercheAusLeiste() AS BOOLEAN
+    DIM z AS INTEGER = GTK_GET_SELECTED(rechercheLeiste)
+    IF NOT projektOffen OR z < 0 OR z >= LEN(rechercheZeilen) THEN RETURN FALSE
+    DIM r AS Recherche = recherchen[rechercheZeilen[z]]
+    IF r <> rechercheOffen THEN rechercheZeigen(r)
+    RETURN rechercheOffen = r
+END FUNCTION
+
 FUNCTION rechercheBefehl(tag AS STRING) AS BOOLEAN
+    ' aus dem Menue der Liste: erst der Eintrag unter dem Klick
+    IF LEFT$(tag, 17) = "recherche_rechts:" THEN
+        IF rechercheAusLeiste() THEN rechercheBefehl(MID$(tag, 17))
+        RETURN TRUE
+    END IF
     IF LEFT$(tag, 14) = "recherche_hin:" THEN
         rechercheHin(INT(VAL(MID$(tag, 14))))
         RETURN TRUE

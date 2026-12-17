@@ -513,6 +513,7 @@ Rueckgaengig nach neuer Szene: FALSE
 Neue Szene, dann Strg+Z: Nachtrag | Der Drache im Nebel · Ankunft | TRUE
   K:Abschied S:Noch ein Blick zurück=4 K:Ankunft S:Am Morgen war alles still=5 S:Der Nebel lag schwer über dem Tal=8 >S:[Nachtrag]=– T:Nachspiel
 Meldung: Projekt geöffnet hh:mm | 0 Wörter · 0 Zeichen · Projekt 17 Wörter
+Rechtsklick: TRUE 0 Abschied, offen Der Nebel lag schwer über dem Tal
 Ende.
 
 === ein projekt geht mit derselben szene wieder auf
@@ -613,6 +614,9 @@ Karten: 0, Datei: # Berta/Art: Figur//Mürrisch.
 TRUE
 Wieder offen: Feld TRUE, Karte FALSE, leer FALSE, Knopf TRUE TRUE, Korb FALSE
 Wieder offen: -- Berta=1 -- Turm=
+Rechtsklick: TRUE 0
+Auf der Ueberschrift: Berta 2
+Rechts auf eine andere: Turm 2
 Ende.
 
 === szeneninfo und schreibziel
@@ -757,6 +761,9 @@ Manuskript sauber: TRUE
 Papierkorb: Nasse Decken geben den dicksten Rauch.md, Text und Bild zugleich.md, Turm – example.org.md, berg.bmp, berg.md, kaputt.jpg, kaputt.md
 Fenster 700, Liste 142 (236)
 Abgelegt: brandordnung 1789 TRUE 4
+Rechtsklick: TRUE 0
+Abgebrochen: berg 4
+Weg: 3, im Papierkorb 2 mehr
 Ende.
 
 === stilpruefung

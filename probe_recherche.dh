@@ -215,6 +215,17 @@ SUB probeRechercheSchritt()
             GTK_DROP_FILES_SEND(rechercheFeld, [datenOrdner + "/brandordnung_1789.pdf"])
         CASE 11
             PRINT "Abgelegt: "; rechercheOffen.titel; " "; FILE_EXISTS(sammelOrdner + "/" + rechercheOffen.datei); " "; LEN(recherchen)
+            ' Rechtsklick in der Liste: das Menue gilt dem Eintrag darunter
+            GTK_EVENT_SEND(rechercheLeiste, "button-press-event", 10, 3, button: 3)
+            PRINT "Rechtsklick: "; GTK_GET_PROPERTY_BOOL(rechercheKontext, "visible"); " "; GTK_GET_SELECTED(rechercheLeiste)
+            GTK_SET_PROPERTY(rechercheKontext, "visible", FALSE)
+            antwortenMit(0)
+            beiSignal("recherche_rechts:recherche_weg", "activate")
+            PRINT "Abgebrochen: "; rechercheOffen.titel; " "; LEN(recherchen)
+            DIM imKorb AS INTEGER = LEN(DIR_LIST(sammelOrdner + "/papierkorb"))
+            antwortenMit(1)
+            beiSignal("recherche_rechts:recherche_weg", "activate")
+            PRINT "Weg: "; LEN(recherchen); ", im Papierkorb "; LEN(DIR_LIST(sammelOrdner + "/papierkorb")) - imKorb; " mehr"
             beiSignal("beenden", "activate")
             RETURN
     END SELECT
