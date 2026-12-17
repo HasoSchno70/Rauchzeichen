@@ -145,7 +145,7 @@ END FUNCTION
 FUNCTION zeichenTafel() AS ARRAY OF Regel
     DIM r AS ARRAY OF Regel
     ARRAY_PUSH(r, NEW Regel("leer", "\p{L}+[,;]\p{L}+", "", "Nach dem Satzzeichen fehlt ein Leerzeichen."))
-    ARRAY_PUSH(r, NEW Regel("leer", "\p{Ll}{2,}[.!?]\p{Lu}\p{Ll}+", "", "Nach dem Satzzeichen fehlt ein Leerzeichen."))
+    ARRAY_PUSH(r, NEW Regel("leer", "\p{L}*\p{Ll}{2,}[.!?]\p{Lu}\p{Ll}+", "", "Nach dem Satzzeichen fehlt ein Leerzeichen."))
     ARRAY_PUSH(r, NEW Regel("leer", "([,;:.!?])„", "\g<1> „", "Vor der Anführung fehlt ein Leerzeichen."))
     ARRAY_PUSH(r, NEW Regel("leer", "(\p{L}+)[ \t]+([,;])(\p{L}+)", "\g<1>\g<2> \g<3>", "Das Leerzeichen gehört hinter das Satzzeichen."))
     ARRAY_PUSH(r, NEW Regel("leer", "(\p{L}+)[ \t]+([,;!?.:])", "\g<1>\g<2>", "Vor dem Satzzeichen steht kein Leerzeichen.", nurNach: "^(?:\s|$|[“”«»\x22])"))

@@ -33,7 +33,7 @@ Er kam ,ging und lachte.
 „Komm her, sagte sie.
 Im laufe des Tages wurde es warm, im allgemeinen.
 Wieder besseren Wissens ging er, wieder Willen.
-Ihm war kalt,er fror. Dann kam er.Er sprach.
+Ihm war kalt,er fror. Dann kam er.Er sprach. Am Bahnhof.Der Zug.
 Sie sagte dass es regnet. Er blieb weil er müde war.
 Der Mann,  der kam.
 Er nahm dass Buch. Dass ist gut.
@@ -74,9 +74,10 @@ Im laufe des Tages wurde es warm, im allgemeinen.
 Wieder besseren Wissens ging er, wieder Willen.
     verwechselt 0 [Wieder besseren Wissens] -> [Wider besseren Wissens]
     verwechselt 33 [wieder Willen] -> [wider Willen]
-Ihm war kalt,er fror. Dann kam er.Er sprach.
+Ihm war kalt,er fror. Dann kam er.Er sprach. Am Bahnhof.Der Zug.
     leer 8 [kalt,er] -> [kalt, er]
     leer 31 [er.Er] -> [er. Er]
+    leer 48 [Bahnhof.Der] -> [Bahnhof. Der]
 Sie sagte dass es regnet. Er blieb weil er müde war.
     komma 4 [sagte dass] -> [sagte, dass]
     komma 29 [blieb weil] -> [blieb, weil]
