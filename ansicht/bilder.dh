@@ -117,7 +117,7 @@ SUB bildAusAblage()
     TRY
         DIM d AS STRING
         FOR EACH d IN CLIPBOARD_GET_FILES()
-            IF REGEX_TEST(LOWER$(d), "\.(jpe?g|png|webp|bmp|gif|tiff?|svg|heic)$") THEN
+            IF bildEndung(d) THEN
                 bildEinsetzen(d)
                 RETURN
             END IF

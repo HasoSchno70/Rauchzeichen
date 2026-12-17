@@ -398,7 +398,8 @@ statt kursiv, auf dem Blatt auf eigenem, etwas dunklerem Papier. Absatzformat
 Aus Stufe 34 – Bilder auf den Karten:
 
 **Wie sieht sie aus?** Jede Karte – Figur, Ort oder Ding – kann ein Bild bekommen.
-Oben links auf der Karte sitzt ein Feld; ein Klick darauf öffnet die Bildwahl. Das
+Oben links auf der Karte sitzt ein Feld; ein Klick darauf öffnet die Bildwahl, oder
+man zieht ein Bild aus dem Dateimanager darauf. Das
 Bild landet bei den anderen des Projekts in `bilder/`, die Karte merkt es sich mit
 einer Zeile `Bild: bilder/…` und es ist in den Sicherungen dabei.
 
@@ -1103,7 +1104,8 @@ Quelle, Links, Bilder und Dokumente.
 - **Sammeln:** das **+** unter der Liste, *Menü → Projekt → In die Recherche*
   oder am schnellsten `Strg+Umschalt+V`: eine Adresse aus der Zwischenablage
   wird ein Link, Text ein Zitat, ein Bildschirmfoto ein Bild, kopierte Dateien
-  kommen als Dateien herein. Dateien werden ins Projekt **kopiert**, das
+  kommen als Dateien herein; Dateien lassen sich auch aus dem Dateimanager
+  auf die Liste ziehen. Dateien werden ins Projekt **kopiert**, das
   Original bleibt, wo es ist.
 - **Verknüpfen:** jeder Eintrag kann zu Szenen und Karten gehören. Ein Klick
   auf die Verknüpfung geht dorthin, und bei der Szene (`F7`) steht, wie viel

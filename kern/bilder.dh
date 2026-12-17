@@ -20,6 +20,11 @@ CONST BILD_LAGER = 24               ' so viele liegen zum Setzen bereit
 ' was sich aufnehmen laesst; im Text stehen danach nur JPG und PNG
 CONST BILD_FILTER = "*.jpg;*.jpeg;*.png;*.webp;*.bmp;*.gif;*.tif;*.tiff;*.svg;*.heic"
 
+' Eine Datei, die sich als Bild aufnehmen laesst (wie BILD_FILTER)
+FUNCTION bildEndung(datei AS STRING) AS BOOLEAN
+    RETURN REGEX_TEST(LOWER$(datei), "\.(jpe?g|png|webp|bmp|gif|tiff?|svg|heic)$")
+END FUNCTION
+
 DIM bildMasse AS MAP OF ARRAY OF INTEGER   ' Datei samt Alter -> Breite, Hoehe
 DIM bildLager AS MAP OF IMAGE              ' dasselbe und die Breite -> verkleinert
 

@@ -753,6 +753,7 @@ Wieder offen: >chronik 1742 | Nasse decken – example.org
 Manuskript sauber: TRUE
 Papierkorb: Nasse Decken geben den dicksten Rauch.md, Text und Bild zugleich.md, Turm – example.org.md, berg.bmp, berg.md, kaputt.jpg, kaputt.md
 Fenster 700, Liste 142 (236)
+Abgelegt: brandordnung 1789 TRUE 4
 Ende.
 
 === stilpruefung
@@ -3547,6 +3548,8 @@ Platte:
 Vor dem Verlassen: [beziehung] TRUE
 Umgeordnet: 1 ab 1 · Ankunft / ab 2 · Glut
 Verlassen: [karten] FALSE TRUE FALSE
+Abgelegt, kein Bild: [] Auf die Karte kommt nur ein Bild, „Rauk.txt“ ist keins
+Abgelegt: [bilder/Rauk-am-See.png] Bild gesetzt: Rauk
 Ende.
 
 === tabelle: einfuegen, tippen, tab, eingabe, strg+z, menue, knoepfe

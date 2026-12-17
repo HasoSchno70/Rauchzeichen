@@ -315,6 +315,19 @@ SUB karteBildWaehlen()
     IF wahl <> "" THEN karteBildSetzen(wahl)
 END SUB
 
+' Aus dem Dateimanager aufs Bildfeld gezogen: das erste Bild darunter
+SUB karteBildAblegen(dateien AS ARRAY OF STRING)
+    IF karteOffen = NIL OR LEN(dateien) = 0 THEN RETURN
+    DIM d AS STRING
+    FOR EACH d IN dateien
+        IF bildEndung(d) THEN
+            karteBildSetzen(d)
+            RETURN
+        END IF
+    NEXT
+    melden("Auf die Karte kommt nur ein Bild, „" + BASENAME(dateien[0]) + "“ ist keins")
+END SUB
+
 ' Legt das Bild zu den anderen des Projekts und merkt es auf der Karte;
 ' "" nimmt es wieder weg (die Datei bleibt, der Text kann sie noch nennen)
 SUB karteBildSetzen(quelle AS STRING)
@@ -454,6 +467,8 @@ FUNCTION kartenBefehl(tag AS STRING) AS BOOLEAN
                 GTK_SET_TEXT(karteAuch, karteOffen.auch)
                 GTK_SET_PROPERTY(karteBlatt, "has-focus", TRUE)
             END IF
+        CASE "karte_bild_fallen"
+            karteBildAblegen(GTK_DRAG_GET_FILES())
         CASE "karte_bild"
             karteBildWaehlen()
         CASE "karte_bild_weg"

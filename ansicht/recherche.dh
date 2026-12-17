@@ -547,6 +547,8 @@ FUNCTION rechercheBefehl(tag AS STRING) AS BOOLEAN
                 DIM d AS STRING = oeffnenWahl$("In die Recherche aufnehmen", "Bilder und Dokumente|*." + JOIN$(BILD_ENDUNGEN + DOKUMENT_ENDUNGEN, ";*."), "recherche")
                 IF d <> "" THEN rechercheDateien([d])
             END IF
+        CASE "recherche_fallen"
+            rechercheDateien(GTK_DRAG_GET_FILES())
         CASE "recherche_ablage"
             rechercheEinfuegen()
         CASE "recherche_getippt"

@@ -383,6 +383,16 @@ SUB probeBrettSchritt()
             PRINT "Umgeordnet: "; GTK_GET_SELECTED(bzStandWahl); " "; bezstandName$(buch, brWahl.staende[0]); " / "; bezstandName$(buch, brWahl.staende[1])
             uebersichtSetzen(FALSE)
             PRINT "Verlassen: ["; rechts; "] "; GTK_GET_PROPERTY_BOOL(bzFeld, "visible"); " "; brWahl = NIL; " "; GTK_GET_PROPERTY_BOOL(brettFeld, "visible")
+            ' aus dem Dateimanager aufs Bildfeld der Karte gezogen (abgelegt wird
+            ' ueber die Schleife: das Ergebnis steht im naechsten Schritt)
+            karteZeigen(brettWer("Rauk"))
+            WRITEALL(datenOrdner + "/Rauk.txt", "kein Bild")
+            GTK_DROP_FILES_SEND(karteBildFeld, [datenOrdner + "/Rauk.txt"])
+        CASE 15
+            PRINT "Abgelegt, kein Bild: ["; karteOffen.bild; "] "; GTK_GET_TEXT$(statusLinks)
+            GTK_DROP_FILES_SEND(karteBildFeld, [datenOrdner + "/Rauk.txt", datenOrdner + "/Rauk am See.png"])
+        CASE 16
+            PRINT "Abgelegt: ["; karteOffen.bild; "] "; GTK_GET_TEXT$(statusLinks)
             beiSignal("beenden", "activate")
             RETURN
     END SELECT

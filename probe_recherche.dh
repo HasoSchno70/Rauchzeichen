@@ -210,6 +210,11 @@ SUB probeRechercheSchritt()
         CASE 10
             ' das niedrige Fenster bleibt, wie es war, und die Liste kuerzer
             PRINT "Fenster "; GTK_GET_HEIGHT(aussen); ", Liste "; GTK_GET_PROPERTY_INT(rechercheRoll, "height-request"); " ("; rechercheListenHoehe(900); ")"
+            ' aus dem Dateimanager auf die Liste gezogen: wie kopierte Dateien
+            WRITEALL(datenOrdner + "/brandordnung_1789.pdf", "x")
+            GTK_DROP_FILES_SEND(rechercheFeld, [datenOrdner + "/brandordnung_1789.pdf"])
+        CASE 11
+            PRINT "Abgelegt: "; rechercheOffen.titel; " "; FILE_EXISTS(sammelOrdner + "/" + rechercheOffen.datei); " "; LEN(recherchen)
             beiSignal("beenden", "activate")
             RETURN
     END SELECT
