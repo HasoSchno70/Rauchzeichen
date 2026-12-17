@@ -195,6 +195,9 @@ SUB karteBeziehungenZeigen()
     NEXT
     DIM wo AS STRING = ""
     IF LEN(karteBez) > 0 AND LEN(kapitelAlle(buch)) > 0 THEN wo = IIF(nr = 0, " · AM ANFANG", " · KAPITEL " + STR$(nr))
+    ' ohne Beziehung sagt es die Ueberschrift; sonst laese sich der Text der
+    ' Karte gleich darunter, als gehoere er dazu
+    IF LEN(karteBez) = 0 THEN wo = " · NOCH KEINE"
     GTK_SET_TEXT(karteBezTitel, "BEZIEHUNGEN" + wo)
     GTK_SET_PROPERTY(karteBezRoll, "visible", LEN(karteBez) > 0)
 END SUB

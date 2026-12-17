@@ -3453,6 +3453,7 @@ Zurueck: FALSE rechts [karten] Rauk geht durch den Nebel. Mira wartet,
 Karte neben dem Text: Rauk | BEZIEHUNGEN · KAPITEL 1 2 TRUE
 Im letzten Kapitel: Mira | BEZIEHUNGEN · KAPITEL 3 1 TRUE
 Im Text, Kapitel 1: Mira | BEZIEHUNGEN · KAPITEL 1 1 TRUE
+Ohne Beziehung: Hütte | BEZIEHUNGEN · NOCH KEINE 0 FALSE
 Aufs Brett: TRUE Nach Kapitel 1 · Ankunft Rauk und Mira rechts [beziehung]
 Umbenannt:
   # Beziehungen
