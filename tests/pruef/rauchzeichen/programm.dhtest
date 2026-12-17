@@ -500,6 +500,9 @@ TRUE
 Wieder offen: Der Nebel lag schwer über dem Tal | Der Drache im Nebel · Ankunft | TRUE
   K:Abschied S:Noch ein Blick zurück=4 K:Ankunft >S:[Der Nebel lag schwer über dem Tal]=8 S:Am Morgen war alles still=5 T:Nachspiel
 Meldung: Projekt geöffnet hh:mm | 8 Wörter · 40 Zeichen · ca. 1 Min. Lesezeit · Projekt 17 Wörter
+Neue Szene, dann Strg+Z: Nachtrag | Der Drache im Nebel · Ankunft | TRUE
+  K:Abschied S:Noch ein Blick zurück=4 K:Ankunft S:Am Morgen war alles still=5 S:Der Nebel lag schwer über dem Tal=8 >S:[Nachtrag]=– T:Nachspiel
+Meldung: Seither kam etwas dazu oder fiel weg – das Umstellen lässt sich nicht mehr zurücknehmen | 0 Wörter · 0 Zeichen · Projekt 17 Wörter
 Ende.
 
 === ein projekt geht mit derselben szene wieder auf

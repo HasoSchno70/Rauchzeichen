@@ -482,12 +482,13 @@ END FUNCTION
 SUB umzugAmBlattImVerlauf(zurueck AS BOOLEAN)
     DIM n AS INTEGER = IIF(zurueck, LEN(umzuegeZurueck), LEN(umzuegeVor))
     umzugImVerlauf(zurueck)
+    ' nichts geschah, oder es war nicht mehr zu machen und ist vergessen
     IF zurueck THEN
-        IF LEN(umzuegeZurueck) >= n THEN RETURN          ' nichts geschah
+        IF LEN(umzuegeZurueck) >= n OR LEN(umzuegeAmBlatt) = 0 THEN RETURN
         ARRAY_REMOVE_AT(umzuegeAmBlatt, LEN(umzuegeAmBlatt) - 1)
         ARRAY_PUSH(umzuegeAmBlattVor, umzuegeVor[LEN(umzuegeVor) - 1])
     ELSE
-        IF LEN(umzuegeVor) >= n THEN RETURN
+        IF LEN(umzuegeVor) >= n OR LEN(umzuegeAmBlattVor) = 0 THEN RETURN
         ARRAY_REMOVE_AT(umzuegeAmBlattVor, LEN(umzuegeAmBlattVor) - 1)
         ARRAY_PUSH(umzuegeAmBlatt, umzuegeZurueck[LEN(umzuegeZurueck) - 1])
     END IF

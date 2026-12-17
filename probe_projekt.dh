@@ -161,6 +161,19 @@ SUB probeProjektSchritt()
             PRINT ladenAus(buchOrdner + "/projekt.rauch")
             projektZeigen("Wieder offen")
             projektMeldung()
+            ' umgestellt, dann eine neue Szene: Strg+Z beim Schreiben kann nicht mehr
+            ' umstellen und sagt es
+            eintragVerschieben(FALSE)
+            beiSignal("szene_neu", "activate")
+            titelTippen("Nachtrag")
+            imVerlauf(TRUE)
+            projektZeigen("Neue Szene, dann Strg+Z")
+            projektMeldung()
+            ' der Neustart danach erwartet diese Szene
+            DIM k AS INTEGER
+            FOR k = 0 TO LEN(buch.liste) - 1
+                IF buch.liste[k].titel = "Der Nebel lag schwer über dem Tal" THEN projektKlick(k)
+            NEXT
         CASE 4
             beiSignal("beenden", "activate")
             RETURN
