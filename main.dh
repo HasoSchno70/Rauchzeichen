@@ -1103,8 +1103,9 @@ SUB textHolen()
     ELSE
         geaendert = TRUE
     END IF
-    zielMitzaehlen()
+    ' erst zaehlen: die Schreibstatistik zeigt beim Mitzaehlen auch den Stand des Buchs
     zaehlerAktualisieren()
+    zielMitzaehlen()
     titelAktualisieren()
 END SUB
 
