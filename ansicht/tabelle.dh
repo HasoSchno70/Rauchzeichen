@@ -9,6 +9,45 @@
 CONST TABELLE_SPALTEN = 2
 CONST TABELLE_REIHEN = 2
 
+' Ein Anschlag in einer Tabelle samt Ausrichten: GTK setzte die Marke bei
+' Strg+Z und Strg+Y ans Ende der ersetzten Tabelle, sie gehoert aber dorthin,
+' wo geschrieben wurde
+CLASS Tabellenschritt
+    DIM vor AS STRING
+    DIM nach AS STRING
+    DIM markeVor AS INTEGER
+    DIM markeNach AS INTEGER
+    SUB Init(v AS STRING, n AS STRING, mv AS INTEGER, mn AS INTEGER)
+        vor = v
+        nach = n
+        markeVor = mv
+        markeNach = mn
+    END SUB
+END CLASS
+DIM tabSchritte AS ARRAY OF Tabellenschritt
+CONST TABELLE_SCHRITTE = 30
+
+SUB tabelleSchrittMerken(vor AS STRING, nach AS STRING, markeVor AS INTEGER, markeNach AS INTEGER)
+    ARRAY_PUSH(tabSchritte, NEW Tabellenschritt(vor, nach, markeVor, markeNach))
+    IF LEN(tabSchritte) > TABELLE_SCHRITTE THEN ARRAY_REMOVE_AT(tabSchritte, 0)
+END SUB
+
+' Nach Strg+Z oder Strg+Y auf dem Blatt (aus imVerlauf): war es ein Anschlag
+' in einer Tabelle, steht die Marke wieder an seiner Stelle
+SUB tabelleMarkeNachVerlauf(vorDem AS STRING, jetzt AS STRING, zurueck AS BOOLEAN)
+    DIM i AS INTEGER
+    FOR i = LEN(tabSchritte) - 1 TO 0 STEP -1
+        DIM s AS Tabellenschritt = tabSchritte[i]
+        IF zurueck AND s.nach = vorDem AND s.vor = jetzt THEN
+            GTK_TEXT_SET_CURSOR(blatt, s.markeVor)
+            RETURN
+        ELSEIF NOT zurueck AND s.vor = vorDem AND s.nach = jetzt THEN
+            GTK_TEXT_SET_CURSOR(blatt, s.markeNach)
+            RETURN
+        END IF
+    NEXT
+END SUB
+
 ' Die Aenderung, wie ein Ersatz sie sagt; steht schon alles so da, nur die Auswahl
 SUB tabEinsetzen(e AS Ersatz)
     IF e.text = MID$(letzterText, e.von, e.bis - e.von) THEN
@@ -144,6 +183,12 @@ FUNCTION tabelleGetippt(t AS STRING, vorher AS STRING, pos AS INTEGER, n AS INTE
     IF NOT einer THEN GTK_TEXT_REPLACE(blatt, e.von, e.bis, e.text)
     GTK_TEXT_SET_CURSOR(blatt, e.selVon)
     tippStand = LEFT$(t, e.von) + e.text + MID$(t, e.bis)
+    ' mit dem Anschlag ein Schritt: zurueck vor ihn; sonst nur das Ausrichten
+    IF einer THEN
+        tabelleSchrittMerken(vorher, tippStand, gleich + LEN(weg), e.selVon)
+    ELSE
+        tabelleSchrittMerken(t, tippStand, pos, e.selVon)
+    END IF
     RETURN TRUE
 END FUNCTION
 

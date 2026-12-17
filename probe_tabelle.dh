@@ -158,6 +158,13 @@ SUB probeTabelleSchritt()
             GTK_TEXT_REPLACE(blatt, ueber, ueber + 4, "Wolle")
             tbAenderung(ueber + 5)
             tbSehen("Ueberschrieben")
+            ' Strg+Z und Strg+Y: die Marke steht, wo geschrieben wurde, nicht am Ende der Tabelle
+            GTK_TEXT_SET_CURSOR(blatt, INSTR(letzterText, "Was") + 3)
+            tbTippen("ser")
+            imVerlauf(TRUE)
+            tbSehen("Strg+Z in der Zelle")
+            imVerlauf(FALSE)
+            tbSehen("Strg+Y in der Zelle")
             ' der Rechtsklick gilt der Reihe, auf die er fiel -- die Marke steht darunter im Text
             textSetzen("| a | b |" + LF + "|---|---|" + LF + "| x | y |" + LF + LF + "Danach.")
             GTK_TEXT_SET_CURSOR(blatt, LEN(letzterText))

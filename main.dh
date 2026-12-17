@@ -1738,6 +1738,7 @@ SUB imVerlauf(zurueck AS BOOLEAN)
     END IF
     IF feld = blatt AND (druckSichtbar() OR (ueberAn AND NOT vergleichAn())) THEN RETURN
     IF feld = blatt THEN textHolen()     ' erst zaehlen, was getippt ist
+    DIM vorDem AS STRING = IIF(feld = blatt, GTK_GET_TEXT$(blatt), "")
     DIM ging AS BOOLEAN
     IF feld = blatt THEN
         ging = blattVerlauf(zurueck)
@@ -1748,6 +1749,7 @@ SUB imVerlauf(zurueck AS BOOLEAN)
     END IF
     IF ging AND feld = blatt THEN
         tippStand = GTK_GET_TEXT$(blatt)     ' zurueckgeholt: keine verfolgte Aenderung
+        tabelleMarkeNachVerlauf(vorDem, tippStand, zurueck)
         geholtPruefen()
         textHolen()
         ausDerNaht()
