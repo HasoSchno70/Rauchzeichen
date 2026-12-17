@@ -2302,22 +2302,28 @@ DIM ausDruck AS GTKWIDGET = ausKasten("Druckvorlage für den Selbstverlag", "Inn
 DIM ausDruckMehr AS GTKWIDGET = GTK_BOX(TRUE, 4)
 GTK_ADD(ausDruckTeil, ausDruckMehr)
 DIM ausDienst AS GTKWIDGET = ausWahl(druckDienste(1), "Wo das Buch gedruckt wird: danach richten sich Rücken und Beschnitt des Umschlags", ausDruckMehr)
-' wo der Dienst den Ruecken nur im eigenen Rechner nennt: die Angaben von dort
-DIM ausDienstZeile AS GTKWIDGET = GTK_BOX(FALSE, 6)
-GTK_ADD_CLASS(ausDienstZeile, "masszeile")
+' wo der Dienst den Ruecken nur im eigenen Rechner nennt: die Angaben von dort,
+' je eine Zeile -- nebeneinander machten sie die Spalte breiter als FELD_BREITE
+DIM ausDienstZeile AS GTKWIDGET = GTK_BOX(TRUE, 4)
 FUNCTION ausDienstMass(titel AS STRING, bis AS FLOAT, hinweis AS STRING) AS GTKWIDGET
-    GTK_ADD(ausDienstZeile, GTK_LABEL(titel))
+    DIM z AS GTKWIDGET = GTK_BOX(FALSE, 6)
+    GTK_ADD_CLASS(z, "masszeile")
+    DIM l AS GTKWIDGET = GTK_LABEL(titel)
+    GTK_SET_PROPERTY(l, "xalign", 0.0)
+    GTK_SET_PROPERTY(l, "width-chars", 9)
+    GTK_ADD(z, l)
     DIM f AS GTKWIDGET = GTK_SPINBUTTON(0, bis, 0.1)
     GTK_SET_PROPERTY(f, "digits", 1)
     GTK_SET_PROPERTY(f, "width-chars", 4)
     GTK_SET_PROPERTY(f, "tooltip-text", hinweis)
     GTK_CONNECT(f, "value-changed", "ausgabe_wahl")
-    GTK_ADD(ausDienstZeile, f)
+    GTK_ADD(z, f)
+    GTK_ADD(z, GTK_LABEL("mm"))
+    GTK_ADD(ausDienstZeile, z)
     RETURN f
 END FUNCTION
 DIM ausRuecken AS GTKWIDGET = ausDienstMass("Rücken", 80, "Breite des Rückens in mm, wie der Coverrechner des Druckdiensts sie für diese Seitenzahl und dieses Papier nennt")
 DIM ausBeschnitt AS GTKWIDGET = ausDienstMass("Beschnitt", 10, "So viel mm steht der Umschlag ringsum über; der Druckdienst schneidet es ab. Für BoD sind 5 mm, für epubli 3 mm vorgeschlagen.")
-GTK_ADD(ausDienstZeile, GTK_LABEL("mm"))
 GTK_ADD(ausDruckMehr, ausDienstZeile)
 DIM ausUmschlag AS GTKWIDGET = ausKasten("Umschlag dazu", IIF(BUCH_FREI, "Ein zweites PDF: Rückseite, Rücken und Vorderseite in einem Stück, ringsum mit Beschnitt. Vorn das Titelbild, hinten der Klappentext.", "Den Umschlag kann erst die Fassung von Drachenhauch nach 2026.62."), ausDruckMehr)
 GTK_SET_PROPERTY(ausUmschlag, "sensitive", BUCH_FREI)

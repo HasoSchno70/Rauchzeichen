@@ -107,7 +107,16 @@ SUB probeAusgabeSchritt()
             PRINT "Bild: "; GTK_GET_TEXT$(ausBildName); ", Vorgabe: "; GTK_GET_PROPERTY$(ausTitelFeld, "placeholder-text")
             GTK_SET_TEXT(blatt, "# Das Buch" + LF + "## Auf" + LF + "Eins zwei." + LF + "* * *" + LF + "Drei." + LF + "## Ab" + LF + "Vier.")
             textHolen()
+            ' fuer das Mass im naechsten Schritt (erst dann ist es gelegt): BoD mit Ruecken und Beschnitt
+            ausWaehlen(ausArt, 0)
+            ausHaken(ausDruck, TRUE)
+            ausWaehlen(ausDienst, 2)
         CASE 3
+            ' die Felder fuer Ruecken und Beschnitt passen in die Spalte
+            PRINT "Rücken und Beschnitt: "; GTK_GET_WIDTH(ausDienstZeile) > 0; " "; GTK_GET_WIDTH(ausgabeFeld) = FELD_BREITE
+            ausWaehlen(ausDienst, 0)
+            ausHaken(ausDruck, FALSE)
+            ausWaehlen(ausArt, 2)
             PRINT projektNeu(datenOrdner + "/Buch", TRUE)
             ausLesen("Projekt")
             PRINT "Klappentext im Feld: ["; GTK_GET_TEXT$(ausKlappe); "]"
