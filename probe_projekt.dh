@@ -164,8 +164,11 @@ SUB probeProjektSchritt()
             ' umgestellt, dann eine neue Szene: Strg+Z beim Schreiben kann nicht mehr
             ' umstellen und sagt es
             eintragVerschieben(FALSE)
+            PRINT "Rueckgaengig nach dem Umstellen: "; GTK_GET_PROPERTY_BOOL(kZurueck, "sensitive")
             beiSignal("szene_neu", "activate")
             titelTippen("Nachtrag")
+            ' der Knopf verspricht nichts, was nicht mehr geht
+            PRINT "Rueckgaengig nach neuer Szene: "; GTK_GET_PROPERTY_BOOL(kZurueck, "sensitive")
             imVerlauf(TRUE)
             projektZeigen("Neue Szene, dann Strg+Z")
             projektMeldung()

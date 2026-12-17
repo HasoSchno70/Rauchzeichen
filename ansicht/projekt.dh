@@ -467,14 +467,21 @@ END SUB
 
 ' Ob das, was Strg+Z (Strg+Y) beim Umstellen als naechstes naehme, in der
 ' Gliederung umgestellt wurde, seit zuletzt getippt wurde -- nicht im
-' Zeitstrahl oder auf der Pinnwand, und nicht schon dort zurueckgenommen
+' Zeitstrahl oder auf der Pinnwand, und nicht schon dort zurueckgenommen.
+' Und ob es noch geht: kam seither eine Szene dazu, verspraeche der Knopf
+' etwas, das Strg+Z dann nicht kann.
 FUNCTION umzugAmBlatt(zurueck AS BOOLEAN) AS BOOLEAN
+    DIM o AS Ordnung
     IF zurueck THEN
         IF LEN(umzuegeZurueck) = 0 OR LEN(umzuegeAmBlatt) = 0 THEN RETURN FALSE
-        RETURN umzuegeZurueck[LEN(umzuegeZurueck) - 1] = umzuegeAmBlatt[LEN(umzuegeAmBlatt) - 1]
+        o = umzuegeZurueck[LEN(umzuegeZurueck) - 1]
+        IF o <> umzuegeAmBlatt[LEN(umzuegeAmBlatt) - 1] THEN RETURN FALSE
+    ELSE
+        IF LEN(umzuegeVor) = 0 OR LEN(umzuegeAmBlattVor) = 0 THEN RETURN FALSE
+        o = umzuegeVor[LEN(umzuegeVor) - 1]
+        IF o <> umzuegeAmBlattVor[LEN(umzuegeAmBlattVor) - 1] THEN RETURN FALSE
     END IF
-    IF LEN(umzuegeVor) = 0 OR LEN(umzuegeAmBlattVor) = 0 THEN RETURN FALSE
-    RETURN umzuegeVor[LEN(umzuegeVor) - 1] = umzuegeAmBlattVor[LEN(umzuegeAmBlattVor) - 1]
+    RETURN ordnungPasst(buch, o)
 END FUNCTION
 
 ' Strg+Z (Strg+Y) beim Schreiben fuer ein Umstellen aus der Gliederung: was
