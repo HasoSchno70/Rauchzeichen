@@ -84,24 +84,30 @@ END FUNCTION
 
 ' Gleich nach einem Anschlag in einer Tabelle (aus tippen): die Spalten
 ' wieder untereinander, mit dem Anschlag ein Schritt fuer Strg+Z. `n` Zeichen
-' kamen hinter der Marke dazu (weniger als 0: gingen weg). TRUE = erledigt.
+' kamen dazu (weniger als 0: gingen weg) -- getippt, eingefuegt, eine
+' Auswahl geloescht oder ueberschrieben, alles in der Reihe der Marke, und
+' hinter der Marke blieb der Text, wie er war. TRUE = erledigt.
 FUNCTION tabelleGetippt(t AS STRING, vorher AS STRING, pos AS INTEGER, n AS INTEGER) AS BOOLEAN
-    IF n = 0 OR ABS(n) > 3 OR pos < 0 OR pos > LEN(t) THEN RETURN FALSE
-    IF n > 0 THEN
-        IF pos < n THEN RETURN FALSE
-        IF LEFT$(t, pos - n) <> LEFT$(vorher, pos - n) OR MID$(t, pos) <> MID$(vorher, pos - n) THEN RETURN FALSE
-        DIM dazu AS STRING = MID$(t, pos - n, n)
-        IF INSTR(dazu, LF) >= 0 OR INSTR(dazu, CHR$(9)) >= 0 THEN RETURN FALSE
-    ELSE
-        IF LEFT$(t, pos) <> LEFT$(vorher, pos) OR MID$(t, pos) <> MID$(vorher, pos - n) THEN RETURN FALSE
-        IF INSTR(MID$(vorher, pos, -n), LF) >= 0 THEN RETURN FALSE
-    END IF
+    IF n = 0 OR pos < 0 OR pos > LEN(t) THEN RETURN FALSE
     DIM a AS INTEGER = zeilenAnfang(t, pos)
     IF NOT tabellenZeile(MID$(t, a, zeilenEnde(t, a) - a)) THEN RETURN FALSE
+    DIM hinten AS INTEGER = LEN(t) - pos
+    IF hinten > LEN(vorher) OR MID$(t, pos) <> RIGHT$(vorher, hinten) THEN RETURN FALSE
+    IF LEFT$(t, a) <> LEFT$(vorher, a) THEN RETURN FALSE
+    ' wo die Aenderung anfaengt: der gleiche Anfang, hoechstens bis zur Marke
+    DIM gleich AS INTEGER = a
+    DIM bis AS INTEGER = MIN(pos, LEN(vorher) - hinten)
+    WHILE gleich < bis
+        DIM m AS INTEGER = (gleich + bis + 1) \ 2
+        IF MID$(t, a, m - a) = MID$(vorher, a, m - a) THEN gleich = m ELSE bis = m - 1
+    WEND
+    DIM dazu AS STRING = MID$(t, gleich, pos - gleich)
+    DIM weg AS STRING = MID$(vorher, gleich, LEN(vorher) - hinten - gleich)
+    IF INSTR(dazu + weg, LF) >= 0 OR INSTR(dazu, CHR$(9)) >= 0 THEN RETURN FALSE
     ' ein Leerzeichen hinter dem Text der Zelle naehme das Ausrichten gleich
     ' wieder weg: es rueckt nur die Marke in die Luft der Zelle, erst das
     ' naechste Wort richtet aus
-    IF n > 0 AND TRIM$(MID$(t, pos - n, n)) = "" THEN
+    IF weg = "" AND TRIM$(dazu) = "" THEN
         DIM rest AS STRING = MID$(t, pos, zeilenEnde(t, pos) - pos)
         DIM strich AS INTEGER = INSTR(rest, "|")
         IF strich >= 0 THEN rest = LEFT$(rest, strich)

@@ -25,6 +25,13 @@ SUB tbTaste(taste AS STRING)
     beiSignal("tippen", "timeout")
 END SUB
 
+' eine Aenderung wie vom Blatt, die Marke dahinter
+SUB tbAenderung(marke AS INTEGER)
+    GTK_TEXT_SET_CURSOR(blatt, marke)
+    beiSignal("getippt", "changed")
+    beiSignal("tippen", "timeout")
+END SUB
+
 SUB tbZurueck()
     GTK_TEXT_UNDO(blatt)
     beiSignal("getippt", "changed")
@@ -136,6 +143,21 @@ SUB probeTabelleSchritt()
             DIM w AS INTEGER = INSTR(letzterText, "a c")
             GTK_TEXT_SET_CURSOR(blatt, blattErsetzen(w, w + 3, "alpha und gamma und delta"))
             tbSehen("Ersetzt in der Zelle")
+            ' mehrere Zeichen auf einmal: eingefuegt, eine Auswahl geloescht, eine ueberschrieben
+            textSetzen("| Was   | Wie viel |" + LF + "| ----- | -------- |" + LF + "| Mütze | 3 Stück  |" + LF + LF + "Danach.")
+            DIM ein AS INTEGER = INSTR(letzterText, "Mütze") + 5
+            einfuegenKam = TRUE
+            GTK_TEXT_REPLACE(blatt, ein, ein, " aus Filz")
+            tbAenderung(ein + 9)
+            tbSehen("Eingefuegt")
+            DIM weg AS INTEGER = INSTR(letzterText, " aus")
+            GTK_TEXT_REPLACE(blatt, weg, weg + 4, "")
+            tbAenderung(weg)
+            tbSehen("Auswahl geloescht")
+            DIM ueber AS INTEGER = INSTR(letzterText, "Filz")
+            GTK_TEXT_REPLACE(blatt, ueber, ueber + 4, "Wolle")
+            tbAenderung(ueber + 5)
+            tbSehen("Ueberschrieben")
             ' der Rechtsklick gilt der Reihe, auf die er fiel -- die Marke steht darunter im Text
             textSetzen("| a | b |" + LF + "|---|---|" + LF + "| x | y |" + LF + LF + "Danach.")
             GTK_TEXT_SET_CURSOR(blatt, LEN(letzterText))

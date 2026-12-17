@@ -3518,6 +3518,9 @@ Leerzeichen: | a []             |  b  |/| -------------- | :-: |/| lang und brei
 Wort dahinter: | a c[]            |  b  |/| -------------- | :-: |/| lang und breit |  x  |
 Breiteste Zelle: | a c              |  b  |/| ---------------- | :-: |/| lang und breit x[] |  x  |
 Ersetzt in der Zelle: | alpha und gamma und delta[] |  b  |/| ------------------------- | :-: |/| lang und breit x          |  x  |
+Eingefuegt: | Was            | Wie viel |/| -------------- | -------- |/| Mütze aus Filz[] | 3 Stück  |//Danach.
+Auswahl geloescht: | Was        | Wie viel |/| ---------- | -------- |/| Mütze[] Filz | 3 Stück  |//Danach.
+Ueberschrieben: | Was         | Wie viel |/| ----------- | -------- |/| Mütze Wolle[] | 3 Stück  |//Danach.
 Reihe am Klick: | a   | b   |/| --- | --- |/| x   | y   |/| []    |     |//Danach.
 Ohne Trennzeile: FALSE
 Tab ohne Tabelle: | k	[]ein Kopf/Text
