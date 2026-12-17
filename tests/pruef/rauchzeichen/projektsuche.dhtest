@@ -16,6 +16,9 @@ f("so? so?nicht", "so?", FALSE, TRUE)
 f("aa aaa", "aa", FALSE, TRUE)
 f("Rauk", "", FALSE, TRUE)
 PRINT ersetzt$("ab ab ab", [0, 6], 2, "xyz"); "|"; ersetzt$("ab", [0], 2, ""); "|"; ersetzt$("ab", [], 2, "x")
+' in einer Tabelle stehen die Spalten danach wieder untereinander, daneben bleibt alles
+DIM tab AS STRING = "| Was | Wie |" + LF + "| --- | --- |" + LF + "| Brot | 2 |" + LF + "| Brot | 3 |" + LF + LF + "Brot | so"
+PRINT REPLACE$(ersetzt$(tab, fundstellen(tab, "Brot", TRUE, TRUE), 4, "Roggenbrot"), LF, "/")
 --- datei rz.dh
 IMPORT "regex"
 IMPORT "{sammlung}/../../../kern/text.dh"
@@ -64,6 +67,7 @@ so? FALSE TRUE: 0 4
 aa FALSE TRUE: 0
  FALSE TRUE:
 xyz ab xyz||ab
+| Was        | Wie |/| ---------- | --- |/| Roggenbrot | 2   |/| Roggenbrot | 3   |//Roggenbrot | so
 
 === alle szenen, die offene vom blatt
 IMPORT "rz.dh"

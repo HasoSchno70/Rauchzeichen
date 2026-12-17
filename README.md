@@ -353,7 +353,9 @@ fester Schriftbreite auf hellem Grund, der Kopf fett, die Striche blass.
 
 - **Die Spalten bleiben untereinander:** Wer in einer Zelle tippt oder löscht,
   dem rückt die Tabelle sofort nach; `Strg+Z` nimmt den Anschlag samt dem
-  Ausrichten in einem Schritt zurück. Was von außen kommt, richtet
+  Ausrichten in einem Schritt zurück. Ebenso nach dem Ersetzen – einzeln, alle
+  im Text oder im ganzen Projekt – und nach einer Korrektur oder einem anderen
+  Wort aus dem Kontextmenü. Was von außen kommt, richtet
   *Tabelle bearbeiten → Spalten ausrichten*.
 - **Tab** springt in die nächste Zelle und markiert ihren Text, hinter der
   letzten kommt eine neue Reihe; **Umschalt+Tab** geht zurück. Die

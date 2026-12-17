@@ -36,17 +36,35 @@ FUNCTION stehtAllein(text AS STRING, von AS INTEGER, bis AS INTEGER) AS BOOLEAN
     RETURN NOT REGEX_TEST(MID$(text, bis - 1, 2), "^[\p{L}\p{N}]{2}$")
 END FUNCTION
 
-' Der Text, in dem an jeder Fundstelle `durch` steht statt der `laenge` Zeichen
+' Der Text, in dem an jeder Fundstelle `durch` steht statt der `laenge` Zeichen.
+' Eine Tabelle, in der ersetzt wurde, steht danach wieder untereinander.
 FUNCTION ersetzt$(text AS STRING, f AS ARRAY OF INTEGER, laenge AS INTEGER, durch AS STRING) AS STRING
     DIM teile AS ARRAY OF STRING
     DIM ab AS INTEGER = 0
     DIM p AS INTEGER
+    DIM neu AS ARRAY OF INTEGER
     FOR EACH p IN f
         ARRAY_PUSH(teile, MID$(text, ab, p - ab))
+        ARRAY_PUSH(neu, p + LEN(neu) * (LEN(durch) - laenge))
         ab = p + laenge
     NEXT
     ARRAY_PUSH(teile, MID$(text, ab))
-    RETURN JOIN$(teile, durch)
+    RETURN tabellenGeglaettet$(JOIN$(teile, durch), neu)
+END FUNCTION
+
+' Die Tabellen, in denen eine der Stellen liegt, wieder untereinander
+' (von hinten, damit die Stellen davor gelten)
+FUNCTION tabellenGeglaettet$(text AS STRING, stellen AS ARRAY OF INTEGER) AS STRING
+    DIM zuletzt AS INTEGER = -1
+    DIM i AS INTEGER
+    FOR i = LEN(stellen) - 1 TO 0 STEP -1
+        DIM t AS Tabelle = tabelleIn(text, stellen[i])
+        IF t = NIL THEN CONTINUE
+        IF t.von = zuletzt THEN CONTINUE
+        zuletzt = t.von
+        text = LEFT$(text, t.von) + tabellenText$(t) + MID$(text, t.bis)
+    NEXT
+    RETURN text
 END FUNCTION
 
 ' Der Fund nach (oder vor) der Stelle, rundherum; -1 ohne Fund

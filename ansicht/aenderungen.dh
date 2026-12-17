@@ -92,6 +92,17 @@ FUNCTION blattErsetzen(von AS INTEGER, bis AS INTEGER, neu AS STRING) AS INTEGER
             RETURN v.marke
         END IF
     END IF
+    ' in einer Tabelle stehen die Spalten danach wieder untereinander, in einem Schritt
+    IF INSTR(neu, LF) < 0 THEN
+        DIM e AS Ersatz = tabelleGlatt(LEFT$(t, von) + neu + MID$(t, bis), von + LEN(neu))
+        DIM mehr AS INTEGER = LEN(neu) - (bis - von)
+        IF e <> NIL THEN
+            IF e.von <= von AND von + LEN(neu) <= e.bis THEN
+                GTK_TEXT_REPLACE(blatt, e.von, e.bis - mehr, e.text)
+                RETURN e.selVon
+            END IF
+        END IF
+    END IF
     GTK_TEXT_REPLACE(blatt, von, bis, neu)
     RETURN von + LEN(neu)
 END FUNCTION

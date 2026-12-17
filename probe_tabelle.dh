@@ -132,6 +132,10 @@ SUB probeTabelleSchritt()
             tbTippen(" ")
             tbTippen("x")
             tbSehen("Breiteste Zelle")
+            ' ersetzt in einer Zelle (Suchen, Korrektur, andere Woerter): die Spalten bleiben untereinander
+            DIM w AS INTEGER = INSTR(letzterText, "a c")
+            GTK_TEXT_SET_CURSOR(blatt, blattErsetzen(w, w + 3, "alpha und gamma und delta"))
+            tbSehen("Ersetzt in der Zelle")
             ' ein einzelner Strich vorn ist keine Tabelle
             textSetzen("| kein Kopf" + LF + "Text")
             auszeichnen()

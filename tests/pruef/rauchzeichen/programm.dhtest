@@ -3512,6 +3512,7 @@ Auszeichnung: TRUE TRUE TRUE FALSE
 Leerzeichen: | a []             |  b  |/| -------------- | :-: |/| lang und breit |  x  |
 Wort dahinter: | a c[]            |  b  |/| -------------- | :-: |/| lang und breit |  x  |
 Breiteste Zelle: | a c              |  b  |/| ---------------- | :-: |/| lang und breit x[] |  x  |
+Ersetzt in der Zelle: | alpha und gamma und delta[] |  b  |/| ------------------------- | :-: |/| lang und breit x          |  x  |
 Ohne Trennzeile: FALSE
 Tab ohne Tabelle: | k	[]ein Kopf/Text
 Ende.
