@@ -402,6 +402,15 @@ SUB umzugMerken(vorher AS Ordnung)
     umzuegeAmBlattVor = []
 END SUB
 
+' Etwas anderes geschah -- eine Karte, Fassung oder Notiz der Recherche ging
+' in den Papierkorb: Strg+Z beim Schreiben gilt danach dem Blatt, nicht einem
+' Umbau der Gliederung davor
+SUB umbauAbschliessen()
+    umzuegeAmBlatt = []
+    umzuegeAmBlattVor = []
+    verlaufKnoepfe()
+END SUB
+
 SUB umzuegeVergessen()
     umzuegeZurueck = []
     umzuegeVor = []

@@ -168,7 +168,11 @@ SUB probeFassungSchritt()
             beiSignal("esc", "activate")
             PRINT "Esc: "; ueberAn; " "; GTK_GET_SELECTED(fsLeiste)
             fsWaehlen(2)
+            ' die Szene war umbenannt: nach dem Entfernen einer Fassung gilt
+            ' Strg+Z beim Schreiben nicht mehr dem Umbenennen
+            PRINT "Umbenannt, Strg+Z benennt zurueck: "; umzugAmBlatt(TRUE)
             beiSignal("fs_weg", "clicked")
+            PRINT "Fassung weg, Strg+Z benennt zurueck: "; umzugAmBlatt(TRUE)
             fsMeldung("Entfernt")
             fsLesen("Danach")
             PRINT "Papierkorb: "; LEN(DIR_LIST(buch.ordner + "/papierkorb")); ", "; LEFT$(DIR_LIST(buch.ordner + "/papierkorb")[0], 10)

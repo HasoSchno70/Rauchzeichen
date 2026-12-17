@@ -91,7 +91,13 @@ SUB probeRechercheSchritt()
             GTK_SET_TEXT(rechercheAdresse, "file:///C:/Windows/notepad.exe")
             rechercheKlick("fertig", "activate")
             PRINT "  Fremde Adresse: "; GTK_GET_PROPERTY_BOOL(rechercheAuf, "sensitive"); " ["; rechercheZiel$(); "]"
+            ' in der Gliederung umgestellt, dann ein Eintrag weg: Strg+Z beim
+            ' Schreiben gilt nicht mehr dem Umstellen davor
+            beiSignal("eintrag_hoch", "activate")
+            PRINT "  Umgestellt, Strg+Z stellt zurueck: "; umzugAmBlatt(TRUE)
             rechercheWegwerfen()
+            PRINT "  Eintrag weg, Strg+Z stellt zurueck: "; umzugAmBlatt(TRUE)
+            beiSignal("eintrag_runter", "activate")
             sammlungZeigen("Entfernt")
             ' ein Bild erscheint; eine Datei, die keines ist, nur als Eintrag
             bildSchreiben(datenOrdner + "/berg.bmp")

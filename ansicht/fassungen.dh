@@ -169,6 +169,7 @@ SUB fassungLoeschen()
     fsOffen = NIL
     uebersichtSetzen(FALSE)
     fassungenZeigen()
+    umbauAbschliessen()
     melden("„" + titel + "“ liegt im Papierkorb des Projekts")
 END SUB
 

@@ -404,6 +404,7 @@ SUB karteWegwerfen()
     kartenMarkieren()
     kartenListeBauen()
     kartenAnsicht()
+    umbauAbschliessen()
     melden("„" + name + "“ liegt im Papierkorb des Projekts")
 END SUB
 

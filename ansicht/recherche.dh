@@ -461,6 +461,7 @@ SUB rechercheWegwerfen()
     END TRY
     rechercheOffen = NIL
     rechercheAnsicht()
+    umbauAbschliessen()
     melden("„" + titel + "“ liegt im Papierkorb des Projekts")
 END SUB
 

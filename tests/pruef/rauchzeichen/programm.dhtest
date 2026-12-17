@@ -600,6 +600,8 @@ Berta.md, Turm.md, Zora.md
 Farbig: Berta TRUETRUE, Elanda FALSEFALSE
 Fokus: FALSE Berta FALSEFALSE
 Fokus aus: TRUE Berta TRUETRUE
+Umgestellt, Strg+Z stellt zurueck: TRUE
+Karte weg, Strg+Z stellt zurueck: FALSE
 Entfernt: -- Berta=1 -- Turm=
 Entfernt: Feld TRUE, Karte FALSE, leer FALSE, Knopf TRUE TRUE, Korb FALSE
 Papierkorb: Zora.md; „Zora“ liegt im Papierkorb des Projekts
@@ -699,6 +701,8 @@ Mit Adresse: chronik 1742 | Nasse Decken geben den dicksten Rauch | Nasse decken
   LINK [Turm – example.org] [] [https://example.org/turm] []
   Adresse TRUE, Bild FALSE, Ins Blatt FALSE, Oeffnen TRUE TRUE [https://example.org/turm]
   Fremde Adresse: FALSE []
+  Umgestellt, Strg+Z stellt zurueck: TRUE
+  Eintrag weg, Strg+Z stellt zurueck: FALSE
 Entfernt: >chronik 1742 | Nasse Decken geben den dicksten Rauch | Nasse decken – example.org
   DOKUMENT [chronik 1742] [] [] []
   Adresse FALSE, Bild FALSE, Ins Blatt FALSE, Oeffnen TRUE TRUE […/Nebel/recherche/dateien/chronik_1742.pdf]
@@ -1373,6 +1377,8 @@ Szene umbenannt: Im Nebel | Dieser Stand ist festgehalten FALSE | Hinweis FALSE 
 Noch im Vergleich: TRUE TRUE
   Platte: Im Nebel 2;  Szene: Rauk geht leise durch das Tal.//Dann ruft er./
 Esc: FALSE 0
+Umbenannt, Strg+Z benennt zurueck: TRUE
+Fassung weg, Strg+Z benennt zurueck: FALSE
 Entfernt: „Erster Entwurf“ liegt im Papierkorb des Projekts
 Danach: Im Nebel | Diesen Stand festhalten TRUE | Hinweis FALSE | Eine Fassung
   > Auf dem Blatt | jetzt

@@ -128,7 +128,13 @@ SUB probeKartenSchritt()
             PRINT "Fokus: "; GTK_GET_PROPERTY_BOOL(kartenFeld, "visible"); " "; farbig$("Berta")
             fokusSetzen(FALSE)
             PRINT "Fokus aus: "; GTK_GET_PROPERTY_BOOL(kartenFeld, "visible"); " "; farbig$("Berta")
+            ' in der Gliederung umgestellt, dann eine Karte weg: Strg+Z beim
+            ' Schreiben gilt nicht mehr dem Umstellen davor
+            beiSignal("eintrag_hoch", "activate")
+            PRINT "Umgestellt, Strg+Z stellt zurueck: "; umzugAmBlatt(TRUE)
             karteWegwerfen()
+            PRINT "Karte weg, Strg+Z stellt zurueck: "; umzugAmBlatt(TRUE)
+            beiSignal("eintrag_runter", "activate")
             kartenZeigen("Entfernt")
             kartenSicht("Entfernt")
             PRINT "Papierkorb: "; JOIN$(DIR_LIST(kartenOrdner + "/papierkorb"), ", "); "; "; GTK_GET_TEXT$(statusLinks)
