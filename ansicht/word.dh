@@ -41,12 +41,12 @@ FUNCTION wordOeffnen(p AS STRING) AS BOOLEAN
     IF f.kapitel < 2 THEN
         IF NOT wordAlsText(f, p, stamm) THEN RETURN FALSE
     ELSE
-        SELECT CASE GTK_MESSAGE$(fenster, "„" + BASENAME(p) + "“ hat " + STR$(f.kapitel) + " Kapitel. Ein Buch daraus machen?" + LF + LF + "„Ja“ legt ein Projekt mit Kapiteln und Szenen an, „Nein“ öffnet alles als einen Text.", "question")
-            CASE "yes"
+        SELECT CASE fragen("„" + BASENAME(p) + "“ hat " + STR$(f.kapitel) + " Kapitel. Ein Buch daraus machen, ein Projekt mit Kapiteln und Szenen? Oder alles als einen Text öffnen?", ["_Abbrechen", "Als _Text öffnen", "Als _Buch anlegen"])
+            CASE 2
                 DIM ordner AS STRING = ablageWahl$("Name und Ort des Projektordners", stamm, "", "text", PATH_DIR(p))
                 IF ordner = "" THEN RETURN FALSE
                 IF NOT wordAlsBuch(f, p, ordner) THEN RETURN FALSE
-            CASE "no"
+            CASE 1
                 IF NOT wordAlsText(f, p, stamm) THEN RETURN FALSE
             CASE ELSE
                 RETURN FALSE             ' Dialog geschlossen: nichts tun

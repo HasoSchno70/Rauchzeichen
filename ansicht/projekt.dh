@@ -596,7 +596,7 @@ SUB eintragEntfernenFragen()
     IF NOT projektOffen THEN RETURN
     DIM i AS INTEGER = gewaehlt()
     IF buch.liste[i].art = "szene" AND szenenAnzahl(buch) > 1 AND buch.liste[i].anzahl > 0 THEN
-        IF GTK_MESSAGE$(fenster, "Die Szene „" + buch.liste[i].titel + "“ in den Papierkorb des Projekts legen?", "question") <> "yes" THEN RETURN
+        IF NOT bestaetigt("Die Szene „" + buch.liste[i].titel + "“ in den Papierkorb des Projekts legen?", "In den _Papierkorb") THEN RETURN
     END IF
     eintragEntfernen(i)
 END SUB

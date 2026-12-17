@@ -7,6 +7,27 @@ FUNCTION oeffnenWahl$(titel AS STRING, filter AS STRING, art AS STRING, sonst AS
     RETURN wahl
 END FUNCTION
 
+' Eine Frage mit Knoepfen, die sagen, was geschieht -- nicht Ja und Nein.
+' Von links nach rechts, der letzte ist der vorgeschlagene (Enter); geliefert
+' wird die Stelle des gedrueckten, -1 = Esc oder das Kreuz.
+FUNCTION fragen(frage AS STRING, knoepfe AS ARRAY OF STRING) AS INTEGER
+    DIM d AS GTKWIDGET = GTK_DIALOG(fenster, PROGRAMM, knoepfe)
+    DIM l AS GTKWIDGET = GTK_LABEL(frage)
+    GTK_SET_PROPERTY(l, "wrap", TRUE)
+    GTK_SET_PROPERTY(l, "max-width-chars", 56)
+    GTK_SET_PROPERTY(l, "xalign", 0.0)
+    GTK_SET_PROPERTY(l, "margin", 12)
+    GTK_ADD(d, l)
+    DIM wahl AS INTEGER = GTK_DIALOG_RUN(d)
+    GTK_FREE(d)
+    RETURN wahl
+END FUNCTION
+
+' Abbrechen oder tun, was der Knopf sagt
+FUNCTION bestaetigt(frage AS STRING, tun AS STRING) AS BOOLEAN
+    RETURN fragen(frage, ["_Abbrechen", tun]) = 1
+END FUNCTION
+
 FUNCTION ablageWahl$(titel AS STRING, name AS STRING, filter AS STRING, art AS STRING, sonst AS STRING = "") AS STRING
     DIM ziel AS STRING = GTK_FILE_SAVE$(fenster, titel, name, filter, wahlOrdner$(art, sonst))
     wahlMerken(art, ziel)

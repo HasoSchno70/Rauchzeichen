@@ -63,7 +63,7 @@ END SUB
 ' Bilder liegen neben dem Text; liegt er selbst noch nirgends, wird gefragt
 FUNCTION bildOrdnerDa() AS BOOLEAN
     IF blattOrdner$() <> "" THEN RETURN TRUE
-    IF GTK_MESSAGE$(fenster, "Bilder liegen in einem Ordner neben dem Text. Dafür muss er erst gespeichert sein. Jetzt speichern?", "question") <> "yes" THEN RETURN FALSE
+    IF NOT bestaetigt("Bilder liegen in einem Ordner neben dem Text. Dafür muss er erst gespeichert sein. Jetzt speichern?", "_Speichern") THEN RETURN FALSE
     RETURN speichernUnter()
 END FUNCTION
 

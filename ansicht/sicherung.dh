@@ -55,7 +55,7 @@ END FUNCTION
 ' der Mensch -- sonst kaeme er aus der Leiste nie heraus.
 FUNCTION siVorher(platte AS BOOLEAN) AS BOOLEAN
     IF siSichern(platte) THEN RETURN TRUE
-    RETURN GTK_MESSAGE$(fenster, "Der Stand, der weicht, ließ sich nicht sichern:" + LF + siFehler + LF + LF + "Trotzdem weitermachen? Dann ist er weg.", "question") = "yes"
+    RETURN bestaetigt("Der Stand, der weicht, ließ sich nicht sichern:" + LF + siFehler + LF + LF + "Trotzdem weitermachen? Dann ist er weg.", "_Weitermachen")
 END FUNCTION
 
 ' --- Das Feld rechts ----------------------------------------------------------------

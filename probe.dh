@@ -8,6 +8,22 @@
 DIM schritt AS INTEGER = 0
 DIM probeDatei AS STRING = datenOrdner + "/geschichte.md"
 
+' Beantwortet die naechste Frage (fragen in ansicht/dialoge.dh), sobald sie
+' dasteht: mit dem Knopf an Stelle `probeAntwort`
+DIM probeAntwort AS INTEGER
+FUNCTION probeAntworten() AS BOOLEAN
+    IF GTK_DIALOG_RUNNING() = NIL THEN
+        GTK_TIMEOUT(20, probeAntworten)
+    ELSE
+        GTK_DIALOG_RESPOND(GTK_DIALOG_RUNNING(), probeAntwort)
+    END IF
+    RETURN FALSE
+END FUNCTION
+SUB antwortenMit(knopf AS INTEGER)
+    probeAntwort = knopf
+    GTK_TIMEOUT(20, probeAntworten)
+END SUB
+
 SUB probeZeigen(was AS STRING)
     PRINT was; ": "; GTK_GET_TEXT$(fenster); " | "; GTK_GET_TEXT$(statusRechts); " | "; REGEX_REPLACE(GTK_GET_TEXT$(statusLinks), "\d+:\d\d", "hh:mm")
 END SUB
@@ -56,6 +72,11 @@ SUB probeSchritt()
             PRINT "Vorschlag: "; namensvorschlag$(letzterText)
             PRINT "Ueberschrift: "; GTK_TEXT_HAS_TAG(blatt, "h1", 3); " "; GTK_TEXT_HAS_TAG(blatt, "zeichen", 0); " "; GTK_TEXT_HAS_TAG(blatt, "h1", 20)
             PRINT "Gliederung: "; LEN(kapitel); " "; GTK_GET_SELECTED(kapitelLeiste); " ["; GTK_GET_PROPERTY$(kopf, "subtitle"); "]"
+            ' ungesichert weg: die Frage sagt auf den Knoepfen, was geschieht
+            antwortenMit(1)
+            PRINT "Abgebrochen: "; dokumentVerlassen(); " "; FILE_EXISTS(entwurfDatei)
+            antwortenMit(0)
+            PRINT "Nicht speichern: "; dokumentVerlassen(); " "; FILE_EXISTS(entwurfDatei)
             speichernNach(probeDatei, FALSE)
             probeZeigen("Gespeichert")
             PRINT "Entwurf danach: "; FILE_EXISTS(entwurfDatei)

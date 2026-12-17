@@ -475,7 +475,7 @@ FUNCTION kartenBefehl(tag AS STRING) AS BOOLEAN
             karteBildSetzen("")
         CASE "karte_weg"
             IF karteOffen <> NIL THEN
-                IF GTK_MESSAGE$(fenster, "Die Karte „" + karteOffen.name + "“ in den Papierkorb des Projekts legen?", "question") = "yes" THEN karteWegwerfen()
+                IF bestaetigt("Die Karte „" + karteOffen.name + "“ in den Papierkorb des Projekts legen?", "In den _Papierkorb") THEN karteWegwerfen()
             END IF
         CASE ELSE
             RETURN FALSE

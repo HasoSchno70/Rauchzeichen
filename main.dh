@@ -1623,14 +1623,14 @@ FUNCTION dokumentVerlassen() AS BOOLEAN
     ELSE
         frage = "Änderungen an „" + blattName$() + "“ speichern?"
     END IF
-    SELECT CASE GTK_MESSAGE$(fenster, frage, "question")
-        CASE "yes"
+    SELECT CASE fragen(frage, ["_Nicht speichern", "_Abbrechen", "_Speichern"])
+        CASE 2
             RETURN speichern()
-        CASE "no"
+        CASE 0
             IF pfad = "" THEN entwurfWeg()
             RETURN TRUE
     END SELECT
-    RETURN FALSE                     ' Dialog geschlossen: nichts tun
+    RETURN FALSE                     ' abgebrochen: nichts tun
 END FUNCTION
 
 ' Beim Beenden: ein unbenannter Text bleibt als Entwurf fuer den naechsten Start

@@ -289,7 +289,7 @@ SUB gramEinrichten()
     t = t + LF + "•  LanguageTool, entpackt, von " + GRAM_LADEN + " (rund 250 MB)"
     t = t + LF + "•  Java " + STR$(JAVA_MINDEST) + " oder neuer, zum Beispiel von adoptium.net"
     t = t + LF + LF + "Ist beides da? Dann zeige im nächsten Schritt die Datei " + GRAM_JAR + " im Ordner von LanguageTool."
-    IF GTK_MESSAGE$(fenster, t, "question") <> "yes" THEN RETURN
+    IF NOT bestaetigt(t, "_Weiter") THEN RETURN
     DIM wahl AS STRING = oeffnenWahl$("LanguageTool zeigen", "LanguageTool|" + GRAM_JAR, "woerterbuch")
     IF wahl = "" THEN RETURN
     gramJar = REPLACE$(wahl, "\", "/")

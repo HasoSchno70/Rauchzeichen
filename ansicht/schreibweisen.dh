@@ -283,7 +283,7 @@ FUNCTION swBefehl(tag AS STRING) AS BOOLEAN
             swPruefen()
         CASE "sw_alle"
             IF swWahl >= 0 AND swWahl < LEN(swGruppen) THEN
-                IF GTK_MESSAGE$(fenster, swFrage$(), "question") = "yes" THEN swAngleichen()
+                IF bestaetigt(swFrage$(), "_Angleichen") THEN swAngleichen()
             END IF
         CASE "sw_zurueck"
             swZuruecknehmen()

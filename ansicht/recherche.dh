@@ -575,7 +575,7 @@ FUNCTION rechercheBefehl(tag AS STRING) AS BOOLEAN
             rechercheInsBlattSetzen()
         CASE "recherche_weg"
             IF rechercheOffen <> NIL THEN
-                IF GTK_MESSAGE$(fenster, "„" + rechercheOffen.titel + "“ in den Papierkorb des Projekts legen?", "question") = "yes" THEN rechercheWegwerfen()
+                IF bestaetigt("„" + rechercheOffen.titel + "“ in den Papierkorb des Projekts legen?", "In den _Papierkorb") THEN rechercheWegwerfen()
             END IF
         CASE "recherche_szene"
             ' aus dem Feld der Szene: was zu ihr gesammelt ist

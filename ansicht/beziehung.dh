@@ -162,7 +162,7 @@ END SUB
 SUB beziehungWegFragen()
     IF brWahl = NIL THEN RETURN
     IF NOT beziehungLeer(brWahl) THEN
-        IF GTK_MESSAGE$(fenster, "Die Beziehung zwischen „" + brWahl.von.name + "“ und „" + brWahl.zu.name + "“ entfernen? Was dazu geschrieben ist, geht mit.", "question") <> "yes" THEN RETURN
+        IF NOT bestaetigt("Die Beziehung zwischen „" + brWahl.von.name + "“ und „" + brWahl.zu.name + "“ entfernen? Was dazu geschrieben ist, geht mit.", "_Entfernen") THEN RETURN
     END IF
     beziehungWeg()
 END SUB

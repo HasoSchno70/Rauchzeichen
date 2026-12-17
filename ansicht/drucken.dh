@@ -399,7 +399,7 @@ END SUB
 SUB druckPdfNach(wohin AS STRING)
     DIM ziel AS STRING = IIF(LOWER$(RIGHT$(wohin, 4)) = ".pdf", wohin, wohin + ".pdf")
     IF ziel <> wohin AND FILE_EXISTS(ziel) THEN
-        IF GTK_MESSAGE$(fenster, "„" + BASENAME(ziel) + "“ gibt es schon. Ersetzen?", "question") <> "yes" THEN RETURN
+        IF NOT bestaetigt("„" + BASENAME(ziel) + "“ gibt es schon. Ersetzen?", "_Ersetzen") THEN RETURN
     END IF
     TRY
         PDF_SAVE(druckPdf(druckSatzJetzt, druckTextJetzt, druckGewaehlt, druckSchriftenJetzt), ziel)

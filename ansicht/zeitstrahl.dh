@@ -411,7 +411,7 @@ END FUNCTION
 SUB strangWegFragen(i AS INTEGER)
     DIM n AS INTEGER = strangSzenen(buch, buch.straenge[i])
     IF n > 0 THEN
-        IF GTK_MESSAGE$(fenster, "Den Strang „" + buch.straenge[i].name + "“ entfernen? " + IIF(n = 1, "Seine Szene bleibt", "Seine " + STR$(n) + " Szenen bleiben") + " im Buch.", "question") <> "yes" THEN RETURN
+        IF NOT bestaetigt("Den Strang „" + buch.straenge[i].name + "“ entfernen? " + IIF(n = 1, "Seine Szene bleibt", "Seine " + STR$(n) + " Szenen bleiben") + " im Buch.", "_Entfernen") THEN RETURN
     END IF
     strangWeg(i)
 END SUB

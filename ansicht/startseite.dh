@@ -315,12 +315,12 @@ SUB startOeffnen(i AS INTEGER)
     IF NOT FILE_EXISTS(l.datei) THEN
         DIM z AS Sicherung = siLetzteVon(l.datei)
         IF z <> NIL THEN
-            IF GTK_MESSAGE$(fenster, "„" + l.titel + "“ liegt nicht mehr dort:" + LF + l.datei + LF + LF + "Aus der Sicherung wiederherstellen (" + fassungWann$(z.wann, heute$()) + ")?", "question") = "yes" THEN
+            IF bestaetigt("„" + l.titel + "“ liegt nicht mehr dort:" + LF + l.datei + LF + LF + "Aus der Sicherung wiederherstellen (" + fassungWann$(z.wann, heute$()) + ")?", "_Wiederherstellen") THEN
                 siWiederherstellen(z, l.datei)
                 RETURN
             END IF
         END IF
-        IF GTK_MESSAGE$(fenster, "„" + l.titel + "“ liegt nicht mehr dort:" + LF + l.datei + LF + LF + "Aus dem Regal nehmen?", "question") = "yes" THEN startWeg(i)
+        IF bestaetigt("„" + l.titel + "“ liegt nicht mehr dort:" + LF + l.datei + LF + LF + "Aus dem Regal nehmen?", "Aus dem _Regal nehmen") THEN startWeg(i)
         RETURN
     END IF
     IF dokumentVerlassen() THEN ladenAus(l.datei)

@@ -417,7 +417,7 @@ FUNCTION psBefehl(tag AS STRING) AS BOOLEAN
                 DIM frage AS STRING = "„" + GTK_GET_TEXT$(psFeld) + "“ " + psWo$(psFund) + IIF(durch = "", " löschen?", " durch „" + durch + "“ ersetzen?")
                 IF LEN(psFund.titel) > 0 THEN frage = frage + LF + "Umbenannt wird: " + JOIN$(["„" + e.titel + "“" FOR e IN psFund.titel], ", ")
                 IF LEN(psFund.unlesbar) > 0 THEN frage = frage + LF + "Nicht lesbar und darum nicht dabei: " + JOIN$(psFund.unlesbar, ", ")
-                IF GTK_MESSAGE$(fenster, frage, "question") = "yes" THEN psAllesErsetzen()
+                IF bestaetigt(frage, IIF(durch = "", "Alle _löschen", "Alle _ersetzen")) THEN psAllesErsetzen()
             END IF
         CASE "ps_zurueck"
             psZuruecknehmen()

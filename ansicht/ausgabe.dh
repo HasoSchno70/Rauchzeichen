@@ -443,10 +443,10 @@ FUNCTION ausgabeSpeichernNach(wohin AS STRING) AS BOOLEAN
     DIM ziel AS STRING = ausgabeName$(wohin, ausJetzt.art)
     ' der Dialog hat nach dem Namen ohne Endung gefragt, nicht nach diesem
     IF ziel <> wohin AND FILE_EXISTS(ziel) THEN
-        IF GTK_MESSAGE$(fenster, "„" + BASENAME(ziel) + "“ gibt es schon. Ersetzen?", "question") <> "yes" THEN RETURN FALSE
+        IF NOT bestaetigt("„" + BASENAME(ziel) + "“ gibt es schon. Ersetzen?", "_Ersetzen") THEN RETURN FALSE
     END IF
     IF umschlagDa() AND FILE_EXISTS(umschlagName$(ziel)) THEN
-        IF GTK_MESSAGE$(fenster, "„" + BASENAME(umschlagName$(ziel)) + "“ gibt es schon. Ersetzen?", "question") <> "yes" THEN RETURN FALSE
+        IF NOT bestaetigt("„" + BASENAME(umschlagName$(ziel)) + "“ gibt es schon. Ersetzen?", "_Ersetzen") THEN RETURN FALSE
     END IF
     DIM fehler AS STRING = ausgabeNach$(ziel)
     IF fehler <> "" THEN

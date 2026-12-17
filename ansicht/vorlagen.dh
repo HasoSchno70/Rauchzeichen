@@ -97,7 +97,7 @@ SUB vorlageMerken()
     DIM name AS STRING = IIF(projektOffen, dateiStamm$(offenEintrag.titel), dateiStamm$(textTitel$()))
     DIM ziel AS STRING = vorlagenOrdner$() + "/" + name + ".md"
     DIM frage AS STRING = IIF(FILE_EXISTS(ziel), "Die Vorlage „" + name + "“ gibt es schon. Ersetzen?", "Diesen Text als Vorlage „" + name + "“ ablegen?")
-    IF GTK_MESSAGE$(fenster, frage, "question") <> "yes" THEN RETURN
+    IF NOT bestaetigt(frage, IIF(FILE_EXISTS(ziel), "_Ersetzen", "_Ablegen")) THEN RETURN
     TRY
         IF NOT DIR_EXISTS(vorlagenOrdner$()) THEN DIR_CREATE(vorlagenOrdner$())
         sicherSchreiben(ziel, vorlageAus$(t))

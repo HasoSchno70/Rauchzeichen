@@ -22,6 +22,8 @@ Entwurf gleich dem Text: TRUE
 Vorschlag: Rauchzeichen.md
 Ueberschrift: TRUE TRUE FALSE
 Gliederung: 1 0 [Rauchzeichen]
+Abgebrochen: FALSE TRUE
+Nicht speichern: TRUE FALSE
 Gespeichert: geschichte.md | 13 Wörter · 81 Zeichen · ca. 1 Min. Lesezeit | Gespeichert hh:mm
 Entwurf danach: FALSE
 Weiter getippt: geschichte.md | 14 Wörter · 87 Zeichen · ca. 1 Min. Lesezeit | Automatisch gesichert hh:mm
@@ -468,6 +470,7 @@ Titel: Der Drache im Nebel
 - [Am Morgen war alles still](szenen/Am Morgen war alles still.md)
 
 # Nachspiel
+Abgebrochen: Die Brücke FALSE
 Entfernt: Noch ein Blick zurück | Der Drache im Nebel · Abschied | TRUE
   K:Abschied >S:[Noch ein Blick zurück]=4 K:Ankunft S:Der Nebel lag schwer über dem Tal=8 S:Am Morgen war alles still=5 T:Nachspiel
 Meldung: „Die Brücke“ liegt im Papierkorb des Projekts – Strg+Z holt sie zurück | 4 Wörter · 22 Zeichen · ca. 1 Min. Lesezeit · Projekt 17 Wörter
