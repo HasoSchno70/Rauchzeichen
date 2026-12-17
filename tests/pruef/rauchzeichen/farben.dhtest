@@ -140,3 +140,18 @@ END FUNCTION
 1920x1080: 1689 x 928
 2560x1440: 2100 x 1238
 3840x2160: 2100 x 1300
+
+=== das fenster vom letzten mal, solange es auf den schirm passt
+IMPORT "rz.dh"
+PRINT fensterGroesse(1180, 2560, FALSE); " "; fensterGroesse(700, 1440, TRUE)
+PRINT fensterGroesse(2560, 2560, FALSE); " "; fensterGroesse(1323, 1440, TRUE)
+PRINT fensterGroesse(1800, 1366, FALSE); " "; fensterGroesse(0, 1440, TRUE); " "; fensterGroesse(2560, 0, FALSE)
+--- datei rz.dh
+IMPORT "{sammlung}/../../../ansicht/stil.dh"
+FUNCTION q$(s AS STRING) AS STRING
+    RETURN s
+END FUNCTION
+--- erwartet
+1180 700
+2100 1238
+1202 1238 2560

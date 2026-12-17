@@ -744,6 +744,15 @@ FUNCTION fensterVorgabe(schirm AS INTEGER, hoch AS BOOLEAN) AS INTEGER
     RETURN MIN(2100, schirm * 88 \ 100)
 END FUNCTION
 
+' Die Groesse vom letzten Mal, solange sie gut auf den Schirm passt; sonst
+' (ein kleinerer Schirm, oder frueher vom maximierten Fenster gemerkt, dann
+' ragte es ueber den Rand) die Vorgabe
+FUNCTION fensterGroesse(gemerkt AS INTEGER, schirm AS INTEGER, hoch AS BOOLEAN) AS INTEGER
+    IF gemerkt <= 0 THEN RETURN fensterVorgabe(schirm, hoch)
+    IF schirm > 0 AND gemerkt > schirm * 90 \ 100 THEN RETURN fensterVorgabe(schirm, hoch)
+    RETURN gemerkt
+END FUNCTION
+
 ' Breite der Schreibspalte in Bildpunkten: etwa 70 Zeichen bei dieser Groesse
 FUNCTION spaltenBreite(groesse AS INTEGER) AS INTEGER
     RETURN groesse * 46

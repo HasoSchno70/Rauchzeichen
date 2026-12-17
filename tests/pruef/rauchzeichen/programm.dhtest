@@ -95,6 +95,35 @@ NEXT
 [fenster]
 breite=1180
 hoehe=700
+maximiert=nein
+
+=== war das fenster maximiert, ist es das wieder, und seine groesse bleibt
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei daten/einstellungen.ini
+[fenster]
+breite=1180
+hoehe=700
+maximiert=ja
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-maximiert
+--- nachher
+DIM z AS STRING
+DIM da AS BOOLEAN = FALSE
+FOR EACH z IN READLINES("daten/einstellungen.ini")
+    IF LEFT$(z, 1) = "[" THEN da = z = "[fenster]"
+    IF da AND TRIM$(z) <> "" THEN PRINT z
+NEXT
+--- zeitgrenze 40
+--- erwartet
+[fenster]
+breite=1180
+hoehe=700
+maximiert=ja
 
 === datei und einstellungen nach dem lauf
 IMPORT "rz.dh"
@@ -182,6 +211,7 @@ ziel=0
 verfolgen=nein
 
 [fenster]
+maximiert=nein
 breite=n
 hoehe=n
 

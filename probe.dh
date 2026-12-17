@@ -24,6 +24,18 @@ SUB probeHaken(punkt AS GTKWIDGET, tag AS STRING)
 END SUB
 
 SUB probeSchritt()
+    IF probeMaximiert THEN
+        ' maximiert vom letzten Mal: das Fenster wird es wieder (der
+        ' Fenstermanager braucht dafuer einen Augenblick)
+        schritt = schritt + 1
+        IF NOT GTK_WINDOW_GET_MAXIMIZED(fenster) AND schritt < 40 THEN
+            GTK_TIMEOUT(TAKT_MS, "probe")
+            RETURN
+        END IF
+        PRINT "Maximiert: "; GTK_WINDOW_GET_MAXIMIZED(fenster)
+        beiSignal("beenden", "activate")
+        RETURN
+    END IF
     IF probeNeustart THEN
         ' zweiter Start: was kommt wieder?
         probeZeigen("Neustart")

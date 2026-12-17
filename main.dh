@@ -38,6 +38,7 @@
 '   dhrt run main.dh -- --probe-suche     dasselbe fuer die Suche im ganzen Projekt
 '   dhrt run main.dh -- --probe-format    dasselbe fuer die Buchformate
 '   dhrt run main.dh -- --probe-neustart [datei]   zeigt nur, womit es startet
+'   dhrt run main.dh -- --probe-maximiert  ob das Fenster maximiert aufgeht
 '
 ' Stufe 1: oeffnen und speichern, Woerter zaehlen, automatisch sichern,
 ' Papier und Nacht, Schrift und Schreibspalte.
@@ -159,6 +160,7 @@ DIM FELDER_OHNE_PROJEKT AS ARRAY OF STRING = ["stil", "synonyme", "ausgabe", "ko
 ' --- Aufruf ------------------------------------------------------------
 DIM probe AS BOOLEAN = FALSE
 DIM probeNeustart AS BOOLEAN = FALSE
+DIM probeMaximiert AS BOOLEAN = FALSE
 DIM probeProjekt AS BOOLEAN = FALSE
 DIM probeKarten AS BOOLEAN = FALSE
 DIM probeSzene AS BOOLEAN = FALSE
@@ -204,6 +206,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-neustart" THEN
         probe = TRUE
         probeNeustart = TRUE
+    ELSEIF ARG$(ai) = "--probe-maximiert" THEN
+        probe = TRUE
+        probeMaximiert = TRUE
     ELSEIF ARG$(ai) = "--probe-projekt" THEN
         probe = TRUE
         probeProjekt = TRUE
@@ -1707,10 +1712,16 @@ SUB einstellungenSichern()
     einstSetzenJa("bearbeiten.verfolgen", aendVerfolgen)
     einstSetzenJa("ansicht.startseite", startBeiStart)
     IF NOT fokus THEN
+        ' maximiert: das merken, nicht die Groesse -- sonst ginge es das
+        ' naechste Mal als gewoehnliches Fenster ueber den Schirm hinaus auf
+        DIM gross AS BOOLEAN = GTK_WINDOW_GET_MAXIMIZED(fenster)
+        einstSetzenJa("fenster.maximiert", gross)
         ' gemessen wird der Inhalt: am Fenster zaehlten Schatten und Kopfleiste
         ' mit, und es ginge jedes Mal groesser auf
-        einstSetzen("fenster.breite", STR$(GTK_GET_WIDTH(aussen)))
-        einstSetzen("fenster.hoehe", STR$(GTK_GET_HEIGHT(aussen)))
+        IF NOT gross THEN
+            einstSetzen("fenster.breite", STR$(GTK_GET_WIDTH(aussen)))
+            einstSetzen("fenster.hoehe", STR$(GTK_GET_HEIGHT(aussen)))
+        END IF
     END IF
     einstSetzen("datei.zuletzt", zuletzt$())
     TRY

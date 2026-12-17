@@ -23,7 +23,8 @@ schließt es. Was ein Projekt braucht, ist blass, solange keines offen ist.
 ihren Farben, ebenso der Stand jeder Szene.
 
 **Das Fenster** geht beim ersten Mal so groß auf, wie es der Bildschirm
-hergibt, und merkt sich danach, wie man es hinstellt. Wird es eng, gibt die
+hergibt, und merkt sich danach, wie man es hinstellt – auch, ob es maximiert
+war; eine Größe, die nicht mehr auf den Bildschirm passt, gilt nicht. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text. Wird es
 niedrig, zeigt die Leiste links nur noch die Sinnbilder.
 

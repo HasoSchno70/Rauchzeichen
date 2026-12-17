@@ -78,9 +78,12 @@ FUNCTION fensterMass(hoch AS BOOLEAN) AS INTEGER
     CATCH e
         schirm = 0                       ' kein Bildschirm zu erfragen
     END TRY
-    RETURN fensterVorgabe(schirm, hoch)
+    RETURN fensterGroesse(einstZahl(IIF(hoch, "fenster.hoehe", "fenster.breite"), 0), schirm, hoch)
 END FUNCTION
-DIM fenster AS GTKWIDGET = GTK_WINDOW(PROGRAMM, einstZahl("fenster.breite", fensterMass(FALSE)), einstZahl("fenster.hoehe", fensterMass(TRUE)))
+DIM fenster AS GTKWIDGET = GTK_WINDOW(PROGRAMM, fensterMass(FALSE), fensterMass(TRUE))
+' war es beim letzten Mal maximiert, ist es das wieder (gemerkt ist dann
+' die Groesse davor)
+IF einstJa("fenster.maximiert", FALSE) THEN GTK_WINDOW_SET_MAXIMIZED(fenster, TRUE)
 GTK_SET_PROPERTY(fenster, "border-width", 0)
 
 ' --- Kopfleiste ----------------------------------------------------------
