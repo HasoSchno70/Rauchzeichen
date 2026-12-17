@@ -407,12 +407,12 @@ SUB brettMalen()
     ' was nicht gemeint ist, liegt darunter
     FOR runde = 0 TO 1
         FOR EACH b IN brLinien
-            IF brettGemeint(b) = (runde = 1) THEN brettLinieMalen(b, runde = 0)
+            IF brettGemeint(b) = (runde = 1) THEN brettLinieMalen(b, runde = 0 OR linieNochNicht(b))
         NEXT
     NEXT
     FOR runde = 0 TO 1
         FOR EACH b IN brLinien
-            IF brettGemeint(b) = (runde = 1) THEN brettSchildMalen(b, runde = 0)
+            IF brettGemeint(b) = (runde = 1) THEN brettSchildMalen(b, runde = 0 OR linieNochNicht(b))
         NEXT
     NEXT
     DIM l AS Brettplatz
@@ -507,6 +507,13 @@ FUNCTION karteWann$(k AS Karte) AS STRING
     IF brSzenen[i] = 0 THEN RETURN "noch in keiner Szene"
     IF brAuftritt[i] > brettStandNr() THEN RETURN "erst in Kapitel " + STR$(brAuftritt[i])
     RETURN "in " + STR$(brSzenen[i]) + IIF(brSzenen[i] = 1, " Szene", " Szenen")
+END FUNCTION
+
+' Eine Linie zu einer Figur, die an dieser Stelle des Buchs noch nicht da war,
+' ist blass wie ihre Karte
+FUNCTION linieNochNicht(b AS Brettlinie) AS BOOLEAN
+    IF b.bez <> NIL THEN RETURN LEFT$(karteWann$(b.bez.von), 4) = "erst" OR LEFT$(karteWann$(b.bez.zu), 4) = "erst"
+    RETURN LEFT$(karteWann$(b.hinweis.von), 4) = "erst" OR LEFT$(karteWann$(b.hinweis.zu), 4) = "erst"
 END FUNCTION
 
 SUB brettKarteMalen(l AS Brettplatz)

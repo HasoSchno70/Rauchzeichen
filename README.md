@@ -432,7 +432,7 @@ etwas kleiner, damit er ganz auf die Karte passt.
   was jeder der beiden über den anderen denkt. Das muss nicht dasselbe sein.
 - **Im Lauf des Buchs:** *Später wird es anders* legt einen neuen Stand an, der ab
   einem Kapitel gilt. Der Regler unter dem Brett geht durch die Kapitel und zeigt, wie
-  es dann steht; wer noch nicht aufgetreten ist, bleibt blass.
+  es dann steht; wer noch nicht aufgetreten ist, bleibt blass, samt seinen Linien.
 - **Mit dem Text verbunden:** Unter jeder Beziehung stehen die Szenen, in denen beide
   vorkommen, und ein Klick öffnet sie. Gepunktete Linien zeigen Figuren, die sich oft
   begegnen und noch keine Beziehung haben; *Hinweise* schaltet sie ab.

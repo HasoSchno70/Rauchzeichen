@@ -3343,6 +3343,11 @@ Kapitel 1: 4 Karten · 1 Beziehung | Nach Kapitel 1 · Ankunft
   Asche 230,0 (Figur, in 3 Szenen); Mira 460,150 (Figur, in 3 Szenen); Torvald 0,150 (Figur, erst in Kapitel 3); Rauk 280,290 (Ein kleiner Drache, der raucht., in 4 Szenen); 
   > Rauk/Mira [Freundschaft] Rauk: traut ihr, mehr als sich | Mira: hält ihn für einen Träumer, der nie fertig wird r_freundschaft
   ? Asche/Rauk 3 Szenen gemeinsam
+Mit Torvald: 4 Karten · 1 Beziehung | Nach Kapitel 1 · Ankunft
+  Asche 230,0 (Figur, in 3 Szenen); Mira 460,150 (Figur, in 3 Szenen); Torvald 0,150 (Figur, erst in Kapitel 3); Rauk 280,290 (Ein kleiner Drache, der raucht., in 4 Szenen); 
+  > Rauk/Mira [Freundschaft] Rauk: traut ihr, mehr als sich | Mira: hält ihn für einen Träumer, der nie fertig wird r_freundschaft
+  - Torvald/Mira [noch offen]  r_ohne blass
+  ? Asche/Rauk 3 Szenen gemeinsam
 Feld geht mit: TRUE Rauk und Mira | Stand 0 TRUE | Freundschaft | gilt von Anfang an | RAUK ÜBER MIRA: traut ihr,
 mehr als sich | MIRA ÜBER RAUK: hält ihn für einen Träumer, der nie fertig wird | GEMEINSAME SZENEN · 3 | spaeter TRUE
 Am Ende: -1 Am Ende des Buchs

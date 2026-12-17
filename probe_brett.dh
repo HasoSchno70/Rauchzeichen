@@ -16,9 +16,9 @@ SUB brettLesen(was AS STRING)
     DIM b AS Brettlinie
     FOR EACH b IN brLinien
         IF b.bez <> NIL THEN
-            PRINT IIF(b.bez = brWahl, "  > ", "  - "); b.bez.von.name; "/"; b.bez.zu.name; " ["; b.titel; "] "; JOIN$(b.texte, " | "); " "; b.farbe
+            PRINT IIF(b.bez = brWahl, "  > ", "  - "); b.bez.von.name; "/"; b.bez.zu.name; " ["; b.titel; "] "; JOIN$(b.texte, " | "); " "; b.farbe; IIF(linieNochNicht(b), " blass", "")
         ELSE
-            PRINT "  ? "; b.hinweis.von.name; "/"; b.hinweis.zu.name; " "; b.titel
+            PRINT "  ? "; b.hinweis.von.name; "/"; b.hinweis.zu.name; " "; b.titel; IIF(linieNochNicht(b), " blass", "")
         END IF
     NEXT
 END SUB
@@ -205,6 +205,16 @@ SUB probeBrettSchritt()
             GTK_SET_VALUE(brRegler, 1)
             beiSignal("br_regler", "value-changed")
             brettLesen("Kapitel 1")
+            ' eine Beziehung zu einer Figur, die erst spaeter auftritt, ist blass wie sie
+            DIM tor, mir AS Karte
+            DIM pl AS Brettplatz
+            FOR EACH pl IN brett.plaetze
+                IF pl.karte.name = "Torvald" THEN tor = pl.karte
+                IF pl.karte.name = "Mira" THEN mir = pl.karte
+            NEXT
+            DIM spaet AS Beziehung = beziehungAnlegen(brett, tor, mir)
+            brettLesen("Mit Torvald")
+            beziehungEntfernen(brett, spaet)
             bzLesen("Feld geht mit")
             GTK_SET_VALUE(brRegler, 3)
             beiSignal("br_regler", "value-changed")
