@@ -1286,7 +1286,8 @@ Projekt geht beim nächsten Start mit derselben Szene wieder auf.
   `#` und `##` werden Teile und Kapitel, `* * *` trennt die Szenen.
 - **Umbauen:** neue Szene (`Strg+Umschalt+Eingabe`), Kapitel oder Teil über
   das **+** unter der Liste; umbenennen mit `F2` (die Datei heißt danach auch
-  so); `Alt+Auf`/`Alt+Ab` verschiebt. Ein Kapitel nimmt seine Szenen mit, ein
+  so); `Alt+Auf`/`Alt+Ab` verschiebt, `Strg+Z` stellt es zurück, solange
+  seither nicht getippt wurde. Ein Kapitel nimmt seine Szenen mit, ein
   Teil seine Kapitel. Hat ein neues Kapitel noch keine Szene, geht nach dem
   Benennen die Tastatur aufs **+**, nicht ins Blatt – dort steht noch die
   vorige Szene; `Eingabe` und *Neue Szene* legen die erste hinein.

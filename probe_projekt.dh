@@ -90,6 +90,12 @@ SUB probeProjektSchritt()
             projektKlick(3)
             beiSignal("eintrag_hoch", "activate")
             projektZeigen("Kapitel nach oben")
+            ' beim Schreiben nimmt Strg+Z das Umstellen zurueck, nicht das Getippte
+            imVerlauf(TRUE)
+            projektZeigen("Strg+Z")
+            PRINT "Getipptes bleibt: "; INSTR(GTK_GET_TEXT$(blatt), "Drei kurze Worte") >= 0
+            imVerlauf(FALSE)
+            projektZeigen("Strg+Y")
             ' Esc laesst den Titel, wie er war
             beiSignal("eintrag_titel", "activate")
             GTK_SET_TEXT(titelFeld, "Verworfen")

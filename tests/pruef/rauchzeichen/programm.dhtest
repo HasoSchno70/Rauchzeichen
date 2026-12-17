@@ -405,6 +405,11 @@ Szene weiter unten: Die Brücke | Der Drache · Abschied | TRUE
   K:Ankunft S:Der Nebel lag schwer über dem Tal=8 S:Am Morgen war alles still=5 K:Abschied >S:[Die Brücke]=3 S:Noch ein Blick zurück=4
 Kapitel nach oben: Die Brücke | Der Drache · Abschied | TRUE
   >K:Abschied S:[Die Brücke]=3 S:Noch ein Blick zurück=4 K:Ankunft S:Der Nebel lag schwer über dem Tal=8 S:Am Morgen war alles still=5
+Strg+Z: Die Brücke | Der Drache · Abschied | TRUE
+  K:Ankunft S:Der Nebel lag schwer über dem Tal=8 S:Am Morgen war alles still=5 >K:Abschied S:[Die Brücke]=3 S:Noch ein Blick zurück=4
+Getipptes bleibt: TRUE
+Strg+Y: Die Brücke | Der Drache · Abschied | TRUE
+  >K:Abschied S:[Die Brücke]=3 S:Noch ein Blick zurück=4 K:Ankunft S:Der Nebel lag schwer über dem Tal=8 S:Am Morgen war alles still=5
 Nach Esc: FALSE Abschied
 Nach einem Klick: FALSE 3
 Leer: In „Nachspiel“ steht noch keine Szene – das + legt die erste an | TRUE FALSE

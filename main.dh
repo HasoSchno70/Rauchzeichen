@@ -473,6 +473,8 @@ DIM statBalken AS ARRAY OF GTKWIDGET
 DIM woerterJetzt AS INTEGER = 0     ' Woerter auf dem Blatt, soweit mitgezaehlt
 DIM umzuegeZurueck AS ARRAY OF Ordnung ' wie es vor jedem Umstellen war (Strg+Z, wo man ordnet)
 DIM umzuegeVor AS ARRAY OF Ordnung     ' und was Strg+Y wiederbringt
+DIM umzuegeAmBlatt AS INTEGER = 0      ' in der Gliederung umgestellt, seit zuletzt getippt wurde: Strg+Z beim Schreiben nimmt das zuerst zurueck
+DIM umzuegeAmBlattVor AS INTEGER = 0   ' und so oft bringt Strg+Y es wieder
 DIM zielOffen AS BOOLEAN = FALSE
 
 ' --- Zustand der Fassungen (ansicht/fassungen.dh) --------------------------------
@@ -1172,8 +1174,8 @@ SUB verlaufKnoepfe()
         GTK_SET_PROPERTY(kZurueck, "sensitive", LEN(umzuegeZurueck) > 0)
         GTK_SET_PROPERTY(kVor, "sensitive", LEN(umzuegeVor) > 0)
     ELSE
-        GTK_SET_PROPERTY(kZurueck, "sensitive", GTK_TEXT_CAN_UNDO(blatt))
-        GTK_SET_PROPERTY(kVor, "sensitive", GTK_TEXT_CAN_REDO(blatt))
+        GTK_SET_PROPERTY(kZurueck, "sensitive", GTK_TEXT_CAN_UNDO(blatt) OR umzuegeAmBlatt > 0)
+        GTK_SET_PROPERTY(kVor, "sensitive", GTK_TEXT_CAN_REDO(blatt) OR umzuegeAmBlattVor > 0)
     END IF
 END SUB
 
@@ -1737,6 +1739,18 @@ SUB imVerlauf(zurueck AS BOOLEAN)
         RETURN
     END IF
     IF feld = blatt AND (druckSichtbar() OR (ueberAn AND NOT vergleichAn())) THEN RETURN
+    ' in der Gliederung umgestellt und seither nicht getippt: erst das Umstellen
+    IF feld = blatt AND zurueck AND umzuegeAmBlatt > 0 THEN
+        umzuegeAmBlatt = umzuegeAmBlatt - 1
+        umzuegeAmBlattVor = umzuegeAmBlattVor + 1
+        umzugImVerlauf(TRUE)
+        RETURN
+    ELSEIF feld = blatt AND NOT zurueck AND umzuegeAmBlattVor > 0 THEN
+        umzuegeAmBlattVor = umzuegeAmBlattVor - 1
+        umzuegeAmBlatt = umzuegeAmBlatt + 1
+        umzugImVerlauf(FALSE)
+        RETURN
+    END IF
     IF feld = blatt THEN textHolen()     ' erst zaehlen, was getippt ist
     DIM vorDem AS STRING = IIF(feld = blatt, GTK_GET_TEXT$(blatt), "")
     DIM ging AS BOOLEAN
@@ -1749,6 +1763,7 @@ SUB imVerlauf(zurueck AS BOOLEAN)
     END IF
     IF ging AND feld = blatt THEN
         tippStand = GTK_GET_TEXT$(blatt)     ' zurueckgeholt: keine verfolgte Aenderung
+        IF zurueck THEN umzuegeAmBlattVor = 0     ' Strg+Y holt zuerst das Blatt wieder
         tabelleMarkeNachVerlauf(vorDem, tippStand, zurueck)
         geholtPruefen()
         textHolen()

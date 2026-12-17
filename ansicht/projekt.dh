@@ -388,6 +388,7 @@ SUB eintragVerschieben(hoch AS BOOLEAN)
     DIM neu AS INTEGER = verschieben(buch, alt, hoch)
     IF neu = alt THEN RETURN
     umzugMerken(vorher)
+    umzuegeAmBlatt = umzuegeAmBlatt + 1
     umgezogen(neu)
 END SUB
 
@@ -397,11 +398,14 @@ SUB umzugMerken(vorher AS Ordnung)
     ARRAY_PUSH(umzuegeZurueck, vorher)
     IF LEN(umzuegeZurueck) > 100 THEN ARRAY_REMOVE_AT(umzuegeZurueck, 0)
     umzuegeVor = []
+    umzuegeAmBlattVor = 0
 END SUB
 
 SUB umzuegeVergessen()
     umzuegeZurueck = []
     umzuegeVor = []
+    umzuegeAmBlatt = 0
+    umzuegeAmBlattVor = 0
     verlaufKnoepfe()
 END SUB
 
