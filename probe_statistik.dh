@@ -126,7 +126,8 @@ SUB probeStatistikSchritt()
             ' --- der Schreibsprint
             pzSprint("Vorher")
             GTK_SET_SELECTED(sprintDauer, 1)
-            GTK_SET_VALUE(sprintZielFeld, 5)
+            ' getippt wie von Hand, ohne Eingabetaste: der Knopf nimmt den Fokus nicht
+            GTK_SET_TEXT(sprintZielFeld, "5")
             GTK_SET_PROPERTY(sprintKnopf, "has-focus", TRUE)
             PRINT "Fokus vorher im Blatt: "; GTK_GET_PROPERTY_BOOL(blatt, "is-focus")
             beiSignal("sprint", "clicked")
