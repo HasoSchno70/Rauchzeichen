@@ -149,8 +149,16 @@ SUB probeDanebenSchritt()
             ' die Szene daneben in den Papierkorb
             eintragEntfernen(2)
             nbLesen("Entfernt")
-            ' Esc fuehrt zurueck aufs Blatt
+            ' daneben wird nur gelesen: Tippen sagt es, Strg+Z laesst das Blatt
             GTK_SET_PROPERTY(nbBlatt, "has-focus", TRUE)
+            melden("")
+            GTK_EVENT_SEND(nbBlatt, "key-press-event", 0, 0, 1, 1, "x")
+            PRINT "Daneben getippt: "; GTK_GET_TEXT$(statusLinks)
+            DIM blattVor AS STRING = GTK_GET_TEXT$(blatt)
+            melden("")
+            imVerlauf(TRUE)
+            PRINT "Strg+Z daneben: "; GTK_GET_TEXT$(blatt) = blattVor; " | "; GTK_GET_TEXT$(statusLinks)
+            ' Esc fuehrt zurueck aufs Blatt
             beiSignal("esc", "activate")
             PRINT "Esc: "; GTK_GET_PROPERTY_BOOL(nbFeld, "visible"); " "; GTK_GET_PROPERTY_BOOL(blatt, "is-focus")
             nbWaehlen(3)

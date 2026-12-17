@@ -2802,6 +2802,8 @@ Umbenannt: TRUE TRUE TRUE | 2 [Auf dem Pfad] TRUE FALSE TRUE TRUE
     Rauk geht heim.
 Entfernt: TRUE TRUE TRUE | 4 [Oben] TRUE TRUE TRUE TRUE
     Oben./
+Daneben getippt: Daneben steht der Text nur zum Lesen – geschrieben wird auf dem Blatt (oder erst tauschen)
+Strg+Z daneben: TRUE | Daneben steht der Text nur zum Lesen – geschrieben wird auf dem Blatt (oder erst tauschen)
 Esc: TRUE TRUE
 Gemerkt: TRUE kapitel:szenen/Oben.md projekt.rauch
 Projekt zu: FALSE FALSE FALSE | 3 [Berg] TRUE TRUE TRUE TRUE

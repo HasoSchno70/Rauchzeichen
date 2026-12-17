@@ -1731,6 +1731,11 @@ END FUNCTION
 
 ' Rueckgaengig und Wiederholen gelten dort, wo geschrieben wird
 SUB imVerlauf(zurueck AS BOOLEAN)
+    ' daneben wird nur gelesen; das Blatt aendert sich nicht ungesehen
+    IF nbFokus() THEN
+        melden(NB_NUR_LESEN)
+        RETURN
+    END IF
     DIM feld AS GTKWIDGET = schreibFeldJetzt()
     ' was man nicht sieht, aendert sich nicht; der Vergleich zeigt es. Wo man
     ' ordnet (Uebersicht, Pinnwand, Zeitstrahl), geht das Umstellen zurueck.

@@ -618,7 +618,8 @@ Aus Stufe 26 – Zwei Texte nebeneinander:
 
 `Strg+F9`, der Knopf oben rechts oder *Ansicht › Zweiter Text daneben* stellt
 links neben das Blatt einen zweiten Text **zum Lesen**. Geschrieben wird weiter
-rechts.
+rechts; wer links tippt oder `Strg+Z` drückt, bekommt unten den Hinweis, und
+das Blatt bleibt, wie es ist.
 
 - **Was dort steht**, wählt man in der Liste im Kopf: eine Szene, ein ganzes
   Kapitel oder einen Teil. Beim ersten Mal ist es die Szene davor, an die man

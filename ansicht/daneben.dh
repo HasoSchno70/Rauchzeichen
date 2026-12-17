@@ -21,6 +21,19 @@ FUNCTION nbFokus() AS BOOLEAN
     RETURN nbSichtbar() AND GTK_GET_PROPERTY_BOOL(nbBlatt, "is-focus")
 END FUNCTION
 
+CONST NB_NUR_LESEN = "Daneben steht der Text nur zum Lesen – geschrieben wird auf dem Blatt (oder erst tauschen)"
+
+' Wer daneben tippt, erfaehrt, dass es dort nicht geht, statt dass still
+' nichts geschieht; Pfeile, Bild auf/ab und Kuerzel bleiben, wie sie sind
+FUNCTION nbTaste(w AS GTKWIDGET) AS BOOLEAN
+    IF GTK_EVENT_HAS("ctrl") OR GTK_EVENT_HAS("alt") THEN RETURN FALSE
+    DIM taste AS STRING = GTK_EVENT_GET_KEY$()
+    IF LEN(taste) = 1 OR INSTR(" space BackSpace Delete Return KP_Enter ssharp ", " " + taste + " ") >= 0 OR RIGHT$(taste, 9) = "diaeresis" THEN
+        melden(NB_NUR_LESEN)
+    END IF
+    RETURN FALSE
+END FUNCTION
+
 ' --- Was daneben steht ---------------------------------------------------------------
 
 ' Woran es wiederzuerkennen ist; "" = nichts
