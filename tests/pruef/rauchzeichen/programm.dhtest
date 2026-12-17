@@ -2952,7 +2952,8 @@ Gestrichen: TRUE 7–8 Uhr, in 30 Tagen: 7 Wörter / 9–10 Uhr, in 30 Tagen: 2 
 Stunden gesichert: T-0 2 09; T-0 7 07; 
 Nur das Buch: TRUE TRUE 0
 Vorher: Los FALSE TRUE | - | Eine feste Zeit lang nur schreiben, ohne zu verbessern. | -
-Der Schreibsprint läuft: 10 Minuten, Ziel 5 Wörter
+Fokus vorher im Blatt: FALSE
+Der Schreibsprint läuft: 10 Minuten, Ziel 5 Wörter | Fokus im Blatt: TRUE
 Läuft: Beenden TRUE FALSE | 10:00 | 2 Wörter von 5 | Sprint 10:00 · 2
 Nach vier: Beenden TRUE FALSE | 6:00 | 5 Wörter von 5 – Ziel erreicht | Sprint 6:00 · 5
 Um: Los FALSE TRUE | - | - | -

@@ -163,6 +163,9 @@ SUB sprintBeginnen()
     melden("Der Schreibsprint läuft: " + mehrzahl$(sprintGeplant, "Minute", "Minuten") + IIF(sprintZielWert > 0, ", Ziel " + woerterText$(sprintZielWert), ""))
     sprintZeigen()
     GTK_TIMEOUT(1000, "sprint_takt:" + STR$(sprintNr))
+    ' gleich losschreiben -- der Fokus bliebe sonst auf dem Knopf, und was man
+    ' tippt, ginge nirgends hin
+    GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
 END SUB
 
 ' Ob er schon um ist oder vorher beendet wird: was er brachte, steht danach in
