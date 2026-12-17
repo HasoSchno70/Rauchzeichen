@@ -592,9 +592,22 @@ CLASS Stellung
     END SUB
 END CLASS
 
+' Ein entfernter Eintrag und wo seine Dateien im Papierkorb liegen ("" = keine)
+CLASS Weggelegt
+    DIM e AS Eintrag
+    DIM stelle AS INTEGER
+    DIM text AS STRING               ' der Text der Szene, ohne den Kommentar im Papierkorb
+    DIM korb AS STRING
+    DIM korbFassungen AS STRING
+END CLASS
+
 CLASS Ordnung
     DIM stellungen AS ARRAY OF Stellung
     DIM wer AS Eintrag               ' was umzog: dorthin geht danach die Wahl
+    ' Vor dem Entfernen gemerkt: was fehlt und wieder kommt (Strg+Z). Danach
+    ' fuer Strg+Y: was dann noch einmal wegfaellt.
+    DIM wieder AS Weggelegt
+    DIM wegnehmen AS Eintrag
 END CLASS
 
 FUNCTION ordnungMerken(p AS Projekt, wer AS Eintrag) AS Ordnung
@@ -608,12 +621,25 @@ FUNCTION ordnungMerken(p AS Projekt, wer AS Eintrag) AS Ordnung
 END FUNCTION
 
 ' Gilt sie noch? Nur, solange genau dieselben Eintraege da sind -- eine neue
-' oder entfernte Szene liesse sich sonst nicht unterbringen
+' oder entfernte Szene liesse sich sonst nicht unterbringen. Ausgenommen ist,
+' was sie selbst zurueckbringt oder wegnimmt.
 FUNCTION ordnungPasst(p AS Projekt, o AS Ordnung) AS BOOLEAN
-    IF LEN(o.stellungen) <> LEN(p.liste) THEN RETURN FALSE
+    DIM soll AS INTEGER = LEN(p.liste)
+    IF o.wieder <> NIL THEN
+        IF eintragStelle(p, o.wieder.e) >= 0 THEN RETURN FALSE
+        soll = soll + 1
+    END IF
+    IF o.wegnehmen <> NIL THEN
+        IF eintragStelle(p, o.wegnehmen) < 0 THEN RETURN FALSE
+        soll = soll - 1
+    END IF
+    IF LEN(o.stellungen) <> soll THEN RETURN FALSE
     DIM s AS Stellung
     FOR EACH s IN o.stellungen
-        IF eintragStelle(p, s.e) < 0 THEN RETURN FALSE
+        IF eintragStelle(p, s.e) < 0 THEN
+            IF o.wieder = NIL THEN RETURN FALSE
+            IF s.e <> o.wieder.e THEN RETURN FALSE
+        END IF
     NEXT
     RETURN TRUE
 END FUNCTION
@@ -621,10 +647,17 @@ END FUNCTION
 ' Stellt sie wieder her (vorher ordnungPasst) und sagt, wo steht, was umzog.
 ' Ein Strang, den es seither nicht mehr gibt, bleibt weg.
 FUNCTION ordnungSetzen(p AS Projekt, o AS Ordnung) AS INTEGER
+    WHILE LEN(p.liste) > LEN(o.stellungen)
+        ARRAY_REMOVE_AT(p.liste, LEN(p.liste) - 1)
+    WEND
     DIM i AS INTEGER
     FOR i = 0 TO LEN(o.stellungen) - 1
         DIM s AS Stellung = o.stellungen[i]
-        p.liste[i] = s.e
+        IF i < LEN(p.liste) THEN
+            p.liste[i] = s.e
+        ELSE
+            ARRAY_PUSH(p.liste, s.e)
+        END IF
         s.e.wann = s.wann
         s.e.straenge = [t FOR t IN s.straenge]
         straengeOrdnen(p, s.e)
@@ -672,13 +705,20 @@ END FUNCTION
 ' Eine Datei des Projekts in seinen Papierkorb legen, ohne eine andere zu
 ' ersetzen; `als` nennt sie dort anders
 SUB inDenPapierkorb(p AS Projekt, datei AS STRING, als AS STRING = "")
-    IF NOT FILE_EXISTS(p.ordner + "/" + datei) THEN RETURN
+    DIM wohin AS STRING = inDenKorb$(p, datei, als)
+END SUB
+
+' Dasselbe, und wohin es kam ("" = die Datei gab es nicht)
+FUNCTION inDenKorb$(p AS Projekt, datei AS STRING, als AS STRING = "") AS STRING
+    IF NOT FILE_EXISTS(p.ordner + "/" + datei) THEN RETURN ""
     DIM korb AS STRING = p.ordner + "/" + PAPIERKORB
     IF NOT DIR_EXISTS(korb) THEN DIR_CREATE(korb)
     DIM name AS STRING = IIF(als = "", BASENAME(datei), als)
     DIM endung AS STRING = MID$(name, INSTRREV(name, "."))
-    FILE_RENAME(p.ordner + "/" + datei, korb + "/" + freierName$(korb, LEFT$(name, LEN(name) - LEN(endung)), "", endung))
-END SUB
+    DIM ziel AS STRING = korb + "/" + freierName$(korb, LEFT$(name, LEN(name) - LEN(endung)), "", endung)
+    FILE_RENAME(p.ordner + "/" + datei, ziel)
+    RETURN ziel
+END FUNCTION
 
 ' Der Ordner, in dem die Fassungen einer Szene liegen: er heisst wie ihre Datei
 FUNCTION fassungsOrdner$(p AS Projekt, datei AS STRING) AS STRING
@@ -690,10 +730,10 @@ SUB fassungenVersetzen(von AS STRING, nach AS STRING)
     IF DIR_EXISTS(von) THEN FILE_RENAME(von, nach)
 END SUB
 
-' Mit ihrer Szene in den Papierkorb
-SUB fassungenWeg(p AS Projekt, datei AS STRING)
+' Mit ihrer Szene in den Papierkorb; sagt, wohin ("" = es gab keine)
+FUNCTION fassungenWeg$(p AS Projekt, datei AS STRING) AS STRING
     DIM von AS STRING = fassungsOrdner$(p, datei)
-    IF NOT DIR_EXISTS(von) THEN RETURN
+    IF NOT DIR_EXISTS(von) THEN RETURN ""
     DIM korb AS STRING = p.ordner + "/" + PAPIERKORB
     IF NOT DIR_EXISTS(korb) THEN DIR_CREATE(korb)
     DIM stamm AS STRING = BASENAME(von) + ", Fassungen"
@@ -704,15 +744,25 @@ SUB fassungenWeg(p AS Projekt, datei AS STRING)
         n = n + 1
     WEND
     FILE_RENAME(von, korb + "/" + name)
-END SUB
+    RETURN korb + "/" + name
+END FUNCTION
 
 ' Nimmt einen Eintrag heraus. Die Datei einer Szene kommt in den Papierkorb
 ' des Projekts, ihre Fassungen ebenso; bei Kapitel und Teil faellt nur die
 ' Ueberschrift weg, die Szenen bleiben stehen. Die letzte Szene bleibt (FALSE).
 FUNCTION entfernen(p AS Projekt, i AS INTEGER) AS BOOLEAN
+    RETURN entfernt(p, i) <> NIL
+END FUNCTION
+
+' Dasselbe; sagt, was wohin kam, damit es zurueck kann (NIL = die letzte Szene)
+FUNCTION entfernt(p AS Projekt, i AS INTEGER) AS Weggelegt
     DIM e AS Eintrag = p.liste[i]
+    DIM w AS Weggelegt = NEW Weggelegt()
+    w.e = e
+    w.stelle = i
     IF e.art = "szene" THEN
-        IF szenenAnzahl(p) = 1 THEN RETURN FALSE
+        IF szenenAnzahl(p) = 1 THEN RETURN NIL
+        w.text = szenenText$(p, e)
         ' was in der Gliederung zu ihr stand, kommt als Kommentar mit
         DIM dazu AS STRING = ""
         IF e.kurz <> "" THEN dazu = LF + "Zusammenfassung: " + e.kurz
@@ -722,13 +772,29 @@ FUNCTION entfernen(p AS Projekt, i AS INTEGER) AS BOOLEAN
         FOR EACH s IN e.straenge
             dazu = dazu + LF + "Strang: " + s.name
         NEXT
-        IF dazu <> "" THEN sicherSchreiben(szenenPfad$(p, e), szenenText$(p, e) + LF + LF + "<!--" + REPLACE$(dazu, "-->", "-- >") + LF + "-->" + LF)
-        inDenPapierkorb(p, e.datei)
-        fassungenWeg(p, e.datei)
+        IF dazu <> "" THEN sicherSchreiben(szenenPfad$(p, e), w.text + LF + LF + "<!--" + REPLACE$(dazu, "-->", "-- >") + LF + "-->" + LF)
+        w.korb = inDenKorb$(p, e.datei)
+        w.korbFassungen = fassungenWeg$(p, e.datei)
     END IF
     ARRAY_REMOVE_AT(p.liste, i)
-    RETURN TRUE
+    RETURN w
 END FUNCTION
+
+' Holt die Dateien eines entfernten Eintrags aus dem Papierkorb zurueck, die
+' Szene ohne den Kommentar. Liegt dort inzwischen eine andere Datei gleichen
+' Namens, bekommt sie einen freien. In die Liste setzt ihn ordnungSetzen.
+SUB zuruecklegen(p AS Projekt, w AS Weggelegt)
+    DIM e AS Eintrag = w.e
+    e.aufBlatt = FALSE
+    IF e.art <> "szene" THEN RETURN
+    DIM ordner AS STRING = p.ordner + "/" + SZENEN_ORDNER
+    IF NOT DIR_EXISTS(ordner) THEN DIR_CREATE(ordner)
+    DIM name AS STRING = BASENAME(e.datei)
+    e.datei = SZENEN_ORDNER + "/" + freierName$(ordner, LEFT$(name, LEN(name) - 3), "")
+    IF w.korb <> "" AND FILE_EXISTS(w.korb) THEN FILE_RENAME(w.korb, szenenPfad$(p, e))
+    IF w.korb <> "" THEN sicherSchreiben(szenenPfad$(p, e), w.text)
+    IF w.korbFassungen <> "" AND DIR_EXISTS(w.korbFassungen) AND NOT DIR_EXISTS(fassungsOrdner$(p, e.datei)) THEN fassungenVersetzen(w.korbFassungen, fassungsOrdner$(p, e.datei))
+END SUB
 
 ' Das Kapitel (sonst der Teil), in dem ein Eintrag steht; "" = davor
 FUNCTION ueberschriftVon$(p AS Projekt, i AS INTEGER) AS STRING

@@ -465,8 +465,21 @@ Titel: Der Drache im Nebel
 # Nachspiel
 Entfernt: Noch ein Blick zurück | Der Drache im Nebel · Abschied | TRUE
   K:Abschied >S:[Noch ein Blick zurück]=4 K:Ankunft S:Der Nebel lag schwer über dem Tal=8 S:Am Morgen war alles still=5 T:Nachspiel
-Meldung: „Die Brücke“ liegt im Papierkorb des Projekts | 4 Wörter · 22 Zeichen · ca. 1 Min. Lesezeit · Projekt 17 Wörter
+Meldung: „Die Brücke“ liegt im Papierkorb des Projekts – Strg+Z holt sie zurück | 4 Wörter · 22 Zeichen · ca. 1 Min. Lesezeit · Projekt 17 Wörter
 Papierkorb: Drei kurze Worte, nicht mehr
+
+<!--
+Zusammenfassung: Sie geht
+-->
+
+Strg+Z nach dem Entfernen: Die Brücke | Der Drache im Nebel · Abschied | TRUE
+  K:Abschied >S:[Die Brücke]=5 S:Noch ein Blick zurück=4 K:Ankunft S:Der Nebel lag schwer über dem Tal=8 S:Am Morgen war alles still=5 T:Nachspiel
+Meldung: Zurückgeholt: „Die Brücke“ | 5 Wörter · 28 Zeichen · ca. 1 Min. Lesezeit · Projekt 22 Wörter
+Zurueck: FALSE TRUE TRUE FALSE Sie geht
+Strg+Y: Noch ein Blick zurück | Der Drache im Nebel · Abschied | TRUE
+  K:Abschied >S:[Noch ein Blick zurück]=4 K:Ankunft S:Der Nebel lag schwer über dem Tal=8 S:Am Morgen war alles still=5 T:Nachspiel
+Meldung: Wiederholt: „Die Brücke“ entfernt | 4 Wörter · 22 Zeichen · ca. 1 Min. Lesezeit · Projekt 17 Wörter
+Wieder im Papierkorb: TRUE
 TRUE
 ## Abschied
 

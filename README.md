@@ -1297,7 +1297,8 @@ Projekt geht beim nächsten Start mit derselben Szene wieder auf.
 - **Blättern:** `Strg+Bild auf`/`Strg+Bild ab` zur vorigen und nächsten Szene,
   auch im Fokus.
 - **Entfernen** heißt: in den Ordner `papierkorb` des Projekts. Fällt ein
-  Kapitel weg, bleiben seine Szenen stehen.
+  Kapitel weg, bleiben seine Szenen stehen. `Strg+Z` holt es zurück, eine
+  Szene samt Angaben und Fassungen, solange seither nicht getippt wurde.
 - **Ganzes Manuskript speichern:** alles in Lesereihenfolge als eine
   Markdown-Datei.
 

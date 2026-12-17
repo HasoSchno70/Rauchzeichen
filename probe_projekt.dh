@@ -136,10 +136,20 @@ SUB probeProjektSchritt()
             projektKlick(1)
             GTK_TEXT_SET_CURSOR(blatt, -1)
             GTK_TEXT_INSERT(blatt, ", nicht mehr")
+            GTK_SET_TEXT(infoKurz, "Sie geht")
             eintragEntfernen(1)
             projektZeigen("Entfernt")
             projektMeldung()
             PRINT "Papierkorb: "; READALL(buchOrdner + "/papierkorb/Die Brücke.md")
+            ' Strg+Z holt sie zurueck, ohne den Kommentar; Strg+Y legt sie wieder weg
+            imVerlauf(TRUE)
+            projektZeigen("Strg+Z nach dem Entfernen")
+            projektMeldung()
+            PRINT "Zurueck: "; FILE_EXISTS(buchOrdner + "/papierkorb/Die Brücke.md"); " "; READALL(szenenPfad$(buch, offenEintrag)) = letzterText; " "; INSTR(letzterText, "nicht mehr") >= 0; " "; INSTR(letzterText, "<!--") >= 0; " "; offenEintrag.kurz
+            imVerlauf(FALSE)
+            projektZeigen("Strg+Y")
+            projektMeldung()
+            PRINT "Wieder im Papierkorb: "; FILE_EXISTS(buchOrdner + "/papierkorb/Die Brücke.md")
             PRINT manuskriptNach(datenOrdner + "/manuskript.md")
             PRINT READALL(datenOrdner + "/manuskript.md");
             ' eine Kopie laesst die Szene, wo sie ist

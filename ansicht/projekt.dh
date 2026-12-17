@@ -426,7 +426,27 @@ SUB umzugImVerlauf(zurueck AS BOOLEAN)
     END IF
     IF NOT stueckeVersorgt() THEN RETURN
     infoHolen()                          ' was rechts getippt ist, gilt noch
+    ' Strg+Y nach dem Zurueckholen: es kommt noch einmal weg
+    IF NOT zurueck AND o.wegnehmen <> NIL THEN
+        DIM noch AS Ordnung = eintragWeg(eintragStelle(buch, o.wegnehmen))
+        IF noch = NIL THEN RETURN
+        ARRAY_REMOVE_AT(umzuegeVor, n - 1)
+        ARRAY_PUSH(umzuegeZurueck, noch)
+        verlaufKnoepfe()
+        melden("Wiederholt: „" + o.wegnehmen.titel + "“ entfernt")
+        RETURN
+    END IF
     DIM jetzt AS Ordnung = ordnungMerken(buch, o.wer)
+    IF o.wieder <> NIL THEN
+        ' aus dem Papierkorb an seine Stelle; Strg+Y nimmt es wieder weg
+        jetzt.wegnehmen = o.wieder.e
+        TRY
+            zuruecklegen(buch, o.wieder)
+        CATCH f
+            GTK_MESSAGE$(fenster, "„" + o.wieder.e.titel + "“ ließ sich nicht zurückholen:" + CHR$(10) + f, "error")
+            RETURN
+        END TRY
+    END IF
     IF zurueck THEN
         ARRAY_REMOVE_AT(umzuegeZurueck, n - 1)
         ARRAY_PUSH(umzuegeVor, jetzt)
@@ -437,6 +457,11 @@ SUB umzugImVerlauf(zurueck AS BOOLEAN)
     DIM stelle AS INTEGER = ordnungSetzen(buch, o)
     IF o.wer = infoEintrag THEN infoZeigen(o.wer)
     umgezogen(stelle)
+    IF o.wieder <> NIL THEN
+        IF o.wieder.e.art = "szene" AND NOT amStueck() THEN szeneZeigen(o.wieder.e)
+        melden("Zurückgeholt: „" + o.wieder.e.titel + "“")
+        RETURN
+    END IF
     melden(IIF(zurueck, "Zurückgenommen: ", "Wiederholt: ") + "„" + o.wer.titel + "“ umgestellt")
 END SUB
 
@@ -478,16 +503,30 @@ SUB umgezogen(neu AS INTEGER)
     verlaufKnoepfe()
 END SUB
 
+' Strg+Z holt es zurueck, solange seither nicht getippt wurde -- wie beim
+' Umstellen in der Gliederung
 SUB eintragEntfernen(i AS INTEGER)
+    DIM e AS Eintrag = buch.liste[i]
+    DIM vorher AS Ordnung = eintragWeg(i)
+    IF vorher = NIL THEN RETURN
+    umzugMerken(vorher)
+    ARRAY_PUSH(umzuegeAmBlatt, vorher)
+    verlaufKnoepfe()
+    melden("„" + e.titel + "“ " + IIF(e.art = "szene", "liegt im Papierkorb des Projekts – Strg+Z holt sie zurück", "entfernt, die Szenen bleiben – Strg+Z holt es zurück"))
+END SUB
+
+' Nimmt den Eintrag heraus und zeigt, was danach kommt. Liefert, wie die
+' Gliederung vorher war, samt dem Weggelegten (NIL = es ging nicht).
+FUNCTION eintragWeg(i AS INTEGER) AS Ordnung
     DIM e AS Eintrag = buch.liste[i]
     stueckFolgen()
     DIM weiter AS Eintrag = offenEintrag
-    IF NOT stueckeVersorgt() THEN RETURN
+    IF NOT stueckeVersorgt() THEN RETURN NIL
     IF e = offenEintrag THEN
         ' in den Papierkorb kommt der Text, wie er auf dem Blatt steht
         textHolen()
         IF geaendert THEN
-            IF NOT speichernNach(pfad, TRUE) THEN RETURN
+            IF NOT speichernNach(pfad, TRUE) THEN RETURN NIL
         END IF
         DIM n AS INTEGER = nachbarSzene(buch, i, TRUE)
         IF n < 0 THEN n = nachbarSzene(buch, i, FALSE)
@@ -496,14 +535,16 @@ SUB eintragEntfernen(i AS INTEGER)
         IF LEN(stuecke) > 1 AND stueckNr = LEN(stuecke) - 1 THEN n = stelleVon(stuecke[stueckNr - 1].eintrag)
         IF n >= 0 THEN weiter = buch.liste[n]
     END IF
+    DIM vorher AS Ordnung = ordnungMerken(buch, e)
     TRY
-        IF NOT entfernen(buch, i) THEN
+        vorher.wieder = entfernt(buch, i)
+        IF vorher.wieder = NIL THEN
             melden("Die letzte Szene bleibt")
-            RETURN
+            RETURN NIL
         END IF
     CATCH f
         GTK_MESSAGE$(fenster, "„" + e.titel + "“ ließ sich nicht entfernen:" + CHR$(10) + f, "error")
-        RETURN
+        RETURN NIL
     END TRY
     titelFeldZu()
     projektSichern()
@@ -517,8 +558,8 @@ SUB eintragEntfernen(i AS INTEGER)
     ELSE
         szeneZeigen(weiter)
     END IF
-    melden("„" + e.titel + "“ " + IIF(e.art = "szene", "liegt im Papierkorb des Projekts", "entfernt, die Szenen bleiben"))
-END SUB
+    RETURN vorher
+END FUNCTION
 
 SUB eintragEntfernenFragen()
     IF NOT projektOffen THEN RETURN
