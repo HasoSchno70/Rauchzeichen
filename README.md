@@ -1412,7 +1412,9 @@ Installer ist nur für den eigenen Rechner: Inkscape liefert die Lizenztexte
 nicht mit, die zum Weitergeben dazugehören.
 
 Auf GitHub macht das der Workflow *Installer*, von Hand oder für ein Tag
-`v<Fassung>` samt Release-Entwurf. `installer/probe.ps1` installiert das
+`v<Fassung>` samt Release-Entwurf. Wird das Tag vor dem Veröffentlichen neu
+gesetzt, bekommt der vorhandene Entwurf nur den neuen Installer, sein Text
+bleibt (`installer/entwurf.sh`). `installer/probe.ps1` installiert das
 Ergebnis, startet es ohne fremdes GTK im Suchweg und entfernt es wieder. Das
 Symbol zeichnet `installer/symbol.dh` aus `installer/symbol.svg`.
 

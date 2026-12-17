@@ -3,7 +3,8 @@
 # Von Hand (Actions, "Installer", Run workflow): der Installer haengt als
 # Datei am Lauf. Auf ein Tag v<fassung> hin zusaetzlich ein Release-ENTWURF,
 # den der Besitzer veroeffentlicht; das Tag muss zur FASSUNG in main.dh
-# passen.
+# passen. Wird das Tag vor dem Veroeffentlichen neu gesetzt, bekommt der
+# vorhandene Entwurf nur neue Dateien, sein Text bleibt (installer/entwurf.sh).
 #
 # GTK 3 kommt frisch von MSYS2, samt Lizenztexten und der Liste der Pakete
 # (gtk3\PAKETE.txt im Programm). Gesammelt und gepackt wird es von
@@ -113,6 +114,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v7
         with:
           name: Rauchzeichen-Setup
@@ -120,6 +122,4 @@ jobs:
       - name: Release-Entwurf
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          cd dist && sha256sum *.exe > SHA256SUMS.txt && cd ..
-          gh release create "$GITHUB_REF_NAME" dist/* -R "$GITHUB_REPOSITORY" --draft --title "Rauchzeichen ${GITHUB_REF_NAME#v}" --generate-notes
+        run: bash installer/entwurf.sh "$GITHUB_REF_NAME" dist
