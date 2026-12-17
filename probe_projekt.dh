@@ -103,6 +103,17 @@ SUB probeProjektSchritt()
             imVerlauf(TRUE)
             projektZeigen("Getippt, dann Strg+Z")
             PRINT "Das x ist weg: "; GTK_GET_TEXT$(blatt) = ohneX
+            ' in der Gliederung umgestellt, auf der Uebersicht zurueckgenommen:
+            ' beim Schreiben gilt Strg+Z dann wieder dem Blatt, nicht einem
+            ' aelteren Umstellen
+            beiSignal("eintrag_runter", "activate")
+            uebersichtSetzen(TRUE)
+            imVerlauf(TRUE)
+            uebersichtSetzen(FALSE)
+            melden("")
+            imVerlauf(TRUE)
+            projektZeigen("Uebersicht zurueck, dann Strg+Z")
+            PRINT "Meldung: ["; GTK_GET_TEXT$(statusLinks); "]"
             ' Esc laesst den Titel, wie er war
             beiSignal("eintrag_titel", "activate")
             GTK_SET_TEXT(titelFeld, "Verworfen")

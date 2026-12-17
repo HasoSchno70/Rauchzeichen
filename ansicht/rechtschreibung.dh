@@ -231,8 +231,8 @@ SUB tippen()
     IF aendVerfolgen AND vonHand THEN aendNachziehen(vorher, rueck)
     ' wer schreibt, dem gilt Strg+Z wieder dem Blatt, nicht dem Umstellen davor
     IF vonHand AND tippStand <> vorher THEN
-        umzuegeAmBlatt = 0
-        umzuegeAmBlattVor = 0
+        umzuegeAmBlatt = []
+        umzuegeAmBlattVor = []
     END IF
 END SUB
 

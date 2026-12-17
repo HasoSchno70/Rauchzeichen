@@ -388,7 +388,7 @@ SUB eintragVerschieben(hoch AS BOOLEAN)
     DIM neu AS INTEGER = verschieben(buch, alt, hoch)
     IF neu = alt THEN RETURN
     umzugMerken(vorher)
-    umzuegeAmBlatt = umzuegeAmBlatt + 1
+    ARRAY_PUSH(umzuegeAmBlatt, vorher)
     umgezogen(neu)
 END SUB
 
@@ -398,14 +398,14 @@ SUB umzugMerken(vorher AS Ordnung)
     ARRAY_PUSH(umzuegeZurueck, vorher)
     IF LEN(umzuegeZurueck) > 100 THEN ARRAY_REMOVE_AT(umzuegeZurueck, 0)
     umzuegeVor = []
-    umzuegeAmBlattVor = 0
+    umzuegeAmBlattVor = []
 END SUB
 
 SUB umzuegeVergessen()
     umzuegeZurueck = []
     umzuegeVor = []
-    umzuegeAmBlatt = 0
-    umzuegeAmBlattVor = 0
+    umzuegeAmBlatt = []
+    umzuegeAmBlattVor = []
     verlaufKnoepfe()
 END SUB
 
@@ -438,6 +438,35 @@ SUB umzugImVerlauf(zurueck AS BOOLEAN)
     IF o.wer = infoEintrag THEN infoZeigen(o.wer)
     umgezogen(stelle)
     melden(IIF(zurueck, "Zurückgenommen: ", "Wiederholt: ") + "„" + o.wer.titel + "“ umgestellt")
+END SUB
+
+' Ob das, was Strg+Z (Strg+Y) beim Umstellen als naechstes naehme, in der
+' Gliederung umgestellt wurde, seit zuletzt getippt wurde -- nicht im
+' Zeitstrahl oder auf der Pinnwand, und nicht schon dort zurueckgenommen
+FUNCTION umzugAmBlatt(zurueck AS BOOLEAN) AS BOOLEAN
+    IF zurueck THEN
+        IF LEN(umzuegeZurueck) = 0 OR LEN(umzuegeAmBlatt) = 0 THEN RETURN FALSE
+        RETURN umzuegeZurueck[LEN(umzuegeZurueck) - 1] = umzuegeAmBlatt[LEN(umzuegeAmBlatt) - 1]
+    END IF
+    IF LEN(umzuegeVor) = 0 OR LEN(umzuegeAmBlattVor) = 0 THEN RETURN FALSE
+    RETURN umzuegeVor[LEN(umzuegeVor) - 1] = umzuegeAmBlattVor[LEN(umzuegeAmBlattVor) - 1]
+END FUNCTION
+
+' Strg+Z (Strg+Y) beim Schreiben fuer ein Umstellen aus der Gliederung: was
+' dabei auf den anderen Stapel kommt, gehoert danach auch der Gliederung
+SUB umzugAmBlattImVerlauf(zurueck AS BOOLEAN)
+    DIM n AS INTEGER = IIF(zurueck, LEN(umzuegeZurueck), LEN(umzuegeVor))
+    umzugImVerlauf(zurueck)
+    IF zurueck THEN
+        IF LEN(umzuegeZurueck) >= n THEN RETURN          ' nichts geschah
+        ARRAY_REMOVE_AT(umzuegeAmBlatt, LEN(umzuegeAmBlatt) - 1)
+        ARRAY_PUSH(umzuegeAmBlattVor, umzuegeVor[LEN(umzuegeVor) - 1])
+    ELSE
+        IF LEN(umzuegeVor) >= n THEN RETURN
+        ARRAY_REMOVE_AT(umzuegeAmBlattVor, LEN(umzuegeAmBlattVor) - 1)
+        ARRAY_PUSH(umzuegeAmBlatt, umzuegeZurueck[LEN(umzuegeZurueck) - 1])
+    END IF
+    verlaufKnoepfe()
 END SUB
 
 ' Der Eintrag steht jetzt an dieser Stelle
