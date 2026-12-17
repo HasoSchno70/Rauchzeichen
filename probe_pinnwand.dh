@@ -69,8 +69,12 @@ SUB probePinnSchritt()
             pinnStehtAuf("Auf")
             pinnLesen("Buch")
             ' waehlen: die Angaben rechts folgen, der Text bleibt zu
+            GTK_SET_PROPERTY(pinnTeile[3].knopf, "has-focus", TRUE)
             beiSignal("pinn_wahl:3", "focus-in-event")
             PRINT "Gewaehlt: "; offenEintrag.titel; ", rechts "; GTK_GET_TEXT$(infoTitel); ", Wand "; ueberAls = "pinn" AND ueberAn
+            ' ein Fokus, der verspaetet kommt, waehlt nichts mehr
+            beiSignal("pinn_wahl:2", "focus-in-event")
+            PRINT "Verspaetet: "; offenEintrag.titel
             GTK_SET_SELECTED(infoStand, 4)
             beiSignal("info_stand", "changed")
             GTK_SET_TEXT(infoKurz, !"Zwei am Hang.\nMehr nicht.")

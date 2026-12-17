@@ -58,6 +58,12 @@ SUB strangPlatte()
 END SUB
 
 ' Karte `von` auf `wo` ziehen, dort an y (Anteil der Hoehe)
+' Die Karte bekommt den Fokus, wie mit der Tastatur
+SUB strangKarteWaehlen(n AS INTEGER)
+    GTK_SET_PROPERTY(strangTeile[n].knopf, "has-focus", TRUE)
+    beiSignal("strang_wahl:" + STR$(n), "focus-in-event")
+END SUB
+
 SUB strangSchieben(was AS STRING, von AS INTEGER, wo AS STRING, y AS FLOAT)
     DIM w AS GTKWIDGET = strangWidget(wo)
     GTK_DROP_SEND(w, STR$(von), 5, INT(GTK_GET_HEIGHT(w) * y))
@@ -111,14 +117,17 @@ SUB probeStrangSchritt()
             strangPlatte()
         CASE 4
             ' im Feld der Szene: Zeit und Straenge
-            beiSignal("strang_wahl:0", "focus-in-event")
+            strangKarteWaehlen(0)
             wannLesen("Gewaehlt")
+            ' ein Fokus, der verspaetet kommt, waehlt nichts mehr
+            beiSignal("strang_wahl:1", "focus-in-event")
+            wannLesen("Verspaetet")
             GTK_SET_CHECKED(infoStrangKnoepfe[0], TRUE)
             wannTippen("3. Mai 1890, abends")
         CASE 5
             wannLesen("Mit Zeit")
             strangLesen("Nebel hat einen Strang")
-            beiSignal("strang_wahl:1", "focus-in-event")
+            strangKarteWaehlen(1)
             wannLesen("Zweite")
             wannTippen("gestern")
             wannLesen("Unverstanden")
@@ -127,7 +136,7 @@ SUB probeStrangSchritt()
             GTK_SET_CHECKED(infoStrangKnoepfe[1], TRUE)
         CASE 6
             strangLesen("Rueckblende")
-            beiSignal("strang_wahl:3", "focus-in-event")
+            strangKarteWaehlen(3)
             wannLesen("Dritte")
             ' einen Strang von hier aus
             GTK_SET_TEXT(infoStrangNeu, "Die Glocke")

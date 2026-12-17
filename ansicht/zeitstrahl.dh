@@ -543,6 +543,10 @@ FUNCTION strangBefehl(tag AS STRING) AS BOOLEAN
             strangFall(wo)
         CASE "strang_wahl", "strang_klick", "strang_auf"
             IF i >= LEN(strangTeile) THEN RETURN TRUE
+            ' der Fokus meldet sich ueber die Warteschlange, also spaeter: ist er
+            ' schon weitergezogen, waehlt er nichts mehr -- sonst holten sich zwei
+            ' Karten, deren Szenen er umschaltet, den Fokus ewig gegenseitig
+            IF was = "strang_wahl" AND NOT GTK_GET_PROPERTY_BOOL(strangTeile[i].knopf, "is-focus") THEN RETURN TRUE
             DIM e AS Eintrag = ueberZeilen[strangTeile[i].zeile].eintrag
             DIM zweiter AS BOOLEAN = was = "strang_klick" AND pinnKlick = "s" + wo AND MILLIS() - pinnKlickZeit < DOPPELKLICK_MS
             IF was = "strang_auf" OR zweiter THEN

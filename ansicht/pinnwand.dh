@@ -276,6 +276,10 @@ FUNCTION pinnBefehl(tag AS STRING, signal AS STRING) AS BOOLEAN
     DIM von AS INTEGER
     SELECT CASE LEFT$(tag, trenn)
         CASE "pinn_wahl"
+            ' ein Fokus, der schon weitergezogen ist, waehlt nichts mehr (wie im Zeitstrahl)
+            DIM k AS INTEGER = INT(VAL(REPLACE$(wo, "+", "")))
+            IF k >= LEN(pinnTeile) THEN RETURN TRUE
+            IF NOT GTK_GET_PROPERTY_BOOL(pinnTeile[k].knopf, "is-focus") THEN RETURN TRUE
             ueberWaehle(e)
         CASE "pinn_klick"
             IF wo = pinnKlick AND MILLIS() - pinnKlickZeit < DOPPELKLICK_MS THEN

@@ -949,6 +949,7 @@ Buch 3atksstks: 3 Szenen · 10 Wörter
   - Glocke | 1 Szene · 2 Wörter | kf1 +
   - Anna bleibt | Anna bleibt. | Anna |  | 2 | kf1
 Gewaehlt: Anna sieht Rauk, rechts Anna sieht Rauk, Wand TRUE
+Verspaetet: Anna sieht Rauk
 Angaben 3atksstks: 3 Szenen · 10 Wörter · ● 1 Fertig · 2 ohne Stand
   - TAL | 2 Szenen · 8 Wörter | kf-1
   - Nebel | 2 Szenen · 8 Wörter | kf0 +
@@ -1109,6 +1110,7 @@ Esc: Neuer Strang TRUE
     # Glocke
     Anna bleibt [] 
 Gewaehlt: Rauk geht leise [] [] FALSE --
+Verspaetet: Rauk geht leise [] [] FALSE --
 Mit Zeit: Rauk geht leise [3. Mai 1890, abends] [Samstag, 3. Mai 1890 · abends] TRUE X-
 Nebel hat einen Strang: Rauks Suche 1 Szene; Das Dorf noch keine Szene; (ohne) 2 Szenen; 3 Karten
   [TAL] 6 Wörter
