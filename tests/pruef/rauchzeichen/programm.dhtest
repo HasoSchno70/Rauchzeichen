@@ -3505,7 +3505,7 @@ Knoepfe links: TRUE FALSE FALSE
 Rechts: |              a |  b  |/| -------------: | :-: |/| la[]ng und breit |  x  |
 Knoepfe: FALSE FALSE TRUE
 Derselbe Knopf: | a              |  b  |/| -------------- | :-: |/| la[]ng und breit |  x  |
-Angebot: - tab:reihe+=Reihe darunter tab:spalte+=Spalte rechts daneben tab:reihe-=Reihe entfernen tab:spalte-=Spalte entfernen tab:glatt=Spalten ausrichten
+Angebot: - tab:reihe+@53=Reihe darunter tab:spalte+@53=Spalte rechts daneben tab:reihe-@53=Reihe entfernen tab:spalte-@53=Spalte entfernen tab:glatt@53=Spalten ausrichten
 Ein Strich davor: TRUE
 Daneben: 0
 Auszeichnung: TRUE TRUE TRUE FALSE
@@ -3513,6 +3513,7 @@ Leerzeichen: | a []             |  b  |/| -------------- | :-: |/| lang und brei
 Wort dahinter: | a c[]            |  b  |/| -------------- | :-: |/| lang und breit |  x  |
 Breiteste Zelle: | a c              |  b  |/| ---------------- | :-: |/| lang und breit x[] |  x  |
 Ersetzt in der Zelle: | alpha und gamma und delta[] |  b  |/| ------------------------- | :-: |/| lang und breit x          |  x  |
+Reihe am Klick: | a   | b   |/| --- | --- |/| x   | y   |/| []    |     |//Danach.
 Ohne Trennzeile: FALSE
 Tab ohne Tabelle: | k	[]ein Kopf/Text
 Ende.

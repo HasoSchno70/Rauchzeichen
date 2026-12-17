@@ -23,6 +23,13 @@ FUNCTION tabelleBefehl(tag AS STRING) AS BOOLEAN
     IF tag <> "tabelle_neu" AND LEFT$(tag, 4) <> "tab:" THEN RETURN FALSE
     textHolen()
     DIM pos AS INTEGER = GTK_TEXT_GET_CURSOR(blatt)
+    ' aus dem Rechtsklick: die Stelle, auf die er fiel ("tab:reihe+@123")
+    DIM bei AS INTEGER = INSTR(tag, "@")
+    IF bei >= 0 THEN
+        pos = CLAMP(VAL(MID$(tag, bei + 1)), 0, LEN(letzterText))
+        tag = LEFT$(tag, bei)
+        GTK_TEXT_SET_CURSOR(blatt, pos)
+    END IF
     IF tag = "tabelle_neu" THEN
         IF tabelleIn(letzterText, pos) <> NIL THEN
             melden("Hier steht schon eine Tabelle")
@@ -66,11 +73,12 @@ FUNCTION tabelleTaste(w AS GTKWIDGET) AS BOOLEAN
     RETURN TRUE
 END FUNCTION
 
-' Was das Rechtsklick-Menue in einer Tabelle anbietet ("tag<TAB>Text")
+' Was das Rechtsklick-Menue in einer Tabelle anbietet ("tag<TAB>Text"); die
+' Befehle gelten der Stelle des Klicks, nicht der Schreibmarke
 FUNCTION tabellenAngebot(stelle AS INTEGER) AS ARRAY OF STRING
     DIM aus AS ARRAY OF STRING
     IF stelle < 0 OR tabelleIn(letzterText, stelle) = NIL THEN RETURN aus
-    DIM t AS STRING = CHR$(9)
+    DIM t AS STRING = "@" + STR$(stelle) + CHR$(9)
     RETURN ["-", "tab:reihe+" + t + "Reihe darunter", "tab:spalte+" + t + "Spalte rechts daneben", "tab:reihe-" + t + "Reihe entfernen", "tab:spalte-" + t + "Spalte entfernen", "tab:glatt" + t + "Spalten ausrichten"]
 END FUNCTION
 
