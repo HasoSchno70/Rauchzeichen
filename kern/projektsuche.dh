@@ -120,9 +120,16 @@ END FUNCTION
 ' Die Zeile um einen Treffer: (davor, er selbst, danach), auf einer Zeile
 FUNCTION fundAuszug(text AS STRING, stelle AS INTEGER, laenge AS INTEGER) AS TUPLE
     DIM a AS INTEGER = zeilenAnfang(text, stelle)
+    ' in einer Tabellenreihe stehen die Zellen mit " · " dazwischen, ohne Striche und Fuellraum
+    DIM reihe AS BOOLEAN = tabelleIn(text, stelle) <> NIL
     text = auszugOhneNotizen$(ohneFarben$(text, CHR$(1)), stelle, laenge, CHR$(1))
     DIM e AS INTEGER = zeilenEnde(text, stelle + laenge)
     DIM vorn AS STRING = REPLACE$(MID$(text, a, stelle - a), CHR$(1), "")
+    DIM rest AS STRING = REPLACE$(MID$(text, stelle + laenge, e - stelle - laenge), CHR$(1), "")
+    IF reihe THEN
+        vorn = REGEX_REPLACE(REGEX_REPLACE(vorn, "^\s*\|\s*", ""), "\s*\|\s*", " · ")
+        rest = REGEX_REPLACE(REGEX_REPLACE(rest, "\s*\|\s*$", ""), "\s*\|\s*", " · ")
+    END IF
     IF LEN(vorn) > AUSZUG_VORN THEN
         ' am Anfang eines Worts beginnen
         vorn = RIGHT$(vorn, AUSZUG_VORN)
@@ -132,7 +139,6 @@ FUNCTION fundAuszug(text AS STRING, stelle AS INTEGER, laenge AS INTEGER) AS TUP
     ELSE
         vorn = REGEX_REPLACE(vorn, "^(?:#{1,3} |(?:> ?)?(?::-:|-:) |> |- )", "")
     END IF
-    DIM rest AS STRING = REPLACE$(MID$(text, stelle + laenge, e - stelle - laenge), CHR$(1), "")
     DIM hinten AS STRING = LEFT$(rest, AUSZUG_HINTEN)
     IF LEN(hinten) < LEN(rest) THEN hinten = hinten + "…"
     RETURN (vorn, MID$(text, stelle, laenge), RTRIM$(hinten))

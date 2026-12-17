@@ -332,6 +332,9 @@ a("Der Pfarrer sang.<!-- ✓ Hier noch die Orgel beschreiben --> Dann", "Orgel")
 a("Am Ofen^[Ein Kachelofen aus Meißen.] stand sie.", "Kachel")
 a("Ein <!-- und --> hier", "<!--")
 a("Er ging. <!-- Notiz --> Dann kam Rauk.", "Rauk")
+' in einer Tabelle ohne Striche und Fuellraum
+a("| Was                | Wie     |" + LF + "| ------------------ | ------- |" + LF + "| Brot für die Reise | 2 Laibe |", "Reise")
+a("| Was                | Wie     |" + LF + "| ------------------ | ------- |" + LF + "| Brot für die Reise | 2 Laibe |", "Laibe")
 --- datei rz.dh
 IMPORT "regex"
 IMPORT "{sammlung}/../../../kern/text.dh"
@@ -383,6 +386,8 @@ DIM drei AS Eintrag = p.liste[3]
 [Ein ][Kachel][ofen aus Meißen.]
 [][<!--][ und]
 [Er ging. Dann kam ][Rauk][.]
+[Brot für die ][Reise][ · 2 Laibe]
+[Brot für die Reise · 2 ][Laibe][]
 
 === ersetzen und zuruecknehmen
 IMPORT "rz.dh"
