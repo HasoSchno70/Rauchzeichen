@@ -1349,8 +1349,9 @@ Treffer leuchten, „3 von 12“, Ersetzen einzeln oder alle auf einmal.
 ein Schritt, eine Formatierung oder „Alle ersetzen“ ebenfalls.
 
 **Fokus** (`F11`, `Esc` zurück): nur noch die Seite im Vollbild, alles außer
-der Zeile, in der man schreibt, verblasst, und die Zeile bleibt in der Mitte
-wie in einer Schreibmaschine.
+der Zeile, in der man schreibt, verblasst -- auch der farbige Grund von Notizen,
+Tabellen und Briefen --, und die Zeile bleibt in der Mitte wie in einer
+Schreibmaschine.
 
 Aus Stufe 1:
 

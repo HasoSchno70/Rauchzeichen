@@ -970,6 +970,9 @@ SUB tagsFaerben(ziel AS GTKWIDGET)
     GTK_TEXT_TAG_SET(ziel, "nahtoben", "foreground", farbe$(t, "akzent"))
     GTK_TEXT_TAG_SET(ziel, "fest", "editable", FALSE)
     GTK_TEXT_TAG_SET(ziel, "fern", "foreground", farbe$(t, "fern"))
+    ' auch der Grund einer Notiz, Tabelle oder eines Briefs zoege den Blick auf sich
+    GTK_TEXT_TAG_SET(ziel, "fern", "background", farbe$(t, "seite"))
+    GTK_TEXT_TAG_SET(ziel, "fern", "paragraph-background", farbe$(t, "seite"))
 END SUB
 
 SUB ansichtAnwenden()

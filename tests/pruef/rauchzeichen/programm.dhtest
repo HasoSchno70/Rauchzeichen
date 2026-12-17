@@ -2867,6 +2867,8 @@ TRUE
 Im Vergleich: 25 % 0.7 mitte | 5 % 4.0 mitte
 Der von damals: TRUE 25 % 0.7 mitte | -
 Zurueck am Blatt: - | 5 % 4.0 mitte
+Im Fokus: Notiz FALSE Tabelle FALSE
+Ohne Fokus: Notiz TRUE Tabelle TRUE
 Ende.
 
 === ausrichten: knoepfe, menue, eingabetaste, strg+z

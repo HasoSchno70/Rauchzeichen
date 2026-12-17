@@ -41,6 +41,24 @@ FUNCTION bbSehen$(w AS GTKWIDGET, farbe AS INTEGER) AS STRING
     RETURN STR$(INT(100.0 * breit / (ganz - links - rechtsFrei) + 0.5)) + " % " + STR$(INT(10.0 * (y1 - y0 + 1) / breit + 0.5) / 10) + IIF(ABS(mitte) <= 1, " mitte", " daneben")
 END FUNCTION
 
+' Ob eine Farbe des Blatts als Flaeche zu sehen ist -- ein paar Punkte am
+' Rand blasser Buchstaben treffen sie auch
+FUNCTION bbFlaeche(w AS GTKWIDGET, name AS STRING) AS BOOLEAN
+    DIM datei AS STRING = datenOrdner + "/blick.png"
+    GTK_SNAPSHOT(w, datei)
+    DIM b AS IMAGE = LOADIMAGE(datei)
+    DIM f AS STRING = farbe$(thema, name)
+    DIM soll AS INTEGER = RGB(farbKanal(f, 0), farbKanal(f, 1), farbKanal(f, 2)) BAND 16777215
+    DIM n, x, y AS INTEGER
+    FOR y = 0 TO IMAGE_HEIGHT(b) - 1
+        FOR x = 0 TO IMAGE_WIDTH(b) - 1
+            IF (GETPIXEL(b, x, y) BAND 16777215) = soll THEN n = n + 1
+        NEXT
+    NEXT
+    IMAGE_FREE(b)
+    RETURN n > 1000
+END FUNCTION
+
 SUB bbMalen(datei AS STRING, w AS INTEGER, h AS INTEGER, farbe AS INTEGER)
     DIM b AS IMAGE = IMAGE_NEW(w, h, farbe)
     IMAGE_SAVE(b, datei, FALSE)
@@ -181,6 +199,17 @@ SUB probeBlattbilderSchritt()
             uebersichtSetzen(FALSE)
         CASE 20
             PRINT "Zurueck am Blatt: "; bbSehen$(blatt, bbRot); " | "; bbSehen$(blatt, bbGruen)
+            ' im Fokus verblasst auch der Grund einer Notiz oder Tabelle weiter weg
+            GTK_SET_TEXT(blatt, !"Hier wird geschrieben.\n\nDanach <!-- Eine Notiz mit etwas Text --> und mehr.\n\n| Was | Wie viel |\n| --- | -------- |\n| Brot | 2 Laibe |\n")
+            textHolen()
+            auszeichnen()
+            GTK_TEXT_SET_CURSOR(blatt, 3)
+            fokusSetzen(TRUE)
+        CASE 21
+            PRINT "Im Fokus: Notiz "; bbFlaeche(blatt, "notiz"); " Tabelle "; bbFlaeche(blatt, "tabelle")
+            fokusSetzen(FALSE)
+        CASE 22
+            PRINT "Ohne Fokus: Notiz "; bbFlaeche(blatt, "notiz"); " Tabelle "; bbFlaeche(blatt, "tabelle")
             geaendert = FALSE
             beiSignal("beenden", "activate")
             RETURN
