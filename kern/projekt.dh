@@ -608,6 +608,9 @@ CLASS Ordnung
     ' fuer Strg+Y: was dann noch einmal wegfaellt.
     DIM wieder AS Weggelegt
     DIM wegnehmen AS Eintrag
+    ' Vor dem Umbenennen: wer, und wie er hiess
+    DIM umbenannt AS Eintrag
+    DIM titel AS STRING
 END CLASS
 
 FUNCTION ordnungMerken(p AS Projekt, wer AS Eintrag) AS Ordnung

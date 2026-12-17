@@ -377,6 +377,7 @@ SUB eintragNeu(art AS STRING, bei AS INTEGER = -1)
         kapitelZeigen()
     END IF
     titelFeldAuf(buch.liste[i])
+    titelNeuEintrag = buch.liste[i]
 END SUB
 
 SUB eintragVerschieben(hoch AS BOOLEAN)
@@ -437,6 +438,14 @@ SUB umzugImVerlauf(zurueck AS BOOLEAN)
         RETURN
     END IF
     DIM jetzt AS Ordnung = ordnungMerken(buch, o.wer)
+    DIM hiess AS STRING
+    IF o.umbenannt <> NIL THEN
+        ' der andere Name, samt Datei und Fassungen; Strg+Y (Strg+Z) tauscht wieder
+        hiess = o.umbenannt.titel
+        jetzt.umbenannt = o.umbenannt
+        jetzt.titel = hiess
+        IF NOT eintragUmbenennen(o.umbenannt, o.titel) THEN RETURN
+    END IF
     IF o.wieder <> NIL THEN
         ' aus dem Papierkorb an seine Stelle; Strg+Y nimmt es wieder weg
         jetzt.wegnehmen = o.wieder.e
@@ -457,6 +466,11 @@ SUB umzugImVerlauf(zurueck AS BOOLEAN)
     DIM stelle AS INTEGER = ordnungSetzen(buch, o)
     IF o.wer = infoEintrag THEN infoZeigen(o.wer)
     umgezogen(stelle)
+    IF o.umbenannt <> NIL THEN
+        titelAktualisieren()
+        melden(IIF(zurueck, "Zurückgenommen: ", "Wiederholt: ") + "„" + hiess + "“ heißt " + IIF(zurueck, "wieder", "jetzt") + " „" + o.umbenannt.titel + "“")
+        RETURN
+    END IF
     IF o.wieder <> NIL THEN
         IF o.wieder.e.art = "szene" AND NOT amStueck() THEN szeneZeigen(o.wieder.e)
         melden("Zurückgeholt: „" + o.wieder.e.titel + "“")
@@ -637,6 +651,7 @@ SUB titelFeldZu()
     END IF
     titelOffen = FALSE
     titelEintrag = NIL
+    titelNeuEintrag = NIL
     titelFeldWeg()
     IF leer = NIL THEN
         arbeitsfeldFokus()
@@ -675,7 +690,15 @@ SUB titelUebernehmen()
         naviZeigen()
     ELSE
         IF NOT stueckeVersorgt() THEN RETURN
+        DIM vorher AS Ordnung = ordnungMerken(buch, titelEintrag)
+        vorher.umbenannt = titelEintrag
+        vorher.titel = titelEintrag.titel
         IF NOT eintragUmbenennen(titelEintrag, neu) THEN RETURN
+        ' Strg+Z benennt zurueck -- nicht den ersten Namen von etwas eben Angelegtem
+        IF titelEintrag.titel <> vorher.titel AND titelEintrag <> titelNeuEintrag THEN
+            umzugMerken(vorher)
+            ARRAY_PUSH(umzuegeAmBlatt, vorher)
+        END IF
         titelFeldWeg()                   ' es soll nicht noch einmal aufgehen
         projektListeBauen(stelleVon(titelEintrag))
     END IF
@@ -685,6 +708,7 @@ SUB titelUebernehmen()
     titelAktualisieren()
     kapitelZeigen()
     titelFeldZu()
+    verlaufKnoepfe()
 END SUB
 
 ' --- Manuskript --------------------------------------------------------------------

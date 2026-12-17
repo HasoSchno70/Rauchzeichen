@@ -114,6 +114,29 @@ SUB probeProjektSchritt()
             imVerlauf(TRUE)
             projektZeigen("Uebersicht zurueck, dann Strg+Z")
             PRINT "Meldung: ["; GTK_GET_TEXT$(statusLinks); "]"
+            ' F2 benennt um, samt Datei; Strg+Z benennt zurueck, Strg+Y wieder
+            DIM vorOffen AS Eintrag = offenEintrag
+            DIM b AS INTEGER
+            FOR b = 0 TO LEN(buch.liste) - 1
+                IF buch.liste[b].titel = "Die Brücke" THEN projektKlick(b)
+            NEXT
+            DIM steg AS Eintrag = offenEintrag
+            beiSignal("eintrag_titel", "activate")
+            titelTippen("Der Steg")
+            PRINT "Umbenannt: "; offenEintrag.titel; " "; FILE_EXISTS(buchOrdner + "/szenen/Der Steg.md"); " "; GTK_GET_PROPERTY_BOOL(kZurueck, "sensitive")
+            imVerlauf(TRUE)
+            projektMeldung()
+            PRINT "Strg+Z: "; offenEintrag.titel; " "; FILE_EXISTS(buchOrdner + "/szenen/Die Brücke.md"); " "; FILE_EXISTS(buchOrdner + "/szenen/Der Steg.md"); " "; BASENAME(pfad); " "; INSTR(READALL(buchOrdner + "/projekt.rauch"), "Die Brücke") >= 0
+            imVerlauf(FALSE)
+            projektMeldung()
+            PRINT "Strg+Y: "; offenEintrag.titel; " "; FILE_EXISTS(buchOrdner + "/szenen/Der Steg.md")
+            imVerlauf(TRUE)
+            ' was danach kommt, braucht den alten Namen, auch wenn Strg+Z versagte
+            IF steg.titel <> "Die Brücke" OR INSTR(steg.datei, "Die Brücke.md") < 0 THEN
+                steg.titel = "Der Steg"
+                eintragUmbenennen(steg, "Die Brücke")
+            END IF
+            projektKlick(stelleVon(vorOffen))
             ' Esc laesst den Titel, wie er war
             beiSignal("eintrag_titel", "activate")
             GTK_SET_TEXT(titelFeld, "Verworfen")

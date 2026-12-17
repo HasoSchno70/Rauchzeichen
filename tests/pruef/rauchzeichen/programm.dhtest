@@ -446,6 +446,11 @@ Das x ist weg: TRUE
 Uebersicht zurueck, dann Strg+Z: Die Brücke | Der Drache · Abschied | TRUE
   >K:Abschied S:[Die Brücke]=3 S:Noch ein Blick zurück=4 K:Ankunft S:Der Nebel lag schwer über dem Tal=8 S:Am Morgen war alles still=5
 Meldung: []
+Umbenannt: Der Steg TRUE TRUE
+Meldung: Zurückgenommen: „Der Steg“ heißt wieder „Die Brücke“ | 3 Wörter · 16 Zeichen · ca. 1 Min. Lesezeit · Projekt 20 Wörter
+Strg+Z: Die Brücke TRUE FALSE Die Brücke.md TRUE
+Meldung: Wiederholt: „Die Brücke“ heißt jetzt „Der Steg“ | 3 Wörter · 16 Zeichen · ca. 1 Min. Lesezeit · Projekt 20 Wörter
+Strg+Y: Der Steg TRUE
 Nach Esc: FALSE Abschied
 Nach einem Klick: FALSE 3
 Leer: In „Nachspiel“ steht noch keine Szene – das + legt die erste an | TRUE FALSE

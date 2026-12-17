@@ -419,6 +419,7 @@ DIM titelOffen AS BOOLEAN = FALSE   ' das Feld zum Umbenennen ist offen
 DIM titelZeile AS INTEGER = -1      ' in dieser Zeile der Liste; -1 = es gilt dem Buch
 DIM zeilenKaesten AS ARRAY OF GTKWIDGET ' die Zeilen der Liste, je Eintrag
 DIM titelEintrag AS Eintrag         ' wen es umbenennt, NIL = das Projekt
+DIM titelNeuEintrag AS Eintrag      ' eben angelegt: sein erster Name ist kein Umbenennen fuer Strg+Z
 
 ' --- Zustand der Karten (ansicht/karten.dh) ----------------------------------
 DIM karten AS ARRAY OF Karte
