@@ -693,6 +693,7 @@ GTK_ADD_CLASS(roll, "schreibtisch")
 ' "never" hielte ihn so breit wie das Blatt samt seinen Raendern
 GTK_SET_PROPERTY(roll, "hscrollbar-policy", "external")
 DIM blatt AS GTKWIDGET = GTK_TEXTAREA()
+GTK_DROP_FILES(blatt, "bild_fallen")       ' gezogener Text bleibt Sache des Blatts
 GTK_SET_PROPERTY(blatt, "top-margin", 56)
 GTK_SET_PROPERTY(blatt, "bottom-margin", 240)
 GTK_SET_PROPERTY(blatt, "pixels-below-lines", 4)

@@ -751,9 +751,11 @@ also nichts.
   richtige Fußnote, in **EPUB und HTML** ein Verweis mit Weg zurück.
 - **Überschriften** haben keine: sie käme auch ins Inhaltsverzeichnis.
 
-**Bilder** (`Strg+Umschalt+B`, aus der Zwischenablage oder aus der Recherche)
-haben ihre eigene Zeile. Steht die Schreibmarke darin, zeigt eine Leiste unter
-dem Blatt das Bild, seine Unterschrift und wie breit es wird.
+**Bilder** (`Strg+Umschalt+B`, aus der Zwischenablage, aus der Recherche oder
+aus dem Dateimanager aufs Blatt gezogen – sie kommen unter den Absatz, auf
+dem man sie loslässt) haben ihre eigene Zeile. Steht die Schreibmarke darin,
+zeigt eine Leiste unter dem Blatt das Bild, seine Unterschrift und wie breit
+es wird.
 
 - **Es ist eine Kopie** im Ordner `bilder` neben dem Text; zieht der Text um,
   zieht sie mit. Ein Text, der noch keine Datei ist, wird darum erst gespeichert.
@@ -1538,7 +1540,9 @@ Zeile, ohne den Text anzufassen; was zu sehen ist, prüfen die Proben mit
 `GTK_DRAW_TEXT` …), dazu Maus und Tasten (`GTK_EVENT_GET_X`, `GTK_EVENT_GET_KEY$`)
 und `GTK_CANVAS_SAVE` für das Bild in einer Datei. Die Bilder auf den Karten zeichnet
 `GTK_DRAW_IMAGE`. Für die Menüs der rechten Maustaste wählt
-`GTK_CONTEXT_MENU` auch in einer Liste die Zeile unter dem Klick.
+`GTK_CONTEXT_MENU` auch in einer Liste die Zeile unter dem Klick, und
+`GTK_DROP_FILES` lässt dem Blatt beim Ablegen von Dateien seine eigene
+Ablage für gezogenen Text.
 
 ## Wie es weitergeht
 

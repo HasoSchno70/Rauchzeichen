@@ -134,13 +134,39 @@ SUB probeBilderSchritt()
             textHolen()
             beiSignal("bild_ablage", "activate")
             PRINT "Ablage: "; REGEX_REPLACE(REPLACE$(letzterText, LF, "/"), "vom[^)]*\.png", "vom.png")
+            ' aus dem Dateimanager gezogen: das Bild unter den Absatz, auf dem es
+            ' landet (nicht den mit der Schreibmarke), die Liste nicht
+            GTK_SET_TEXT(blatt, "Eins." + LF + LF + "Zwei.")
+            textHolen()
+            GTK_TEXT_SET_CURSOR(blatt, 0)
+        CASE 7
+            ' erst jetzt, wo das Blatt den Text gesetzt hat: die Stelle rechts
+            ' neben "Zwei." -- dort steht kein Zeichen mehr, die Zeile gilt doch
+            DIM zx AS INTEGER = -1
+            DIM zy AS INTEGER
+            DIM px AS INTEGER
+            FOR zy = 0 TO GTK_GET_HEIGHT(blatt) STEP 3
+                FOR px = 0 TO GTK_GET_WIDTH(blatt) STEP 10
+                    IF GTK_TEXT_POS_AT(blatt, px, zy) > INSTR(letzterText, "Zwei") THEN zx = px
+                    IF zx >= 0 AND GTK_TEXT_POS_AT(blatt, px, zy) < 0 THEN
+                        zx = px + 30
+                        EXIT FOR
+                    END IF
+                NEXT
+                IF zx >= 0 THEN EXIT FOR
+            NEXT
+            WRITEALL(datenOrdner + "/Liste.txt", "Brot")
+            GTK_DROP_FILES_SEND(blatt, [datenOrdner + "/Liste.txt", datenOrdner + "/Das Tal (1).png"], zx, zy)
+        CASE 8
+            textHolen()
+            PRINT "Gezogen: "; REPLACE$(letzterText, LF, "/"); " | Text nimmt es weiter: "; GTK_DROP_ACCEPTS(blatt, "plain")
             ' Word mit Bildern als Buch
             DIM t AS Buchtext = buchAusText("## Eins" + LF + "Rauk^[Ein Drache.]" + LF + "![Das Tal](bilder/Das-Tal-1.png){width=50%}" + LF + "## Zwei" + LF + "Ende.", "Salz", "", "de")
             t.ordner = datenOrdner + "/buch"
             FILE_WRITE_BYTES(datenOrdner + "/w.docx", buchDocx(t, FALSE, TRUE, "2026-12-13T10:00:00Z"))
             PRINT wordAlsBuch(wordLesen(datenOrdner + "/w.docx"), datenOrdner + "/w.docx", datenOrdner + "/Wortbuch"); " "; buch.titel; " "; FILE_EXISTS(buch.ordner + "/bilder/Bild-1.png"); " "; LEN(fehlendeBilder(ausgabeBuch()))
             blattNennen("Aus Word")
-        CASE 7
+        CASE 9
             ' ein Bild, wie es frueher war: ueberschrieben, dann geloescht
             PRINT ladenAus(datenOrdner + "/buch/salz.md")
             DIM meins AS STRING = blattOrdner$() + "/bilder/Das-Tal-1.png"
@@ -170,7 +196,7 @@ SUB probeBilderSchritt()
             beiSignal("bild_frueher:1", "activate")
             leisteNennen("Wieder da")
             frueherMeldung()
-        CASE 8
+        CASE 10
             ' Bildzeile und Datei sind weg; der Text von damals bringt beides mit
             SLEEP(1100)
             DIM mit AS STRING = letzterText

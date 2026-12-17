@@ -107,6 +107,32 @@ FUNCTION bildEinsetzen(quelle AS STRING, unter AS STRING = "", dazu AS STRING = 
     RETURN TRUE
 END FUNCTION
 
+' Aus dem Dateimanager aufs Blatt gezogen: die Bilder unter den Absatz, auf dem
+' sie landen; anderes gehoert in die Recherche
+SUB bilderAblegen(dateien AS ARRAY OF STRING)
+    DIM bilder AS ARRAY OF STRING
+    DIM d AS STRING
+    FOR EACH d IN dateien
+        IF bildEndung(d) THEN ARRAY_PUSH(bilder, d)
+    NEXT
+    IF LEN(bilder) = 0 THEN
+        melden("Aufs Blatt lassen sich nur Bilder legen; andere Dateien nimmt die Recherche")
+        RETURN
+    END IF
+    IF NOT bildOrdnerDa() THEN RETURN
+    ' rechts neben einer kurzen Zeile steht kein Zeichen: nach links weitersuchen
+    DIM wo AS INTEGER = -1
+    DIM x AS INTEGER = GTK_DRAG_GET_X()
+    WHILE wo < 0 AND x >= 0
+        wo = GTK_TEXT_POS_AT(blatt, x, GTK_DRAG_GET_Y())
+        x = x - 8
+    WEND
+    IF wo >= 0 THEN GTK_TEXT_SET_CURSOR(blatt, wo)
+    FOR EACH d IN bilder
+        IF NOT bildEinsetzen(d) THEN RETURN
+    NEXT
+END SUB
+
 FUNCTION bildFragen$() AS STRING
     RETURN oeffnenWahl$("Bild einfügen", "Bilder|" + BILD_FILTER, "bild")
 END FUNCTION
@@ -345,6 +371,8 @@ FUNCTION bildBefehl(tag AS STRING) AS BOOLEAN
             END IF
         CASE "bild_ablage"
             bildAusAblage()
+        CASE "bild_fallen"
+            bilderAblegen(GTK_DRAG_GET_FILES())
         CASE "bild_text"
             IF setzend THEN RETURN TRUE
             (a, z) = bildHier()
