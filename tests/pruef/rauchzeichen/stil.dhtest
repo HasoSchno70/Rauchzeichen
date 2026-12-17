@@ -11,6 +11,8 @@ NEXT
 PRINT
 ' Ueberschriften, Notizen, Trenner und Zeichen gehoeren nicht dazu; die Stellen stimmen
 zeig(!"# Vielleicht\n\nEr kam <!-- vielleicht.\nSehr --> **vielleicht** nicht.\n\n* * *\n\n> _Wohl_ kaum.", keine)
+' eine Tabelle auch nicht: ihre Reihen sind keine Saetze
+zeig(!"Sie packte ein.\n\n| Was | Wie viel |\n| --- | --- |\n| Mantel aus Wolle | 1 |\n| Mantel | 2 |\n\nDann ging sie.", keine)
 --- datei rz.dh
 IMPORT "regex"
 IMPORT "{sammlung}/../../../kern/text.dh"
@@ -44,6 +46,7 @@ DIM keine AS ARRAY OF STRING
 --- erwartet
 4/2 4/1 4/4 4/3 5/3 13/2 5/2 3/1 2/2 6/3 2/2 0/0 0/0 
 6 W 2 S: [fuell vielleicht|Füllwort] [fuell Wohl|Füllwort]
+6 W 2 S:
 
 === wiederholungen
 IMPORT "rz.dh"

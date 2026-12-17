@@ -65,10 +65,18 @@ DIM abkMenge AS MAP OF INTEGER = wortMenge(ABKUERZUNGEN)
 ' Gleich lang wie der Text, aber Notizen, Fussnoten, Ueberschriften, Szenentrenner und
 ' Auszeichnungen sind Leerzeichen
 FUNCTION stilText$(text AS STRING) AS STRING
-    DIM zeilen AS ARRAY OF STRING = SPLIT$(ohneNotizen$(ohneFussnoten$(aenderungenGedeckt$(text, " "))), LF)
+    DIM roh AS STRING = ohneNotizen$(ohneFussnoten$(aenderungenGedeckt$(text, " ")))
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(roh, LF)
     DIM i AS INTEGER
+    DIM ab AS INTEGER = 0
     FOR i = 0 TO LEN(zeilen) - 1
-        IF LEFT$(zeilen[i], 1) = "#" THEN zeilen[i] = SPACE$(LEN(zeilen[i]))
+        ' Ueberschriften und Tabellen sind keine Saetze
+        IF LEFT$(zeilen[i], 1) = "#" THEN
+            zeilen[i] = SPACE$(LEN(zeilen[i]))
+        ELSEIF LEFT$(LTRIM$(zeilen[i]), 1) = "|" THEN
+            IF tabelleIn(roh, ab) <> NIL THEN zeilen[i] = SPACE$(LEN(zeilen[i]))
+        END IF
+        ab = ab + LEN(zeilen[i]) + 1
     NEXT
     RETURN REPLACE$(REPLACE$(JOIN$(zeilen, LF), "*", " "), ">", " ")
 END FUNCTION
