@@ -90,6 +90,31 @@ FUNCTION tabelleGetippt(t AS STRING, vorher AS STRING, pos AS INTEGER, n AS INTE
     END IF
     DIM a AS INTEGER = zeilenAnfang(t, pos)
     IF NOT tabellenZeile(MID$(t, a, zeilenEnde(t, a) - a)) THEN RETURN FALSE
+    ' ein Leerzeichen hinter dem Text der Zelle naehme das Ausrichten gleich
+    ' wieder weg: es rueckt nur die Marke in die Luft der Zelle, erst das
+    ' naechste Wort richtet aus
+    IF n > 0 AND TRIM$(MID$(t, pos - n, n)) = "" THEN
+        DIM rest AS STRING = MID$(t, pos, zeilenEnde(t, pos) - pos)
+        DIM strich AS INTEGER = INSTR(rest, "|")
+        IF strich >= 0 THEN rest = LEFT$(rest, strich)
+        IF TRIM$(rest) = "" THEN
+            IF LEN(rest) >= n THEN
+                ' die Luft dahinter nimmt es auf: der Text bleibt, wie er war
+                DIM zurueck AS BOOLEAN = FALSE
+                IF GTK_TEXT_UNDO(blatt) THEN
+                    IF GTK_GET_TEXT$(blatt) = vorher THEN
+                        zurueck = TRUE
+                    ELSE
+                        GTK_TEXT_REDO(blatt)
+                    END IF
+                END IF
+                IF NOT zurueck THEN GTK_TEXT_REPLACE(blatt, pos, pos + n, "")
+                GTK_TEXT_SET_CURSOR(blatt, pos)
+                tippStand = vorher
+            END IF
+            RETURN TRUE
+        END IF
+    END IF
     DIM e AS Ersatz = tabelleGlatt(t, pos)
     IF e = NIL THEN RETURN FALSE
     IF INSTR(MID$(t, e.von, e.bis - e.von), NAHT) >= 0 THEN RETURN FALSE

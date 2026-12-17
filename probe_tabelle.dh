@@ -121,6 +121,17 @@ SUB probeTabelleSchritt()
             PRINT "Daneben: "; LEN(tabellenAngebot(-1))
             ' auf dem Blatt: Kopf fett, Striche blass, alles in fester Breite
             PRINT "Auszeichnung: "; GTK_TEXT_HAS_TAG(blatt, "tabelle", 3); " "; GTK_TEXT_HAS_TAG(blatt, "tabellenkopf", 3); " "; GTK_TEXT_HAS_TAG(blatt, "zeichen", 0); " "; GTK_TEXT_HAS_TAG(blatt, "tabellenkopf", INSTR(letzterText, "lang"))
+            ' ein Leerzeichen hinter dem Text einer Zelle bleibt, bis das naechste Wort kommt
+            GTK_TEXT_SET_CURSOR(blatt, INSTR(letzterText, "| a") + 3)
+            tbTippen(" ")
+            tbSehen("Leerzeichen")
+            tbTippen("c")
+            tbSehen("Wort dahinter")
+            ' auch in der breitesten Zelle, deren Luft nur ein Zeichen ist
+            GTK_TEXT_SET_CURSOR(blatt, INSTR(letzterText, "breit") + 5)
+            tbTippen(" ")
+            tbTippen("x")
+            tbSehen("Breiteste Zelle")
             ' ein einzelner Strich vorn ist keine Tabelle
             textSetzen("| kein Kopf" + LF + "Text")
             auszeichnen()
