@@ -3281,15 +3281,16 @@ Er bricht auf.
 FALSE FALSE FALSE
 Nichts Neues: Exposé.md | Rauk – Exposé | Leiste TRUE | docx FALSE FALSE | Das Exposé ist auf dem Stand des Buchs
 Aufgefrischt: Exposé.md | Rauk – Exposé | Leiste TRUE | docx FALSE FALSE | Aufgefrischt aus den Zusammenfassungen aller Szenen. Strg+Z nimmt es zurück.
+  Woerter mehr: 8, fuers Tagesziel: 0
   TRUE TRUE FALSE
   FALSE TRUE TRUE
-  TRUE TRUE Rauk – Exposé artikel Noch auszufüllen: [Wer das lesen soll, etwa Kinder ab 10], [Postleitzahl und Ort] und 4 weitere
+  TRUE TRUE Rauk – Exposé artikel Noch auszufüllen: [Wer das lesen soll, etwa Kinder ab 10], [Postleitzahl und Ort] und 3 weitere
   gemerkt: norm TRUE
-Im Fokus: Exposé.md | Rauk – Exposé | Leiste FALSE | docx FALSE FALSE | Automatisch gesichert hh:mm
+Im Fokus: Exposé.md | Rauk – Exposé | Leiste FALSE | docx FALSE FALSE | Gespeichert: aus.docx
   Ausgabe: TRUE
 Zum Buch: Rauk geht.md | Rauk geht | Leiste FALSE | norm TRUE FALSE | Projekt geöffnet hh:mm
   0 Kringelrauch
-  TRUE Er kehrt heim Exposé öffnen TRUE
+  TRUE Er kehrt heim. Im Dorf erzählt er allen von der langen Reise über die Berge Exposé öffnen TRUE
   4 TRUE
 Noch einmal: Exposé.md | Rauk – Exposé | Leiste TRUE | docx FALSE FALSE | Geöffnet hh:mm
   TRUE

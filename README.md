@@ -491,7 +491,8 @@ Entwurf aus dem, was im Projekt schon steht. Danach ist er ein Text wie jeder an
   du bist. `Strg+J` springt von Lücke zu Lücke, und fehlt einem Kapitel jede
   Zusammenfassung, steht auch dort eine.
 - **Auffrischen …** holt Umfang, Stand, Figuren und Handlung neu, wenn am Buch
-  weitergeschrieben wurde, und die Anschrift, solange dort noch die Lücke steht. Alles andere bleibt, und `Strg+Z` nimmt es zurück.
+  weitergeschrieben wurde, und die Anschrift, solange dort noch die Lücke steht. Alles andere bleibt, und `Strg+Z` nimmt es zurück. Was dabei
+  aus dem Buch kommt, zählt nicht für das Schreibziel des Tages.
 - **Ausgeben …** stellt auf Word, ohne Titelseite und Inhalt; PDF und Drucken gehen
   genauso. Die Einstellungen für das Buch bleiben, wie sie waren.
 - **Zum Buch** führt zurück ins Projekt.

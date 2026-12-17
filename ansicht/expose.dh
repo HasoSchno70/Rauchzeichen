@@ -108,7 +108,8 @@ SUB exposeNeuHolen()
     IF NOT hinten THEN
         IF GTK_MESSAGE$(fenster, "Umfang, Stand, Figuren und Handlung noch einmal aus dem Buch holen?" + LF + LF + "Was du in diesen Abschnitten geändert hast, wird ersetzt. Alles andere bleibt, und Strg+Z nimmt es zurück.", "question") <> "yes" THEN RETURN
     END IF
-    GTK_TEXT_REPLACE(blatt, 0, LEN(letzterText), neu)
+    ' wie ein Zurueckholen: es zaehlt nicht fuers Ziel des Tages
+    blattUmschreiben(0, LEN(letzterText), neu)
     GTK_TEXT_SET_CURSOR(blatt, 0)
     auszeichnen()
     melden("Aufgefrischt " + exposeWoraus$(e) + ". Strg+Z nimmt es zurück.")

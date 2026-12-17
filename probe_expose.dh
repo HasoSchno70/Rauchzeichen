@@ -51,9 +51,15 @@ SUB probeExposeSchritt()
             GTK_TEXT_SELECT(blatt, 0, 0)
             beiSignal("luecke", "activate")
             GTK_TEXT_REPLACE(blatt, GTK_TEXT_GET_SELECTION_START(blatt), GTK_TEXT_GET_SELECTION_END(blatt), "Märchen")
-            exMerken(projektLaden(datenOrdner + "/Rauk/projekt.rauch"), 3, "Er kehrt heim")
+            exMerken(projektLaden(datenOrdner + "/Rauk/projekt.rauch"), 3, "Er kehrt heim. Im Dorf erzählt er allen von der langen Reise über die Berge")
+            textHolen()
+            DIM heuteVor AS INTEGER = schreibtag.woerter
+            DIM blattVor AS INTEGER = woerter(letzterText)
             beiSignal("expose_frisch", "clicked")
+            textHolen()
             exZeile("Aufgefrischt")
+            ' was aus dem Buch kommt, ist heute nicht geschrieben
+            PRINT "  Woerter mehr: "; woerter(letzterText) - blattVor; ", fuers Tagesziel: "; schreibtag.woerter - heuteVor
             DIM t AS STRING = GTK_GET_TEXT$(blatt)
             PRINT "  "; INSTR(t, "Er kehrt heim.") > 0; " "; INSTR(t, "Märchen") > 0; " "; INSTR(t, "ausgeht") > 0
             beiSignal("rueckgaengig", "activate")
