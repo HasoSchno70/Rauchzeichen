@@ -88,11 +88,35 @@ FUNCTION mitteFrei() AS INTEGER
     RETURN mitteGanz() - IIF(nbSichtbar(), GTK_GET_PROPERTY_INT(nbTeiler, "position") + 10, 0)
 END FUNCTION
 
+' Wie breit die Gliederung sein soll. Ist das Fenster zu schmal fuer alles,
+' schiebt GTK den Teiler in sie hinein; was dann im Fenster steht, ist
+' abgeschnitten und nicht gewollt.
+FUNCTION naviBreite() AS INTEGER
+    RETURN IIF(naviEng, naviWunsch, GTK_GET_PROPERTY_INT(teiler, "position"))
+END FUNCTION
+
+' Je Takt. Gleich nach dem Verschieben hat die Gliederung noch ihre alte Breite:
+' gequetscht ist sie erst, wenn es beim naechsten Mal noch genauso steht.
+SUB naviFolgen()
+    IF NOT navigator OR fokus OR GTK_GET_WIDTH(navi) <= 1 THEN RETURN
+    DIM pos AS INTEGER = GTK_GET_PROPERTY_INT(teiler, "position")
+    DIM breit AS INTEGER = GTK_GET_WIDTH(navi)
+    IF pos >= breit THEN
+        naviEng = FALSE
+        naviWunsch = pos
+    ELSEIF pos = naviPos AND breit = naviWar THEN
+        naviEng = TRUE
+        naviWunsch = MAX(naviWunsch, breit)
+    END IF
+    naviPos = pos
+    naviWar = breit
+END SUB
+
 ' Samt dem zweiten Text neben dem Blatt
 FUNCTION mitteGanz() AS INTEGER
     DIM frei AS INTEGER = GTK_GET_WIDTH(kopf)
     IF NOT fokus THEN frei = frei - GTK_GET_WIDTH(schiene)
-    IF navigator AND NOT fokus THEN frei = frei - GTK_GET_PROPERTY_INT(teiler, "position")
+    IF navigator AND NOT fokus THEN frei = frei - naviBreite()
     IF rechts <> "" AND NOT fokus AND (projektOffen OR ARRAY_INDEXOF(FELDER_OHNE_PROJEKT, rechts) >= 0) THEN frei = frei - IIF(rechts = "recherche", rechercheBreite(), FELD_BREITE) - 10
     RETURN frei
 END FUNCTION
@@ -115,7 +139,9 @@ SUB leisteAnpassen()
         schieneKlasse("eng", GTK_GET_HEIGHT(schiene) < SCHIENE_KNAPP)
         schieneKlasse("dicht", GTK_GET_HEIGHT(schiene) < SCHIENE_ENG)
     END IF
+    ' die Leisten richten sich nach der gewollten Breite und machen ihr so Platz
     DIM frei AS INTEGER = mitteFrei()
+    IF naviEng AND navigator AND NOT fokus THEN GTK_SET_PROPERTY(teiler, "position", naviWunsch)
     GTK_SET_PROPERTY(leisteLesen, "visible", frei >= 856)
     ' unten beim Vorlesen: erst weicht der Stand, dann Stimme und Tempo (dafuer
     ' kommt der Stand wieder), zuletzt, was nur das Hoerbuch angeht

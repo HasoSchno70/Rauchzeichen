@@ -75,6 +75,14 @@ SUB probeHoerstimmeSchritt()
             pqRest()
             ' im schmalen Fenster weicht der Stand, damit alle Knoepfe da sind
             PRINT "Leiste: Stand "; GTK_GET_PROPERTY_BOOL(leseStand, "visible"); " Tempo "; GTK_GET_PROPERTY_BOOL(leseWahl, "visible"); " Hörbuch "; GTK_GET_PROPERTY_BOOL(hoerStimmWahl, "visible")
+            PRINT "Gliederung: gequetscht "; naviEng; " abgeschnitten "; GTK_GET_PROPERTY_INT(teiler, "position") < GTK_GET_WIDTH(navi); " gemerkt "; naviBreite()
+            ' solange sie gequetscht ist, zaehlt die gewollte Breite
+            DIM davor AS INTEGER = naviWunsch
+            naviEng = TRUE
+            naviWunsch = 333
+            PRINT "  gewollt: "; naviBreite()
+            naviEng = FALSE
+            naviWunsch = davor
             phOrdner("Ordner", hoerOrdner)
             pqGehoert()
             ' mitten darin aufhoeren

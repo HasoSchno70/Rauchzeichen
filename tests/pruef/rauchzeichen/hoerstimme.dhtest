@@ -79,7 +79,9 @@ Frage: Das Hörbuch ist noch nicht fertig (0 von 2 Dateien). Was fertig ist, ble
 Vorlesen nebenher: TRUE
 Fertig: FALSE | Als _Hörbuch speichern … | Hörbuch gespeichert: 2 Dateien, unter einer Minute, in „Glut“
   Dienst FALSE | Töne FALSE | Ordner TRUE
-Leiste: Stand FALSE Tempo TRUE Hörbuch TRUE
+Leiste: Stand TRUE Tempo FALSE Hörbuch TRUE
+Gliederung: gequetscht FALSE abgeschnitten FALSE gemerkt 290
+  gewollt: 333
 Ordner: Glut | 01 Die Glut.wav | 02 Am Fluss.wav | Wiedergabeliste.m3u
     01 Die Glut.wav: 44100 Hz, 1 Kanal, 16 Bit, 158580 Byte, 1797 ms
     02 Am Fluss.wav: 44100 Hz, 1 Kanal, 16 Bit, 820068 Byte, 9297 ms

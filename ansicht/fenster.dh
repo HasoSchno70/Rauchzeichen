@@ -1045,7 +1045,11 @@ FOR druckNr = 0 TO 1
 NEXT
 GTK_ADD(druckRoll, druckReihe)
 GTK_ADD(flaeche, druckRoll, expand: TRUE)
-GTK_SET_PROPERTY(teiler, "position", CLAMP(einstZahl("ansicht.navibreite", 290), 160, 560))
+DIM naviWunsch AS INTEGER = CLAMP(einstZahl("ansicht.navibreite", 290), 160, 560)
+DIM naviEng AS BOOLEAN = FALSE      ' GTK hat sie unter ihre Mindestbreite geschoben
+DIM naviPos AS INTEGER = -1
+DIM naviWar AS INTEGER = -1
+GTK_SET_PROPERTY(teiler, "position", naviWunsch)
 DIM mitte AS GTKWIDGET = GTK_BOX(FALSE, 0)
 GTK_ADD(mitte, teiler, expand: TRUE)
 GTK_ADD(saeule, mitte, expand: TRUE)
