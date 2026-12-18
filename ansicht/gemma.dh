@@ -56,7 +56,7 @@ END FUNCTION
 
 SUB gemmaAnsicht()
     GTK_SET_TEXT(gemmaKnopf, IIF(gemmaLiest(), "_Anhalten", "_Gründlich lesen"))
-    GTK_SET_PROPERTY(gemmaKnopf, "tooltip-text", IIF(gemmaLiest(), "Was schon gelesen ist, bleibt", "Gemma, ein Sprachmodell auf diesem Rechner, liest Satz für Satz mit und findet mehr als die Regeln"))
+    GTK_SET_PROPERTY(gemmaKnopf, "tooltip-text", IIF(gemmaLiest(), "Was schon gelesen ist, bleibt", "Gemma, ein Sprachmodell auf diesem Rechner," + LF + "liest Satz für Satz und findet mehr als die Regeln"))
     GTK_SET_PROPERTY(pGemma, "label", IIF(gemmaLiest(), "Gründlich lesen _anhalten", "_Gründlich lesen mit Gemma"))
     GTK_SET_PROPERTY(kkReihen[GEMMA_GRUPPE], "visible", gemmaLiest() OR LEN(gemmaGemerkt) > 0)
 END SUB
