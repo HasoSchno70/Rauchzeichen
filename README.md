@@ -700,7 +700,8 @@ Aus Stufe 23 – Andere Wörter:
 **Rechtsklick auf ein Wort**, und das Menü nennt andere dafür. Ein Klick setzt
 eins ein, und zwar so, dass der Satz stimmt: für „ging“ steht dort „lief“ und
 „brach … auf“, für „das alte Haus“ „die alte Hütte“, für „zu gehen“
-„aufzubrechen“. `Strg+Z` nimmt es zurück.
+„aufzubrechen“. Der Artikel bleibt dabei im selben Fall: aus „und der Zug fuhr“
+wird „und die Bahn fuhr“, aus „im Zug“ „in der Bahn“. `Strg+Z` nimmt es zurück.
 
 - **Alle** (`Umschalt+F6` oder *Alle zeigen …*) stehen rechts, geordnet nach dem,
   was gemeint sein kann, das Naheliegende oben. Das Feld folgt der Schreibmarke;

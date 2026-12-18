@@ -153,7 +153,7 @@ PRINT LEN(alleBedeutungen("a.dat", w.gruende, w.form))
 --- datei rz.dh
 IMPORT "{sammlung}/_synonyme.dh"
 --- erwartet
-Das Datum, Lebenszeit, Helle
+Das Datum, Die Lebenszeit, Helle
 6
 
 === ordnen: viele arten sind namen
@@ -380,6 +380,37 @@ Ein guter Tag. [guter]
 Es war herrlich. [herrlich]
 Herrlich war es. [Herrlich]
 - gehen
+
+=== tauschen: der artikel zieht im selben fall mit
+IMPORT "rz.dh"
+' "und der Bahn" faellt keiner Pruefung auf: das gibt es auch, nur in einem anderen Fall
+tauschen("Der Wind drehte, und der ^Zug fuhr schneller.", "Bahn")
+tauschen("Der ^Zug fuhr schneller.", "Bahn")
+tauschen("Er sah den alten ^Zug.", "Bahn")
+tauschen("Sie saß im ^Zug.", "Bahn")
+tauschen("Da kam ein langer, leerer ^Zug.", "Bahn")
+tauschen("Auf der _nassen_ ^Straße lag Laub.", "Weg")
+tauschen("Am Ende der ^Straße stand er.", "Weg")
+tauschen("Er gab der ^Frau das Buch.", "Mann")
+tauschen("Er gedachte der ^Frau.", "Mann")
+tauschen("**Der ^Zug** kam.", "Bahn")
+tauschen("Und das ^Haus brannte.", "Wald")
+tauschen("Er sah das ^Haus.", "Wald")
+--- datei rz.dh
+IMPORT "{sammlung}/_synonyme.dh"
+--- erwartet
+Der Wind drehte, und die Bahn fuhr schneller. [die Bahn]
+Die Bahn fuhr schneller. [Die Bahn]
+Er sah die alte Bahn. [die alte Bahn]
+Sie saß in der Bahn. [in der Bahn]
+Da kam eine lange, leere Bahn. [eine lange, leere Bahn]
+Auf dem _nassen_ Weg lag Laub. [dem nassen Weg]
+Am Ende des Weges stand er. [des Weges]
+Er gab dem Mann das Buch. [dem Mann]
+Er gedachte des Mannes. [des Mannes]
+**Die Bahn** kam. [Die Bahn]
+Und der Wald brannte. [der Wald]
+Er sah den Wald. [den Wald]
 
 === die besten: je bedeutung drei, kein verwandtes, umgangssprache zuletzt
 IMPORT "rz.dh"

@@ -711,7 +711,11 @@ FUNCTION worttausch(text AS STRING, w AS Synonymwort, neu AS STRING, sprache AS 
         IF t <> NIL THEN
             IF sprache <> "de" THEN RETURN [t]
             IF vorher < 0 THEN vorher = synFunde(MID$(text, w.satzVon, w.satzBis - w.satzVon))
-            IF synFunde(synSatz$(text, w, t)) > vorher THEN
+            DIM mitArtikel AS Worttausch = NIL
+            IF gross AND w.teil = "" AND INSTR(neu, " ") < 0 THEN mitArtikel = synMitArtikel(text, w, t, neu, vorher)
+            IF mitArtikel <> NIL THEN
+                t = IIF(synFallStimmt(text, w, mitArtikel), mitArtikel, NIL)
+            ELSEIF synFunde(synSatz$(text, w, t)) > vorher THEN
                 IF erster = NIL THEN erster = t
                 t = synAngepasst(text, w, t, vorher)
             END IF
@@ -763,6 +767,53 @@ FUNCTION synBauen(text AS STRING, w AS Synonymwort, form AS STRING, zwei AS BOOL
     END IF
     DIM neu AS STRING = verb + dicht + IIF(teil <> "", " " + teil, "")
     RETURN NEW Worttausch(w.von, bis, neu, verb + IIF(teil <> "", IIF(TRIM$(dicht) = "", " ", " … ") + teil, ""))
+END FUNCTION
+
+' "und der Zug": der Artikel zieht in dem Fall mit, in dem das alte Wort steht.
+' "und der Bahn" faellt keiner Pruefung auf, denn "der Bahn" gibt es auch. NIL =
+' davor steht keiner, oder so wird es nichts
+FUNCTION synMitArtikel(text AS STRING, w AS Synonymwort, t AS Worttausch, neu AS STRING, vorher AS INTEGER) AS Worttausch
+    DIM davor AS STRING = MID$(text, w.satzVon, w.von - w.satzVon)
+    DIM g AS STRING
+    FOR EACH g IN GRAMMAR_INFLECT_GROUP(neu, REGEX_REPLACE(davor, "[*_]+", "") + w.form)
+        DIM woerter AS ARRAY OF STRING = SPLIT$(REPLACE$(g, ",", ""), " ")
+        IF ARRAY_POP(woerter) = t.neu THEN
+            ' aus "im" sind zwei Woerter geworden: "in der"
+            IF LEN(woerter) > 1 AND ARRAY_INDEXOF(["in", "an", "zu", "bei", "von"], LOWER$(woerter[0])) >= 0 THEN
+                woerter[1] = woerter[0] + " " + woerter[1]
+                ARRAY_REMOVE_AT(woerter, 0)
+            END IF
+            ' von hinten Wort fuer Wort, damit Sternchen und Komma stehen bleiben
+            DIM vorn AS STRING = davor
+            DIM neuVorn AS STRING = ""
+            DIM i AS INTEGER
+            FOR i = LEN(woerter) - 1 TO 0 STEP -1
+                DIM rest AS STRING = REGEX_FIND(vorn, "[^\p{L}\d]*$")
+                vorn = LEFT$(vorn, LEN(vorn) - LEN(rest))
+                DIM alt AS STRING = REGEX_FIND(vorn, "[\p{L}\d]+$")
+                vorn = LEFT$(vorn, LEN(vorn) - LEN(alt))
+                neuVorn = woerter[i] + rest + neuVorn
+            NEXT
+            DIM aus AS Worttausch = NEW Worttausch(w.satzVon + LEN(vorn), t.bis, neuVorn + t.neu, REGEX_REPLACE(neuVorn, "[*_]+", "") + t.neu)
+            ' "das alte Gebäude": davor aendert sich nichts
+            IF MID$(davor, LEN(vorn), LEN(davor) - LEN(vorn)) = neuVorn THEN aus = t
+            IF synFunde(synSatz$(text, w, aus)) <= vorher THEN RETURN aus
+        END IF
+    NEXT
+    RETURN NIL
+END FUNCTION
+
+' "der Straße" kann zweierlei sein: "am Ende des Weges", aber "er half dem Mann".
+' Hinter einem Hauptwort heisst es "wessen?", hinter einem Verb "wem?"
+FUNCTION synFallStimmt(text AS STRING, w AS Synonymwort, t AS Worttausch) AS BOOLEAN
+    IF NOT REGEX_TEST(MID$(text, t.von, w.von - t.von), "(?i)^[*_]*\p{L}+er\b") THEN RETURN TRUE
+    DIM davor AS STRING = REGEX_FIND(REGEX_FIND(MID$(text, w.satzVon, t.von - w.satzVon), "\p{L}+\s+[*_]*$"), "\p{L}+")
+    IF davor = "" THEN RETURN TRUE
+    DIM klein AS BOOLEAN = LOWER$(LEFT$(davor, 1)) = LEFT$(davor, 1)
+    DIM wessen AS BOOLEAN = NOT klein AND LEN(GRAMMAR_INFLECT("Haus", davor)) > 0 OR REGEX_TEST(davor, "(?i)^(?:gedacht|gedenk|bedarf|bedürf|bedurf|harr)")
+    IF REGEX_TEST(t.neu, "(?i)^[*_]*\p{L}+em\b") THEN RETURN NOT wessen
+    IF REGEX_TEST(t.neu, "(?i)^[*_]*\p{L}+es\b") THEN RETURN wessen OR NOT klein OR LEN(GRAMMAR_INFLECT("gehen", davor)) = 0
+    RETURN TRUE
 END FUNCTION
 
 ' "das alte Huette": was davor steht, zieht mit -- den Vorschlag macht das
