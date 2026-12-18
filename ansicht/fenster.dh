@@ -36,6 +36,15 @@ FUNCTION schalter(sinnbild AS STRING, hinweis AS STRING, tag AS STRING, an AS BO
     RETURN k
 END FUNCTION
 
+' Ein Knopf einer Reihung ("Kapitel | Zeit"): sieht aus wie ein Umschaltknopf,
+' gehoert aber zu einer Gruppe, in der immer genau einer gedrueckt ist -- GTK
+' stellt die anderen selbst zurueck. `gruppe` = ein Knopf, der schon dazugehoert
+FUNCTION reihungKnopf(text AS STRING, gruppe AS GTKWIDGET) AS GTKWIDGET
+    DIM k AS GTKWIDGET = GTK_RADIO(text, gruppe)
+    GTK_SET_PROPERTY(k, "draw-indicator", FALSE)
+    RETURN k
+END FUNCTION
+
 ' Ein Bereich in der Leiste ganz links: Sinnbild, darunter ein Wort
 FUNCTION bereichKnopf(sinnbild AS STRING, wort AS STRING, hinweis AS STRING, tag AS STRING, bereich AS STRING, an AS BOOLEAN = FALSE) AS GTKWIDGET
     DIM k AS GTKWIDGET = GTK_TOGGLE_BUTTON(wort, sinnbild, an)
@@ -446,9 +455,9 @@ GTK_ADD(ueberFilter, ueberTitel)
 DIM strangWahl AS GTKWIDGET = GTK_BOX(FALSE, 0)
 GTK_ADD_CLASS(strangWahl, "linked")
 GTK_ADD_CLASS(strangWahl, "reihung")
-DIM kNachKapitel AS GTKWIDGET = GTK_TOGGLE_BUTTON("Kapitel")
+DIM kNachKapitel AS GTKWIDGET = reihungKnopf("Kapitel", NIL)
 GTK_SET_PROPERTY(kNachKapitel, "tooltip-text", "Wie erzählt wird: je Kapitel eine Reihe")
-DIM kNachZeit AS GTKWIDGET = GTK_TOGGLE_BUTTON("Zeit")
+DIM kNachZeit AS GTKWIDGET = reihungKnopf("Zeit", kNachKapitel)
 GTK_SET_PROPERTY(kNachZeit, "tooltip-text", "Wie es geschieht: je Tag eine Reihe")
 GTK_CONNECT(kNachKapitel, "toggled", "strang_kapitel")
 GTK_CONNECT(kNachZeit, "toggled", "strang_zeit")
@@ -518,9 +527,9 @@ GTK_ADD_CLASS(fsBand, "f_szene")
 DIM fsBandWahl AS GTKWIDGET = GTK_BOX(FALSE, 0)
 GTK_ADD_CLASS(fsBandWahl, "linked")
 GTK_ADD_CLASS(fsBandWahl, "reihung")
-DIM kFsVergleich AS GTKWIDGET = GTK_TOGGLE_BUTTON("Vergleich")
+DIM kFsVergleich AS GTKWIDGET = reihungKnopf("Vergleich", NIL)
 GTK_SET_PROPERTY(kFsVergleich, "tooltip-text", "Was seither weg ist und was neu ist")
-DIM kFsGanz AS GTKWIDGET = GTK_TOGGLE_BUTTON("Fassung")
+DIM kFsGanz AS GTKWIDGET = reihungKnopf("Fassung", kFsVergleich)
 GTK_SET_PROPERTY(kFsGanz, "tooltip-text", "Der Text, wie er damals war")
 GTK_CONNECT(kFsVergleich, "toggled", "fs_vergleich")
 GTK_CONNECT(kFsGanz, "toggled", "fs_ganz")

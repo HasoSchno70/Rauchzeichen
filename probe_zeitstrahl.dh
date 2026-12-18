@@ -151,6 +151,8 @@ SUB probeStrangSchritt()
             GTK_SET_CHECKED(kNachZeit, TRUE)
         CASE 8
             PRINT "Reihen: "; GTK_GET_CHECKED(kNachKapitel); " "; GTK_GET_CHECKED(kNachZeit)
+            ' eine Gruppe, aber ohne die runden Punkte: Knoepfe wie zuvor
+            PRINT "Wie Knoepfe: "; NOT GTK_GET_PROPERTY_BOOL(kNachZeit, "draw-indicator"); " "; NOT GTK_GET_PROPERTY_BOOL(kFsGanz, "draw-indicator")
             strangLesen("Nach Zeit")
             ' noch einmal auf denselben Knopf
             GTK_SET_CHECKED(kNachZeit, FALSE)

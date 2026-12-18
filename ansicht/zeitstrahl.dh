@@ -310,8 +310,7 @@ END SUB
 
 ' Die beiden Knoepfe in der Filterleiste
 SUB strangWahlZeigen()
-    GTK_SET_CHECKED(kNachKapitel, NOT strangNachZeit)
-    GTK_SET_CHECKED(kNachZeit, strangNachZeit)
+    GTK_SET_CHECKED(IIF(strangNachZeit, kNachZeit, kNachKapitel), TRUE)
 END SUB
 
 SUB strangNachSetzen(nachZeit AS BOOLEAN)
@@ -319,7 +318,7 @@ SUB strangNachSetzen(nachZeit AS BOOLEAN)
         strangNachZeit = nachZeit
         uebersichtZeigen()
     END IF
-    strangWahlZeigen()                   ' ein zweiter Klick schaltet keinen aus
+    strangWahlZeigen()
 END SUB
 
 ' --- Waehlen ------------------------------------------------------------------------
@@ -521,10 +520,9 @@ FUNCTION strangBefehl(tag AS STRING) AS BOOLEAN
     DIM i AS INTEGER = INT(VAL(wo))
     SELECT CASE was
         ' beide melden sich auch, wenn sie nur nachgefuehrt werden: dann stimmen sie schon
-        CASE "strang_kapitel"
-            IF GTK_GET_CHECKED(kNachKapitel) = strangNachZeit THEN strangNachSetzen(FALSE)
-        CASE "strang_zeit"
-            IF GTK_GET_CHECKED(kNachZeit) <> strangNachZeit THEN strangNachSetzen(TRUE)
+        CASE "strang_kapitel", "strang_zeit"
+            ' kommt fuer beide Knoepfe der Gruppe, den alten und den neuen
+            strangNachSetzen(GTK_GET_CHECKED(kNachZeit))
         CASE "strang_neu"
             strangNeu()
         CASE "strang_name"

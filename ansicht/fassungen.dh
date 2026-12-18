@@ -224,8 +224,7 @@ SUB vergleichZeigen()
         IF s.bis > s.mitte THEN GTK_TEXT_TAG_APPLY(fsBlatt, "neu", s.mitte, s.bis)
     NEXT
     blattBilderZeigen(fsBlatt, fsSchau.text, blattOrdner$())
-    GTK_SET_CHECKED(kFsVergleich, NOT fsGanz)
-    GTK_SET_CHECKED(kFsGanz, fsGanz)
+    GTK_SET_CHECKED(IIF(fsGanz, kFsGanz, kFsVergleich), TRUE)
     GTK_SET_PROPERTY(fsStellenWahl, "sensitive", LEN(fsStellen) > 0)
     GTK_SET_PROPERTY(kFsAlles, "sensitive", fsOffen.text <> offenText$())
     fsStelle = CLAMP(fsStelle, 0, MAX(LEN(fsStellen) - 1, 0))
@@ -336,11 +335,12 @@ FUNCTION fassungBefehl(tag AS STRING) AS BOOLEAN
                 fassungVergleichen(fsListe[i - 1])
             END IF
         CASE "fs_vergleich", "fs_ganz"
-            ' melden sich auch, wenn sie nur nachgefuehrt wurden: dann stimmt es schon
-            fsGanz = IIF(tag = "fs_ganz", GTK_GET_CHECKED(kFsGanz), NOT GTK_GET_CHECKED(kFsVergleich))
-            GTK_SET_CHECKED(kFsVergleich, NOT fsGanz)
-            GTK_SET_CHECKED(kFsGanz, fsGanz)
-            vergleichZeigen()
+            ' kommt fuer beide Knoepfe der Gruppe, auch wenn sie nur
+            ' nachgefuehrt wurden: dann stimmt es schon
+            IF GTK_GET_CHECKED(kFsGanz) <> fsGanz THEN
+                fsGanz = GTK_GET_CHECKED(kFsGanz)
+                vergleichZeigen()
+            END IF
         CASE "fs_rollen"
             IF vergleichAn() THEN GTK_TEXT_SCROLL_TO(fsBlatt, GTK_TEXT_GET_CURSOR(fsBlatt), 0.35)
         CASE "fs_marke"
