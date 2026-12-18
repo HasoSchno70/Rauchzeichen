@@ -962,6 +962,44 @@ Datei `languagetool-server.jar` darin. Es startet LanguageTool auf diesem
 Rechner, spricht nur mit ihm und beendet es beim Schließen; solange es läuft,
 braucht es rund 850 MB Arbeitsspeicher.
 
+**Gründlich lesen mit Gemma** (der Knopf unten in der Korrektur, auch im Menü
+unter *Rechtschreibung*):
+
+![Gemmas Vorschläge, violett auf dem Blatt und in der Liste](screenshot-gemma.png)
+
+[Gemma](https://ollama.com/library/gemma4) ist ein Sprachmodell von Google. Es
+liest die Szene oder das ganze Buch Absatz für Absatz, auf diesem Rechner; der
+Text geht nicht ins Netz. Was es anders schriebe, ist violett unterschlängelt
+und steht als *Gründlich gelesen* in der Liste.
+
+- **Es findet mehr.** Von denselben 150 falschen Sätzen meldete es 144, 139
+  davon mit genau der richtigen Verbesserung; zusammen mit der eigenen
+  Grammatik sind es 147.
+- **Es irrt sich öfter.** In rund 9.500 Wörtern richtigem Text strich es 18
+  Stellen an, die eigene Grammatik keine. Darum setzt es nie selbst etwas ein,
+  und wo es einen Satz umschreiben will statt ihn zu berichtigen, schweigt
+  Rauchzeichen.
+- **Es läuft nur auf Wunsch.** Man schreibt dabei weiter; *Anhalten* geht
+  jederzeit. Was es gelesen hat, bleibt gemerkt (`gemma.txt` bei den
+  Einstellungen, ohne den Text selbst), beim nächsten Mal liest es nur, was neu ist.
+- **Es braucht eine Grafikkarte** mit 12 GB Speicher. Dann liest es gut 2.000
+  Wörter in der Minute, einen Roman von 80.000 Wörtern in rund 40 Minuten.
+  Läuft daneben ein Spiel, dauert es ein Vielfaches.
+- Es kann hier nur **Deutsch**.
+
+Rauchzeichen bringt es nicht mit. Man braucht [Ollama](https://ollama.com/download)
+und einmal das Modell, rund 7 GB, in einem Eingabefenster:
+
+```
+ollama pull gemma4:12b-it-qat
+```
+
+Ein üblich eingerichtetes Ollama findet Rauchzeichen selbst; sonst fragt es
+einmal nach `ollama.exe` (*Menü → Rechtschreibung → Gemma einrichten*). Liegt
+ein Ordner `modelle` daneben oder eins darüber, nimmt es die Modelle von dort.
+Ollama startet mit dem Lesen und endet mit ihm; danach ist die Grafikkarte
+wieder frei.
+
 Ebenfalls seit Stufe 16: das Komma vor einer Frage im Nebensatz, „Er
 fragte ob sie mitkommt“.
 
@@ -1503,12 +1541,13 @@ und Schilder auf dem Brett kommen – alle siebenunddreißig
 ohne Oberfläche. `grammatik.dhtest`
 prüft, was vom Modul `grammar` auf das Blatt kommt, was LanguageTool gefragt
 wird und was von seiner Antwort gilt; es braucht kein LanguageTool, ein kleiner Ersatz (`_sprachdienst.dh`) antwortet an
-seiner Stelle. `programm.dhtest` prüft das ganze Programm mit GTK:
+seiner Stelle. `gemma.dhtest` prüft ebenso, was von Gemmas Antworten gilt und was
+gemerkt bleibt (Ersatz: `_gemmadienst.dh`). `programm.dhtest` prüft das ganze Programm mit GTK:
 `--probe` bedient es selbst (tippen, sichern, formatieren, rückgängig,
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
 dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
-`--probe-uebersicht` mit der Tabelle, `--probe-tabelle` mit Tabellen im Text, `--probe-aenderungen` mit verfolgten Änderungen, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-daneben` mit dem zweiten Text neben dem Blatt, `--probe-blattbilder` mit den Bildern im Text, `--probe-lage` mit der Ausrichtung, `--probe-statistik` mit der Schreibstatistik, `--probe-notizen` mit der Liste aller Notizen, `--probe-titelei` mit Widmung und Impressum, `--probe-expose` mit dem Exposé, `--probe-farben` mit Schrift und Farbe, `--probe-brett` mit dem Beziehungsbrett, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-, ODT- und RTF-Dateien und einem Projekt aus Scrivener, `--probe-bilder` mit Bildern und Fußnoten, `--probe-synonyme` mit den anderen Wörtern, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-hoerbuch` mit dem Hörbuch, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
+`--probe-uebersicht` mit der Tabelle, `--probe-tabelle` mit Tabellen im Text, `--probe-aenderungen` mit verfolgten Änderungen, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-daneben` mit dem zweiten Text neben dem Blatt, `--probe-blattbilder` mit den Bildern im Text, `--probe-lage` mit der Ausrichtung, `--probe-statistik` mit der Schreibstatistik, `--probe-notizen` mit der Liste aller Notizen, `--probe-titelei` mit Widmung und Impressum, `--probe-expose` mit dem Exposé, `--probe-farben` mit Schrift und Farbe, `--probe-brett` mit dem Beziehungsbrett, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-gemma` mit dem gründlichen Lesen, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-, ODT- und RTF-Dateien und einem Projekt aus Scrivener, `--probe-bilder` mit Bildern und Fußnoten, `--probe-synonyme` mit den anderen Wörtern, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-hoerbuch` mit dem Hörbuch, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
 ganzen Projekt, `--probe-bereiche` mit der Leiste links, `--probe-recherche` mit der
 Recherche (geöffnet wird dabei nichts); `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und

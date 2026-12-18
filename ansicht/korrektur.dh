@@ -99,6 +99,10 @@ FUNCTION kkAuszug$(text AS STRING, f AS Schreibfehler) AS STRING
     RETURN REPLACE$(aus + xmlText$(hinten), CHR$(9), " ")
 END FUNCTION
 
+SUB kkSummeZeigen()
+    GTK_SET_TEXT(kkSumme, korrekturZeile$(kkSzenen, kkFertig) + gramZeile$() + gemmaZeile$())
+END SUB
+
 SUB kkListeZeigen()
     DIM texte AS ARRAY OF STRING
     DIM szenen AS ARRAY OF INTEGER
@@ -128,7 +132,7 @@ SUB kkListeZeigen()
     FOR i = 0 TO LEN(RECHT_GRUPPEN) - 1
         GTK_SET_TEXT(kkZahlen[i], IIF(rechtZaehlt(RECHT_GRUPPEN[i]), tausender$(korrekturAnzahl(kkSzenen, RECHT_GRUPPEN[i])), ""))
     NEXT
-    GTK_SET_TEXT(kkSumme, korrekturZeile$(kkSzenen, kkFertig) + gramZeile$())
+    kkSummeZeigen()
     DIM mehr AS INTEGER = korrekturAnzahl(kkSzenen) - zahl
     GTK_SET_TEXT(kkRest, IIF(mehr > 0, "… und " + tausender$(mehr) + " weitere", ""))
     GTK_SET_PROPERTY(kkRest, "visible", mehr > 0)
@@ -240,6 +244,7 @@ SUB kkAnsicht()
     FOR i = 0 TO LEN(RECHT_GRUPPEN) - 1
         GTK_SET_CHECKED(kkKaesten[i], rechtZaehlt(RECHT_GRUPPEN[i]))
     NEXT
+    gemmaAnsicht()
     IF NOT kkSichtbar() THEN kkKennung = ""      ' beim naechsten Mal ganz neu
     kkListenKennung = "-"                        ' die Farben koennen andere sein
     kkStandKennung = ""

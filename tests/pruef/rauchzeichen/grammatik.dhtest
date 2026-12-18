@@ -164,10 +164,10 @@ PRINT rechtGruppenAus$(RECHT_GRUPPEN); " "; rechtGruppenAus$(["wort", "zeichen"]
 --- datei rz.dh
 IMPORT "{sammlung}/_grammatik.dh"
 --- erwartet
-wort regel zeichen grammatik | wort regel zeichen | wort regel zeichen grammatik
-wort regel zeichen grammatik | wort regel zeichen | wort regel zeichen grammatik
-wort zeichen grammatik | wort regel zeichen | wort regel zeichen grammatik
-- regel grammatik
+wort regel zeichen grammatik gemma | wort regel zeichen gemma | wort regel zeichen grammatik gemma
+wort regel zeichen grammatik gemma | wort regel zeichen gemma | wort regel zeichen grammatik gemma
+wort zeichen grammatik gemma | wort regel zeichen gemma | wort regel zeichen grammatik gemma
+- regel grammatik gemma
 
 === gefragt wird in stuecken, jeder absatz einmal
 IMPORT "rz.dh"

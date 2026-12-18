@@ -1,0 +1,359 @@
+' Gruendlich lesen mit Gemma: was gefragt wird, was von der Antwort gilt, wie
+' es gemerkt wird, und der Durchgang im Programm gegen den Ersatz in
+' _gemmadienst.dh. Es braucht weder Ollama noch Gemma.
+
+=== die frage: ohne auszeichnung und notizen
+IMPORT "rz.dh"
+DIM z AS STRING = regelText$(!"> Er sagte: \"**Das** Haus\" <!-- prüfen -->und _ging_.")
+DIM j AS JSON_HANDLE = JSON_PARSE(gemmaFrage$(z, "modell:1b"))
+PRINT JSON_GET_STRING(j, "model"); " | "; JSON_GET_STRING(j, "messages.1.content"); " | "; JSON_GET_STRING(j, "messages.0.content") = GEMMA_AUFTRAG
+PRINT gemmaLohnt("# Das erste Kapitel"); " "; gemmaLohnt("***"); " "; gemmaLohnt("Er ging."); " "; gemmaLohnt(REPEAT$("Er ging. ", 1001))
+PRINT gemmaDa(!"{\"models\":[{\"name\":\"a:1\"},{\"name\":\"b:2\"}]}", "b:2"); " "; gemmaDa(!"{\"models\":[]}", "b:2")
+PRINT "<"; gemmaAntwort$(!"{\"message\":{\"content\":\" Ja. \"},\"done_reason\":\"stop\"}"); "> <"; gemmaAntwort$(!"{\"message\":{\"content\":\"Ja\"},\"done_reason\":\"length\"}"); ">"
+--- datei rz.dh
+IMPORT "{sammlung}/_gemma.dh"
+--- erwartet
+modell:1b | Er sagte: "Das Haus" und ging. | TRUE
+FALSE FALSE TRUE FALSE
+TRUE FALSE
+<Ja.> <>
+
+=== die antwort: stellen im absatz
+IMPORT "rz.dh"
+zeig("Er gab den Mann das Buch.", "Er gab dem Mann das Buch.")
+zeig("> Er gab **den** Mann <!-- welchen? -->das Buch des *Haus*.", "Er gab dem Mann das Buch des Hauses.")
+zeig("Er fragte ob sie kommt.", "Er fragte, ob sie kommt.")
+zeig("Sie half ihr, gern.", "Sie half ihr gern.")
+zeig("Er ging in Haus.", "Er ging in das Haus.")
+zeig("Er ging in das das Haus.", "Er ging in das Haus.")
+zeig("„Komm“ sagte sie.", !"\"Komm\", sagte sie.")
+zeig("Er kam an, und gab den Mann Geld, des Haus wegen.", "Er kam an und gab dem Mann Geld, des Hauses wegen.")
+--- datei rz.dh
+IMPORT "{sammlung}/_gemma.dh"
+--- erwartet
+[den] -> [dem]
+[den] -> [dem] ; [Haus] -> [Hauses]
+[fragte] -> [fragte,] Komma
+[ihr,] -> [ihr] Komma
+[in] -> [in das]
+[das das] -> [das]
+[Komm“] -> [Komm“,] Komma
+[an,] -> [an] Komma ; [den] -> [dem] ; [Haus] -> [Hauses]
+
+=== die antwort: ein wort wandert, dann ist es eine stelle
+IMPORT "rz.dh"
+zeig("Er ging, weil er war unsicher, nach Hause.", "Er ging, weil er unsicher war, nach Hause.")
+zeig("Gestern er ist mit dem Zug gekommen.", "Gestern ist er mit dem Zug gekommen.")
+' eine Klammer aus Verben: nicht halb einsetzen
+zeig("Dann geht sie nach Hause, und es regnete.", "Dann ist sie nach Hause gegangen, und es regnete.")
+zeig("Sie freute sich auf dem Sommer, obwohl er war noch weit.", "Sie freute sich auf den Sommer, obwohl er noch weit war.")
+zeig("Gestern sie nach Hause gehen.", "Gestern ist sie nach Hause gegangen.")
+' ein Wort, das neben einem gewanderten nur fehlte, steht fuer sich
+zeig("Weil er war müde, ging nach Hause.", "Weil er müde war, ging er nach Hause.")
+zeig("Gestern ging nach Hause, weil er war müde.", "Gestern ging er nach Hause, weil er müde war.")
+' im naechsten Satz ist es ein anderes
+zeig("Das Haus war war leer. Er müde und ging.", "Das Haus war leer. Er war müde und ging.")
+--- datei rz.dh
+IMPORT "{sammlung}/_gemma.dh"
+--- erwartet
+[war unsicher] -> [unsicher war]
+[er ist] -> [ist er]
+[geht sie nach Hause] -> [ist sie nach Hause gegangen]
+[dem] -> [den] ; [war noch weit] -> [noch weit war]
+[sie nach Hause gehen] -> [ist sie nach Hause gegangen]
+[war müde] -> [müde war] ; [ging] -> [ging er]
+[ging] -> [ging er] ; [war müde] -> [müde war]
+[war war] -> [war] ; [Er] -> [Er war]
+
+=== die antwort: was nicht gilt
+IMPORT "rz.dh"
+' unveraendert, mit geraden Zeichen, in zwei Absaetzen, gar nichts
+zeig("„Komm“, sagte sie – leise …", "„Komm“, sagte sie – leise …")
+zeig("„Komm“, sagte sie – leise …", !"\"Komm\", sagte sie - leise ...")
+zeig("Er ging.", "Er ging." + LF + LF + "Ich habe nichts geändert.")
+zeig("Er gab den Mann das Buch.", "")
+' die Anrede und andere Zeichen als das Komma
+zeig("Ich danke Dir und Deiner Frau.", "Ich danke dir und deiner Frau.")
+zeig("Er kam, sie ging.", "Er kam; sie ging.")
+zeig("Er kam am 3. Mai.", "Er kam am 13. Mai.")
+' umgeschrieben: zu viel auf einmal, im ganzen Absatz oder an einer Stelle
+zeig("Der Wind ging, und das Haus stand noch da.", "Als der Wind nachließ, war von dem alten Gebäude noch immer alles zu sehen.")
+zeig("Er stand lange am Fenster und sah hinaus auf die Straße, in der niemand mehr ging, und dachte an nichts Bestimmtes.", "Er stand lange am Fenster und sah hinaus auf die Straße, die nun völlig leer vor ihm lag, und dachte an nichts Bestimmtes.")
+zeig("Er sah den Mann und die Frau und das Kind und den Hund.", "Er traf den Kerl und die Dame und das Baby und den Köter.")
+' ein umgeschriebener Satz gilt nicht halb; der daneben schon
+zeig("Er gab den Mann Geld. Dann schwieg er lange und ging mit dem Hund hinaus in den Garten.", "Er gab dem Mann Geld. Dann sagte er lange Zeit gar nichts mehr und ging mit dem Hund hinaus in den Garten.")
+--- datei rz.dh
+IMPORT "{sammlung}/_gemma.dh"
+--- erwartet
+nichts
+nichts
+nichts
+nichts
+nichts
+nichts
+nichts
+nichts
+nichts
+nichts
+[den] -> [dem]
+
+=== gemerkt bleibt es ueber das ende hinaus
+IMPORT "rz.dh"
+DIM a AS STRING = "Er gab den Mann Geld, des Haus wegen."
+DIM t AS STRING = "Vorn steht es." + LF + a
+gemmaLaden("gemma.txt")
+PRINT gemmaBefund(a) = NIL; " "; LEN(textFehler(t, nichts, nichts, ["gemma"], 0))
+gemmaMerken(a, gemmaFunde(a, "Er gab dem Mann Geld, des Hauses wegen."))
+gemmaMerken("Vorn steht es.", gemmaFunde("Vorn steht es.", "Vorn steht es."))
+PRINT INSTR(READALL("gemma.txt"), "Mann") < 0
+gemmaLaden("gemma.txt")
+PRINT gemmaBefund("Vorn steht es.") <> NIL; " "; gemmaBefund("Hinten auch.") <> NIL
+zeigFunde(textFehler(t, nichts, nichts, ["gemma"], 0), t)
+zeigFunde(textFehler(t, nichts, nichts, ["grammatik"], 0), t)
+' einen Namen mit Karte tauscht sie nicht aus
+DIM namen AS MAP OF INTEGER
+MAPPUT(namen, "Haus", 1)
+gemmaMerken("Rauk ging.", gemmaFunde("Rauk ging.", "Rauch ging."))
+zeigFunde(textFehler("Rauk ging.", nichts, nichts, ["gemma"], 0), "Rauk ging.")
+MAPPUT(namen, "Rauk", 1)
+zeigFunde(textFehler("Rauk ging.", namen, nichts, ["gemma"], 0), "Rauk ging.")
+zeigFunde(textFehler(a, namen, nichts, ["gemma"], 0), a)
+' was schon angestrichen ist, sagt sie nicht noch einmal
+gemmaMerken("Wir hat Zeit und Haus.", gemmaFunde("Wir hat Zeit und Haus.", "Wir haben Zeit und Häuser."))
+gramSprache = ""
+gramEigene = TRUE
+DIM f AS Schreibfehler
+FOR EACH f IN textFehler("Wir hat Zeit und Haus.", nichts, nichts, ["grammatik", "gemma"], 0)
+    PRINT f.art; " "; f.wort
+NEXT
+' ... aber an derselben Stelle steht ihr Vorschlag vorn
+DIM h AS STRING = "Das Dach des Haus war neu."
+zeigFunde(textFehler(h, nichts, nichts, ["grammatik", "gemma"], 0), h)
+gemmaMerken(h, gemmaFunde(h, "Das Dach des Hauses war neu."))
+zeigFunde(textFehler(h, nichts, nichts, ["grammatik", "gemma"], 0), h)
+' ... und wo ihre Stelle mehr umfasst, gilt ihre
+DIM k AS STRING = "Dann wir hat lange gelacht."
+zeigFunde(textFehler(k, nichts, nichts, ["grammatik", "gemma"], 0), k)
+gemmaMerken(k, gemmaFunde(k, "Dann haben lange wir gelacht."))
+zeigFunde(textFehler(k, nichts, nichts, ["grammatik", "gemma"], 0), k)
+--- datei rz.dh
+IMPORT "{sammlung}/_gemma.dh"
+--- erwartet
+TRUE 0
+TRUE
+TRUE FALSE
+[den] -> [dem] ; [Haus] -> [Hauses]
+nichts
+[Rauk] -> [Rauch]
+nichts
+[den] -> [dem] ; [Haus] -> [Hauses]
+grammatik Wir hat
+gemma Haus
+[des Haus] -> [das Haus|des Hauses|dem Haus]
+[des Haus] -> [des Hauses|das Haus|dem Haus]
+[wir hat] -> [hat wir]
+[wir hat lange] -> [haben lange wir]
+
+=== ein vorschlag eingesetzt: der rest bleibt und gilt als gelesen
+IMPORT "rz.dh"
+DIM a AS STRING = "Er gab den Mann Geld, des Haus wegen."
+gemmaMerken(a, gemmaFunde(a, "Er gab dem Mann Geld, des Hauses wegen."))
+DIM b AS STRING = REPLACE$(a, "den Mann", "dem Mann")
+gramNachziehen(a, b)
+zeigFunde(textFehler(b, nichts, nichts, ["gemma"], 0), b)
+PRINT gemmaBefund(b) <> NIL
+' selbst getippt: der Rest bleibt stehen, lesen muss sie ihn noch
+gramNachziehen(a, REPLACE$(a, "Er gab", "Dann gab er"))
+DIM d AS STRING = REPLACE$(a, "Er gab", "Dann gab er")
+zeigFunde(textFehler(d, nichts, nichts, ["gemma"], 0), d)
+PRINT gemmaBefund(d) <> NIL
+DIM e AS STRING = d + " Na."
+gramNachziehen(d, e)
+zeigFunde(textFehler(e, nichts, nichts, ["gemma"], 0), e)
+--- datei rz.dh
+IMPORT "{sammlung}/_gemma.dh"
+--- erwartet
+[Haus] -> [Hauses]
+TRUE
+[den] -> [dem] ; [Haus] -> [Hauses]
+FALSE
+[den] -> [dem] ; [Haus] -> [Hauses]
+
+=== im programm: das buch lesen, einsetzen, noch einmal, anhalten
+IMPORT "rz.dh"
+--- datei rz.dh
+DIM dienst AS PROCESS = PROCESS_START("dhrt", "run", "{sammlung}/_gemmadienst.dh", "--", "anschluss.txt")
+WHILE NOT FILE_EXISTS("anschluss.txt") AND PROCESS_RUNNING(dienst)
+    SLEEP(10)
+WEND
+SLEEP(50)
+DIR_CREATE("daten")
+WRITEALL("daten/einstellungen.ini", "[recht]" + CHR$(10) + "gemma=http://127.0.0.1:" + READALL("anschluss.txt") + CHR$(10))
+IMPORT "{sammlung}/../../../main.dh"
+--- verzeichnis buecher
+--- datei buecher/de_DE.dic
+94
+dabei
+lacht
+Dach
+Das
+Die
+Endlos
+Er
+GmbH
+Halt
+Haus
+Hauses
+Hund
+Ich
+Im
+Ja
+Kleid
+Kleider
+Komm
+Laufe
+Mann
+Mädchen
+Na
+Nur
+PKWs
+Schule
+Seid
+Seinen
+Seit
+Sie
+So
+Tage
+Tages
+Tal
+Tür
+Weg
+Zeit
+auch
+auf
+da
+dann
+das
+dass
+dem
+den
+der
+des
+die
+ein
+eine
+er
+es
+fragte
+gab
+gehe
+geht
+geht's
+ging
+gut
+haben
+hat
+her
+ich
+ihr
+im
+in
+ist
+ja
+kam
+kleine
+kleinen
+kommt
+lange
+mit
+nicht
+nur
+ob
+rief
+rotes
+sagte
+schwieg
+seid
+seinem
+seinen
+seit
+sie
+so
+stieg
+trug
+und
+war
+weil
+weinte
+wir
+zu
+
+--- datei buecher/de_DE.aff
+SET UTF-8
+
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+DHRT_DICTIONARIES={fall}/buecher
+--- argumente
+--probe-gemma
+--- erwartet
+TRUE
+Nicht eingerichtet: Feld TRUE TRUE TRUE | 3 Stellen in 2 Szenen | 1,0,0 | ganz TRUE
+  rot <> blau <>
+  violett <> Zahl <0> Reihe FALSE Knopf _Gründlich lesen Stand <>
+Liest: Feld TRUE TRUE TRUE | 3 Stellen in 2 Szenen
+Gemma wird geladen … | 1,0,0 | ganz TRUE
+  rot <> blau <>
+  violett <> Zahl <0> Reihe TRUE Knopf _Anhalten Stand <sammelt>
+Gelesen: Feld TRUE TRUE TRUE | 5 Stellen in 2 Szenen | 1,0,0 | ganz TRUE
+  rot <> blau <>
+  violett <> Zahl <2> Reihe TRUE Knopf _Gründlich lesen Stand <>
+  Gemma hat alles gelesen: 2 Stellen, ein Absatz blieb aus
+    s ; Szene 1 ; 4
+    f ; Er gab -den- +dem+ Mann das Dach *des Haus* und lacht dabei. ; gemma
+    f ; …gab den Mann das Dach *-des Haus- +des Hauses+* und lacht dabei. ; grammatik
+    f ; …Dach *des Haus* und -lacht- +lachte+ dabei. ; gemma
+    f ; <b>Rauk</b> war da, dann schwieg er lange. ; wort
+    s ; Neue Szene ; 1
+    f ; Die Tür -des Haus- +des Hauses+ war zu. ; grammatik
+Erste: „den“ Zeile 1 [dem] Woerterbuch FALSE | Gemma würde es so schreiben. Sieh genau hin: sie irrt sich manchmal.
+  auf dem Blatt <den> Szene 1
+Eingesetzt: Er gab dem Mann das Dach *des Haus* und lacht dabei.//Rauk war da, dann schwieg er lange.//Endlos war der Weg.
+Danach: Feld TRUE TRUE TRUE | 4 Stellen in 2 Szenen | 1,0,0 | ganz TRUE
+  rot <Rauk|> blau <>
+  violett <lacht|> Zahl <1> Reihe TRUE Knopf _Gründlich lesen Stand <>
+Zweite: „des Haus“ Zeile 1 [des Hauses] [das Haus] [dem Haus] Woerterbuch FALSE | „des Haus“ passt nicht zusammen.
+  auf dem Blatt <des Haus> Szene 1
+Noch einmal: Feld TRUE TRUE TRUE | 4 Stellen in 2 Szenen | 1,0,0 | ganz TRUE
+  rot <Rauk|> blau <>
+  violett <lacht|> Zahl <1> Reihe TRUE Knopf _Gründlich lesen Stand <>
+Getippt: Feld TRUE TRUE TRUE | 4 Stellen in 2 Szenen | 1,0,0 | ganz TRUE
+  rot <Rauk|> blau <>
+  violett <lacht|> Zahl <1> Reihe TRUE Knopf _Gründlich lesen Stand <>
+Neu gelesen: Feld TRUE TRUE TRUE | 4 Stellen in 2 Szenen | 1,0,0 | ganz TRUE
+  rot <Rauk|> blau <>
+  violett <lacht|> Zahl <1> Reihe TRUE Knopf _Gründlich lesen Stand <>
+Abgewaehlt: Feld TRUE TRUE TRUE | 3 Stellen in 2 Szenen | 1,0,0 | ganz TRUE
+  rot <Rauk|> blau <>
+  violett <> Zahl <> Reihe TRUE Knopf _Gründlich lesen Stand <>
+Wieder an: Feld TRUE TRUE TRUE | 4 Stellen in 2 Szenen
+Gemma wird geladen … | 1,0,0 | ganz TRUE
+  rot <Rauk|> blau <>
+  violett <lacht|> Zahl <1> Reihe TRUE Knopf _Anhalten Stand <sammelt>
+Angehalten: Feld TRUE TRUE TRUE | 4 Stellen in 2 Szenen | 1,0,0 | ganz TRUE
+  rot <Rauk|> blau <>
+  violett <lacht|> Zahl <1> Reihe TRUE Knopf _Gründlich lesen Stand <>
+  Gemma hält an; was sie gelesen hat, bleibt
+Modell fehlt: Feld TRUE TRUE TRUE | 4 Stellen in 2 Szenen | 1,0,0 | ganz TRUE
+  rot <Rauk|> blau <>
+  violett <lacht|> Zahl <1> Reihe TRUE Knopf _Gründlich lesen Stand <>
+  Das Modell gibtesnicht:1b fehlt in Ollama
+Die Tür des Haus war zu.
+Er gab den Mann das Dach des Haus und lacht dabei.
+Rauk war da, dann schwieg er lange.
+Endlos war der Weg.
+Endlos war der Weg.
+Na. Er gab dem Mann das Dach des Haus und lacht dabei.
+Endlos war der Weg.
+Ende.

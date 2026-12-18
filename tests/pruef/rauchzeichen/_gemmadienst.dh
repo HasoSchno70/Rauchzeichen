@@ -1,0 +1,37 @@
+' Ein kleiner Ersatz fuer Ollama mit Gemma: kennt /api/tags und /api/chat und
+' berichtigt ein paar Wendungen. Laeuft als eigenes Programm neben
+' Rauchzeichen, schreibt seinen Anschluss in die Datei, die er genannt
+' bekommt, und jeden gelesenen Absatz nach gelesen.txt. Die erste Frage
+' beantwortet er mit Unfug, danach richtig.
+IMPORT "html"
+IMPORT "httpd"
+IMPORT "json"
+
+DIM falsch AS ARRAY OF STRING = ["Er gab den Mann|Er gab dem Mann", "des Haus|des Hauses", "lacht dabei|lachte dabei", "Rauk|Rauch", "schwieg er lange|sagte er lange Zeit gar nichts mehr"]
+DIM s AS HTTPD = HTTPD_START(0)
+DIM fragen AS INTEGER = 0
+DIM bisWann AS INTEGER = MILLIS() + 120000
+DIM z AS STRING
+WRITEALL(ARGPATH$(0), STR$(HTTPD_PORT(s)))
+WHILE MILLIS() < bisWann
+    IF HTTPD_ACCEPT(s) THEN
+        IF HTTPD_PATH$(s) = "/api/tags" THEN
+            HTTPD_SEND(s, 200, "application/json", !"{\"models\":[{\"name\":\"anderes:1b\"},{\"name\":\"gemma4:12b-it-qat\"}]}")
+        ELSE
+            fragen = fragen + 1
+            DIM j AS JSON_HANDLE = JSON_PARSE(HTTPD_BODY$(s))
+            DIM t AS STRING = JSON_GET_STRING(j, "messages.1.content")
+            IF fragen = 1 THEN
+                HTTPD_SEND(s, 500, "text/plain", "Unfug")
+            ELSE
+                FILE_APPEND(PATH_DIR(ARGPATH$(0)) + "/gelesen.txt", t + CHR$(10))
+                DIM ende AS STRING = IIF(INSTR(t, "Endlos") >= 0, "length", "stop")
+                FOR EACH z IN falsch
+                    t = REPLACE$(t, SPLIT$(z, "|")[0], SPLIT$(z, "|")[1])
+                NEXT
+                HTTPD_SEND(s, 200, "application/json", !"{\"message\":{\"role\":\"assistant\",\"content\":\"" + REPLACE$(t, CHR$(34), !"\\\"") + !"\"},\"done_reason\":\"" + ende + !"\"}")
+            END IF
+        END IF
+    END IF
+    SLEEP(5)
+WEND

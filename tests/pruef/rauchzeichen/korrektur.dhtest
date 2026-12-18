@@ -70,6 +70,7 @@ wort: wort@18[Huas>Haus] wort@38[hasu>Haus] wort@53[Garnicht>]
 regel: gross@38[hasu>Hasu] verwechselt@53[Garnicht>Gar nicht]
 zeichen: komma@3[sagte dass>sagte, dass]
 grammatik:
+gemma:
 Keine:
 Erlaubt: komma@3[sagte dass>sagte, dass] wort@38[hasu>Haus] verwechselt@53[Garnicht>Gar nicht]
 Vor dem Nebensatz steht ein Komma. | Das Wörterbuch kennt es nicht.

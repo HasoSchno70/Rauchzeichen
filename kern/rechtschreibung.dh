@@ -375,6 +375,7 @@ FUNCTION textFehler(text AS STRING, erlaubt AS MAP OF INTEGER, uebergangen AS MA
         IF gramHalb THEN rechtFertig = FALSE
         IF LEN(dazu) > 0 THEN SORT(aus, FUNCTION(a, b) a.von - b.von)
     END IF
+    IF ARRAY_INDEXOF(wahl, "gemma") >= 0 THEN aus = gemmaDazu(aus, gemmaStellen(text, erlaubt))
     IF LEN(uebergangen) = 0 THEN RETURN aus
     DIM bleibt AS ARRAY OF Schreibfehler
     FOR EACH f IN aus

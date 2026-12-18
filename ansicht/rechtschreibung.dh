@@ -1,6 +1,6 @@
 ' Rauchzeichen -- die Rechtschreibung in der Oberflaeche (F4 schaltet):
 ' falsche Woerter rot unterschlaengelt, was eine Regel findet blau, die
-' Grammatik gruen (grammatik.dh),
+' Grammatik gruen (grammatik.dh), was Gemma anders schriebe violett (gemma.dh),
 ' Vorschlaege mit der rechten Maustaste, eigene Woerter fuer das Buch oder
 ' fuer alles. Beim Tippen setzt sie Anfuehrungen, Striche und Punkte richtig
 ' und die haeufigsten Vertipper. Im Fokus ist Ruhe. Das ganze Buch auf einmal:
@@ -19,7 +19,7 @@ END FUNCTION
 
 ' Womit es auf dem Blatt unterschlaengelt ist
 FUNCTION rechtTag$(f AS Schreibfehler) AS STRING
-    IF f.art = "grammatik" THEN RETURN "grammatik"
+    IF f.art = "grammatik" OR f.art = "gemma" THEN RETURN f.art
     RETURN IIF(f.art = "wort", "fehler", "hinweis")
 END FUNCTION
 
@@ -43,6 +43,7 @@ SUB rechtAktualisieren()
     GTK_TEXT_TAG_REMOVE(blatt, "fehler")
     GTK_TEXT_TAG_REMOVE(blatt, "hinweis")
     GTK_TEXT_TAG_REMOVE(blatt, "grammatik")
+    GTK_TEXT_TAG_REMOVE(blatt, "gemma")
     rechtFunde = []
     rechtHalb = []
     rechtGramFehlt = []
@@ -58,7 +59,7 @@ SUB rechtAktualisieren()
     FOR EACH f IN rechtFunde
         ' Das Wort, das gerade entsteht, ist noch nicht falsch -- eine Rede, an
         ' der noch geschrieben wird, darf offen sein, ein Satz noch krumm
-        IF marke = rechtTippt AND marke >= f.von AND (marke <= f.bis OR (f.art = "anfuehrung" AND f.von >= zeileAb) OR (f.art = "grammatik" AND f.von >= satzAb)) THEN
+        IF marke = rechtTippt AND marke >= f.von AND (marke <= f.bis OR (f.art = "anfuehrung" AND f.von >= zeileAb) OR ((f.art = "grammatik" OR f.art = "gemma") AND f.von >= satzAb)) THEN
             ARRAY_PUSH(rechtHalb, f)
         ELSE
             GTK_TEXT_TAG_APPLY(blatt, rechtTag$(f), f.von, f.bis)

@@ -1,0 +1,28 @@
+' Gemeinsames der Faelle in gemma.dhtest
+IMPORT "regex"
+IMPORT "../../../kern/text.dh"
+IMPORT "../../../kern/datei.dh"
+IMPORT "../../../kern/markdown.dh"
+IMPORT "../../../kern/projekt.dh"
+IMPORT "../../../kern/karten.dh"
+IMPORT "../../../kern/vergleich.dh"
+IMPORT "../../../kern/regeln.dh"
+IMPORT "../../../kern/grammatik.dh"
+IMPORT "../../../kern/gemma.dh"
+IMPORT "../../../kern/rechtschreibung.dh"
+
+DIM nichts AS MAP OF INTEGER
+
+SUB zeigFunde(funde AS ARRAY OF Schreibfehler, t AS STRING)
+    DIM f AS Schreibfehler
+    DIM aus AS STRING = ""
+    FOR EACH f IN funde
+        aus = aus + IIF(aus = "", "", " ; ") + "[" + f.wort + "] -> [" + JOIN$(f.neu, "|") + "]" + IIF(MID$(t, f.von, f.bis - f.von) = f.wort, "", " FALSCHE STELLE") + IIF(INSTR(f.grund, "Komma") >= 0, " Komma", "")
+    NEXT
+    PRINT IIF(aus = "", "nichts", aus)
+END SUB
+
+' Was von Gemmas Antwort auf diesen Absatz bleibt
+SUB zeig(z AS STRING, antwort AS STRING)
+    zeigFunde(gemmaFunde(regelText$(z), antwort), z)
+END SUB

@@ -1,0 +1,344 @@
+' Rauchzeichen -- gruendlich lesen in der Oberflaeche (Knopf in der Korrektur):
+' Gemma liest die Szene oder das ganze Buch, Absatz fuer Absatz, waehrend man
+' weiterschreibt. Was sie anders schriebe, steht als eigene Gruppe in der
+' Korrektur. Was sie gelesen hat, bleibt gemerkt; beim naechsten Mal liest
+' sie nur, was neu ist (kern/grammatik.dh, kern/gemma.dh).
+'
+' Dahinter steckt Ollama, ein freies Programm. Es hoert nur auf diesem Rechner
+' zu, startet mit dem Durchgang und endet mit ihm: solange es laeuft, belegt
+' es die Grafikkarte.
+
+CONST GEMMA_TAKT_MS = 40
+CONST GEMMA_START_MS = 60000
+CONST GEMMA_PANNEN = 3
+CONST GEMMA_SAMMELN_MS = 30
+CONST GEMMA_LADEN = "ollama.com/download"
+CONST GEMMA_GRUPPE = 4                  ' ihr Platz in RECHT_GRUPPEN
+
+FUNCTION gemmaLiest() AS BOOLEAN
+    RETURN gemmaStand <> ""
+END FUNCTION
+
+' Wo Ollama liegen koennte, "" = nirgends
+FUNCTION gemmaSuchen$() AS STRING
+    DIM orte AS ARRAY OF STRING = [datenOrdner + "/ollama", REPLACE$(ENV_GET$("LOCALAPPDATA", ""), "\", "/") + "/Programs/Ollama", "C:/Program Files/Ollama", "/usr/local/bin", "/usr/bin", "/opt/homebrew/bin", "/Applications/Ollama.app/Contents/Resources"]
+    DIM o AS STRING
+    DIM n AS STRING
+    FOR EACH o IN orte
+        FOR EACH n IN ["/ollama.exe", "/ollama"]
+            IF FILE_EXISTS(o + n) AND NOT DIR_EXISTS(o + n) THEN RETURN o + n
+        NEXT
+    NEXT
+    RETURN ""
+END FUNCTION
+
+' Ein Ordner "modelle" neben Ollama oder eins darueber gilt: so laesst sich
+' beides zusammen irgendwo hinlegen. "" = wo Ollama sie sonst hat
+FUNCTION gemmaModelle$(exe AS STRING) AS STRING
+    DIM o AS STRING
+    FOR EACH o IN [PATH_DIR(exe), PATH_DIR(PATH_DIR(exe))]
+        IF o <> "" AND DIR_EXISTS(o + "/modelle") THEN RETURN o + "/modelle"
+    NEXT
+    RETURN ""
+END FUNCTION
+
+' --- Was zu sehen ist ----------------------------------------------------------------------
+
+' Steht im Feld der Korrektur unter der Summe, "" = nichts
+FUNCTION gemmaZeile$() AS STRING
+    IF gemmaStand = "" THEN RETURN ""
+    IF gemmaStand <> "liest" OR gemmaSeit = 0 THEN RETURN LF + "Gemma wird geladen …"
+    DIM t AS STRING = LF + "Gemma liest: Absatz " + tausender$(MIN(gemmaNr + 1, LEN(gemmaListe))) + " von " + tausender$(LEN(gemmaListe))
+    IF gemmaNr < 8 THEN RETURN t
+    DIM rest AS INTEGER = INT((gemmaZeichenAlle - gemmaZeichenDa) * (MILLIS() - gemmaSeit) / MAX(1, gemmaZeichenDa) / 60000) + 1
+    RETURN t + IIF(rest > 1, ", noch rund " + STR$(rest) + " Minuten", ", gleich fertig")
+END FUNCTION
+
+SUB gemmaAnsicht()
+    GTK_SET_TEXT(gemmaKnopf, IIF(gemmaLiest(), "_Anhalten", "_Gründlich lesen"))
+    GTK_SET_PROPERTY(gemmaKnopf, "tooltip-text", IIF(gemmaLiest(), "Was schon gelesen ist, bleibt", "Gemma, ein Sprachmodell auf diesem Rechner, liest Satz für Satz mit und findet mehr als die Regeln"))
+    GTK_SET_PROPERTY(pGemma, "label", IIF(gemmaLiest(), "Gründlich lesen _anhalten", "_Gründlich lesen mit Gemma"))
+    GTK_SET_PROPERTY(kkReihen[GEMMA_GRUPPE], "visible", gemmaLiest() OR LEN(gemmaGemerkt) > 0)
+END SUB
+
+SUB gemmaZeigen()
+    gemmaAnsicht()
+    IF kkSichtbar() THEN kkSummeZeigen()
+END SUB
+
+' --- Anfangen und aufhoeren ---------------------------------------------------------------------
+
+SUB gemmaAnfangen()
+    IF gemmaLiest() THEN RETURN
+    IF rechts <> "korrektur" THEN rechtsSetzen("korrektur", TRUE)
+    IF rechtSprache$() <> "de" THEN
+        melden("Gemma liest hier nur Deutsch")
+        RETURN
+    END IF
+    IF gemmaOrt = "" AND NOT probe THEN gemmaOrt = gemmaSuchen$()
+    IF gemmaOrt = "" AND NOT probe THEN gemmaEinrichten()
+    IF gemmaOrt = "" THEN RETURN
+    IF NOT istAdresseHier(gemmaOrt) AND NOT FILE_EXISTS(gemmaOrt) THEN
+        gemmaOrt = ""
+        melden("Ollama liegt nicht mehr, wo es war – Menü → Rechtschreibung → Gemma einrichten")
+        RETURN
+    END IF
+    IF textNeu THEN auszeichnen()
+    IF NOT rechtZaehlt("gemma") THEN
+        rechtGruppen = [g FOR g IN RECHT_GRUPPEN WHERE g = "gemma" OR rechtZaehlt(g)]
+        GTK_SET_CHECKED(kkKaesten[GEMMA_GRUPPE], TRUE)
+        rechtAktualisieren()
+    END IF
+    ' die Szene auf dem Blatt zuerst, dann ab da weiter
+    DIM n AS INTEGER = LEN(kkSzenen)
+    DIM ab AS INTEGER = kkSzeneJetzt()
+    DIM i AS INTEGER
+    gemmaSzenen = [kkSzenen[(ab + i) MOD n] FOR i IN RANGE(0, n)]
+    gemmaListe = []
+    gemmaWoher = []
+    DIM leer AS MAP OF INTEGER
+    gemmaSchon = leer
+    gemmaNr = 0
+    gemmaZeichenAlle = 0
+    gemmaZeichenDa = 0
+    gemmaSeit = 0
+    gemmaPannen = 0
+    gemmaAus = 0
+    gemmaStand = "sammelt"
+    gemmaZeigen()
+    gemmaPlanen()
+END SUB
+
+' `meldung`: warum, "" = darueber ist nichts zu sagen
+SUB gemmaAufhoeren(meldung AS STRING)
+    IF gemmaAbruf >= 0 THEN HTTP_CANCEL(gemmaAbruf)
+    gemmaAbruf = -1
+    IF gemmaLaeuft THEN
+        PROCESS_KILL(gemmaProzess)
+        PROCESS_CLOSE(gemmaProzess)
+    END IF
+    gemmaLaeuft = FALSE
+    gemmaStand = ""
+    gemmaListe = []
+    gemmaWoher = []
+    gemmaSzenen = []
+    IF beendet THEN RETURN
+    IF meldung <> "" THEN melden(meldung)
+    gemmaZeigen()
+END SUB
+
+SUB gemmaPlanen()
+    IF gemmaGeplant THEN RETURN
+    gemmaGeplant = TRUE
+    GTK_TIMEOUT(GEMMA_TAKT_MS, "gemma_takt")
+END SUB
+
+' Die Absaetze, die sie noch nicht kennt. TRUE = alle beisammen
+FUNCTION gemmaSammeln() AS BOOLEAN
+    DIM bisWann AS INTEGER = MILLIS() + GEMMA_SAMMELN_MS
+    WHILE LEN(gemmaSzenen) > 0
+        IF MILLIS() >= bisWann THEN RETURN FALSE
+        DIM s AS Korrekturszene = gemmaSzenen[0]
+        ARRAY_REMOVE_AT(gemmaSzenen, 0)
+        DIM text AS STRING = s.text
+        IF NOT s.gelesen THEN
+            TRY
+                text = szenenText$(buch, s.eintrag)
+            CATCH e
+                text = ""
+            END TRY
+        END IF
+        DIM z AS STRING
+        FOR EACH z IN SPLIT$(regelText$(text), LF)
+            IF gemmaLohnt(z) AND NOT MAPHAS(gemmaSchon, z) THEN
+                MAPPUT(gemmaSchon, z, 1)
+                IF gemmaBefund(z) = NIL THEN
+                    ARRAY_PUSH(gemmaListe, z)
+                    ARRAY_PUSH(gemmaWoher, s.eintrag)
+                    gemmaZeichenAlle = gemmaZeichenAlle + LEN(z)
+                END IF
+            END IF
+        NEXT
+    WEND
+    RETURN TRUE
+END FUNCTION
+
+SUB gemmaStarten()
+    gemmaBeginn = MILLIS()
+    gemmaStand = "startet"
+    IF istAdresseHier(gemmaOrt) THEN
+        gemmaAdresse = gemmaOrt
+    ELSE
+        ' ein freier Anschluss: kurz belegen und wieder hergeben
+        DIM frei AS HTTPD = HTTPD_START(0)
+        DIM anschluss AS INTEGER = HTTPD_PORT(frei)
+        HTTPD_CLOSE(frei)
+        DIM umgebung AS MAP OF STRING
+        MAPPUT(umgebung, "OLLAMA_HOST", "127.0.0.1:" + STR$(anschluss))
+        MAPPUT(umgebung, "OLLAMA_NO_CLOUD", "1")
+        IF gemmaModelle$(gemmaOrt) <> "" THEN MAPPUT(umgebung, "OLLAMA_MODELS", gemmaModelle$(gemmaOrt))
+        TRY
+            gemmaProzess = PROCESS_START(gemmaOrt, "serve", umgebung)
+        CATCH e
+            gemmaAufhoeren("Ollama ließ sich nicht starten")
+            RETURN
+        END TRY
+        gemmaLaeuft = TRUE
+        gemmaAdresse = "http://127.0.0.1:" + STR$(anschluss)
+    END IF
+    HTTP_TIMEOUT(10)
+    gemmaAbruf = HTTP_GET_START(gemmaAdresse + "/api/tags")
+    gemmaZeigen()
+END SUB
+
+' --- Absatz fuer Absatz ---------------------------------------------------------------------------
+
+SUB gemmaFragen()
+    IF gemmaNr >= LEN(gemmaListe) THEN
+        DIM n AS INTEGER = korrekturAnzahl(kkSzenen, "gemma")
+        DIM t AS STRING = "Gemma hat alles gelesen: " + IIF(n = 0, "nichts, was nicht schon dasteht", IIF(n = 1, "eine Stelle", tausender$(n) + " Stellen"))
+        IF gemmaAus > 0 THEN t = t + IIF(gemmaAus = 1, ", ein Absatz blieb aus", ", " + tausender$(gemmaAus) + " Absätze blieben aus")
+        gemmaAufhoeren(t)
+        RETURN
+    END IF
+    DIM kopf AS MAP OF STRING
+    MAPPUT(kopf, "Content-Type", "application/json")
+    HTTP_TIMEOUT(300)                   ' beim ersten Mal kommt das Modell erst in den Speicher
+    gemmaAbruf = HTTP_REQUEST_START("POST", gemmaAdresse + "/api/chat", gemmaFrage$(gemmaListe[gemmaNr], gemmaModell), kopf)
+END SUB
+
+' Diese Szene noch einmal ansehen
+SUB gemmaGefunden(woher AS Eintrag)
+    DIM s AS Korrekturszene
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(kkSzenen) - 1
+        IF kkSzenen[i].eintrag = woher THEN kkSzenen[i].fertig = FALSE
+    NEXT
+    IF woher = offenEintrag OR stueckVon(woher) >= 0 THEN
+        rechtNeu()
+    ELSE
+        kkWeiterPruefen()
+    END IF
+END SUB
+
+SUB gemmaBeantwortet(antwort AS STRING)
+    DIM z AS STRING = gemmaListe[gemmaNr]
+    DIM woher AS Eintrag = gemmaWoher[gemmaNr]
+    DIM neu AS STRING = gemmaAntwort$(antwort)
+    gemmaPannen = 0
+    IF gemmaSeit = 0 THEN
+        gemmaSeit = MILLIS()            ' ab hier misst sich, wie schnell sie liest
+        gemmaZeichenAlle = gemmaZeichenAlle - LEN(z)
+    ELSE
+        gemmaZeichenDa = gemmaZeichenDa + LEN(z)
+    END IF
+    gemmaNr = gemmaNr + 1
+    IF neu = "" THEN
+        gemmaAus = gemmaAus + 1
+    ELSE
+        DIM funde AS ARRAY OF Schreibfehler = gemmaFunde(z, neu)
+        gemmaMerken(z, funde)
+        IF LEN(funde) > 0 THEN gemmaGefunden(woher)
+    END IF
+END SUB
+
+SUB gemmaTakt()
+    gemmaGeplant = FALSE
+    IF gemmaStand = "" THEN RETURN
+    ' lesen, auch wenn es keinen angeht: eine volle Leitung hielte es an
+    IF gemmaLaeuft THEN
+        DIM sagt AS STRING = PROCESS_READ$(gemmaProzess) + PROCESS_ERR$(gemmaProzess)
+        IF NOT PROCESS_RUNNING(gemmaProzess) THEN
+            gemmaAufhoeren("Ollama ist stehen geblieben")
+            RETURN
+        END IF
+    END IF
+    IF gemmaStand = "sammelt" THEN
+        IF gemmaSammeln() THEN
+            IF LEN(gemmaListe) = 0 THEN
+                gemmaAufhoeren("Gemma hat das alles schon gelesen")
+                RETURN
+            END IF
+            gemmaStarten()
+        END IF
+        IF gemmaStand <> "" THEN gemmaPlanen()
+        RETURN
+    END IF
+    IF gemmaAbruf >= 0 THEN
+        IF NOT HTTP_READY(gemmaAbruf) THEN
+            gemmaPlanen()
+            RETURN
+        END IF
+    END IF
+    DIM nr AS INTEGER = gemmaAbruf
+    gemmaAbruf = -1
+    IF gemmaStand = "startet" THEN
+        DIM da AS BOOLEAN = FALSE
+        TRY
+            da = gemmaDa(HTTP_RESULT(nr), gemmaModell)
+        CATCH e
+            IF MILLIS() - gemmaBeginn > GEMMA_START_MS THEN
+                gemmaAufhoeren("Ollama antwortet nicht")
+                RETURN
+            END IF
+            HTTP_TIMEOUT(10)
+            gemmaAbruf = HTTP_GET_START(gemmaAdresse + "/api/tags")
+            gemmaPlanen()
+            RETURN
+        END TRY
+        IF NOT da THEN
+            gemmaAufhoeren("Das Modell " + gemmaModell + " fehlt in Ollama")
+            IF NOT probe THEN GTK_MESSAGE$(fenster, "Ollama ist da, aber Gemma fehlt noch (rund 7 GB). Hole das Modell einmal in einem Eingabefenster:" + LF + LF + "ollama pull " + gemmaModell, "info")
+            RETURN
+        END IF
+        gemmaStand = "liest"
+    ELSE
+        TRY
+            gemmaBeantwortet(HTTP_RESULT(nr))
+        CATCH e
+            ' dieselbe Frage noch einmal; nach ein paar Malen ist Schluss
+            gemmaPannen = gemmaPannen + 1
+            IF gemmaPannen >= GEMMA_PANNEN THEN
+                gemmaAufhoeren("Gemma antwortet nicht")
+                RETURN
+            END IF
+        END TRY
+    END IF
+    gemmaFragen()
+    IF gemmaStand = "" THEN RETURN
+    gemmaZeigen()
+    gemmaPlanen()
+END SUB
+
+' --- Einrichten ---------------------------------------------------------------------------------
+
+' Sagt, was es braucht, und fragt nach der Datei
+SUB gemmaEinrichten()
+    DIM t AS STRING = "Gemma ist ein Sprachmodell von Google. Es liest deinen Text auf diesem Rechner, Satz für Satz, und findet mehr Fehler als die Regeln – streicht aber auch öfter etwas Richtiges an. Dein Text geht nicht ins Netz."
+    t = t + LF + LF + "Du brauchst:"
+    t = t + LF + "•  Ollama von " + GEMMA_LADEN
+    t = t + LF + "•  Gemma, einmal geladen (rund 7 GB), in einem Eingabefenster: ollama pull " + gemmaModell
+    t = t + LF + "•  eine Grafikkarte mit 12 GB Speicher; ohne sie dauert es sehr lange"
+    t = t + LF + LF + "Ist alles da? Dann zeige im nächsten Schritt die Datei " + GEMMA_EXE + "."
+    IF NOT bestaetigt(t, "_Weiter") THEN RETURN
+    DIM wahl AS STRING = oeffnenWahl$("Ollama zeigen", "Ollama|" + GEMMA_EXE, "woerterbuch")
+    IF wahl <> "" THEN gemmaOrt = REPLACE$(wahl, "\", "/")
+END SUB
+
+FUNCTION gemmaBefehl(tag AS STRING) AS BOOLEAN
+    SELECT CASE tag
+        CASE "gemma_takt"
+            gemmaTakt()
+        CASE "gemma_lesen"
+            IF gemmaLiest() THEN
+                gemmaAufhoeren("Gemma hält an; was sie gelesen hat, bleibt")
+            ELSE
+                gemmaAnfangen()
+            END IF
+        CASE "gemma_wo"
+            gemmaEinrichten()
+        CASE ELSE
+            RETURN FALSE
+    END SELECT
+    RETURN TRUE
+END FUNCTION

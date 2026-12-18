@@ -1,0 +1,280 @@
+' Rauchzeichen -- gruendlich lesen mit Gemma, einem Sprachmodell, das auf diesem
+' Rechner laeuft (Ollama, ansicht/gemma.dh). Ohne Oberflaeche: wie man es
+' fragt und was von seiner Antwort gilt.
+'
+' Gefragt wird absatzweise. Zurueck kommt derselbe Absatz, berichtigt; was
+' anders ist, wird zu Stellen wie bei der Grammatik. Ein Modell schreibt
+' gern um: was nach Umschreiben aussieht, gilt nicht.
+' Braucht json, text, markdown, regeln, grammatik, vergleich.
+
+CONST GEMMA_MODELL = "gemma4:12b-it-qat"
+CONST GEMMA_AUFTRAG = "Du prüfst deutsche Texte auf Grammatik. Berichtige nur echte Fehler: falsche Fälle, Artikel, Endungen, Verbformen, Zeiten, Satzstellung, Kommas und Verwechslungen. Was richtig ist, bleibt Wort für Wort stehen, auch wenn es altmodisch, knapp oder eigenwillig klingt. Ändere nie den Stil. Antworte nur mit dem Text, ohne Erklärung."
+CONST GEMMA_ABSATZ_MAX = 4500       ' Zeichen; ein laengerer passt samt Antwort nicht hinein
+CONST GEMMA_WOERTER = 4             ' so viele auf jeder Seite darf eine Stelle haben ...
+CONST GEMMA_WOERTER_MEHR = 2        ' ... und so viele mehr oder weniger als vorher
+CONST GEMMA_UMSTELLEN = 9           ' ... und so viele, wenn es ueber mehrere Woerter zusammengehoert
+CONST GEMMA_WORT = "[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*"
+CONST GEMMA_ANREDE = "^(?:du|dich|dir|dein\p{L}*|euch|euer\p{L}*|eure\p{L}*|sie|ihnen|ihr\p{L}*)$"
+
+' Ein Absatz, wie Gemma ihn liest: ohne Auszeichnung und Notizen. `lage`: wo
+' jedes Zeichen im Absatz steht
+CLASS Gemmatext
+    DIM text AS STRING
+    DIM lage AS ARRAY OF INTEGER
+    SUB Init(z AS STRING)
+        DIM i AS INTEGER
+        DIM zeichen AS ARRAY OF STRING
+        FOR i = praefixLaenge(z) TO LEN(z) - 1
+            DIM c AS STRING = MID$(z, i, 1)
+            IF c <> "*" AND c <> "_" AND c <> REGEL_LUECKE THEN
+                ARRAY_PUSH(zeichen, c)
+                ARRAY_PUSH(lage, i)
+            END IF
+        NEXT
+        text = JOIN$(zeichen, "")
+    END SUB
+END CLASS
+
+' Absaetze, die sich zu fragen lohnt
+FUNCTION gemmaLohnt(z AS STRING) AS BOOLEAN
+    RETURN LEN(z) <= GEMMA_ABSATZ_MAX AND gramLohnt(z)
+END FUNCTION
+
+' Der Rumpf der Anfrage an /api/chat
+FUNCTION gemmaFrage$(z AS STRING, modell AS STRING) AS STRING
+    DIM t AS Gemmatext = NEW Gemmatext(z)
+    DIM teile AS ARRAY OF STRING = [q$("model") + ":" + jsonText$(modell), q$("stream") + ":false", q$("think") + ":false", q$("keep_alive") + ":" + q$("2m")]
+    ARRAY_PUSH(teile, q$("options") + ":{" + q$("temperature") + ":0," + q$("seed") + ":1," + q$("num_ctx") + ":4096}")
+    ARRAY_PUSH(teile, q$("messages") + ":[{" + q$("role") + ":" + q$("system") + "," + q$("content") + ":" + jsonText$(GEMMA_AUFTRAG) + "},{" + q$("role") + ":" + q$("user") + "," + q$("content") + ":" + jsonText$(t.text) + "}]")
+    RETURN "{" + JOIN$(teile, ",") + "}"
+END FUNCTION
+
+' Was Gemma auf gemmaFrage$ schrieb; eine Antwort, die keine ist, bricht ab.
+' "" = sie kam nicht zu Ende
+FUNCTION gemmaAntwort$(antwort AS STRING) AS STRING
+    DIM j AS JSON_HANDLE = JSON_PARSE(antwort)
+    IF JSON_GET_STRING_OR(j, "done_reason", "stop") <> "stop" THEN RETURN ""
+    RETURN TRIM$(JSON_GET_STRING(j, "message.content"))
+END FUNCTION
+
+' Gibt es dieses Modell dort? `antwort`: die auf /api/tags
+FUNCTION gemmaDa(antwort AS STRING, modell AS STRING) AS BOOLEAN
+    DIM j AS JSON_HANDLE = JSON_PARSE(antwort)
+    DIM i AS INTEGER
+    FOR i = 0 TO JSON_COUNT(j, "models") - 1
+        IF JSON_GET_STRING_OR(j, "models." + STR$(i) + ".name", "") = modell THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+' --- Was davon gilt --------------------------------------------------------------------
+
+' Gemma schreibt "so" statt „so“ und - statt –: die Zeichen bleiben, wie sie
+' im Text stehen, solange es gleich viele sind
+FUNCTION gemmaZeichen$(da AS STRING, neu AS STRING) AS STRING
+    DIM aus AS STRING = REPLACE$(neu, CHR$(160), " ")
+    DIM muster AS STRING
+    FOR EACH muster IN ["[„“”»«\x22]", "[‚‘’']", " [–—-]", "\.\.\.|…"]
+        DIM hier AS ARRAY OF STRING = REGEX_FIND_ALL(da, muster)
+        DIM stuecke AS ARRAY OF STRING = REGEX_SPLIT(aus, muster)
+        IF LEN(hier) > 0 AND LEN(stuecke) = LEN(hier) + 1 THEN
+            DIM i AS INTEGER
+            aus = stuecke[0]
+            FOR i = 0 TO LEN(hier) - 1
+                aus = aus + hier[i] + stuecke[i + 1]
+            NEXT
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Dieselben Woerter, nur anders gereiht
+FUNCTION gemmaUmgestellt(da AS STRING, neu AS STRING) AS BOOLEAN
+    DIM a AS ARRAY OF STRING = REGEX_FIND_ALL(LOWER$(da), GEMMA_WORT)
+    DIM b AS ARRAY OF STRING = REGEX_FIND_ALL(LOWER$(neu), GEMMA_WORT)
+    SORT(a)
+    SORT(b)
+    RETURN JOIN$(a, " ") = JOIN$(b, " ")
+END FUNCTION
+
+' So viel auf einmal ist umgeschrieben, nicht berichtigt
+FUNCTION gemmaZuViel(da AS STRING, neu AS STRING) AS BOOLEAN
+    DIM a AS INTEGER = LEN(REGEX_FIND_ALL(da, GEMMA_WORT))
+    DIM b AS INTEGER = LEN(REGEX_FIND_ALL(neu, GEMMA_WORT))
+    IF ABS(a - b) > GEMMA_WOERTER_MEHR THEN RETURN TRUE
+    RETURN MAX(a, b) > IIF(gemmaUmgestellt(da, neu), GEMMA_UMSTELLEN, GEMMA_WOERTER)
+END FUNCTION
+
+' Kommt hier nur ein Wort dazu oder faellt eins weg? Dann gehoert es oft zu
+' einer zweiten Stelle: "geht nach Hause" -> "ist nach Hause gegangen",
+' "weil er war unsicher" -> "weil er unsicher war"
+FUNCTION gemmaEinseitig(s AS Aenderung, alt AS STRING, neu AS STRING) AS BOOLEAN
+    RETURN istWort(altesStueck$(s, alt)) <> istWort(neuesStueck$(s, neu))
+END FUNCTION
+
+FUNCTION gemmaNurZeichen(s AS Aenderung, alt AS STRING, neu AS STRING) AS BOOLEAN
+    RETURN NOT istWort(altesStueck$(s, alt)) AND NOT istWort(neuesStueck$(s, neu))
+END FUNCTION
+
+' Faellt hier das Wort weg, das dort dazukommt?
+FUNCTION gemmaWandert(weg AS Aenderung, hin AS Aenderung, alt AS STRING, neu AS STRING) AS BOOLEAN
+    DIM dort AS ARRAY OF STRING = REGEX_FIND_ALL(LOWER$(neuesStueck$(hin, neu)), GEMMA_WORT)
+    DIM w AS STRING
+    FOR EACH w IN REGEX_FIND_ALL(LOWER$(altesStueck$(weg, alt)), GEMMA_WORT)
+        IF ARRAY_INDEXOF(dort, w) >= 0 THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+' Welche Stellen eines Satzes nur zusammen gelten: TRUE an i = i und i + 1.
+' Ein Wort, das wandert, gehoert zu sich selbst, eines, das nur dazukommt oder
+' wegfaellt, zur Stelle daneben.
+FUNCTION gemmaVerbunden(satz AS ARRAY OF Aenderung, alt AS STRING, neu AS STRING) AS ARRAY OF BOOLEAN
+    DIM aus AS ARRAY OF BOOLEAN = [FALSE FOR s IN satz]
+    DIM gewandert AS ARRAY OF BOOLEAN = [FALSE FOR s IN satz]
+    DIM i AS INTEGER
+    DIM k AS INTEGER
+    DIM m AS INTEGER
+    FOR i = 0 TO LEN(satz) - 1
+        FOR k = i + 1 TO LEN(satz) - 1
+            IF gemmaWandert(satz[i], satz[k], alt, neu) OR gemmaWandert(satz[k], satz[i], alt, neu) THEN
+                gewandert[i] = TRUE
+                gewandert[k] = TRUE
+                FOR m = i TO k - 1
+                    aus[m] = TRUE
+                NEXT
+            END IF
+        NEXT
+    NEXT
+    FOR i = 0 TO LEN(satz) - 1
+        IF gemmaEinseitig(satz[i], alt, neu) AND NOT gewandert[i] THEN
+            DIM davor AS BOOLEAN = FALSE
+            IF i > 0 THEN davor = NOT gewandert[i - 1] AND NOT gemmaNurZeichen(satz[i - 1], alt, neu)
+            IF davor THEN
+                aus[i - 1] = TRUE
+            ELSEIF i + 1 < LEN(satz) THEN
+                IF NOT gewandert[i + 1] AND NOT gemmaNurZeichen(satz[i + 1], alt, neu) THEN aus[i] = TRUE
+            END IF
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Liegen beide Stellen im selben Satz?
+FUNCTION gemmaEinSatz(v AS Aenderung, s AS Aenderung, alt AS STRING) AS BOOLEAN
+    RETURN NOT REGEX_TEST(MID$(alt, v.altBis, s.altVon - v.altBis), "[.!?…]")
+END FUNCTION
+
+' Was zusammengehoert, ist eine Stelle: nur die eine Haelfte eingesetzt, waere
+' der Satz kaputt. Ein Satz, in dem sie etwas umschrieb, gilt gar nicht.
+FUNCTION gemmaOrdnen(liste AS ARRAY OF Aenderung, alt AS STRING, neu AS STRING) AS ARRAY OF Aenderung
+    DIM aus AS ARRAY OF Aenderung
+    DIM i AS INTEGER = 0
+    WHILE i < LEN(liste)
+        ' i bis k - 1 stehen im selben Satz
+        DIM k AS INTEGER = i + 1
+        WHILE k < LEN(liste)
+            IF NOT gemmaEinSatz(liste[k - 1], liste[k], alt) THEN EXIT WHILE
+            k = k + 1
+        WEND
+        DIM gut AS BOOLEAN = TRUE
+        DIM teile AS ARRAY OF Aenderung = [liste[n] FOR n IN RANGE(i, k)]
+        DIM s AS Aenderung
+        FOR EACH s IN teile
+            IF gemmaZuViel(altesStueck$(s, alt), neuesStueck$(s, neu)) THEN gut = FALSE
+        NEXT
+        DIM verbunden AS ARRAY OF BOOLEAN = gemmaVerbunden(teile, alt, neu)
+        DIM satz AS ARRAY OF Aenderung = []
+        DIM ab AS INTEGER = 0
+        DIM j AS INTEGER
+        FOR j = 0 TO LEN(teile) - 1
+            IF NOT verbunden[j] THEN
+                ARRAY_PUSH(satz, NEW Aenderung(teile[ab].altVon, teile[j].altBis, teile[ab].neuVon, teile[j].neuBis))
+                ab = j + 1
+            END IF
+        NEXT
+        IF gut THEN
+            FOR EACH s IN satz
+                IF MAX(LEN(REGEX_FIND_ALL(altesStueck$(s, alt), GEMMA_WORT)), LEN(REGEX_FIND_ALL(neuesStueck$(s, neu), GEMMA_WORT))) <= GEMMA_UMSTELLEN THEN ARRAY_PUSH(aus, s)
+            NEXT
+        END IF
+        i = k
+    WEND
+    RETURN aus
+END FUNCTION
+
+' "" = das gilt nicht, sonst der Grund
+FUNCTION gemmaGrund$(da AS STRING, neu AS STRING) AS STRING
+    DIM a AS ARRAY OF STRING = REGEX_FIND_ALL(da, GEMMA_WORT)
+    DIM b AS ARRAY OF STRING = REGEX_FIND_ALL(neu, GEMMA_WORT)
+    IF LEN(a) = 0 OR LEN(b) = 0 THEN RETURN ""
+    IF JOIN$(REGEX_FIND_ALL(da, "\d"), "") <> JOIN$(REGEX_FIND_ALL(neu, "\d"), "") THEN RETURN ""
+    IF JOIN$(a, " ") = JOIN$(b, " ") THEN
+        ' nur Zeichen: da zaehlt allein das Komma
+        IF REGEX_REPLACE(da, "[,\s]", "") <> REGEX_REPLACE(neu, "[,\s]", "") THEN RETURN ""
+        DIM mehr AS INTEGER = LEN(REPLACE$(neu, " ", "")) - LEN(REPLACE$(da, " ", ""))
+        IF mehr = 0 THEN RETURN ""
+        RETURN IIF(mehr > 0, "Gemma setzt hier ein Komma.", "Gemma lässt das Komma hier weg.")
+    END IF
+    ' "Deiner" oder "deiner" entscheidet, wer schreibt
+    IF LEN(a) = LEN(b) THEN
+        DIM nurAnrede AS BOOLEAN = TRUE
+        DIM i AS INTEGER
+        FOR i = 0 TO LEN(a) - 1
+            IF a[i] <> b[i] AND NOT (LOWER$(a[i]) = LOWER$(b[i]) AND REGEX_TEST(LOWER$(a[i]), GEMMA_ANREDE)) THEN nurAnrede = FALSE
+        NEXT
+        IF nurAnrede THEN RETURN ""
+    END IF
+    RETURN "Gemma würde es so schreiben. Sieh genau hin: sie irrt sich manchmal."
+END FUNCTION
+
+' Was Gemma an diesem Absatz aendern will, als Stellen im Absatz
+FUNCTION gemmaFunde(z AS STRING, antwort AS STRING) AS ARRAY OF Schreibfehler
+    DIM aus AS ARRAY OF Schreibfehler
+    IF antwort = "" OR INSTR(antwort, LF) >= 0 THEN RETURN aus
+    DIM t AS Gemmatext = NEW Gemmatext(z)
+    DIM neu AS STRING = gemmaZeichen$(t.text, antwort)
+    DIM liste AS ARRAY OF Aenderung = textVergleich(t.text, neu)
+    DIM s AS Aenderung
+    DIM zahl AS INTEGER = 0
+    FOR EACH s IN liste
+        zahl = zahl + geaenderteWoerter(s, t.text, neu)
+    NEXT
+    ' das ist kein Berichtigen mehr
+    IF zahl > MAX(8, woerter(t.text) \ 2) THEN RETURN aus
+    DIM zuletzt AS INTEGER = 0          ' bis hierher geht die vorige Stelle
+    FOR EACH s IN gemmaOrdnen(liste, t.text, neu)
+        DIM a AS INTEGER = s.altVon
+        DIM e AS INTEGER = s.altBis
+        DIM na AS INTEGER = s.neuVon
+        DIM ne AS INTEGER = s.neuBis
+        ' ein Komma oder ein fehlendes Wort zeigt sich erst mit dem Wort davor
+        IF NOT istWort(MID$(t.text, a, e - a)) OR NOT istWort(MID$(neu, na, ne - na)) THEN
+            DIM m AS STRING = REGEX_FIND(MID$(t.text, zuletzt, a - zuletzt), GEMMA_WORT + "[^\p{L}\p{N}]*$")
+            IF m <> "" THEN
+                a = a - LEN(m)
+                na = na - LEN(m)
+            ELSE
+                m = REGEX_FIND(MID$(t.text, e), "^[^\p{L}\p{N}]*" + GEMMA_WORT)
+                e = e + LEN(m)
+                ne = ne + LEN(m)
+            END IF
+        END IF
+        WHILE e > a AND ne > na AND MID$(t.text, e - 1, 1) = " " AND MID$(neu, ne - 1, 1) = " "
+            e = e - 1
+            ne = ne - 1
+        WEND
+        DIM da AS STRING = MID$(t.text, a, e - a)
+        DIM statt AS STRING = MID$(neu, na, ne - na)
+        DIM grund AS STRING = gemmaGrund$(da, statt)
+        IF grund <> "" THEN
+            DIM f AS Schreibfehler = gramFund(z, t.lage[a], t.lage[e - 1] + 1 - t.lage[a], [statt], "", grund)
+            IF f <> NIL THEN
+                f.art = "gemma"
+                IF LEN(f.neu) > 0 THEN ARRAY_PUSH(aus, f)
+            END IF
+        END IF
+        zuletzt = s.altBis
+    NEXT
+    RETURN aus
+END FUNCTION

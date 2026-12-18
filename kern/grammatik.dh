@@ -298,6 +298,140 @@ FUNCTION gramZusammen(a AS ARRAY OF Schreibfehler, b AS ARRAY OF Schreibfehler) 
     RETURN aus
 END FUNCTION
 
+' --- Was Gemma sagte (kern/gemma.dh) -------------------------------------------------------
+'
+' Ein Buch zu lesen dauert Minuten bis Stunden: ihre Antworten bleiben in einer
+' Datei liegen. Darin steht je Absatz eine Zeile: sein Fingerabdruck und je
+' Stelle von, bis und der Ersatz, mit Tabs dazwischen.
+
+CONST GEMMA_ZEILEN_MAX = 60000
+
+DIM gemmaGemerkt AS MAP OF STRING           ' Fingerabdruck -> die Stellen
+DIM gemmaBefunde AS MAP OF Grammatikbefund  ' Absatz -> dasselbe, schon gelesen; NIL = nie gefragt
+DIM gemmaVorlaeufig AS MAP OF Grammatikbefund  ' wie gramVorlaeufig, bis sie ihn neu liest
+DIM gemmaDatei AS STRING = ""               ' "" = nur im Speicher
+
+FUNCTION gemmaKennung$(z AS STRING) AS STRING
+    RETURN LEFT$(SHA256$(z), 20)
+END FUNCTION
+
+SUB gemmaLaden(datei AS STRING)
+    DIM leer AS MAP OF STRING
+    DIM nichts AS MAP OF Grammatikbefund
+    gemmaGemerkt = leer
+    gemmaBefunde = nichts
+    gemmaDatei = datei
+    IF NOT FILE_EXISTS(datei) THEN RETURN
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(REPLACE$(READALL(datei), CHR$(13), ""), LF)
+    DIM i AS INTEGER
+    FOR i = MAX(0, LEN(zeilen) - GEMMA_ZEILEN_MAX) TO LEN(zeilen) - 1
+        IF LEN(zeilen[i]) >= 20 THEN MAPPUT(gemmaGemerkt, LEFT$(zeilen[i], 20), MID$(zeilen[i], 21))
+    NEXT
+    IF LEN(zeilen) > GEMMA_ZEILEN_MAX + 1 THEN
+        WRITEALL(datei, JOIN$([zeilen[k] FOR k IN RANGE(LEN(zeilen) - GEMMA_ZEILEN_MAX, LEN(zeilen))], LF))
+    END IF
+END SUB
+
+' Diesen Absatz hat sie gelesen
+SUB gemmaMerken(z AS STRING, funde AS ARRAY OF Schreibfehler)
+    DIM kennung AS STRING = gemmaKennung$(z)
+    DIM stellen AS STRING = JOIN$([STR$(f.von) + CHR$(9) + STR$(f.bis) + CHR$(9) + REPLACE$(f.neu[0], CHR$(9), " ") + CHR$(9) + f.grund FOR f IN funde], CHR$(9))
+    MAPPUT(gemmaGemerkt, kennung, stellen)
+    MAP_REMOVE(gemmaBefunde, z)
+    IF gemmaDatei <> "" THEN FILE_APPEND(gemmaDatei, kennung + CHR$(9) + stellen + LF)
+END SUB
+
+' Was sie zu diesem Absatz sagte; NIL = sie las ihn noch nicht
+FUNCTION gemmaBefund(z AS STRING) AS Grammatikbefund
+    IF MAPHAS(gemmaBefunde, z) THEN RETURN gemmaBefunde[z]
+    IF LEN(gemmaBefunde) > GRAM_ABSAETZE_MAX THEN
+        DIM leer AS MAP OF Grammatikbefund
+        gemmaBefunde = leer
+    END IF
+    DIM b AS Grammatikbefund
+    DIM kennung AS STRING = gemmaKennung$(z)
+    IF MAPHAS(gemmaGemerkt, kennung) THEN
+        b = NEW Grammatikbefund()
+        DIM t AS ARRAY OF STRING = SPLIT$(gemmaGemerkt[kennung], CHR$(9))
+        DIM i AS INTEGER
+        FOR i = 0 TO LEN(t) - 4 STEP 4
+            DIM von AS INTEGER = INT(VAL(t[i]))
+            DIM bis AS INTEGER = INT(VAL(t[i + 1]))
+            IF von >= 0 AND bis > von AND bis <= LEN(z) THEN
+                DIM f AS Schreibfehler = NEW Schreibfehler(von, bis, MID$(z, von, bis - von), "gemma", t[i + 3])
+                f.neu = [t[i + 2]]
+                ARRAY_PUSH(b.funde, f)
+            END IF
+        NEXT
+    END IF
+    MAPPUT(gemmaBefunde, z, b)
+    RETURN b
+END FUNCTION
+
+' Alles, was sie zu diesem Text schon sagte. Einen Namen mit Karte oder ein
+' eigenes Wort darf ihr Vorschlag nicht austauschen.
+FUNCTION gemmaStellen(text AS STRING, erlaubt AS MAP OF INTEGER) AS ARRAY OF Schreibfehler
+    DIM aus AS ARRAY OF Schreibfehler
+    IF LEN(gemmaGemerkt) = 0 THEN RETURN aus
+    DIM ab AS INTEGER = 0
+    DIM z AS STRING
+    DIM f AS Schreibfehler
+    DIM w AS STRING
+    FOR EACH z IN SPLIT$(regelText$(text), LF)
+        IF LEN(z) > 3 THEN
+            DIM b AS Grammatikbefund = gemmaBefund(z)
+            IF b = NIL AND MAPHAS(gemmaVorlaeufig, z) THEN b = gemmaVorlaeufig[z]
+            IF b <> NIL THEN
+                FOR EACH f IN b.funde
+                    DIM gilt AS BOOLEAN = TRUE
+                    IF LEN(erlaubt) > 0 THEN
+                        FOR EACH w IN REGEX_FIND_ALL(f.wort, "\p{L}+(?:['’]\p{L}+)*")
+                            IF INSTR(f.neu[0], w) < 0 AND erlaubtVon$(erlaubt, w) <> "" THEN gilt = FALSE
+                        NEXT
+                    END IF
+                    IF gilt THEN regelFund(aus, f, ab)
+                NEXT
+            END IF
+        END IF
+        ab = ab + LEN(z) + 1
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Dazu, was schon angestrichen ist: an derselben Stelle wissen die anderen den
+' Grund und Gemma oefter das Richtige -- ihr Vorschlag steht dort vorn
+FUNCTION gemmaDazu(da AS ARRAY OF Schreibfehler, stellen AS ARRAY OF Schreibfehler) AS ARRAY OF Schreibfehler
+    IF LEN(stellen) = 0 THEN RETURN da
+    DIM aus AS ARRAY OF Schreibfehler
+    DIM g AS Schreibfehler
+    DIM f AS Schreibfehler
+    FOR EACH g IN da
+        DIM neu AS STRING = g.wort
+        DIM i AS INTEGER
+        FOR i = LEN(stellen) - 1 TO 0 STEP -1
+            f = stellen[i]
+            IF f.von >= g.von AND f.bis <= g.bis THEN neu = LEFT$(neu, f.von - g.von) + f.neu[0] + MID$(neu, f.bis - g.von)
+        NEXT
+        DIM darin AS BOOLEAN = FALSE
+        FOR EACH f IN stellen
+            IF f.von <= g.von AND f.bis >= g.bis AND f.bis - f.von > g.bis - g.von THEN darin = TRUE
+        NEXT
+        IF darin AND rechtGruppe$(g.art) = "grammatik" THEN CONTINUE      ' ihre Stelle umfasst diese
+        IF g.art = "wort" OR neu = g.wort THEN
+            ARRAY_PUSH(aus, g)
+        ELSE
+            DIM h AS Schreibfehler = NEW Schreibfehler(g.von, g.bis, g.wort, g.art, g.grund)
+            h.neu = [neu]
+            DIM n AS STRING
+            FOR EACH n IN g.neu
+                IF n <> neu AND LEN(h.neu) < GRAM_VORSCHLAEGE THEN ARRAY_PUSH(h.neu, n)
+            NEXT
+            ARRAY_PUSH(aus, h)
+        END IF
+    NEXT
+    RETURN gramZusammen(aus, stellen)
+END FUNCTION
+
 ' --- Was im Text steht ------------------------------------------------------------------------
 
 ' Enthaelt die Stelle einen Namen aus den Karten oder ein eigenes Wort? Die
@@ -360,9 +494,10 @@ END FUNCTION
 
 ' Der Text hat sich in einem Absatz geaendert: was weiter vorn und weiter
 ' hinten darin stand, gilt vorlaeufig fort. Sonst waeren die uebrigen Stellen
-' des Absatzes fuer eine halbe Sekunde weg, und "Naechste" spraenge vorbei.
+' des Absatzes fuer eine halbe Sekunde weg, und "Naechste" spraenge vorbei;
+' die von Gemma kaemen erst mit dem naechsten Durchgang wieder.
 SUB gramNachziehen(vorher AS STRING, nachher AS STRING)
-    IF gramSprache = "" OR vorher = nachher THEN RETURN
+    IF (gramSprache = "" AND LEN(gemmaGemerkt) = 0) OR vorher = nachher THEN RETURN
     DIM a AS ARRAY OF STRING = SPLIT$(regelText$(vorher), LF)
     DIM b AS ARRAY OF STRING = SPLIT$(regelText$(nachher), LF)
     IF LEN(a) <> LEN(b) THEN RETURN
@@ -375,38 +510,61 @@ SUB gramNachziehen(vorher AS STRING, nachher AS STRING)
     FOR k = i + 1 TO LEN(a) - 1
         IF a[k] <> b[k] THEN RETURN
     NEXT
-    IF MAPHAS(gramBekannt, b[i]) THEN RETURN
-    DIM alt AS Grammatikbefund
-    IF MAPHAS(gramBekannt, a[i]) THEN
-        alt = gramBekannt[a[i]]
-    ELSEIF MAPHAS(gramVorlaeufig, a[i]) THEN
-        alt = gramVorlaeufig[a[i]]
-    ELSE
+    IF gramSprache <> "" AND NOT MAPHAS(gramBekannt, b[i]) THEN
+        IF MAPHAS(gramBekannt, a[i]) THEN
+            gramVorlaeufigMerken(gramVorlaeufig, b[i], gramVerschoben(gramBekannt[a[i]].funde, a[i], b[i]))
+        ELSEIF MAPHAS(gramVorlaeufig, a[i]) THEN
+            gramVorlaeufigMerken(gramVorlaeufig, b[i], gramVerschoben(gramVorlaeufig[a[i]].funde, a[i], b[i]))
+        END IF
+    END IF
+    IF LEN(gemmaGemerkt) = 0 THEN RETURN
+    IF gemmaBefund(b[i]) <> NIL THEN RETURN
+    DIM alt AS Grammatikbefund = gemmaBefund(a[i])
+    IF alt = NIL THEN
+        IF MAPHAS(gemmaVorlaeufig, a[i]) THEN gramVorlaeufigMerken(gemmaVorlaeufig, b[i], gramVerschoben(gemmaVorlaeufig[a[i]].funde, a[i], b[i]))
         RETURN
     END IF
+    DIM rest AS ARRAY OF Schreibfehler = gramVerschoben(alt.funde, a[i], b[i])
+    DIM f AS Schreibfehler
+    FOR EACH f IN alt.funde
+        IF LEFT$(a[i], f.von) + f.neu[0] + MID$(a[i], f.bis) = b[i] THEN
+            gemmaMerken(b[i], rest)         ' ihr Vorschlag: so hat sie ihn schon gelesen
+            RETURN
+        END IF
+    NEXT
+    gramVorlaeufigMerken(gemmaVorlaeufig, b[i], rest)
+END SUB
+
+SUB gramVorlaeufigMerken(BYREF wo AS MAP OF Grammatikbefund, z AS STRING, funde AS ARRAY OF Schreibfehler)
+    DIM neu AS Grammatikbefund = NEW Grammatikbefund()
+    neu.funde = funde
+    IF LEN(wo) > 200 THEN
+        DIM leer AS MAP OF Grammatikbefund
+        wo = leer
+    END IF
+    MAPPUT(wo, z, neu)
+END SUB
+
+' Die Stellen des Absatzes `a`, soweit sie in `b` noch stehen
+FUNCTION gramVerschoben(funde AS ARRAY OF Schreibfehler, a AS STRING, b AS STRING) AS ARRAY OF Schreibfehler
     ' was vorn und hinten gleich ist
-    DIM kurz AS INTEGER = MIN(LEN(a[i]), LEN(b[i]))
+    DIM kurz AS INTEGER = MIN(LEN(a), LEN(b))
     DIM vorn AS INTEGER = 0
-    WHILE vorn < kurz AND MID$(a[i], vorn, 1) = MID$(b[i], vorn, 1)
+    WHILE vorn < kurz AND MID$(a, vorn, 1) = MID$(b, vorn, 1)
         vorn = vorn + 1
     WEND
     DIM hinten AS INTEGER = 0
-    WHILE hinten < kurz - vorn AND MID$(a[i], LEN(a[i]) - 1 - hinten, 1) = MID$(b[i], LEN(b[i]) - 1 - hinten, 1)
+    WHILE hinten < kurz - vorn AND MID$(a, LEN(a) - 1 - hinten, 1) = MID$(b, LEN(b) - 1 - hinten, 1)
         hinten = hinten + 1
     WEND
-    DIM um AS INTEGER = LEN(b[i]) - LEN(a[i])
-    DIM neu AS Grammatikbefund = NEW Grammatikbefund()
+    DIM aus AS ARRAY OF Schreibfehler
     DIM f AS Schreibfehler
-    FOR EACH f IN alt.funde
+    FOR EACH f IN funde
         IF f.bis < vorn THEN
-            ARRAY_PUSH(neu.funde, f)
-        ELSEIF f.von > LEN(a[i]) - hinten THEN
-            regelFund(neu.funde, f, um)
+            ARRAY_PUSH(aus, f)
+        ELSEIF f.von > LEN(a) - hinten THEN
+            regelFund(aus, f, LEN(b) - LEN(a))
         END IF
     NEXT
-    IF LEN(gramVorlaeufig) > 200 THEN
-        DIM leer AS MAP OF Grammatikbefund
-        gramVorlaeufig = leer
-    END IF
-    MAPPUT(gramVorlaeufig, b[i], neu)
-END SUB
+    RETURN aus
+END FUNCTION

@@ -24,6 +24,7 @@
 '   dhrt run main.dh -- --probe-recht     dasselbe fuer die Rechtschreibung
 '   dhrt run main.dh -- --probe-korrektur dasselbe fuer die Korrektur und das Berichtigen beim Tippen
 '   dhrt run main.dh -- --probe-grammatik dasselbe fuer die Grammatik (braucht LanguageTool oder einen Ersatz)
+'   dhrt run main.dh -- --probe-gemma     dasselbe fuer das gruendliche Lesen (braucht Ollama mit Gemma oder einen Ersatz)
 '   dhrt run main.dh -- --probe-ausgabe   dasselbe fuer das Ausgeben als Buch
 '   dhrt run main.dh -- --probe-expose    dasselbe fuer das Expose
 '   dhrt run main.dh -- --probe-farben    dasselbe fuer Schrift und Farbe
@@ -125,6 +126,7 @@ IMPORT "kern/vorlesen.dh"
 IMPORT "kern/hoerbuch.dh"
 IMPORT "kern/grammatik.dh"
 IMPORT "kern/languagetool.dh"
+IMPORT "kern/gemma.dh"
 IMPORT "kern/rechtschreibung.dh"
 IMPORT "kern/sicherung.dh"
 IMPORT "kern/korrektur.dh"
@@ -180,6 +182,7 @@ DIM probeNotizen AS BOOLEAN = FALSE
 DIM probeSicher AS BOOLEAN = FALSE
 DIM probeRecht AS BOOLEAN = FALSE
 DIM probeGram AS BOOLEAN = FALSE
+DIM probeGemma AS BOOLEAN = FALSE
 DIM probeKorr AS BOOLEAN = FALSE
 DIM probeAusgabe AS BOOLEAN = FALSE
 DIM probeTitelei AS BOOLEAN = FALSE
@@ -281,6 +284,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-grammatik" THEN
         probe = TRUE
         probeGram = TRUE
+    ELSEIF ARG$(ai) = "--probe-gemma" THEN
+        probe = TRUE
+        probeGemma = TRUE
     ELSEIF ARG$(ai) = "--probe-ausgabe" THEN
         probe = TRUE
         probeAusgabe = TRUE
@@ -701,6 +707,28 @@ DIM gramGezeigt AS INTEGER = 0          ' wann zuletzt Antworten auf das Blatt k
 DIM gramDauer AS INTEGER = 0            ' ... und wie lange das dauerte
 DIM rechtGramFehlt AS ARRAY OF STRING   ' was auf dem Blatt noch zu fragen ist
 
+' --- Zustand des gruendlichen Lesens (ansicht/gemma.dh) -------------------------
+DIM GEMMA_EXE AS STRING = IIF(INSTR(ENV_GET$("OS", ""), "Windows") >= 0, "ollama.exe", "ollama")
+DIM gemmaOrt AS STRING = einstText$("recht.gemma", "")         ' .../ollama.exe oder die Adresse eines laufenden Ollama
+DIM gemmaModell AS STRING = einstText$("recht.gemmamodell", GEMMA_MODELL)
+DIM gemmaStand AS STRING = ""           ' "" = liest nicht, "sammelt", "startet", "liest"
+DIM gemmaProzess AS PROCESS
+DIM gemmaLaeuft AS BOOLEAN = FALSE      ' gemmaProzess gehoert uns
+DIM gemmaAdresse AS STRING = ""
+DIM gemmaBeginn AS INTEGER = 0          ' seit wann Ollama startet
+DIM gemmaAbruf AS INTEGER = -1
+DIM gemmaGeplant AS BOOLEAN = FALSE
+DIM gemmaSzenen AS ARRAY OF Korrekturszene  ' noch nicht durchgesehen
+DIM gemmaSchon AS MAP OF INTEGER
+DIM gemmaListe AS ARRAY OF STRING       ' die Absaetze dieses Durchgangs ...
+DIM gemmaWoher AS ARRAY OF Eintrag      ' ... und ihre Szenen
+DIM gemmaNr AS INTEGER = 0              ' der, den sie gerade liest
+DIM gemmaZeichenAlle AS INTEGER = 0
+DIM gemmaZeichenDa AS INTEGER = 0
+DIM gemmaSeit AS INTEGER = 0            ' seit der ersten Antwort
+DIM gemmaPannen AS INTEGER = 0
+DIM gemmaAus AS INTEGER = 0             ' Absaetze ohne brauchbare Antwort
+
 ' --- Zustand der Korrektur (ansicht/korrektur.dh) -------------------------------
 DIM kkGanzesBuch AS BOOLEAN = einstJa("recht.ganz", TRUE)
 DIM kkSzenen AS ARRAY OF Korrekturszene
@@ -962,6 +990,8 @@ SUB tagsFaerben(ziel AS GTKWIDGET)
     GTK_TEXT_TAG_SET(ziel, "fehler", "underline-rgba", farbe$(t, "fehler"))
     GTK_TEXT_TAG_SET(ziel, "grammatik", "underline", "error")
     GTK_TEXT_TAG_SET(ziel, "grammatik", "underline-rgba", farbe$(t, "grammatik"))
+    GTK_TEXT_TAG_SET(ziel, "gemma", "underline", "error")
+    GTK_TEXT_TAG_SET(ziel, "gemma", "underline-rgba", farbe$(t, "gemma"))
     GTK_TEXT_TAG_SET(ziel, "hinweis", "underline", "error")
     GTK_TEXT_TAG_SET(ziel, "hinweis", "underline-rgba", farbe$(t, "hinweis"))
     GTK_TEXT_TAG_SET(ziel, "lese", "background", farbe$(t, "lese"))
@@ -1671,6 +1701,7 @@ SUB beenden()
     vorschauWeg()
     beendet = TRUE
     gramAnhalten()
+    gemmaAufhoeren("")
     GTK_FREE(fenster)                ' das letzte Fenster beendet GTK_MAIN
 END SUB
 
@@ -1695,6 +1726,7 @@ SUB einstellungenSichern()
     einstSetzenJa("recht.mitlanguagetool", gramMitLT)
     einstSetzen("recht.languagetool", gramJar)
     einstSetzen("recht.java", gramJava)
+    IF gemmaOrt <> "" THEN einstSetzen("recht.gemma", gemmaOrt)
     einstSetzenJa("recht.ganz", kkGanzesBuch)
     einstSetzenJa("recht.tippen", tippAn)
     einstSetzen("recht.anfuehrung", tippStil)
@@ -1837,7 +1869,7 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
         absatzSetzen(MID$(tag, 7))
         RETURN FALSE
     END IF
-    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR nbBefehl(tag) OR sicherungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR gramBefehl(tag) OR kkBefehl(tag) OR ausgabeBefehl(tag) OR druckBefehl(tag) OR vorlagenBefehl(tag) OR psBefehl(tag) OR swBefehl(tag) OR vorleseBefehl(tag) OR hoerBefehl(tag) OR bildBefehl(tag) OR tabelleBefehl(tag) OR aendBefehl(tag) OR synBefehl(tag) OR statBefehl(tag) OR noBefehl(tag) OR exposeBefehl(tag) OR farbBefehl(tag) OR beziehungBefehl(tag) THEN RETURN FALSE
+    IF startBefehl(tag) OR projektBefehl(tag) OR kartenBefehl(tag) OR rechercheBefehl(tag) OR szenenBefehl(tag) OR fassungBefehl(tag) OR nbBefehl(tag) OR sicherungBefehl(tag) OR stilBefehl(tag) OR uebersichtBefehl(tag) OR pinnBefehl(tag, signal) OR strangBefehl(tag) OR rechtBefehl(tag) OR gramBefehl(tag) OR gemmaBefehl(tag) OR kkBefehl(tag) OR ausgabeBefehl(tag) OR druckBefehl(tag) OR vorlagenBefehl(tag) OR psBefehl(tag) OR swBefehl(tag) OR vorleseBefehl(tag) OR hoerBefehl(tag) OR bildBefehl(tag) OR tabelleBefehl(tag) OR aendBefehl(tag) OR synBefehl(tag) OR statBefehl(tag) OR noBefehl(tag) OR exposeBefehl(tag) OR farbBefehl(tag) OR beziehungBefehl(tag) THEN RETURN FALSE
     SELECT CASE tag
         CASE "takt"
             IF textNeu THEN textHolen()
@@ -2075,6 +2107,8 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
                 probeKorrSchritt()
             ELSEIF probeGram THEN
                 probeGramSchritt()
+            ELSEIF probeGemma THEN
+                probeGemmaSchritt()
             ELSEIF probeBereiche THEN
                 probeBereicheSchritt()
             ELSEIF probeUeber THEN
@@ -2139,6 +2173,7 @@ IMPORT "ansicht/recherche.dh"
 IMPORT "ansicht/stilpruefung.dh"
 IMPORT "ansicht/rechtschreibung.dh"
 IMPORT "ansicht/grammatik.dh"
+IMPORT "ansicht/gemma.dh"
 IMPORT "ansicht/korrektur.dh"
 IMPORT "ansicht/schreibweisen.dh"
 IMPORT "ansicht/uebersicht.dh"
@@ -2175,6 +2210,7 @@ FOR EACH ruhend IN [startFeld, kartenFeld, szenenFeld, rechercheFeld, rechercheB
     GTK_SET_PROPERTY(ruhend, "visible", FALSE)
     GTK_SET_PROPERTY(ruhend, "no-show-all", TRUE)
 NEXT
+gemmaLaden(datenOrdner + "/gemma.txt")
 woerterHolen()
 rechtBereit()
 vorlagenZeigen()
@@ -2243,6 +2279,7 @@ IMPORT "probe_bereiche.dh"
 IMPORT "probe_recht.dh"
 IMPORT "probe_korrektur.dh"
 IMPORT "probe_grammatik.dh"
+IMPORT "probe_gemma.dh"
 IMPORT "probe_ausgabe.dh"
 IMPORT "probe_drucken.dh"
 IMPORT "probe_word.dh"

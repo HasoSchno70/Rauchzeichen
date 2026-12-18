@@ -29,7 +29,7 @@ CLASS Schreibfehler
 END CLASS
 
 ' Die Gruppen, die sich einzeln abwaehlen lassen
-DIM RECHT_GRUPPEN AS ARRAY OF STRING = ["wort", "regel", "zeichen", "grammatik"]
+DIM RECHT_GRUPPEN AS ARRAY OF STRING = ["wort", "regel", "zeichen", "grammatik", "gemma"]
 
 ' Welche davon zaehlen. Gemerkt wird, was aus ist (`aus`, "-" = keine): eine
 ' neue Gruppe ist dann von selbst an. Aus der Zeit vor der Grammatik gibt es
@@ -46,7 +46,7 @@ FUNCTION rechtGruppenAus$(wahl AS ARRAY OF STRING) AS STRING
 END FUNCTION
 
 FUNCTION rechtGruppe$(art AS STRING) AS STRING
-    IF art = "wort" OR art = "grammatik" THEN RETURN art
+    IF art = "wort" OR art = "grammatik" OR art = "gemma" THEN RETURN art
     IF art = "doppelt" OR art = "gross" OR art = "verwechselt" THEN RETURN "regel"
     RETURN "zeichen"
 END FUNCTION

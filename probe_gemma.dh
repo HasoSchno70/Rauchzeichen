@@ -1,0 +1,89 @@
+' Rauchzeichen -- die Probe fuer das gruendliche Lesen (--probe-gemma): Gemma
+' liest das Buch, ihre Stellen kommen dazu, einsetzen, noch einmal lesen,
+' abwaehlen. Wo Ollama ist, steht in der einstellungen.ini ([recht] gemma);
+' es darf auch eine Adresse sein.
+
+DIM probeGemmaWartet AS INTEGER = 0
+
+SUB gemmaSicht(was AS STRING, mitMeldung AS BOOLEAN = FALSE)
+    korrSicht(was)
+    PRINT "  violett <"; korrTag$("gemma"); "> Zahl <"; GTK_GET_TEXT$(kkZahlen[4]); "> Reihe "; GTK_GET_PROPERTY_BOOL(kkReihen[4], "visible"); " Knopf "; GTK_GET_TEXT$(gemmaKnopf); " Stand <"; gemmaStand; ">"
+    IF mitMeldung THEN PRINT "  "; GTK_GET_TEXT$(statusLinks)
+END SUB
+
+SUB probeGemmaSchritt()
+    IF gemmaLiest() AND probeGemmaWartet < 400 THEN
+        probeGemmaWartet = probeGemmaWartet + 1
+        GTK_TIMEOUT(50, "probe")
+        RETURN
+    END IF
+    probeGemmaWartet = 0
+    schritt = schritt + 1
+    SELECT CASE schritt
+        CASE 1
+            PRINT projektNeu(datenOrdner + "/Buch", FALSE)
+            GTK_TEXT_INSERT(blatt, "Er gab den Mann das Dach *des Haus* und lacht dabei." + LF + LF + "Rauk war da, dann schwieg er lange." + LF + LF + "Endlos war der Weg.")
+            textHolen()
+            auszeichnen()
+            beiSignal("speichern", "activate")
+            eintragNeu("szene")
+            GTK_TEXT_INSERT(blatt, "Die Tür des Haus war zu.")
+            textHolen()
+            auszeichnen()
+            beiSignal("speichern", "activate")
+            DIM ohne AS STRING = gemmaOrt
+            gemmaOrt = ""
+            beiSignal("gemma_lesen", "activate")
+            gemmaSicht("Nicht eingerichtet")
+            gemmaOrt = ohne
+            beiSignal("gemma_lesen", "clicked")
+            gemmaSicht("Liest")
+        CASE 2
+            gemmaSicht("Gelesen", TRUE)
+            korrListe()
+            GTK_TEXT_SET_CURSOR(blatt, LEN(letzterText))
+            beiSignal("kk_weiter", "clicked")
+            korrKarte("Erste")
+            beiSignal("kk_nimm:0", "clicked")
+            korrText("Eingesetzt")
+            gemmaSicht("Danach")
+            korrKarte("Zweite")
+            ' sie liest nur, was sie noch nicht kennt
+            beiSignal("gemma_lesen", "clicked")
+        CASE 3
+            gemmaSicht("Noch einmal")
+            rechtMarkeFolgen()
+            GTK_TEXT_SET_CURSOR(blatt, 0)
+            korrTippen("Na. ")
+            textHolen()
+            auszeichnen()
+            gemmaSicht("Getippt")
+            beiSignal("gemma_lesen", "clicked")
+        CASE 4
+            gemmaSicht("Neu gelesen")
+            GTK_SET_CHECKED(kkKaesten[4], FALSE)
+            beiSignal("kk_gruppe", "toggled")
+            gemmaSicht("Abgewaehlt")
+            GTK_TEXT_SET_CURSOR(blatt, 0)
+            korrTippen("So. ")
+            textHolen()
+            auszeichnen()
+            beiSignal("gemma_lesen", "clicked")
+            gemmaSicht("Wieder an")
+            beiSignal("gemma_lesen", "clicked")
+            gemmaSicht("Angehalten", TRUE)
+            beiSignal("speichern", "activate")
+            gemmaModell = "gibtesnicht:1b"
+            beiSignal("gemma_lesen", "clicked")
+        CASE 5
+            gemmaSicht("Modell fehlt", TRUE)
+            projektSchliessen()
+            pfad = ""
+            textSetzen("")
+            entwurfWeg()
+            beiSignal("beenden", "activate")
+            IF FILE_EXISTS(STARTDIR$() + "/gelesen.txt") THEN PRINT READALL(STARTDIR$() + "/gelesen.txt");
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(ruheMs + 2 * TAKT_MS, "probe")
+END SUB
