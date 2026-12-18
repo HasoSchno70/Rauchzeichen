@@ -14,6 +14,7 @@ CONST GEMMA_WOERTER = 4             ' so viele auf jeder Seite darf eine Stelle 
 CONST GEMMA_WOERTER_MEHR = 2        ' ... und so viele mehr oder weniger als vorher
 CONST GEMMA_UMSTELLEN = 9           ' ... und so viele, wenn es ueber mehrere Woerter zusammengehoert
 CONST GEMMA_WORT = "[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*"
+CONST GEMMA_BEGLEITER = "^(?:d(?:er|ie|as|es|em|en)|(?:ein|kein|mein|dein|sein|ihr|unser|eur)(?:e[rsmn]?)?|euer|dies(?:e[rsmn]?)|jed(?:e[rsmn]?)|jen(?:e[rsmn]?)|welch(?:e[rsmn]?)|[aiv]m|beim|zum|zur|[ai]ns|vom)$"
 CONST GEMMA_ANREDE = "^(?:du|dich|dir|dein\p{L}*|euch|euer\p{L}*|eure\p{L}*|sie|ihnen|ihr\p{L}*)$"
 
 ' Ein Absatz, wie Gemma ihn liest: ohne Auszeichnung und Notizen. `lage`: wo
@@ -126,6 +127,18 @@ FUNCTION gemmaWandert(weg AS Aenderung, hin AS Aenderung, alt AS STRING, neu AS 
     RETURN FALSE
 END FUNCTION
 
+' "vom ewigen Licht" -> "des ewigen Lichts": der Begleiter und sein Hauptwort
+' (oder das Beiwort davor) aendern nur zusammen ihren Fall
+FUNCTION gemmaEinFall(v AS Aenderung, s AS Aenderung, alt AS STRING, neu AS STRING) AS BOOLEAN
+    IF NOT REGEX_TEST(LOWER$(altesStueck$(v, alt)), GEMMA_BEGLEITER) OR NOT REGEX_TEST(LOWER$(neuesStueck$(v, neu)), GEMMA_BEGLEITER) THEN RETURN FALSE
+    IF NOT REGEX_TEST(MID$(alt, v.altBis, s.altVon - v.altBis), "^ (?:\p{Ll}+ ){0,2}$") THEN RETURN FALSE
+    DIM a AS STRING = altesStueck$(s, alt)
+    DIM b AS STRING = neuesStueck$(s, neu)
+    IF NOT REGEX_TEST(a, "^\p{L}+$") OR NOT REGEX_TEST(b, "^\p{L}+$") THEN RETURN FALSE
+    ' dasselbe Wort mit anderer Endung
+    RETURN LOWER$(LEFT$(a, MIN(3, LEN(a)))) = LOWER$(LEFT$(b, MIN(3, LEN(a))))
+END FUNCTION
+
 ' Welche Stellen eines Satzes nur zusammen gelten: TRUE an i = i und i + 1.
 ' Ein Wort, das wandert, gehoert zu sich selbst, eines, das nur dazukommt oder
 ' wegfaellt, zur Stelle daneben.
@@ -156,6 +169,9 @@ FUNCTION gemmaVerbunden(satz AS ARRAY OF Aenderung, alt AS STRING, neu AS STRING
                 IF NOT gewandert[i + 1] AND NOT gemmaNurZeichen(satz[i + 1], alt, neu) THEN aus[i] = TRUE
             END IF
         END IF
+    NEXT
+    FOR i = 0 TO LEN(satz) - 2
+        IF gemmaEinFall(satz[i], satz[i + 1], alt, neu) THEN aus[i] = TRUE
     NEXT
     RETURN aus
 END FUNCTION

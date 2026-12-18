@@ -65,6 +65,30 @@ IMPORT "{sammlung}/_gemma.dh"
 [ging] -> [ging er] ; [war müde] -> [müde war]
 [war war] -> [war] ; [Er] -> [Er war]
 
+=== die antwort: begleiter und hauptwort wechseln den fall zusammen
+IMPORT "rz.dh"
+zeig("Sie trug die Flamme vom ewigen Licht.", "Sie trug die Flamme des ewigen Lichts.")
+zeig("Er half der Mann.", "Er half dem Manne.")
+zeig("Er sprach mit der alte Mann.", "Er sprach mit dem alten Mann.")
+zeig("Das Dach von dem alte, graue Haus.", "Das Dach von dem alten, grauen Haus.")
+' ein anderes Wort, ein Komma dazwischen, zu weit weg: das sind zwei
+zeig("Er sah den alten Haus und ging.", "Er sah das alten Hütte und ging.")
+zeig("Er gab den, alten Mann.", "Er gab dem, alten Manne.")
+zeig("Er kam mit der, wie er sagte, Hund.", "Er kam mit dem, wie er sagte, Hunde.")
+' kein Begleiter
+zeig("Sie gehen lange Weg.", "Sie geht lange Wege.")
+--- datei rz.dh
+IMPORT "{sammlung}/_gemma.dh"
+--- erwartet
+[vom ewigen Licht] -> [des ewigen Lichts]
+[der Mann] -> [dem Manne]
+[der alte] -> [dem alten]
+[alte, graue] -> [alten, grauen]
+[den] -> [das] ; [Haus] -> [Hütte]
+[den] -> [dem] ; [Mann] -> [Manne]
+[der] -> [dem] ; [Hund] -> [Hunde]
+[gehen] -> [geht] ; [Weg] -> [Wege]
+
 === die antwort: was nicht gilt
 IMPORT "rz.dh"
 ' unveraendert, mit geraden Zeichen, in zwei Absaetzen, gar nichts
