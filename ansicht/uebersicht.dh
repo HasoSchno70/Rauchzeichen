@@ -97,17 +97,23 @@ FUNCTION mitteGanz() AS INTEGER
     RETURN frei
 END FUNCTION
 
+SUB schieneKlasse(name AS STRING, an AS BOOLEAN)
+    IF an THEN
+        GTK_ADD_CLASS(schiene, name)
+    ELSE
+        GTK_REMOVE_CLASS(schiene, name)
+    END IF
+END SUB
+
 ' Ist es eng, gibt die Formatleiste erst das Vorlesen her, dann die
 ' Schriftgroesse, die Ausrichtung und zuletzt die Absatzknoepfe (beides steht auch im Menue) -- sonst schoebe ihre Breite das
 ' Blatt unter das Feld rechts. Ebenso weicht der Titel ueber den Filtern.
 SUB leisteAnpassen()
     IF GTK_GET_WIDTH(kopf) <= 1 THEN RETURN
-    IF GTK_GET_HEIGHT(schieneRoll) > 1 THEN
-        IF GTK_GET_HEIGHT(schieneRoll) < SCHIENE_VOLL THEN
-            GTK_ADD_CLASS(schiene, "knapp")
-        ELSE
-            GTK_REMOVE_CLASS(schiene, "knapp")
-        END IF
+    IF GTK_GET_HEIGHT(schiene) > 1 THEN
+        schieneKlasse("knapp", GTK_GET_HEIGHT(schiene) < SCHIENE_VOLL)
+        schieneKlasse("eng", GTK_GET_HEIGHT(schiene) < SCHIENE_KNAPP)
+        schieneKlasse("dicht", GTK_GET_HEIGHT(schiene) < SCHIENE_ENG)
     END IF
     DIM frei AS INTEGER = mitteFrei()
     GTK_SET_PROPERTY(leisteLesen, "visible", frei >= 856)

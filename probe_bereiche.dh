@@ -16,8 +16,11 @@ SUB bereichLesen(was AS STRING)
     PRINT was; ": "; knoepfe; " Tabelle "; GTK_GET_PROPERTY_BOOL(ueberFeld, "visible"); ", Wand "; GTK_GET_PROPERTY_BOOL(pinnFeld, "visible"); ", Strahl "; GTK_GET_PROPERTY_BOOL(strangFeld, "visible"); ", rechts "; felder; ", Leiste "; GTK_GET_PROPERTY_BOOL(schiene, "visible")
 END SUB
 
+DIM leisteMasse AS ARRAY OF INTEGER      ' so hoch war ein Knopf in jedem Schritt
+
 SUB probeBereicheSchritt()
     schritt = schritt + 1
+    IF schritt > 1 AND GTK_GET_PROPERTY_BOOL(schiene, "visible") AND ARRAY_INDEXOF(leisteMasse, GTK_GET_HEIGHT(kNacht)) < 0 THEN ARRAY_PUSH(leisteMasse, GTK_GET_HEIGHT(kNacht))
     SELECT CASE schritt
         CASE 1
             bereichLesen("Ohne Projekt")
@@ -78,6 +81,8 @@ SUB probeBereicheSchritt()
             GTK_SET_CHECKED(kFokus, FALSE)
         CASE 20
             bereichLesen("Fokus aus")
+            ' sie flackert nicht zwischen zwei Groessen, und kein Knopf liegt hinter dem Rand
+            PRINT "Leiste: "; LEN(leisteMasse); " Groesse, alles da "; GTK_GET_HEIGHT(schieneOben) <= GTK_GET_HEIGHT(schieneRoll)
             ' wird es eng, weichen Knoepfe der Formatleiste
             DIM b AS INTEGER
             FOR EACH b IN [250, 550, 700, 760, 250]

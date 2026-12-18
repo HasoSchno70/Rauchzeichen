@@ -143,9 +143,13 @@ DIM kPs AS GTKWIDGET = bereichKnopf("edit-find-replace-symbolic", "Finden", "Im 
 DIM kBuch AS GTKWIDGET = bereichKnopf("accessories-dictionary-symbolic", "Buch", "Als Buch ausgeben: PDF, Word, ODT, RTF, EPUB, HTML (Strg+E)", "ausgabe_knopf", "buch")
 DIM kFokus AS GTKWIDGET = bereichKnopf("view-fullscreen-symbolic", "Fokus", "Nur die Seite (F11)", "fokus_knopf", "")
 DIM kNacht AS GTKWIDGET = bereichKnopf("weather-clear-night-symbolic", "Nacht", "Dunkel (Strg+Umschalt+N)", "nacht_knopf", "", thema = "nacht")
-' Auf einem niedrigen Bildschirm bleiben nur die Sinnbilder (leisteAnpassen);
-' reicht auch das nicht, rollt die Leiste -- sie haelt das Fenster nicht auf
-CONST SCHIENE_VOLL = 662            ' so hoch sind alle Bereiche mit ihren Namen
+' Auf einem niedrigen Bildschirm bleiben nur die Sinnbilder, dann stehen sie eng
+' und zuletzt dicht an dicht (leisteAnpassen): so passen alle ins kleinste Fenster,
+' 390 hoch. Rollen kann die Leiste trotzdem, sonst hielte sie das Fenster auf.
+' Gemessen wird an der ganzen: was rollt, waechst, wenn Fokus und Nacht schrumpfen
+CONST SCHIENE_VOLL = 781            ' so hoch ist sie mit allen Namen
+CONST SCHIENE_KNAPP = 541           ' mit den Sinnbildern allein
+CONST SCHIENE_ENG = 450             ' und wenn sie eng stehen
 DIM schieneRoll AS GTKWIDGET = GTK_SCROLLED()
 GTK_SET_PROPERTY(schieneRoll, "hscrollbar-policy", "never")
 GTK_SET_PROPERTY(schieneRoll, "vscrollbar-policy", "external")

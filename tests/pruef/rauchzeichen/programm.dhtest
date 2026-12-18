@@ -1799,12 +1799,58 @@ Kreuz: X----------- Tabelle FALSE, Wand FALSE, Strahl FALSE, rechts ------, Leis
 Finden aus: X----------- Tabelle FALSE, Wand FALSE, Strahl FALSE, rechts ------, Leiste TRUE
 Fokus: X---------X- Tabelle FALSE, Wand FALSE, Strahl FALSE, rechts ------, Leiste FALSE
 Fokus aus: X----------- Tabelle FALSE, Wand FALSE, Strahl FALSE, rechts ------, Leiste TRUE
+Leiste: 1 Groesse, alles da TRUE
 Links 250: Absatz TRUE, Ausrichtung TRUE, Groesse TRUE
 Links 550: Absatz TRUE, Ausrichtung FALSE, Groesse FALSE
 Links 700: Absatz FALSE, Ausrichtung FALSE, Groesse FALSE
 Links 760: Absatz FALSE, Ausrichtung FALSE, Groesse FALSE
 Links 250: Absatz TRUE, Ausrichtung TRUE, Groesse TRUE
 Ende.
+
+=== bereichsleiste: knapp an der grenze zu den sinnbildern
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei daten/einstellungen.ini
+[fenster]
+breite=1180
+hoehe=760
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+--- argumente
+--probe-bereiche
+--- enthaelt
+Leiste: 1 Groesse, alles da TRUE
+
+=== bereichsleiste: niedriges fenster
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei daten/einstellungen.ini
+[fenster]
+breite=1180
+hoehe=470
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+--- argumente
+--probe-bereiche
+--- enthaelt
+Leiste: 1 Groesse, alles da TRUE
+
+=== bereichsleiste: das kleinste fenster
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei daten/einstellungen.ini
+[fenster]
+breite=1180
+hoehe=390
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+--- argumente
+--probe-bereiche
+--- enthaelt
+Leiste: 1 Groesse, alles da TRUE
 
 === schreibweisen vereinheitlichen
 IMPORT "rz.dh"
