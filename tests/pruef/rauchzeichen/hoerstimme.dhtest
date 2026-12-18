@@ -1,6 +1,7 @@
-' Das Hoerbuch mit einer Stimme von Qwen: Haeppchen, Auftrag, Modell, Rest,
-' und der Durchgang im Programm gegen den Ersatz in _hoerstimmdienst.dh. Es
-' braucht weder Python noch Qwen.
+' Das Hoerbuch mit einer Stimme von Qwen: Haeppchen, Stimme, Rest, und der
+' Durchgang im Programm. Das Modell braucht es nicht: das Modul narrator
+' bringt eine Pruefstimme mit (60 ms Ton je Zeichen), und geladen wird ein
+' kleines Nichts von _stimmquelle.dh.
 
 === haeppchen: kurze saetze zusammen, pausen bleiben
 IMPORT "rz.dh"
@@ -17,59 +18,64 @@ IMPORT "{sammlung}/_hoerstimme.dh"
 230 230 197 | 120 900
 --0
 
-=== der auftrag, die stimme, das modell, wie lange noch
+=== die stimme, wie lange noch, woran man eine stelle erkennt
 IMPORT "rz.dh"
-DIM texte AS ARRAY OF STRING = ["T" + STR$(i) FOR i IN RANGE(10)]
-texte[9] = !"Er sagte \"ja\"."
-PRINT hoerAuftrag$(texte, 0)
-PRINT hoerAuftrag$(texte, 8)
 PRINT hoerStimmeNr(""); " "; hoerStimmeNr("erzaehlerin"); " "; hoerStimmeNr("erzaehler"); " "; hoerStimmeNr("gibt es nicht")
-DIR_CREATE("q/umgebung/Scripts")
-WRITEALL("q/umgebung/Scripts/python.exe", "")
-DIR_CREATE("d/qwen/umgebung/bin")
-WRITEALL("d/qwen/umgebung/bin/python3", "")
-PRINT "<"; hoerModell$("q/umgebung/Scripts/python.exe"); ">"
-DIR_CREATE("q/base")
-WRITEALL("q/base/config.json", !"{\"tts_model_type\": \"voice_design\"}")
-DIR_CREATE("q/modell")
-WRITEALL("q/modell/config.json", "kaputt")
-PRINT "<"; hoerModell$("q/umgebung/Scripts/python.exe"); ">"
-WRITEALL("q/modell/config.json", !"{\"tts_model_type\": \"base\"}")
-PRINT "<"; hoerModell$("q/umgebung/Scripts/python.exe"); ">"
-PRINT "<"; hoerPythonSuchen$("d"); "> <"; hoerPythonSuchen$("q"); ">"
 PRINT "<"; hoerRest$(60000, 999, 5000); "> <"; hoerRest$(60000, 1000, 121000); "> <"; hoerRest$(60000, 1000, 1900); ">"
+PRINT hoerAnfang$("Er ging."); " | "; hoerAnfang$(REPEAT$("Zeichen ", 10))
 --- datei rz.dh
 IMPORT "{sammlung}/_hoerstimme.dh"
 --- erwartet
-{"ab":0,"texte":["T0","T1","T2","T3","T4","T5","T6","T7","T8","Er sagte \"ja\"."]}
-{"ab":8,"texte":["T8","Er sagte \"ja\"."]}
 0 1 2 0
-<>
-<>
-<q/modell>
-<d/qwen/umgebung/bin/python3> <>
 <> <noch rund 2 Std.> <gleich fertig>
+Er ging. | Zeichen Zeichen Zeichen Zeichen Zeichen Zeichen …
 
-=== im programm: einrichten, zwei kapitel, nebenher vorlesen, abbrechen, stehen bleiben, keine karte
+=== im programm: laden, zwei kapitel, nebenher vorlesen, abbrechen, stolpern, kein modell
 IMPORT "rz.dh"
 --- datei rz.dh
 DIR_CREATE("daten")
-WRITEALL("daten/einstellungen.ini", "[hoerbuch]" + CHR$(10) + "python={sammlung}/_hoerstimmdienst.dh" + CHR$(10) + "stimme=gibtesnicht" + CHR$(10) + "[recht]" + CHR$(10) + "gemma=http://127.0.0.1:9" + CHR$(10) + "[fenster]" + CHR$(10) + "breite=800" + CHR$(10))
+DIR_CREATE("assets/stimmen")
+DIM stimme AS STRING
+FOR EACH stimme IN ["erzaehlerin.wav", "erzaehler.wav"]
+    FILE_COPY("{sammlung}/../../../assets/stimmen/" + stimme, "assets/stimmen/" + stimme)
+NEXT
+DIM quellProzess AS PROCESS = PROCESS_START("dhrt", "run", "{sammlung}/_stimmquelle.dh", "--", "anschluss.txt")
+DIM quellRunden AS INTEGER = 0
+WHILE NOT FILE_EXISTS("anschluss.txt") AND quellRunden < 1000
+    SLEEP(20)
+    quellRunden = quellRunden + 1
+WEND
+SLEEP(50)
+ENV_SET("RAUCHZEICHEN_STIMME_QUELLE", "http://127.0.0.1:" + READALL("anschluss.txt"))
+WRITEALL("daten/einstellungen.ini", "[hoerbuch]" + CHR$(10) + "stimme=gibtesnicht" + CHR$(10) + "[recht]" + CHR$(10) + "gemma=http://127.0.0.1:9" + CHR$(10) + "[fenster]" + CHR$(10) + "breite=800" + CHR$(10))
 IMPORT "{sammlung}/../../../main.dh"
 --- umgebung
 RAUCHZEICHEN_DATEN={fall}/daten
 RAUCHZEICHEN_RUHE_MS=300
 RAUCHZEICHEN_STUMM=30
+RAUCHZEICHEN_STIMME=test
 --- argumente
 --probe-hoerstimme
 --- erwartet
+Frage: Diese Stimme klingt fast wie ein Mensch. Sie kommt von Qwen3-TTS, einem Sprachmodell zum Vorlesen, und spricht auf diesem Rechner; dein Text geht nicht ins Netz. /  / Beim ersten Mal lädt Rauchzeichen sie aus dem Netz: 2,4 GB. Du kannst dabei weiterschreiben. /  / Sie braucht eine Grafikkarte mit etwa 6 GB freiem Speicher, mit 9 GB spricht sie am schnellsten.
 Stimme: Vorlesestimme | Wahl 0 | Bereit
-Stimme: Vorlesestimme | Wahl 0 | Neben dieser Python-Umgebung liegt das Modell Qwen3-TTS-12Hz-1.7B-Base nicht
-Stimme: Erzählerin | Wahl 1 | Neben dieser Python-Umgebung liegt das Modell Qwen3-TTS-12Hz-1.7B-Base nicht
+Frage: Diese Stimme klingt fast wie ein Mensch. Sie kommt von Qwen3-TTS, einem Sprachmodell zum Vorlesen, und spricht auf diesem Rechner; dein Text geht nicht ins Netz. /  / Beim ersten Mal lädt Rauchzeichen sie aus dem Netz: 2,4 GB. Du kannst dabei weiterschreiben. /  / Sie braucht eine Grafikkarte mit etwa 6 GB freiem Speicher, mit 9 GB spricht sie am schnellsten.
+Stimme: Erzählerin | Wahl 1 | Die Stimme wird geladen: 0 %
+  noch nicht: Die Stimme wird noch geladen (0 %). Danach kann sie sprechen.
+Stimme: Vorlesestimme | Wahl 0 | Das Laden der Stimme ist angehalten; beim nächsten Mal geht es dort weiter.
+Frage: Diese Stimme klingt fast wie ein Mensch. Sie kommt von Qwen3-TTS, einem Sprachmodell zum Vorlesen, und spricht auf diesem Rechner; dein Text geht nicht ins Netz. /  / Beim ersten Mal lädt Rauchzeichen sie aus dem Netz: 2,4 GB. Du kannst dabei weiterschreiben. /  / Sie braucht eine Grafikkarte mit etwa 6 GB freiem Speicher, mit 9 GB spricht sie am schnellsten.
+Stimme: Erzählerin | Wahl 1 | Die Stimme wird geladen: 0 %
+  danach: Die Stimme ließ sich nicht laden: x-talker.gguf kam falsch an (Pruefsumme). Beim nächsten Versuch geht es dort weiter.
+  da: FALSE | Stimme Vorlesestimme
+Frage: Diese Stimme klingt fast wie ein Mensch. Sie kommt von Qwen3-TTS, einem Sprachmodell zum Vorlesen, und spricht auf diesem Rechner; dein Text geht nicht ins Netz. /  / Beim ersten Mal lädt Rauchzeichen sie aus dem Netz: 2,4 GB. Du kannst dabei weiterschreiben. /  / Sie braucht eine Grafikkarte mit etwa 6 GB freiem Speicher, mit 9 GB spricht sie am schnellsten.
+Stimme: Erzählerin | Wahl 1 | Die Stimme wird geladen: 0 %
+  danach: Die Stimme ist da. „Als Hörbuch speichern“ spricht jetzt mit ihr.
+  da: TRUE | Stimme Erzählerin
+Stimme: Erzählerin | Wahl 1 | Die Stimme ist da. „Als Hörbuch speichern“ spricht jetzt mit ihr.
 Format: WAV
 Gemma liest: FALSE | Als _Hörbuch speichern … | Erst wenn Gemma fertig ist: beide zusammen passen nicht auf die Grafikkarte.
-Läuft: TRUE | _Hörbuch abbrechen | Hörbuch: 0 % – Die Glut (1 von 2), die Stimme wird geladen …
-  Dienst TRUE | Töne TRUE | Ordner TRUE
+Läuft: TRUE | _Hörbuch abbrechen | Hörbuch: 0 % – Die Glut (1 von 2), die Stimme macht sich bereit …
+  Stimme TRUE | Ordner TRUE
 Stimme: Erzählerin | Wahl 1 | Die Stimme gilt für das nächste Hörbuch; dieses spricht zu Ende, wer es anfing.
 Gemma: <> Erst wenn das Hörbuch fertig ist: beide zusammen passen nicht auf die Grafikkarte.
   steht noch: Erst wen
@@ -78,51 +84,28 @@ Frage: Das Hörbuch ist noch nicht fertig (0 von 2 Dateien). Was fertig ist, ble
   spricht weiter: TRUE TRUE
 Vorlesen nebenher: TRUE
 Fertig: FALSE | Als _Hörbuch speichern … | Hörbuch gespeichert: 2 Dateien, unter einer Minute, in „Glut“
-  Dienst FALSE | Töne FALSE | Ordner TRUE
+  Stimme FALSE | Ordner TRUE
 Leiste: Stand TRUE Tempo FALSE Hörbuch TRUE
 Gliederung: gequetscht FALSE abgeschnitten FALSE gemerkt 290
   gewollt: 333
 Ordner: Glut | 01 Die Glut.wav | 02 Am Fluss.wav | Wiedergabeliste.m3u
-    01 Die Glut.wav: 44100 Hz, 1 Kanal, 16 Bit, 158580 Byte, 1797 ms
-    02 Am Fluss.wav: 44100 Hz, 1 Kanal, 16 Bit, 820068 Byte, 9297 ms
-    #EXTM3U / #EXTINF:2,Die Glut / 01 Die Glut.wav / #EXTINF:9,Am Fluss / 02 Am Fluss.wav / 
-erzaehlerin.wav | Hanne drehte den Umschlag um
-0:
-    Die Glut
-    Erster Satz. Zweiter „Satz“.
-    Dritter Satz.
-    Am Fluss
-    Absatz 1.
-    Absatz 2.
-    Absatz 3.
-    Absatz 4.
-    Absatz 5.
-    Absatz 6.
-    Absatz 7.
-    Absatz 8.
-    Absatz 9.
-    Absatz 10.
-    Absatz 11.
-    Absatz 12.
-    Absatz 13.
-    Absatz 14.
-    Absatz 15.
-    Absatz 16.
-    Absatz 17.
-    Absatz 18.
-    Absatz 19.
-    Absatz 20.
+    01 Die Glut.wav: 24000 Hz, 1 Kanal, 16 Bit, 222720 Byte, 4640 ms
+    02 Am Fluss.wav: 24000 Hz, 1 Kanal, 16 Bit, 1000280 Byte, 20839 ms
+    #EXTM3U / #EXTINF:5,Die Glut / 01 Die Glut.wav / #EXTINF:21,Am Fluss / 02 Am Fluss.wav / 
 Stimme: Erzähler | Wahl 2 | Hörbuch gespeichert: 2 Dateien, unter einer Minute, in „Glut“
 Abgebrochen: FALSE | Als _Hörbuch speichern … | Hörbuch abgebrochen; noch keine Datei fertig
-  Dienst FALSE | Töne FALSE | Ordner FALSE
-Meldung: Die Stimme ist stehen geblieben. RuntimeError: verschluckt
-Stehen geblieben: FALSE | Als _Hörbuch speichern … | Hörbuch abgebrochen; noch keine Datei fertig
-  Dienst FALSE | Töne FALSE | Ordner FALSE
-Meldung: keine NVIDIA-Grafikkarte gefunden
-Ohne Karte: FALSE | Als _Hörbuch speichern … | Hörbuch abgebrochen; noch keine Datei fertig
-  Dienst FALSE | Töne FALSE | Ordner FALSE
-Gemerkt: erzaehler _hoerstimmdienst.dh
+  Stimme FALSE | Ordner FALSE
+Meldung: Das Hörbuch ist fertig, aber eine Stelle konnte die Stimme nicht sprechen. Dort ist nur eine Pause: /  / Erst geht es. Dann: „kommt ein Stolperstein. [fail]“
+Gestolpert: FALSE | Als _Hörbuch speichern … | Hörbuch gespeichert: 1 Datei, unter einer Minute, in „Stolpern“
+  Stimme FALSE | Ordner TRUE
+Ordner: Stolpern | 01 Erst geht es. Dann.wav | Wiedergabeliste.m3u
+    01 Erst geht es. Dann.wav: 24000 Hz, 1 Kanal, 16 Bit, 196796 Byte, 4099 ms
+    #EXTM3U / #EXTINF:4,Erst geht es. Dann / 01 Erst geht es. Dann.wav / 
+Meldung: das Modell laesst sich nicht laden (NARRATOR_LOG=1 zeigt, warum)
+Kein Modell: FALSE | Als _Hörbuch speichern … | Hörbuch abgebrochen; noch keine Datei fertig
+  Stimme FALSE | Ordner FALSE
+Gemerkt: erzaehler
 Stimme: Vorlesestimme | Wahl 0 | Hörbuch abgebrochen; noch keine Datei fertig
-  Dienst FALSE | Töne FALSE | Ordner TRUE
+  Stimme FALSE | Ordner TRUE
 Windows: FALSE | Als _Hörbuch speichern … | Hörbuch gespeichert: 1 Datei, unter einer Minute, in „Windows“
 Ende.

@@ -1,11 +1,12 @@
 ' Rauchzeichen -- die Probe fuer das Hoerbuch mit Qwen (--probe-hoerstimme):
-' Stimme waehlen, ohne und mit eingerichteter Umgebung, zwei Kapitel sprechen,
-' nebenher vorlesen, abbrechen, ein Dienst, der stehen bleibt, einer, der nicht
-' kann. Wo die Umgebung ist, steht in der einstellungen.ini ([hoerbuch]
-' python); endet es auf .dh, ist es ein Ersatz. Braucht probe_hoerbuch.dh.
+' Stimme waehlen, das Modell laden (von RAUCHZEICHEN_STIMME_QUELLE), damit zwei
+' Kapitel sprechen, nebenher vorlesen, abbrechen, ein Satz, an dem es scheitert,
+' ein Modell, das sich nicht laden laesst. Gesprochen wird mit
+' RAUCHZEICHEN_STIMME=test, sonst mit Qwen. Braucht probe_hoerbuch.dh.
 
 DIM pqWarten AS BOOLEAN = FALSE
 DIM pqRunden AS INTEGER = 0
+DIM pqModell AS STRING = hoerModell
 
 SUB pqStimme(nr AS INTEGER)
     GTK_SET_SELECTED(hoerStimmWahl, nr)
@@ -14,13 +15,18 @@ SUB pqStimme(nr AS INTEGER)
 END SUB
 
 SUB pqRest()
-    PRINT "  Dienst "; hoerLaeuft; " | Töne "; DIR_EXISTS(datenOrdner + "/hoerbuch-stimme"); " | Ordner "; DIR_EXISTS(hoerOrdner)
+    PRINT "  Stimme "; hoerLaeuft; " | Ordner "; DIR_EXISTS(hoerOrdner)
 END SUB
 
-SUB pqGehoert()
-    IF NOT FILE_EXISTS(datenOrdner + "/gehoert.txt") THEN RETURN
-    PRINT READALL(datenOrdner + "/gehoert.txt");
-    FILE_DELETE(datenOrdner + "/gehoert.txt")
+' Bis das Laden zu Ende ist, oder zu lange dauert
+SUB pqLaden()
+    DIM ab AS INTEGER = MILLIS()
+    WHILE hoerLaedt() AND MILLIS() - ab < 20000
+        SLEEP(20)
+    WEND
+    beiSignal("hoer_laden", "timeout")
+    PRINT "  danach: "; GTK_GET_TEXT$(statusLinks)
+    PRINT "  da: "; hoerStimmeDa(); " | Stimme "; HOER_STIMMEN[hoerStimmNr]
 END SUB
 
 SUB probeHoerstimmeSchritt()
@@ -36,12 +42,24 @@ SUB probeHoerstimmeSchritt()
         CASE 1
             GTK_SET_TEXT(blatt, "# Die Glut" + LF + "Erster Satz. Zweiter „Satz“." + LF + LF + "Dritter Satz." + LF + "## Am Fluss" + LF + JOIN$(["Absatz " + STR$(i) + "." + LF FOR i IN RANGE(1, 21)], LF))
         CASE 2
-            DIM dienst AS STRING = hoerPython
-            hoerPython = ""
+            ' erst fragt es; ohne Ja bleibt es bei der Vorlesestimme
+            hoerModell = datenOrdner + "/stimme"
+            probeJa = FALSE
             pqStimme(1)
-            hoerPython = datenOrdner + "/einstellungen.ini"
+            probeJa = TRUE
+            ' anhalten, weiterladen, kaputt, ganz
             pqStimme(1)
-            hoerPython = dienst
+            beiSignal("hoer_menue", "activate")
+            PRINT "  noch nicht: "; GTK_GET_TEXT$(statusLinks)
+            pqStimme(0)
+            DIM quelle AS STRING = hoerQuelle
+            hoerQuelle = quelle + "/kaputt"
+            pqStimme(1)
+            pqLaden()
+            hoerQuelle = quelle
+            pqStimme(1)
+            pqLaden()
+            hoerModell = pqModell
             pqStimme(1)
             phFormat(2)
             ' Gemma und Qwen nur nacheinander
@@ -84,30 +102,30 @@ SUB probeHoerstimmeSchritt()
             naviEng = FALSE
             naviWunsch = davor
             phOrdner("Ordner", hoerOrdner)
-            pqGehoert()
             ' mitten darin aufhoeren
             pqStimme(2)
             hoerbuchNach(datenOrdner + "/Halb")
             beiSignal("hoer_menue", "activate")
             phStand("Abgebrochen")
             pqRest()
-            GTK_SET_TEXT(blatt, "Erst geht es. Dann" + LF + LF + "kommt ein Stolperstein.")
+            GTK_SET_TEXT(blatt, "Erst geht es. Dann" + LF + LF + "kommt ein Stolperstein. [fail]" + LF + LF + "Danach geht es weiter.")
         CASE 4
             hoerbuchNach(datenOrdner + "/Stolpern")
             pqWarten = TRUE
         CASE 5
-            phStand("Stehen geblieben")
+            phStand("Gestolpert")
             pqRest()
-            GTK_SET_TEXT(blatt, "Keine Karte.")
+            phOrdner("Ordner", hoerOrdner)
         CASE 6
-            hoerbuchNach(datenOrdner + "/Ohne Karte")
+            hoerModell = datenOrdner + "/stimme"
+            hoerbuchNach(datenOrdner + "/Kein Modell")
             pqWarten = TRUE
         CASE 7
-            phStand("Ohne Karte")
+            phStand("Kein Modell")
             pqRest()
             einstellungenSichern()
-            PRINT "Gemerkt: "; einstText$("hoerbuch.stimme", "-"); " "; BASENAME(einstText$("hoerbuch.python", "-"))
-            ' wieder Windows: kein Dienst
+            PRINT "Gemerkt: "; einstText$("hoerbuch.stimme", "-")
+            ' wieder Windows: kein Modell
             pqStimme(0)
             hoerbuchNach(datenOrdner + "/Windows")
             pqRest()

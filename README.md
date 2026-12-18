@@ -70,29 +70,28 @@ ins Netz.
   abgehackt. Die Pausen nach Absätzen und Szenen bleiben, alle Stücke sind
   gleich laut. Ein Stück, das auffällig zu kurz oder zu lang gerät, spricht es
   noch einmal.
-- **Es dauert.** Auf einer RTX 5070 spricht es gut sechsmal so schnell, wie man
-  zuhört; ein Roman von 80.000 Wörtern ist nach etwa anderthalb Stunden fertig.
+- **Es lädt sich selbst.** Beim ersten Mal fragt Rauchzeichen, ob es die Stimme
+  holen darf: 2,4 GB, einmal. Man schreibt dabei weiter. Bricht es ab, geht es
+  beim nächsten Mal dort weiter.
+- **Es dauert.** Auf einer RTX 5070 spricht es etwa zwanzigmal so schnell, wie
+  man zuhört; ein Roman von 80.000 Wörtern ist nach einer halben Stunde fertig.
   Man schreibt dabei weiter und kann sich nebenher vorlesen lassen; unten steht,
   wie lange es noch braucht. Wer Rauchzeichen mittendrin beendet, wird gefragt.
-- **Es braucht eine NVIDIA-Grafikkarte,** frei etwa 8 GB; ist weniger frei,
-  rechnet es in kleineren Stapeln und entsprechend länger. Gemma und Qwen
-  passen nicht zusammen darauf, sie gehen nur nacheinander.
+- **Es braucht eine Grafikkarte** mit etwa 6 GB freiem Speicher; mit 9 GB ist es
+  am schnellsten. Ausprobiert ist es mit NVIDIA; mit Karten von AMD und Intel
+  sollte es auch gehen. Ohne Karte
+  rechnet der Prozessor, dann dauert ein Buch viele Stunden. Ein Spiel nebenher
+  nimmt der Stimme den Platz weg. Gemma und Qwen passen nicht zusammen auf die
+  Karte, sie gehen nur nacheinander.
+- **Bleibt der Grafiktreiber hängen,** fängt die Stimme von selbst neu an;
+  Rauchzeichen und der Text merken davon nichts. Schafft sie eine Stelle gar
+  nicht, bleibt dort eine Pause, und am Ende steht, wo.
 - Das **Tempo** der Leiste gilt nur für die Vorlesestimme.
 
-Rauchzeichen bringt das Modell nicht mit. Man braucht Python 3.12 und rund
-10 GB Platz. Einmal in PowerShell:
-
-```powershell
-$q = "$env:APPDATA\Rauchzeichen\qwen"
-py -3.12 -m venv "$q\umgebung"
-& "$q\umgebung\Scripts\python.exe" -m pip install torch==2.11.0 torchaudio==2.11.0 --index-url https://download.pytorch.org/whl/cu128
-& "$q\umgebung\Scripts\python.exe" -m pip install qwen-tts==0.1.1
-& "$q\umgebung\Scripts\hf.exe" download Qwen/Qwen3-TTS-12Hz-1.7B-Base --local-dir "$q\base"
-```
-
-Dort findet Rauchzeichen es selbst. Liegt die Umgebung woanders, fragt es beim
-ersten Mal nach ihrer `python.exe`; das Modell liegt dann als Ordner `base`
-oder `Qwen3-TTS-12Hz-1.7B-Base` daneben oder darüber.
+Dahinter steckt das Modul `narrator` von Drachenhauch. Das Modell liegt im
+Datenordner unter `stimme` (`%APPDATA%\Rauchzeichen\stimme`); wer Platz
+braucht, löscht den Ordner. Bis Dezember 2026 brauchte es dafür Python: Der
+Ordner `qwen` daneben, rund 10 GB, kann weg.
 
 Aus Stufe 47 – Vorlesen als Hörbuch-Datei:
 
@@ -1583,8 +1582,9 @@ und Schilder auf dem Brett kommen – alle siebenunddreißig
 ohne Oberfläche. `grammatik.dhtest`
 prüft, was vom Modul `grammar` auf das Blatt kommt, was LanguageTool gefragt
 wird und was von seiner Antwort gilt; es braucht kein LanguageTool, ein kleiner Ersatz (`_sprachdienst.dh`) antwortet an
-seiner Stelle. `hoerstimme.dhtest` prüft, was an Qwen geht und wie das Buch dafür
-zerfällt, und lässt ein Hörbuch gegen einen Ersatz sprechen (`_hoerstimmdienst.dh`).
+seiner Stelle. `hoerstimme.dhtest` prüft, wie das Buch für Qwen zerfällt, und
+lässt ein Hörbuch mit der Prüfstimme des Moduls `narrator` sprechen; das Laden geht
+gegen einen Ersatz (`_stimmquelle.dh`).
 `gemma.dhtest` prüft ebenso, was von Gemmas Antworten gilt und was
 gemerkt bleibt (Ersatz: `_gemmadienst.dh`). `programm.dhtest` prüft das ganze Programm mit GTK:
 `--probe` bedient es selbst (tippen, sichern, formatieren, rückgängig,

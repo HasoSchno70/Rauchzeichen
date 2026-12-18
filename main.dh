@@ -16,7 +16,7 @@
 '   dhrt run main.dh -- --probe-daneben     dasselbe fuer den zweiten Text neben dem Blatt
 '   dhrt run main.dh -- --probe-statistik   dasselbe fuer die Schreibstatistik
 '   dhrt run main.dh -- --probe-hoerbuch    dasselbe fuer das Hoerbuch
-'   dhrt run main.dh -- --probe-hoerstimme  dasselbe fuer das Hoerbuch mit Qwen (braucht Qwen oder einen Ersatz)
+'   dhrt run main.dh -- --probe-hoerstimme  dasselbe fuer das Hoerbuch mit Qwen (mit RAUCHZEICHEN_STIMME=test ohne Modell)
 '   dhrt run main.dh -- --probe-notizen     dasselbe fuer die Liste aller Notizen
 '   dhrt run main.dh -- --probe-lage        dasselbe fuer die Ausrichtung der Absaetze
 '   dhrt run main.dh -- --probe-blattbilder dasselbe fuer die Bilder im Text auf dem Blatt
@@ -96,6 +96,7 @@ IMPORT "regex"
 IMPORT "httpd"
 IMPORT "audio"
 IMPORT "audioenc"
+IMPORT "narrator"
 IMPORT "kern/text.dh"
 IMPORT "kern/datei.dh"
 IMPORT "kern/einstellungen.dh"
@@ -587,15 +588,14 @@ DIM hoerGesprochen AS INTEGER = 0   ' Saetze, fuer den Fortschritt
 DIM hoerAlle AS INTEGER = 0
 ' ... mit einer Stimme von Qwen (ansicht/hoerstimme.dh)
 DIM hoerStimmNr AS INTEGER = hoerStimmeNr(einstText$("hoerbuch.stimme", ""))
-DIM hoerPython AS STRING = einstText$("hoerbuch.python", "")    ' die Umgebung mit qwen-tts
-DIM hoerProzess AS PROCESS
-DIM hoerLaeuft AS BOOLEAN = FALSE   ' hoerProzess spricht dieses Hoerbuch
+DIM hoerModell AS STRING = ENV_GET$("RAUCHZEICHEN_STIMME", datenOrdner + "/stimme")
+DIM hoerQuelle AS STRING = ENV_GET$("RAUCHZEICHEN_STIMME_QUELLE", "")
+DIM hoerStimme AS NARRATOR
+DIM hoerLaeuft AS BOOLEAN = FALSE   ' hoerStimme spricht dieses Hoerbuch
 DIM hoerTexte AS ARRAY OF STRING    ' das ganze Buch in Haeppchen
-DIM hoerGeschickt AS INTEGER = 0
-DIM hoerFertigBis AS INTEGER = 0    ' so viele sind gesprochen
+DIM hoerAuftraege AS ARRAY OF INTEGER ' die Auftraege dazu, soweit geschickt
+DIM hoerFehlt AS ARRAY OF STRING    ' was sie nicht sprechen konnte
 DIM hoerSeit AS INTEGER = 0         ' seit das Modell geladen ist, 0 = noch nicht
-DIM hoerRoh AS STRING = ""          ' die angefangene Zeile seiner Antwort
-DIM hoerKlage AS STRING = ""
 DIM hoerZeichenDa AS INTEGER = 0
 DIM hoerZeichenAlle AS INTEGER = 0
 
@@ -1773,7 +1773,6 @@ SUB einstellungenSichern()
     einstSetzen("vorlesen.tempo", STR$(leseTempoNr))
     einstSetzen("hoerbuch.format", STR$(hoerFormatNr))
     einstSetzen("hoerbuch.stimme", HOER_STIMM_NAMEN[hoerStimmNr])
-    IF hoerPython <> "" THEN einstSetzen("hoerbuch.python", hoerPython)
     schreibtageMerken()
     einstSetzen("schreiben.tag", schreibtag.tag)
     einstSetzen("schreiben.woerter", STR$(schreibtag.woerter))

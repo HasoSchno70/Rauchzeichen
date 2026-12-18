@@ -1,59 +1,103 @@
-' Rauchzeichen -- das Hoerbuch mit einer Stimme von Qwen3-TTS: startet
-' assets/stimmen/hoerstimme.py, schickt ihm das Buch stapelweise und holt die
-' gesprochenen Haeppchen ab. Zusammengesetzt werden sie in ansicht/hoerbuch.dh
-' wie die Saetze von Windows auch.
+' Rauchzeichen -- das Hoerbuch mit einer Stimme von Qwen3-TTS. Sie spricht mit
+' dem Modul narrator in einem eigenen Programm auf der Grafikkarte; hier wird
+' ihr das Buch in Haeppchen gegeben und der Ton abgeholt. Zusammengesetzt
+' werden sie in ansicht/hoerbuch.dh wie die Saetze von Windows auch.
 '
-' Es laeuft nur, solange ein Hoerbuch entsteht, und belegt dann die
-' Grafikkarte. Zwei Stapel sind immer unterwegs: waehrend der eine in die
-' Datei geht, rechnet es schon am naechsten.
+' Das Modell (2,4 GB) holt Rauchzeichen beim ersten Mal, wenn man zustimmt, in
+' den Datenordner. Abgebrochen geht es beim naechsten Mal dort weiter.
+' Geladen ist es nur, solange ein Hoerbuch entsteht.
+'
+' RAUCHZEICHEN_STIMME: ein anderer Ordner mit dem Modell; "test" brummt statt
+' zu sprechen und braucht keins. RAUCHZEICHEN_STIMME_QUELLE: ein anderer Server.
 
-CONST HOER_VORAUS = 2               ' Stapel
+CONST HOER_VORAUS = 24              ' so viele Haeppchen sind unterwegs
 CONST HOER_WARTEN_MS = 40
+CONST HOER_LADEN_MS = 500
 
-FUNCTION hoerTonDatei$(nr AS INTEGER) AS STRING
-    RETURN datenOrdner + "/hoerbuch-stimme/" + STR$(nr) + ".wav"
+FUNCTION hoerStimmeDa() AS BOOLEAN
+    RETURN hoerModell = "test" OR NARRATOR_MODEL_EXISTS(hoerModell)
 END FUNCTION
 
-' Kann diese Stimme sprechen? Beim ersten Mal fragt es, wo sie liegt
+FUNCTION hoerLaedt() AS BOOLEAN
+    RETURN NARRATOR_DOWNLOAD_STATE$() = "running"
+END FUNCTION
+
+' Kann diese Stimme sprechen? Sonst sagt es, warum nicht, oder fragt, ob es sie
+' laden soll
 FUNCTION hoerStimmeBereit() AS BOOLEAN
-    IF hoerStimmNr = 0 THEN RETURN TRUE
-    IF hoerPython <> "" AND NOT FILE_EXISTS(hoerPython) THEN hoerPython = ""
-    IF hoerPython = "" THEN hoerPython = hoerPythonSuchen$(datenOrdner)
-    IF hoerPython = "" AND NOT probe THEN hoerEinrichten()
-    IF hoerPython = "" THEN RETURN FALSE
-    IF hoerStimmOrt$() <> "" THEN RETURN TRUE
-    hoerPython = ""
-    melden("Neben dieser Python-Umgebung liegt das Modell Qwen3-TTS-12Hz-1.7B-Base nicht")
+    IF hoerStimmNr = 0 OR hoerStimmeDa() THEN RETURN TRUE
+    IF hoerLaedt() THEN
+        melden("Die Stimme wird noch geladen (" + hoerLadeStand$() + "). Danach kann sie sprechen.")
+        RETURN FALSE
+    END IF
+    IF DISK_FREE(datenOrdner) < NARRATOR_MODEL_SIZE() + 500000000 THEN
+        melden("Für diese Stimme ist auf der Platte zu wenig Platz: es braucht 3 GB.")
+        RETURN FALSE
+    END IF
+    DIM gb AS STRING = REPLACE$(STR$(ROUND(NARRATOR_MODEL_SIZE() / 100000000) / 10), ".", ",")
+    DIM t AS STRING = "Diese Stimme klingt fast wie ein Mensch. Sie kommt von Qwen3-TTS, einem Sprachmodell zum Vorlesen, und spricht auf diesem Rechner; dein Text geht nicht ins Netz."
+    t = t + LF + LF + "Beim ersten Mal lädt Rauchzeichen sie aus dem Netz: " + gb + " GB. Du kannst dabei weiterschreiben."
+    t = t + LF + LF + "Sie braucht eine Grafikkarte mit etwa 6 GB freiem Speicher, mit 9 GB spricht sie am schnellsten."
+    DIM ja AS BOOLEAN
+    IF probe THEN
+        PRINT "Frage: "; REPLACE$(t, LF, " / ")
+        ja = probeJa
+    ELSE
+        ja = bestaetigt(t, "_Stimme laden")
+    END IF
+    IF ja THEN hoerLaden()
     RETURN FALSE
 END FUNCTION
 
-' Das Modell; fuer die Proben spricht ein Programm ohne Modell
-FUNCTION hoerStimmOrt$() AS STRING
-    IF LOWER$(RIGHT$(hoerPython, 3)) = ".dh" THEN RETURN "ohne"
-    RETURN hoerModell$(hoerPython)
+SUB hoerLaden()
+    TRY
+        NARRATOR_DOWNLOAD_START(hoerModell, hoerQuelle)
+    CATCH e
+        melden("Die Stimme ließ sich nicht laden: " + e)
+        RETURN
+    END TRY
+    meldungZeit = -1
+    hoerLadenZeigen()
+    GTK_TIMEOUT(HOER_LADEN_MS, "hoer_laden")
+END SUB
+
+FUNCTION hoerLadeStand$() AS STRING
+    RETURN STR$(INT(NARRATOR_DOWNLOAD_PROGRESS() * 100)) + " %"
 END FUNCTION
 
-' Sagt, was es braucht, und fragt nach der Datei
-SUB hoerEinrichten()
-    DIM t AS STRING = "Diese Stimme kommt von Qwen3-TTS, einem Sprachmodell zum Vorlesen. Es klingt fast wie ein Mensch und spricht auf diesem Rechner; dein Text geht nicht ins Netz."
-    t = t + LF + LF + "Du brauchst:"
-    t = t + LF + "•  Python mit dem Paket qwen-tts und das Modell, zusammen rund 10 GB"
-    t = t + LF + "•  eine NVIDIA-Grafikkarte mit 12 GB Speicher"
-    t = t + LF + LF + "Wie man beides holt, steht im README unter „Hörbuch mit Qwen“. Ist alles da? Dann zeige im nächsten Schritt die Datei python.exe dieser Umgebung."
-    IF NOT bestaetigt(t, "_Weiter") THEN RETURN
-    DIM wahl AS STRING = oeffnenWahl$("Python mit qwen-tts zeigen", "Python|python.exe;python3;python", "stimme")
-    IF wahl <> "" THEN hoerPython = REPLACE$(wahl, "\", "/")
+' Ein Hoerbuch, das nebenher entsteht, hat den Vortritt in der Statuszeile
+SUB hoerLadenZeigen()
+    IF NOT hoerAn THEN fortschritt("Die Stimme wird geladen: " + hoerLadeStand$())
+END SUB
+
+' Ein Blick aufs Laden
+SUB hoerLadenSchritt()
+    SELECT CASE NARRATOR_DOWNLOAD_STATE$()
+        CASE "running"
+            hoerLadenZeigen()
+            GTK_TIMEOUT(HOER_LADEN_MS, "hoer_laden")
+        CASE "done"
+            melden("Die Stimme ist da. „Als Hörbuch speichern“ spricht jetzt mit ihr.")
+        CASE "failed"
+            hoerStimmeZeigen()
+            melden("Die Stimme ließ sich nicht laden: " + NARRATOR_DOWNLOAD_ERROR$() + ". Beim nächsten Versuch geht es dort weiter.")
+    END SELECT
+END SUB
+
+' Wieder die Stimme des Vorlesens gewaehlt: dann braucht es das Modell nicht
+SUB hoerLadenAnhalten()
+    IF NOT hoerLaedt() THEN RETURN
+    NARRATOR_DOWNLOAD_CANCEL()
+    melden("Das Laden der Stimme ist angehalten; beim nächsten Mal geht es dort weiter.")
 END SUB
 
 SUB hoerStimmeStarten()
     hoerTexte = []
+    hoerAuftraege = []
+    hoerFehlt = []
     hoerZeichenAlle = 0
     hoerZeichenDa = 0
-    hoerGeschickt = 0
-    hoerFertigBis = 0
     hoerSeit = 0
-    hoerRoh = ""
-    hoerKlage = ""
     DIM h AS Hoerstueck
     DIM s AS Lesesatz
     FOR EACH h IN hoerPlan
@@ -62,64 +106,39 @@ SUB hoerStimmeStarten()
             hoerZeichenAlle = hoerZeichenAlle + LEN(s.text)
         NEXT
     NEXT
-    IF DIR_EXISTS(datenOrdner + "/hoerbuch-stimme") THEN DIR_DELETE(datenOrdner + "/hoerbuch-stimme", TRUE)
-    DIR_CREATE(datenOrdner + "/hoerbuch-stimme")
-    DIM worte AS ARRAY OF STRING = [programmOrdner + "/assets/stimmen/" + HOER_STIMM_NAMEN[hoerStimmNr] + ".wav", HOER_VORLAGE, datenOrdner + "/hoerbuch-stimme"]
-    IF hoerStimmOrt$() = "ohne" THEN
-        hoerProzess = PROCESS_START("dhrt", "run", hoerPython, "--", "ohne", worte)
-    ELSE
-        hoerProzess = PROCESS_START(hoerPython, "-I", "-X", "utf8", programmOrdner + "/assets/stimmen/hoerstimme.py", hoerStimmOrt$(), worte)
-    END IF
+    hoerStimme = NARRATOR_OPEN(hoerModell)
     hoerLaeuft = TRUE
+    NARRATOR_SET_VOICE(hoerStimme, programmOrdner + "/assets/stimmen/" + HOER_STIMM_NAMEN[hoerStimmNr] + ".wav", HOER_VORLAGE)
 END SUB
 
 SUB hoerStimmeBeenden()
     IF NOT hoerLaeuft THEN RETURN
     hoerLaeuft = FALSE
-    PROCESS_KILL(hoerProzess)
-    PROCESS_CLOSE(hoerProzess)
-    TRY
-        DIR_DELETE(datenOrdner + "/hoerbuch-stimme", TRUE)
-    CATCH e
-        ' haelt noch jemand die Datei, raeumt das naechste Hoerbuch auf
-    END TRY
+    NARRATOR_FREE(hoerStimme)
 END SUB
 
-' Was es seit dem letzten Mal sagte
-SUB hoerStimmeHoeren()
-    DIM lebt AS BOOLEAN = PROCESS_RUNNING(hoerProzess)
-    DIM klage AS STRING = TRIM$(PROCESS_ERR$(hoerProzess))
-    IF klage <> "" THEN hoerKlage = klage
-    hoerRoh = hoerRoh + PROCESS_READ$(hoerProzess)
-    DIM zeilen AS ARRAY OF STRING = SPLIT$(hoerRoh, LF)
-    hoerRoh = zeilen[LEN(zeilen) - 1]
-    DIM i AS INTEGER
-    FOR i = 0 TO LEN(zeilen) - 2
-        DIM z AS STRING = TRIM$(zeilen[i])
-        IF z = "bereit" THEN
-            hoerSeit = MILLIS()
-        ELSEIF LEFT$(z, 3) = "da " THEN
-            hoerFertigBis = INT(VAL(MID$(z, 3))) + 1
-        ELSEIF LEFT$(z, 11) = "geht nicht:" THEN
-            THROW TRIM$(MID$(z, 11))
-        END IF
-    NEXT
-    IF NOT lebt AND hoerFertigBis < LEN(hoerTexte) AND hoerGesprochen >= hoerFertigBis THEN
-        DIM letzte AS ARRAY OF STRING = SPLIT$(hoerKlage, LF)
-        THROW "Die Stimme ist stehen geblieben. " + TRIM$(letzte[LEN(letzte) - 1])
-    END IF
-END SUB
+' Der Ton zum naechsten Haeppchen. Misslingt eines, bleibt dort Stille, und am
+' Ende steht, wo: an einem Satz soll nicht das ganze Buch scheitern
+FUNCTION hoerStimmeTon() AS BUFFER
+    TRY
+        RETURN NARRATOR_TAKE(hoerStimme, hoerAuftraege[hoerGesprochen])
+    CATCH e
+        IF NARRATOR_STATE$(hoerStimme) = "failed" THEN THROW NARRATOR_ERROR$(hoerStimme)
+        ARRAY_PUSH(hoerFehlt, hoerPlan[hoerStueck].titel + ": „" + hoerAnfang$(hoerTexte[hoerGesprochen]) + "“")
+        RETURN BUFFER_NEW(0)
+    END TRY
+END FUNCTION
 
 ' Ein Blick: schicken, was dran ist, und was gesprochen ist, in die Datei
 SUB hoerStimmeSchritt()
-    hoerStimmeHoeren()
-    IF hoerSeit = 0 THEN RETURN
-    WHILE hoerGeschickt < LEN(hoerTexte) AND hoerGeschickt < hoerFertigBis + HOER_VORAUS * HOER_STAPEL
-        PROCESS_WRITE(hoerProzess, hoerAuftrag$(hoerTexte, hoerGeschickt) + LF)
-        hoerGeschickt = hoerGeschickt + HOER_STAPEL
+    DIM stand AS STRING = NARRATOR_STATE$(hoerStimme)
+    IF stand = "ready" AND hoerSeit = 0 THEN hoerSeit = MILLIS()
+    WHILE LEN(hoerAuftraege) < MIN(LEN(hoerTexte), hoerGesprochen + HOER_VORAUS)
+        ARRAY_PUSH(hoerAuftraege, NARRATOR_SPEAK(hoerStimme, hoerTexte[LEN(hoerAuftraege)]))
     WEND
     DIM ab AS INTEGER = MILLIS()
-    WHILE hoerAn AND hoerGesprochen < hoerFertigBis AND MILLIS() - ab < HOER_SCHRITT_MS
+    WHILE hoerAn AND hoerGesprochen < LEN(hoerAuftraege) AND MILLIS() - ab < HOER_SCHRITT_MS
+        IF NOT NARRATOR_DONE(hoerStimme, hoerAuftraege[hoerGesprochen]) THEN RETURN
         hoerZeichenDa = hoerZeichenDa + LEN(hoerTexte[hoerGesprochen])
         hoerEinSatz()
     WEND
@@ -128,7 +147,23 @@ END SUB
 ' Was unten steht, hinter "Hoerbuch: 12 %"
 FUNCTION hoerStimmeStand$() AS STRING
     IF NOT hoerLaeuft THEN RETURN ""
-    IF hoerSeit = 0 THEN RETURN ", die Stimme wird geladen …"
+    IF hoerSeit = 0 THEN RETURN ", die Stimme macht sich bereit …"
     DIM rest AS STRING = hoerRest$(MILLIS() - hoerSeit, hoerZeichenDa, hoerZeichenAlle)
     RETURN IIF(rest = "", "", ", " + rest)
 END FUNCTION
+
+' Was fehlt, sagt es nach dem letzten Kapitel
+SUB hoerFehltZeigen()
+    IF LEN(hoerFehlt) = 0 THEN RETURN
+    DIM t AS STRING = "Das Hörbuch ist fertig, aber " + IIF(LEN(hoerFehlt) = 1, "eine Stelle konnte die Stimme nicht sprechen. Dort ist", STR$(LEN(hoerFehlt)) + " Stellen konnte die Stimme nicht sprechen. Dort ist") + " nur eine Pause:" + LF
+    DIM i AS INTEGER
+    FOR i = 0 TO MIN(LEN(hoerFehlt), 8) - 1
+        t = t + LF + hoerFehlt[i]
+    NEXT
+    IF LEN(hoerFehlt) > 8 THEN t = t + LF + "…"
+    IF probe THEN
+        PRINT "Meldung: "; REPLACE$(t, LF, " / ")
+    ELSE
+        GTK_MESSAGE$(fenster, t, "warning")
+    END IF
+END SUB

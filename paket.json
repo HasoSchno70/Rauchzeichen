@@ -3,6 +3,7 @@
   "pakete": {
     "gtk": "https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-gtk/drachenhauch-modul-gtk.zip",
     "grammar": "https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-grammar/drachenhauch-modul-grammar.zip",
-    "audioenc": "https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-audioenc/drachenhauch-modul-audioenc.zip"
+    "audioenc": "https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-audioenc/drachenhauch-modul-audioenc.zip",
+    "narrator": "https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-narrator/drachenhauch-modul-narrator.zip"
   }
 }

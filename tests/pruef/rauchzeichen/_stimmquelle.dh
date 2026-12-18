@@ -1,0 +1,31 @@
+' Ein kleiner Ersatz fuer den Server, von dem Rauchzeichen die Stimme laedt:
+' zwei Dateien, die nur so heissen wie ein Modell, und ihre Liste. Unter
+' /kaputt stimmt die Pruefsumme nicht. Die erste Datei kommt langsam, damit
+' man beim Laden zusehen kann. Laeuft als eigenes Programm neben Rauchzeichen
+' und schreibt seinen Anschluss in die Datei, die er genannt bekommt.
+IMPORT "httpd"
+
+DIM a AS BUFFER = BUFFER_FROM_STRING(REPEAT$("k", 40000))
+DIM b AS BUFFER = BUFFER_FROM_STRING(REPEAT$("t", 60000))
+DIM liste AS STRING = "x-tokenizer.gguf 40000 " + SHA256$(a) + CHR$(10) + "x-talker.gguf 60000 "
+DIM s AS HTTPD = HTTPD_START(0)
+DIM bisWann AS INTEGER = MILLIS() + 120000
+DIM erste AS BOOLEAN = TRUE
+WRITEALL(ARGPATH$(0), STR$(HTTPD_PORT(s)))
+WHILE MILLIS() < bisWann
+    IF HTTPD_ACCEPT(s) THEN
+        DIM p AS STRING = HTTPD_PATH$(s)
+        IF p = "/narrator.txt" THEN
+            HTTPD_SEND(s, 200, "text/plain", liste + SHA256$(b))
+        ELSEIF p = "/kaputt/narrator.txt" THEN
+            HTTPD_SEND(s, 200, "text/plain", liste + SHA256$(a))
+        ELSEIF INSTR(p, "tokenizer") >= 0 THEN
+            IF erste THEN SLEEP(1500)
+            erste = FALSE
+            HTTPD_SEND(s, 200, "application/octet-stream", a)
+        ELSE
+            HTTPD_SEND(s, 200, "application/octet-stream", b)
+        END IF
+    END IF
+    SLEEP(5)
+WEND

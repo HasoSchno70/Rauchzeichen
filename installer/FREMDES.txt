@@ -5,7 +5,8 @@ Rauchzeichen selbst: MIT oder Apache-2.0, nach Wahl (LIZENZ-MIT.txt,
 LIZENZ-APACHE.txt). Quelltext: https://github.com/HasoSchno70/Rauchzeichen
 
 Drachenhauch, die Laufzeit in Rauchzeichen.exe, und die Module gtk.dll,
-grammar.dll und audioenc.dll: MIT oder Apache-2.0. Was darin steckt, nennt FREMDES-DRACHENHAUCH.txt.
+grammar.dll, audioenc.dll und narrator.dll: MIT oder Apache-2.0. Was darin
+steckt, nennt FREMDES-DRACHENHAUCH.txt.
 Quelltext: https://github.com/HasoSchno70/Drachenhauch
 
 Das Woerterbuch in grammar.dll stammt aus dem german-pos-dict: ein Auszug aus
@@ -21,9 +22,13 @@ ganze Quelltext des Moduls liegt in rust/module/audioenc im Drachenhauch-
 Repository, damit laesst es sich mit einer eigenen Fassung von LAME neu
 bauen und audioenc.dll austauschen.
 
+narrator\narrator_engine.exe, das die Stimmen des Hoerbuchs spricht, enthaelt
+qwentts.cpp und ggml (beide MIT); die Lizenztexte stehen in
+LIZENZ-NARRATOR.txt.
+
 Die Aufnahmen in assets\stimmen hat Qwen3-TTS gesprochen (Alibaba, Apache-2.0).
-Das Modell selbst ist nicht dabei; wer das Hoerbuch damit sprechen laesst,
-holt es sich selbst.
+Das Modell selbst ist nicht dabei: Rauchzeichen laedt es auf Nachfrage von
+https://huggingface.co/Serveurperso/Qwen3-TTS-GGUF.
 
 GTK 3 und die Bibliotheken, auf denen es aufbaut (GLib, Pango, Cairo,
 HarfBuzz, gdk-pixbuf, librsvg und weitere), liegen unveraendert als einzelne

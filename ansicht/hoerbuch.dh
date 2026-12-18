@@ -90,6 +90,7 @@ SUB hoerbuchNach(ziel AS STRING)
         TRY
             hoerStimmeStarten()
         CATCH e
+            hoerStimmeBeenden()
             DIR_DELETE(hoerOrdner)
             melden("Die Stimme ließ sich nicht starten: " + e)
             RETURN
@@ -113,9 +114,13 @@ END SUB
 
 ' Ein Satz als Abtastwerte
 FUNCTION hoerSprechen(text AS STRING) AS BUFFER
-    DIM datei AS STRING = hoerSatzDatei$()
+    DIM f AS Wavform = NEW Wavform()
+    DIM d AS BUFFER
     IF hoerLaeuft THEN
-        datei = hoerTonDatei$(hoerGesprochen)
+        d = hoerStimmeTon()
+        f.rate = NARRATOR_SAMPLE_RATE()
+        f.kanaele = 1
+        f.bits = 16
     ELSE
         DIM s AS INTEGER
         IF leseStumm > 0 THEN
@@ -123,12 +128,10 @@ FUNCTION hoerSprechen(text AS STRING) AS BUFFER
         ELSE
             s = SPEAK_SOUND(text)
         END IF
-        AUDIO_SAVE_WAV(s, datei)
+        AUDIO_SAVE_WAV(s, hoerSatzDatei$())
         SOUND_FREE(s)
+        d = wavDaten(FILE_READ_BYTES(hoerSatzDatei$()), f)
     END IF
-    DIM f AS Wavform = NEW Wavform()
-    DIM d AS BUFFER = wavDaten(FILE_READ_BYTES(datei), f)
-    IF hoerLaeuft THEN FILE_DELETE(datei)
     IF hoerForm = NIL THEN
         hoerForm = f
     ELSEIF NOT gleicheForm(f, hoerForm) THEN
@@ -205,6 +208,7 @@ SUB hoerDateiFertig()
         hoerAufraeumen()
         melden("Hörbuch gespeichert: " + mehrzahl$(LEN(hoerDateien), "Datei", "Dateien") + ", " + hoerDauer$(ARRAY_SUM(hoerMs)) + ", in „" + BASENAME(hoerOrdner) + "“")
         hoerZeigen()
+        IF hoerStimmNr > 0 THEN hoerFehltZeigen()
     END IF
 END SUB
 
@@ -257,7 +261,7 @@ END SUB
 
 ' Wer spricht das naechste Hoerbuch
 SUB hoerStimmeZeigen()
-    IF hoerStimmNr > 0 AND hoerPython = "" THEN hoerStimmNr = 0
+    IF NOT hoerStimmeDa() AND NOT hoerLaedt() THEN hoerStimmNr = 0
     setzend = TRUE
     GTK_SET_SELECTED(hoerStimmWahl, hoerStimmNr)
     setzend = FALSE
@@ -280,6 +284,10 @@ FUNCTION hoerBefehl(tag AS STRING) AS BOOLEAN
         END IF
         RETURN TRUE
     END IF
+    IF tag = "hoer_laden" THEN
+        hoerLadenSchritt()
+        RETURN TRUE
+    END IF
     IF tag = "hoer_menue" THEN
         hoerbuchFragen()
         RETURN TRUE
@@ -292,6 +300,7 @@ FUNCTION hoerBefehl(tag AS STRING) AS BOOLEAN
             RETURN TRUE
         END IF
         hoerStimmNr = CLAMP(GTK_GET_SELECTED(hoerStimmWahl), 0, LEN(HOER_STIMMEN) - 1)
+        IF hoerStimmNr = 0 THEN hoerLadenAnhalten()
         IF NOT hoerStimmeBereit() THEN hoerStimmeZeigen()
         RETURN TRUE
     END IF
