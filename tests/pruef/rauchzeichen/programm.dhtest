@@ -173,6 +173,7 @@ PRINT "---"
 DIM e AS STRING = READALL("daten/einstellungen.ini")
 e = REGEX_REPLACE(e, "tag=\d\d\d\d-\d\d-\d\d", "tag=t")
 e = REGEX_REPLACE(e, "hoehe=215.0\s+schrift=\w+", "hoehe=215.0" + CHR$(10) + "schrift=s")
+e = REGEX_REPLACE(REGEX_REPLACE(e, "(?m)^x=-?\d+$", "x=n"), "(?m)^y=-?\d+$", "y=n")
 PRINT REGEX_REPLACE(REGEX_REPLACE(REGEX_REPLACE(e, "navibreite=\d+", "navibreite=n"), "(?m)^breite=\d+$", "breite=n"), "(?m)^hoehe=\d+$", "hoehe=n")
 --- erwartet
 # Rauchzeichen
@@ -246,6 +247,8 @@ verfolgen=nein
 maximiert=nein
 breite=n
 hoehe=n
+x=n
+y=n
 
 === eine datei als argument
 IMPORT "rz.dh"
