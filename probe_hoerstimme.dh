@@ -55,6 +55,17 @@ SUB probeHoerstimmeSchritt()
             pqStimme(0)
             beiSignal("gemma_lesen", "clicked")
             PRINT "Gemma: <"; gemmaStand; "> "; GTK_GET_TEXT$(statusLinks)
+            ' der Fortschritt wischt die Absage nicht gleich wieder weg
+            hoerZeigen()
+            PRINT "  steht noch: "; LEFT$(GTK_GET_TEXT$(statusLinks), 8)
+            meldungZeit = MILLIS() - MELDUNG_MS
+            hoerZeigen()
+            PRINT "  dann wieder: "; LEFT$(GTK_GET_TEXT$(statusLinks), 8)
+            ' Strg+Q fragt, solange es spricht
+            probeJa = FALSE
+            beiSignal("beenden", "activate")
+            probeJa = TRUE
+            PRINT "  spricht weiter: "; hoerAn; " "; hoerLaeuft
             beiSignal("lesen_pause", "clicked")
             PRINT "Vorlesen nebenher: "; leseAn
             beiSignal("lesen_pause", "clicked")

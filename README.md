@@ -73,7 +73,7 @@ ins Netz.
 - **Es dauert.** Auf einer RTX 5070 spricht es gut sechsmal so schnell, wie man
   zuhört; ein Roman von 80.000 Wörtern ist nach etwa anderthalb Stunden fertig.
   Man schreibt dabei weiter und kann sich nebenher vorlesen lassen; unten steht,
-  wie lange es noch braucht.
+  wie lange es noch braucht. Wer Rauchzeichen mittendrin beendet, wird gefragt.
 - **Es braucht eine NVIDIA-Grafikkarte,** frei etwa 8 GB; ist weniger frei,
   rechnet es in kleineren Stapeln und entsprechend länger. Gemma und Qwen
   passen nicht zusammen darauf, sie gehen nur nacheinander.

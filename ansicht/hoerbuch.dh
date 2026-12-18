@@ -106,6 +106,7 @@ SUB hoerbuchNach(ziel AS STRING)
     hoerMs = []
     hoerGesprochen = 0
     hoerAlle = hoerSaetzeZahl(hoerPlan)
+    meldungZeit = -1
     hoerZeigen()
     GTK_TIMEOUT(1, "hoer_takt:" + STR$(hoerNr))
 END SUB
@@ -215,6 +216,16 @@ SUB hoerAufraeumen()
     END TRY
 END SUB
 
+' Das Programm soll zugehen, und das Hoerbuch ist noch nicht fertig
+FUNCTION hoerAufgeben() AS BOOLEAN
+    DIM frage AS STRING = "Das Hörbuch ist noch nicht fertig (" + STR$(LEN(hoerDateien)) + " von " + STR$(LEN(hoerPlan)) + " Dateien). Was fertig ist, bleibt liegen; beim nächsten Mal fängt es von vorn an. Trotzdem beenden?"
+    IF probe THEN
+        PRINT "Frage: "; frage
+        RETURN probeJa
+    END IF
+    RETURN fragen(frage, ["_Trotzdem beenden", "_Weitersprechen"]) = 0
+END FUNCTION
+
 SUB hoerAbbrechen()
     IF NOT hoerAn THEN RETURN
     hoerAn = FALSE
@@ -241,7 +252,7 @@ END SUB
 SUB hoerZeigen()
     GTK_SET_PROPERTY(pHoer, "label", IIF(hoerAn, "_Hörbuch abbrechen", "Als _Hörbuch speichern …"))
     GTK_SET_PROPERTY(kHoer, "tooltip-text", IIF(hoerAn, "Das Hörbuch abbrechen; was fertig ist, bleibt", "Als Hörbuch speichern: je Kapitel eine Datei"))
-    IF hoerAn THEN melden("Hörbuch: " + STR$(hoerGesprochen * 100 \ MAX(1, hoerAlle)) + " % – " + hoerPlan[hoerStueck].titel + " (" + STR$(hoerStueck + 1) + " von " + STR$(LEN(hoerPlan)) + ")" + hoerStimmeStand$())
+    IF hoerAn THEN fortschritt("Hörbuch: " + STR$(hoerGesprochen * 100 \ MAX(1, hoerAlle)) + " % – " + hoerPlan[hoerStueck].titel + " (" + STR$(hoerStueck + 1) + " von " + STR$(LEN(hoerPlan)) + ")" + hoerStimmeStand$())
 END SUB
 
 ' Wer spricht das naechste Hoerbuch

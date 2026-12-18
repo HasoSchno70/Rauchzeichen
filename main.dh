@@ -163,6 +163,7 @@ DIM FELDER_OHNE_PROJEKT AS ARRAY OF STRING = ["stil", "synonyme", "ausgabe", "ko
 
 ' --- Aufruf ------------------------------------------------------------
 DIM probe AS BOOLEAN = FALSE
+DIM probeJa AS BOOLEAN = TRUE       ' wie eine Probe Rueckfragen beantwortet
 DIM probeNeustart AS BOOLEAN = FALSE
 DIM probeMaximiert AS BOOLEAN = FALSE
 DIM probeProjekt AS BOOLEAN = FALSE
@@ -495,6 +496,8 @@ DIM umzuegeVor AS ARRAY OF Ordnung     ' und was Strg+Y wiederbringt
 DIM umzuegeAmBlatt AS ARRAY OF Ordnung    ' was davon in der Gliederung umgestellt wurde, seit zuletzt getippt wurde: Strg+Z beim Schreiben nimmt das zuerst zurueck
 DIM umzuegeAmBlattVor AS ARRAY OF Ordnung ' und was davon Strg+Y beim Schreiben wiederbringt
 DIM zielOffen AS BOOLEAN = FALSE
+CONST MELDUNG_MS = 5000
+DIM meldungZeit AS INTEGER = -1     ' seit wann sie steht; -1 = darueber darf der Fortschritt
 
 ' --- Zustand der Fassungen (ansicht/fassungen.dh) --------------------------------
 DIM fsListe AS ARRAY OF Szenenfassung ' die der offenen Szene, die neueste zuerst
@@ -898,6 +901,15 @@ IMPORT "ansicht/fenster.dh"
 
 ' --- Anzeige -------------------------------------------------------------
 SUB melden(t AS STRING)
+    meldungZeit = MILLIS()
+    GTK_SET_TEXT(statusLinks, t)
+END SUB
+
+' Wie weit etwas ist, das im Hintergrund laeuft: laesst stehen, was eben erst
+' gemeldet wurde -- sonst saehe niemand, warum ein Knopf nichts tut
+SUB fortschritt(t AS STRING)
+    IF meldungZeit >= 0 AND MILLIS() - meldungZeit < MELDUNG_MS THEN RETURN
+    meldungZeit = -1
     GTK_SET_TEXT(statusLinks, t)
 END SUB
 
@@ -1685,6 +1697,9 @@ END FUNCTION
 
 ' Beim Beenden: ein unbenannter Text bleibt als Entwurf fuer den naechsten Start
 FUNCTION beendenErlaubt() AS BOOLEAN
+    IF hoerAn THEN
+        IF NOT hoerAufgeben() THEN RETURN FALSE
+    END IF
     textHolen()
     IF pfad = "" THEN
         IF letzterText = vorlageStand THEN

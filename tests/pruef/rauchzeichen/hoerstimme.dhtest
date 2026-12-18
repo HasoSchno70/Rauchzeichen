@@ -72,6 +72,10 @@ Läuft: TRUE | _Hörbuch abbrechen | Hörbuch: 0 % – Die Glut (1 von 2), die S
   Dienst TRUE | Töne TRUE | Ordner TRUE
 Stimme: Erzählerin | Wahl 1 | Die Stimme gilt für das nächste Hörbuch; dieses spricht zu Ende, wer es anfing.
 Gemma: <> Erst wenn das Hörbuch fertig ist: beide zusammen passen nicht auf die Grafikkarte.
+  steht noch: Erst wen
+  dann wieder: Hörbuch:
+Frage: Das Hörbuch ist noch nicht fertig (0 von 2 Dateien). Was fertig ist, bleibt liegen; beim nächsten Mal fängt es von vorn an. Trotzdem beenden?
+  spricht weiter: TRUE TRUE
 Vorlesen nebenher: TRUE
 Fertig: FALSE | Als _Hörbuch speichern … | Hörbuch gespeichert: 2 Dateien, unter einer Minute, in „Glut“
   Dienst FALSE | Töne FALSE | Ordner TRUE
