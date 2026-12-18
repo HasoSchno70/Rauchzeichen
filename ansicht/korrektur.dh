@@ -260,7 +260,10 @@ FUNCTION kkSpringen(s AS INTEGER, n AS INTEGER) AS BOOLEAN
     DIM ziel AS Eintrag = kkSzenen[s].eintrag
     uebersichtSetzen(FALSE)
     IF ziel <> offenEintrag THEN
-        IF NOT szeneOeffnen(ziel) THEN RETURN FALSE
+        kkSpringt = TRUE
+        DIM ging AS BOOLEAN = szeneOeffnen(ziel)
+        kkSpringt = FALSE
+        IF NOT ging THEN RETURN FALSE
     END IF
     GTK_TEXT_SELECT(blatt, blattSzeneAb(ziel) + f.von, blattSzeneAb(ziel) + f.bis)
     GTK_TEXT_SCROLL_TO(blatt, blattSzeneAb(ziel) + f.von, 0.35)
@@ -293,6 +296,98 @@ FUNCTION kkNochDa() AS BOOLEAN
     RETURN FALSE
 END FUNCTION
 
+' --- Zurueck ueber die Szene hinaus ----------------------------------------------------------
+'
+' Nach dem Einsetzen geht es zur naechsten Stelle, oft in einer anderen Szene,
+' und mit dem Wechsel ist der Verlauf des Blatts leer. Damit Strg+Z auch dann
+' noch zuruecknimmt, was eben eingesetzt wurde, merkt sich die Korrektur ihre
+' Schritte selbst -- bis jemand tippt oder von Hand die Szene wechselt. Auf dem
+' Blatt geht immer erst dessen eigener Verlauf.
+
+SUB kkSchrittMerken(vorher AS STRING)
+    ' am Stueck stehen mehrere Szenen auf dem Blatt: dort bleibt es beim Verlauf
+    IF NOT projektOffen OR amStueck() OR letzterText = vorher THEN RETURN
+    ARRAY_PUSH(kkSchritte, NEW Korrekturschritt(offenEintrag, vorher, letzterText))
+    IF LEN(kkSchritte) > 100 THEN ARRAY_REMOVE_AT(kkSchritte, 0)
+    kkSchritteVor = []
+    verlaufKnoepfe()
+END SUB
+
+SUB kkSchritteVergessen()
+    IF kkSpringt THEN RETURN
+    kkSchritte = []
+    kkSchritteVor = []
+END SUB
+
+' Welcher Schritt jetzt dran ist, -1 = keiner. Was der Verlauf des Blatts schon
+' zurueckgenommen hat, zaehlt nicht; steht dort etwas Drittes, gilt keiner mehr.
+FUNCTION kkSchrittDa(zurueck AS BOOLEAN) AS INTEGER
+    DIM liste AS ARRAY OF Korrekturschritt = IIF(zurueck, kkSchritte, kkSchritteVor)
+    IF LEN(liste) = 0 OR NOT projektOffen OR amStueck() THEN RETURN -1
+    IF IIF(zurueck, GTK_TEXT_CAN_UNDO(blatt), GTK_TEXT_CAN_REDO(blatt)) THEN RETURN -1
+    DIM i AS INTEGER
+    FOR i = LEN(liste) - 1 TO 0 STEP -1
+        DIM s AS Korrekturschritt = liste[i]
+        IF eintragStelle(buch, s.eintrag) < 0 THEN RETURN -1
+        DIM da AS STRING = GTK_GET_TEXT$(blatt)
+        IF s.eintrag <> offenEintrag THEN
+            TRY
+                da = szenenText$(buch, s.eintrag)
+            CATCH e
+                RETURN -1
+            END TRY
+        END IF
+        IF da = IIF(zurueck, s.nachher, s.vorher) THEN RETURN i
+        IF da <> IIF(zurueck, s.vorher, s.nachher) THEN RETURN -1
+    NEXT
+    RETURN -1
+END FUNCTION
+
+SUB kkSchrittImVerlauf(zurueck AS BOOLEAN)
+    DIM i AS INTEGER = kkSchrittDa(zurueck)
+    IF i < 0 THEN RETURN
+    DIM s AS Korrekturschritt = IIF(zurueck, kkSchritte[i], kkSchritteVor[i])
+    kkSpringt = TRUE
+    DIM ging AS BOOLEAN = szeneOeffnen(s.eintrag)
+    kkSpringt = FALSE
+    IF NOT ging THEN RETURN
+    DIM da AS STRING = IIF(zurueck, s.nachher, s.vorher)
+    DIM soll AS STRING = IIF(zurueck, s.vorher, s.nachher)
+    IF GTK_GET_TEXT$(blatt) <> da THEN RETURN
+    ' was der Verlauf des Blatts schon getan hat, kommt mit hinueber
+    DIM n AS INTEGER
+    IF zurueck THEN
+        FOR n = LEN(kkSchritte) - 1 TO i STEP -1
+            ARRAY_PUSH(kkSchritteVor, kkSchritte[n])
+            ARRAY_REMOVE_AT(kkSchritte, n)
+        NEXT
+    ELSE
+        FOR n = LEN(kkSchritteVor) - 1 TO i STEP -1
+            ARRAY_PUSH(kkSchritte, kkSchritteVor[n])
+            ARRAY_REMOVE_AT(kkSchritteVor, n)
+        NEXT
+    END IF
+    ' nur was anders ist, und nicht als neuer Schritt des Blatts
+    DIM vorn AS INTEGER = 0
+    WHILE vorn < MIN(LEN(da), LEN(soll)) AND MID$(da, vorn, 1) = MID$(soll, vorn, 1)
+        vorn = vorn + 1
+    WEND
+    DIM hinten AS INTEGER = 0
+    WHILE hinten < MIN(LEN(da), LEN(soll)) - vorn AND MID$(da, LEN(da) - 1 - hinten, 1) = MID$(soll, LEN(soll) - 1 - hinten, 1)
+        hinten = hinten + 1
+    WEND
+    GTK_TEXT_REPLACE(blatt, vorn, LEN(da) - hinten, MID$(soll, vorn, LEN(soll) - hinten - vorn))
+    GTK_TEXT_UNDO_CLEAR(blatt)
+    tippStand = soll
+    textHolen()
+    rechtTippt = -1
+    auszeichnen()
+    GTK_TEXT_SET_CURSOR(blatt, LEN(soll) - hinten)
+    GTK_TEXT_SCROLL_TO(blatt, vorn, 0.35)
+    kkStandZeigen()
+    melden(IIF(zurueck, "Zurückgenommen", "Wieder eingesetzt") + " in „" + s.eintrag.titel + "“")
+END SUB
+
 FUNCTION kkBefehl(tag AS STRING) AS BOOLEAN
     IF LEFT$(tag, 3) <> "kk_" THEN RETURN FALSE
     IF LEFT$(tag, 8) = "kk_nimm:" THEN
@@ -300,7 +395,9 @@ FUNCTION kkBefehl(tag AS STRING) AS BOOLEAN
         IF VAL(MID$(tag, 8)) >= LEN(kkVorschlaege) THEN RETURN TRUE
         rechtFehler = kkFund
         rechtVorschlaege = kkVorschlaege
+        DIM vorher AS STRING = letzterText
         rechtNehmen(INT(VAL(MID$(tag, 8))))
+        kkSchrittMerken(vorher)
         kkNaechste()
         RETURN TRUE
     END IF

@@ -1277,7 +1277,8 @@ wenn die Schreibmarke weiterzieht. Notizen liest sie nicht, und im Fokus ist
 Ruhe.
 
 - **Rechtsklick** auf so ein Wort: Vorschläge zum Einsetzen (ein Schritt für
-  Rückgängig) oder das Wort ins Wörterbuch nehmen. `Umschalt+F4` springt zum
+  Rückgängig; was die Korrektur einsetzte, holt `Strg+Z` auch zurück, wenn sie
+  schon in der nächsten Szene ist) oder das Wort ins Wörterbuch nehmen. `Umschalt+F4` springt zum
   nächsten.
 - **Eigene Wörter** für ein Buch stehen in seinem Ordner in `woerterbuch.txt`,
   die für alle Texte im Datenordner, ein Wort je Zeile. Sie gelten auch am

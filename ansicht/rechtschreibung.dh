@@ -234,6 +234,7 @@ SUB tippen()
     IF vonHand AND tippStand <> vorher THEN
         umzuegeAmBlatt = []
         umzuegeAmBlattVor = []
+        kkSchritteVergessen()
     END IF
 END SUB
 

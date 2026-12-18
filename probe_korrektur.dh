@@ -42,6 +42,11 @@ SUB korrKarte(was AS STRING)
     PRINT "  auf dem Blatt <"; MID$(letzterText, GTK_TEXT_GET_SELECTION_START(blatt), GTK_TEXT_GET_SELECTION_END(blatt) - GTK_TEXT_GET_SELECTION_START(blatt)); "> "; dokumentName$()
 END SUB
 
+SUB korrVerlauf(was AS STRING, tag AS STRING)
+    beiSignal(tag, "activate")
+    PRINT was; ": "; dokumentName$(); " <"; REPLACE$(letzterText, LF, "/"); "> | "; GTK_GET_TEXT$(statusLinks); " | "; GTK_GET_PROPERTY_BOOL(kZurueck, "sensitive"); " "; GTK_GET_PROPERTY_BOOL(kVor, "sensitive")
+END SUB
+
 SUB korrText(was AS STRING)
     PRINT was; ": "; REPLACE$(letzterText, LF, "/")
 END SUB
@@ -173,6 +178,27 @@ SUB probeKorrSchritt()
             korrSicht("Fertig")
             beiSignal("rueckgaengig", "activate")
             korrText("Rueckgaengig")
+            ' weiter zurueck geht es in der Szene davor, auch wenn die Korrektur
+            ' seither die Szene gewechselt hat
+            DIM hier AS Eintrag = offenEintrag
+            korrVerlauf("Strg+Z drueben", "rueckgaengig")
+            korrVerlauf("Strg+Z noch einmal", "rueckgaengig")
+            korrVerlauf("Strg+Z zu Ende", "rueckgaengig")
+            korrVerlauf("Strg+Y", "wiederholen")
+            korrVerlauf("Strg+Y noch einmal", "wiederholen")
+            korrVerlauf("Strg+Y hier", "wiederholen")
+            korrVerlauf("Strg+Z hier", "rueckgaengig")
+            ' wer selbst die Szene wechselt oder tippt, meint das Blatt
+            PRINT "  Schritte: "; LEN(kkSchritte); " "; LEN(kkSchritteVor)
+            szeneOeffnen(kkSchritte[0].eintrag)
+            PRINT "  nach eigenem Wechsel: "; LEN(kkSchritte); " "; LEN(kkSchritteVor); " "; GTK_GET_PROPERTY_BOOL(kZurueck, "sensitive")
+            szeneOeffnen(hier)
+            kkSchrittMerken("davor")
+            korrEinfuegen("!")
+            PRINT "  nach dem Tippen: "; LEN(kkSchritte)
+            GTK_TEXT_UNDO(blatt)
+            textHolen()
+            auszeichnen()
             fokusSetzen(TRUE)
             korrSicht("Fokus")
             fokusSetzen(FALSE)

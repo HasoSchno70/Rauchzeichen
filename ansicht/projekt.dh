@@ -194,6 +194,7 @@ FUNCTION szeneOeffnen(e AS Eintrag) AS BOOLEAN
         GTK_SET_SELECTED(projektLeiste, stelleVon(offenEintrag))
         RETURN FALSE
     END IF
+    kkSchritteVergessen()
     verworfenesZaehlen()
     IF amStueck() THEN
         IF NOT stueckeZeigen(e, blattArt) THEN RETURN FALSE

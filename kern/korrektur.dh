@@ -116,3 +116,15 @@ FUNCTION korrekturZeile$(szenen AS ARRAY OF Korrekturszene, fertig AS BOOLEAN) A
     IF LEN(szenen) > 1 THEN t = t + " in " + tausender$(mit) + IIF(mit = 1, " Szene", " Szenen")
     RETURN t + rest
 END FUNCTION
+
+' Ein eingesetzter Vorschlag: der Text seiner Szene davor und danach
+CLASS Korrekturschritt
+    DIM eintrag AS Eintrag
+    DIM vorher AS STRING
+    DIM nachher AS STRING
+    SUB Init(e AS Eintrag, davor AS STRING, danach AS STRING)
+        eintrag = e
+        vorher = davor
+        nachher = danach
+    END SUB
+END CLASS

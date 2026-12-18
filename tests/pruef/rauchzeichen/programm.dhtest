@@ -2259,6 +2259,16 @@ Fertig: keine Stelle, Zeile -1 | Nichts mehr zu berichtigen
 Fertig: Feld TRUE TRUE TRUE | Nichts zu berichtigen. | 0,0,0 | ganz TRUE
   rot <> blau <>
 Rueckgaengig: Das Haus ist gut. Er sagte dass er kommt.
+Strg+Z drueben: Neue Szene <Im Laufe des Tages. Sie ging in in das Haus. Hasu.> | Zurückgenommen in „Neue Szene“ | TRUE TRUE
+Strg+Z noch einmal: Neue Szene <Im laufe des Tages. Sie ging in in das Haus. Hasu.> | Zurückgenommen in „Neue Szene“ | FALSE TRUE
+Strg+Z zu Ende: Neue Szene <Im laufe des Tages. Sie ging in in das Haus. Hasu.> | Zurückgenommen in „Neue Szene“ | FALSE TRUE
+Strg+Y: Neue Szene <Im Laufe des Tages. Sie ging in in das Haus. Hasu.> | Wieder eingesetzt in „Neue Szene“ | TRUE TRUE
+Strg+Y noch einmal: Neue Szene <Im Laufe des Tages. Sie ging in das Haus. Hasu.> | Wieder eingesetzt in „Neue Szene“ | TRUE TRUE
+Strg+Y hier: Szene 1 <Das Haus ist gut. Er sagte, dass er kommt.> | Wieder eingesetzt in „Szene 1“ | TRUE FALSE
+Strg+Z hier: Szene 1 <Das Haus ist gut. Er sagte dass er kommt.> | Zurückgenommen in „Szene 1“ | TRUE TRUE
+  Schritte: 2 1
+  nach eigenem Wechsel: 0 0 FALSE
+  nach dem Tippen: 0
 Fokus: Feld FALSE TRUE TRUE | 1 Stelle in 1 Szene | 0,0,1 | ganz TRUE
   rot <> blau <>
 F4 aus, Feld offen: Feld TRUE TRUE TRUE | 1 Stelle in 1 Szene | 0,0,1 | ganz TRUE
