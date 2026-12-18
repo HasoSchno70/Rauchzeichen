@@ -12,11 +12,14 @@ DIM probeDatei AS STRING = datenOrdner + "/geschichte.md"
 ' dasteht: mit dem Knopf an Stelle `probeAntwort`
 DIM probeAntwort AS INTEGER
 DIM probeAntwortBis AS INTEGER
+DIM probeZeile AS STRING           ' fragt der Dialog nach einer Zeile: das hinein
 FUNCTION probeAntworten() AS BOOLEAN
     IF GTK_DIALOG_RUNNING() = NIL THEN
         ' kommt keine, wartet er nicht ewig (und beantwortet keine spaetere)
         IF MILLIS() < probeAntwortBis THEN GTK_TIMEOUT(20, probeAntworten)
     ELSE
+        IF probeZeile <> "" AND frageZeile <> NIL THEN GTK_SET_TEXT(frageZeile, probeZeile)
+        probeZeile = ""
         GTK_DIALOG_RESPOND(GTK_DIALOG_RUNNING(), probeAntwort)
     END IF
     RETURN FALSE

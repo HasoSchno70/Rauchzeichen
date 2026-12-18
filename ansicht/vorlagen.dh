@@ -94,10 +94,14 @@ SUB vorlageMerken()
         melden("Auf dem Blatt steht noch nichts")
         RETURN
     END IF
-    DIM name AS STRING = IIF(projektOffen, dateiStamm$(offenEintrag.titel), dateiStamm$(textTitel$()))
+    ' der Titel ist nur ein Vorschlag
+    DIM name AS STRING = zeileFragen$("Unter welchem Namen soll der Text als Vorlage im Menü stehen?", IIF(projektOffen, offenEintrag.titel, textTitel$()), "_Ablegen")
+    IF name = "" THEN RETURN
+    name = dateiStamm$(name)
     DIM ziel AS STRING = vorlagenOrdner$() + "/" + name + ".md"
-    DIM frage AS STRING = IIF(FILE_EXISTS(ziel), "Die Vorlage „" + name + "“ gibt es schon. Ersetzen?", "Diesen Text als Vorlage „" + name + "“ ablegen?")
-    IF NOT bestaetigt(frage, IIF(FILE_EXISTS(ziel), "_Ersetzen", "_Ablegen")) THEN RETURN
+    IF FILE_EXISTS(ziel) THEN
+        IF NOT bestaetigt("Die Vorlage „" + name + "“ gibt es schon. Ersetzen?", "_Ersetzen") THEN RETURN
+    END IF
     TRY
         IF NOT DIR_EXISTS(vorlagenOrdner$()) THEN DIR_CREATE(vorlagenOrdner$())
         sicherSchreiben(ziel, vorlageAus$(t))

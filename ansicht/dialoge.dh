@@ -23,6 +23,30 @@ FUNCTION fragen(frage AS STRING, knoepfe AS ARRAY OF STRING) AS INTEGER
     RETURN wahl
 END FUNCTION
 
+' Fragt nach einer Zeile, `vorschlag` steht schon darin (markiert); Enter
+' drueckt `tun`. "" = abgebrochen oder leer
+DIM frageZeile AS GTKWIDGET
+FUNCTION zeileFragen$(frage AS STRING, vorschlag AS STRING, tun AS STRING) AS STRING
+    DIM d AS GTKWIDGET = GTK_DIALOG(fenster, PROGRAMM, ["_Abbrechen", tun])
+    DIM kiste AS GTKWIDGET = GTK_BOX(TRUE, 8)
+    GTK_SET_PROPERTY(kiste, "margin", 12)
+    DIM l AS GTKWIDGET = GTK_LABEL(frage)
+    GTK_SET_PROPERTY(l, "wrap", TRUE)
+    GTK_SET_PROPERTY(l, "max-width-chars", 56)
+    GTK_SET_PROPERTY(l, "xalign", 0.0)
+    GTK_ADD(kiste, l)
+    frageZeile = GTK_ENTRY()
+    GTK_SET_TEXT(frageZeile, vorschlag)
+    GTK_SET_PROPERTY(frageZeile, "width-chars", 40)
+    GTK_ADD(kiste, frageZeile)
+    GTK_ADD(d, kiste)
+    DIM wahl AS INTEGER = GTK_DIALOG_RUN(d)
+    DIM text AS STRING = TRIM$(GTK_GET_TEXT$(frageZeile))
+    GTK_FREE(d)
+    frageZeile = NIL
+    RETURN IIF(wahl = 1, text, "")
+END FUNCTION
+
 ' Abbrechen oder tun, was der Knopf sagt
 FUNCTION bestaetigt(frage AS STRING, tun AS STRING) AS BOOLEAN
     RETURN fragen(frage, ["_Abbrechen", tun]) = 1

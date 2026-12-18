@@ -154,6 +154,14 @@ SUB probeDruckSchritt()
             PRINT "Eigene: "; LEN(vorlagenImMenue)
             beiSignal("vorlage:" + vorlagenOrdner$() + "/Protokoll.md", "activate")
             PRINT REPLACE$(letzterText, datumLang$(DATE$()), "heute"); druckMarke$()
+            ' als Vorlage ablegen: der Name ist frei, der Titel nur ein Vorschlag
+            antwortenMit(0)
+            vorlageMerken()
+            PRINT "Abgebrochen: "; JOIN$(DIR_LIST(vorlagenOrdner$()), ", ")
+            probeZeile = "Sitzung, kurz"
+            antwortenMit(1)
+            vorlageMerken()
+            PRINT "Abgelegt: "; JOIN$(DIR_LIST(vorlagenOrdner$()), ", "); " | "; GTK_GET_TEXT$(statusLinks)
         CASE 10
             ' ein Projekt: Szene, Kapitel, alles
             geaendert = FALSE

@@ -799,7 +799,8 @@ noch offen ist.
   Fenster im Umschlag sitzt (DIN 5008, Form B), mit Falzmarken am Rand.
 - **Der Absender** eines gedruckten Briefs steht im nächsten schon da, das Datum
   ist das von heute.
-- **Eigene Vorlagen:** *Diesen Text als Vorlage ablegen* im selben Menü. Es sind
+- **Eigene Vorlagen:** *Diesen Text als Vorlage ablegen* im selben Menü; der
+  Titel des Textes ist nur ein Vorschlag für ihren Namen. Es sind
   `.md`-Dateien im Ordner `vorlagen` neben den Einstellungen; für `{Datum}` und
   `{Name}` setzt das Programm ein, was es weiß.
 
