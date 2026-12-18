@@ -9,7 +9,8 @@ DIM schritt AS INTEGER = 0
 DIM probeDatei AS STRING = datenOrdner + "/geschichte.md"
 
 ' Beantwortet die naechste Frage (fragen in ansicht/dialoge.dh), sobald sie
-' dasteht: mit dem Knopf an Stelle `probeAntwort`
+' dasteht: mit dem Knopf an Stelle `probeAntwort`; -2 = Enter in der Zeile
+' (zeileFragen$) -- nimmt der Dialog das nicht, bricht die Probe ihn ab
 DIM probeAntwort AS INTEGER
 DIM probeAntwortBis AS INTEGER
 DIM probeZeile AS STRING           ' fragt der Dialog nach einer Zeile: das hinein
@@ -20,8 +21,17 @@ FUNCTION probeAntworten() AS BOOLEAN
     ELSE
         IF probeZeile <> "" AND frageZeile <> NIL THEN GTK_SET_TEXT(frageZeile, probeZeile)
         probeZeile = ""
-        GTK_DIALOG_RESPOND(GTK_DIALOG_RUNNING(), probeAntwort)
+        IF probeAntwort = -2 AND frageZeile <> NIL THEN
+            GTK_EVENT_SEND(frageZeile, "key-press-event", keys: "Return")
+            GTK_TIMEOUT(300, probeNichtGenommen)
+        ELSE
+            GTK_DIALOG_RESPOND(GTK_DIALOG_RUNNING(), probeAntwort)
+        END IF
     END IF
+    RETURN FALSE
+END FUNCTION
+FUNCTION probeNichtGenommen() AS BOOLEAN
+    IF GTK_DIALOG_RUNNING() <> NIL THEN GTK_DIALOG_RESPOND(GTK_DIALOG_RUNNING(), -1)
     RETURN FALSE
 END FUNCTION
 SUB antwortenMit(knopf AS INTEGER)

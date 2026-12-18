@@ -38,6 +38,9 @@ FUNCTION zeileFragen$(frage AS STRING, vorschlag AS STRING, tun AS STRING) AS ST
     frageZeile = GTK_ENTRY()
     GTK_SET_TEXT(frageZeile, vorschlag)
     GTK_SET_PROPERTY(frageZeile, "width-chars", 40)
+    ' Enter drueckt den letzten Knopf -- das Modul tut es nur fuer ein Feld,
+    ' das unmittelbar im Dialog liegt, nicht in einer Kiste
+    GTK_SET_PROPERTY(frageZeile, "activates-default", TRUE)
     GTK_ADD(kiste, frageZeile)
     GTK_ADD(d, kiste)
     DIM wahl AS INTEGER = GTK_DIALOG_RUN(d)

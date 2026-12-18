@@ -159,7 +159,7 @@ SUB probeDruckSchritt()
             vorlageMerken()
             PRINT "Abgebrochen: "; JOIN$(DIR_LIST(vorlagenOrdner$()), ", ")
             probeZeile = "Sitzung, kurz"
-            antwortenMit(1)
+            antwortenMit(-2)                 ' mit Enter
             vorlageMerken()
             PRINT "Abgelegt: "; JOIN$(DIR_LIST(vorlagenOrdner$()), ", "); " | "; GTK_GET_TEXT$(statusLinks)
         CASE 10
