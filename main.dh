@@ -1722,6 +1722,8 @@ SUB einstellungenSichern()
         IF NOT gross THEN
             einstSetzen("fenster.breite", STR$(GTK_GET_WIDTH(aussen)))
             einstSetzen("fenster.hoehe", STR$(GTK_GET_HEIGHT(aussen)))
+            einstSetzen("fenster.x", STR$(GTK_WINDOW_GET_X(fenster)))
+            einstSetzen("fenster.y", STR$(GTK_WINDOW_GET_Y(fenster)))
         END IF
     END IF
     einstSetzen("datei.zuletzt", zuletzt$())
@@ -2177,6 +2179,12 @@ woerterHolen()
 rechtBereit()
 vorlagenZeigen()
 ansichtAnwenden()
+' das Fenster geht dort auf, wo es stand -- auch auf dem zweiten Bildschirm;
+' erst jetzt, mit der Kopfleiste: GTK rechnet ihren Schatten sonst danach
+' noch dazu, und es wanderte jeden Start ein Stueck
+DIM fensterX AS INTEGER = einstZahl("fenster.x", -100000)
+DIM fensterY AS INTEGER = einstZahl("fenster.y", -100000)
+IF lageAufSchirm(fensterX, fensterY) THEN GTK_WINDOW_SET_POSITION(fenster, fensterX, fensterY)
 GTK_SHOW(fenster)
 ansichtAnwenden()                    ' was GTK_SHOW zeigte, wieder nach dem Stand
 leseAnsicht()

@@ -30,7 +30,8 @@ und Eintrag gehen dabei erst auf, damit man sieht, wem es gilt.
 
 **Das Fenster** geht beim ersten Mal so groß auf, wie es der Bildschirm
 hergibt, und merkt sich danach, wie man es hinstellt – auch, ob es maximiert
-war; eine Größe, die nicht mehr auf den Bildschirm passt, gilt nicht. Wird es eng, gibt die
+war und auf welchem Bildschirm es stand; eine Größe, die nicht mehr auf den
+Bildschirm passt, oder eine Lage auf einem, den es nicht mehr gibt, gilt nicht. Wird es eng, gibt die
 Formatleiste über dem Blatt zuerst Knöpfe her, nicht der Text. Wird es
 niedrig, zeigt die Leiste links nur noch die Sinnbilder.
 

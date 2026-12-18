@@ -70,7 +70,7 @@ Neustart: • Unbenannt | 4 Wörter · 22 Zeichen · ca. 1 Min. Lesezeit | Entwu
 Text: Ein Gedanke für später
 Ende.
 
-=== das fenster waechst nicht von start zu start
+=== das fenster waechst nicht von start zu start und bleibt, wo es stand
 IMPORT "rz.dh"
 --- datei rz.dh
 IMPORT "{sammlung}/../../../main.dh"
@@ -78,6 +78,8 @@ IMPORT "{sammlung}/../../../main.dh"
 [fenster]
 breite=1180
 hoehe=700
+x=210
+y=150
 --- umgebung
 RAUCHZEICHEN_DATEN={fall}/daten
 RAUCHZEICHEN_RUHE_MS=300
@@ -97,7 +99,35 @@ NEXT
 [fenster]
 breite=1180
 hoehe=700
+x=210
+y=150
 maximiert=nein
+
+=== eine fensterlage, die auf keinem bildschirm mehr liegt, gilt nicht
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei daten/einstellungen.ini
+[fenster]
+breite=1180
+hoehe=700
+x=-1000
+y=100
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-neustart
+--- nachher
+DIM z AS STRING
+DIM da AS BOOLEAN = FALSE
+FOR EACH z IN READLINES("daten/einstellungen.ini")
+    IF LEFT$(z, 1) = "[" THEN da = z = "[fenster]"
+    IF da AND LEFT$(z, 2) = "x=" THEN PRINT "x weit draussen: "; VAL(MID$(z, 2)) < -500
+NEXT
+--- zeitgrenze 40
+--- erwartet
+x weit draussen: FALSE
 
 === war das fenster maximiert, ist es das wieder, und seine groesse bleibt
 IMPORT "rz.dh"

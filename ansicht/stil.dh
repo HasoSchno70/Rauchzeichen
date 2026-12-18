@@ -753,6 +753,20 @@ FUNCTION fensterGroesse(gemerkt AS INTEGER, schirm AS INTEGER, hoch AS BOOLEAN) 
     RETURN gemerkt
 END FUNCTION
 
+' Eine gemerkte Fensterlage gilt nur, wenn die Kopfleiste dann auf einem der
+' Bildschirme liegt (der zweite kann inzwischen fehlen)
+FUNCTION lageAufSchirm(x AS INTEGER, y AS INTEGER) AS BOOLEAN
+    DIM m AS INTEGER
+    TRY
+        FOR m = 0 TO MONITOR_COUNT() - 1
+            IF x + 100 >= MONITOR_X(m) AND x + 100 < MONITOR_X(m) + MONITOR_WIDTH(m) AND y + 10 >= MONITOR_Y(m) AND y + 10 < MONITOR_Y(m) + MONITOR_HEIGHT(m) THEN RETURN TRUE
+        NEXT
+    CATCH e
+        RETURN FALSE                     ' kein Bildschirm zu erfragen
+    END TRY
+    RETURN FALSE
+END FUNCTION
+
 ' Breite der Schreibspalte in Bildpunkten: etwa 70 Zeichen bei dieser Groesse
 FUNCTION spaltenBreite(groesse AS INTEGER) AS INTEGER
     RETURN groesse * 46

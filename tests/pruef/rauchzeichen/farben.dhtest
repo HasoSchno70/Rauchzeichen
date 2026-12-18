@@ -155,3 +155,20 @@ END FUNCTION
 1180 700
 2100 1238
 1202 1238 2560
+
+=== die fensterlage vom letzten mal, solange sie auf einem bildschirm liegt
+IMPORT "rz.dh"
+PRINT "Schirme: "; MONITOR_COUNT() > 0
+DIM x AS INTEGER = MONITOR_X(0)
+DIM y AS INTEGER = MONITOR_Y(0)
+PRINT "Darauf: "; lageAufSchirm(x + 40, y + 40); " "; lageAufSchirm(x - 90, y)
+PRINT "Daneben: "; lageAufSchirm(x - 5000, y + 40); " "; lageAufSchirm(x + 40, y - 3000); " "; lageAufSchirm(x + 40, y + MONITOR_HEIGHT(0) + 5000)
+--- datei rz.dh
+IMPORT "{sammlung}/../../../ansicht/stil.dh"
+FUNCTION q$(s AS STRING) AS STRING
+    RETURN s
+END FUNCTION
+--- erwartet
+Schirme: TRUE
+Darauf: TRUE TRUE
+Daneben: FALSE FALSE FALSE
