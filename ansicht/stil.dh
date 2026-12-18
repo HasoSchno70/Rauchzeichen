@@ -485,8 +485,9 @@ FUNCTION stilCss$() AS STRING
     c = c + ".kursivknopf label { font-style: italic; }" + nl
     c = c + ".farbknopf label { font-family: " + SERIF + "; font-size: 11pt; min-width: 14px; margin: -1px 0 -2px 0; }" + nl
     c = c + ".farbleiste { margin: -4px 12px 12px 12px; padding: 6px 8px 6px 12px; }" + nl
-    ' eine lange Liste klappt nach unten auf und rollt
-    c = c + ".farbleiste combobox, .langeliste { -GtkComboBox-appears-as-list: true; }" + nl
+    ' eine lange Liste klappt nach unten auf und rollt; als Menue staucht GTK die
+    ' Listen der Leiste ganz unten, und dann fehlen Eintraege
+    c = c + ".farbleiste combobox, .leseleiste combobox, .langeliste { -GtkComboBox-appears-as-list: true; }" + nl
     c = c + ".farbleiste label { font-size: 9pt; margin: 0 5px 0 0; }" + nl
     c = c + ".formatleiste .farbfeld { min-width: 22px; min-height: 22px; padding: 0; border-radius: 4px; }" + nl
     c = c + ".farbleiste .farbfeld label { font-family: " + SERIF + "; font-size: 12pt; font-weight: bold; margin: 0; }" + nl
