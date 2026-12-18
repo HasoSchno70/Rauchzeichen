@@ -53,6 +53,47 @@ Sätze gehen gleich beim Sprechen in die Datei; ein abgebrochenes, halbes
 Kapitel bleibt nicht liegen. Dahinter steckt das Modul `audioenc` von
 Drachenhauch (LAME für MP3, libopus für Opus).
 
+### Hörbuch mit Qwen
+
+**Ein Hörbuch, das fast nach einem Menschen klingt:** In der Leiste des
+Vorlesens wählt man, wer das Hörbuch spricht – die *Vorlesestimme* wie bisher,
+die *Erzählerin* oder den *Erzähler*. Die beiden spricht
+[Qwen3-TTS](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base), ein
+Sprachmodell zum Vorlesen. Es läuft auf diesem Rechner; der Text geht nicht
+ins Netz.
+
+![Die Erzählerin spricht das Hörbuch, unten die Leiste mit der Stimmwahl](screenshot-hoerstimme.png)
+
+- **Eine Stimme für das ganze Buch:** Das Modell ahmt eine kurze Aufnahme nach
+  (`assets/stimmen`), darum klingt das letzte Kapitel wie das erste.
+- **Kurze Sätze eines Absatzes** spricht es am Stück, das klingt weniger
+  abgehackt. Die Pausen nach Absätzen und Szenen bleiben, alle Stücke sind
+  gleich laut. Ein Stück, das auffällig zu kurz oder zu lang gerät, spricht es
+  noch einmal.
+- **Es dauert.** Auf einer RTX 5070 spricht es gut sechsmal so schnell, wie man
+  zuhört; ein Roman von 80.000 Wörtern ist nach etwa anderthalb Stunden fertig.
+  Man schreibt dabei weiter und kann sich nebenher vorlesen lassen; unten steht,
+  wie lange es noch braucht.
+- **Es braucht eine NVIDIA-Grafikkarte,** frei etwa 8 GB; ist weniger frei,
+  rechnet es in kleineren Stapeln und entsprechend länger. Gemma und Qwen
+  passen nicht zusammen darauf, sie gehen nur nacheinander.
+- Das **Tempo** der Leiste gilt nur für die Vorlesestimme.
+
+Rauchzeichen bringt das Modell nicht mit. Man braucht Python 3.12 und rund
+10 GB Platz. Einmal in PowerShell:
+
+```powershell
+$q = "$env:APPDATA\Rauchzeichen\qwen"
+py -3.12 -m venv "$q\umgebung"
+& "$q\umgebung\Scripts\python.exe" -m pip install torch==2.11.0 torchaudio==2.11.0 --index-url https://download.pytorch.org/whl/cu128
+& "$q\umgebung\Scripts\python.exe" -m pip install qwen-tts==0.1.1
+& "$q\umgebung\Scripts\hf.exe" download Qwen/Qwen3-TTS-12Hz-1.7B-Base --local-dir "$q\base"
+```
+
+Dort findet Rauchzeichen es selbst. Liegt die Umgebung woanders, fragt es beim
+ersten Mal nach ihrer `python.exe`; das Modell liegt dann als Ordner `base`
+oder `Qwen3-TTS-12Hz-1.7B-Base` daneben oder darüber.
+
 Aus Stufe 47 – Vorlesen als Hörbuch-Datei:
 
 **Das Buch zum Mitnehmen:** *Ansicht* → *Als Hörbuch speichern …* oder der
@@ -1541,13 +1582,15 @@ und Schilder auf dem Brett kommen – alle siebenunddreißig
 ohne Oberfläche. `grammatik.dhtest`
 prüft, was vom Modul `grammar` auf das Blatt kommt, was LanguageTool gefragt
 wird und was von seiner Antwort gilt; es braucht kein LanguageTool, ein kleiner Ersatz (`_sprachdienst.dh`) antwortet an
-seiner Stelle. `gemma.dhtest` prüft ebenso, was von Gemmas Antworten gilt und was
+seiner Stelle. `hoerstimme.dhtest` prüft, was an Qwen geht und wie das Buch dafür
+zerfällt, und lässt ein Hörbuch gegen einen Ersatz sprechen (`_hoerstimmdienst.dh`).
+`gemma.dhtest` prüft ebenso, was von Gemmas Antworten gilt und was
 gemerkt bleibt (Ersatz: `_gemmadienst.dh`). `programm.dhtest` prüft das ganze Programm mit GTK:
 `--probe` bedient es selbst (tippen, sichern, formatieren, rückgängig,
 Absatzformat, Gliederung, suchen und ersetzen, Fokus, Ansicht) und schreibt
 mit, was Titel, Statuszeile, Menü und Blatt zeigen; `--probe-projekt` tut
 dasselbe mit einem Projekt, `--probe-karten` mit den Karten, `--probe-szene` mit Szeneninfo und Ziel, `--probe-stil` mit der Stilprüfung,
-`--probe-uebersicht` mit der Tabelle, `--probe-tabelle` mit Tabellen im Text, `--probe-aenderungen` mit verfolgten Änderungen, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-daneben` mit dem zweiten Text neben dem Blatt, `--probe-blattbilder` mit den Bildern im Text, `--probe-lage` mit der Ausrichtung, `--probe-statistik` mit der Schreibstatistik, `--probe-notizen` mit der Liste aller Notizen, `--probe-titelei` mit Widmung und Impressum, `--probe-expose` mit dem Exposé, `--probe-farben` mit Schrift und Farbe, `--probe-brett` mit dem Beziehungsbrett, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-gemma` mit dem gründlichen Lesen, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-, ODT- und RTF-Dateien und einem Projekt aus Scrivener, `--probe-bilder` mit Bildern und Fußnoten, `--probe-synonyme` mit den anderen Wörtern, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-hoerbuch` mit dem Hörbuch, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
+`--probe-uebersicht` mit der Tabelle, `--probe-tabelle` mit Tabellen im Text, `--probe-aenderungen` mit verfolgten Änderungen, `--probe-pinnwand` mit der Pinnwand, `--probe-zeitstrahl` mit dem Zeitstrahl, `--probe-fassungen` mit den Fassungen, `--probe-daneben` mit dem zweiten Text neben dem Blatt, `--probe-blattbilder` mit den Bildern im Text, `--probe-lage` mit der Ausrichtung, `--probe-statistik` mit der Schreibstatistik, `--probe-notizen` mit der Liste aller Notizen, `--probe-titelei` mit Widmung und Impressum, `--probe-expose` mit dem Exposé, `--probe-farben` mit Schrift und Farbe, `--probe-brett` mit dem Beziehungsbrett, `--probe-sicherungen` mit den Sicherungen und Änderungen von außen, `--probe-start` mit der Startseite, `--probe-recht` mit der Rechtschreibung, `--probe-korrektur` mit der Korrektur, `--probe-grammatik` mit der Grammatik, `--probe-gemma` mit dem gründlichen Lesen, `--probe-ausgabe` mit dem Ausgeben, `--probe-word` mit Word-, ODT- und RTF-Dateien und einem Projekt aus Scrivener, `--probe-bilder` mit Bildern und Fußnoten, `--probe-synonyme` mit den anderen Wörtern, `--probe-kapitel` mit dem ganzen Kapitel auf dem Blatt, `--probe-vorlesen` mit dem Vorlesen, `--probe-hoerbuch` mit dem Hörbuch, `--probe-hoerstimme` mit den Stimmen von Qwen, `--probe-drucken` mit Vorlagen und Drucken, `--probe-suche` mit der Suche im
 ganzen Projekt, `--probe-bereiche` mit der Leiste links, `--probe-recherche` mit der
 Recherche (geöffnet wird dabei nichts); `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und

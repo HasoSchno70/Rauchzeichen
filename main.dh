@@ -16,6 +16,7 @@
 '   dhrt run main.dh -- --probe-daneben     dasselbe fuer den zweiten Text neben dem Blatt
 '   dhrt run main.dh -- --probe-statistik   dasselbe fuer die Schreibstatistik
 '   dhrt run main.dh -- --probe-hoerbuch    dasselbe fuer das Hoerbuch
+'   dhrt run main.dh -- --probe-hoerstimme  dasselbe fuer das Hoerbuch mit Qwen (braucht Qwen oder einen Ersatz)
 '   dhrt run main.dh -- --probe-notizen     dasselbe fuer die Liste aller Notizen
 '   dhrt run main.dh -- --probe-lage        dasselbe fuer die Ausrichtung der Absaetze
 '   dhrt run main.dh -- --probe-blattbilder dasselbe fuer die Bilder im Text auf dem Blatt
@@ -127,6 +128,7 @@ IMPORT "kern/hoerbuch.dh"
 IMPORT "kern/grammatik.dh"
 IMPORT "kern/languagetool.dh"
 IMPORT "kern/gemma.dh"
+IMPORT "kern/hoerstimme.dh"
 IMPORT "kern/rechtschreibung.dh"
 IMPORT "kern/sicherung.dh"
 IMPORT "kern/korrektur.dh"
@@ -178,6 +180,7 @@ DIM probeBlattbilder AS BOOLEAN = FALSE
 DIM probeLage AS BOOLEAN = FALSE
 DIM probeStatistik AS BOOLEAN = FALSE
 DIM probeHoerbuch AS BOOLEAN = FALSE
+DIM probeHoerstimme AS BOOLEAN = FALSE
 DIM probeNotizen AS BOOLEAN = FALSE
 DIM probeSicher AS BOOLEAN = FALSE
 DIM probeRecht AS BOOLEAN = FALSE
@@ -260,6 +263,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-hoerbuch" THEN
         probe = TRUE
         probeHoerbuch = TRUE
+    ELSEIF ARG$(ai) = "--probe-hoerstimme" THEN
+        probe = TRUE
+        probeHoerstimme = TRUE
     ELSEIF ARG$(ai) = "--probe-lage" THEN
         probe = TRUE
         probeLage = TRUE
@@ -334,6 +340,7 @@ NEXT
 DIM datenOrdner AS STRING = ENV_GET$("RAUCHZEICHEN_DATEN", "")
 IF datenOrdner = "" THEN datenOrdner = DIR_USER_DATA$(PROGRAMM)
 IF NOT DIR_EXISTS(datenOrdner) THEN DIR_CREATE(datenOrdner)
+DIM programmOrdner AS STRING = CWD$()     ' darin liegt assets/
 DIM entwurfDatei AS STRING = datenOrdner + "/entwurf.md"
 DIM vorlageStand AS STRING = ""     ' die zuletzt geholte Vorlage, wie sie aufs Blatt kam
 DIM ruheMs AS INTEGER = INT(VAL(ENV_GET$("RAUCHZEICHEN_RUHE_MS", "2000")))
@@ -575,6 +582,19 @@ DIM hoerTitel AS ARRAY OF STRING
 DIM hoerMs AS ARRAY OF INTEGER
 DIM hoerGesprochen AS INTEGER = 0   ' Saetze, fuer den Fortschritt
 DIM hoerAlle AS INTEGER = 0
+' ... mit einer Stimme von Qwen (ansicht/hoerstimme.dh)
+DIM hoerStimmNr AS INTEGER = hoerStimmeNr(einstText$("hoerbuch.stimme", ""))
+DIM hoerPython AS STRING = einstText$("hoerbuch.python", "")    ' die Umgebung mit qwen-tts
+DIM hoerProzess AS PROCESS
+DIM hoerLaeuft AS BOOLEAN = FALSE   ' hoerProzess spricht dieses Hoerbuch
+DIM hoerTexte AS ARRAY OF STRING    ' das ganze Buch in Haeppchen
+DIM hoerGeschickt AS INTEGER = 0
+DIM hoerFertigBis AS INTEGER = 0    ' so viele sind gesprochen
+DIM hoerSeit AS INTEGER = 0         ' seit das Modell geladen ist, 0 = noch nicht
+DIM hoerRoh AS STRING = ""          ' die angefangene Zeile seiner Antwort
+DIM hoerKlage AS STRING = ""
+DIM hoerZeichenDa AS INTEGER = 0
+DIM hoerZeichenAlle AS INTEGER = 0
 
 ' --- Zustand der Recherche (ansicht/recherche.dh) -------------------------------
 DIM recherchen AS ARRAY OF Recherche
@@ -1734,6 +1754,8 @@ SUB einstellungenSichern()
     einstSetzen("vorlesen.stimme", leseStimme)
     einstSetzen("vorlesen.tempo", STR$(leseTempoNr))
     einstSetzen("hoerbuch.format", STR$(hoerFormatNr))
+    einstSetzen("hoerbuch.stimme", HOER_STIMM_NAMEN[hoerStimmNr])
+    IF hoerPython <> "" THEN einstSetzen("hoerbuch.python", hoerPython)
     schreibtageMerken()
     einstSetzen("schreiben.tag", schreibtag.tag)
     einstSetzen("schreiben.woerter", STR$(schreibtag.woerter))
@@ -2133,6 +2155,8 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
                 probeStatistikSchritt()
             ELSEIF probeHoerbuch THEN
                 probeHoerbuchSchritt()
+            ELSEIF probeHoerstimme THEN
+                probeHoerstimmeSchritt()
             ELSEIF probeLage THEN
                 probeLageSchritt()
             ELSEIF probeBlattbilder THEN
@@ -2190,6 +2214,7 @@ IMPORT "ansicht/projektsuche.dh"
 IMPORT "ansicht/startseite.dh"
 IMPORT "ansicht/vorlesen.dh"
 IMPORT "ansicht/hoerbuch.dh"
+IMPORT "ansicht/hoerstimme.dh"
 IMPORT "ansicht/bilder.dh"
 IMPORT "ansicht/tabelle.dh"
 IMPORT "ansicht/aenderungen.dh"
@@ -2269,6 +2294,7 @@ IMPORT "probe_blattbilder.dh"
 IMPORT "probe_lage.dh"
 IMPORT "probe_statistik.dh"
 IMPORT "probe_hoerbuch.dh"
+IMPORT "probe_hoerstimme.dh"
 IMPORT "probe_notizen.dh"
 IMPORT "probe_titelei.dh"
 IMPORT "probe_expose.dh"

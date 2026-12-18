@@ -70,6 +70,10 @@ END SUB
 
 SUB gemmaAnfangen()
     IF gemmaLiest() THEN RETURN
+    IF hoerLaeuft THEN
+        melden("Erst wenn das Hörbuch fertig ist: beide zusammen passen nicht auf die Grafikkarte.")
+        RETURN
+    END IF
     IF rechts <> "korrektur" THEN rechtsSetzen("korrektur", TRUE)
     IF rechtSprache$() <> "de" THEN
         melden("Gemma liest hier nur Deutsch")

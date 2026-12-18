@@ -21,6 +21,10 @@ ganze Quelltext des Moduls liegt in rust/module/audioenc im Drachenhauch-
 Repository, damit laesst es sich mit einer eigenen Fassung von LAME neu
 bauen und audioenc.dll austauschen.
 
+Die Aufnahmen in assets\stimmen hat Qwen3-TTS gesprochen (Alibaba, Apache-2.0).
+Das Modell selbst ist nicht dabei; wer das Hoerbuch damit sprechen laesst,
+holt es sich selbst.
+
 GTK 3 und die Bibliotheken, auf denen es aufbaut (GLib, Pango, Cairo,
 HarfBuzz, gdk-pixbuf, librsvg und weitere), liegen unveraendert als einzelne
 Dateien in gtk3\bin. GTK, GLib, Pango, gdk-pixbuf, librsvg und andere stehen

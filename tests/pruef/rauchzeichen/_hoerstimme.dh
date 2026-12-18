@@ -1,0 +1,6 @@
+' Gemeinsames der Faelle in hoerstimme.dhtest
+IMPORT "_hoerbuch.dh"
+IMPORT "../../../kern/vergleich.dh"
+IMPORT "../../../kern/grammatik.dh"
+IMPORT "../../../kern/hoerstimme.dh"
+IMPORT "../../../kern/rechtschreibung.dh"

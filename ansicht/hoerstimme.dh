@@ -1,0 +1,134 @@
+' Rauchzeichen -- das Hoerbuch mit einer Stimme von Qwen3-TTS: startet
+' assets/stimmen/hoerstimme.py, schickt ihm das Buch stapelweise und holt die
+' gesprochenen Haeppchen ab. Zusammengesetzt werden sie in ansicht/hoerbuch.dh
+' wie die Saetze von Windows auch.
+'
+' Es laeuft nur, solange ein Hoerbuch entsteht, und belegt dann die
+' Grafikkarte. Zwei Stapel sind immer unterwegs: waehrend der eine in die
+' Datei geht, rechnet es schon am naechsten.
+
+CONST HOER_VORAUS = 2               ' Stapel
+CONST HOER_WARTEN_MS = 40
+
+FUNCTION hoerTonDatei$(nr AS INTEGER) AS STRING
+    RETURN datenOrdner + "/hoerbuch-stimme/" + STR$(nr) + ".wav"
+END FUNCTION
+
+' Kann diese Stimme sprechen? Beim ersten Mal fragt es, wo sie liegt
+FUNCTION hoerStimmeBereit() AS BOOLEAN
+    IF hoerStimmNr = 0 THEN RETURN TRUE
+    IF hoerPython <> "" AND NOT FILE_EXISTS(hoerPython) THEN hoerPython = ""
+    IF hoerPython = "" THEN hoerPython = hoerPythonSuchen$(datenOrdner)
+    IF hoerPython = "" AND NOT probe THEN hoerEinrichten()
+    IF hoerPython = "" THEN RETURN FALSE
+    IF hoerStimmOrt$() <> "" THEN RETURN TRUE
+    hoerPython = ""
+    melden("Neben dieser Python-Umgebung liegt das Modell Qwen3-TTS-12Hz-1.7B-Base nicht")
+    RETURN FALSE
+END FUNCTION
+
+' Das Modell; fuer die Proben spricht ein Programm ohne Modell
+FUNCTION hoerStimmOrt$() AS STRING
+    IF LOWER$(RIGHT$(hoerPython, 3)) = ".dh" THEN RETURN "ohne"
+    RETURN hoerModell$(hoerPython)
+END FUNCTION
+
+' Sagt, was es braucht, und fragt nach der Datei
+SUB hoerEinrichten()
+    DIM t AS STRING = "Diese Stimme kommt von Qwen3-TTS, einem Sprachmodell zum Vorlesen. Es klingt fast wie ein Mensch und spricht auf diesem Rechner; dein Text geht nicht ins Netz."
+    t = t + LF + LF + "Du brauchst:"
+    t = t + LF + "•  Python mit dem Paket qwen-tts und das Modell, zusammen rund 10 GB"
+    t = t + LF + "•  eine NVIDIA-Grafikkarte mit 12 GB Speicher"
+    t = t + LF + LF + "Wie man beides holt, steht im README unter „Hörbuch mit Qwen“. Ist alles da? Dann zeige im nächsten Schritt die Datei python.exe dieser Umgebung."
+    IF NOT bestaetigt(t, "_Weiter") THEN RETURN
+    DIM wahl AS STRING = oeffnenWahl$("Python mit qwen-tts zeigen", "Python|python.exe;python3;python", "stimme")
+    IF wahl <> "" THEN hoerPython = REPLACE$(wahl, "\", "/")
+END SUB
+
+SUB hoerStimmeStarten()
+    hoerTexte = []
+    hoerZeichenAlle = 0
+    hoerZeichenDa = 0
+    hoerGeschickt = 0
+    hoerFertigBis = 0
+    hoerSeit = 0
+    hoerRoh = ""
+    hoerKlage = ""
+    DIM h AS Hoerstueck
+    DIM s AS Lesesatz
+    FOR EACH h IN hoerPlan
+        FOR EACH s IN h.saetze
+            ARRAY_PUSH(hoerTexte, s.text)
+            hoerZeichenAlle = hoerZeichenAlle + LEN(s.text)
+        NEXT
+    NEXT
+    IF DIR_EXISTS(datenOrdner + "/hoerbuch-stimme") THEN DIR_DELETE(datenOrdner + "/hoerbuch-stimme", TRUE)
+    DIR_CREATE(datenOrdner + "/hoerbuch-stimme")
+    DIM worte AS ARRAY OF STRING = [programmOrdner + "/assets/stimmen/" + HOER_STIMM_NAMEN[hoerStimmNr] + ".wav", HOER_VORLAGE, datenOrdner + "/hoerbuch-stimme"]
+    IF hoerStimmOrt$() = "ohne" THEN
+        hoerProzess = PROCESS_START("dhrt", "run", hoerPython, "--", "ohne", worte)
+    ELSE
+        hoerProzess = PROCESS_START(hoerPython, "-I", "-X", "utf8", programmOrdner + "/assets/stimmen/hoerstimme.py", hoerStimmOrt$(), worte)
+    END IF
+    hoerLaeuft = TRUE
+END SUB
+
+SUB hoerStimmeBeenden()
+    IF NOT hoerLaeuft THEN RETURN
+    hoerLaeuft = FALSE
+    PROCESS_KILL(hoerProzess)
+    PROCESS_CLOSE(hoerProzess)
+    TRY
+        DIR_DELETE(datenOrdner + "/hoerbuch-stimme", TRUE)
+    CATCH e
+        ' haelt noch jemand die Datei, raeumt das naechste Hoerbuch auf
+    END TRY
+END SUB
+
+' Was es seit dem letzten Mal sagte
+SUB hoerStimmeHoeren()
+    DIM lebt AS BOOLEAN = PROCESS_RUNNING(hoerProzess)
+    DIM klage AS STRING = TRIM$(PROCESS_ERR$(hoerProzess))
+    IF klage <> "" THEN hoerKlage = klage
+    hoerRoh = hoerRoh + PROCESS_READ$(hoerProzess)
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(hoerRoh, LF)
+    hoerRoh = zeilen[LEN(zeilen) - 1]
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(zeilen) - 2
+        DIM z AS STRING = TRIM$(zeilen[i])
+        IF z = "bereit" THEN
+            hoerSeit = MILLIS()
+        ELSEIF LEFT$(z, 3) = "da " THEN
+            hoerFertigBis = INT(VAL(MID$(z, 3))) + 1
+        ELSEIF LEFT$(z, 11) = "geht nicht:" THEN
+            THROW TRIM$(MID$(z, 11))
+        END IF
+    NEXT
+    IF NOT lebt AND hoerFertigBis < LEN(hoerTexte) AND hoerGesprochen >= hoerFertigBis THEN
+        DIM letzte AS ARRAY OF STRING = SPLIT$(hoerKlage, LF)
+        THROW "Die Stimme ist stehen geblieben. " + TRIM$(letzte[LEN(letzte) - 1])
+    END IF
+END SUB
+
+' Ein Blick: schicken, was dran ist, und was gesprochen ist, in die Datei
+SUB hoerStimmeSchritt()
+    hoerStimmeHoeren()
+    IF hoerSeit = 0 THEN RETURN
+    WHILE hoerGeschickt < LEN(hoerTexte) AND hoerGeschickt < hoerFertigBis + HOER_VORAUS * HOER_STAPEL
+        PROCESS_WRITE(hoerProzess, hoerAuftrag$(hoerTexte, hoerGeschickt) + LF)
+        hoerGeschickt = hoerGeschickt + HOER_STAPEL
+    WEND
+    DIM ab AS INTEGER = MILLIS()
+    WHILE hoerAn AND hoerGesprochen < hoerFertigBis AND MILLIS() - ab < HOER_SCHRITT_MS
+        hoerZeichenDa = hoerZeichenDa + LEN(hoerTexte[hoerGesprochen])
+        hoerEinSatz()
+    WEND
+END SUB
+
+' Was unten steht, hinter "Hoerbuch: 12 %"
+FUNCTION hoerStimmeStand$() AS STRING
+    IF NOT hoerLaeuft THEN RETURN ""
+    IF hoerSeit = 0 THEN RETURN ", die Stimme wird geladen …"
+    DIM rest AS STRING = hoerRest$(MILLIS() - hoerSeit, hoerZeichenDa, hoerZeichenAlle)
+    RETURN IIF(rest = "", "", ", " + rest)
+END FUNCTION

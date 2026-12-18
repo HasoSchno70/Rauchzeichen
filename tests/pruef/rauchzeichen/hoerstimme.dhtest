@@ -1,0 +1,122 @@
+' Das Hoerbuch mit einer Stimme von Qwen: Haeppchen, Auftrag, Modell, Rest,
+' und der Durchgang im Programm gegen den Ersatz in _hoerstimmdienst.dh. Es
+' braucht weder Python noch Qwen.
+
+=== haeppchen: kurze saetze zusammen, pausen bleiben
+IMPORT "rz.dh"
+plan(hoerHappen(hoerbuchAusText("Brief", !"# Eins\nA. B. C.\n\nD.\n* * *\nE. F.\n## Zwei\nG.")))
+DIM l AS ARRAY OF Hoerstueck = hoerHappen(hoerbuchAusText("Lang", REPEAT$("Das sind genau dreissig Zeichen. ", 20)))
+PRINT JOIN$([STR$(LEN(s.text)) FOR s IN l[0].saetze], " "); " | "; l[0].saetze[0].ruhe; " "; l[0].saetze[LEN(l[0].saetze) - 1].ruhe
+plan(hoerHappen([]))
+--- datei rz.dh
+IMPORT "{sammlung}/_hoerstimme.dh"
+--- erwartet
+--2
+01 Eins [Eins]: Eins (400) A. B. C. (400) D. (900) E. F. (900)
+02 Zwei [Zwei]: Zwei (400) G. (900)
+230 230 197 | 120 900
+--0
+
+=== der auftrag, die stimme, das modell, wie lange noch
+IMPORT "rz.dh"
+DIM texte AS ARRAY OF STRING = ["T" + STR$(i) FOR i IN RANGE(10)]
+texte[9] = !"Er sagte \"ja\"."
+PRINT hoerAuftrag$(texte, 0)
+PRINT hoerAuftrag$(texte, 8)
+PRINT hoerStimmeNr(""); " "; hoerStimmeNr("erzaehlerin"); " "; hoerStimmeNr("erzaehler"); " "; hoerStimmeNr("gibt es nicht")
+DIR_CREATE("q/umgebung/Scripts")
+WRITEALL("q/umgebung/Scripts/python.exe", "")
+DIR_CREATE("d/qwen/umgebung/bin")
+WRITEALL("d/qwen/umgebung/bin/python3", "")
+PRINT "<"; hoerModell$("q/umgebung/Scripts/python.exe"); ">"
+DIR_CREATE("q/base")
+WRITEALL("q/base/config.json", !"{\"tts_model_type\": \"voice_design\"}")
+DIR_CREATE("q/modell")
+WRITEALL("q/modell/config.json", "kaputt")
+PRINT "<"; hoerModell$("q/umgebung/Scripts/python.exe"); ">"
+WRITEALL("q/modell/config.json", !"{\"tts_model_type\": \"base\"}")
+PRINT "<"; hoerModell$("q/umgebung/Scripts/python.exe"); ">"
+PRINT "<"; hoerPythonSuchen$("d"); "> <"; hoerPythonSuchen$("q"); ">"
+PRINT "<"; hoerRest$(60000, 999, 5000); "> <"; hoerRest$(60000, 1000, 121000); "> <"; hoerRest$(60000, 1000, 1900); ">"
+--- datei rz.dh
+IMPORT "{sammlung}/_hoerstimme.dh"
+--- erwartet
+{"ab":0,"texte":["T0","T1","T2","T3","T4","T5","T6","T7","T8","Er sagte \"ja\"."]}
+{"ab":8,"texte":["T8","Er sagte \"ja\"."]}
+0 1 2 0
+<>
+<>
+<q/modell>
+<d/qwen/umgebung/bin/python3> <>
+<> <noch rund 2 Std.> <gleich fertig>
+
+=== im programm: einrichten, zwei kapitel, nebenher vorlesen, abbrechen, stehen bleiben, keine karte
+IMPORT "rz.dh"
+--- datei rz.dh
+DIR_CREATE("daten")
+WRITEALL("daten/einstellungen.ini", "[hoerbuch]" + CHR$(10) + "python={sammlung}/_hoerstimmdienst.dh" + CHR$(10) + "stimme=gibtesnicht" + CHR$(10) + "[recht]" + CHR$(10) + "gemma=http://127.0.0.1:9" + CHR$(10) + "[fenster]" + CHR$(10) + "breite=800" + CHR$(10))
+IMPORT "{sammlung}/../../../main.dh"
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+RAUCHZEICHEN_STUMM=30
+--- argumente
+--probe-hoerstimme
+--- erwartet
+Stimme: Vorlesestimme | Wahl 0 | Bereit
+Stimme: Vorlesestimme | Wahl 0 | Neben dieser Python-Umgebung liegt das Modell Qwen3-TTS-12Hz-1.7B-Base nicht
+Stimme: Erzählerin | Wahl 1 | Neben dieser Python-Umgebung liegt das Modell Qwen3-TTS-12Hz-1.7B-Base nicht
+Format: WAV
+Gemma liest: FALSE | Als _Hörbuch speichern … | Erst wenn Gemma fertig ist: beide zusammen passen nicht auf die Grafikkarte.
+Läuft: TRUE | _Hörbuch abbrechen | Hörbuch: 0 % – Die Glut (1 von 2), die Stimme wird geladen …
+  Dienst TRUE | Töne TRUE | Ordner TRUE
+Stimme: Erzählerin | Wahl 1 | Die Stimme gilt für das nächste Hörbuch; dieses spricht zu Ende, wer es anfing.
+Gemma: <> Erst wenn das Hörbuch fertig ist: beide zusammen passen nicht auf die Grafikkarte.
+Vorlesen nebenher: TRUE
+Fertig: FALSE | Als _Hörbuch speichern … | Hörbuch gespeichert: 2 Dateien, unter einer Minute, in „Glut“
+  Dienst FALSE | Töne FALSE | Ordner TRUE
+Leiste: Stand FALSE Tempo TRUE Hörbuch TRUE
+Ordner: Glut | 01 Die Glut.wav | 02 Am Fluss.wav | Wiedergabeliste.m3u
+    01 Die Glut.wav: 44100 Hz, 1 Kanal, 16 Bit, 158580 Byte, 1797 ms
+    02 Am Fluss.wav: 44100 Hz, 1 Kanal, 16 Bit, 820068 Byte, 9297 ms
+    #EXTM3U / #EXTINF:2,Die Glut / 01 Die Glut.wav / #EXTINF:9,Am Fluss / 02 Am Fluss.wav / 
+erzaehlerin.wav | Hanne drehte den Umschlag um
+0:
+    Die Glut
+    Erster Satz. Zweiter „Satz“.
+    Dritter Satz.
+    Am Fluss
+    Absatz 1.
+    Absatz 2.
+    Absatz 3.
+    Absatz 4.
+    Absatz 5.
+    Absatz 6.
+    Absatz 7.
+    Absatz 8.
+    Absatz 9.
+    Absatz 10.
+    Absatz 11.
+    Absatz 12.
+    Absatz 13.
+    Absatz 14.
+    Absatz 15.
+    Absatz 16.
+    Absatz 17.
+    Absatz 18.
+    Absatz 19.
+    Absatz 20.
+Stimme: Erzähler | Wahl 2 | Hörbuch gespeichert: 2 Dateien, unter einer Minute, in „Glut“
+Abgebrochen: FALSE | Als _Hörbuch speichern … | Hörbuch abgebrochen; noch keine Datei fertig
+  Dienst FALSE | Töne FALSE | Ordner FALSE
+Meldung: Die Stimme ist stehen geblieben. RuntimeError: verschluckt
+Stehen geblieben: FALSE | Als _Hörbuch speichern … | Hörbuch abgebrochen; noch keine Datei fertig
+  Dienst FALSE | Töne FALSE | Ordner FALSE
+Meldung: keine NVIDIA-Grafikkarte gefunden
+Ohne Karte: FALSE | Als _Hörbuch speichern … | Hörbuch abgebrochen; noch keine Datei fertig
+  Dienst FALSE | Töne FALSE | Ordner FALSE
+Gemerkt: erzaehler _hoerstimmdienst.dh
+Stimme: Vorlesestimme | Wahl 0 | Hörbuch abgebrochen; noch keine Datei fertig
+  Dienst FALSE | Töne FALSE | Ordner TRUE
+Windows: FALSE | Als _Hörbuch speichern … | Hörbuch gespeichert: 1 Datei, unter einer Minute, in „Windows“
+Ende.

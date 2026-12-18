@@ -1,0 +1,103 @@
+' Rauchzeichen -- die Probe fuer das Hoerbuch mit Qwen (--probe-hoerstimme):
+' Stimme waehlen, ohne und mit eingerichteter Umgebung, zwei Kapitel sprechen,
+' nebenher vorlesen, abbrechen, ein Dienst, der stehen bleibt, einer, der nicht
+' kann. Wo die Umgebung ist, steht in der einstellungen.ini ([hoerbuch]
+' python); endet es auf .dh, ist es ein Ersatz. Braucht probe_hoerbuch.dh.
+
+DIM pqWarten AS BOOLEAN = FALSE
+DIM pqRunden AS INTEGER = 0
+
+SUB pqStimme(nr AS INTEGER)
+    GTK_SET_SELECTED(hoerStimmWahl, nr)
+    beiSignal("hoer_stimme", "changed")
+    PRINT "Stimme: "; HOER_STIMMEN[hoerStimmNr]; " | Wahl "; GTK_GET_SELECTED(hoerStimmWahl); " | "; GTK_GET_TEXT$(statusLinks)
+END SUB
+
+SUB pqRest()
+    PRINT "  Dienst "; hoerLaeuft; " | Töne "; DIR_EXISTS(datenOrdner + "/hoerbuch-stimme"); " | Ordner "; DIR_EXISTS(hoerOrdner)
+END SUB
+
+SUB pqGehoert()
+    IF NOT FILE_EXISTS(datenOrdner + "/gehoert.txt") THEN RETURN
+    PRINT READALL(datenOrdner + "/gehoert.txt");
+    FILE_DELETE(datenOrdner + "/gehoert.txt")
+END SUB
+
+SUB probeHoerstimmeSchritt()
+    IF pqWarten AND hoerAn AND pqRunden < 6000 THEN
+        pqRunden = pqRunden + 1
+        GTK_TIMEOUT(20, "probe")
+        RETURN
+    END IF
+    pqWarten = FALSE
+    pqRunden = 0
+    schritt = schritt + 1
+    SELECT CASE schritt
+        CASE 1
+            GTK_SET_TEXT(blatt, "# Die Glut" + LF + "Erster Satz. Zweiter „Satz“." + LF + LF + "Dritter Satz." + LF + "## Am Fluss" + LF + JOIN$(["Absatz " + STR$(i) + "." + LF FOR i IN RANGE(1, 21)], LF))
+        CASE 2
+            DIM dienst AS STRING = hoerPython
+            hoerPython = ""
+            pqStimme(1)
+            hoerPython = datenOrdner + "/einstellungen.ini"
+            pqStimme(1)
+            hoerPython = dienst
+            pqStimme(1)
+            phFormat(2)
+            ' Gemma und Qwen nur nacheinander
+            gemmaStand = "liest"
+            hoerbuchNach(datenOrdner + "/Glut")
+            gemmaStand = ""
+            phStand("Gemma liest")
+            hoerbuchNach(datenOrdner + "/Glut")
+            phStand("Läuft")
+            pqRest()
+            pqStimme(0)
+            beiSignal("gemma_lesen", "clicked")
+            PRINT "Gemma: <"; gemmaStand; "> "; GTK_GET_TEXT$(statusLinks)
+            beiSignal("lesen_pause", "clicked")
+            PRINT "Vorlesen nebenher: "; leseAn
+            beiSignal("lesen_pause", "clicked")
+            pqWarten = TRUE
+        CASE 3
+            phStand("Fertig")
+            pqRest()
+            ' im schmalen Fenster weicht der Stand, damit alle Knoepfe da sind
+            PRINT "Leiste: Stand "; GTK_GET_PROPERTY_BOOL(leseStand, "visible"); " Tempo "; GTK_GET_PROPERTY_BOOL(leseWahl, "visible"); " Hörbuch "; GTK_GET_PROPERTY_BOOL(hoerStimmWahl, "visible")
+            phOrdner("Ordner", hoerOrdner)
+            pqGehoert()
+            ' mitten darin aufhoeren
+            pqStimme(2)
+            hoerbuchNach(datenOrdner + "/Halb")
+            beiSignal("hoer_menue", "activate")
+            phStand("Abgebrochen")
+            pqRest()
+            GTK_SET_TEXT(blatt, "Erst geht es. Dann" + LF + LF + "kommt ein Stolperstein.")
+        CASE 4
+            hoerbuchNach(datenOrdner + "/Stolpern")
+            pqWarten = TRUE
+        CASE 5
+            phStand("Stehen geblieben")
+            pqRest()
+            GTK_SET_TEXT(blatt, "Keine Karte.")
+        CASE 6
+            hoerbuchNach(datenOrdner + "/Ohne Karte")
+            pqWarten = TRUE
+        CASE 7
+            phStand("Ohne Karte")
+            pqRest()
+            einstellungenSichern()
+            PRINT "Gemerkt: "; einstText$("hoerbuch.stimme", "-"); " "; BASENAME(einstText$("hoerbuch.python", "-"))
+            ' wieder Windows: kein Dienst
+            pqStimme(0)
+            hoerbuchNach(datenOrdner + "/Windows")
+            pqRest()
+            pqWarten = TRUE
+        CASE 8
+            phStand("Windows")
+            geaendert = FALSE
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(TAKT_MS, "probe")
+END SUB

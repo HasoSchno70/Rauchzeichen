@@ -1,0 +1,96 @@
+' Rauchzeichen -- die Hoerbuchstimmen von Qwen3-TTS, einem Sprachmodell zum
+' Vorlesen, das auf diesem Rechner laeuft. Ohne Oberflaeche: welche Stimmen es
+' gibt, wie das Buch in Haeppchen zerfaellt und wo das Modell liegt. Gestartet
+' wird es in ansicht/hoerstimme.dh, gesprochen in assets/stimmen/hoerstimme.py.
+'
+' Jede Stimme ist eine kurze Aufnahme in assets/stimmen, die das Modell
+' nachahmt: so klingt das letzte Kapitel wie das erste.
+' Braucht json (jsonText$ aus grammatik), vorlesen, hoerbuch.
+
+CONST HOER_STIMMEN = ["Vorlesestimme", "Erzählerin", "Erzähler"]
+CONST HOER_STIMM_NAMEN = ["", "erzaehlerin", "erzaehler"]   ' so heissen Aufnahme und Einstellung
+' Das sagen die Aufnahmen
+CONST HOER_VORLAGE = "Hanne drehte den Umschlag um. Hinten stand in kleinen Buchstaben: Großvater Wiegand, Hafenstraße drei. Sie hatte ihn seit dem Winter nicht mehr gesehen."
+CONST HOER_HAPPEN = 250             ' Zeichen: mehrere Saetze am Stueck klingen nicht abgehackt
+CONST HOER_STAPEL = 24              ' so viele Haeppchen rechnet die Grafikkarte auf einmal
+CONST HOER_MODELLORDNER = ["base", "Qwen3-TTS-12Hz-1.7B-Base", "modell"]
+
+' Welche Stimme dieser Name meint; unbekannt = die des Vorlesens
+FUNCTION hoerStimmeNr(name AS STRING) AS INTEGER
+    RETURN MAX(0, ARRAY_INDEXOF(HOER_STIMM_NAMEN, name))
+END FUNCTION
+
+' Kurze Saetze desselben Absatzes kommen zusammen; die Pausen zwischen Absaetzen
+' und Szenen bleiben
+FUNCTION hoerHappen(liste AS ARRAY OF Hoerstueck) AS ARRAY OF Hoerstueck
+    DIM aus AS ARRAY OF Hoerstueck
+    DIM h AS Hoerstueck
+    FOR EACH h IN liste
+        DIM neu AS Hoerstueck = NEW Hoerstueck(h.titel)
+        neu.name = h.name
+        DIM jetzt AS Lesesatz = NIL
+        DIM s AS Lesesatz
+        FOR EACH s IN h.saetze
+            DIM dazu AS BOOLEAN = FALSE
+            IF jetzt <> NIL THEN dazu = jetzt.ruhe = PAUSE_SATZ AND LEN(jetzt.text) + LEN(s.text) < HOER_HAPPEN
+            IF dazu THEN
+                jetzt.text = jetzt.text + " " + s.text
+                jetzt.bis = s.bis
+                jetzt.ruhe = s.ruhe
+            ELSE
+                jetzt = NEW Lesesatz(s.von, s.bis, s.text)
+                jetzt.ruhe = s.ruhe
+                ARRAY_PUSH(neu.saetze, jetzt)
+            END IF
+        NEXT
+        ARRAY_PUSH(aus, neu)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Ein Stapel fuer hoerstimme.py: die Texte ab Nummer `ab`
+FUNCTION hoerAuftrag$(texte AS ARRAY OF STRING, ab AS INTEGER) AS STRING
+    DIM bis AS INTEGER = MIN(LEN(texte), ab + HOER_STAPEL)
+    RETURN "{" + q$("ab") + ":" + STR$(ab) + "," + q$("texte") + ":[" + JOIN$([jsonText$(texte[i]) FOR i IN RANGE(ab, bis)], ",") + "]}"
+END FUNCTION
+
+' Wo das Modell liegt: neben der Python-Umgebung oder darueber. "" = nirgends
+FUNCTION hoerModell$(python AS STRING) AS STRING
+    DIM o AS STRING = PATH_DIR(python)
+    DIM i AS INTEGER
+    DIM n AS STRING
+    FOR i = 1 TO 4
+        IF o = "" THEN RETURN ""
+        FOR EACH n IN HOER_MODELLORDNER
+            IF hoerIstModell(o + "/" + n) THEN RETURN o + "/" + n
+        NEXT
+        o = PATH_DIR(o)
+    NEXT
+    RETURN ""
+END FUNCTION
+
+' Nur das Modell "Base" ahmt eine Aufnahme nach; seine Geschwister koennen es nicht
+FUNCTION hoerIstModell(ordner AS STRING) AS BOOLEAN
+    IF NOT FILE_EXISTS(ordner + "/config.json") THEN RETURN FALSE
+    TRY
+        RETURN JSON_GET_STRING_OR(JSON_PARSE(READALL(ordner + "/config.json")), "tts_model_type", "") = "base"
+    CATCH e
+        RETURN FALSE
+    END TRY
+END FUNCTION
+
+' Die Umgebung im Datenordner, "" = keine
+FUNCTION hoerPythonSuchen$(daten AS STRING) AS STRING
+    DIM n AS STRING
+    FOR EACH n IN ["/Scripts/python.exe", "/bin/python3", "/bin/python"]
+        IF FILE_EXISTS(daten + "/qwen/umgebung" + n) THEN RETURN daten + "/qwen/umgebung" + n
+    NEXT
+    RETURN ""
+END FUNCTION
+
+' "noch rund 2 Std. 5 Min.": `ms` brauchte, was bisher gesprochen ist. "" = zu frueh
+FUNCTION hoerRest$(ms AS INTEGER, zeichenDa AS INTEGER, zeichenAlle AS INTEGER) AS STRING
+    IF zeichenDa < 1000 THEN RETURN ""
+    DIM rest AS INTEGER = INT((zeichenAlle - zeichenDa) * ms / zeichenDa)
+    RETURN IIF(rest < 60000, "gleich fertig", "noch rund " + hoerDauer$(rest))
+END FUNCTION

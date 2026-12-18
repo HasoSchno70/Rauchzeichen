@@ -48,7 +48,7 @@ END SUB
 
 SUB lesenAn()
     IF ueberAn OR startAn THEN RETURN
-    IF hoerAn THEN
+    IF hoerAn AND NOT hoerLaeuft THEN
         ' es spricht schon: dieselbe Stimme, und sie soll bleiben, wie sie ist
         melden("Erst wenn das Hörbuch fertig ist, kann vorgelesen werden.")
         leseAnsicht()

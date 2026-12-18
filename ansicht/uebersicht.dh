@@ -117,8 +117,12 @@ SUB leisteAnpassen()
     END IF
     DIM frei AS INTEGER = mitteFrei()
     GTK_SET_PROPERTY(leisteLesen, "visible", frei >= 856)
-    GTK_SET_PROPERTY(leseWahl, "visible", frei >= 560)
-    GTK_SET_PROPERTY(leseStand, "visible", frei >= 400)
+    ' unten beim Vorlesen: erst weicht der Stand, dann Stimme und Tempo (dafuer
+    ' kommt der Stand wieder), zuletzt, was nur das Hoerbuch angeht
+    GTK_SET_PROPERTY(leseWahl, "visible", frei >= 634)
+    GTK_SET_PROPERTY(leseStand, "visible", frei >= 744 OR (frei >= 400 AND frei < 634))
+    GTK_SET_PROPERTY(hoerStimmWahl, "visible", frei >= 540)
+    GTK_SET_PROPERTY(hoerFormatWahl, "visible", frei >= 540)
     GTK_SET_PROPERTY(leisteGroesse, "visible", frei >= 800)
     GTK_SET_PROPERTY(leisteLage, "visible", frei >= 648)
     GTK_SET_PROPERTY(leisteAbsatz, "visible", frei >= 533)

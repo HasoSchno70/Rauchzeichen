@@ -6,7 +6,8 @@
 ' mit der Stimme und dem Tempo des Vorlesens, Satz fuer Satz in kleinen
 ' Schritten, damit man weiterschreiben kann. Derselbe Griff bricht ab; was
 ' fertig ist, bleibt, das halbe Kapitel nicht. Was in welche Datei kommt:
-' kern/hoerbuch.dh.
+' kern/hoerbuch.dh. Statt der Stimme des Vorlesens kann auch eine von Qwen
+' sprechen (ansicht/hoerstimme.dh).
 '
 ' RAUCHZEICHEN_STUMM: statt der Stimme ein Ton, so viele ms je Satz (Pruefungen)
 
@@ -38,6 +39,10 @@ SUB hoerbuchFragen()
         RETURN
     END IF
     IF hoerbuchSaetzeDa() = FALSE THEN RETURN
+    IF NOT hoerStimmeBereit() THEN
+        hoerStimmeZeigen()
+        RETURN
+    END IF
     DIM titel AS STRING = IIF(projektOffen, buch.titel, textTitel$())
     DIM z AS STRING = GTK_FILE_SAVE$(fenster, "Hörbuch speichern – in einen neuen Ordner", hoerSauber$(titel + " (Hörbuch)"), "")
     IF z = "" THEN RETURN
@@ -58,6 +63,14 @@ SUB hoerbuchNach(ziel AS STRING)
         melden("Im Text steht nichts, was sich vorlesen ließe.")
         RETURN
     END IF
+    IF hoerStimmNr > 0 THEN
+        IF NOT hoerStimmeBereit() THEN RETURN
+        IF gemmaLiest() THEN
+            melden("Erst wenn Gemma fertig ist: beide zusammen passen nicht auf die Grafikkarte.")
+            RETURN
+        END IF
+        hoerPlan = hoerHappen(hoerPlan)
+    END IF
     ' der Name eines Ordners, nicht der einer Datei
     DIM endung AS STRING
     FOR EACH endung IN [".wav", ".m3u", ".mp3", ".opus", ".ogg"]
@@ -70,8 +83,18 @@ SUB hoerbuchNach(ziel AS STRING)
         GTK_MESSAGE$(fenster, "Der Ordner für das Hörbuch ließ sich nicht anlegen:" + LF + e, "error")
         RETURN
     END TRY
-    IF leseAn THEN lesenHalt(FALSE)
-    stimmeSetzen()
+    IF hoerStimmNr = 0 THEN
+        IF leseAn THEN lesenHalt(FALSE)
+        stimmeSetzen()
+    ELSE
+        TRY
+            hoerStimmeStarten()
+        CATCH e
+            DIR_DELETE(hoerOrdner)
+            melden("Die Stimme ließ sich nicht starten: " + e)
+            RETURN
+        END TRY
+    END IF
     hoerAn = TRUE
     hoerNr = hoerNr + 1
     hoerStueck = 0
@@ -89,16 +112,22 @@ END SUB
 
 ' Ein Satz als Abtastwerte
 FUNCTION hoerSprechen(text AS STRING) AS BUFFER
-    DIM s AS INTEGER
-    IF leseStumm > 0 THEN
-        s = AUDIO_TONE(440, leseStumm)
+    DIM datei AS STRING = hoerSatzDatei$()
+    IF hoerLaeuft THEN
+        datei = hoerTonDatei$(hoerGesprochen)
     ELSE
-        s = SPEAK_SOUND(text)
+        DIM s AS INTEGER
+        IF leseStumm > 0 THEN
+            s = AUDIO_TONE(440, leseStumm)
+        ELSE
+            s = SPEAK_SOUND(text)
+        END IF
+        AUDIO_SAVE_WAV(s, datei)
+        SOUND_FREE(s)
     END IF
-    AUDIO_SAVE_WAV(s, hoerSatzDatei$())
-    SOUND_FREE(s)
     DIM f AS Wavform = NEW Wavform()
-    DIM d AS BUFFER = wavDaten(FILE_READ_BYTES(hoerSatzDatei$()), f)
+    DIM d AS BUFFER = wavDaten(FILE_READ_BYTES(datei), f)
+    IF hoerLaeuft THEN FILE_DELETE(datei)
     IF hoerForm = NIL THEN
         hoerForm = f
     ELSEIF NOT gleicheForm(f, hoerForm) THEN
@@ -108,6 +137,10 @@ FUNCTION hoerSprechen(text AS STRING) AS BUFFER
 END FUNCTION
 
 SUB hoerSchritt()
+    IF hoerLaeuft THEN
+        hoerStimmeSchritt()
+        RETURN
+    END IF
     DIM ab AS INTEGER = MILLIS()
     WHILE hoerAn AND MILLIS() - ab < HOER_SCHRITT_MS
         hoerEinSatz()
@@ -175,6 +208,7 @@ SUB hoerDateiFertig()
 END SUB
 
 SUB hoerAufraeumen()
+    hoerStimmeBeenden()
     TRY
         IF FILE_EXISTS(hoerSatzDatei$()) THEN FILE_DELETE(hoerSatzDatei$())
     CATCH e
@@ -206,8 +240,16 @@ END SUB
 
 SUB hoerZeigen()
     GTK_SET_PROPERTY(pHoer, "label", IIF(hoerAn, "_Hörbuch abbrechen", "Als _Hörbuch speichern …"))
-    GTK_SET_PROPERTY(kHoer, "tooltip-text", IIF(hoerAn, "Das Hörbuch abbrechen; was fertig ist, bleibt", "Als Hörbuch speichern: je Kapitel eine Datei, mit dieser Stimme und diesem Tempo"))
-    IF hoerAn THEN melden("Hörbuch: " + STR$(hoerGesprochen * 100 \ MAX(1, hoerAlle)) + " % – " + hoerPlan[hoerStueck].titel + " (" + STR$(hoerStueck + 1) + " von " + STR$(LEN(hoerPlan)) + ")")
+    GTK_SET_PROPERTY(kHoer, "tooltip-text", IIF(hoerAn, "Das Hörbuch abbrechen; was fertig ist, bleibt", "Als Hörbuch speichern: je Kapitel eine Datei"))
+    IF hoerAn THEN melden("Hörbuch: " + STR$(hoerGesprochen * 100 \ MAX(1, hoerAlle)) + " % – " + hoerPlan[hoerStueck].titel + " (" + STR$(hoerStueck + 1) + " von " + STR$(LEN(hoerPlan)) + ")" + hoerStimmeStand$())
+END SUB
+
+' Wer spricht das naechste Hoerbuch
+SUB hoerStimmeZeigen()
+    IF hoerStimmNr > 0 AND hoerPython = "" THEN hoerStimmNr = 0
+    setzend = TRUE
+    GTK_SET_SELECTED(hoerStimmWahl, hoerStimmNr)
+    setzend = FALSE
 END SUB
 
 FUNCTION hoerBefehl(tag AS STRING) AS BOOLEAN
@@ -217,17 +259,29 @@ FUNCTION hoerBefehl(tag AS STRING) AS BOOLEAN
                 hoerSchritt()
             CATCH e
                 hoerAbbrechen()
-                GTK_MESSAGE$(fenster, "Das Hörbuch ließ sich nicht fertig sprechen:" + LF + e, "error")
+                IF probe THEN PRINT "Meldung: "; e
+                IF NOT probe THEN GTK_MESSAGE$(fenster, "Das Hörbuch ließ sich nicht fertig sprechen:" + LF + e, "error")
             END TRY
             IF hoerAn THEN
                 hoerZeigen()
-                GTK_TIMEOUT(1, tag)
+                GTK_TIMEOUT(IIF(hoerLaeuft, HOER_WARTEN_MS, 1), tag)
             END IF
         END IF
         RETURN TRUE
     END IF
     IF tag = "hoer_menue" THEN
         hoerbuchFragen()
+        RETURN TRUE
+    END IF
+    IF tag = "hoer_stimme" THEN
+        IF setzend THEN RETURN TRUE
+        IF hoerAn THEN
+            hoerStimmeZeigen()
+            melden("Die Stimme gilt für das nächste Hörbuch; dieses spricht zu Ende, wer es anfing.")
+            RETURN TRUE
+        END IF
+        hoerStimmNr = CLAMP(GTK_GET_SELECTED(hoerStimmWahl), 0, LEN(HOER_STIMMEN) - 1)
+        IF NOT hoerStimmeBereit() THEN hoerStimmeZeigen()
         RETURN TRUE
     END IF
     IF tag = "hoer_format" THEN
