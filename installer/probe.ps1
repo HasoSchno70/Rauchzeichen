@@ -19,6 +19,10 @@ function Starten([string[]]$argumente) {
     $i.EnvironmentVariables['RAUCHZEICHEN_HINTEN'] = '1'
     $i.EnvironmentVariables['RAUCHZEICHEN_RUHE_MS'] = '300'
     $i.EnvironmentVariables['RAUCHZEICHEN_DATEN'] = "$ort\daten"
+    # Die Pruefstimme des Moduls narrator statt des Modells (2,4 GB)
+    $i.EnvironmentVariables['RAUCHZEICHEN_STIMME'] = 'test'
+    $i.EnvironmentVariables['RAUCHZEICHEN_STIMME_QUELLE'] = 'http://127.0.0.1:9'
+    $i.EnvironmentVariables['RAUCHZEICHEN_STUMM'] = '30'
     $i.EnvironmentVariables.Remove('DHRT_GTK_PATH')
     return [Diagnostics.Process]::Start($i)
 }
@@ -33,7 +37,14 @@ try {
     if ($p.ExitCode -ne 0 -or $aus -notmatch '(?m)^Start: ') { throw "Die Selbstprobe scheitert ($($p.ExitCode)): $aus" }
     "Selbstprobe: $(($aus -split "`n").Count) Zeilen"
 
-    # 2. Woher kommt GTK, und sind die Sinnbilder da? Der Bildlader fuer SVG
+    # 2. Das Hoerbuch: startet das Sprechprogramm (narrator\narrator_engine.exe)?
+    $p = Starten '--probe-hoerstimme'
+    $aus = $p.StandardOutput.ReadToEnd()
+    $p.WaitForExit()
+    if ($aus -notmatch '(?m)^\s+02 Am Fluss\.wav: 24000 Hz') { throw "Das Hoerbuch mit der Pruefstimme scheitert ($($p.ExitCode)): $aus" }
+    'Hoerbuch: gesprochen'
+
+    # 3. Woher kommt GTK, und sind die Sinnbilder da? Der Bildlader fuer SVG
     #    wird nur geladen, wenn GTK welche gefunden hat.
     $p = Starten @()
     Start-Sleep 8
