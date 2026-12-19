@@ -1,7 +1,7 @@
 # Prueft einen fertigen Installer: still in einen eigenen Ordner installieren,
 # das Programm ohne fremdes GTK im Suchweg starten, alles wieder entfernen.
 #
-#     installer/probe.ps1 -Setup installer\output\Rauchzeichen-Setup-0.9.exe
+#     installer/probe.ps1 -Setup installer\output\Rauchzeichen-Setup-1.0.exe
 param([Parameter(Mandatory)][string]$Setup)
 $ErrorActionPreference = 'Stop'
 $name = 'rauchzeichen-probe-' + [IO.Path]::GetRandomFileName()
