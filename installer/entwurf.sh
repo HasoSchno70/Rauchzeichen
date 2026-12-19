@@ -3,8 +3,8 @@
 #
 #   installer/entwurf.sh <tag> <ordner mit dem Installer>
 #
-# Gibt es zum Tag noch kein Release, legt es einen Entwurf an (Text aus den
-# Commits). Gibt es schon einen Entwurf -- das Tag wurde vor dem
+# Gibt es zum Tag noch kein Release, legt es einen Entwurf an (Text aus
+# installer/notizen/<tag>.md, sonst aus den Commits). Gibt es schon einen Entwurf -- das Tag wurde vor dem
 # Veroeffentlichen neu gesetzt --, ersetzt es nur dessen Dateien: der von
 # Hand geschriebene Text bleibt, und es entsteht kein zweiter Entwurf
 # gleichen Namens. Ein Entwurf, der beim Loeschen eines anderen vom Tag
@@ -28,7 +28,10 @@ liste=$(gh api --paginate "repos/$repo/releases?per_page=100" --jq \
   ".[] | select(.tag_name == \"$tag\" or (.draft and .name == \"$titel\")) | \"\(.id) \(.draft) \(.tag_name)\"")
 
 if [ -z "$liste" ]; then
-  gh release create "$tag" "$dist"/* -R "$repo" --draft --title "$titel" --generate-notes
+  text=(--generate-notes)
+  notizen="$(dirname "$0")/notizen/$tag.md"
+  if [ -f "$notizen" ]; then text=(--notes-file "$notizen"); fi
+  gh release create "$tag" "$dist"/* -R "$repo" --draft --title "$titel" "${text[@]}"
   echo "Neuer Entwurf zu $tag."
   exit 0
 fi
