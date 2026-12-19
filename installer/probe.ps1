@@ -29,7 +29,11 @@ function Starten([string[]]$argumente) {
 
 $p = Start-Process (Resolve-Path $Setup) -ArgumentList '/VERYSILENT', '/CURRENTUSER', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$ziel`"" -PassThru -Wait
 if ($p.ExitCode -ne 0) { throw "Der Installer endet mit $($p.ExitCode)" }
+$symbol = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Rauchzeichen.lnk'
 try {
+    if (-not (Test-Path $symbol)) { throw "Auf dem Desktop liegt keine Verknuepfung ($symbol)" }
+    'Desktop: Verknuepfung da'
+
     # 1. Die Selbstprobe: tippt, sichert, sucht und endet
     $p = Starten '--probe'
     $aus = $p.StandardOutput.ReadToEnd()
@@ -62,4 +66,5 @@ try {
     Start-Sleep 3
 }
 if (Test-Path $ziel) { throw "Nach dem Entfernen ist $ziel noch da" }
+if (Test-Path $symbol) { throw "Nach dem Entfernen liegt $symbol noch auf dem Desktop" }
 'Entfernt: ja'

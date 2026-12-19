@@ -46,7 +46,9 @@ de.Verknuepfen=Projekte (.rauch) mit Rauchzeichen öffnen
 en.Verknuepfen=Open projects (.rauch) with Rauchzeichen
 
 [Tasks]
-Name: "desktop"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+; Bis 1.0 hiess die Aufgabe "desktop" und war abgewaehlt. Inno merkt sich die
+; Auswahl unter dem Namen -- nur ein neuer Name ist auch beim Erneuern an.
+Name: "schreibtisch"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 Name: "projekte"; Description: "{cm:Verknuepfen}"
 
 [InstallDelete]
@@ -58,7 +60,7 @@ Source: "{#Stufe}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs crea
 
 [Icons]
 Name: "{autoprograms}\Rauchzeichen"; Filename: "{app}\Rauchzeichen.exe"; Comment: "{cm:Schreiben}"; WorkingDir: "{userdocs}"
-Name: "{autodesktop}\Rauchzeichen"; Filename: "{app}\Rauchzeichen.exe"; Comment: "{cm:Schreiben}"; WorkingDir: "{userdocs}"; Tasks: desktop
+Name: "{autodesktop}\Rauchzeichen"; Filename: "{app}\Rauchzeichen.exe"; Comment: "{cm:Schreiben}"; WorkingDir: "{userdocs}"; Tasks: schreibtisch
 
 [Registry]
 Root: HKA; Subkey: "Software\Classes\.rauch"; ValueType: string; ValueName: ""; ValueData: "Rauchzeichen.Projekt"; Flags: uninsdeletevalue uninsdeletekeyifempty; Tasks: projekte

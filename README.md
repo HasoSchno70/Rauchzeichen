@@ -1504,7 +1504,8 @@ dhrt run installer/bauen.dh
 
 baut ein Windows-Programm, für das niemand Drachenhauch oder GTK braucht, und
 daraus `installer/output/Rauchzeichen-Setup-<Fassung>.exe`. Er installiert für
-den angemeldeten Benutzer oder für alle, legt einen Eintrag im Startmenü an
+den angemeldeten Benutzer oder für alle, legt Einträge im Startmenü und
+auf dem Desktop an (der zweite ist abwählbar)
 und öffnet auf Wunsch Projekte (`.rauch`) per Doppelklick; bei `.md` und
 `.txt` steht Rauchzeichen unter „Öffnen mit“. Beim Entfernen bleiben Texte
 und Einstellungen liegen.
