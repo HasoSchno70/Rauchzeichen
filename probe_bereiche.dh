@@ -17,6 +17,7 @@ SUB bereichLesen(was AS STRING)
 END SUB
 
 DIM leisteMasse AS ARRAY OF INTEGER      ' so hoch war ein Knopf in jedem Schritt
+DIM fensterVor AS INTEGER = 0             ' so breit war das Fenster vor der langen Meldung
 
 SUB probeBereicheSchritt()
     schritt = schritt + 1
@@ -90,6 +91,11 @@ SUB probeBereicheSchritt()
                 leisteAnpassen()
                 PRINT "Links "; b; ": Absatz "; GTK_GET_PROPERTY_BOOL(leisteAbsatz, "visible"); ", Ausrichtung "; GTK_GET_PROPERTY_BOOL(leisteLage, "visible"); ", Groesse "; GTK_GET_PROPERTY_BOOL(leisteGroesse, "visible")
             NEXT
+            ' eine lange Meldung macht das Fenster nicht breiter
+            fensterVor = GTK_GET_WIDTH(fenster)
+            melden(REPEAT$("Das ist eine lange Meldung. ", 20))
+        CASE 23
+            PRINT "Lange Meldung: breiter um "; GTK_GET_WIDTH(fenster) - fensterVor; ", ganz im Hinweis "; GTK_GET_PROPERTY$(statusLinks, "tooltip-text") = REPEAT$("Das ist eine lange Meldung. ", 20)
             beiSignal("beenden", "activate")
             RETURN
     END SELECT

@@ -1809,6 +1809,7 @@ Links 550: Absatz TRUE, Ausrichtung FALSE, Groesse FALSE
 Links 700: Absatz FALSE, Ausrichtung FALSE, Groesse FALSE
 Links 760: Absatz FALSE, Ausrichtung FALSE, Groesse FALSE
 Links 250: Absatz TRUE, Ausrichtung TRUE, Groesse TRUE
+Lange Meldung: breiter um 0, ganz im Hinweis TRUE
 Ende.
 
 === bereichsleiste: knapp an der grenze zu den sinnbildern

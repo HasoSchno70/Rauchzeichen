@@ -903,9 +903,14 @@ GTK_CSS(stilCss$())
 IMPORT "ansicht/fenster.dh"
 
 ' --- Anzeige -------------------------------------------------------------
+SUB statusSagen(t AS STRING)
+    GTK_SET_TEXT(statusLinks, t)
+    GTK_SET_PROPERTY(statusLinks, "tooltip-text", t)
+END SUB
+
 SUB melden(t AS STRING)
     meldungZeit = MILLIS()
-    GTK_SET_TEXT(statusLinks, t)
+    statusSagen(t)
 END SUB
 
 ' Wie weit etwas ist, das im Hintergrund laeuft: laesst stehen, was eben erst
@@ -913,7 +918,7 @@ END SUB
 SUB fortschritt(t AS STRING)
     IF meldungZeit >= 0 AND MILLIS() - meldungZeit < MELDUNG_MS THEN RETURN
     meldungZeit = -1
-    GTK_SET_TEXT(statusLinks, t)
+    statusSagen(t)
 END SUB
 
 FUNCTION uhrzeit$() AS STRING
