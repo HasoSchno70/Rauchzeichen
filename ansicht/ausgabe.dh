@@ -84,7 +84,7 @@ SUB ausgabeZeigen()
     DIM w AS Ausgabewahl = ausJetzt
     DIM nr AS INTEGER = ARRAY_INDEXOF(AUSGABE_ARTEN, w.art)
     GTK_SET_SELECTED(ausArt, nr)
-    GTK_SET_TEXT(ausHinweis, AUS_HINWEISE[nr])
+    GTK_SET_TEXT(ausHinweis, IIF(w.art = "pdf" AND ausgabeBrief(), "Zum Verschicken: der Brief ohne Titelseite und Inhalt.", AUS_HINWEISE[nr]))
     GTK_SET_PROPERTY(ausUmfangTeil, "visible", projektOffen)
     GTK_SET_PROPERTY(ausExposeTeil, "visible", projektOffen)
     GTK_SET_PROPERTY(ausSeitenTeil, "visible", w.art = "pdf")

@@ -197,6 +197,8 @@ SUB probeAusgabeSchritt()
             textSetzen("An: Lina" + LF + "Betreff: Hallo" + LF + LF + "Liebe Lina," + LF + "bis bald.")
             ausgabeAndererText()
             PRINT "Brief: Titelei "; sichtbar; " -> "; GTK_GET_PROPERTY_BOOL(ausTitelei, "visible"); ", gewaehlt "; ausJetzt.titelei; " "; ausgabeSpeichernNach(datenOrdner + "/brief.docx"); " "; REPLACE$(wordLesen(datenOrdner + "/brief.docx").text, LF, "/")
+            ausWaehlen(ausArt, 0)
+            PRINT "Brief als PDF: "; GTK_GET_TEXT$(ausHinweis)
             beiSignal("beenden", "activate")
             PRINT "Vorschau weg: "; LEN(DIR_LIST(vorschauOrdner$()))
             RETURN
