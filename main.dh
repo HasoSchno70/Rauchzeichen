@@ -154,7 +154,7 @@ IMPORT "kern/zuletzt.dh"
 IMPORT "ansicht/stil.dh"
 
 CONST PROGRAMM = "Rauchzeichen"
-CONST FASSUNG = "1.0"
+CONST FASSUNG = "1.0.1"
 CONST FILTER = "Texte, Projekte, Word, OpenDocument, RTF und Scrivener|*.md;*.txt;*.markdown;*.text;*.rauch;*.docx;*.odt;*.ott;*.fodt;*.rtf;*.scrivx"
 CONST FILTER_TEXT = "Text und Markdown|*.md;*.txt;*.markdown;*.text"
 CONST TAKT_MS = 250

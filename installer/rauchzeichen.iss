@@ -1,5 +1,5 @@
 ﻿; Inno-Setup-Skript fuer Rauchzeichen; installer\bauen.dh ruft es auf:
-;   ISCC.exe /DFassung=1.0 /DStufe=<fertiger Programmordner> rauchzeichen.iss
+;   ISCC.exe /DFassung=1.0.1 /DStufe=<fertiger Programmordner> rauchzeichen.iss
 ;
 ; Fuer den angemeldeten Nutzer oder fuer alle (der Installer fragt), samt
 ; Startmenue und Projektdateien (.rauch). .md und .txt nimmt Rauchzeichen
