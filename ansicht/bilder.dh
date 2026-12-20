@@ -294,7 +294,7 @@ SUB bildKleinZeigen(datei AS STRING, weg AS STRING)
     DIM worte AS STRING = "Die Datei fehlt: " + weg
     IF datei <> "" THEN
         TRY
-            DIM b AS IMAGE = LOADIMAGE(datei)
+            DIM b AS IMAGE = bildLaden(datei)
             DIM w AS INTEGER = IMAGE_WIDTH(b)
             DIM h AS INTEGER = IMAGE_HEIGHT(b)
             worte = BASENAME(datei) + " · " + tausender$(w) + " × " + tausender$(h) + " Punkte"

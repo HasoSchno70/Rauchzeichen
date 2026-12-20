@@ -370,7 +370,17 @@ TRY
     WRITEALL("kaputt.png", "kein Bild")
     PRINT bildAufnehmen$("buch", "kaputt.png")
 CATCH e
-    PRINT "kaputt: "; FILE_EXISTS("buch/bilder/kaputt.png")
+    PRINT "kaputt: "; FILE_EXISTS("buch/bilder/kaputt.png"); " "; e
+END TRY
+TRY
+    PRINT bildAufnehmen$("buch", "gibtsnicht.png")
+CATCH e
+    PRINT "fehlt: "; e
+END TRY
+TRY
+    PRINT bildMittel("kaputt.png")
+CATCH e
+    PRINT e
 END TRY
 ' der Text zieht um
 DIR_CREATE("neu")
@@ -388,5 +398,7 @@ bilder/Das-Tal-2-2.png
 bilder/Das-Tal-2.png
 bilder/riesig.png 2400x150
 bilder/w.png
-kaputt: FALSE
+kaputt: FALSE Das ist kein Bild, das sich lesen lässt. Es gehen JPG, PNG, WebP, GIF, BMP und TIFF.
+fehlt: Die Datei gibt es nicht.
+Das Titelbild ist kein Bild, das sich lesen lässt. Es gehen JPG, PNG, WebP, GIF, BMP und TIFF.
 riesig.png w.png bleibt

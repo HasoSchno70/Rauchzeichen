@@ -12,7 +12,7 @@ FUNCTION blattBildDatei$(datei AS STRING, breit AS INTEGER, hoch AS INTEGER) AS 
     DIM ziel AS STRING = vorschauOrdner$() + "/blattbild-" + LEFT$(MD5$(bildKennung$(datei) + STR$(breit)), 16) + ".png"
     IF FILE_EXISTS(ziel) THEN RETURN ziel
     IF NOT DIR_EXISTS(vorschauOrdner$()) THEN DIR_CREATE(vorschauOrdner$())
-    DIM b AS IMAGE = LOADIMAGE(datei)
+    DIM b AS IMAGE = bildLaden(datei)
     ' doppelt so fein, fuer Bildschirme mit 200 %
     DIM k AS IMAGE = IMAGE_SCALE(b, breit * 2, hoch * 2)
     IMAGE_FREE(b)

@@ -239,7 +239,7 @@ SUB rechercheBildZeigen()
     DIM datei AS STRING = buch.ordner + "/" + rechercheOffen.anhang
     IF NOT FILE_EXISTS(datei) THEN RETURN
     TRY
-        DIM b AS IMAGE = LOADIMAGE(datei)
+        DIM b AS IMAGE = bildLaden(datei)
         DIM w AS INTEGER = IMAGE_WIDTH(b)
         DIM h AS INTEGER = IMAGE_HEIGHT(b)
         IF NOT DIR_EXISTS(vorschauOrdner$()) THEN DIR_CREATE(vorschauOrdner$())

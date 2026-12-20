@@ -222,7 +222,7 @@ FUNCTION einbandBild$(l AS Letztes) AS STRING
     TRY
         IF NOT FILE_EXISTS(klein) THEN
             IF NOT DIR_EXISTS(vorschauOrdner$()) THEN DIR_CREATE(vorschauOrdner$())
-            DIM b AS IMAGE = LOADIMAGE(datei)
+            DIM b AS IMAGE = bildLaden(datei)
             DIM k AS IMAGE = IMAGE_SCALE(b, 2 * EINBAND_BREIT, MAX(1, IMAGE_HEIGHT(b) * 2 * EINBAND_BREIT \ IMAGE_WIDTH(b)))
             IMAGE_SAVE(k, klein, TRUE)
             IMAGE_FREE(k)

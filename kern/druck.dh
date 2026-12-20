@@ -207,7 +207,7 @@ END CLASS
 ' Die Farbe eines Bilds im Mittel, 0xRRGGBB; -1 = kein Bild
 FUNCTION bildMittel(datei AS STRING) AS INTEGER
     IF datei = "" THEN RETURN -1
-    DIM b AS IMAGE = LOADIMAGE(datei)
+    DIM b AS IMAGE = bildLaden(datei, "Das Titelbild")
     DIM eins AS IMAGE = IMAGE_SCALE(b, 1, 1)
     DIM f AS INTEGER = IMAGE_GET_PIXEL(eins, 0, 0) BAND &HFFFFFF
     IMAGE_FREE(eins)
@@ -225,7 +225,7 @@ END FUNCTION
 
 ' Das Bild, auf das Seitenverhaeltnis b x h zugeschnitten (aus der Mitte)
 FUNCTION bildZuschnitt(datei AS STRING, b AS FLOAT, h AS FLOAT) AS IMAGE
-    DIM bild AS IMAGE = LOADIMAGE(datei)
+    DIM bild AS IMAGE = bildLaden(datei, "Das Titelbild")
     DIM w AS INTEGER = IMAGE_WIDTH(bild)
     DIM v AS INTEGER = IMAGE_HEIGHT(bild)
     DIM zw AS INTEGER = w
