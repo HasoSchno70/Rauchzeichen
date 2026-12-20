@@ -8,6 +8,7 @@
 
 IMPORT "zeit"
 IMPORT "druck.dh"
+IMPORT "vorlagen.dh"     ' briefAus
 
 DIM AUSGABE_ARTEN AS ARRAY OF STRING = ["pdf", "norm", "epub", "html", "docx", "odt", "rtf"]
 ' Kennung (Breite x Hoehe in mm) und Name; die ersten drei kann jedes Drachenhauch
