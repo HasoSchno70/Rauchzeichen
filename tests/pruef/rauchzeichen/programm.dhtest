@@ -1767,6 +1767,7 @@ Stil: FALSE TRUE
 Nur fertige: TRUE FALSE FALSE
 Ohne Projekt: TRUE HTML – eine Webseite [] [Rauk] Deutsch | Umfang FALSE Das ganze Buch, Seite FALSE, Bild FALSE, Titelei TRUE, Druck FALSE
   3 Wörter | TRUE
+Brief: Titelei TRUE -> FALSE, gewaehlt TRUE TRUE Lina//**Hallo**//Liebe Lina,//bis bald./
 Vorschau weg: 0
 Ende.
 

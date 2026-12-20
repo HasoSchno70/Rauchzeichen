@@ -71,6 +71,12 @@ SUB impressumWeiter()
     END IF
 END SUB
 
+' Steht ein Brief auf dem Blatt? Er geht ohne Titelseite hinaus (briefBuch)
+FUNCTION ausgabeBrief() AS BOOLEAN
+    IF projektOffen THEN RETURN FALSE
+    RETURN briefAus(letzterText) <> NIL
+END FUNCTION
+
 SUB ausgabeZeigen()
     GTK_SET_PROPERTY(ausgabeFeld, "visible", ausgabeSichtbar())
     GTK_SET_CHECKED(kBuch, ausgabeSichtbar())
@@ -99,7 +105,7 @@ SUB ausgabeZeigen()
     GTK_SET_PROPERTY(ausKlappeTeil, "visible", umschlagDa())
     vorspannEintragen(ausKlappe, IIF(projektOffen, buch.klappentext, ausKlappeText))
     GTK_SET_PROPERTY(ausBildTeil, "visible", w.art = "epub" OR umschlagDa())
-    GTK_SET_PROPERTY(ausTitelei, "visible", w.art = "pdf" OR w.art = "html" OR textdatei(w.art))
+    GTK_SET_PROPERTY(ausTitelei, "visible", (w.art = "pdf" OR w.art = "html" OR textdatei(w.art)) AND NOT ausgabeBrief())
     GTK_SET_PROPERTY(ausWordTeil, "visible", textdatei(w.art))
     IF projektOffen THEN
         vorspannEintragen(ausWidmung, buch.widmung)
@@ -369,7 +375,8 @@ FUNCTION ausgabeBuch() AS Buchtext
     DIM mitNotizen AS BOOLEAN = textdatei(ausJetzt.art) AND ausJetzt.notizen
     DIM mitAend AS BOOLEAN = ausAenderungenMit()
     IF projektOffen THEN RETURN buchAusProjekt(buch, ausgabeAutor$(), buch.sprache, IIF(ausAb = NIL, -1, stelleVon(ausAb)), ausNur, mitNotizen, FALSE, mitAend)
-    DIM b AS Buchtext = buchAusText(letzterText, textTitel$(), ausgabeAutor$(), ausgabeSprache$(), mitNotizen, FALSE, mitAend)
+    DIM b AS Buchtext = briefBuch(letzterText, textTitel$(), ausgabeAutor$(), ausgabeSprache$(), mitNotizen, mitAend)
+    IF b = NIL THEN b = buchAusText(letzterText, textTitel$(), ausgabeAutor$(), ausgabeSprache$(), mitNotizen, FALSE, mitAend)
     IF ausTitel <> "" THEN b.titel = ausTitel
     b.klappentext = ausKlappeText
     b.ordner = blattOrdner$()

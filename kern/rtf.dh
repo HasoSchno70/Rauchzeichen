@@ -219,7 +219,7 @@ FUNCTION dokumentRtf$(b AS Buchtext, bau AS Rtfbau, norm AS BOOLEAN, titelei AS 
             CONTINUE
         END IF
         DIM innen AS STRING = ""
-        IF k.art <> "wechsel" AND k.art <> "bild" AND k.art <> "tabelle" THEN innen = laeufeRtf$(bau, k, k.art = "zitat" AND NOT norm)
+        IF k.art <> "wechsel" AND k.art <> "bild" AND k.art <> "tabelle" AND k.art <> "luft" THEN innen = laeufeRtf$(bau, k, k.art = "zitat" AND NOT norm)
         ' Teil und Kapitel fangen von selbst auf einer neuen an
         DIM umbruch AS STRING = IIF(neu AND k.art <> "teil" AND k.art <> "kapitel", "\pagebb", "")
         neu = FALSE
@@ -231,6 +231,8 @@ FUNCTION dokumentRtf$(b AS Buchtext, bau AS Rtfbau, norm AS BOOLEAN, titelei AS 
                 ARRAY_PUSH(zeilen, absatzRtf$(bau, IIF(teile, "Heading3", "Heading2"), umbruch, innen))
             CASE "wechsel"
                 ARRAY_PUSH(zeilen, absatzRtf$(bau, "Szenenwechsel", "", "* * *"))
+            CASE "luft"
+                ARRAY_PUSH(zeilen, absatzRtf$(bau, "ErsterAbsatz", umbruch, ""))
             CASE "bild"
                 ARRAY_PUSH(zeilen, bildRtf$(b, bau, k, umbruch))
             CASE "tabelle"
@@ -252,7 +254,7 @@ FUNCTION dokumentRtf$(b AS Buchtext, bau AS Rtfbau, norm AS BOOLEAN, titelei AS 
             CASE ELSE
                 ' wo sich die Ausrichtung aendert, ist eine Zeile Luft und kein Einzug
                 DIM luft AS BOOLEAN = LEFT$(vorher, 6) = "absatz" AND vorher <> blockSorte$(k)
-                ARRAY_PUSH(zeilen, absatzRtf$(bau, IIF(frisch OR luft OR k.lage <> "", "ErsterAbsatz", "Normal"), umbruch + IIF(luft, "\sb" + IIF(norm, "465", "240"), "") + lageRtf$(k.lage), innen))
+                ARRAY_PUSH(zeilen, absatzRtf$(bau, IIF(frisch OR luft OR k.lage <> "" OR b.brief, "ErsterAbsatz", "Normal"), umbruch + IIF(luft, "\sb" + IIF(norm, "465", "240"), "") + lageRtf$(k.lage), innen))
         END SELECT
         IF k.ende <> "" THEN zeilen[LEN(zeilen) - 1] = absatzEndeRtf$(bau, zeilen[LEN(zeilen) - 1], k.ende)
         frisch = k.art <> "absatz"

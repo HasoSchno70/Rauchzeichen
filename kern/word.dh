@@ -243,7 +243,7 @@ FUNCTION dokumentDocx$(b AS Buchtext, bau AS Wordbau, norm AS BOOLEAN, titelei A
         END IF
         ' ein Szenenwechsel ist kein Absatz, an dem eine Notiz haengen koennte
         DIM innen AS STRING = ""
-        IF k.art <> "wechsel" AND k.art <> "bild" AND k.art <> "tabelle" THEN innen = laeufeDocx$(bau, k, k.art = "zitat" AND NOT norm)
+        IF k.art <> "wechsel" AND k.art <> "bild" AND k.art <> "tabelle" AND k.art <> "luft" THEN innen = laeufeDocx$(bau, k, k.art = "zitat" AND NOT norm)
         ' Teil und Kapitel fangen von selbst auf einer neuen an
         DIM umbruch AS STRING = IIF(neu AND k.art <> "teil" AND k.art <> "kapitel", "<w:pageBreakBefore/>", "")
         neu = FALSE
@@ -258,6 +258,8 @@ FUNCTION dokumentDocx$(b AS Buchtext, bau AS Wordbau, norm AS BOOLEAN, titelei A
                 ARRAY_PUSH(zeilen, absatzDocx$(IIF(teile, "Heading3", "Heading2"), umbruch, innen))
             CASE "wechsel"
                 ARRAY_PUSH(zeilen, absatzDocx$("Szenenwechsel", "", laufDocx$("* * *", "")))
+            CASE "luft"
+                ARRAY_PUSH(zeilen, absatzDocx$("ErsterAbsatz", umbruch, ""))
             CASE "bild"
                 ARRAY_PUSH(zeilen, bildDocx$(b, bau, k, umbruch))
             CASE "tabelle"
@@ -276,7 +278,7 @@ FUNCTION dokumentDocx$(b AS Buchtext, bau AS Wordbau, norm AS BOOLEAN, titelei A
             CASE ELSE
                 ' wo sich die Ausrichtung aendert, ist eine Zeile Luft und kein Einzug
                 DIM luft AS BOOLEAN = LEFT$(vorher, 6) = "absatz" AND vorher <> blockSorte$(k)
-                ARRAY_PUSH(zeilen, absatzDocx$(IIF(frisch OR luft OR k.lage <> "", "ErsterAbsatz", ""), umbruch + IIF(luft, "<w:spacing w:before='" + IIF(norm, "465", "240") + "'/>", "") + lageDocx$(k.lage), innen))
+                ARRAY_PUSH(zeilen, absatzDocx$(IIF(frisch OR luft OR k.lage <> "" OR b.brief, "ErsterAbsatz", ""), umbruch + IIF(luft, "<w:spacing w:before='" + IIF(norm, "465", "240") + "'/>", "") + lageDocx$(k.lage), innen))
         END SELECT
         IF k.ende <> "" THEN zeilen[LEN(zeilen) - 1] = absatzEndeDocx$(bau, zeilen[LEN(zeilen) - 1], k.ende)
         frisch = k.art <> "absatz"

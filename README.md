@@ -840,6 +840,8 @@ noch offen ist.
 - **Ein Brief** hat oben einen Kopf aus gewöhnlichen Zeilen: `Von:`, `An:`,
   `Datum:`, `Betreff:`, `Anlagen:`. Gedruckt steht die Anschrift dort, wo das
   Fenster im Umschlag sitzt (DIN 5008, Form B), mit Falzmarken am Rand.
+  Auch als Word-Datei, PDF oder Webseite (`Strg+E`) geht er als Brief hinaus:
+  ohne Titelseite und ohne die Wörter davor, jede Zeile für sich.
 - **Der Absender** eines gedruckten Briefs steht im nächsten schon da, das Datum
   ist das von heute.
 - **Eigene Vorlagen:** *Diesen Text als Vorlage ablegen* im selben Menü; der

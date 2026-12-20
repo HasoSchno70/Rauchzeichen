@@ -1013,7 +1013,11 @@ FUNCTION setzen(b AS Buchtext, art AS Satzart, schriften AS ARRAY OF Buchschrift
     FOR EACH k IN b.bloecke
         SELECT CASE k.art
             CASE "luft"
-                ' im Buch trennen Leerzeilen nur
+                ' im Buch trennen Leerzeilen nur; im Brief steht jede da
+                IF b.brief THEN
+                    IF s.voll > 0 AND s.voll < unten(s) THEN s.voll = s.voll + 1
+                    vorher = ""
+                END IF
             CASE "titel"
                 titelSetzen(s, blockText$(k), IIF(art.normseite, "fett", ""), IIF(art.normseite, g, g * 1.9), IIF(art.normseite, "links", "mitte"))
                 s.voll = s.voll + IIF(art.normseite, 1, 3)
@@ -1050,7 +1054,7 @@ FUNCTION setzen(b AS Buchtext, art AS Satzart, schriften AS ARRAY OF Buchschrift
                     IF s.voll > 0 AND s.voll < unten(s) THEN s.voll = s.voll + 1
                     frisch = TRUE
                 END IF
-                blockSetzen(s, k, frisch)
+                blockSetzen(s, k, frisch OR b.brief)
                 frisch = FALSE
                 vorher = sorte
         END SELECT

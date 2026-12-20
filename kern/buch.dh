@@ -28,7 +28,7 @@ CLASS Lauf
 END CLASS
 
 CLASS Block
-    DIM art AS STRING               ' "teil" "kapitel" "zwischen" "absatz" "zitat" "brief" "punkt" "nummer" "wechsel" "bild" "tabelle" "notiz", zum Drucken auch "titel" und "luft" (eine Leerzeile)
+    DIM art AS STRING               ' "teil" "kapitel" "zwischen" "absatz" "zitat" "brief" "punkt" "nummer" "wechsel" "bild" "tabelle" "notiz", zum Drucken auch "titel" und, wie im Brief, "luft" (eine Leerzeile)
     DIM laeufe AS ARRAY OF Lauf
     DIM lage AS STRING              ' nur "absatz", "zitat" und "brief": "mitte", "rechts", sonst ""
     DIM marke AS STRING             ' nur "nummer": "3."
@@ -54,6 +54,7 @@ CLASS Buchtext
     DIM widmung AS STRING           ' nur ein ganzes Projekt hat sie (vorspann)
     DIM impressum AS STRING
     DIM klappentext AS STRING       ' fuer die Rueckseite des Umschlags
+    DIM brief AS BOOLEAN            ' ein Brief: kein Absatz rueckt ein, Leerzeilen (Bloecke "luft") bleiben stehen
     SUB Init(t AS STRING, a AS STRING, s AS STRING)
         titel = t
         autor = a

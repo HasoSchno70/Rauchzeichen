@@ -147,12 +147,17 @@ FUNCTION bloeckeHtml$(b AS Buchtext, von AS INTEGER, bis AS INTEGER, stufe AS IN
     DIM offen AS STRING = ""            ' "blockquote", "div" (ein Brief), "ul" oder "ol"
     DIM frisch AS BOOLEAN = TRUE        ' der erste Absatz nach einer Ueberschrift oder Luecke
     DIM vorher AS STRING = ""           ' die Sorte des Absatzes davor, sonst ""
+    DIM leer AS BOOLEAN = FALSE         ' davor stand eine Leerzeile (nur im Brief)
     DIM nr AS INTEGER = 0
     DIM i AS INTEGER
     FOR i = 0 TO bis - 1
         DIM k AS Block = b.bloecke[i]
         IF k.art = "teil" OR k.art = "kapitel" THEN nr = nr + 1
         IF i < von THEN CONTINUE
+        IF k.art = "luft" THEN
+            leer = TRUE
+            CONTINUE
+        END IF
         DIM huelle AS STRING = ""
         IF k.art = "zitat" THEN huelle = "blockquote"
         IF k.art = "brief" THEN huelle = "div"
@@ -195,12 +200,13 @@ FUNCTION bloeckeHtml$(b AS Buchtext, von AS INTEGER, bis AS INTEGER, stufe AS IN
                 frisch = TRUE
             CASE ELSE
                 ' wo sich die Ausrichtung aendert, ist Luft und kein Einzug
-                DIM luft AS BOOLEAN = vorher <> "" AND vorher <> blockSorte$(k)
-                DIM klassen AS STRING = IIF(k.lage <> "", k.lage, IIF(frisch OR luft, "erster", "")) + IIF(luft, " luft", "")
+                DIM luft AS BOOLEAN = leer OR (vorher <> "" AND vorher <> blockSorte$(k))
+                DIM klassen AS STRING = IIF(k.lage <> "", k.lage, IIF(frisch OR luft OR b.brief, "erster", "")) + IIF(luft, " luft", "")
                 ARRAY_PUSH(zeilen, "<p" + IIF(klassen = "", "", " class=" + q$(klassen)) + ">" + innen + "</p>")
                 frisch = FALSE
         END SELECT
         vorher = IIF(k.art = "absatz", blockSorte$(k), "")
+        leer = FALSE
     NEXT
     IF offen <> "" THEN ARRAY_PUSH(zeilen, "</" + offen + ">")
     RETURN JOIN$(zeilen, LF) + LF + notenHtml$(b, von, bis, NOT anker)

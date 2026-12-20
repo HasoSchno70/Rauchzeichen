@@ -190,6 +190,13 @@ SUB probeAusgabeSchritt()
             pfad = ""
             textSetzen("Wieder ein Blatt.")
             ausLesen("Ohne Projekt")
+            ' ein Brief geht ohne Titelseite hinaus; gewaehlt bleibt, was war
+            ausWaehlen(ausArt, 4)
+            ausHaken(ausTitelei, TRUE)
+            DIM sichtbar AS BOOLEAN = GTK_GET_PROPERTY_BOOL(ausTitelei, "visible")
+            textSetzen("An: Lina" + LF + "Betreff: Hallo" + LF + LF + "Liebe Lina," + LF + "bis bald.")
+            ausgabeAndererText()
+            PRINT "Brief: Titelei "; sichtbar; " -> "; GTK_GET_PROPERTY_BOOL(ausTitelei, "visible"); ", gewaehlt "; ausJetzt.titelei; " "; ausgabeSpeichernNach(datenOrdner + "/brief.docx"); " "; REPLACE$(wordLesen(datenOrdner + "/brief.docx").text, LF, "/")
             beiSignal("beenden", "activate")
             PRINT "Vorschau weg: "; LEN(DIR_LIST(vorschauOrdner$()))
             RETURN

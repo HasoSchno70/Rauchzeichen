@@ -315,6 +315,8 @@ FUNCTION dokumentOdt$(b AS Buchtext, bau AS Odtbau, norm AS BOOLEAN, titelei AS 
                 ARRAY_PUSH(zeilen, o$("<text:h text:style-name='" + stil + "' text:outline-level='" + tiefer + "'>") + laeufeOdt$(bau, k, stil) + "</text:h>" + LF)
             CASE "wechsel"
                 ARRAY_PUSH(zeilen, absatzOdt$("Szenenwechsel", "* * *"))
+            CASE "luft"
+                ARRAY_PUSH(zeilen, absatzOdt$(absatzStil$(bau, "Erster_20_Absatz", umbruch, "", ""), ""))
             CASE "bild"
                 ARRAY_PUSH(zeilen, bildOdt$(b, bau, k, umbruch))
             CASE "tabelle"
@@ -334,7 +336,7 @@ FUNCTION dokumentOdt$(b AS Buchtext, bau AS Odtbau, norm AS BOOLEAN, titelei AS 
             CASE ELSE
                 ' wo sich die Ausrichtung aendert, ist eine Zeile Luft und kein Einzug
                 DIM luft AS BOOLEAN = LEFT$(vorher, 6) = "absatz" AND vorher <> blockSorte$(k)
-                stil = absatzStil$(bau, IIF(frisch OR luft OR k.lage <> "", "Erster_20_Absatz", "Standard"), umbruch, k.lage, IIF(luft, IIF(norm, "0.82cm", "0.42cm"), ""))
+                stil = absatzStil$(bau, IIF(frisch OR luft OR k.lage <> "" OR b.brief, "Erster_20_Absatz", "Standard"), umbruch, k.lage, IIF(luft, IIF(norm, "0.82cm", "0.42cm"), ""))
                 ARRAY_PUSH(zeilen, absatzOdt$(stil, laeufeOdt$(bau, k, stil)))
         END SELECT
         ' eine Einfuegung, die am Ende des vorigen Absatzes anfing, endet hier

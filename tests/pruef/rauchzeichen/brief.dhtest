@@ -220,3 +220,113 @@ Vorn.
 >> -: Dein Rauk
 
 Danach.
+
+=== ein brief mit kopf geht als brief hinaus, ohne titelseite
+IMPORT "rz.dh"
+DIM t AS STRING = JOIN$(["Von: Erika Muster", "Weg 7", "An: Lina Glut", "Allee 12", "Datum: 1. Mai", "Betreff: Ihr Angebot{++ neu++}<!-- gut? -->", "Anlagen: Skizze", "Fotos", "", "Hallo,", "", "ja{++ gern++}.", "Gleich darunter.", "", "Erika", "", ""], LF)
+DIM b AS Buchtext = briefBuch(t, "Brief", "Erika", "de", FALSE, FALSE)
+DIM k AS Block
+FOR EACH k IN b.bloecke
+    PRINT k.art; IIF(k.lage = "", "", "/" + k.lage); " ["; JOIN$([IIF(l.stil = "", "", l.stil + ":") + l.text FOR l IN k.laeufe], "|"); "]"
+NEXT
+' ein Text ohne Kopf ist keiner
+PRINT briefBuch("Hallo," + LF + "ja.", "x", "", "de", FALSE, FALSE) = NIL
+' was im Kopf fehlt, laesst keine Luecke
+PRINT JOIN$([x.art FOR x IN briefBuch("An: Lina" + LF + "Datum:" + LF + LF + "Hallo.", "x", "", "de", FALSE, FALSE).bloecke], " ")
+' die Aenderungen des Textes gehen mit, der Kopf ist angenommen
+DIM mit AS Buchtext = briefBuch(t, "Brief", "Erika", "de", FALSE, TRUE)
+PRINT blockText$(mit.bloecke[8]); " "; JOIN$([l.aenderung FOR l IN mit.bloecke[12].laeufe], "|")
+DIM sch AS ARRAY OF Buchschrift = [NEW Buchschrift("serif", "DejaVu Serif", [])]
+DIM w AS Ausgabewahl = ausgabewahl("docx", "a5", "serif", 10.5, sch)
+PRINT "Titelei gewaehlt: "; w.titelei
+DIM art AS STRING
+FOR EACH art IN ["docx", "odt", "rtf", "html", "pdf"]
+    w.art = art
+    DIM e AS Ergebnis = buchAusgeben(briefBuch(t, "Brief", "Erika", "de", FALSE, FALSE), w, "", NIL, sch, "b." + art)
+    IF e.seiten > 0 THEN PRINT art; ": "; e.seiten; " Seite"
+NEXT
+' Word: Vorlage, rechts und Text jedes Absatzes
+DIM p AS STRING
+FOR EACH p IN SPLIT$(ZIP_READ$("b.docx", "word/document.xml"), "</w:p>")
+    IF INSTR(p, "<w:p>") < 0 THEN CONTINUE
+    PRINT REGEX_REPLACE(REGEX_FIND(p, "pStyle w:val=.\w+"), "^.*\W", ""); IIF(INSTR(p, "right") >= 0, " rechts", ""); IIF(INSTR(p, "<w:b/>") >= 0, " fett", ""); " ["; REGEX_REPLACE(MID$(p, INSTR(p, "<w:p>")), "<[^>]*>", ""); "]"
+NEXT
+DIM o AS STRING = ZIP_READ$("b.odt", "content.xml")
+PRINT "ODT: Title "; INSTR(o, "'Title'") >= 0 OR INSTR(o, q$("Title")) >= 0; ", eingezogen "; INSTR(o, "style-name=" + q$("Standard")) >= 0; ", leer "; INSTR(o, "style-name=" + q$("Erster_20_Absatz") + "></text:p>") >= 0
+DIM r AS STRING = READALL("b.rtf", "latin-1")
+PRINT "RTF: "; LEN(REGEX_FIND_ALL(MID$(r, INSTR(r, "\sectd")), "\\par\b")); " Absätze, Titelseite "; INSTR(r, "\titlepg") >= 0
+DIM h AS STRING = READALL("b.html")
+PRINT MID$(h, INSTR(h, "<p class"), INSTRREV(h, "</p>") + 4 - INSTR(h, "<p class"))
+' auf dem Papier: wo jede Zeile beginnt
+DIM s AS Satz = setzen(briefBuch(t, "Brief", "Erika", "de", FALSE, FALSE), buchseite("a5", "serif", 10.5, TRUE, FALSE, NIL), sch)
+DIM st AS Stueck
+DIM zeile AS FLOAT = -1.0
+FOR EACH st IN s.seiten[0].stuecke
+    IF st.zeile <> zeile THEN PRINT STR$(st.zeile) + IIF(st.x < s.art.links + 0.01, "", "+") + " ";
+    zeile = st.zeile
+NEXT
+PRINT
+--- datei rz.dh
+IMPORT "{sammlung}/_bilder.dh"
+--- erwartet
+absatz [Erika Muster]
+absatz [Weg 7]
+luft []
+absatz [Lina Glut]
+absatz [Allee 12]
+luft []
+absatz/rechts [1. Mai]
+luft []
+absatz [fett:Ihr Angebot neu]
+luft []
+absatz [Hallo,]
+luft []
+absatz [ja gern.]
+absatz [Gleich darunter.]
+luft []
+absatz [Erika]
+luft []
+absatz [fett:Anlagen]
+absatz [Skizze]
+absatz [Fotos]
+TRUE
+absatz luft absatz
+Ihr Angebot neu |neu|
+Titelei gewaehlt: TRUE
+pdf: 1 Seite
+ErsterAbsatz [Erika Muster]
+ErsterAbsatz [Weg 7]
+ErsterAbsatz []
+ErsterAbsatz [Lina Glut]
+ErsterAbsatz [Allee 12]
+ErsterAbsatz []
+ErsterAbsatz rechts [1. Mai]
+ErsterAbsatz []
+ErsterAbsatz fett [Ihr Angebot neu]
+ErsterAbsatz []
+ErsterAbsatz [Hallo,]
+ErsterAbsatz []
+ErsterAbsatz [ja gern.]
+ErsterAbsatz [Gleich darunter.]
+ErsterAbsatz []
+ErsterAbsatz [Erika]
+ErsterAbsatz []
+ErsterAbsatz fett [Anlagen]
+ErsterAbsatz [Skizze]
+ErsterAbsatz [Fotos]
+ODT: Title FALSE, eingezogen FALSE, leer TRUE
+RTF: 21 Absätze, Titelseite FALSE
+<p class="erster">Erika Muster</p>
+<p class="erster">Weg 7</p>
+<p class="erster luft">Lina Glut</p>
+<p class="erster">Allee 12</p>
+<p class="rechts luft">1. Mai</p>
+<p class="erster luft"><strong>Ihr Angebot neu</strong></p>
+<p class="erster luft">Hallo,</p>
+<p class="erster luft">ja gern.</p>
+<p class="erster">Gleich darunter.</p>
+<p class="erster luft">Erika</p>
+<p class="erster luft"><strong>Anlagen</strong></p>
+<p class="erster">Skizze</p>
+<p class="erster">Fotos</p>
+0.0 1.0 3.0 4.0 6.0+ 8.0 10.0 12.0 13.0 15.0 17.0 18.0 19.0 

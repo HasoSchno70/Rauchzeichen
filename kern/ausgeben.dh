@@ -144,6 +144,51 @@ FUNCTION farbig(w AS Ausgabewahl) AS BOOLEAN
     RETURN w.farben AND w.art <> "norm" AND NOT (textdatei(w.art) AND w.alsNorm)
 END FUNCTION
 
+' Ein Brief (vorlagen.dh) als Text zum Ausgeben: wie er aus dem Drucker kommt,
+' ohne "Von:" und "An:" davor -- Absender, Anschrift, rechts das Datum, der
+' Betreff fett, dann der Text mit seinen Leerzeilen und die Anlagen. NIL = es
+' ist keiner. Aenderungen gehen nur unter dem Kopf mit.
+FUNCTION briefBuch(text AS STRING, titel AS STRING, autor AS STRING, sprache AS STRING, mitNotizen AS BOOLEAN, mitAenderungen AS BOOLEAN) AS Buchtext
+    DIM roh AS Brief = briefAus(text)
+    DIM br AS Brief = briefAus(angenommen$(text))
+    IF roh = NIL OR br = NIL THEN RETURN NIL
+    DIM b AS Buchtext = NEW Buchtext(titel, autor, sprache)
+    b.brief = TRUE
+    kopfAnfuegen(b, br.von, "", "")
+    kopfAnfuegen(b, br.an, "", "")
+    kopfAnfuegen(b, [br.datum], "", "rechts")
+    kopfAnfuegen(b, [br.betreff], "fett", "")
+    DIM zeilen AS ARRAY OF STRING = buchZeilen(roh.text, mitAenderungen)
+    WHILE LEN(zeilen) > 0
+        IF TRIM$(zeilen[LEN(zeilen) - 1]) <> "" THEN EXIT WHILE
+        ARRAY_REMOVE_AT(zeilen, LEN(zeilen) - 1)
+    WEND
+    zeilenAnfuegen(b, zeilen, mitNotizen, TRUE)
+    IF LEN(br.anlagen) > 0 THEN
+        ARRAY_PUSH(b.bloecke, NEW Block("luft", []))
+        ARRAY_PUSH(b.bloecke, NEW Block("absatz", [NEW Lauf(IIF(LEN(br.anlagen) = 1, "Anlage", "Anlagen"), "fett")]))
+        kopfAnfuegen(b, br.anlagen, "", "")
+        ARRAY_REMOVE_AT(b.bloecke, LEN(b.bloecke) - 1)
+    END IF
+    buchSchliessen(b)
+    RETURN b
+END FUNCTION
+
+' Zeilen aus dem Kopf eines Briefs und die Leerzeile danach. Sie gelten
+' woertlich, wie beim Drucken: "1. Mai" ist keine Liste.
+SUB kopfAnfuegen(b AS Buchtext, zeilen AS ARRAY OF STRING, stil AS STRING, lage AS STRING)
+    DIM vorher AS INTEGER = LEN(b.bloecke)
+    DIM z AS STRING
+    FOR EACH z IN zeilen
+        z = TRIM$(REGEX_REPLACE(ohneFarben$(z), "<!--.*?-->", ""))
+        IF z = "" THEN CONTINUE
+        DIM k AS Block = NEW Block("absatz", [NEW Lauf(z, stil)])
+        k.lage = lage
+        ARRAY_PUSH(b.bloecke, k)
+    NEXT
+    IF LEN(b.bloecke) > vorher THEN ARRAY_PUSH(b.bloecke, NEW Block("luft", []))
+END SUB
+
 ' Der Name der Schrift, wie Word sie kennt; die eingebaute hat dort niemand
 FUNCTION wordSchrift$(kennung AS STRING, schriften AS ARRAY OF Buchschrift) AS STRING
     DIM s AS Buchschrift
@@ -157,6 +202,8 @@ END FUNCTION
 FUNCTION buchAusgeben(b AS Buchtext, w AS Ausgabewahl, umschlag AS STRING, muster AS Trennmuster, schriften AS ARRAY OF Buchschrift, ziel AS STRING) AS Ergebnis
     DIM e AS Ergebnis = NEW Ergebnis()
     e.bilder = fehlendeBilder(b)
+    ' ein Brief hat kein Titelblatt, was auch immer fuer Buecher gewaehlt ist
+    DIM titelei AS BOOLEAN = w.titelei AND NOT b.brief
     IF NOT farbig(w) THEN buchSchwarz(b)
     IF mitVorspann(w) THEN
         DIM vorn AS STRING = b.impressum + LF + b.widmung
@@ -168,24 +215,24 @@ FUNCTION buchAusgeben(b AS Buchtext, w AS Ausgabewahl, umschlag AS STRING, muste
         b.impressum = ""
     END IF
     IF w.art = "html" THEN
-        sicherSchreiben(ziel, buchHtml$(b, w.titelei))
+        sicherSchreiben(ziel, buchHtml$(b, titelei))
         RETURN e
     END IF
     DIM zwischen AS STRING = ziel + ".rauchzeichen-tmp"
     IF w.art = "epub" THEN
         FILE_WRITE_BYTES(zwischen, buchEpub(b, umschlag, weltzeit$()))
     ELSEIF w.art = "docx" THEN
-        FILE_WRITE_BYTES(zwischen, buchDocx(b, w.alsNorm, w.titelei, weltzeit$(), wordSchrift$(w.schrift, schriften)))
+        FILE_WRITE_BYTES(zwischen, buchDocx(b, w.alsNorm, titelei, weltzeit$(), wordSchrift$(w.schrift, schriften)))
     ELSEIF w.art = "odt" THEN
-        FILE_WRITE_BYTES(zwischen, buchOdt(b, w.alsNorm, w.titelei, weltzeit$(), wordSchrift$(w.schrift, schriften)))
+        FILE_WRITE_BYTES(zwischen, buchOdt(b, w.alsNorm, titelei, weltzeit$(), wordSchrift$(w.schrift, schriften)))
     ELSEIF w.art = "rtf" THEN
-        FILE_WRITE_BYTES(zwischen, buchRtf(b, w.alsNorm, w.titelei, weltzeit$(), wordSchrift$(w.schrift, schriften)))
+        FILE_WRITE_BYTES(zwischen, buchRtf(b, w.alsNorm, titelei, weltzeit$(), wordSchrift$(w.schrift, schriften)))
     ELSE
         DIM art AS Satzart
         IF w.art = "norm" THEN
             art = normseite()
         ELSE
-            art = buchseite(papierMass$(w), w.schrift, w.punkt, w.blocksatz, w.titelei, IIF(w.trennen, muster, NIL))
+            art = buchseite(papierMass$(w), w.schrift, w.punkt, w.blocksatz, titelei, IIF(w.trennen, muster, NIL))
         END IF
         DIM s AS Satz
         IF w.art = "pdf" AND w.druck THEN
