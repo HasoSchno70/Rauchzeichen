@@ -65,13 +65,22 @@ END FUNCTION
 ' Dateiname fuer "Speichern unter" aus der ersten Zeile mit Text:
 ' "# Der Drache im Nebel" -> "Der Drache im Nebel.md"
 FUNCTION namensvorschlag$(t AS STRING) AS STRING
+    DIM name AS STRING = ersteWorte$(t, TRUE)
+    RETURN IIF(name = "", "Unbenannt", name) + ".md"
+END FUNCTION
+
+' Der Anfang eines Textes, hoechstens 40 Zeichen und keines mitten im Wort;
+' "" = nichts da. `alsDatei`: ohne, was in Dateinamen nicht geht -- als Titel
+' behaelt er seinen Doppelpunkt und sein Fragezeichen.
+FUNCTION ersteWorte$(t AS STRING, alsDatei AS BOOLEAN) AS STRING
     DIM zeilen AS ARRAY OF STRING = SPLIT$(REGEX_REPLACE(REPLACE$(ohneFarben$(angenommen$(t)), CHR$(13), ""), "(?s)<!--.*?-->", ""), CHR$(10))
     DIM z AS STRING
     FOR EACH z IN zeilen
         z = REGEX_REPLACE(z, "\^\[[^\[\]]*\]|^\s*!\[.*\]\(.*\).*$", "")      ' Fussnote, Bild: kein Name, und oben schon Notizen
         ' Markdown-Zeichen vorn weg, Verbotenes in Dateinamen ersetzen
         DIM name AS STRING = TRIM$(REGEX_REPLACE(z, "^[#>*:\-\s]+", ""))
-        name = TRIM$(REGEX_REPLACE(name, "[\\/:*?" + CHR$(34) + "<>|]+", " "))
+        name = TRIM$(IIF(alsDatei, REGEX_REPLACE(name, "[\\/:*?" + CHR$(34) + "<>|]+", " "), kapitelTitel$(name)))
+        IF name = "(ohne Titel)" THEN CONTINUE
         name = REGEX_REPLACE(name, "\s+", " ")
         IF woerter(name) > 0 THEN
             IF LEN(name) > 40 THEN
@@ -86,14 +95,12 @@ FUNCTION namensvorschlag$(t AS STRING) AS STRING
                 END IF
                 name = TRIM$(name)
             END IF
-            ' kein Punkt am Ende ("Es war einmal." -> "Es war einmal")
-            WHILE RIGHT$(name, 1) = "." OR RIGHT$(name, 1) = " "
-                name = LEFT$(name, LEN(name) - 1)
-            WEND
-            RETURN name + ".md"
+            ' kein Punkt am Ende ("Es war einmal." -> "Es war einmal"), und in
+            ' einem Titel auch kein Komma, an dem er abgeschnitten ist
+            RETURN REGEX_REPLACE(name, IIF(alsDatei, "[. ]+$", "[.,;: ]+$"), "")
         END IF
     NEXT
-    RETURN "Unbenannt.md"
+    RETURN ""
 END FUNCTION
 
 ' In Anfuehrungszeichen, fuer CSS und XML

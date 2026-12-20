@@ -455,6 +455,11 @@ bau("# Titel/# Tal/## Auf")
 bau("# Titel/## Auf/x")
 bau("x/# Titel/# Tal/## Auf")
 PRINT namensvorschlag$("<!-- nur so -->" + LF + "Blass<!-- sehr -->. Ja."); " "; szenenTitel$("<!-- x -->", 4)
+' ein Titel ist kein Dateiname: seine Zeichen bleiben, nur Markdown faellt weg
+DIM anfang AS STRING
+FOR EACH anfang IN ["> **Rauk:** Wer ist da? <!-- gut? -->", "„Halt!“, rief sie. Und er/sie blieb:", "Er kam, sah sich um und sagte schließlich, dass nun alles gut sei.", "* * *" + LF + "Los."]
+    PRINT "["; szenenTitel$(anfang, 4); "] ["; namensvorschlag$(anfang); "]"
+NEXT
 PRINT kapitelTitel$("## Warum _KEY_HIT_ **_gut_** und *so* ist __ja__<!-- x --> ##")
 --- datei rz.dh
 IMPORT "{sammlung}/_word.dh"
@@ -470,6 +475,10 @@ kapitel [:Eins]; notiz [notiz:n]; absatz [:a]; wechsel; notiz [notiz:n]; absatz 
 # Titel/## Auf/x: 0 FALSE
 x/# Titel/# Tal/## Auf: -1 TRUE
 Blass. Ja.md Szene 4
+[Rauk: Wer ist da?] [Rauk Wer ist da.md]
+[„Halt!“, rief sie. Und er/sie blieb] [„Halt!“, rief sie. Und er sie blieb.md]
+[Er kam, sah sich um und sagte] [Er kam, sah sich um und sagte.md]
+[Los] [Los.md]
 Warum KEY_HIT gut und so ist ja
 
 === fremd: bilder mit unterschrift, endnoten, fussnoten an ueberschriften

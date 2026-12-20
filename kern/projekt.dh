@@ -864,9 +864,8 @@ END SUB
 
 ' Ein Titel fuer eine Szene aus ihrem Anfang
 FUNCTION szenenTitel$(inhalt AS STRING, nummer AS INTEGER) AS STRING
-    DIM t AS STRING = namensvorschlag$(inhalt)
-    IF t = "Unbenannt.md" THEN RETURN "Szene " + STR$(nummer)
-    RETURN LEFT$(t, LEN(t) - 3)
+    DIM t AS STRING = ersteWorte$(inhalt, FALSE)
+    RETURN IIF(t = "", "Szene " + STR$(nummer), t)
 END FUNCTION
 
 ' Was die Ueberschriften eines Textes sind. Hat er # und ##, sind das Teile
