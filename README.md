@@ -1388,7 +1388,8 @@ Projekt geht beim nächsten Start mit derselben Szene wieder auf.
   seither nicht getippt wurde – auch einen alten Namen samt Datei. Ein Kapitel nimmt seine Szenen mit, ein
   Teil seine Kapitel. Hat ein neues Kapitel noch keine Szene, geht nach dem
   Benennen die Tastatur aufs **+**, nicht ins Blatt – dort steht noch die
-  vorige Szene; `Eingabe` und *Neue Szene* legen die erste hinein.
+  vorige Szene; wer gleich weiterschreibt, bekommt die erste Szene und schreibt in ihr, `Eingabe`
+  öffnet das Menü mit *Neue Szene*.
 - **Blättern:** `Strg+Bild auf`/`Strg+Bild ab` zur vorigen und nächsten Szene,
   auch im Fokus.
 - **Entfernen** heißt: in den Ordner `papierkorb` des Projekts. Fällt ein

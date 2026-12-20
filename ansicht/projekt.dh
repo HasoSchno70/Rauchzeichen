@@ -348,8 +348,9 @@ FUNCTION gewaehlt() AS INTEGER
     RETURN i
 END FUNCTION
 
-' Hinter `bei`, sonst hinter dem gewaehlten Eintrag
-SUB eintragNeu(art AS STRING, bei AS INTEGER = -1)
+' Hinter `bei`, sonst hinter dem gewaehlten Eintrag; `benennen`: gleich mit
+' dem Feld fuer den Titel
+SUB eintragNeu(art AS STRING, bei AS INTEGER = -1, benennen AS BOOLEAN = TRUE)
     IF NOT projektOffen THEN RETURN
     IF bei < 0 THEN bei = gewaehlt()
     DIM i AS INTEGER
@@ -369,6 +370,8 @@ SUB eintragNeu(art AS STRING, bei AS INTEGER = -1)
         ELSE
             szeneZeigen(buch.liste[i])
         END IF
+        ' dort stand womoeglich noch, dass es in dem Kapitel keine gibt
+        melden("Neue Szene angelegt")
     ELSE
         IF NOT stueckeVersorgt() THEN RETURN
         i = ueberschriftEinfuegen(buch, art, IIF(art = "teil", "Neuer Teil", "Neues Kapitel"), bei)
@@ -377,9 +380,43 @@ SUB eintragNeu(art AS STRING, bei AS INTEGER = -1)
         blattNeu(i)
         kapitelZeigen()
     END IF
+    IF NOT benennen THEN
+        arbeitsfeldFokus()
+        RETURN
+    END IF
     titelFeldAuf(buch.liste[i])
     titelNeuEintrag = buch.liste[i]
 END SUB
+
+' Das Zeichen einer Taste; "" = sie schreibt keines
+FUNCTION tastenZeichen$(taste AS STRING) AS STRING
+    IF LEN(taste) = 1 THEN RETURN taste
+    DIM namen AS ARRAY OF STRING = ["adiaeresis", "odiaeresis", "udiaeresis", "Adiaeresis", "Odiaeresis", "Udiaeresis", "ssharp", "quotedbl", "apostrophe", "doublelowquotemark", "guillemotleft", "guillemotright", "bracketleft", "parenleft", "asterisk", "numbersign", "minus", "endash", "period", "greater"]
+    DIM i AS INTEGER = ARRAY_INDEXOF(namen, taste)
+    RETURN IIF(i < 0, "", MID$("äöüÄÖÜß" + CHR$(34) + "'„«»[(*#-–.>", MAX(i, 0), 1))
+END FUNCTION
+
+' Das + hat die Tastatur, weil im neuen Kapitel noch keine Szene steht
+' (titelFeldZu). Wer da einfach weiterschreibt, meint den Text: die erste Szene
+' entsteht, und der Buchstabe steht auf ihrem Blatt. Eingabe und Leertaste
+' oeffnen das Menue wie bei jedem Knopf.
+FUNCTION plusTaste(w AS GTKWIDGET) AS BOOLEAN
+    IF NOT projektOffen OR GTK_EVENT_HAS("ctrl") OR GTK_EVENT_HAS("alt") THEN RETURN FALSE
+    DIM taste AS STRING = GTK_EVENT_GET_KEY$()
+    DIM zeichen AS STRING = tastenZeichen$(taste)
+    DIM wo AS INTEGER = gewaehlt()
+    IF zeichen = "" OR buch.liste[wo].art = "szene" THEN RETURN FALSE
+    IF LEN(szenenUmfang(buch, wo, buch.liste[wo].art)) > 0 THEN RETURN FALSE
+    DIM vorher AS Eintrag = offenEintrag
+    eintragNeu("szene", wo, FALSE)
+    IF offenEintrag = vorher THEN RETURN TRUE      ' ging nicht, und das ist gesagt
+    melden("Erste Szene in „" + buch.liste[wo].titel + "“ angelegt – F2 gibt ihr einen Namen")
+    ' wie von Hand getippt: mit Tipphilfe, und es zaehlt
+    aendTaste = taste
+    aendTasteZeit = MILLIS()
+    GTK_TEXT_INSERT(blatt, zeichen)
+    RETURN TRUE
+END FUNCTION
 
 SUB eintragVerschieben(hoch AS BOOLEAN)
     IF NOT projektOffen THEN RETURN
@@ -650,7 +687,7 @@ END SUB
 ' Ein Kapitel oder Teil ohne Szene: wer danach gleich tippt, schriebe in die
 ' Szene, die noch auf dem Blatt steht. Die Tastatur geht darum aufs + unter der
 ' Gliederung (die Liste selbst nimmt keine): Eingabe, und die erste Szene kommt
-' in die gewaehlte Ueberschrift.
+' in die gewaehlte Ueberschrift; jeder Buchstabe legt sie gleich an (plusTaste).
 SUB titelFeldZu()
     IF NOT titelOffen THEN RETURN
     DIM leer AS Eintrag = NIL

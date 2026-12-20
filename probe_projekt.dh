@@ -150,6 +150,22 @@ SUB probeProjektSchritt()
             titelTippen("Nachspiel")
             ' ohne Szene geht die Tastatur aufs +, nicht ins Blatt
             PRINT "Leer: "; GTK_GET_TEXT$(statusLinks); " | "; GTK_GET_PROPERTY_BOOL(kPlus, "is-focus"); " "; GTK_GET_PROPERTY_BOOL(blatt, "is-focus")
+            ' wer weiterschreibt, schreibt in die erste Szene; die Leertaste nicht
+            DIM szenenVor AS INTEGER = szenenAnzahl(buch)
+            DIM offenVor AS Eintrag = offenEintrag
+            GTK_EVENT_SEND(kPlus, "key-press-event", keys: "Shift_L")
+            PRINT "Umschalt am +: "; szenenAnzahl(buch) - szenenVor
+            GTK_EVENT_SEND(kPlus, "key-press-event", keys: "adiaeresis")
+            PRINT "Getippt am +: "; szenenAnzahl(buch) - szenenVor; " "; offenEintrag.titel; " ["; RIGHT$(GTK_GET_TEXT$(blatt), 1); "] "; titelOffen; " "; GTK_GET_PROPERTY_BOOL(blatt, "is-focus"); " | "; GTK_GET_TEXT$(statusLinks)
+            ' hat das Kapitel eine, tut ein Buchstabe am + nichts
+            GTK_SET_SELECTED(projektLeiste, stelleVon(offenEintrag) - 1)
+            GTK_EVENT_SEND(kPlus, "key-press-event", keys: "a")
+            PRINT "Noch einer: "; szenenAnzahl(buch) - szenenVor
+            GTK_SET_TEXT(blatt, "")
+            eintragEntfernen(stelleVon(offenEintrag))
+            umzuegeVergessen()
+            szeneZeigen(offenVor)
+            GTK_SET_SELECTED(projektLeiste, LEN(buch.liste) - 1)
             beiSignal("projekt_titel", "activate")
             titelTippen("Der Drache im Nebel")
             projektZeigen("Teil und Titel")

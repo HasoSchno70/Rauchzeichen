@@ -490,6 +490,9 @@ Strg+Y: Der Steg TRUE
 Nach Esc: FALSE Abschied
 Nach einem Klick: FALSE 3
 Leer: In „Nachspiel“ steht noch keine Szene – das + legt die erste an | TRUE FALSE
+Umschalt am +: 0
+Getippt am +: 1 Neue Szene [ä] FALSE TRUE | Erste Szene in „Nachspiel“ angelegt – F2 gibt ihr einen Namen
+Noch einer: 1
 Teil und Titel: Der Nebel lag schwer über dem Tal | Der Drache im Nebel · Ankunft | TRUE
   K:Abschied S:Die Brücke=3 S:Noch ein Blick zurück=4 K:Ankunft S:[Der Nebel lag schwer über dem Tal]=8 S:Am Morgen war alles still=5 >T:Nachspiel
 Navigator: DER DRACHE IM NEBEL
@@ -546,7 +549,7 @@ Rueckgaengig nach dem Umstellen: TRUE
 Rueckgaengig nach neuer Szene: FALSE
 Neue Szene, dann Strg+Z: Nachtrag | Der Drache im Nebel · Ankunft | TRUE
   K:Abschied S:Noch ein Blick zurück=4 K:Ankunft S:Am Morgen war alles still=5 S:Der Nebel lag schwer über dem Tal=8 >S:[Nachtrag]=– T:Nachspiel
-Meldung: Projekt geöffnet hh:mm | 0 Wörter · 0 Zeichen · Projekt 17 Wörter
+Meldung: Neue Szene angelegt | 0 Wörter · 0 Zeichen · Projekt 17 Wörter
 Rechtsklick: TRUE 0 Abschied, offen Der Nebel lag schwer über dem Tal
 Ende.
 
