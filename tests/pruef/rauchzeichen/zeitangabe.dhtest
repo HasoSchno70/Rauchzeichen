@@ -76,6 +76,35 @@ am Morgen des Silvestertags 1923 -> 31. Dezember 1923 | tag | 420 morgens | Mont
 Neujahrsmorgens 1924 -> 1. Januar 1924 | tag | 420 morgens | Dienstag
 Weihnachtsferien 1923 -> 1923 | jahr | -1  | 
 
+=== vor und nach: der tag rueckt
+' "zwei Tage nach Weihnachten" ist der 27., nicht Weihnachten; "am Abend vor
+' Silvester" der 30. abends. Die Nacht zum Neujahrstag ist die vom 31. auf den
+' 1., wie "in der Nacht vom 3. auf den 4.". Wie weit "kurz vor" ist, steht nicht da.
+IMPORT "rz.dh"
+DIM t AS STRING
+FOR EACH t IN ["zwei Tage nach Weihnachten 1923", "zwei Tage nach Weihnachten 1923, abends", "am Abend vor Silvester 1923", "in der Nacht zum Neujahrstag 1924", "am Tag nach Silvester 1923", "am Tag nach Silvester", "eine Woche vor dem 3. Mai 1890", "drei Wochen nach dem 20.2.1900", "einen Tag vor dem 1. März 1904", "10 Tage nach Tag 4", "zwei Tage vor Tag 1", "am Morgen nach dem 3.5.1890", "zwei Tage nach Mai 1890", "kurz vor Weihnachten 1923"]
+    DIM z AS Zeitangabe = zeitLesen(t)
+    PRINT t; " -> "; zeitTitel$(z); " | "; z.minute; " "; z.uhr; " | "; zeitWochentag$(z)
+NEXT
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/zeitangabe.dh"
+--- erwartet
+zwei Tage nach Weihnachten 1923 -> 27. Dezember 1923 | -1  | Donnerstag
+zwei Tage nach Weihnachten 1923, abends -> 27. Dezember 1923 | 1140 abends | Donnerstag
+am Abend vor Silvester 1923 -> 30. Dezember 1923 | 1140 abends | Sonntag
+in der Nacht zum Neujahrstag 1924 -> 31. Dezember 1923 | 1380 nachts | Montag
+am Tag nach Silvester 1923 -> 1. Januar 1924 | -1  | Dienstag
+am Tag nach Silvester -> 1. Januar | -1  | 
+eine Woche vor dem 3. Mai 1890 -> 26. April 1890 | -1  | Samstag
+drei Wochen nach dem 20.2.1900 -> 13. März 1900 | -1  | Dienstag
+einen Tag vor dem 1. März 1904 -> 29. Februar 1904 | -1  | Montag
+10 Tage nach Tag 4 -> Tag 14 | -1  | 
+zwei Tage vor Tag 1 ->  | -1  | 
+am Morgen nach dem 3.5.1890 -> 4. Mai 1890 | 420 morgens | Sonntag
+zwei Tage nach Mai 1890 -> Mai 1890 | -1  | 
+kurz vor Weihnachten 1923 -> 25. Dezember 1923 | -1  | Dienstag
+
 === was kein tag ist
 IMPORT "rz.dh"
 DIM t AS STRING

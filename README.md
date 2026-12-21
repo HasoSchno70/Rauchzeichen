@@ -1164,6 +1164,8 @@ lange nichts an ihr hängt, ruht er – das sieht man hier auf einen Blick.
   „Neujahr 1924“, auch „am Abend des zweiten Weihnachtstags“. Als Tageszeit gilt
   von „frühmorgens“, „im Morgengrauen“ und „früh“ bis „spät“ und „Mitternacht“,
   was man so sagt; „Weihnachten“ ist keine Nacht und „später“ keine Uhrzeit.
+  Ein Tag davor oder danach rückt: „zwei Tage nach Weihnachten 1923“ ist der 27.,
+  „am Abend vor Silvester“ der 30. abends, „eine Woche vor dem 3. Mai“ der 26. April.
   Darunter steht, wie es gelesen wurde.
 - Klick, Doppelklick, Pfeiltasten, Filter und Summe sind wie an der Pinnwand.
 
