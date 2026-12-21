@@ -61,6 +61,9 @@ SUB probeTabelleSchritt()
             tbSehen("Umschalt+Tab")
             tbZurueck()
             tbSehen("Strg+Z")
+            ' Strg+Z nahm das ganze Wort, wie im Fliesstext
+            tbTippen("31")
+            tbSehen("Wieder getippt")
             ' Loeschen wie vom Blatt: ein Zeichen weg, Marke davor
             DIM hinter AS INTEGER = INSTR(letzterText, "| 31") + 4
             GTK_TEXT_REPLACE(blatt, hinter - 1, hinter, "")
@@ -165,6 +168,14 @@ SUB probeTabelleSchritt()
             tbSehen("Strg+Z in der Zelle")
             imVerlauf(FALSE)
             tbSehen("Strg+Y in der Zelle")
+            ' ein Leerzeichen trennt die Woerter: Strg+Z nimmt nur das letzte
+            tbTippen(" und")
+            tbSehen("Zweites Wort")
+            imVerlauf(TRUE)
+            tbSehen("Strg+Z zweites Wort")
+            tbTippen("-Fass")
+            imVerlauf(TRUE)
+            tbSehen("Strg+Z hinter dem Strich")
             ' mehrere Reihen auf einmal eingefuegt: gleich ausgerichtet, Strg+Z nimmt
             ' erst das Ausrichten, dann das Eingefuegte zurueck
             textSetzen("| Was | Preis |" + LF + "| --- | ----- |" + LF + "| Tee | 20    |" + LF + LF + "Danach.")

@@ -404,8 +404,8 @@ fester Schriftbreite auf hellem Grund, der Kopf fett, die Striche blass.
 
 - **Die Spalten bleiben untereinander:** Wer in einer Zelle tippt, löscht,
   etwas einfügt oder eine Auswahl überschreibt, dem rückt die Tabelle sofort nach; `Strg+Z` nimmt den Anschlag samt dem
-  Ausrichten in einem Schritt zurück, und die Schreibmarke steht wieder dort,
-  wo man getippt hat. Ebenso nach dem Ersetzen – einzeln, alle
+  Ausrichten in einem Schritt zurück – ein getipptes Wort ganz, wie im
+  Fließtext –, und die Schreibmarke steht wieder dort, wo man getippt hat. Ebenso nach dem Ersetzen – einzeln, alle
   im Text oder im ganzen Projekt – und nach einer Korrektur oder einem anderen
   Wort aus dem Kontextmenü. Mehrere Reihen auf einmal eingefügt stehen
   ebenfalls gleich untereinander; das erste `Strg+Z` nimmt dort nur das

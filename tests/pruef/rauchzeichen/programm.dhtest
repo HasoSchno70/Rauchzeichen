@@ -3683,7 +3683,8 @@ Getippt: Die Drachen://| Figur[] |     |/| ----- | --- |/|       |     |/|      
 Tab, getippt: Die Drachen://| Figur | Alter[] |/| ----- | ----- |/|       |       |/|       |       |//Danach.
 Erste Reihe: Die Drachen://| Figur | Alter |/| ----- | ----- |/| Rauk  | 312[]   |/|       |       |//Danach.
 Umschalt+Tab: Die Drachen://| Figur | Alter |/| ----- | ----- |/| [Rauk]  | 312   |/|       |       |//Danach.
-Strg+Z: Die Drachen://| Figur | Alter |/| ----- | ----- |/| Rauk  | 31    |/|       |       |[]//Danach.
+Strg+Z: Die Drachen://| Figur | Alter |/| ----- | ----- |/| Rauk  |    []   |/|       |       |//Danach.
+Wieder getippt: Die Drachen://| Figur | Alter |/| ----- | ----- |/| Rauk  | 31[]    |/|       |       |//Danach.
 Geloescht: Die Drachen://| Figur | Alter |/| ----- | ----- |/| Rauk  | 3[]     |/|       |       |//Danach.
 Eingabe: Die Drachen://| Figur | Alter |/| ----- | ----- |/| Rauk  | 3     |/| []      |       |/|       |       |//Danach.
 Noch eine: Die Drachen://| Figur | Alter |/| ----- | ----- |/| Rauk  | 3     |/| Mira  |       |/| []      |       |/|       |       |//Danach.
@@ -3712,8 +3713,11 @@ Ersetzt in der Zelle: | alpha und gamma und delta[] |  b  |/| ------------------
 Eingefuegt: | Was            | Wie viel |/| -------------- | -------- |/| Mütze aus Filz[] | 3 Stück  |//Danach.
 Auswahl geloescht: | Was        | Wie viel |/| ---------- | -------- |/| Mütze[] Filz | 3 Stück  |//Danach.
 Ueberschrieben: | Was         | Wie viel |/| ----------- | -------- |/| Mütze Wolle[] | 3 Stück  |//Danach.
-Strg+Z in der Zelle: | Wasse[]       | Wie viel |/| ----------- | -------- |/| Mütze Wolle | 3 Stück  |//Danach.
+Strg+Z in der Zelle: | Was[]         | Wie viel |/| ----------- | -------- |/| Mütze Wolle | 3 Stück  |//Danach.
 Strg+Y in der Zelle: | Wasser[]      | Wie viel |/| ----------- | -------- |/| Mütze Wolle | 3 Stück  |//Danach.
+Zweites Wort: | Wasser und[]  | Wie viel |/| ----------- | -------- |/| Mütze Wolle | 3 Stück  |//Danach.
+Strg+Z zweites Wort: | Wasser []     | Wie viel |/| ----------- | -------- |/| Mütze Wolle | 3 Stück  |//Danach.
+Strg+Z hinter dem Strich: | Wasser -[]    | Wie viel |/| ----------- | -------- |/| Mütze Wolle | 3 Stück  |//Danach.
 Reihen eingefuegt: | Was            | Preis  |/| -------------- | ------ |/| Tee            | 20     |/| Suppe für zwei | 1 Mark |/| Brot           | 15     |[]//Danach.
 Strg+Z Ausrichten: | Was | Preis |/| --- | ----- |/| Tee | 20    |/| Suppe für zwei | 1 Mark |/| Brot | 15 |[]//Danach.
 Strg+Z Eingefuegtes: | Was | Preis |/| --- | ----- |/| Tee | 20    |[]//Danach.

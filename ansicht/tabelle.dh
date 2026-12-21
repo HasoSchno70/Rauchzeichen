@@ -4,7 +4,8 @@
 ' Schreibmarke. Darin springt Tab in die naechste Zelle (hinter der letzten
 ' kommt eine neue Reihe), Umschalt+Tab zurueck, die Eingabetaste macht eine
 ' Reihe darunter. Wer tippt, behaelt die Spalten untereinander: jede Aenderung
-' richtet die Tabelle gleich aus, mit dem Anschlag ein Schritt fuer Strg+Z.
+' richtet die Tabelle gleich aus, mit dem Anschlag ein Schritt fuer Strg+Z --
+' die Buchstaben eines Worts zusammen, wie im Fliesstext.
 
 CONST TABELLE_SPALTEN = 2
 CONST TABELLE_REIHEN = 2
@@ -26,6 +27,9 @@ CLASS Tabellenschritt
 END CLASS
 DIM tabSchritte AS ARRAY OF Tabellenschritt
 CONST TABELLE_SCHRITTE = 30
+' der letzte Schritt, wenn er ein Buchstabe war: der naechste am selben Wort
+' kommt dazu, damit Strg+Z wie im Fliesstext ein Wort zuruecknimmt
+DIM tabWortSchritt AS Tabellenschritt = NIL
 
 SUB tabelleSchrittMerken(vor AS STRING, nach AS STRING, markeVor AS INTEGER, markeNach AS INTEGER)
     ARRAY_PUSH(tabSchritte, NEW Tabellenschritt(vor, nach, markeVor, markeNach))
@@ -172,24 +176,49 @@ FUNCTION tabelleGetippt(t AS STRING, vorher AS STRING, pos AS INTEGER, n AS INTE
     DIM e AS Ersatz = tabelleGlatt(t, pos)
     IF e = NIL THEN RETURN FALSE
     IF INSTR(MID$(t, e.von, e.bis - e.von), NAHT) >= 0 THEN RETURN FALSE
+    ' ein Buchstabe mehr am selben Wort: mit den vorigen ein Schritt
+    DIM wortig AS BOOLEAN = weg = "" AND LEN(dazu) = 1 AND REGEX_TEST(dazu, "^[\p{L}\p{N}]$")
+    DIM weiter AS Tabellenschritt = NIL
+    IF wortig AND tabWortSchritt <> NIL AND LEN(tabSchritte) > 0 THEN
+        IF tabSchritte[LEN(tabSchritte) - 1] = tabWortSchritt AND tabWortSchritt.nach = vorher AND tabWortSchritt.markeNach = gleich THEN weiter = tabWortSchritt
+    END IF
+    DIM ziel AS STRING = LEFT$(t, e.von) + e.text + MID$(t, e.bis)
     DIM einer AS BOOLEAN = FALSE
     IF GTK_TEXT_UNDO(blatt) THEN
         IF GTK_GET_TEXT$(blatt) = vorher THEN
-            GTK_TEXT_REPLACE(blatt, e.von, e.bis - n, e.text)
             einer = TRUE
+            IF weiter <> NIL THEN
+                IF NOT GTK_TEXT_UNDO(blatt) THEN
+                    weiter = NIL
+                ELSEIF GTK_GET_TEXT$(blatt) <> weiter.vor THEN
+                    GTK_TEXT_REDO(blatt)
+                    weiter = NIL
+                END IF
+            END IF
+            IF weiter = NIL THEN
+                GTK_TEXT_REPLACE(blatt, e.von, e.bis - n, e.text)
+            ELSE
+                blattAngleichen(weiter.vor, ziel)
+            END IF
         ELSE
             GTK_TEXT_REDO(blatt)
         END IF
     END IF
     IF NOT einer THEN GTK_TEXT_REPLACE(blatt, e.von, e.bis, e.text)
     GTK_TEXT_SET_CURSOR(blatt, e.selVon)
-    tippStand = LEFT$(t, e.von) + e.text + MID$(t, e.bis)
-    ' mit dem Anschlag ein Schritt: zurueck vor ihn; sonst nur das Ausrichten
-    IF einer THEN
+    tippStand = ziel
+    ' mit dem Anschlag ein Schritt: zurueck vor ihn (und die Buchstaben davor
+    ' am selben Wort); sonst nur das Ausrichten
+    IF weiter <> NIL THEN
+        weiter.nach = tippStand
+        weiter.markeNach = e.selVon
+    ELSEIF einer THEN
         tabelleSchrittMerken(vorher, tippStand, gleich + LEN(weg), e.selVon)
     ELSE
         tabelleSchrittMerken(t, tippStand, pos, e.selVon)
     END IF
+    tabWortSchritt = NIL
+    IF einer AND wortig THEN tabWortSchritt = tabSchritte[LEN(tabSchritte) - 1]
     RETURN TRUE
 END FUNCTION
 
