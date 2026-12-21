@@ -169,6 +169,39 @@ zwei Tage nach Ostern 1924 -> 22. April 1924 | -1
 Ostern ->  | -1 
 Ostern 1500 -> 1500 | -1 
 
+=== die uhr in worten
+' "halb neun" ist 8:30, "viertel neun" 8:15 und "dreiviertel neun" 8:45 wie in
+' Thueringen; "kurz nach acht" und "gegen elf" sind die volle Stunde und heissen so.
+' Danach gilt die Tageszeit; "3." ist ein Tag, keine Stunde.
+IMPORT "rz.dh"
+DIM t AS STRING
+FOR EACH t IN ["7.1.1924, halb neun", "7.1.1924, halb neun abends", "Viertel nach neun, Tag 2", "Viertel vor neun, Tag 2", "viertel neun, Tag 2", "dreiviertel neun, Tag 2", "zehn nach acht, Tag 2", "fünf vor halb neun, Tag 2", "6. Januar 1924, kurz nach acht", "kurz vor acht abends, Tag 2", "Heiligabend 1923, gegen elf", "um eins, Tag 2", "halb eins, Tag 2", "halb 9, Tag 2", "Tag 2, um 9", "Silvester 1923, kurz vor Mitternacht", "kurz vor dem 3. Mai 1890", "um 3. Mai 1890"]
+    DIM z AS Zeitangabe = zeitLesen(t)
+    PRINT t; " -> "; zeitTitel$(z); " | "; z.minute; " "; z.uhr
+NEXT
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/zeitangabe.dh"
+--- erwartet
+7.1.1924, halb neun -> 7. Januar 1924 | 510 8:30 Uhr
+7.1.1924, halb neun abends -> 7. Januar 1924 | 1230 20:30 Uhr
+Viertel nach neun, Tag 2 -> Tag 2 | 555 9:15 Uhr
+Viertel vor neun, Tag 2 -> Tag 2 | 525 8:45 Uhr
+viertel neun, Tag 2 -> Tag 2 | 495 8:15 Uhr
+dreiviertel neun, Tag 2 -> Tag 2 | 525 8:45 Uhr
+zehn nach acht, Tag 2 -> Tag 2 | 490 8:10 Uhr
+fünf vor halb neun, Tag 2 -> Tag 2 | 505 8:25 Uhr
+6. Januar 1924, kurz nach acht -> 6. Januar 1924 | 480 kurz nach 8 Uhr
+kurz vor acht abends, Tag 2 -> Tag 2 | 1200 kurz vor 20 Uhr
+Heiligabend 1923, gegen elf -> 24. Dezember 1923 | 660 gegen 11 Uhr
+um eins, Tag 2 -> Tag 2 | 60 1 Uhr
+halb eins, Tag 2 -> Tag 2 | 750 12:30 Uhr
+halb 9, Tag 2 -> Tag 2 | 510 8:30 Uhr
+Tag 2, um 9 -> Tag 2 | 540 9 Uhr
+Silvester 1923, kurz vor Mitternacht -> 31. Dezember 1923 | 1439 Mitternacht
+kurz vor dem 3. Mai 1890 -> 3. Mai 1890 | -1 
+um 3. Mai 1890 -> 3. Mai 1890 | -1 
+
 === was kein tag ist
 IMPORT "rz.dh"
 DIM t AS STRING

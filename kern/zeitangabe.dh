@@ -283,6 +283,7 @@ FUNCTION uhrzeitLesen$(z AS Zeitangabe, s AS STRING) AS STRING
         END IF
         s = TRIM$(REGEX_REPLACE_ONCE(s, m, " "))
     END IF
+    IF z.minute < 0 THEN s = zeitUhrWorte$(z, s)
     s = TRIM$(REGEX_REPLACE(s, ZEIT_KEINE, " "))
     DIM i AS INTEGER
     FOR i = 0 TO LEN(ZEIT_WORTE) - 1
@@ -300,6 +301,54 @@ FUNCTION uhrzeitLesen$(z AS Zeitangabe, s AS STRING) AS STRING
     RETURN s
 END FUNCTION
 
+' Die Stunde in Worten oder Ziffern, aber nicht "3." (ein Tag)
+CONST ZEIT_STUNDE = "(eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|\d{1,2})\b(?:[^.\d]|$)"
+
+FUNCTION zeitStunde(wort AS STRING) AS INTEGER
+    DIM i AS INTEGER = ARRAY_INDEXOF(["eins", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf"], wort)
+    RETURN IIF(i >= 0, i + 1, INT(VAL(wort)))
+END FUNCTION
+
+' Die Uhr in Worten: "halb neun" 8:30, "Viertel nach neun" 9:15, "viertel neun"
+' 8:15 und "dreiviertel neun" 8:45 (wie in Thueringen), "zehn vor acht",
+' "fünf nach halb neun"; "kurz nach acht" und "gegen elf" sind die volle Stunde,
+' heissen aber so. Nimmt sie heraus und liefert den Rest.
+FUNCTION zeitUhrWorte$(z AS Zeitangabe, s AS STRING) AS STRING
+    DIM muster AS ARRAY OF STRING = ["\b(fünf|zehn|zwanzig) (vor|nach) halb " + ZEIT_STUNDE, "\bviertel (vor|nach) " + ZEIT_STUNDE, "\b(fünf|zehn|zwanzig|\d{1,2})(?: minuten)? (vor|nach) " + ZEIT_STUNDE, "\b(dreiviertel|drei viertel|viertel|halb) " + ZEIT_STUNDE, "\b(kurz vor|kurz nach|gegen|um|punkt) " + ZEIT_STUNDE]
+    DIM art AS INTEGER
+    FOR art = 0 TO LEN(muster) - 1
+        DIM m AS STRING = muster[art]
+        IF REGEX_TEST(s, m) THEN
+            DIM a AS STRING = zeitTeil$(s, m, 1)
+            DIM b AS STRING = zeitTeil$(s, m, 2)
+            DIM h AS INTEGER = zeitStunde(zeitTeil$(s, m, IIF(art = 1 OR art = 3 OR art = 4, 2, 3)))
+            IF h > 24 THEN RETURN s
+            DIM wie AS STRING = ""
+            DIM min AS INTEGER = h * 60
+            DIM weit AS INTEGER = IIF(a = "fünf", 5, IIF(a = "zehn", 10, IIF(a = "zwanzig", 20, INT(VAL(a)))))
+            SELECT CASE art
+                CASE 0
+                    min = min - 30 + IIF(b = "nach", weit, -weit)
+                CASE 1
+                    min = min + IIF(a = "nach", 15, -15)
+                CASE 2
+                    IF weit < 1 OR weit > 30 THEN RETURN s
+                    min = min + IIF(b = "nach", weit, -weit)
+                CASE 3
+                    min = min - IIF(a = "halb", 30, IIF(a = "viertel", 45, 15))
+                CASE 4
+                    IF a <> "um" AND a <> "punkt" THEN wie = a + " "
+            END SELECT
+            ' "halb eins" ist 12:30
+            IF min < 60 AND h <= 1 AND art <> 4 THEN min = min + 720
+            z.minute = min
+            z.uhr = wie + STR$(min \ 60) + IIF(min MOD 60 = 0, "", ":" + RIGHT$("0" + STR$(min MOD 60), 2)) + " Uhr"
+            RETURN TRIM$(REGEX_REPLACE_ONCE(s, m, " "))
+        END IF
+    NEXT
+    RETURN s
+END FUNCTION
+
 ' "9 Uhr abends" ist 21 Uhr, "11 Uhr nachts" 23 Uhr, "1 Uhr mittags" 13 Uhr --
 ' und "12 Uhr nachts" 24 Uhr; aber "2 Uhr nachts" bleibt, und "9 Uhr morgens" auch
 SUB zeitAmNachmittag(z AS Zeitangabe, wort AS STRING)
@@ -307,7 +356,7 @@ SUB zeitAmNachmittag(z AS Zeitangabe, wort AS STRING)
     DIM spaeter AS BOOLEAN = h <= 12 AND (h < 12 OR z.minute = 720) AND (wort = "abends" OR wort = "nachmittags" OR wort = "nachts" AND (h >= 6 OR z.minute = 720) OR wort = "mittags" AND h <= 4)
     IF NOT spaeter THEN RETURN
     z.minute = z.minute + 720
-    z.uhr = STR$(h + 12) + MID$(z.uhr, LEN(STR$(h)))
+    z.uhr = REGEX_REPLACE_ONCE(z.uhr, "\d+", STR$(h + 12))
 END SUB
 
 ' Traegt ein Datum ein: monat 0 = nur das Jahr, t "" = der ganze Monat.
