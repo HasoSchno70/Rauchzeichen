@@ -3729,6 +3729,7 @@ rechts=
 --- umgebung
 RAUCHZEICHEN_DATEN={fall}/daten
 RAUCHZEICHEN_RUHE_MS=300
+RAUCHZEICHEN_SYNONYME={sammlung}/_synonyme/th_de_DE_v2.dat
 --- argumente
 --probe-aenderungen
 --- erwartet
@@ -3767,6 +3768,7 @@ Word mit Haken: TRUE | 2 Änderungen stehen als Überarbeitung darin
 Word ohne: FALSE | 2 Änderungen sind noch offen – im Buch stehen sie, als wären sie angenommen
 HTML: FALSE TRUE | 2 Änderungen sind noch offen – im Buch stehen sie, als wären sie angenommen
 Titel: Neuer Titel
+Andere Woerter: 1 0 0 1
 Nicht verfolgt: Er {--ging--}{++kam++} heim.x[]
 Unten: 4 Wörter · 13 Zeichen · ca. 1 Min. Lesezeit · 2 Änderungen
 Vom Programm: []Ganz neu.

@@ -425,7 +425,7 @@ END FUNCTION
 FUNCTION rechtZeilen(stelle AS INTEGER) AS ARRAY OF STRING
     DIM aus AS ARRAY OF STRING = rechtAngebot(stelle)
     DIM z AS STRING
-    IF rechtFehler = NIL THEN
+    IF rechtFehler = NIL AND NOT imGestrichenen(stelle) THEN
         FOR EACH z IN synAngebot(stelle)
             ARRAY_PUSH(aus, z)
         NEXT

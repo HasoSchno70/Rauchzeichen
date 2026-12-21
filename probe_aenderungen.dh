@@ -117,11 +117,13 @@ SUB probeAenderungenSchritt()
             PRINT "Meldung: "; GTK_GET_TEXT$(statusLinks)
             ' im Rechtsklick-Menue nur, wo eine ist
             DIM angebot AS ARRAY OF STRING = rechtZeilen(INSTR(letzterText, "Andere") + 1)
-            PRINT "Angebot: "; ARRAY_INDEXOF(angebot, "aend_an" + CHR$(9) + "Änderung annehmen") >= 0; " "; ARRAY_INDEXOF(angebot, "aend_ab" + CHR$(9) + "Änderung ablehnen") >= 0
+            PRINT "Angebot: "; LEN([z FOR z IN angebot WHERE LEFT$(z, 8) = "aend_an@" AND RIGHT$(z, 17) = "Änderung annehmen"]) = 1; " "; LEN([z FOR z IN angebot WHERE LEFT$(z, 8) = "aend_ab@" AND RIGHT$(z, 17) = "Änderung ablehnen"]) = 1
             PRINT "Daneben: "; LEN(aendAngebot(1))
-            ' annehmen an der Marke, danach steht die naechste ausgewaehlt
-            GTK_TEXT_SET_CURSOR(blatt, INSTR(letzterText, "{--d") + 1)
-            aeBefehl("aend_an")
+            ' annehmen, wo der Rechtsklick hinfiel -- die Schreibmarke steht am
+            ' Ende; danach steht die naechste ausgewaehlt
+            DIM klickAn AS STRING = [z FOR z IN rechtZeilen(INSTR(letzterText, "{--d") + 1) WHERE LEFT$(z, 8) = "aend_an@"][0]
+            GTK_TEXT_SET_CURSOR(blatt, LEN(letzterText))
+            aeBefehl(LEFT$(klickAn, INSTR(klickAn, CHR$(9))))
             aeSehen("Angenommen")
             PRINT "Meldung: "; GTK_GET_TEXT$(statusLinks)
             aeBefehl("aend_ab")
@@ -159,6 +161,15 @@ SUB probeAenderungenSchritt()
             textSetzen("# {--Alter--}{++Neuer++} Titel" + LF + LF + "## Eins" + LF + LF + "Text.")
             textHolen()
             PRINT "Titel: "; textTitel$()
+            ' fuer ein gestrichenes Wort keine anderen Woerter
+            PRINT "Andere Woerter:";
+            DIM sw AS STRING
+            FOR EACH sw IN ["Sie laufen schnell.", "Sie {--laufen--} schnell.", "Sie {~~laufen~>eilen~~} schnell.", "Sie {++laufen++} schnell."]
+                textSetzen(sw)
+                textHolen()
+                PRINT " "; LEN([z FOR z IN rechtZeilen(INSTR(letzterText, "laufen") + 1) WHERE INSTR(z, "Andere Wörter") >= 0]);
+            NEXT
+            PRINT
             textSetzen("Er {--ging--}{++kam++} heim.")
             textHolen()
             ' aus: getippt wird wie immer

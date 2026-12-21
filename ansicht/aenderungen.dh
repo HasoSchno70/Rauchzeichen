@@ -108,6 +108,13 @@ FUNCTION blattErsetzen(von AS INTEGER, bis AS INTEGER, neu AS STRING) AS INTEGER
 END FUNCTION
 
 FUNCTION aendBefehl(tag AS STRING) AS BOOLEAN
+    ' aus dem Rechtsklick: die Stelle, auf die er fiel ("aend_an@123") -- die
+    ' Schreibmarke kann ganz woanders stehen
+    DIM bei AS INTEGER = INSTR(tag, "@")
+    IF bei > 0 AND LEFT$(tag, 5) = "aend_" THEN
+        GTK_TEXT_SET_CURSOR(blatt, CLAMP(VAL(MID$(tag, bei + 1)), 0, LEN(GTK_GET_TEXT$(blatt))))
+        tag = LEFT$(tag, bei)
+    END IF
     SELECT CASE tag
         CASE "verfolgen"
             aendVerfolgen = GTK_GET_CHECKED(pVerfolgen)
@@ -197,12 +204,25 @@ SUB aendSpringen(vor AS BOOLEAN, still AS BOOLEAN = FALSE)
     GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
 END SUB
 
-' Im Rechtsklick-Menue, wenn dort eine Aenderung ist
+' Im Rechtsklick-Menue, wenn dort eine Aenderung ist; die Befehle gelten der
+' Stelle des Klicks, nicht der Schreibmarke (wie in einer Tabelle)
 FUNCTION aendAngebot(stelle AS INTEGER) AS ARRAY OF STRING
     DIM aus AS ARRAY OF STRING
     IF stelle < 0 OR LEN(aenderungenBei(letzterText, stelle, stelle)) = 0 THEN RETURN aus
-    DIM t AS STRING = CHR$(9)
+    DIM t AS STRING = "@" + STR$(stelle) + CHR$(9)
     RETURN ["-", "aend_an" + t + "Änderung annehmen", "aend_ab" + t + "Änderung ablehnen"]
+END FUNCTION
+
+' Steht die Stelle in Geloeschtem ({--...--} oder dem alten Teil von
+' {~~alt~>neu~~})? Fuer ein Wort, das gehen soll, gibt es keine anderen Woerter.
+FUNCTION imGestrichenen(stelle AS INTEGER) AS BOOLEAN
+    IF stelle < 0 THEN RETURN FALSE
+    DIM a AS Aendermarke
+    FOR EACH a IN aenderungenBei(letzterText, stelle, stelle)
+        IF a.art = "weg" AND stelle > a.von + 2 AND stelle < a.bis - 2 THEN RETURN TRUE
+        IF a.art = "ersetzt" AND stelle > a.von + 2 AND stelle < a.mitte THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
 END FUNCTION
 
 ' Fuer die Zeile unten: wie viele es gibt, und ob verfolgt wird

@@ -669,7 +669,8 @@ FUNCTION worttausch(text AS STRING, w AS Synonymwort, neu AS STRING, sprache AS 
     DIM gross AS BOOLEAN = LOWER$(LEFT$(w.wort, 1)) <> LEFT$(w.wort, 1)
     DIM grundSteht AS BOOLEAN = ARRAY_INDEXOF(w.gruende, w.wort) >= 0 OR ARRAY_INDEXOF(w.gruende, LOWER$(w.wort)) >= 0
     IF sprache = "de" AND INSTR(neu, " ") < 0 THEN
-        DIM davor AS STRING = REGEX_REPLACE(MID$(text, w.satzVon, w.von - w.satzVon), "[*_]+", "")
+        ' verfolgte Aenderungen davor so, wie sie angenommen stehen: "Sie {++" ist "Sie "
+        DIM davor AS STRING = REGEX_REPLACE(REGEX_REPLACE(MID$(text, w.satzVon, w.von - w.satzVon), "\{--.*?--\}|\{~~.*?~>|\{\+\+|\+\+\}|~~\}|\{--|\{~~", ""), "[*_]+", "")
         formen = GRAMMAR_INFLECT(neu, davor + w.form)
     ELSEIF grundSteht AND w.teil = "" THEN
         ' mehrere Woerter beugt niemand; es geht, wo die Grundform steht --

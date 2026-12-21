@@ -374,8 +374,10 @@ Er {--ging--}{++kam++} heim. Das {++alte ++}Haus stand.
 - **Von einer zur nächsten:** `Alt+Bild↓` und `Alt+Bild↑` springen zur nächsten
   und vorigen Änderung und markieren sie. *Annehmen* und *Ablehnen* gelten der
   Änderung an der Schreibmarke (oder allen in der Auswahl), danach steht die
-  nächste markiert – im Menü und im Rechtsklick auf eine Änderung. *Alle
-  annehmen* und *Alle ablehnen* räumen den ganzen Text auf.
+  nächste markiert – im Menü; im Rechtsklick gelten sie der angeklickten
+  Änderung. *Alle annehmen* und *Alle ablehnen* räumen den ganzen Text auf.
+  Für ein gestrichenes Wort bietet der Rechtsklick keine anderen Wörter an,
+  für ein eingefügtes schon.
 - **Die Zeile unten** zählt mit: „verfolgt: 3 Änderungen“.
 - **Ins Buch kommt der angenommene Text**; sind noch Änderungen offen, sagt
   Rauchzeichen es nach dem Ausgeben. Nach Word gehen sie als Überarbeitung mit
