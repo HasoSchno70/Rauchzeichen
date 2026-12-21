@@ -243,12 +243,24 @@ FUNCTION uhrzeitLesen$(z AS Zeitangabe, s AS STRING) AS STRING
             IF z.minute < 0 THEN
                 z.minute = ZEIT_MINUTEN[i]
                 z.uhr = ZEIT_NAMEN[i]
+            ELSE
+                zeitAmNachmittag(z, ZEIT_NAMEN[i])
             END IF
             RETURN TRIM$(REGEX_REPLACE_ONCE(s, ZEIT_WORTE[i], " "))
         END IF
     NEXT
     RETURN s
 END FUNCTION
+
+' "9 Uhr abends" ist 21 Uhr, "11 Uhr nachts" 23 Uhr, "1 Uhr mittags" 13 Uhr --
+' und "12 Uhr nachts" 24 Uhr; aber "2 Uhr nachts" bleibt, und "9 Uhr morgens" auch
+SUB zeitAmNachmittag(z AS Zeitangabe, wort AS STRING)
+    DIM h AS INTEGER = z.minute \ 60
+    DIM spaeter AS BOOLEAN = h <= 12 AND (h < 12 OR z.minute = 720) AND (wort = "abends" OR wort = "nachmittags" OR wort = "nachts" AND (h >= 6 OR z.minute = 720) OR wort = "mittags" AND h <= 4)
+    IF NOT spaeter THEN RETURN
+    z.minute = z.minute + 720
+    z.uhr = STR$(h + 12) + MID$(z.uhr, LEN(STR$(h)))
+END SUB
 
 ' Traegt ein Datum ein: monat 0 = nur das Jahr, t "" = der ganze Monat.
 ' Gibt es den Tag nicht (31. Februar), bleibt es unverstanden.

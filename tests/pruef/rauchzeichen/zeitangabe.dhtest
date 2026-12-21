@@ -105,6 +105,31 @@ am Morgen nach dem 3.5.1890 -> 4. Mai 1890 | 420 morgens | Sonntag
 zwei Tage nach Mai 1890 -> Mai 1890 | -1  | 
 kurz vor Weihnachten 1923 -> 25. Dezember 1923 | -1  | Dienstag
 
+=== uhrzeit und tageszeit zusammen
+' "9 Uhr abends" ist 21 Uhr, "11 Uhr nachts" 23 Uhr, "1 Uhr mittags" 13 Uhr,
+' "12 Uhr nachts" Mitternacht -- "2 Uhr nachts" und "9 Uhr morgens" bleiben
+IMPORT "rz.dh"
+DIM t AS STRING
+FOR EACH t IN ["7.1.1924 um 9 Uhr abends", "7.1.1924, 9:30 abends", "abends um 8 Uhr, 7.1.1924", "11 Uhr nachts, Tag 3", "nachts um 2 Uhr, Tag 3", "5 Uhr nachmittags, Tag 2", "um 1 Uhr mittags, Tag 2", "12 Uhr mittags, Tag 2", "9 Uhr morgens, Tag 2", "21 Uhr abends, Tag 2", "um 12 Uhr nachts, Tag 2"]
+    DIM z AS Zeitangabe = zeitLesen(t)
+    PRINT t; " -> "; zeitTitel$(z); " | "; z.minute; " "; z.uhr
+NEXT
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/zeitangabe.dh"
+--- erwartet
+7.1.1924 um 9 Uhr abends -> 7. Januar 1924 | 1260 21 Uhr
+7.1.1924, 9:30 abends -> 7. Januar 1924 | 1290 21:30 Uhr
+abends um 8 Uhr, 7.1.1924 -> 7. Januar 1924 | 1200 20 Uhr
+11 Uhr nachts, Tag 3 -> Tag 3 | 1380 23 Uhr
+nachts um 2 Uhr, Tag 3 -> Tag 3 | 120 2 Uhr
+5 Uhr nachmittags, Tag 2 -> Tag 2 | 1020 17 Uhr
+um 1 Uhr mittags, Tag 2 -> Tag 2 | 780 13 Uhr
+12 Uhr mittags, Tag 2 -> Tag 2 | 720 12 Uhr
+9 Uhr morgens, Tag 2 -> Tag 2 | 540 9 Uhr
+21 Uhr abends, Tag 2 -> Tag 2 | 1260 21 Uhr
+um 12 Uhr nachts, Tag 2 -> Tag 2 | 1440 24 Uhr
+
 === was kein tag ist
 IMPORT "rz.dh"
 DIM t AS STRING
