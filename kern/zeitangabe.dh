@@ -24,7 +24,8 @@ CONST ZEIT_KEINE = "\w*weihnacht\w*"
 ' Feste Feiertage als Tag (Muster fuer das ganze Wort, das laengere zuerst);
 ' wer "Silvesternacht" schreibt, meint auch die Tageszeit -- sie steht vorn,
 ' damit ein Jahr dahinter noch zum Datum gehoert
-DIM ZEIT_FESTE AS ARRAY OF STRING = ["\bweihnachtsabend\b", "\bheilig(?:e[nr]?)? ?abend\b", "\b(?:christnacht|weihnachtsnacht|heilige[nr]? nacht)\b", "\b(?:erste[nmrs]?|1\.) ?weihnachts(?:feier)?tag\b", "\b(?:zweite[nmrs]?|2\.) ?weihnachts(?:feier)?tag\b", "\bstephanstag\b", "\b(?:weihnachten|weihnachts(?:feier)?tag)\b", "\bsilvesterabend\b", "\bsilvesternacht\b", "\bsilvester(?:tag)?\b", "\bneujahrsmorgen\b", "\bneujahr(?:stag)?\b"]
+' "(?:e?s)?" nimmt den Genitiv mit: "am Abend des zweiten Weihnachtstags"
+DIM ZEIT_FESTE AS ARRAY OF STRING = ["\bweihnachtsabend(?:e?s)?\b", "\bheilig(?:e[nr]?)? ?abend(?:e?s)?\b", "\b(?:christnacht|weihnachtsnacht|heilige[nr]? nacht)\b", "\b(?:erste[nmrs]?|1\.) ?weihnachts(?:feier)?tag(?:e?s)?\b", "\b(?:zweite[nmrs]?|2\.) ?weihnachts(?:feier)?tag(?:e?s)?\b", "\bstephanstag(?:e?s)?\b", "\b(?:weihnachten|weihnachts(?:feier)?tag(?:e?s)?)\b", "\bsilvesterabend(?:e?s)?\b", "\bsilvesternacht\b", "\bsilvester(?:tag(?:e?s)?|s)?\b", "\bneujahrsmorgen(?:s)?\b", "\bneujahr(?:s|stag(?:e?s)?)?\b"]
 DIM ZEIT_FESTTAGE AS ARRAY OF STRING = ["abends 24.12.", "24.12.", "nachts 24.12.", "25.12.", "26.12.", "26.12.", "25.12.", "abends 31.12.", "nachts 31.12.", "31.12.", "morgens 1.1.", "1.1."]
 
 CONST MONATSWORT = "(jan(?:uar)?|jän(?:ner)?|feb(?:ruar)?|mär(?:z)?|apr(?:il)?|mai|juni?|juli?|aug(?:ust)?|sept?(?:ember)?|okt(?:ober)?|nov(?:ember)?|dez(?:ember)?)\b\.?"

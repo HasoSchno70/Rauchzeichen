@@ -47,7 +47,7 @@ Weihnachten 1923 -> 25. Dezember 1923 | tag | -1  | Dienstag | TRUE
 === feste feiertage als tag
 IMPORT "rz.dh"
 DIM t AS STRING
-FOR EACH t IN ["Heiligabend 1923", "am Heiligen Abend", "Weihnachtsabend 1923", "in der Heiligen Nacht 1923", "Christnacht", "1. Weihnachtstag 1923, früh", "am zweiten Weihnachtsfeiertag 1923", "Stephanstag", "Weihnachten", "Silvester 1923, kurz vor Mitternacht", "Silvesterabend 1923", "Silvesternacht", "Neujahr 1924", "Neujahrsmorgen 1924", "Neujahrstag, 14 Uhr", "Weihnachtsferien 1923"]
+FOR EACH t IN ["Heiligabend 1923", "am Heiligen Abend", "Weihnachtsabend 1923", "in der Heiligen Nacht 1923", "Christnacht", "1. Weihnachtstag 1923, früh", "am zweiten Weihnachtsfeiertag 1923", "Stephanstag", "Weihnachten", "Silvester 1923, kurz vor Mitternacht", "Silvesterabend 1923", "Silvesternacht", "Neujahr 1924", "Neujahrsmorgen 1924", "Neujahrstag, 14 Uhr", "am Abend des zweiten Weihnachtstags 1923", "Mittag des ersten Weihnachtstages 1923", "am Morgen des Silvestertags 1923", "Neujahrsmorgens 1924", "Weihnachtsferien 1923"]
     DIM z AS Zeitangabe = zeitLesen(t)
     PRINT t; " -> "; zeitTitel$(z); " | "; z.genau; " | "; z.minute; " "; z.uhr; " | "; zeitWochentag$(z)
 NEXT
@@ -70,6 +70,10 @@ Silvesternacht -> 31. Dezember | tag | 1380 nachts |
 Neujahr 1924 -> 1. Januar 1924 | tag | -1  | Dienstag
 Neujahrsmorgen 1924 -> 1. Januar 1924 | tag | 420 morgens | Dienstag
 Neujahrstag, 14 Uhr -> 1. Januar | tag | 840 14 Uhr | 
+am Abend des zweiten Weihnachtstags 1923 -> 26. Dezember 1923 | tag | 1140 abends | Mittwoch
+Mittag des ersten Weihnachtstages 1923 -> 25. Dezember 1923 | tag | 720 mittags | Dienstag
+am Morgen des Silvestertags 1923 -> 31. Dezember 1923 | tag | 420 morgens | Montag
+Neujahrsmorgens 1924 -> 1. Januar 1924 | tag | 420 morgens | Dienstag
 Weihnachtsferien 1923 -> 1923 | jahr | -1  | 
 
 === was kein tag ist
