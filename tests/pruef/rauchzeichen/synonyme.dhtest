@@ -123,6 +123,30 @@ IMPORT "{sammlung}/_synonyme.dh"
   genauer Kate:Kate,Gebäude
 Heim, Gebäude, Der alte Bau, Geschlecht, Die alte Sippe, Der alte Stamm
 
+=== ordnen: in klammern vor der hauptform steht die bedeutung
+' "billig (preiswert) (Hauptform)": die Klammer sagt, welches "billig" gemeint
+' ist -- kein Hinweis wie "ugs.", die Gruppe ist nicht fern. Eine Ergaenzung
+' wie "(sein)" und ein Hinweis mit Punkt ("mil.") bleiben, was sie waren.
+IMPORT "rz.dh"
+WRITEALL("a.dat", JOIN$(["UTF-8", "-|abgedroschen|banal|seicht|billig (ugs.)|platt (ugs.)", "-|niveaulos (geh., Hauptform)|billig|flach|platt|primitiv|schlecht|seicht", "-|billig (geringwertig) (Hauptform)|dürftig|minderwertig|schlecht|zweitklassig", "-|billig (preiswert) (Hauptform)|bezahlbar|erschwinglich|günstig|preiswert", "-|billig (sein) (Hauptform)|wenig kosten", "-|billig (für jemanden) (Hauptform)|vorteilhaft", "-|billig (einer Person) (Hauptform)|kleinlich", "-|billig (mil.) (Hauptform)|kriegsmäßig"], LF) + LF, "utf-8")
+DIM w AS Synonymwort = wortDa("Das war früher ^billiger.", "de")
+DIM b AS Bedeutung
+FOR EACH b IN alleBedeutungen("a.dat", w.gruende, w.form)
+    PRINT IIF(b.haupt, "* ", "  "); b.art; " "; b.sinn; ":"; JOIN$([s.wort FOR s IN b.woerter], ",")
+NEXT
+PRINT JOIN$([t.zeigt FOR t IN besteTausche("Das war früher billiger.", w, alleBedeutungen("a.dat", w.gruende, w.form), "de", 6)], ", ")
+--- datei rz.dh
+IMPORT "{sammlung}/_synonyme.dh"
+--- erwartet
+* nah schlecht:schlecht,dürftig,minderwertig,zweitklassig,seicht,platt,flach,primitiv,niveaulos
+* nah bezahlbar:bezahlbar,erschwinglich,günstig,preiswert
+* nah kleinlich:kleinlich
+  fern seicht:seicht,platt,abgedroschen,banal
+  fern vorteilhaft:vorteilhaft
+  fern wenig kosten:wenig kosten
+  fern kriegsmäßig:kriegsmäßig
+schlechter, dürftiger, minderwertiger, bezahlbarer, erschwinglicher, günstiger
+
 === ordnen: die mitte vor ihren arten
 ' "sagen" ist kein Hauptwort einer Gruppe, aber seine Arten ("plappern",
 ' "schwatzen") nennen "reden, sprechen" als Oberbegriff: das ist, was es heisst

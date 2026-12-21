@@ -194,6 +194,16 @@ FUNCTION synLesen(eintrag AS STRING) AS Synonym
     RETURN NEW Synonym(TRIM$(REGEX_REPLACE(wort, "\s+", " ")), JOIN$(hinweise, ", "), ober)
 END FUNCTION
 
+' Was vor "(Hauptform)" in Klammern steht, sagt meist, welche Bedeutung gemeint
+' ist: "billig (preiswert)", "Anwesenheit (einer Person)". Ein Hinweis hat einen
+' Punkt ("mil."); eine Ergaenzung ist ein Verb ("(sein)", "(es angelegt haben
+' auf)") oder ein Verhaeltniswort ("(über)", "(für jemanden)") -- die bleiben.
+FUNCTION synBedeutungsangabe(feld AS STRING, hinweis AS STRING) AS BOOLEAN
+    IF hinweis = "" OR INSTR(hinweis, ".") >= 0 THEN RETURN FALSE
+    IF NOT REGEX_TEST(TRIM$(feld), "\) \(Hauptform\)$") THEN RETURN FALSE
+    RETURN NOT REGEX_TEST(hinweis, "^(?:(?:sein|haben|es|sich|lassen|können|werden)(?:\s|$)|(?:an|auf|aus|bei|für|gegen|in|mit|nach|über|um|von|vor|zu)(?:\s+(?:jemand\w*|etwas))?$)")
+END FUNCTION
+
 FUNCTION bedeutungen(datei AS STRING, wort AS STRING) AS ARRAY OF Bedeutung
     DIM aus AS ARRAY OF Bedeutung
     IF datei = "" OR wort = "" THEN RETURN aus
@@ -216,6 +226,8 @@ FUNCTION bedeutungen(datei AS STRING, wort AS STRING) AS ARRAY OF Bedeutung
                 IF synLesen(REGEX_REPLACE(TRIM$(felder[i]), "^\((?:der|die|das|ein|eine|sich)\) ", "")).wort = wort THEN s.wort = wort
             END IF
             IF s.wort = wort THEN
+                ' "billig (preiswert) (Hauptform)": welches "billig" gemeint ist, kein Hinweis
+                IF synBedeutungsangabe(felder[i], s.hinweis) THEN s.hinweis = ""
                 ' nur nebenher ihr Oberbegriff ("Bude (ugs.) (Oberbegriff)") ist auch fern
                 b.art = IIF(s.hinweis <> "", "fern", IIF(s.ober, "genauer", "nah"))
                 b.eigen = s.hinweis

@@ -756,7 +756,9 @@ wird „und die Bahn fuhr“, aus „im Zug“ „in der Bahn“. `Strg+Z` nimmt
   gewählte Wiederholung. Wörter vom selben Stamm sind nicht darunter.
 - **Was das Wort zuerst heißt, steht vorn:** Wo das Wörterbuch es als Hauptform
   führt, kommt diese Bedeutung zuerst, samt ihrer Oberbegriffe – für „das alte Haus“
-  „Heim“, „Gebäude“ und „Bau“, erst danach „Familie“.
+  „Heim“, „Gebäude“ und „Bau“, erst danach „Familie“. Auch wenn es dazuschreibt,
+  welche Bedeutung gemeint ist: „billig (preiswert)“ bringt für „Das war früher
+  billiger“ „günstiger“ und „erschwinglicher“, „neu (unbenutzt)“ „ungebraucht“.
   Ebenso, wovon die anderen Bedeutungen Arten sind: zu „sagte“ zuerst „sprach,
   redete“, danach „dozierte, plapperte“.
 - **Ein anderes Wort bleibt draußen:** „Tag (engl.)“ ist nicht der Tag – „Etikett“
