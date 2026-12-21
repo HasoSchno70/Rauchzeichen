@@ -130,6 +130,45 @@ um 1 Uhr mittags, Tag 2 -> Tag 2 | 780 13 Uhr
 21 Uhr abends, Tag 2 -> Tag 2 | 1260 21 Uhr
 um 12 Uhr nachts, Tag 2 -> Tag 2 | 1440 24 Uhr
 
+=== weitere feiertage, auch bewegliche
+' Feste Tage wie Dreikoenig und Allerheiligen; Ostern und was daran haengt rechnet
+' sich aus dem Jahr (1818 und 2285 das frueheste), die Advente vom 25. Dezember
+' zurueck. Ohne Jahr oder vor 1583 laesst sich der Tag nicht sagen. Die
+' Neujahrsnacht ist die Nacht zum Neujahrstag; Mariae ist nicht Christi Himmelfahrt.
+IMPORT "rz.dh"
+DIM t AS STRING
+FOR EACH t IN ["am Dreikönigstag 1924", "Allerseelen 1923", "Martini 1923", "Nikolausabend 1923", "Tag der Arbeit 1924", "Neujahrsnacht 1924", "Ostern 1924", "Ostermontag 1924, früh", "Karfreitag 1924", "Pfingsten 1924", "Christi Himmelfahrt 1924", "Mariä Himmelfahrt 1924", "Fronleichnam 1924", "Rosenmontag 1924", "der 3. Advent 1923", "4. Advent 1922", "Ostern 1818", "Ostern 2285", "Ostern 2024", "1924, Ostern", "zwei Tage nach Ostern 1924", "Ostern", "Ostern 1500"]
+    DIM z AS Zeitangabe = zeitLesen(t)
+    PRINT t; " -> "; zeitTitel$(z); " | "; z.minute; " "; z.uhr
+NEXT
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/zeitangabe.dh"
+--- erwartet
+am Dreikönigstag 1924 -> 6. Januar 1924 | -1 
+Allerseelen 1923 -> 2. November 1923 | -1 
+Martini 1923 -> 11. November 1923 | -1 
+Nikolausabend 1923 -> 5. Dezember 1923 | 1140 abends
+Tag der Arbeit 1924 -> 1. Mai 1924 | -1 
+Neujahrsnacht 1924 -> 31. Dezember 1923 | 1380 nachts
+Ostern 1924 -> 20. April 1924 | -1 
+Ostermontag 1924, früh -> 21. April 1924 | 360 früh
+Karfreitag 1924 -> 18. April 1924 | -1 
+Pfingsten 1924 -> 8. Juni 1924 | -1 
+Christi Himmelfahrt 1924 -> 29. Mai 1924 | -1 
+Mariä Himmelfahrt 1924 -> 15. August 1924 | -1 
+Fronleichnam 1924 -> 19. Juni 1924 | -1 
+Rosenmontag 1924 -> 3. März 1924 | -1 
+der 3. Advent 1923 -> 16. Dezember 1923 | -1 
+4. Advent 1922 -> 24. Dezember 1922 | -1 
+Ostern 1818 -> 22. März 1818 | -1 
+Ostern 2285 -> 22. März 2285 | -1 
+Ostern 2024 -> 31. März 2024 | -1 
+1924, Ostern -> 20. April 1924 | -1 
+zwei Tage nach Ostern 1924 -> 22. April 1924 | -1 
+Ostern ->  | -1 
+Ostern 1500 -> 1500 | -1 
+
 === was kein tag ist
 IMPORT "rz.dh"
 DIM t AS STRING
