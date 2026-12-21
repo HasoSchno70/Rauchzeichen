@@ -128,6 +128,7 @@ END FUNCTION
 ' hinter der Marke blieb der Text, wie er war. TRUE = erledigt.
 FUNCTION tabelleGetippt(t AS STRING, vorher AS STRING, pos AS INTEGER, n AS INTEGER) AS BOOLEAN
     IF n = 0 OR pos < 0 OR pos > LEN(t) THEN RETURN FALSE
+    IF tabelleReihenDazu(t, vorher, pos) THEN RETURN TRUE
     DIM a AS INTEGER = zeilenAnfang(t, pos)
     IF NOT tabellenZeile(MID$(t, a, zeilenEnde(t, a) - a)) THEN RETURN FALSE
     DIM hinten AS INTEGER = LEN(t) - pos
@@ -189,6 +190,49 @@ FUNCTION tabelleGetippt(t AS STRING, vorher AS STRING, pos AS INTEGER, n AS INTE
     ELSE
         tabelleSchrittMerken(t, tippStand, pos, e.selVon)
     END IF
+    RETURN TRUE
+END FUNCTION
+
+' Mehrere Reihen auf einmal (Strg+V, Ziehen): endet das Eingefuegte in einer
+' Tabelle, stehen die Spalten gleich wieder untereinander -- ein eigener Schritt fuer Strg+Z, wie "Spalten ausrichten".
+' Die Marke bleibt in ihrer Zeile, hinter einem Zeilenende am Anfang der
+' naechsten.
+FUNCTION tabelleReihenDazu(t AS STRING, vorher AS STRING, pos AS INTEGER) AS BOOLEAN
+    DIM hinten AS INTEGER = LEN(t) - pos
+    IF hinten > LEN(vorher) OR MID$(t, pos) <> RIGHT$(vorher, hinten) THEN RETURN FALSE
+    DIM gleich AS INTEGER = 0
+    DIM bis AS INTEGER = MIN(pos, LEN(vorher) - hinten)
+    WHILE gleich < bis
+        DIM m AS INTEGER = (gleich + bis + 1) \ 2
+        IF LEFT$(t, m) = LEFT$(vorher, m) THEN gleich = m ELSE bis = m - 1
+    WEND
+    DIM dazu AS STRING = MID$(t, gleich, pos - gleich)
+    ' eine Reihe kam mit (die Eingabetaste allein macht ihre eigene)
+    IF INSTR(dazu, LF) < 0 OR INSTR(dazu, "|") < 0 THEN RETURN FALSE
+    DIM ende AS INTEGER = IIF(RIGHT$(dazu, 1) = LF, pos - 1, pos)
+    DIM e AS Ersatz = tabelleGlatt(t, ende)
+    IF e = NIL THEN RETURN FALSE
+    IF INSTR(MID$(t, e.von, e.bis - e.von), NAHT) >= 0 THEN RETURN FALSE
+    ' die Zeile der Marke in der Tabelle, und wie weit sie darin steht
+    DIM reihe AS INTEGER = LEN(SPLIT$(MID$(t, e.von, pos - e.von), LF)) - 1
+    DIM spalte AS INTEGER = pos - zeilenAnfang(t, pos)
+    GTK_TEXT_REPLACE(blatt, e.von, e.bis, e.text)
+    tippStand = LEFT$(t, e.von) + e.text + MID$(t, e.bis)
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(e.text, LF)
+    DIM marke AS INTEGER = e.von
+    DIM i AS INTEGER
+    FOR i = 0 TO MIN(reihe, LEN(zeilen)) - 1
+        marke = marke + LEN(zeilen[i]) + 1
+    NEXT
+    ' am Zeilenende bleibt sie am Ende, am Anfang am Anfang, sonst in ihrer Zelle
+    IF reihe < LEN(zeilen) AND pos = zeilenEnde(t, pos) THEN
+        marke = marke + LEN(zeilen[reihe])
+    ELSEIF spalte > 0 THEN
+        marke = e.selVon
+    END IF
+    marke = MIN(marke, LEN(tippStand))
+    GTK_TEXT_SET_CURSOR(blatt, marke)
+    tabelleSchrittMerken(t, tippStand, pos, marke)
     RETURN TRUE
 END FUNCTION
 

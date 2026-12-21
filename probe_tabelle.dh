@@ -165,6 +165,37 @@ SUB probeTabelleSchritt()
             tbSehen("Strg+Z in der Zelle")
             imVerlauf(FALSE)
             tbSehen("Strg+Y in der Zelle")
+            ' mehrere Reihen auf einmal eingefuegt: gleich ausgerichtet, Strg+Z nimmt
+            ' erst das Ausrichten, dann das Eingefuegte zurueck
+            textSetzen("| Was | Preis |" + LF + "| --- | ----- |" + LF + "| Tee | 20    |" + LF + LF + "Danach.")
+            DIM hinterTee AS INTEGER = INSTR(letzterText, "20    |") + 7
+            einfuegenKam = TRUE
+            DIM reihen AS STRING = LF + "| Suppe für zwei | 1 Mark |" + LF + "| Brot | 15 |"
+            GTK_TEXT_REPLACE(blatt, hinterTee, hinterTee, reihen)
+            tbAenderung(hinterTee + LEN(reihen))
+            tbSehen("Reihen eingefuegt")
+            imVerlauf(TRUE)
+            tbSehen("Strg+Z Ausrichten")
+            imVerlauf(TRUE)
+            tbSehen("Strg+Z Eingefuegtes")
+            ' und am Anfang einer Zeile, mit dem Zeilenende dahinter
+            textSetzen("| Was | Preis |" + LF + "| --- | ----- |" + LF + "| Tee | 20    |" + LF + LF + "Danach.")
+            DIM vorTee AS INTEGER = INSTR(letzterText, "| Tee")
+            einfuegenKam = TRUE
+            reihen = "| Kerze | 5 |" + LF + "| Suppe | 1 Mark |" + LF
+            GTK_TEXT_REPLACE(blatt, vorTee, vorTee, reihen)
+            tbAenderung(vorTee + LEN(reihen))
+            tbSehen("Davor eingefuegt")
+            GTK_TEXT_SET_CURSOR(blatt, 0)
+            imVerlauf(TRUE)
+            tbSehen("Strg+Z davor")
+            ' ausserhalb einer Tabelle bleibt Eingefuegtes, wie es kam
+            textSetzen("Text." + LF + LF + "Danach.")
+            einfuegenKam = TRUE
+            reihen = LF + "| a | bbb |" + LF + "| c |"
+            GTK_TEXT_REPLACE(blatt, 5, 5, reihen)
+            tbAenderung(5 + LEN(reihen))
+            tbSehen("Ohne Tabelle")
             ' der Rechtsklick gilt der Reihe, auf die er fiel -- die Marke steht darunter im Text
             textSetzen("| a | b |" + LF + "|---|---|" + LF + "| x | y |" + LF + LF + "Danach.")
             GTK_TEXT_SET_CURSOR(blatt, LEN(letzterText))

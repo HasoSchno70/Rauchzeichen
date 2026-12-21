@@ -407,7 +407,9 @@ fester Schriftbreite auf hellem Grund, der Kopf fett, die Striche blass.
   Ausrichten in einem Schritt zurück, und die Schreibmarke steht wieder dort,
   wo man getippt hat. Ebenso nach dem Ersetzen – einzeln, alle
   im Text oder im ganzen Projekt – und nach einer Korrektur oder einem anderen
-  Wort aus dem Kontextmenü. Was von außen kommt, richtet
+  Wort aus dem Kontextmenü. Mehrere Reihen auf einmal eingefügt stehen
+  ebenfalls gleich untereinander; das erste `Strg+Z` nimmt dort nur das
+  Ausrichten zurück. Was sonst von außen kommt, richtet
   *Tabelle bearbeiten → Spalten ausrichten*.
 - **Tab** springt in die nächste Zelle und markiert ihren Text, hinter der
   letzten kommt eine neue Reihe; **Umschalt+Tab** geht zurück. Die

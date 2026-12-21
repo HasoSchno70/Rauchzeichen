@@ -3714,6 +3714,12 @@ Auswahl geloescht: | Was        | Wie viel |/| ---------- | -------- |/| Mütze[
 Ueberschrieben: | Was         | Wie viel |/| ----------- | -------- |/| Mütze Wolle[] | 3 Stück  |//Danach.
 Strg+Z in der Zelle: | Wasse[]       | Wie viel |/| ----------- | -------- |/| Mütze Wolle | 3 Stück  |//Danach.
 Strg+Y in der Zelle: | Wasser[]      | Wie viel |/| ----------- | -------- |/| Mütze Wolle | 3 Stück  |//Danach.
+Reihen eingefuegt: | Was            | Preis  |/| -------------- | ------ |/| Tee            | 20     |/| Suppe für zwei | 1 Mark |/| Brot           | 15     |[]//Danach.
+Strg+Z Ausrichten: | Was | Preis |/| --- | ----- |/| Tee | 20    |/| Suppe für zwei | 1 Mark |/| Brot | 15 |[]//Danach.
+Strg+Z Eingefuegtes: | Was | Preis |/| --- | ----- |/| Tee | 20    |[]//Danach.
+Davor eingefuegt: | Was   | Preis  |/| ----- | ------ |/| Kerze | 5      |/| Suppe | 1 Mark |/[]| Tee   | 20     |//Danach.
+Strg+Z davor: | Was | Preis |/| --- | ----- |/| Kerze | 5 |/| Suppe | 1 Mark |/[]| Tee | 20    |//Danach.
+Ohne Tabelle: Text./| a | bbb |/| c |[]//Danach.
 Reihe am Klick: | a   | b   |/| --- | --- |/| x   | y   |/| []    |     |//Danach.
 Ohne Trennzeile: FALSE
 Tab ohne Tabelle: | k	[]ein Kopf/Text
