@@ -486,3 +486,17 @@ nah silent: silent, calm, hushed, still,
 nah silence: silence, hush, sound ^,
 Quiet,quiet
 Silent, Calm, Hushed, Silence, Hush, Still
+
+=== tauschen: in verfolgten aenderungen bleibt die steigerung
+' "teurer" ersetzt ein gestrichenes Wort: die Zeichen davor ({++, {~~...~>)
+' gehoeren nicht zum Satz, nach dem gebeugt wird
+IMPORT "rz.dh"
+tauschen("„Das war früher {--billiger--}{++^teurer++}.“", "hochpreisig")
+tauschen("„Das war früher {~~billiger~>^teurer~~}.“", "hochpreisig")
+tauschen("Die {++alten ^Häuser++} brannten.", "Hütte")
+--- datei rz.dh
+IMPORT "{sammlung}/_synonyme.dh"
+--- erwartet
+„Das war früher {--billiger--}{++hochpreisiger++}.“ [hochpreisiger]
+„Das war früher {~~billiger~>hochpreisiger~~}.“ [hochpreisiger]
+Die {++alten Hütten++} brannten. [Hütten]
