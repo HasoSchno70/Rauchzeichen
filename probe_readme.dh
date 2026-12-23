@@ -1,0 +1,112 @@
+' Rauchzeichen -- die Bilder fuer das README (--readme ORDNER BUCH): stellt die
+' Bereiche nacheinander ein und legt von jedem ein Bild in den Ordner.
+'
+'   RAUCHZEICHEN_DATEN=<leerer Ordner> dhrt run main.dh -- --readme bilder "Kopie/Nebel über Kalmar"
+'
+' Immer mit einer KOPIE von beispiel/Nebel über Kalmar: das Programm sichert
+' von selbst. Ohne eigenen Datenordner bricht es ab, sonst stuenden fremde
+' Texte auf den Bildern. Bedient wird wie in den Proben, ohne Dialoge.
+
+SUB readmeFoto(name AS STRING)
+    GTK_SNAPSHOT(fenster, readmeOrdner + "/" + name + ".png")
+    PRINT "Bild "; name
+END SUB
+
+SUB readmeSzene(titel AS STRING)
+    DIM e AS Eintrag
+    FOR EACH e IN buch.liste
+        IF e.titel = titel THEN PRINT titel; " "; szeneOeffnen(e)
+    NEXT
+END SUB
+
+' Ein paar Wochen, in denen geschrieben wurde -- erfunden, bis heute
+SUB readmeSchreibtage()
+    DIM i AS INTEGER
+    FOR i = 29 TO 0 STEP -1
+        DIM n AS INTEGER = 90 + (i * 137) MOD 410
+        IF i MOD 7 <> 3 THEN PRINT tagZaehlen(schreibtage, tagDatum$(tagZahl(heute$()) - i), projektDatei$(buch), n);
+    NEXT
+    PRINT
+END SUB
+
+' Vier Seiten des fertigen Buchs nebeneinander, gesetzt wie beim Ausgeben als PDF:
+' Titel, Inhalt und der Anfang des ersten Kapitels
+SUB readmeBuch()
+    DIM b AS Buchtext = ausgabeBuch()
+    DIM w AS Ausgabewahl = ausJetzt
+    DIM s AS Satz = satzPdf(b, buchseite("a5", w.schrift, w.punkt, TRUE, TRUE, ausgabeMuster("de")), ausSchriften)
+    PRINT "Seiten "; PDF_PAGE_COUNT(s.p)
+    CONST SEITE_B = 340
+    CONST LUFT = 20
+    DIM hoch AS INTEGER = INT(SEITE_B * 210 / 148)
+    DIM bild AS IMAGE = IMAGE_NEW(4 * SEITE_B + 5 * LUFT, hoch + 2 * LUFT, RGB(205, 220, 219))
+    DIM i AS INTEGER
+    FOR i = 0 TO 3
+        DIM blattBild AS IMAGE = PDF_PREVIEW(s.p, [1, 5, 8, 9][i], SEITE_B)
+        IMAGE_DRAW_IMAGE(bild, blattBild, LUFT + i * (SEITE_B + LUFT), LUFT)
+        IMAGE_FREE(blattBild)
+    NEXT
+    IMAGE_SAVE(bild, readmeOrdner + "/buch.png")
+    IMAGE_FREE(bild)
+    PDF_FREE(s.p)
+END SUB
+
+SUB probeReadmeSchritt()
+    schritt = schritt + 1
+    DIM warten AS INTEGER = 900
+    SELECT CASE schritt
+        CASE 1
+            readmeSzene("Der letzte Dampfer")
+            GTK_SET_CHECKED(kSzene, TRUE)
+            rechtsSetzen("szene", TRUE)
+        CASE 2
+            readmeFoto("schreiben")
+            GTK_SET_CHECKED(kPinn, TRUE)
+        CASE 3
+            readmeFoto("pinnwand")
+            GTK_SET_CHECKED(kStrang, TRUE)
+        CASE 4
+            readmeFoto("zeitstrahl")
+            GTK_SET_CHECKED(kBrett, TRUE)
+        CASE 5
+            rechtsSetzen("szene", FALSE)
+            brAlles = TRUE
+        CASE 6
+            readmeFoto("beziehungen")
+            GTK_SET_CHECKED(kSchreiben, TRUE)
+        CASE 7
+            rechtsSetzen("karten", TRUE)
+            DIM k AS Karte
+            FOR EACH k IN karten
+                IF k.name = "Tilda Berg" THEN karteZeigen(k)
+            NEXT
+        CASE 8
+            readmeFoto("karten")
+            readmeSchreibtage()
+            rechtsSetzen("statistik", TRUE)
+        CASE 9
+            readmeFoto("statistik")
+            rechtsSetzen("recherche", TRUE)
+        CASE 10
+            GTK_SET_CHECKED(kNacht, TRUE)
+        CASE 11
+            readmeFoto("nacht")
+            GTK_SET_CHECKED(kNacht, FALSE)
+            readmeBuch()
+            ' Fehler, wie sie beim Schreiben passieren
+            readmeSzene("Das Logbuch")
+        CASE 12
+            GTK_SET_TEXT(blatt, letzterText + LF + LF + "Das kleinen Boot fuhr hinaus. Sie wartete, weil er war unsicher. Der Netz hing leer im Wind,und die Luft roch nach Schneee.")
+            beiSignal("getippt", "changed")
+            GTK_SET_CHECKED(kKorr, TRUE)
+            rechtsSetzen("korrektur", TRUE)
+        CASE 13, 14
+        CASE 15
+            readmeFoto("korrektur")
+            rechtsSetzen("korrektur", FALSE)
+        CASE 16
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(warten, "probe")
+END SUB
