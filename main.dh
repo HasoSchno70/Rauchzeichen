@@ -206,6 +206,7 @@ DIM probeFormat AS BOOLEAN = FALSE
 DIM probeTabelle AS BOOLEAN = FALSE
 DIM probeAenderungen AS BOOLEAN = FALSE
 DIM probeStart AS BOOLEAN = FALSE
+DIM readmeOrdner AS STRING = ""     ' --readme: dorthin kommen die Bilder fuer das README
 DIM startDatei AS STRING = ""
 DIM ai AS INTEGER
 FOR ai = 0 TO ARGC() - 1
@@ -334,6 +335,14 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-start" THEN
         probe = TRUE
         probeStart = TRUE
+    ELSEIF ARG$(ai) = "--readme" AND ai + 1 < ARGC() THEN
+        probe = TRUE
+        ai = ai + 1
+        readmeOrdner = ARGPATH$(ai)
+        IF ENV_GET$("RAUCHZEICHEN_DATEN", "") = "" THEN
+            PRINT "--readme braucht RAUCHZEICHEN_DATEN mit einem eigenen Ordner"
+            END
+        END IF
     ELSEIF LEFT$(ARG$(ai), 2) <> "--" THEN
         startDatei = ARGPATH$(ai)
     END IF
@@ -2121,6 +2130,10 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
                 RETURN TRUE              ' Fenster bleibt offen
             END IF
         CASE "probe"
+            IF readmeOrdner <> "" THEN
+                probeReadmeSchritt()
+                RETURN FALSE
+            END IF
             IF probeTabelle THEN
                 probeTabelleSchritt()
                 RETURN FALSE
@@ -2347,6 +2360,7 @@ IMPORT "probe_format.dh"
 IMPORT "probe_tabelle.dh"
 IMPORT "probe_aenderungen.dh"
 IMPORT "probe_start.dh"
+IMPORT "probe_readme.dh"
 
 GTK_TIMEOUT(TAKT_MS, "takt")
 IF probe THEN GTK_TIMEOUT(TAKT_MS * 2, "probe")
