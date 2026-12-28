@@ -49,14 +49,13 @@ END SUB
 ' Die Treffer auf dem Blatt
 SUB psMarkieren()
     GTK_TEXT_TAG_REMOVE(blatt, "fund")
-    DIM n AS INTEGER = LEN(GTK_GET_TEXT$(psFeld))
     DIM s AS Fundszene
     DIM p AS INTEGER
     FOR EACH s IN psFund.szenen
         IF s.eintrag = offenEintrag OR stueckVon(s.eintrag) >= 0 THEN
             DIM ab AS INTEGER = blattSzeneAb(s.eintrag)
             FOR EACH p IN s.stellen
-                GTK_TEXT_TAG_APPLY(blatt, "fund", ab + p, ab + p + n)
+                GTK_TEXT_TAG_APPLY(blatt, "fund", ab + p, ab + p + s.laenge)
             NEXT
         END IF
     NEXT
@@ -65,18 +64,17 @@ END SUB
 ' Der Treffer, der auf dem Blatt ausgewaehlt ist; -1 = keiner
 FUNCTION psGewaehlt() AS INTEGER
     DIM a AS INTEGER = auswahlVon()
-    IF auswahlBis() - a <> LEN(GTK_GET_TEXT$(psFeld)) THEN RETURN -1
     DIM i AS INTEGER = trefferNach(psFund, stelleVon(offenEintrag), a, TRUE)
     IF i < 0 THEN RETURN -1
     DIM s, n AS INTEGER
     (s, n) = trefferBei(psFund, i)
     IF psFund.szenen[s].eintrag <> offenEintrag OR psFund.szenen[s].stellen[n] <> a THEN RETURN -1
+    IF auswahlBis() - a <> psFund.szenen[s].laenge THEN RETURN -1
     RETURN i
 END FUNCTION
 
 ' Je Szene eine Ueberschrift, darunter ihre Treffer mit etwas Text davor und danach
 SUB psListeZeigen()
-    DIM laenge AS INTEGER = LEN(GTK_GET_TEXT$(psFeld))
     DIM zeilen AS ARRAY OF INTEGER
     DIM texte AS ARRAY OF STRING
     DIM s AS Fundszene
@@ -89,7 +87,7 @@ SUB psListeZeigen()
         FOR EACH p IN s.stellen
             IF zahl >= PS_ZEILEN THEN EXIT FOR
             DIM vorn, mittig, hinten AS STRING
-            (vorn, mittig, hinten) = fundAuszug(s.text, p, laenge)
+            (vorn, mittig, hinten) = fundAuszug(s.text, p, s.laenge)
             ARRAY_PUSH(zeilen, zahl)
             ARRAY_PUSH(texte, "t" + CHR$(9) + xmlText$(vorn) + "<b>" + xmlText$(mittig) + "</b>" + xmlText$(hinten))
             zahl = zahl + 1
@@ -222,6 +220,7 @@ FUNCTION psSpringen(i AS INTEGER) AS BOOLEAN
     (s, n) = trefferBei(psFund, i)
     DIM ziel AS Eintrag = psFund.szenen[s].eintrag
     DIM stelle AS INTEGER = psFund.szenen[s].stellen[n]
+    DIM laenge AS INTEGER = psFund.szenen[s].laenge
     uebersichtSetzen(FALSE)
     IF ziel <> offenEintrag THEN
         DIM feld AS GTKWIDGET = psFeldJetzt()
@@ -231,7 +230,7 @@ FUNCTION psSpringen(i AS INTEGER) AS BOOLEAN
         IF feld <> NIL THEN GTK_SET_PROPERTY(feld, "has-focus", TRUE)
     END IF
     stelle = blattSzeneAb(ziel) + stelle
-    stelleMarkieren(stelle, stelle + LEN(GTK_GET_TEXT$(psFeld)))
+    stelleMarkieren(stelle, stelle + laenge)
     GTK_TEXT_SCROLL_TO(blatt, stelle, 0.35)
     psStandZeigen()
     RETURN TRUE
@@ -258,7 +257,7 @@ SUB psErsetzen()
     END IF
     DIM p AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
     DIM durch AS STRING = GTK_GET_TEXT$(psErsetz)
-    DIM ende AS INTEGER = blattErsetzen(p, p + LEN(GTK_GET_TEXT$(psFeld)), durch)
+    DIM ende AS INTEGER = blattErsetzen(p, auswahlBis() - auswahlVon() + p, durch)
     GTK_TEXT_SET_CURSOR(blatt, ende)
     textHolen()
     auszeichnen()
@@ -324,7 +323,7 @@ FUNCTION psAllesErsetzen() AS BOOLEAN
     DIM such AS STRING = GTK_GET_TEXT$(psFeld)
     DIM durch AS STRING = GTK_GET_TEXT$(psErsetz)
     DIM titel AS ARRAY OF Umschrift = titelUmschriften(psFund, such, GTK_GET_CHECKED(psGenau), GTK_GET_CHECKED(psWort), durch)
-    DIM liste AS ARRAY OF Umschrift = umschriften(psFund, LEN(such), durch, aendVerfolgen)
+    DIM liste AS ARRAY OF Umschrift = umschriften(psFund, durch, aendVerfolgen)
     IF LEN(liste) > 0 THEN
         IF NOT psUmschreiben(liste) THEN RETURN FALSE
     END IF

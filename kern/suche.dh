@@ -2,11 +2,25 @@
 '
 ' Gross und klein gelten gleich, ausser `genau`; `wort` nimmt nur ganze
 ' Woerter. Fundstellen zaehlen Zeichen ab 0.
+'
+' Wer mit geraden Zeichen sucht, findet auch die gesetzten: ' findet ’ ‘ ‚,
+' " findet „ “ ” » «, - findet – und —, ein Leerzeichen das feste, ... die …
+' Ein gesetztes Zeichen im Gesuchten meint nur sich selbst; ebenso ein
+' gerades, wenn kein Buchstabe und keine Ziffer dabei ist: wer nur " oder -
+' ersetzt, will genau dieses Zeichen loswerden.
+
+CONST SUCH_PUNKTE = "..."
 
 ' Alle Fundstellen, ohne Ueberlappung
-FUNCTION fundstellen(text AS STRING, suche AS STRING, genau AS BOOLEAN = FALSE, wort AS BOOLEAN = FALSE) AS ARRAY OF INTEGER
+' `streng`: jedes Zeichen meint nur sich selbst
+FUNCTION fundstellen(text AS STRING, suche AS STRING, genau AS BOOLEAN = FALSE, wort AS BOOLEAN = FALSE, streng AS BOOLEAN = FALSE) AS ARRAY OF INTEGER
     DIM f AS ARRAY OF INTEGER
     IF suche = "" THEN RETURN f
+    IF NOT streng AND REGEX_TEST(suche, "[\p{L}\p{N}]") THEN
+        suche = gesucht$(text, suche)
+        text = gerade$(text, suche)
+        suche = gerade$(suche, suche)
+    END IF
     text = ohneBildwege$(text, CHR$(1))     ' der Name einer Bilddatei ist kein Text
     text = aenderungenGedeckt$(text, CHR$(1))   ' was geloescht ist, auch nicht
     DIM t AS STRING = LOWER$(text)
@@ -26,6 +40,37 @@ FUNCTION fundstellen(text AS STRING, suche AS STRING, genau AS BOOLEAN = FALSE, 
         END IF
     WEND
     RETURN f
+END FUNCTION
+
+' Wonach in diesem Text zu suchen ist: stehen dort nur die gesetzten drei
+' Punkte, sind die getippten sie
+FUNCTION gesucht$(text AS STRING, suche AS STRING) AS STRING
+    IF INSTR(suche, SUCH_PUNKTE) < 0 OR INSTR(text, SUCH_PUNKTE) >= 0 THEN RETURN suche
+    IF NOT REGEX_TEST(suche, "[\p{L}\p{N}]") THEN RETURN suche
+    RETURN REPLACE$(suche, SUCH_PUNKTE, "…")
+END FUNCTION
+
+' So viele Zeichen hat ein Fund in diesem Text
+FUNCTION fundLaenge(text AS STRING, suche AS STRING) AS INTEGER
+    RETURN LEN(gesucht$(text, suche))
+END FUNCTION
+
+' Der Text mit geraden Zeichen, wo auch im Gesuchten eines steht; gleich lang
+FUNCTION gerade$(text AS STRING, suche AS STRING) AS STRING
+    DIM z AS STRING
+    IF INSTR(suche, "'") >= 0 THEN
+        FOR EACH z IN ["’", "‘", "‚", "›", "‹"] : text = REPLACE$(text, z, "'") : NEXT
+    END IF
+    IF INSTR(suche, CHR$(34)) >= 0 THEN
+        FOR EACH z IN ["„", "“", "”", "»", "«"] : text = REPLACE$(text, z, CHR$(34)) : NEXT
+    END IF
+    IF INSTR(suche, "-") >= 0 THEN
+        FOR EACH z IN ["–", "—", !"\u2011"] : text = REPLACE$(text, z, "-") : NEXT
+    END IF
+    IF INSTR(suche, " ") >= 0 THEN
+        FOR EACH z IN [!"\u00A0", !"\u202F", !"\u2009"] : text = REPLACE$(text, z, " ") : NEXT
+    END IF
+    RETURN text
 END FUNCTION
 
 ' Weder davor noch dahinter geht das Wort weiter

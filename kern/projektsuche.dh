@@ -18,6 +18,7 @@ CLASS Fundszene
     DIM nr AS INTEGER            ' ihr Platz in der Gliederung
     DIM text AS STRING
     DIM stellen AS ARRAY OF INTEGER
+    DIM laenge AS INTEGER        ' so viele Zeichen hat jeder Treffer
 END CLASS
 
 CLASS Projektfund
@@ -81,6 +82,7 @@ SUB fundErneuern(f AS Projektfund, e AS Eintrag, nr AS INTEGER, text AS STRING, 
     s.nr = nr
     s.text = text
     s.stellen = stellen
+    s.laenge = fundLaenge(text, such)
     ARRAY_INSERT(f.szenen, i, s)
     f.anzahl = f.anzahl + LEN(stellen)
 END SUB
@@ -162,11 +164,11 @@ END FUNCTION
 ' --- Ersetzen --------------------------------------------------------------------
 
 ' `verfolgt`: das Alte bleibt geloescht davor stehen (Aenderungen verfolgen)
-FUNCTION umschriften(f AS Projektfund, laenge AS INTEGER, durch AS STRING, verfolgt AS BOOLEAN = FALSE) AS ARRAY OF Umschrift
+FUNCTION umschriften(f AS Projektfund, durch AS STRING, verfolgt AS BOOLEAN = FALSE) AS ARRAY OF Umschrift
     DIM aus AS ARRAY OF Umschrift
     DIM s AS Fundszene
     FOR EACH s IN f.szenen
-        ARRAY_PUSH(aus, NEW Umschrift(s.eintrag, s.text, IIF(verfolgt, ersetztVerfolgt$(s.text, s.stellen, laenge, durch), ersetzt$(s.text, s.stellen, laenge, durch))))
+        ARRAY_PUSH(aus, NEW Umschrift(s.eintrag, s.text, IIF(verfolgt, ersetztVerfolgt$(s.text, s.stellen, s.laenge, durch), ersetzt$(s.text, s.stellen, s.laenge, durch))))
     NEXT
     RETURN aus
 END FUNCTION
@@ -176,7 +178,7 @@ FUNCTION titelUmschriften(f AS Projektfund, such AS STRING, genau AS BOOLEAN, wo
     DIM aus AS ARRAY OF Umschrift
     DIM e AS Eintrag
     FOR EACH e IN f.titel
-        DIM neu AS STRING = titelSauber$(ersetzt$(e.titel, fundstellen(e.titel, such, genau, wort), LEN(such), durch), e.titel)
+        DIM neu AS STRING = titelSauber$(ersetzt$(e.titel, fundstellen(e.titel, such, genau, wort), fundLaenge(e.titel, such), durch), e.titel)
         IF neu <> e.titel THEN ARRAY_PUSH(aus, NEW Umschrift(e, e.titel, neu))
     NEXT
     RETURN aus

@@ -138,13 +138,13 @@ FUNCTION swForm(text AS STRING, texte AS ARRAY OF STRING, klein AS ARRAY OF STRI
     DIM i AS INTEGER
     FOR i = 0 TO LEN(texte) - 1
         IF INSTR(klein[i], such) < 0 THEN CONTINUE
-        DIM n AS INTEGER = LEN(fundstellen(texte[i], text, FALSE, TRUE))
+        DIM n AS INTEGER = LEN(fundstellen(texte[i], text, FALSE, TRUE, TRUE))
         f.anzahl = f.anzahl + n
         IF n > 0 THEN f.szenen = f.szenen + 1
     NEXT
     DIM t AS STRING
     FOR EACH t IN titel
-        DIM m AS INTEGER = LEN(fundstellen(t, text, FALSE, TRUE))
+        DIM m AS INTEGER = LEN(fundstellen(t, text, FALSE, TRUE, TRUE))
         f.anzahl = f.anzahl + m
         IF m > 0 THEN f.titel = f.titel + 1
     NEXT
@@ -319,9 +319,9 @@ FUNCTION einheitlich$(text AS STRING, formen AS ARRAY OF STRING, ziel AS STRING,
     FOR EACH f IN formen
         IF LOWER$(f) = LOWER$(ziel) THEN CONTINUE
         ' erst die Stellen, die gross anfangen, dann der Rest
-        DIM stellen AS ARRAY OF INTEGER = [p FOR p IN fundstellen(text, f, FALSE, TRUE) WHERE swGross(MID$(text, p, 1))]
+        DIM stellen AS ARRAY OF INTEGER = [p FOR p IN fundstellen(text, f, FALSE, TRUE, TRUE) WHERE swGross(MID$(text, p, 1))]
         text = swErsetzt$(text, stellen, LEN(f), gross, verfolgt)
-        text = swErsetzt$(text, fundstellen(text, f, FALSE, TRUE), LEN(f), ziel, verfolgt)
+        text = swErsetzt$(text, fundstellen(text, f, FALSE, TRUE, TRUE), LEN(f), ziel, verfolgt)
     NEXT
     RETURN text
 END FUNCTION
@@ -369,7 +369,7 @@ FUNCTION swNaechste(texte AS ARRAY OF STRING, ab AS INTEGER, pos AS INTEGER, for
         DIM f AS STRING
         FOR EACH f IN formen
             DIM p AS INTEGER
-            FOR EACH p IN fundstellen(texte[i], f, FALSE, TRUE)
+            FOR EACH p IN fundstellen(texte[i], f, FALSE, TRUE, TRUE)
                 IF runde = 0 AND p < pos THEN CONTINUE
                 IF best < 0 OR p < best THEN
                     best = p

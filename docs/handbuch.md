@@ -102,7 +102,11 @@ Schriftgröße.
 Liste zeigt, wo die Schreibmarke steht (`F9` blendet sie aus).
 
 **Suchen und Ersetzen** (`Strg+F`, `Strg+H`, `F3`, `Umschalt+F3`): alle
-Treffer leuchten, „3 von 12“, Ersetzen einzeln oder alle auf einmal.
+Treffer leuchten, „3 von 12“, Ersetzen einzeln oder alle auf einmal. Getippt
+wird, wie es auf der Tastatur steht: `soll's` findet auch „soll’s“, `er - sie`
+auch „er – sie“, `an...` auch „an…“, gerade Anführungszeichen finden die
+gesetzten und ein Leerzeichen auch das feste in „12. Januar“. Wer nur das
+Zeichen allein sucht, etwa `-`, findet genau dieses.
 
 **Rückgängig und Wiederholen** (`Strg+Z`, `Strg+Y`): getippte Wörter sind je
 ein Schritt, eine Formatierung oder „Alle ersetzen“ ebenfalls.

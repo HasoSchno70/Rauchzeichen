@@ -425,6 +425,7 @@ DIM kapitel AS ARRAY OF Kapitel
 DIM kapitelKennung AS STRING = "-"
 DIM funde AS ARRAY OF INTEGER
 DIM fundJetzt AS INTEGER = -1
+DIM fundLang AS INTEGER = 0         ' so viele Zeichen hat jeder Fund
 
 ' --- Zustand des Projekts (ansicht/projekt.dh) ------------------------------
 DIM projektOffen AS BOOLEAN = FALSE
@@ -1553,7 +1554,8 @@ END SUB
 SUB fundeMarkieren()
     funde = fundstellen(letzterText, GTK_GET_TEXT$(suchFeld))
     GTK_TEXT_TAG_REMOVE(blatt, "fund")
-    DIM n AS INTEGER = LEN(GTK_GET_TEXT$(suchFeld))
+    DIM n AS INTEGER = fundLaenge(letzterText, GTK_GET_TEXT$(suchFeld))
+    fundLang = n
     DIM p AS INTEGER
     FOR EACH p IN funde
         GTK_TEXT_TAG_APPLY(blatt, "fund", p, p + n)
@@ -1573,8 +1575,7 @@ SUB fundZeigen(i AS INTEGER)
         GTK_SET_TEXT(fundAnzeige, fundZeile$(funde, -1))
         RETURN
     END IF
-    DIM n AS INTEGER = LEN(GTK_GET_TEXT$(suchFeld))
-    stelleMarkieren(funde[i], funde[i] + n)
+    stelleMarkieren(funde[i], funde[i] + fundLang)
     GTK_TEXT_SCROLL_TO(blatt, funde[i], 0.35)
     GTK_SET_TEXT(fundAnzeige, fundZeile$(funde, i))
 END SUB
@@ -1606,7 +1607,7 @@ SUB ersetzenEinmal()
     END IF
     DIM p AS INTEGER = funde[fundJetzt]
     DIM durch AS STRING = GTK_GET_TEXT$(ersetzFeld)
-    DIM ende AS INTEGER = blattErsetzen(p, p + LEN(GTK_GET_TEXT$(suchFeld)), durch)
+    DIM ende AS INTEGER = blattErsetzen(p, p + fundLang, durch)
     GTK_TEXT_SET_CURSOR(blatt, ende)
     textHolen()
     auszeichnen()
@@ -1618,9 +1619,10 @@ SUB ersetzenAlle()
     textHolen()
     DIM such AS STRING = GTK_GET_TEXT$(suchFeld)
     funde = fundstellen(letzterText, such)
+    fundLang = fundLaenge(letzterText, such)
     IF LEN(funde) = 0 THEN RETURN
     DIM durch AS STRING = GTK_GET_TEXT$(ersetzFeld)
-    DIM neu AS STRING = IIF(aendVerfolgen, ersetztVerfolgt$(letzterText, funde, LEN(such), durch), ersetzt$(letzterText, funde, LEN(such), durch))
+    DIM neu AS STRING = IIF(aendVerfolgen, ersetztVerfolgt$(letzterText, funde, fundLang, durch), ersetzt$(letzterText, funde, fundLang, durch))
     DIM anzahl AS INTEGER = LEN(funde)
     blattSchreiben(neu)
     auszeichnen()

@@ -157,7 +157,7 @@ SUB probeKapitelSchritt()
             kaSicht("Zu Zwei")
             ' ohne automatisches Sichern bleiben die Dateien der Szenen auf dem Blatt
             autoSichern = FALSE
-            PRINT psUmschreiben(umschriften(psFund, 4, "Rauko"))
+            PRINT psUmschreiben(umschriften(psFund, "Rauko"))
             kaSicht("Ersetzt")
             kaDateien("Dateien")
             autoSichern = TRUE

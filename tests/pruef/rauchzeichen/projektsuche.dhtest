@@ -392,7 +392,7 @@ DIM drei AS Eintrag = p.liste[3]
 === ersetzen und zuruecknehmen
 IMPORT "rz.dh"
 DIM f AS Projektfund = projektSuchen(p, drei, "Rauk neu", "Rauk", FALSE, FALSE)
-DIM liste AS ARRAY OF Umschrift = umschriften(f, 4, "Lina Rot")
+DIM liste AS ARRAY OF Umschrift = umschriften(f, "Lina Rot")
 umschreiben(p, liste, drei)
 platte("Ersetzt")
 PRINT "Blatt: "; liste[1].nachher
@@ -463,7 +463,7 @@ DIM f AS Projektfund = projektSuchen(p, NIL, "", "Rauk", FALSE, FALSE)
 ' hier laesst sich nicht schreiben
 DIR_CREATE("buch/szenen/Vier.md.rauchzeichen-tmp")
 TRY
-    umschreiben(p, umschriften(f, 4, "L"), NIL)
+    umschreiben(p, umschriften(f, "L"), NIL)
     PRINT "geschrieben"
 CATCH e
     PRINT LEFT$(e, 8)
@@ -511,3 +511,60 @@ DIM drei AS Eintrag = p.liste[3]
 --- erwartet
 „Vier“: 
 Platte: Eins4=Rauk geht. Rauks Haus. Zwei2=Nichts hier. Drei1=alt Vier3=Am Ende Rauk
+
+=== mit geraden zeichen gesucht, gesetzte gefunden
+IMPORT "rz.dh"
+SUB f(text AS STRING, such AS STRING, wort AS BOOLEAN = FALSE, streng AS BOOLEAN = FALSE)
+    DIM s AS ARRAY OF INTEGER = fundstellen(text, such, FALSE, wort, streng)
+    PRINT "["; such; "]"; JOIN$([" " + STR$(x) + "[" + MID$(text, x, fundLaenge(text, such)) + "]" FOR x IN s], "")
+END SUB
+DIM t AS STRING = !"„Gotha, soll’s sein?“, fragte er – sie nickte an… Nach 3\u00A0km am 12.\u00A0Januar"
+f(t, "soll's")
+f(t, CHR$(34) + "gotha")
+f(t, "sein?" + CHR$(34))
+f(t, "er - sie", TRUE)
+f(t, "an...")
+f(t, "3 km", TRUE)
+f(t, "12. Januar")
+' steht beides da, gilt das getippte
+f("an... und an…", "an...")
+' ein gesetztes meint nur sich selbst, streng jedes, und ein Zeichen allein auch
+f("soll's soll’s", "soll’s")
+f("soll's soll’s", "soll's")
+f("soll's soll’s", "soll's", FALSE, TRUE)
+f("er's – sie - es’", "'")
+f("er's – sie - es’", " - ")
+' das Gesuchte wird ersetzt, die Zeichen daneben bleiben
+PRINT ersetzt$(t, fundstellen(t, "an..."), fundLaenge(t, "an..."), "ab")
+DIM p AS Projekt = NEW Projekt("buch", "Buch")
+DIM e AS Eintrag = NEW Eintrag("szene", "Wie geht’s", "a.md")
+ARRAY_PUSH(p.liste, e)
+DIM u AS Projektfund = projektSuchen(p, e, "Wie geht’s an… so?", "geht's an...", FALSE, FALSE)
+PRINT u.anzahl; " "; u.szenen[0].laenge; " "; umschriften(u, "war's")[0].nachher
+u = projektSuchen(p, e, "Wie geht’s?", "geht's", FALSE, TRUE)
+PRINT u.anzahl; " "; LEN(u.titel); " "; titelUmschriften(u, "geht's", FALSE, TRUE, "steht’s")[0].nachher
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/suche.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/projektsuche.dh"
+--- erwartet
+[soll's] 8[soll’s]
+["gotha] 0[„Gotha]
+[sein?"] 15[sein?“]
+[er - sie] 30[er – sie]
+[an...] 46[an…]
+[3 km] 55[3 km]
+[12. Januar] 63[12. Januar]
+[an...] 0[an...]
+[soll’s] 7[soll’s]
+[soll's] 0[soll's] 7[soll’s]
+[soll's] 0[soll's]
+['] 2[']
+[ - ] 10[ - ]
+„Gotha, soll’s sein?“, fragte er – sie nickte ab Nach 3 km am 12. Januar
+1 10 Wie war's so?
+1 1 Wie steht’s
