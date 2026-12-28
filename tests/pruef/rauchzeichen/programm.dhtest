@@ -2220,6 +2220,7 @@ Uebergangen: Feld TRUE TRUE TRUE | 3 Stellen | 1,1,1 | ganz FALSE
   Datei: anfuehrung [„Komm], sagte er.
 Angeklickt: „er dass“ Zeile 1 [er, dass] Woerterbuch FALSE | Vor dem Nebensatz steht ein Komma.
   auf dem Blatt <er dass> Unbenannt
+  rollt in Sicht: TRUE
 Umschalt+F4: „Hasu“ Zeile 2 [Haus] Woerterbuch TRUE | Das Wörterbuch kennt es nicht.
   auf dem Blatt <Hasu> Unbenannt
 Ins Woerterbuch: „Im laufe“ Zeile 0 [Im Laufe] Woerterbuch FALSE | Als Hauptwort schreibt man es groß.

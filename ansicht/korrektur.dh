@@ -192,6 +192,13 @@ FUNCTION kkStelleJetzt(s AS INTEGER) AS INTEGER
     RETURN -1
 END FUNCTION
 
+' Die Karte unter der Liste nimmt ihr gleich Platz: erst danach rollt sie die
+' gewaehlte Zeile in Sicht
+SUB kkRollenPlanen()
+    kkRolltGleich = TRUE
+    GTK_TIMEOUT(60, "kk_rollen")
+END SUB
+
 ' Was unten steht: die Stelle an der Marke, ihr Grund, die Vorschlaege
 SUB kkStandZeigen()
     IF NOT kkSichtbar() OR LEN(kkSzenen) = 0 THEN RETURN
@@ -209,8 +216,7 @@ SUB kkStandZeigen()
     END IF
     IF GTK_GET_SELECTED(kkLeiste) <> zeile THEN
         GTK_SET_SELECTED(kkLeiste, zeile)
-        ' die Karte darunter nimmt der Liste gleich Platz: erst danach rollen
-        GTK_TIMEOUT(60, "kk_rollen")
+        kkRollenPlanen()
     END IF
     GTK_SET_PROPERTY(kkWeiterKnopf, "sensitive", korrekturAnzahl(kkSzenen) > 0)
     DIM kennung AS STRING = "-"
@@ -410,6 +416,7 @@ FUNCTION kkBefehl(tag AS STRING) AS BOOLEAN
             kkGeplant = FALSE
             kkWeiterPruefen()
         CASE "kk_rollen"
+            kkRolltGleich = FALSE
             zeileInSicht(kkLeiste, kkBoxen)
         CASE "kk_ganz"
             IF GTK_GET_CHECKED(kkGanzKasten) <> kkGanzesBuch THEN
@@ -434,7 +441,11 @@ FUNCTION kkBefehl(tag AS STRING) AS BOOLEAN
                 z = MIN(z, LEN(kkZeileSzene) - 1)
             END IF
             IF z >= 0 AND z < LEN(kkZeileSzene) THEN
-                IF kkSpringen(kkZeileSzene[z], kkZeileFund[z]) THEN GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+                IF kkSpringen(kkZeileSzene[z], kkZeileFund[z]) THEN
+                    GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+                    ' die Zeile war schon gewaehlt, die Karte geht aber vielleicht erst auf
+                    kkRollenPlanen()
+                END IF
             END IF
         CASE "kk_weiter"
             kkNaechste()

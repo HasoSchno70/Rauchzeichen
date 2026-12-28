@@ -2136,6 +2136,7 @@ ueberschrift("STELLEN", kkFeld)
 DIM kkRoll AS GTKWIDGET = GTK_SCROLLED()
 GTK_SET_PROPERTY(kkRoll, "hscrollbar-policy", "never")
 DIM kkLeiste AS GTKWIDGET = GTK_LISTBOX()
+DIM kkRolltGleich AS BOOLEAN = FALSE   ' die gewaehlte Zeile kommt gleich in Sicht
 GTK_CONNECT(kkLeiste, "row-activated", "kk_wahl")
 GTK_ADD(kkRoll, kkLeiste)
 GTK_ADD(kkFeld, kkRoll, expand: TRUE)

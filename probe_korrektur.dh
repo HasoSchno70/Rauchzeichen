@@ -107,9 +107,12 @@ SUB probeKorrSchritt()
             korrKarte("Uebergangen")
             korrSicht("Uebergangen")
             PRINT "  Datei: "; TRIM$(READALL(datenOrdner + "/uebergangen.txt"))
+            ' ein Klick waehlt die Zeile, bevor das Programm davon erfaehrt
             GTK_SET_SELECTED(kkLeiste, 1)
+            kkRolltGleich = FALSE
             beiSignal("kk_wahl", "row-activated")
             korrKarte("Angeklickt")
+            PRINT "  rollt in Sicht: "; kkRolltGleich
             beiSignal("recht_weiter", "activate")
             korrKarte("Umschalt+F4")
             beiSignal("kk_buch", "clicked")
