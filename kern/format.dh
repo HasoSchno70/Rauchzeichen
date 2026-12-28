@@ -156,11 +156,14 @@ FUNCTION wortTeil(text AS STRING, i AS INTEGER) AS BOOLEAN
     RETURN REGEX_TEST(MID$(text, i, 1), "^[\p{L}\p{N}'’-]$")
 END FUNCTION
 
-' Fett oder kursiv um die Auswahl -- oder weg, wenn es schon da ist. Ohne
-' Auswahl gilt es dem Wort an der Schreibmarke; ohne Wort kommen die Zeichen
-' hin und die Marke dazwischen.
+' Fett ("**") oder kursiv ("_") fuer die Auswahl -- oder weg, wenn dort schon alles
+' so ist. Ohne Auswahl gilt es dem Wort an der Schreibmarke; ohne Wort kommen die
+' Zeichen hin und die Marke dazwischen (oder weg, wenn sie schon darum stehen).
+'
+' Wie bei den Farben steht fuer jede Zeile erst fest, welches Zeichen wie aussieht,
+' dann kommen die Zeichen von Markdown neu darum: es gilt je Absatz, und fett und
+' kursiv liegen ineinander, nie ueber Kreuz.
 FUNCTION umschliessen(text AS STRING, von AS INTEGER, bis AS INTEGER, zeichen AS STRING) AS Ersatz
-    DIM lz AS INTEGER = LEN(zeichen)
     IF von = bis THEN
         WHILE von > 0 AND wortTeil(text, von - 1)
             von = von - 1
@@ -168,26 +171,373 @@ FUNCTION umschliessen(text AS STRING, von AS INTEGER, bis AS INTEGER, zeichen AS
         WHILE bis < LEN(text) AND wortTeil(text, bis)
             bis = bis + 1
         WEND
-        IF von = bis THEN RETURN NEW Ersatz(von, bis, zeichen + zeichen, von + lz, von + lz)
+        IF von = bis THEN RETURN zeichenPaar(text, von, zeichen)
     END IF
-    ' Leerraum am Rand der Auswahl bleibt draussen (sonst kein Markdown)
-    WHILE bis > von AND (MID$(text, bis - 1, 1) = " " OR MID$(text, bis - 1, 1) = LF OR MID$(text, bis - 1, 1) = CR)
-        bis = bis - 1
+    DIM fett AS BOOLEAN = zeichen = "**"
+    DIM a AS INTEGER = zeilenAnfang(text, von)
+    DIM e AS INTEGER = zeilenEnde(text, bis)
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(MID$(text, a, e - a), LF)
+    ' eine Notiz ueber mehrere Zeilen ist auch in jeder einzelnen eine
+    DIM maske AS ARRAY OF STRING = SPLIT$(MID$(langeNotizenGedeckt$(text), a, e - a), LF)
+    DIM schriften AS ARRAY OF Schriftzeile
+    DIM s AS Schriftzeile
+    DIM offen AS BOOLEAN = FALSE            ' ist dort etwas noch nicht so?
+    DIM start AS INTEGER = a
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(zeilen) - 1
+        DIM z AS STRING = ohneCr$(zeilen[i])
+        s = schriftZeile(z, LEFT$(maske[i], LEN(z)), MAX(0, von - start), MIN(LEN(z), bis - start))
+        IF s.fehlt(fett) THEN offen = TRUE
+        ARRAY_PUSH(schriften, s)
+        start = start + LEN(zeilen[i]) + 1
+    NEXT
+    DIM aus AS STRING = ""
+    DIM sa AS INTEGER = -1
+    DIM sb AS INTEGER = 0
+    FOR i = 0 TO LEN(zeilen) - 1
+        s = schriften[i]
+        DIM neu AS STRING
+        DIM x, y AS INTEGER
+        (neu, x, y) = s.neu(fett, offen)
+        IF y > x THEN
+            IF sa < 0 THEN sa = a + LEN(aus) + x
+            sb = a + LEN(aus) + y
+        END IF
+        aus = aus + neu + MID$(zeilen[i], LEN(ohneCr$(zeilen[i]))) + LF
+    NEXT
+    ' da ist nichts, was fett sein koennte
+    IF sa < 0 THEN RETURN NEW Ersatz(von, bis, MID$(text, von, bis - von), von, bis)
+    aus = LEFT$(aus, LEN(aus) - 1)
+    ' vorn und hinten bleibt stehen, was gleich ist
+    DIM alt AS STRING = MID$(text, a, e - a)
+    DIM v AS INTEGER = 0
+    WHILE v < MIN(LEN(alt), LEN(aus)) AND MID$(alt, v, 1) = MID$(aus, v, 1)
+        v = v + 1
     WEND
-    WHILE von < bis AND MID$(text, von, 1) = " "
+    DIM h AS INTEGER = 0
+    WHILE h < MIN(LEN(alt), LEN(aus)) - v AND MID$(alt, LEN(alt) - 1 - h, 1) = MID$(aus, LEN(aus) - 1 - h, 1)
+        h = h + 1
+    WEND
+    RETURN NEW Ersatz(a + v, e - h, MID$(aus, v, LEN(aus) - v - h), sa, sb)
+END FUNCTION
+
+' Kein Wort an der Marke: "**|**". Stehen dort schon Paare ohne Text ("**_|_**"),
+' geht das gleiche wieder weg, und nur das.
+FUNCTION zeichenPaar(text AS STRING, pos AS INTEGER, zeichen AS STRING) AS Ersatz
+    DIM n AS INTEGER = LEN(REGEX_FIND(MID$(text, MAX(0, pos - 6), pos - MAX(0, pos - 6)), "[*_]+$"))
+    WHILE n > 0 AND MID$(text, pos - n, n) <> REVERSE$(MID$(text, pos, n))
+        n = n - 1
+    WEND
+    DIM vorn AS STRING = MID$(text, pos - n, n)
+    DIM i AS INTEGER = INSTR(vorn, zeichen)
+    IF i >= 0 THEN
+        DIM rest AS STRING = LEFT$(vorn, i) + MID$(vorn, i + LEN(zeichen))
+        RETURN NEW Ersatz(pos - n, pos + n, rest + REVERSE$(rest), pos - LEN(zeichen), pos - LEN(zeichen))
+    END IF
+    RETURN NEW Ersatz(pos, pos, zeichen + zeichen, pos + LEN(zeichen), pos + LEN(zeichen))
+END FUNCTION
+
+' Eine Zeile, Zeichen fuer Zeichen: was ist fett, was kursiv, welche Zeichen
+' machen es dazu, und was hat keine Schrift (das Zeichen vorn, Notizen,
+' Fussnoten, die Klammern einer Farbe, die Datei eines Bilds)
+CLASS Schriftzeile
+    DIM vorn AS STRING          ' was vor und hinter `z` steht (um eine Fussnote herum)
+    DIM hinten AS STRING
+    DIM z AS STRING
+    DIM von AS INTEGER          ' die Auswahl, ohne Luft und Zeichen am Rand
+    DIM bis AS INTEGER
+    DIM vonGanz AS INTEGER      ' und mit ihnen
+    DIM bisGanz AS INTEGER
+    DIM ab AS INTEGER           ' so weit wird neu geschrieben: jede Stelle ganz,
+    DIM zu AS INTEGER           ' die die Auswahl beruehrt
+    DIM fetts AS ARRAY OF BOOLEAN
+    DIM kursivs AS ARRAY OF BOOLEAN
+    DIM weg AS ARRAY OF BOOLEAN
+    DIM fest AS ARRAY OF BOOLEAN
+    DIM strich AS ARRAY OF BOOLEAN      ' trennt die Zellen einer Tabelle
+
+    FUNCTION luft(i AS INTEGER) AS BOOLEAN
+        RETURN fest[i] OR strich[i] OR TRIM$(MID$(z, i, 1)) = ""
+    END FUNCTION
+
+    ' Ist in der Auswahl etwas noch nicht fett (kursiv)?
+    FUNCTION fehlt(fett AS BOOLEAN) AS BOOLEAN
+        DIM i AS INTEGER
+        FOR i = von TO bis - 1
+            IF NOT weg[i] AND NOT luft(i) AND NOT IIF(fett, fetts[i], kursivs[i]) THEN RETURN TRUE
+        NEXT
+        RETURN FALSE
+    END FUNCTION
+
+    ' Die Stuecke der Zeichen `c`, fuer die `wie` gilt, ohne Luft am Rand
+    FUNCTION strecken(c AS ARRAY OF INTEGER, wie AS ARRAY OF BOOLEAN) AS ARRAY OF Bereich
+        DIM aus AS ARRAY OF Bereich
+        DIM i AS INTEGER = 0
+        WHILE i < LEN(c)
+            DIM k AS INTEGER = i
+            WHILE k < LEN(c) AND wie[c[MIN(k, LEN(c) - 1)]] AND NOT strich[c[MIN(k, LEN(c) - 1)]]
+                k = k + 1
+            WEND
+            stueckDazu(aus, c, i, k)
+            i = MAX(k, i) + 1
+        WEND
+        RETURN aus
+    END FUNCTION
+
+    SUB stueckDazu(aus AS ARRAY OF Bereich, c AS ARRAY OF INTEGER, a AS INTEGER, e AS INTEGER)
+        DIM vorne AS INTEGER = a
+        DIM ende AS INTEGER = e
+        WHILE a < e AND luft(c[a])
+            a = a + 1
+        WEND
+        WHILE e > a AND luft(c[e - 1])
+            e = e - 1
+        WEND
+        IF e <= a THEN RETURN
+        ' die Klammern einer Farbe bleiben beide draussen oder, wenn es geht, beide drin
+        DIM i AS INTEGER = a
+        WHILE i > vorne AND klammern(c, i, e) < 0
+            i = i - 1
+        WEND
+        IF klammern(c, i, e) = 0 THEN a = i
+        i = e
+        WHILE i < ende AND klammern(c, a, i) > 0
+            i = i + 1
+        WEND
+        IF i > e AND klammern(c, a, i) = 0 THEN
+            ' von "]{.rot}" nicht nur das "]"
+            WHILE i < ende AND MID$(z, c[i - 1], 1) <> "}"
+                i = i + 1
+            WEND
+            IF MID$(z, c[i - 1], 1) = "}" THEN e = i
+        END IF
+        ARRAY_PUSH(aus, NEW Bereich("_", a, e))
+    END SUB
+
+    ' Wie viele Klammern einer Farbe in dem Stueck auf- und nicht wieder zugehen
+    FUNCTION klammern(c AS ARRAY OF INTEGER, a AS INTEGER, e AS INTEGER) AS INTEGER
+        DIM n AS INTEGER = 0
+        DIM i AS INTEGER
+        FOR i = a TO e - 1
+            IF fest[c[i]] AND MID$(z, c[i], 1) = "[" THEN n = n + 1
+            IF fest[c[i]] AND MID$(z, c[i], 1) = "]" THEN n = n - 1
+        NEXT
+        RETURN n
+    END FUNCTION
+
+    ' Steht an der Stelle `i` von `c` ein Buchstabe? Davor und dahinter gilt die Zeile
+    FUNCTION buchstabe(c AS ARRAY OF INTEGER, i AS INTEGER) AS BOOLEAN
+        IF i < 0 THEN RETURN wortzeichenBei(z, ab - 1)
+        IF i >= LEN(c) THEN RETURN wortzeichenBei(z, zu)
+        RETURN wortzeichenBei(z, c[i])
+    END FUNCTION
+
+    ' Die Zeile mit dieser Schrift in der Auswahl: (neu, Anfang, Ende der Auswahl)
+    FUNCTION neu(fett AS BOOLEAN, an AS BOOLEAN) AS TUPLE
+        IF bis <= von THEN RETURN (vorn + z + hinten, 0, 0)
+        DIM i AS INTEGER
+        FOR i = vonGanz TO bisGanz - 1
+            IF fett THEN
+                fetts[i] = an
+            ELSE
+                kursivs[i] = an
+            END IF
+        NEXT
+        DIM c AS ARRAY OF INTEGER = []
+        FOR i = ab TO zu - 1
+            IF NOT weg[i] THEN ARRAY_PUSH(c, i)
+        NEXT
+        DIM f AS ARRAY OF Bereich = strecken(c, fetts)
+        DIM k AS ARRAY OF Bereich = kursivStuecke(c, f)
+        DIM aus AS STRING = vorn + LEFT$(z, ab)
+        DIM x AS INTEGER = -1
+        DIM y AS INTEGER = -1
+        DIM b AS Bereich
+        DIM g AS Bereich
+        FOR i = 0 TO LEN(c)
+            DIM fe, fa, ke, ka AS Bereich
+            fe = NIL
+            fa = NIL
+            ke = NIL
+            ka = NIL
+            FOR EACH b IN f
+                IF b.bis = i THEN fe = b
+                IF b.von = i THEN fa = b
+            NEXT
+            FOR EACH g IN k
+                IF g.bis = i THEN ke = g
+                IF g.von = i THEN ka = g
+            NEXT
+            ' zu geht erst das innere, auf erst das aeussere
+            DIM kInnen AS BOOLEAN = FALSE
+            IF ke <> NIL AND fe <> NIL THEN kInnen = ke.von >= fe.von
+            IF kInnen THEN aus = aus + ke.tag
+            IF fe <> NIL THEN aus = aus + "**"
+            IF ke <> NIL AND NOT kInnen THEN aus = aus + ke.tag
+            DIM kAussen AS BOOLEAN = FALSE
+            IF ka <> NIL AND fa <> NIL THEN kAussen = ka.bis > fa.bis
+            IF kAussen THEN aus = aus + ka.tag
+            IF fa <> NIL THEN aus = aus + "**"
+            IF ka <> NIL AND NOT kAussen THEN aus = aus + ka.tag
+            IF i < LEN(c) THEN
+                IF c[i] >= von AND c[i] < bis AND x < 0 THEN x = LEN(aus)
+                aus = aus + MID$(z, c[i], 1)
+                IF c[i] >= von AND c[i] < bis THEN y = LEN(aus)
+            END IF
+        NEXT
+        RETURN (aus + MID$(z, zu) + hinten, x, y)
+    END FUNCTION
+
+    ' Kursives, an fetten Stellen zerlegt, die es nur zum Teil deckt. Ein "_"
+    ' gilt nur am Rand eines Worts: mitten darin steht "*" -- und innerhalb von
+    ' fett, wo das nicht geht, das ganze Wort.
+    FUNCTION kursivStuecke(c AS ARRAY OF INTEGER, f AS ARRAY OF Bereich) AS ARRAY OF Bereich
+        DIM roh AS ARRAY OF Bereich
+        DIM k AS Bereich
+        DIM g AS Bereich
+        FOR EACH k IN strecken(c, kursivs)
+            DIM a AS INTEGER = k.von
+            FOR EACH g IN f
+                IF g.von < a AND g.bis > a AND g.bis < k.bis THEN
+                    stueckDazu(roh, c, a, g.bis)
+                    a = g.bis
+                ELSEIF g.von > a AND g.von < k.bis AND g.bis > k.bis THEN
+                    stueckDazu(roh, c, a, g.von)
+                    a = g.von
+                END IF
+            NEXT
+            stueckDazu(roh, c, a, k.bis)
+        NEXT
+        DIM aus AS ARRAY OF Bereich
+        FOR EACH k IN roh
+            DIM links AS BOOLEAN = buchstabe(c, k.von - 1)
+            DIM rechts AS BOOLEAN = buchstabe(c, k.bis)
+            DIM drin AS BOOLEAN = FALSE
+            FOR EACH g IN f
+                ' ein "**" dazwischen trennt es vom Buchstaben
+                IF g.bis = k.von OR (g.von = k.von AND k.bis <= g.bis) THEN links = FALSE
+                IF g.von = k.bis OR (g.bis = k.bis AND k.von >= g.von) THEN rechts = FALSE
+                IF g.von <= k.von AND g.bis >= k.bis THEN drin = TRUE
+            NEXT
+            IF (links OR rechts) AND NOT drin THEN k.tag = "*"
+            IF drin THEN
+                ' an einem Punkt oder Strich sieht man es nicht
+                DIM p AS INTEGER = k.von
+                WHILE links AND p < k.bis - 1 AND NOT buchstabe(c, p) AND NOT fest[c[p]]
+                    p = p + 1
+                WEND
+                IF links AND buchstabe(c, p) AND NOT fest[c[p]] THEN k.von = p
+                links = links AND buchstabe(c, k.von - 1)
+                p = k.bis
+                WHILE rechts AND p > k.von + 1 AND NOT buchstabe(c, p - 1) AND NOT fest[c[p - 1]]
+                    p = p - 1
+                WEND
+                IF rechts AND buchstabe(c, p - 1) AND NOT fest[c[p - 1]] THEN k.bis = p
+                rechts = rechts AND buchstabe(c, k.bis)
+                WHILE links AND k.von > 0 AND buchstabe(c, k.von - 1)
+                    k.von = k.von - 1
+                WEND
+                WHILE rechts AND k.bis < LEN(c) AND buchstabe(c, k.bis)
+                    k.bis = k.bis + 1
+                WEND
+            END IF
+            DIM letzter AS INTEGER = LEN(aus) - 1
+            IF letzter >= 0 THEN
+                IF aus[letzter].bis > k.von THEN
+                    aus[letzter].bis = MAX(aus[letzter].bis, k.bis)
+                    CONTINUE
+                END IF
+            END IF
+            ARRAY_PUSH(aus, k)
+        NEXT
+        RETURN aus
+    END FUNCTION
+END CLASS
+
+' `maske` ist die Zeile, in der lange Notizen zugedeckt sind
+FUNCTION schriftZeile(z AS STRING, maske AS STRING, von AS INTEGER, bis AS INTEGER) AS Schriftzeile
+    DIM b AS Bereich
+    DIM stellen AS ARRAY OF Bereich = auszeichnungen(maske)
+    DIM s AS Schriftzeile
+    ' wer ganz in einer Fussnote waehlt, meint ihren Text
+    FOR EACH b IN stellen
+        IF b.tag = "fussnote" AND von >= b.von + 2 AND bis <= b.bis - 1 THEN
+            DIM n AS INTEGER = b.bis - b.von - 3
+            s = schriftZeile(MID$(z, b.von + 2, n), MID$(maske, b.von + 2, n), von - b.von - 2, bis - b.von - 2)
+            s.vorn = LEFT$(z, b.von + 2) + s.vorn
+            s.hinten = s.hinten + MID$(z, b.bis - 1)
+            RETURN s
+        END IF
+    NEXT
+    s = NEW Schriftzeile()
+    s.z = z
+    DIM art AS STRING = zeilenArt$(maske)
+    DIM ohne AS STRING = ohneFarben$(maske, CHR$(1))
+    DIM vorn AS INTEGER = praefixLaenge(maske)
+    DIM allesFest AS BOOLEAN = art = "szene" OR (art = "tabelle" AND REGEX_TEST(maske, "^[\s|:-]+$"))
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(z) - 1
+        ARRAY_PUSH(s.fetts, FALSE)
+        ARRAY_PUSH(s.kursivs, FALSE)
+        ARRAY_PUSH(s.weg, FALSE)
+        ARRAY_PUSH(s.strich, FALSE)
+        ARRAY_PUSH(s.fest, allesFest OR i < vorn OR MID$(ohne, i, 1) = CHR$(1))
+    NEXT
+    IF art = "tabelle" THEN
+        FOR EACH i IN zellenStriche(maske)
+            s.strich[i] = TRUE
+        NEXT
+    END IF
+    IF art = "bild" THEN
+        FOR i = 0 TO INSTR(maske, "![") + 1
+            s.fest[i] = TRUE
+        NEXT
+    END IF
+    FOR EACH b IN stellen
+        IF b.tag = "notiz" OR b.tag = "fussnote" OR b.tag = "bildweg" THEN
+            FOR i = b.von TO b.bis - 1
+                s.fest[i] = TRUE
+            NEXT
+        END IF
+    NEXT
+    s.vonGanz = von
+    s.bisGanz = bis
+    FOR EACH b IN stellen
+        ' was in einer Fussnote fett ist, bleibt es
+        IF (b.tag = "fett" OR b.tag = "kursiv") AND NOT s.fest[MIN(b.von, LEN(z) - 1)] THEN
+            DIM rand AS INTEGER = IIF(b.tag = "fett", 2, 1)
+            FOR i = b.von TO b.bis - 1
+                IF i < b.von + rand OR i >= b.bis - rand THEN s.weg[i] = TRUE
+                IF b.tag = "fett" THEN
+                    s.fetts[i] = TRUE
+                ELSE
+                    s.kursivs[i] = TRUE
+                END IF
+            NEXT
+        END IF
+    NEXT
+    WHILE von < bis AND (s.weg[MIN(von, LEN(z) - 1)] OR s.luft(MIN(von, LEN(z) - 1)))
         von = von + 1
     WEND
-    DIM sel AS STRING = MID$(text, von, bis - von)
-    ' schon ausgezeichnet: in der Auswahl ...
-    IF LEN(sel) >= 2 * lz AND LEFT$(sel, lz) = zeichen AND RIGHT$(sel, lz) = zeichen THEN
-        DIM innen AS STRING = MID$(sel, lz, LEN(sel) - 2 * lz)
-        RETURN NEW Ersatz(von, bis, innen, von, von + LEN(innen))
-    END IF
-    ' ... oder um sie herum
-    IF von >= lz AND MID$(text, von - lz, lz) = zeichen AND MID$(text, bis, lz) = zeichen THEN
-        RETURN NEW Ersatz(von - lz, bis + lz, sel, von - lz, bis - lz)
-    END IF
-    RETURN NEW Ersatz(von, bis, zeichen + sel + zeichen, von + lz, bis + lz)
+    WHILE bis > von AND (s.weg[MAX(bis - 1, 0)] OR s.luft(MAX(bis - 1, 0)))
+        bis = bis - 1
+    WEND
+    s.von = von
+    s.bis = bis
+    s.ab = s.vonGanz
+    s.zu = s.bisGanz
+    DIM weiter AS BOOLEAN = TRUE
+    WHILE weiter
+        weiter = FALSE
+        FOR EACH b IN stellen
+            IF (b.tag = "fett" OR b.tag = "kursiv") AND b.von <= s.zu AND b.bis >= s.ab AND (b.von < s.ab OR b.bis > s.zu) AND NOT s.fest[b.von] THEN
+                s.ab = MIN(s.ab, b.von)
+                s.zu = MAX(s.zu, b.bis)
+                weiter = TRUE
+            END IF
+        NEXT
+    WEND
+    RETURN s
 END FUNCTION
 
 ' --- Farben -------------------------------------------------------------------------

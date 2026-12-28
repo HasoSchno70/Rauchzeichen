@@ -1375,7 +1375,13 @@ END SUB
 
 SUB umschliessenMit(zeichen AS STRING)
     textHolen()
-    ersetzenDurch(umschliessen(letzterText, GTK_TEXT_GET_SELECTION_START(blatt), GTK_TEXT_GET_SELECTION_END(blatt), zeichen))
+    DIM e AS Ersatz = umschliessen(letzterText, GTK_TEXT_GET_SELECTION_START(blatt), GTK_TEXT_GET_SELECTION_END(blatt), zeichen)
+    IF e.text = MID$(letzterText, e.von, e.bis - e.von) THEN
+        melden("Hier steht nichts, was fett oder kursiv sein kann")
+        GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
+        RETURN
+    END IF
+    ersetzenDurch(e)
 END SUB
 
 ' Wer in einem Feld am Rand schreibt, meint mit Strg+I nicht das Blatt: dort

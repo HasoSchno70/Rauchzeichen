@@ -118,6 +118,143 @@ das _E-Mail-Haus_ geht's | 5-16
 _geht's_ gut | 1-7
 a **** b | 4-4
 
+=== fett und kursiv in jeder reihenfolge
+IMPORT "rz.dh"
+SUB zeigen(t AS STRING, schritte AS STRING)
+    ' "«" und "»" sind die Auswahl; dann Schritt um Schritt, F = fett, K = kursiv
+    DIM von AS INTEGER = INSTR(t, "«")
+    DIM bis AS INTEGER = INSTR(t, "»") - 1
+    t = REPLACE$(REPLACE$(t, "«", ""), "»", "")
+    DIM aus AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(schritte) - 1
+        DIM e AS Ersatz = umschliessen(t, von, bis, IIF(MID$(schritte, i, 1) = "F", "**", "_"))
+        t = LEFT$(t, e.von) + e.text + MID$(t, e.bis)
+        von = e.selVon
+        bis = e.selBis
+        ARRAY_PUSH(aus, REPLACE$(LEFT$(t, von) + "«" + MID$(t, von, bis - von) + "»" + MID$(t, bis), LF, " / "))
+    NEXT
+    PRINT JOIN$(aus, "   ")
+END SUB
+' was dazukam, geht auch wieder weg, egal was zuerst da war
+zeigen("Er war «kalt», und", "FKF")
+zeigen("Er war «kalt», und", "KFKF")
+' ohne Text dazwischen ebenso
+zeigen("a «» b", "FKFK")
+' nur ein Teil, oder ein Teil war es schon
+zeigen("**ganz «kalt»**", "F")
+zeigen("«a **b** c»", "FF")
+zeigen("**ganz «kalt**, und» nass", "K")
+' ueber Kreuz: jedes bleibt in sich geschlossen
+zeigen("_ab «cd_ ef»", "F")
+' mitten im Wort gilt "_" nicht, und in Fettem auch "*" nicht
+zeigen("Wo«rt»spiel", "K")
+zeigen("Wo«rt»spiel", "FK")
+zeigen("**Wo«rt»spiel da**", "K")
+zeigen("ab«**cd** ef»", "K")
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/format.dh"
+IMPORT "{sammlung}/../../../kern/suche.dh"
+--- erwartet
+Er war **«kalt»**, und   Er war **_«kalt»_**, und   Er war _«kalt»_, und
+Er war _«kalt»_, und   Er war **_«kalt»_**, und   Er war **«kalt»**, und   Er war «kalt», und
+a **«»** b   a **_«»_** b   a _«»_ b   a «» b
+**ganz** «kalt»
+**«a b c»**   «a b c»
+**ganz _«kalt_**_, und»_ nass
+_ab_ **_«cd_ ef»**
+Wo*«rt»*spiel
+Wo**«rt»**spiel   Wo**_«rt»_**spiel
+**_Wo«rt»spiel_ da**
+ab***«cd** ef»*
+
+=== fett und kursiv ueber absaetze
+IMPORT "rz.dh"
+SUB zeigen(t AS STRING, schritte AS STRING)
+    ' "«" und "»" sind die Auswahl; dann Schritt um Schritt, F = fett, K = kursiv
+    DIM von AS INTEGER = INSTR(t, "«")
+    DIM bis AS INTEGER = INSTR(t, "»") - 1
+    t = REPLACE$(REPLACE$(t, "«", ""), "»", "")
+    DIM aus AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(schritte) - 1
+        DIM e AS Ersatz = umschliessen(t, von, bis, IIF(MID$(schritte, i, 1) = "F", "**", "_"))
+        t = LEFT$(t, e.von) + e.text + MID$(t, e.bis)
+        von = e.selVon
+        bis = e.selBis
+        ARRAY_PUSH(aus, REPLACE$(LEFT$(t, von) + "«" + MID$(t, von, bis - von) + "»" + MID$(t, bis), LF, " / "))
+    NEXT
+    PRINT JOIN$(aus, "   ")
+END SUB
+zeigen("«Er ging." + LF + LF + "Sie blieb.»", "FKFK")
+' erst wenn alles fett ist, geht es weg
+zeigen("«**Er ging.**" + LF + "Sie blieb.»", "FF")
+zeigen("«Er ging." + LF + "**Sie blieb.**»", "F")
+' das Zeichen vorn bleibt draussen, ein Szenenwechsel ist kein Text
+zeigen("«> Er ging." + LF + "- Brot»", "K")
+zeigen("«# Titel" + LF + "* * *" + LF + ":-: mitte»", "F")
+' in einer Tabelle jede Zelle, die Linie unter dem Kopf nicht
+zeigen("«| a | b c |" + LF + "|---|---|" + LF + "| d | |»", "F")
+' das CR eines Windows-Zeilenendes bleibt hinten
+PRINT REPLACE$(umschliessen("a" + CR + LF + "b", 0, 4, "**").text, CR, "~")
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/format.dh"
+IMPORT "{sammlung}/../../../kern/suche.dh"
+--- erwartet
+**«Er ging.** /  / **Sie blieb.»**   **_«Er ging._** /  / **_Sie blieb.»_**   _«Er ging._ /  / _Sie blieb.»_   «Er ging. /  / Sie blieb.»
+**«Er ging.** / **Sie blieb.»**   «Er ging. / Sie blieb.»
+**«Er ging.** / **Sie blieb.»**
+> _«Er ging._ / - _Brot»_
+# **«Titel** / * * * / :-: **mitte»**
+| **«a** | **b c** | / |---|---| / | **d»** | |
+**a**~
+**b**
+
+=== fett und kursiv um notizen, farben und fussnoten
+IMPORT "rz.dh"
+SUB zeigen(t AS STRING, schritte AS STRING)
+    ' "«" und "»" sind die Auswahl; dann Schritt um Schritt, F = fett, K = kursiv
+    DIM von AS INTEGER = INSTR(t, "«")
+    DIM bis AS INTEGER = INSTR(t, "»") - 1
+    t = REPLACE$(REPLACE$(t, "«", ""), "»", "")
+    DIM aus AS ARRAY OF STRING
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(schritte) - 1
+        DIM e AS Ersatz = umschliessen(t, von, bis, IIF(MID$(schritte, i, 1) = "F", "**", "_"))
+        t = LEFT$(t, e.von) + e.text + MID$(t, e.bis)
+        von = e.selVon
+        bis = e.selBis
+        ARRAY_PUSH(aus, REPLACE$(LEFT$(t, von) + "«" + MID$(t, von, bis - von) + "»" + MID$(t, bis), LF, " / "))
+    NEXT
+    PRINT JOIN$(aus, "   ")
+END SUB
+zeigen("«Er ging.<!-- wohin? -->»", "F")
+zeigen("Er ging.<!-- wo«hin? -->»", "F")
+zeigen("«a <!-- eine" + LF + "lange --> b»", "F")
+zeigen("Rauk^[Ein «Drache».] flog", "F")
+zeigen("«Rauk^[Ein **Drache**.] flog»", "FF")
+zeigen("ein «[rotes]{.rot} Wort»", "FF")
+zeigen("[ro«tes]{.rot} Wo»rt", "K")
+zeigen("![Das «Tal](bilder»/tal.jpg)", "K")
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/format.dh"
+IMPORT "{sammlung}/../../../kern/suche.dh"
+--- erwartet
+**«Er ging.»**<!-- wohin? -->
+Er ging.<!-- wo«hin? -->»
+**«a** <!-- eine / lange --> **b»**
+Rauk^[Ein **«Drache»**.] flog
+**«Rauk^[Ein **Drache**.] flog»**   «Rauk^[Ein **Drache**.] flog»
+ein **[«rotes]{.rot} Wort»**   ein [«rotes]{.rot} Wort»
+[ro*«tes]{.rot} Wo»*rt
+![Das _«Tal»_](bilder/tal.jpg)
+
 === absatzformate setzen
 IMPORT "rz.dh"
 SUB zeigen(t AS STRING, von AS INTEGER, bis AS INTEGER, art AS STRING)
