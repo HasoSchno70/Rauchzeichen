@@ -26,6 +26,7 @@ IMPORT "regex"
 IMPORT "{sammlung}/../../../kern/text.dh"
 IMPORT "{sammlung}/../../../kern/datei.dh"
 IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/aenderungen.dh"
 IMPORT "{sammlung}/../../../kern/projekt.dh"
 IMPORT "{sammlung}/../../../kern/karten.dh"
 IMPORT "{sammlung}/../../../kern/regeln.dh"
@@ -94,6 +95,11 @@ zeig(!"# Das Hasu\n\nDas <!-- Hasu\nHasu --> _Hasu_ **Hasu** am Baum")
 zeig(!"Das Haus\r\nHasu\r\nBaum")
 ' eine Farbe: ihr Name ist kein Wort, und mitten im Wort teilt sie es nicht
 zeig("Das [Hasu]{.rot} am [Baum]{.auf-gelb}, das [H]{.rot}aus, der Ba**um**")
+' verfolgte Aenderungen: Gestrichenes nicht, Eingefuegtes schon, und ein Wort, das
+' sich aus altem und neuem zusammensetzt, ist nicht halb falsch
+zeig("Das {--Hasu--}{++Haus++} am {~~Hasu~>Baum~~}, der {--Hasu --}Baum")
+zeig("Das {++Hasu++} am {~~Baum~>Baun~~}")
+zeig("Das H{--asu--}{++aus++} am Bau{--n--}{++m++}, der B{~~uam~>aum~~}, der Baum{--n--} Hasu{--n--}")
 zeig("")
 ' Namen der Karten, Wort fuer Wort und mit Genitiv
 DIM k AS Karte = NEW Karte("figur", "Elanda Thorne")
@@ -109,6 +115,7 @@ IMPORT "regex"
 IMPORT "{sammlung}/../../../kern/text.dh"
 IMPORT "{sammlung}/../../../kern/datei.dh"
 IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/aenderungen.dh"
 IMPORT "{sammlung}/../../../kern/projekt.dh"
 IMPORT "{sammlung}/../../../kern/karten.dh"
 IMPORT "{sammlung}/../../../kern/regeln.dh"
@@ -142,6 +149,9 @@ DHRT_DICTIONARIES={fall}/buecher
 - 10:Hasu
 - 5:Hasu
 -
+- 7:Hasu 27:Baun
+- 83:Hasu
+-
 - 54:Rauken 62:thorne
 - 18:krax 38:Flummi
 [flumm] [Krax] []
@@ -159,6 +169,7 @@ IMPORT "regex"
 IMPORT "{sammlung}/../../../kern/text.dh"
 IMPORT "{sammlung}/../../../kern/datei.dh"
 IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/aenderungen.dh"
 IMPORT "{sammlung}/../../../kern/projekt.dh"
 IMPORT "{sammlung}/../../../kern/karten.dh"
 IMPORT "{sammlung}/../../../kern/regeln.dh"
@@ -191,6 +202,7 @@ IMPORT "regex"
 IMPORT "{sammlung}/../../../kern/text.dh"
 IMPORT "{sammlung}/../../../kern/datei.dh"
 IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/aenderungen.dh"
 IMPORT "{sammlung}/../../../kern/projekt.dh"
 IMPORT "{sammlung}/../../../kern/karten.dh"
 IMPORT "{sammlung}/../../../kern/regeln.dh"
@@ -247,6 +259,7 @@ IMPORT "regex"
 IMPORT "{sammlung}/../../../kern/text.dh"
 IMPORT "{sammlung}/../../../kern/datei.dh"
 IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/aenderungen.dh"
 IMPORT "{sammlung}/../../../kern/projekt.dh"
 IMPORT "{sammlung}/../../../kern/karten.dh"
 IMPORT "{sammlung}/../../../kern/regeln.dh"
