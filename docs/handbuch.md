@@ -973,7 +973,7 @@ sind die Stellen auf dem Blatt hinterlegt; ein Klick in die Liste springt hin.
 Jede Art lässt sich abwählen, und ist das Feld zu, liest niemand mit.
 
 - **Wiederholungen:** dasselbe Wort noch einmal innerhalb von 30 Wörtern.
-  Gebeugt zählt es auch („Drache“, „Drachen“), kleine Wörter wie „aber“ und
+  Gebeugt zählt es auch („Drache“, „Drachen“), kleine Wörter wie „ich“, „aber“ und
   „haben“ nur, wenn sie doppelt hintereinander stehen. Kurze zählen mit: dreimal
   „sah“ fällt auf, dreimal „und“ nicht. Namen mit einer Karte
   dürfen sich wiederholen, feste Wendungen wie „Schritt für Schritt“ oder

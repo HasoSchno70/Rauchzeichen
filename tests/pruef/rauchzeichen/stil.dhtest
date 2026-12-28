@@ -56,6 +56,7 @@ zeig("Die, die kamen. Und und so. Immer Immer.", keine)
 ' drei Buchstaben zaehlen mit, nur die kleinen Bindewoerter und Zahlen nicht
 zeig("Lene sah lange hinein. Dann sah sie Hanne an und sah wieder auf die Flamme.", keine)
 zeig("Sie war mit ihm bei der Tür, und wer von uns war vor ihr auf dem Hof, als sie zum Ofen ging?", keine)
+zeig("Ich bin hier, weil ich dich brauche, und dich wird man fragen, ob es wird, wie ich es möchte. Möchte ich das?", keine)
 zeig("Am Tag danach, Tag für Tag, ein Tag.", keine)
 zeig("Über die B96 nach Zittau, die B96 war leer.", keine)
 ' drei Mal: das erste ist nur gefaerbt, jedes weitere ein Befund
@@ -106,6 +107,7 @@ DIM keine AS ARRAY OF STRING
 8 W 3 S: [wieder und|doppelt geschrieben] [wieder Immer|doppelt geschrieben]
 15 W 2 S: [wieder sah] [wieder sah|wieder nach 4 Wörtern] [wieder sah|wieder nach 5 Wörtern]
 22 W 1 S:
+22 W 2 S:
 8 W 1 S: [wieder Tag] [wieder Tag|wieder nach 2 Wörtern] [wieder Tag] [wieder Tag|wieder nach 2 Wörtern]
 9 W 1 S:
 6 W 1 S: [wieder Nebel] [wieder Nebel|wieder nach 2 Wörtern] [wieder Nebels|wieder nach 2 Wörtern]
