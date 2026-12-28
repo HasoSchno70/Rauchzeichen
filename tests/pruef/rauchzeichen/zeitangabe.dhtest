@@ -299,6 +299,58 @@ am Tag nach Totensonntag 1923 -> Montag, 26. November 1923
 acht Uhr siebzig, Tag 4 -> Tag 4 · 8 Uhr
 fünfundzwanzig Uhr, Tag 4 -> Tag 4
 
+=== der abend am wochentag, spannen, tage und wochen im monat, das jahr vorn
+IMPORT "rz.dh"
+' Der Wochentag mit Tageszeit rueckt wie der ohne; "zwischen acht und neun" faengt
+' um acht an; Fastnacht ist kein "nachts"; das Jahr darf vorn stehen, aber eine
+' Zimmernummer ist keins.
+DIM t AS STRING
+FOR EACH t IN ["am Samstagabend nach Neujahr 1924", "am Sonntagmorgen vor Weihnachten 1923", "am zweiten Samstagabend nach Neujahr 1924", "Samstagabend, 5. Januar 1924", "am Samstagabend vor acht Uhr", "5. Januar 1924, zwischen acht und neun Uhr", "5. Januar 1924, zwischen 8 und 9 Uhr abends", "5. Januar 1924, zwischen halb 8 und 9 Uhr", "5. Januar 1924, von 8:30 bis 9 Uhr", "5. Januar 1924, 8–9 Uhr", "3. bis 5. Mai 1890, 9 Uhr", "vom 3. bis 5. Mai 1890", "Fastnacht 1924", "Weiberfastnacht 1924", "Fastnacht", "3. Advent 1924", "1. Advent 1924", "Buß- und Bettag 1924", "Walpurgisnacht 1924", "1924, im Februar", "Im Jahr 1924, Anfang Februar", "1924, am 3. Mai", "1924, Heiligabend", "1924, 3.5.", "Am 3. Mai im Jahr 1924", "1924, am Sonntag vor Weihnachten", "1924, im Sommer", "Spätsommer 1924", "am letzten Januartag 1924", "Letzter Tag im Januar 1924", "am letzten Tag des Februars 1923", "letzter Tag im Februar", "am dritten Maitag 1924", "in der ersten Januarwoche 1924", "in der letzten Januarwoche 1924", "in der zweiten Woche im Mai 1924", "in den ersten Januartagen 1924", "3. Mai, im Zimmer 1204"]
+    PRINT t; " => "; zeitErklaerung$(t)
+NEXT
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/zeitangabe.dh"
+--- erwartet
+am Samstagabend nach Neujahr 1924 => Samstag, 5. Januar 1924 · abends
+am Sonntagmorgen vor Weihnachten 1923 => Sonntag, 23. Dezember 1923 · morgens
+am zweiten Samstagabend nach Neujahr 1924 => Samstag, 12. Januar 1924 · abends
+Samstagabend, 5. Januar 1924 => Samstag, 5. Januar 1924 · abends
+am Samstagabend vor acht Uhr => Dazu fehlt noch der Tag.
+5. Januar 1924, zwischen acht und neun Uhr => Samstag, 5. Januar 1924 · 8 Uhr
+5. Januar 1924, zwischen 8 und 9 Uhr abends => Samstag, 5. Januar 1924 · 20 Uhr
+5. Januar 1924, zwischen halb 8 und 9 Uhr => Samstag, 5. Januar 1924 · 7:30 Uhr
+5. Januar 1924, von 8:30 bis 9 Uhr => Samstag, 5. Januar 1924 · 8:30 Uhr
+5. Januar 1924, 8–9 Uhr => Samstag, 5. Januar 1924 · 8 Uhr
+3. bis 5. Mai 1890, 9 Uhr => Samstag, 3. Mai 1890 · 9 Uhr
+vom 3. bis 5. Mai 1890 => Samstag, 3. Mai 1890
+Fastnacht 1924 => Dienstag, 4. März 1924
+Weiberfastnacht 1924 => Donnerstag, 28. Februar 1924
+Fastnacht => Kein Tag zu erkennen – so steht es nicht auf dem Zeitstrahl.
+3. Advent 1924 => Sonntag, 14. Dezember 1924
+1. Advent 1924 => Sonntag, 30. November 1924
+Buß- und Bettag 1924 => Mittwoch, 19. November 1924
+Walpurgisnacht 1924 => Mittwoch, 30. April 1924 · nachts
+1924, im Februar => Februar 1924
+Im Jahr 1924, Anfang Februar => Anfang Februar 1924
+1924, am 3. Mai => Samstag, 3. Mai 1924
+1924, Heiligabend => Mittwoch, 24. Dezember 1924
+1924, 3.5. => Samstag, 3. Mai 1924
+Am 3. Mai im Jahr 1924 => Samstag, 3. Mai 1924
+1924, am Sonntag vor Weihnachten => Sonntag, 21. Dezember 1924
+1924, im Sommer => Sommer 1924
+Spätsommer 1924 => Sommer 1924
+am letzten Januartag 1924 => Donnerstag, 31. Januar 1924
+Letzter Tag im Januar 1924 => Donnerstag, 31. Januar 1924
+am letzten Tag des Februars 1923 => Mittwoch, 28. Februar 1923
+letzter Tag im Februar => Ende Februar
+am dritten Maitag 1924 => Samstag, 3. Mai 1924
+in der ersten Januarwoche 1924 => Anfang Januar 1924
+in der letzten Januarwoche 1924 => Ende Januar 1924
+in der zweiten Woche im Mai 1924 => Mitte Mai 1924
+in den ersten Januartagen 1924 => Anfang Januar 1924
+3. Mai, im Zimmer 1204 => 3. Mai
+
 === was kein tag ist
 IMPORT "rz.dh"
 DIM t AS STRING
