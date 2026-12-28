@@ -13,6 +13,8 @@ PRINT woerter("Hallo Welt")
 PRINT woerter("Er sagt's – per E-Mail & mit 3 Äpfeln.")
 PRINT woerter(!"Zeile eins\r\nZeile zwei\n\nZeile drei")
 PRINT woerter("„Wörter“, «Guillemets» und (Klammern)!")
+' eine Zahl ist ein Wort, samt Komma, Punkt, Doppelpunkt und Bruchstrich; am Satzende trennt der Punkt
+PRINT woerter("Um 5:48 Uhr 2,40 Mark, 1.200 Leute, 3/4 voll."); " "; woerter("Am 12.3.1914 die 2,5er-Packung"); " "; woerter("Es waren 3. 4 gingen, 1914–1918.")
 --- datei rz.dh
 IMPORT "{sammlung}/../../../kern/text.dh"
 IMPORT "{sammlung}/../../../kern/datei.dh"
@@ -25,6 +27,7 @@ IMPORT "{sammlung}/../../../ansicht/stil.dh"
 7
 6
 4
+9 4 7
 
 === zeichen ohne zeilenenden
 IMPORT "rz.dh"

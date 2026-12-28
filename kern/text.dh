@@ -5,8 +5,10 @@ IMPORT "farbe.dh"
 IMPORT "aenderungen.dh"
 
 ' Ein Wort: Buchstaben oder Ziffern, innen auch Apostroph und Bindestrich
-' ("ist's", "E-Mail" = ein Wort; ein Gedankenstrich allein ist keins).
-CONST WORT_MUSTER = "[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*"
+' ("ist's", "E-Mail" = ein Wort; ein Gedankenstrich allein ist keins). Eine
+' Zahl ist eines samt Komma, Punkt, Doppelpunkt und Bruchstrich darin: "2,40",
+' "1.200", "5:48", "3/4".
+CONST WORT_MUSTER = "(?:\d+(?:[.,:/]\d+)+[\p{L}\p{N}]*|[\p{L}\p{N}]+)(?:['’\-][\p{L}\p{N}]+)*"
 
 ' Woerter je Minute beim stillen Lesen
 CONST LESETEMPO = 200
