@@ -110,12 +110,12 @@ IMPORT "{sammlung}/../../../kern/markdown.dh"
 IMPORT "{sammlung}/../../../kern/format.dh"
 IMPORT "{sammlung}/../../../kern/suche.dh"
 --- erwartet
-ein **Wort** hier | 6-10
+ein **Wort** hier | 7-7
 ein _Wort_ hier | 5-9
 ein Wort hier | 4-8
 ein Wort hier | 4-8
-das _E-Mail-Haus_ geht's | 5-16
-_geht's_ gut | 1-7
+das _E-Mail-Haus_ geht's | 8-8
+_geht's_ gut | 3-3
 a **** b | 4-4
 
 === fett und kursiv in jeder reihenfolge
@@ -169,6 +169,66 @@ Wo*«rt»*spiel
 Wo**«rt»**spiel   Wo**_«rt»_**spiel
 **_Wo«rt»spiel_ da**
 ab***«cd** ef»*
+
+=== fett und kursiv am ende verlassen
+IMPORT "rz.dh"
+SUB zeigen(t AS STRING, z AS STRING, dann AS STRING = " x")
+    ' "|" ist die Marke; danach wird weitergetippt
+    DIM p AS INTEGER = INSTR(t, "|")
+    t = REPLACE$(t, "|", "")
+    DIM e AS Ersatz = umschliessen(t, p, p, z)
+    DIM neu AS STRING = LEFT$(t, e.von) + e.text + MID$(t, e.bis)
+    PRINT LEFT$(neu, e.selVon) + "|" + MID$(neu, e.selVon); "   "; LEFT$(neu, e.selVon) + dann + MID$(neu, e.selBis)
+END SUB
+zeigen("_der Ofen brennt|_", "_")
+zeigen("Er **ging|** da", "**")
+' mit Satzzeichen und mit Luft davor
+zeigen("_ja!|_ da", "_")
+zeigen("_ja, |_", "_", "x")
+' ineinander: das andere geht weiter
+zeigen("**_ja|_**", "_")
+zeigen("**_ja|_**", "**", "x")
+zeigen("_**ja |**_", "_", "x")
+zeigen("***ja|***", "_")
+zeigen("***ja|***", "**")
+' dahinter geht es wieder hinein, wenn dort kein Wort anfaengt
+zeigen("_ja_|", "_")
+zeigen("**ja**|nein", "**")
+' mitten im Wort gilt es ihm, und die Marke bleibt, wo sie war
+zeigen("Er sagt j|a und", "_", "x")
+zeigen("Er sagt ja|", "_")
+zeigen("_er kam zu|erst_ da", "_", "x")
+' in einer Fussnote, in der zweiten Zeile und wo nur das andere endet
+zeigen("ein^[_ja|_] Wort", "_")
+zeigen("a" + CR + LF + "**ja|**" + CR + LF + "b", "**")
+zeigen("**ja|**", "_")
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/format.dh"
+IMPORT "{sammlung}/../../../kern/suche.dh"
+--- erwartet
+_der Ofen brennt_|   _der Ofen brennt_ x
+Er **ging**| da   Er **ging** x da
+_ja!_| da   _ja!_ x da
+_ja,_ |   _ja,_ x
+**_ja_|**   **_ja_ x**
+**_ja_**_|_   **_ja_**_x_
+_**ja**_ **|**   _**ja**_ **x**
+**_ja_|**   **_ja_ x**
+***ja**|*   ***ja** x*
+_ja|_   _ja x_
+**ja|nein**   **ja xnein**
+Er sagt _j|a_ und   Er sagt _jxa_ und
+Er sagt _ja|_   Er sagt _ja x_
+_er kam_ zu|erst da   _er kam_ zuxerst da
+ein^[_ja_|] Wort   ein^[_ja_ x] Wort
+a
+**ja**|
+b   a
+**ja** x
+b
+**_ja|_**   **_ja x_**
 
 === fett und kursiv ueber absaetze
 IMPORT "rz.dh"

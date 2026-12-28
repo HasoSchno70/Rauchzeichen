@@ -92,7 +92,8 @@ selbst bleiben sichtbar, aber blass.
 
 **Formatleiste.** Absatzformat (Fließtext, Überschrift 1–3, Zitat, Liste, Brief;
 `Strg+0` bis `Strg+6`), **F**ett und *K*ursiv (`Strg+B`, `Strg+I`, auch zum
-Zurücknehmen; ohne Auswahl gilt es dem Wort an der Marke, über mehrere Absätze
+Zurücknehmen; ohne Auswahl gilt es dem Wort an der Marke, am Ende von Fettem oder
+Kursivem hört es dort auf, und man schreibt gewöhnlich weiter; über mehrere Absätze
 jedem für sich, und beides verträgt sich in jeder Reihenfolge), Zitat, Liste,
 Szenenwechsel (`Strg+Eingabe`), Notiz (`Strg+Umschalt+M`) und die
 Schriftgröße.

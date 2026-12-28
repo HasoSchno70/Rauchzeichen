@@ -34,6 +34,8 @@ Nochmal fett: # Rauchzeichen / Es war einmal ein kleiner Drache. Er hauchte Zeic
 Rueckgaengig: # Rauchzeichen / Es war einmal ein **kleiner** Drache. Er hauchte Zeichen in den Himmel. Ende.
 Rueckgaengig: # Rauchzeichen / Es war einmal ein kleiner Drache. Er hauchte Zeichen in den Himmel. Ende.
 Wiederholen: # Rauchzeichen / Es war einmal ein **kleiner** Drache. Er hauchte Zeichen in den Himmel. Ende.
+Fett hoert auf: 2-2 TRUE | Automatisch gesichert hh:mm
+Weitergeschrieben: # Rauchzeichen / Es war einmal ein **kleiner**, alter Drache. Er hauchte Zeichen in den Himmel. Ende.
 Ueberschrift 2: # Rauchzeichen / ## Es war einmal ein **kleiner** Drache. Er hauchte Zeichen in den Himmel. Ende.
 Absatzwahl 2, Gliederung 2 1 [Es war einmal ein kleiner Drache. Er hauchte Zeichen in den Himmel. Ende.]
 Fliesstext: # Rauchzeichen / Es war einmal ein **kleiner** Drache. Er hauchte Zeichen in den Himmel. Ende.

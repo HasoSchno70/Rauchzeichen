@@ -115,6 +115,14 @@ SUB probeSchritt()
             probeText("Rueckgaengig")
             beiSignal("wiederholen", "activate")
             probeText("Wiederholen")
+            ' am Ende von Fettem: hinaus, ohne dass sich etwas aendert, und hinein
+            w = INSTR(letzterText, "kleiner") + 7
+            GTK_TEXT_SET_CURSOR(blatt, w)
+            beiSignal("fett", "activate")
+            PRINT "Fett hoert auf: "; GTK_TEXT_GET_SELECTION_START(blatt) - w; "-"; GTK_TEXT_GET_SELECTION_END(blatt) - w; " "; GTK_GET_TEXT$(blatt) = letzterText; " | "; REGEX_REPLACE(GTK_GET_TEXT$(statusLinks), "\d+:\d\d", "hh:mm")
+            GTK_TEXT_INSERT(blatt, ", alter")
+            probeText("Weitergeschrieben")
+            beiSignal("rueckgaengig", "activate")
             ' Absatzformat: die zweite Zeile wird Kapitel
             GTK_TEXT_SET_CURSOR(blatt, INSTR(letzterText, "Drache"))
             beiSignal("absatz:h2", "activate")

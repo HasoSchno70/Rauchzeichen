@@ -159,12 +159,18 @@ END FUNCTION
 ' Fett ("**") oder kursiv ("_") fuer die Auswahl -- oder weg, wenn dort schon alles
 ' so ist. Ohne Auswahl gilt es dem Wort an der Schreibmarke; ohne Wort kommen die
 ' Zeichen hin und die Marke dazwischen (oder weg, wenn sie schon darum stehen).
+' Am Ende von Fettem oder Kursivem hoert es dort auf: die Marke geht hinter das
+' Zeichen. Wo nichts markiert war, ist es auch danach nicht -- wer weitertippt,
+' ueberschriebe sonst das Wort.
 '
 ' Wie bei den Farben steht fuer jede Zeile erst fest, welches Zeichen wie aussieht,
 ' dann kommen die Zeichen von Markdown neu darum: es gilt je Absatz, und fett und
 ' kursiv liegen ineinander, nie ueber Kreuz.
 FUNCTION umschliessen(text AS STRING, von AS INTEGER, bis AS INTEGER, zeichen AS STRING) AS Ersatz
+    DIM marke AS INTEGER = IIF(von = bis, von, -1)
     IF von = bis THEN
+        DIM rand AS Ersatz = schriftRand(text, von, zeichen = "**")
+        IF rand <> NIL THEN RETURN rand
         WHILE von > 0 AND wortTeil(text, von - 1)
             von = von - 1
         WEND
@@ -206,7 +212,11 @@ FUNCTION umschliessen(text AS STRING, von AS INTEGER, bis AS INTEGER, zeichen AS
         aus = aus + neu + MID$(zeilen[i], LEN(ohneCr$(zeilen[i]))) + LF
     NEXT
     ' da ist nichts, was fett sein koennte
-    IF sa < 0 THEN RETURN NEW Ersatz(von, bis, MID$(text, von, bis - von), von, bis)
+    IF sa < 0 THEN RETURN NEW Ersatz(von, bis, MID$(text, von, bis - von), IIF(marke < 0, von, marke), MAX(bis, marke))
+    IF marke >= 0 THEN
+        sa = MIN(sa + marke - von, sb)
+        sb = sa
+    END IF
     aus = LEFT$(aus, LEN(aus) - 1)
     ' vorn und hinten bleibt stehen, was gleich ist
     DIM alt AS STRING = MID$(text, a, e - a)
@@ -219,6 +229,54 @@ FUNCTION umschliessen(text AS STRING, von AS INTEGER, bis AS INTEGER, zeichen AS
         h = h + 1
     WEND
     RETURN NEW Ersatz(a + v, e - h, MID$(aus, v, LEN(aus) - v - h), sa, sb)
+END FUNCTION
+
+' Die Marke am Ende von Fettem oder Kursivem: "_ja|_" -> "_ja_|". Luft davor
+' kommt mit hinaus, sonst waere es keins ("_ja |_" -> "_ja_ |"), und was darin noch
+' offen ist, geht dahinter weiter ("**_ja|_**" nicht mehr fett -> "**_ja_**_|_").
+' Dahinter geht es wieder hinein, wenn dort kein Wort anfaengt. NIL = weder noch.
+FUNCTION schriftRand(text AS STRING, pos AS INTEGER, fett AS BOOLEAN) AS Ersatz
+    DIM a AS INTEGER = zeilenAnfang(text, pos)
+    DIM z AS STRING = ohneCr$(MID$(text, a, zeilenEnde(text, pos) - a))
+    DIM n AS INTEGER = LEN(RTRIM$(LEFT$(z, pos - a)))
+    DIM luft AS STRING = MID$(z, n, pos - a - n)
+    IF n = 0 THEN RETURN NIL
+    DIM maske AS STRING = MID$(langeNotizenGedeckt$(text), a, LEN(z))
+    DIM s AS Schriftzeile = schriftZeile(LEFT$(z, n) + MID$(z, pos - a), LEFT$(maske, n) + MID$(maske, pos - a), n, n)
+    DIM i AS INTEGER = n - LEN(s.vorn)
+    DIM breit AS INTEGER = IIF(fett, 2, 1)
+    DIM b AS Bereich
+    DIM g AS Bereich
+    FOR EACH b IN s.stellen
+        IF b.tag <> IIF(fett, "fett", "kursiv") OR b.bis < i THEN CONTINUE
+        IF b.bis = i AND luft = "" AND NOT wortTeil(text, pos) THEN RETURN NEW Ersatz(pos - breit, pos, MID$(text, pos - breit, breit), pos - breit, pos - breit)
+        IF b.von + breit >= i OR b.bis - breit < i THEN CONTINUE
+        DIM k AS INTEGER = i
+        WHILE k < b.bis AND s.weg[MIN(k, LEN(s.z) - 1)]
+            k = k + 1
+        WEND
+        IF k < b.bis THEN CONTINUE
+        DIM paar AS STRING = ""
+        FOR EACH g IN s.stellen
+            IF g.tag = IIF(fett, "kursiv", "fett") AND g.von < i AND g.bis > i AND g.bis <= b.bis - breit THEN paar = IIF(fett, "_", "**")
+        NEXT
+        DIM zu AS STRING = MID$(s.z, i, b.bis - i)
+        DIM ab AS INTEGER = i
+        DIM vorn AS STRING = ""
+        ' "***ja|***": das, was aufhoert, nach innen -- "**_ja_|**"
+        IF paar <> "" AND zu = "***" THEN
+            ab = MIN(b.von, i - 1)
+            WHILE ab > 0 AND s.weg[MAX(ab - 1, 0)]
+                ab = ab - 1
+            WEND
+            zu = IIF(fett, "**", "_")
+            vorn = paar + zu + MID$(s.z, ab + 3, i - ab - 3)
+        END IF
+        DIM neu AS STRING = vorn + zu + luft + IIF(vorn = "", paar, "")
+        DIM stelle AS INTEGER = a + LEN(s.vorn) + ab + LEN(neu)
+        RETURN NEW Ersatz(a + LEN(s.vorn) + ab, pos + b.bis - i, neu + paar, stelle, stelle)
+    NEXT
+    RETURN NIL
 END FUNCTION
 
 ' Kein Wort an der Marke: "**|**". Stehen dort schon Paare ohne Text ("**_|_**"),
@@ -254,6 +312,7 @@ CLASS Schriftzeile
     DIM kursivs AS ARRAY OF BOOLEAN
     DIM weg AS ARRAY OF BOOLEAN
     DIM fest AS ARRAY OF BOOLEAN
+    DIM stellen AS ARRAY OF Bereich     ' was `auszeichnungen` in `z` fand
     DIM strich AS ARRAY OF BOOLEAN      ' trennt die Zellen einer Tabelle
 
     FUNCTION luft(i AS INTEGER) AS BOOLEAN
@@ -471,6 +530,7 @@ FUNCTION schriftZeile(z AS STRING, maske AS STRING, von AS INTEGER, bis AS INTEG
     NEXT
     s = NEW Schriftzeile()
     s.z = z
+    s.stellen = stellen
     DIM art AS STRING = zeilenArt$(maske)
     DIM ohne AS STRING = ohneFarben$(maske, CHR$(1))
     DIM vorn AS INTEGER = praefixLaenge(maske)

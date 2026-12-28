@@ -1406,7 +1406,12 @@ SUB umschliessenMit(zeichen AS STRING)
     textHolen()
     DIM e AS Ersatz = umschliessen(letzterText, GTK_TEXT_GET_SELECTION_START(blatt), GTK_TEXT_GET_SELECTION_END(blatt), zeichen)
     IF e.text = MID$(letzterText, e.von, e.bis - e.von) THEN
-        melden("Hier steht nichts, was fett oder kursiv sein kann")
+        IF e.selVon = GTK_TEXT_GET_SELECTION_START(blatt) THEN
+            melden("Hier steht nichts, was fett oder kursiv sein kann")
+        ELSE
+            ' nur aus dem Fetten oder Kursiven hinaus oder wieder hinein
+            GTK_TEXT_SELECT(blatt, e.selVon, e.selBis)
+        END IF
         GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
         RETURN
     END IF
