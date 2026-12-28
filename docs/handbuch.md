@@ -77,7 +77,8 @@ zusammen: Auch im kleinsten Fenster sind alle Bereiche da, ohne zu rollen.
 **Aussehen.** Der Text steht auf einer hellen Seite mit leichtem Schatten,
 in der Mitte des Schreibtischs, gleich wie breit das Fenster ist. Oben eine
 Kopfleiste mit dem Namen der Datei und darunter dem Kapitel, in dem man
-gerade schreibt; links die Gliederung; unten Wörter, Zeichen und Lesezeit.
+gerade schreibt; links die Gliederung; unten Wörter, Zeichen und Lesezeit – und solange etwas
+markiert ist, wie viele Wörter das sind („Markiert: 12 von 212 Wörtern“).
 **Papier** und **Nacht** (`Strg+Umschalt+N` oder der Mond) wechseln sofort,
 samt Menüs und Dialogen.
 

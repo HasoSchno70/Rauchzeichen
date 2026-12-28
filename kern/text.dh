@@ -62,6 +62,11 @@ FUNCTION zaehlerzeile$(t AS STRING) AS STRING
     RETURN aus
 END FUNCTION
 
+' Dasselbe, solange etwas markiert ist: "Markiert: 12 von 212 Wörtern · 71 Zeichen"
+FUNCTION markiertZeile$(markiert AS STRING, ganz AS INTEGER) AS STRING
+    RETURN "Markiert: " + tausender$(woerter(markiert)) + " von " + tausender$(ganz) + IIF(ganz = 1, " Wort", " Wörtern") + " · " + tausender$(zeichen(markiert)) + " Zeichen"
+END FUNCTION
+
 ' Dateiname fuer "Speichern unter" aus der ersten Zeile mit Text:
 ' "# Der Drache im Nebel" -> "Der Drache im Nebel.md"
 FUNCTION namensvorschlag$(t AS STRING) AS STRING

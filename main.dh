@@ -950,14 +950,43 @@ SUB titelAktualisieren()
     GTK_SET_TEXT(fenster, IIF(geaendert, "• ", "") + dokumentName$())
 END SUB
 
+' Unten rechts: der ganze Text, oder was markiert ist; dahinter das Projekt
+DIM zaehlerGanz AS STRING
+DIM zaehlerDahinter AS STRING
+DIM zaehlerWoerter AS INTEGER
+DIM zaehlerWahl AS TUPLE = (0, 0)
+
 SUB zaehlerAktualisieren()
     DIM quelle AS STRING = IIF(amStueck(), JOIN$([s.text FOR s IN stuecke], LF), letzterText)
-    DIM t AS STRING = zaehlerzeile$(quelle) + aendZaehler$(quelle)
+    zaehlerGanz = zaehlerzeile$(quelle)
+    zaehlerWoerter = woerter(quelle)
+    zaehlerDahinter = aendZaehler$(quelle)
     IF projektOffen THEN
         szeneZaehlen()
-        t = t + " · " + projektZaehler$(projektWoerter(buch), buch.ziel)
+        zaehlerDahinter = zaehlerDahinter + " · " + projektZaehler$(projektWoerter(buch), buch.ziel)
     END IF
-    GTK_SET_TEXT(statusRechts, t)
+    zaehlerZeigen()
+END SUB
+
+SUB zaehlerZeigen()
+    DIM von AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
+    DIM bis AS INTEGER = GTK_TEXT_GET_SELECTION_END(blatt)
+    zaehlerWahl = (von, bis)
+    ' die Titel zwischen den Szenen eines Kapitels zaehlen nicht mit
+    IF bis > von THEN
+        GTK_SET_TEXT(statusRechts, markiertZeile$(REPLACE$(MID$(letzterText, von, bis - von), NAHT, LF), zaehlerWoerter) + zaehlerDahinter)
+    ELSE
+        GTK_SET_TEXT(statusRechts, zaehlerGanz + zaehlerDahinter)
+    END IF
+END SUB
+
+' Die Schreibmarke ist woanders: zaehlen nur, wenn sich das Markierte aendert
+SUB zaehlerFolgen()
+    DIM von AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
+    DIM bis AS INTEGER = GTK_TEXT_GET_SELECTION_END(blatt)
+    IF von = zaehlerWahl[0] AND bis = zaehlerWahl[1] THEN RETURN
+    IF von = bis AND zaehlerWahl[0] = zaehlerWahl[1] THEN RETURN
+    zaehlerZeigen()
 END SUB
 
 ' Die Tags des Blatts in den Farben des Themas. Die Reihenfolge des ersten
@@ -2000,6 +2029,7 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
             kapitelZeigen()
             fokusAuszeichnen()
             verlaufKnoepfe()
+            zaehlerFolgen()
             bildleisteZeigen()
             kartenMarkeFolgen()
             rechtMarkeFolgen()

@@ -71,6 +71,8 @@ IMPORT "rz.dh"
 PRINT zaehlerzeile$("")
 PRINT zaehlerzeile$("Drache")
 PRINT zaehlerzeile$(REPEAT$("Wort ", 1500))
+PRINT markiertZeile$("Der *Nebel* <!-- pruefen --> kam", 1500)
+PRINT markiertZeile$("a", 1)
 --- datei rz.dh
 IMPORT "{sammlung}/../../../kern/text.dh"
 IMPORT "{sammlung}/../../../kern/datei.dh"
@@ -80,6 +82,8 @@ IMPORT "{sammlung}/../../../ansicht/stil.dh"
 0 Wörter · 0 Zeichen
 1 Wort · 6 Zeichen · ca. 1 Min. Lesezeit
 1.500 Wörter · 7.500 Zeichen · ca. 8 Min. Lesezeit
+Markiert: 3 von 1.500 Wörtern · 32 Zeichen
+Markiert: 1 von 1 Wort · 1 Zeichen
 
 === namensvorschlag aus der ersten zeile
 IMPORT "rz.dh"

@@ -270,7 +270,17 @@ SUB probeKapitelSchritt()
             kaDateien("Gliederung")
             eintragEntfernen(GTK_GET_SELECTED(projektLeiste))
             kaSicht("Entfernt")
+            GTK_TEXT_SET_CURSOR(blatt, LEN(GTK_GET_TEXT$(blatt)))
         CASE 9
+            ' alles markiert, die Marke bleibt am Ende: das Programm merkt es von selbst,
+            ' und die Titel in den Naehten zaehlen nicht
+            PRINT "Unten: "; GTK_GET_TEXT$(statusRechts)
+            GTK_TEXT_SELECT(blatt, 0, LEN(GTK_GET_TEXT$(blatt)))
+        CASE 10
+            PRINT "Unten: "; GTK_GET_TEXT$(statusRechts); " | Marke "; GTK_TEXT_GET_CURSOR(blatt)
+            GTK_TEXT_SELECT(blatt, LEN(GTK_GET_TEXT$(blatt)), LEN(GTK_GET_TEXT$(blatt)))
+        CASE 11
+            PRINT "Unten: "; GTK_GET_TEXT$(statusRechts)
             ' ein ganzer Teil: die Kapitel stehen in den Naehten
             projektKlick(0)
             kaSicht("Teil")
