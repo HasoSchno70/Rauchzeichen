@@ -602,14 +602,15 @@ lange nichts an ihr hängt, ruht er – das sieht man hier auf einen Blick.
   sind ein Tag: „Heiligabend 1923“, „2. Weihnachtstag“, „Silvesternacht“,
   „Neujahr 1924“, auch „am Abend des zweiten Weihnachtstags“, ebenso Dreikönig,
   Allerheiligen, Martini, Nikolaus und andere. Ostern, Pfingsten, Fronleichnam
-  und die Advente rechnet es aus dem Jahr: „Ostern 1924“ ist der 20. April.
+  Totensonntag und die Advente rechnet es aus dem Jahr: „Ostern 1924“ ist der 20. April.
   Als Tageszeit gilt von „frühmorgens“, „im Morgengrauen“ und „früh“ bis „spät“
   und „Mitternacht“, was man so sagt; „Weihnachten“ ist keine Nacht und „später“
   keine Uhrzeit.
   Zusammen gilt beides: „9 Uhr abends“ ist 21 Uhr, „2 Uhr nachts“ bleibt 2 Uhr.
   Die Uhr darf auch in Worten stehen: „halb neun“, „Viertel nach neun“, „viertel
   neun“ (8:15) und „dreiviertel neun“, „fünf vor halb neun“, „kurz nach acht“,
-  „gegen elf“.
+  „gegen elf“, „vier Uhr nachmittags“, „zehn Uhr dreißig“, „halb eins nachts“ (0:30) und
+  „zwei Stunden nach Mitternacht“.
   Ein Tag davor oder danach rückt: „zwei Tage nach Weihnachten 1923“ ist der 27.,
   „am Abend vor Silvester“ der 30. abends, „eine Woche vor dem 3. Mai“ der 26. April.
   Ebenso „am dritten Tag nach Neujahr“, „am Sonntag vor Weihnachten 1923“, „am Vorabend

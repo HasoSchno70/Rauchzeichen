@@ -252,6 +252,53 @@ Silvester 1923, kurz vor Mitternacht -> 31. Dezember 1923 | 1439 Mitternacht
 kurz vor dem 3. Mai 1890 -> 3. Mai 1890 | -1 
 um 3. Mai 1890 -> 3. Mai 1890 | -1 
 
+=== die uhr ausgeschrieben, davor und danach
+IMPORT "rz.dh"
+' "nach Mitternacht" ist frueh am selben Tag, wie "2 Uhr nachts"; was sich auf
+' keine Uhrzeit bezieht, verschiebt die daneben nicht
+DIM t AS STRING
+FOR EACH t IN ["halb eins nachts, 3. Mai 1890", "halb eins mittags, 3. Mai 1890", "Viertel nach zwölf nachts, Tag 4", "12:30 Uhr nachts, Tag 4", "12 Uhr nachts, Tag 4", "3. Mai 1890, vier Uhr nachmittags", "zehn Uhr dreißig, Tag 4", "um zehn Uhr dreißig abends, Tag 4", "10 Uhr 30, 3. Mai 1890", "null Uhr, Tag 4", "null Uhr fünfzehn, Tag 4", "dreiundzwanzig Uhr, Tag 4", "um ein Uhr nachts, Tag 4", "gegen elf Uhr, Tag 4", "zehn Uhr 3. Mai 1890", "zehn Uhr zwei Tage nach Neujahr 1924", "eine Stunde vor Mitternacht, Silvester 1923", "zwei Stunden nach Mitternacht, 3. Mai 1890", "eine halbe Stunde vor zehn Uhr, Tag 4", "anderthalb Stunden nach halb neun abends, Tag 4", "zwei Stunden nach 23 Uhr, 31. Dezember 1923", "zwei Stunden vor ein Uhr, Tag 4", "eine Viertelstunde nach acht Uhr, Tag 4", "zwei Stunden nach dem Brand, 14 Uhr, Tag 4", "zehn Minuten vor acht, Tag 4", "am letzten Tag des Jahres 1923", "erster Tag des Jahres 1924", "Totensonntag 1923", "Buß- und Bettag 1923", "Volkstrauertag 2024", "Volkstrauertag 1924", "am Tag nach Totensonntag 1923", "acht Uhr siebzig, Tag 4", "fünfundzwanzig Uhr, Tag 4"]
+    PRINT t; " -> "; zeitErklaerung$(t)
+NEXT
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/zeitangabe.dh"
+--- erwartet
+halb eins nachts, 3. Mai 1890 -> Samstag, 3. Mai 1890 · 0:30 Uhr
+halb eins mittags, 3. Mai 1890 -> Samstag, 3. Mai 1890 · 12:30 Uhr
+Viertel nach zwölf nachts, Tag 4 -> Tag 4 · 0:15 Uhr
+12:30 Uhr nachts, Tag 4 -> Tag 4 · 0:30 Uhr
+12 Uhr nachts, Tag 4 -> Tag 4 · 24 Uhr
+3. Mai 1890, vier Uhr nachmittags -> Samstag, 3. Mai 1890 · 16 Uhr
+zehn Uhr dreißig, Tag 4 -> Tag 4 · 10:30 Uhr
+um zehn Uhr dreißig abends, Tag 4 -> Tag 4 · 22:30 Uhr
+10 Uhr 30, 3. Mai 1890 -> Samstag, 3. Mai 1890 · 10:30 Uhr
+null Uhr, Tag 4 -> Tag 4 · 0 Uhr
+null Uhr fünfzehn, Tag 4 -> Tag 4 · 0:15 Uhr
+dreiundzwanzig Uhr, Tag 4 -> Tag 4 · 23 Uhr
+um ein Uhr nachts, Tag 4 -> Tag 4 · 1 Uhr
+gegen elf Uhr, Tag 4 -> Tag 4 · gegen 11 Uhr
+zehn Uhr 3. Mai 1890 -> Samstag, 3. Mai 1890 · 10 Uhr
+zehn Uhr zwei Tage nach Neujahr 1924 -> Donnerstag, 3. Januar 1924 · 10 Uhr
+eine Stunde vor Mitternacht, Silvester 1923 -> Montag, 31. Dezember 1923 · 23 Uhr
+zwei Stunden nach Mitternacht, 3. Mai 1890 -> Samstag, 3. Mai 1890 · 2 Uhr
+eine halbe Stunde vor zehn Uhr, Tag 4 -> Tag 4 · 9:30 Uhr
+anderthalb Stunden nach halb neun abends, Tag 4 -> Tag 4 · 22 Uhr
+zwei Stunden nach 23 Uhr, 31. Dezember 1923 -> Dienstag, 1. Januar 1924 · 1 Uhr
+zwei Stunden vor ein Uhr, Tag 4 -> Tag 3 · 23 Uhr
+eine Viertelstunde nach acht Uhr, Tag 4 -> Tag 4 · 8:15 Uhr
+zwei Stunden nach dem Brand, 14 Uhr, Tag 4 -> Tag 4 · 14 Uhr
+zehn Minuten vor acht, Tag 4 -> Tag 4 · 7:50 Uhr
+am letzten Tag des Jahres 1923 -> Montag, 31. Dezember 1923
+erster Tag des Jahres 1924 -> Dienstag, 1. Januar 1924
+Totensonntag 1923 -> Sonntag, 25. November 1923
+Buß- und Bettag 1923 -> Mittwoch, 21. November 1923
+Volkstrauertag 2024 -> Sonntag, 17. November 2024
+Volkstrauertag 1924 -> 1924
+am Tag nach Totensonntag 1923 -> Montag, 26. November 1923
+acht Uhr siebzig, Tag 4 -> Tag 4 · 8 Uhr
+fünfundzwanzig Uhr, Tag 4 -> Tag 4
+
 === was kein tag ist
 IMPORT "rz.dh"
 DIM t AS STRING

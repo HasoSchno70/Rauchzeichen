@@ -27,13 +27,13 @@ CONST ZEIT_KEINE = "\w*weihnacht\w*"
 ' wer "Silvesternacht" schreibt, meint auch die Tageszeit -- sie steht vorn,
 ' damit ein Jahr dahinter noch zum Datum gehoert
 ' "(?:e?s)?" nimmt den Genitiv mit: "am Abend des zweiten Weihnachtstags"
-DIM ZEIT_FESTE AS ARRAY OF STRING = ["\bweihnachtsabend(?:e?s)?\b", "\bheilig(?:e[nr]?)? ?abend(?:e?s)?\b", "\b(?:christnacht|weihnachtsnacht|heilige[nr]? nacht)\b", "\b(?:erste[nmrs]?|1\.) ?weihnachts(?:feier)?tag(?:e?s)?\b", "\b(?:zweite[nmrs]?|2\.) ?weihnachts(?:feier)?tag(?:e?s)?\b", "\bstephanstag(?:e?s)?\b", "\b(?:weihnachten|weihnachts(?:feier)?tag(?:e?s)?)\b", "\bsilvesterabend(?:e?s)?\b", "\bsilvesternacht\b", "\bsilvester(?:tag(?:e?s)?|s)?\b", "\bneujahrsmorgen(?:s)?\b", "\bneujahr(?:s|stag(?:e?s)?)?\b", "\b(?:dreikönig(?:stag(?:e?s)?|sfest(?:e?s)?)?|heilige[nr]? drei könige)\b", "\blichtmess\b", "\bvalentinstag(?:e?s)?\b", "\btag(?:e?s)? der arbeit\b", "\bjohanni(?:stag(?:e?s)?)?\b", "\bmariä himmelfahrt\b", "\breformationstag(?:e?s)?\b", "\ballerheiligen\b", "\ballerseelen\b", "\bmartin(?:stag(?:e?s)?|i)\b", "\bnikolausabend(?:e?s)?\b", "\bnikolaus(?:tag(?:e?s)?)?\b"]
-DIM ZEIT_FESTTAGE AS ARRAY OF STRING = ["abends 24.12.", "24.12.", "nachts 24.12.", "25.12.", "26.12.", "26.12.", "25.12.", "abends 31.12.", "nachts 31.12.", "31.12.", "morgens 1.1.", "1.1.", "6.1.", "2.2.", "14.2.", "1.5.", "24.6.", "15.8.", "31.10.", "1.11.", "2.11.", "11.11.", "abends 5.12.", "6.12."]
+DIM ZEIT_FESTE AS ARRAY OF STRING = ["\bletzte[nrs]? tag(?:e?s)? (?:des jahres|im jahr)\b", "\berste[nrs]? tag(?:e?s)? (?:des jahres|im jahr)\b", "\bweihnachtsabend(?:e?s)?\b", "\bheilig(?:e[nr]?)? ?abend(?:e?s)?\b", "\b(?:christnacht|weihnachtsnacht|heilige[nr]? nacht)\b", "\b(?:erste[nmrs]?|1\.) ?weihnachts(?:feier)?tag(?:e?s)?\b", "\b(?:zweite[nmrs]?|2\.) ?weihnachts(?:feier)?tag(?:e?s)?\b", "\bstephanstag(?:e?s)?\b", "\b(?:weihnachten|weihnachts(?:feier)?tag(?:e?s)?)\b", "\bsilvesterabend(?:e?s)?\b", "\bsilvesternacht\b", "\bsilvester(?:tag(?:e?s)?|s)?\b", "\bneujahrsmorgen(?:s)?\b", "\bneujahr(?:s|stag(?:e?s)?)?\b", "\b(?:dreikönig(?:stag(?:e?s)?|sfest(?:e?s)?)?|heilige[nr]? drei könige)\b", "\blichtmess\b", "\bvalentinstag(?:e?s)?\b", "\btag(?:e?s)? der arbeit\b", "\bjohanni(?:stag(?:e?s)?)?\b", "\bmariä himmelfahrt\b", "\breformationstag(?:e?s)?\b", "\ballerheiligen\b", "\ballerseelen\b", "\bmartin(?:stag(?:e?s)?|i)\b", "\bnikolausabend(?:e?s)?\b", "\bnikolaus(?:tag(?:e?s)?)?\b"]
+DIM ZEIT_FESTTAGE AS ARRAY OF STRING = ["31.12.", "1.1.", "abends 24.12.", "24.12.", "nachts 24.12.", "25.12.", "26.12.", "26.12.", "25.12.", "abends 31.12.", "nachts 31.12.", "31.12.", "morgens 1.1.", "1.1.", "6.1.", "2.2.", "14.2.", "1.5.", "24.6.", "15.8.", "31.10.", "1.11.", "2.11.", "11.11.", "abends 5.12.", "6.12."]
 
 ' Bewegliche Feste und wie weit sie von Ostern liegen; die Advente zaehlen vom
 ' vierten, dem letzten Sonntag vor dem 25. Dezember ("Ostern 1924", "3. Advent")
-DIM ZEIT_BEWEGLICH AS ARRAY OF STRING = ["\baschermittwoch(?:s)?\b", "\brosenmontag(?:s)?\b", "\bpalmsonntag(?:s)?\b", "\bgründonnerstag(?:s)?\b", "\bkarfreitag(?:s)?\b", "\bkarsamstag(?:s)?\b", "\bostermontag(?:s)?\b", "\b(?:ostersonntag(?:s)?|ostern|osterfest(?:e?s)?)\b", "\b(?:christi )?himmelfahrt\b", "\bpfingstmontag(?:s)?\b", "\b(?:pfingstsonntag(?:s)?|pfingsten|pfingstfest(?:e?s)?)\b", "\bfronleichnam(?:s)?\b", "\b(?:1\.|erste[nmrs]?) ?advent(?:s(?:sonntag(?:e?s)?)?)?\b", "\b(?:2\.|zweite[nmrs]?) ?advent(?:s(?:sonntag(?:e?s)?)?)?\b", "\b(?:3\.|dritte[nmrs]?) ?advent(?:s(?:sonntag(?:e?s)?)?)?\b", "\b(?:4\.|vierte[nmrs]?) ?advent(?:s(?:sonntag(?:e?s)?)?)?\b"]
-DIM ZEIT_OSTERABSTAND AS ARRAY OF INTEGER = [-46, -48, -7, -3, -2, -1, 1, 0, 39, 50, 49, 60, -21, -14, -7, 0]
+DIM ZEIT_BEWEGLICH AS ARRAY OF STRING = ["\baschermittwoch(?:s)?\b", "\brosenmontag(?:s)?\b", "\bpalmsonntag(?:s)?\b", "\bgründonnerstag(?:s)?\b", "\bkarfreitag(?:s)?\b", "\bkarsamstag(?:s)?\b", "\bostermontag(?:s)?\b", "\b(?:ostersonntag(?:s)?|ostern|osterfest(?:e?s)?)\b", "\b(?:christi )?himmelfahrt\b", "\bpfingstmontag(?:s)?\b", "\b(?:pfingstsonntag(?:s)?|pfingsten|pfingstfest(?:e?s)?)\b", "\bfronleichnam(?:s)?\b", "\b(?:1\.|erste[nmrs]?) ?advent(?:s(?:sonntag(?:e?s)?)?)?\b", "\b(?:2\.|zweite[nmrs]?) ?advent(?:s(?:sonntag(?:e?s)?)?)?\b", "\b(?:3\.|dritte[nmrs]?) ?advent(?:s(?:sonntag(?:e?s)?)?)?\b", "\b(?:4\.|vierte[nmrs]?) ?advent(?:s(?:sonntag(?:e?s)?)?)?\b", "\b(?:totensonntag(?:e?s)?|ewigkeitssonntag(?:e?s)?)\b", "\bbuß- und bettag(?:e?s)?\b", "\bvolkstrauertag(?:e?s)?\b"]
+DIM ZEIT_OSTERABSTAND AS ARRAY OF INTEGER = [-46, -48, -7, -3, -2, -1, 1, 0, 39, 50, 49, 60, -21, -14, -7, 0, -28, -32, -35]
 
 ' Ostersonntag im gregorianischen Kalender (Gauss, in der Form ohne Ausnahmen)
 FUNCTION ostersonntag(jahr AS INTEGER) AS INTEGER
@@ -60,6 +60,8 @@ FUNCTION zeitBeweglich$(s AS STRING) AS STRING
             IF NOT REGEX_TEST(rest, jm) THEN RETURN s
             DIM jahr AS INTEGER = INT(VAL(zeitTeil$(rest, jm, 1)))
             IF jahr < 1583 THEN RETURN s
+            ' davor lag er im Fruehjahr oder war keiner
+            IF ZEIT_OSTERABSTAND[i] = -35 AND jahr < 1952 THEN RETURN s
             DIM n AS INTEGER
             IF i >= 12 THEN
                 DIM weihnacht AS INTEGER = tagNummer(jahr, 12, 24)
@@ -414,12 +416,47 @@ FUNCTION zeitLesenOhneVersatz(text AS STRING) AS Zeitangabe
     RETURN z
 END FUNCTION
 
+' Eine Stunde in Worten oder Ziffern vor "Uhr", und die Minuten dahinter
+DIM ZEIT_UHR_MINUTEN AS STRING = "\b(" + ZAHL_MUSTER + ") uhr (" + ZAHL_MUSTER + ")\b(\.|:|\d| (?:tage?n?|wochen?|monate?n?|jahre?n?|stunden?|uhr|minuten? (?:vor|nach))\b)?"
+DIM ZEIT_UHR_WORT AS STRING = "\b(" + ZAHL_MUSTER + ") uhr\b"
+DIM ZEIT_WEITER AS STRING = "\b(" + HALBE_MUSTER + "|" + ZAHL_MUSTER + ") (stunde|minute|viertelstunde|dreiviertelstunde)n? (vor|nach)\b"
+
 ' Nimmt die Uhrzeit heraus und liefert den Rest
 FUNCTION uhrzeitLesen$(z AS Zeitangabe, s AS STRING) AS STRING
-    DIM m AS STRING = "\b(\d{1,2})(?:[:.](\d{2}))? ?uhr\b"
-    IF NOT REGEX_TEST(s, m) THEN m = "\b(\d{1,2}):(\d{2})\b"
+    ' "zwei Stunden nach Mitternacht", "eine halbe Stunde vor zehn Uhr"; "zwei
+    ' Stunden nach dem Brand" sagt nicht, wann
+    IF REGEX_TEST(s, ZEIT_WEITER) THEN
+        DIM t AS TUPLE = REGEX_FIND_POS(s, ZEIT_WEITER, 0)
+        DIM da AS Zeitangabe = NEW Zeitangabe()
+        uhrzeitLesen$(da, TRIM$(REGEX_FIND(MID$(s, t[0] + t[1]), "^[^,;()]*")))
+        IF da.minute >= 0 AND (RIGHT$(da.uhr, 4) = " Uhr" OR da.uhr = "Mitternacht" OR da.uhr = "mittags") THEN
+            DIM vor AS BOOLEAN = zeitTeil$(s, ZEIT_WEITER, 3) = "vor"
+            DIM lang AS INTEGER = INT(mengeAus(zeitTeil$(s, ZEIT_WEITER, 1)) * MAPGET({"stunde": 60, "minute": 1, "viertelstunde": 15, "dreiviertelstunde": 45}, zeitTeil$(s, ZEIT_WEITER, 2)))
+            s = uhrzeitLesen$(z, REGEX_REPLACE_ONCE(s, ZEIT_WEITER, " "))
+            ' "nach Mitternacht" ist frueh am selben Tag, wie "2 Uhr nachts"
+            DIM ab AS INTEGER = IIF(z.uhr = "Mitternacht", IIF(vor, 1440, 0), z.minute)
+            DIM neu AS INTEGER = ab + IIF(vor, -lang, lang)
+            z.uebertrag = z.uebertrag + neu \ 1440
+            z.minute = neu MOD 1440
+            z.uhr = zeitUhr$(z.minute)
+            RETURN s
+        END IF
+    END IF
+    DIM m AS STRING = ZEIT_UHR_MINUTEN
+    DIM h AS INTEGER
+    ' "zehn Uhr dreißig", aber nicht "10 Uhr 3. Mai" oder "zehn Uhr, zwei Tage nach"
     IF REGEX_TEST(s, m) THEN
-        DIM h AS INTEGER = INT(VAL(zeitTeil$(s, m, 1)))
+        h = zahlAus(zeitTeil$(s, m, 1))
+        IF zeitTeil$(s, m, 3) = "" AND h < 24 AND zahlAus(zeitTeil$(s, m, 2)) < 60 THEN
+            z.minute = h * 60 + zahlAus(zeitTeil$(s, m, 2))
+            z.uhr = zeitUhr$(z.minute)
+            s = TRIM$(REGEX_REPLACE_ONCE(s, m, " "))
+        END IF
+    END IF
+    m = "\b(\d{1,2})(?:[:.](\d{2}))? ?uhr\b"
+    IF NOT REGEX_TEST(s, m) THEN m = "\b(\d{1,2}):(\d{2})\b"
+    IF z.minute < 0 AND REGEX_TEST(s, m) THEN
+        h = INT(VAL(zeitTeil$(s, m, 1)))
         DIM min AS STRING = zeitTeil$(s, m, 2)
         IF h <= 24 AND INT(VAL(min)) < 60 THEN
             z.minute = MIN(h * 60 + INT(VAL(min)), 1440)
@@ -428,6 +465,15 @@ FUNCTION uhrzeitLesen$(z AS Zeitangabe, s AS STRING) AS STRING
         s = TRIM$(REGEX_REPLACE_ONCE(s, m, " "))
     END IF
     IF z.minute < 0 THEN s = zeitUhrWorte$(z, s)
+    ' "vier Uhr", "null Uhr", "dreiundzwanzig Uhr"
+    IF z.minute < 0 AND REGEX_TEST(s, ZEIT_UHR_WORT) THEN
+        h = zahlAus(zeitTeil$(s, ZEIT_UHR_WORT, 1))
+        IF h <= 24 THEN
+            z.minute = h * 60
+            z.uhr = zeitUhr$(z.minute)
+            s = TRIM$(REGEX_REPLACE_ONCE(s, ZEIT_UHR_WORT, " "))
+        END IF
+    END IF
     s = TRIM$(REGEX_REPLACE(s, ZEIT_KEINE, " "))
     DIM i AS INTEGER
     FOR i = 0 TO LEN(ZEIT_WORTE) - 1
@@ -443,6 +489,11 @@ FUNCTION uhrzeitLesen$(z AS Zeitangabe, s AS STRING) AS STRING
         END IF
     NEXT
     RETURN s
+END FUNCTION
+
+' 510 -> "8:30 Uhr"
+FUNCTION zeitUhr$(min AS INTEGER) AS STRING
+    RETURN STR$(min \ 60) + IIF(min MOD 60 = 0, "", ":" + RIGHT$("0" + STR$(min MOD 60), 2)) + " Uhr"
 END FUNCTION
 
 ' Die Stunde in Worten oder Ziffern, aber nicht "3." (ein Tag)
@@ -486,7 +537,7 @@ FUNCTION zeitUhrWorte$(z AS Zeitangabe, s AS STRING) AS STRING
             ' "halb eins" ist 12:30
             IF min < 60 AND h <= 1 AND art <> 4 THEN min = min + 720
             z.minute = min
-            z.uhr = wie + STR$(min \ 60) + IIF(min MOD 60 = 0, "", ":" + RIGHT$("0" + STR$(min MOD 60), 2)) + " Uhr"
+            z.uhr = wie + zeitUhr$(min)
             RETURN TRIM$(REGEX_REPLACE_ONCE(s, m, " "))
         END IF
     NEXT
@@ -494,9 +545,14 @@ FUNCTION zeitUhrWorte$(z AS Zeitangabe, s AS STRING) AS STRING
 END FUNCTION
 
 ' "9 Uhr abends" ist 21 Uhr, "11 Uhr nachts" 23 Uhr, "1 Uhr mittags" 13 Uhr --
-' und "12 Uhr nachts" 24 Uhr; aber "2 Uhr nachts" bleibt, und "9 Uhr morgens" auch
+' und "12 Uhr nachts" 24 Uhr, "halb eins nachts" 0:30; aber "2 Uhr nachts" bleibt, und "9 Uhr morgens" auch
 SUB zeitAmNachmittag(z AS Zeitangabe, wort AS STRING)
     DIM h AS INTEGER = z.minute \ 60
+    IF h = 12 AND z.minute > 720 AND (wort = "nachts" OR wort = "Mitternacht") THEN
+        z.minute = z.minute - 720
+        z.uhr = REGEX_REPLACE_ONCE(z.uhr, "\d+", "0")
+        RETURN
+    END IF
     DIM spaeter AS BOOLEAN = h <= 12 AND (h < 12 OR z.minute = 720) AND (wort = "abends" OR wort = "nachmittags" OR wort = "nachts" AND (h >= 6 OR z.minute = 720) OR wort = "mittags" AND h <= 4)
     IF NOT spaeter THEN RETURN
     z.minute = z.minute + 720
