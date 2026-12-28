@@ -38,6 +38,7 @@
 '   dhrt run main.dh -- --probe-kapitel   dasselbe fuer das ganze Kapitel am Stueck
 '   dhrt run main.dh -- --probe-vorlesen  dasselbe fuer das Vorlesen (stumm)
 '   dhrt run main.dh -- --probe-suche     dasselbe fuer die Suche im ganzen Projekt
+'   dhrt run main.dh -- --probe-rand      dasselbe fuer die Lage des Texts, wenn rechts etwas aufgeht
 '   dhrt run main.dh -- --probe-format    dasselbe fuer die Buchformate
 '   dhrt run main.dh -- --probe-neustart [datei]   zeigt nur, womit es startet
 '   dhrt run main.dh -- --probe-maximiert  ob das Fenster maximiert aufgeht
@@ -157,6 +158,8 @@ CONST PROGRAMM = "Rauchzeichen"
 CONST FASSUNG = "1.0.1"
 CONST FILTER = "Texte, Projekte, Word, OpenDocument, RTF und Scrivener|*.md;*.txt;*.markdown;*.text;*.rauch;*.docx;*.odt;*.ott;*.fodt;*.rtf;*.scrivx"
 CONST FILTER_TEXT = "Text und Markdown|*.md;*.txt;*.markdown;*.text"
+CONST OBEN_MS = 50
+CONST OBEN_RUNDEN = 20
 CONST TAKT_MS = 250
 CONST AUSZEICHNEN_MS = 120      ' so lange nach dem Tippen wird neu ausgezeichnet
 CONST MARKE_MS = 60
@@ -199,6 +202,7 @@ DIM probeWord AS BOOLEAN = FALSE
 DIM probeBilder AS BOOLEAN = FALSE
 DIM probeSyn AS BOOLEAN = FALSE
 DIM probeSuche AS BOOLEAN = FALSE
+DIM probeRand AS BOOLEAN = FALSE
 DIM probeSchreibweisen AS BOOLEAN = FALSE
 DIM probeKapitel AS BOOLEAN = FALSE
 DIM probeVorlesen AS BOOLEAN = FALSE
@@ -317,6 +321,9 @@ FOR ai = 0 TO ARGC() - 1
     ELSEIF ARG$(ai) = "--probe-vorlesen" THEN
         probe = TRUE
         probeVorlesen = TRUE
+    ELSEIF ARG$(ai) = "--probe-rand" THEN
+        probe = TRUE
+        probeRand = TRUE
     ELSEIF ARG$(ai) = "--probe-suche" THEN
         probe = TRUE
         probeSuche = TRUE
@@ -409,6 +416,13 @@ DIM offen AS BOOLEAN = FALSE        ' noch nirgends gesichert (Datei oder Entwur
 DIM zuletztGetippt AS INTEGER = 0
 DIM getipptSeitMarke AS BOOLEAN = FALSE
 DIM klassen AS ARRAY OF STRING = [] ' was am Fenster haengt
+DIM obenStelle AS INTEGER = -1       ' eine Zeile oben auf dem Blatt (-1 = keine gemerkt)
+DIM obenHoehe AS FLOAT = 0           ' und wie hoch sie steht, 0..1
+DIM obenZeit AS INTEGER = 0
+DIM obenRunden AS INTEGER = 0        ' so oft sieht es noch nach, ob sie dort steht
+DIM obenRuhig AS INTEGER = 0
+DIM obenZiel AS BOOLEAN = FALSE      ' dorthin ist eben gerollt worden
+DIM randWar AS INTEGER = -1
 DIM randJetzt AS INTEGER = -1
 ' haengend eingerueckt (ansicht/einzug.dh): welche Auszeichnungen jedes Blatt schon hat
 DIM ezBlaetter AS ARRAY OF GTKWIDGET
@@ -1095,6 +1109,7 @@ SUB tagsFaerben(ziel AS GTKWIDGET)
 END SUB
 
 SUB ansichtAnwenden()
+    obenMerken()
     DIM k AS STRING
     FOR EACH k IN klassen
         GTK_REMOVE_CLASS(fenster, k)
@@ -1185,8 +1200,15 @@ SUB spalteAnpassen()
     DIM b AS INTEGER = GTK_GET_WIDTH(IIF(vergleichAn(), fsBlatt, blatt))
     IF b <= 1 THEN RETURN
     DIM r AS INTEGER = spaltenRand(b, groesse, spalte)
-    IF r = randJetzt AND b = breiteJetzt THEN RETURN
+    IF r = randJetzt AND b = breiteJetzt THEN
+        ' das Rollen braucht seine Zeit, und eine neue Breite kommt erst mit dem naechsten Bild
+        IF obenRunden = 0 AND MILLIS() - obenZeit > 2 * TAKT_MS THEN obenZiel = FALSE
+        obenMerken()
+        RETURN
+    END IF
+    DIM anders AS BOOLEAN = (b <> breiteJetzt OR r <> randWar) AND NOT vergleichAn()
     randJetzt = r
+    randWar = r
     breiteJetzt = b
     DIM w AS GTKWIDGET
     FOR EACH w IN [blatt, fsBlatt]
@@ -1200,6 +1222,77 @@ SUB spalteAnpassen()
     NEXT
     GTK_CSS(seitenCss$(thema, b, r), "seite")
     blattBilderNeu()
+    IF anders AND obenStelle >= 0 THEN
+        obenZiel = TRUE
+        IF obenRunden = 0 THEN GTK_TIMEOUT(OBEN_MS, "oben")
+        obenRunden = OBEN_RUNDEN
+        obenRuhig = 0
+        GTK_TEXT_SCROLL_TO(blatt, MIN(obenStelle, LEN(letzterText)), obenHoehe)
+    END IF
+END SUB
+
+' GTK rollt sanft und vermisst dabei noch Zeilen; das haelt das Rollen auf,
+' und der Text bliebe unterwegs stehen. Darum nachsehen, bis es stimmt.
+SUB obenHalten()
+    IF textNeu OR obenStelle < 0 OR obenStelle > LEN(letzterText) THEN obenRunden = 1
+    obenRunden = obenRunden - 1
+    IF obenRunden > 0 THEN
+        DIM hoch AS INTEGER = GTK_GET_HEIGHT(blatt)
+        DIM p AS INTEGER = GTK_TEXT_POS_AT(blatt, obenX(), INT(obenHoehe * MAX(1, hoch - groesse * 2)) + groesse \ 2)
+        ' dieselbe Zeile: die darueber und darunter sind weiter weg
+        IF p >= 0 AND ABS(p - obenStelle) <= 20 THEN
+            obenRuhig = obenRuhig + 1
+        ELSE
+            obenRuhig = 0
+            GTK_TEXT_SCROLL_TO(blatt, obenStelle, obenHoehe)
+        END IF
+        IF obenRuhig < 3 THEN
+            GTK_TIMEOUT(OBEN_MS, "oben")
+            RETURN
+        END IF
+    END IF
+    obenRunden = 0
+    obenZiel = FALSE
+END SUB
+
+' Dort sucht es die Zeile: in der Schreibspalte, hinter jedem Einzug
+FUNCTION obenX() AS INTEGER
+    RETURN randJetzt + (breiteJetzt - 2 * randJetzt) \ 3
+END FUNCTION
+
+' Geht rechts ein Feld auf oder zu, bricht GTK den Text erst mit dem alten Rand
+' in der neuen Breite um, einen Takt spaeter mit dem richtigen: jedes Mal
+' rutschte er. Darum merkt sich jeder Takt eine Zeile, die oben steht, und
+' wie hoch; nach dem neuen Rand steht sie wieder dort.
+SUB obenMerken()
+    ' noch nicht zur Ruhe gekommen, oder dorthin soll es erst: das Gemerkte gilt
+    IF obenZiel OR GTK_GET_WIDTH(blatt) <> breiteJetzt THEN RETURN
+    obenStelle = -1
+    IF vergleichAn() OR ueberAn THEN RETURN
+    DIM hoch AS INTEGER = GTK_GET_HEIGHT(blatt)
+    DIM x AS INTEGER = obenX()
+    DIM erste AS INTEGER = -1
+    DIM y AS INTEGER
+    FOR y = 0 TO hoch \ 2 STEP 2
+        DIM p AS INTEGER = GTK_TEXT_POS_AT(blatt, x, y)
+        IF p < 0 OR p = erste THEN CONTINUE
+        ' die erste ist meist angeschnitten: es gilt, wo die zweite beginnt
+        IF erste >= 0 THEN
+            obenStelle = p
+            obenHoehe = y / MAX(1, hoch - groesse * 2)
+            RETURN
+        END IF
+        erste = p
+    NEXT
+END SUB
+
+' Rollt das Blatt; aendert sich gleich darauf seine Breite, gilt es auch danach
+SUB blattRollen(stelle AS INTEGER, hoehe AS FLOAT = -1)
+    GTK_TEXT_SCROLL_TO(blatt, stelle, hoehe)
+    obenStelle = IIF(hoehe < 0, -1, stelle)
+    obenHoehe = hoehe
+    obenZiel = TRUE
+    obenZeit = MILLIS()
 END SUB
 
 ' --- Text und Auszeichnung ------------------------------------------------
@@ -1215,6 +1308,9 @@ SUB textHolen()
     IF t = letzterText THEN RETURN
     gramNachziehen(letzterText, t)
     letzterText = t
+    ' die gemerkte Zeile steht nicht mehr, wo sie stand
+    obenStelle = -1
+    obenZiel = FALSE
     offen = TRUE
     rechtTippt = GTK_TEXT_GET_CURSOR(blatt)
     zuletztGetippt = MILLIS()
@@ -1239,6 +1335,8 @@ SUB textSetzen(t AS STRING, mehrere AS BOOLEAN = FALSE)
     fsGeholt = []
     namensWunsch = ""
     GTK_SET_TEXT(blatt, t)           ' leert auch den Verlauf fuer Rueckgaengig
+    obenStelle = -1
+    obenZiel = FALSE
     letzterText = blattJetzt$()
     blattRoh = GTK_GET_TEXT$(blatt)
     tippStand = blattRoh
@@ -1353,7 +1451,7 @@ SUB kapitelAnspringen(i AS INTEGER)
     IF i < 0 OR i >= LEN(kapitel) THEN RETURN
     druckZu()
     GTK_TEXT_SET_CURSOR(blatt, kapitel[i].stelle)
-    GTK_TEXT_SCROLL_TO(blatt, kapitel[i].stelle, 0.08)
+    blattRollen(kapitel[i].stelle, 0.08)
     GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
 END SUB
 
@@ -1576,7 +1674,7 @@ SUB fundZeigen(i AS INTEGER)
         RETURN
     END IF
     stelleMarkieren(funde[i], funde[i] + fundLang)
-    GTK_TEXT_SCROLL_TO(blatt, funde[i], 0.35)
+    blattRollen(funde[i], 0.35)
     GTK_SET_TEXT(fundAnzeige, fundZeile$(funde, i))
 END SUB
 
@@ -1637,7 +1735,7 @@ SUB fokusSetzen(an AS BOOLEAN)
     IF NOT hinten THEN GTK_WINDOW_SET_FULLSCREEN(fenster, fokus)
     IF fokus AND suchOffen THEN sucheSchliessen()
     ansichtAnwenden()
-    IF fokus THEN GTK_TEXT_SCROLL_TO(blatt, GTK_TEXT_GET_CURSOR(blatt), 0.45)
+    IF fokus THEN blattRollen(GTK_TEXT_GET_CURSOR(blatt), 0.45)
     GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
 END SUB
 
@@ -2013,6 +2111,8 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
             startAnpassen()
             startNachrollen()
             GTK_TIMEOUT(TAKT_MS, "takt")
+        CASE "oben"
+            obenHalten()
         CASE "getippt"
             leseGetippt()
             ' Berichtigt wird erst nach dem Signal: ein Ersatz mitten in GTKs
@@ -2059,7 +2159,7 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
             kkStandZeigen()
             psStandZeigen()
             ' Schreibmaschine: im Fokus bleibt die Zeile, in der getippt wird, in der Mitte
-            IF fokus AND getipptSeitMarke THEN GTK_TEXT_SCROLL_TO(blatt, GTK_TEXT_GET_CURSOR(blatt), 0.45)
+            IF fokus AND getipptSeitMarke THEN blattRollen(GTK_TEXT_GET_CURSOR(blatt), 0.45)
             getipptSeitMarke = FALSE
         CASE "neu"
             IF neuesBlatt("") THEN melden("Neues Blatt")
@@ -2202,6 +2302,8 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
             END IF
             IF probeFormat THEN
                 probeFormatSchritt()
+            ELSEIF probeRand THEN
+                probeRandSchritt()
             ELSEIF probeSuche THEN
                 probeSucheSchritt()
             ELSEIF probeSchreibweisen THEN
@@ -2411,6 +2513,7 @@ IMPORT "probe_word.dh"
 IMPORT "probe_bilder.dh"
 IMPORT "probe_synonyme.dh"
 IMPORT "probe_suche.dh"
+IMPORT "probe_rand.dh"
 IMPORT "probe_schreibweisen.dh"
 IMPORT "probe_kapitel.dh"
 IMPORT "probe_vorlesen.dh"

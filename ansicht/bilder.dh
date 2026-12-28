@@ -101,7 +101,7 @@ FUNCTION bildEinsetzen(quelle AS STRING, unter AS STRING = "", dazu AS STRING = 
     IF dazu <> "" THEN z = z + LF + "<!-- " + REPLACE$(dazu, "-->", "-- >") + " -->"
     DIM s AS INTEGER = e + LEN(vorn) + 2
     ersetzenDurch(NEW Ersatz(e, e, vorn + z + hinten, s, s + LEN(bildText$(SPLIT$(z, LF)[0]))))
-    GTK_TEXT_SCROLL_TO(blatt, s, 0.5)
+    blattRollen(s, 0.5)
     IF bildStelle >= 0 THEN GTK_SET_PROPERTY(bildFeld, "has-focus", TRUE)
     melden("Bild eingefügt: " + BASENAME(weg))
     RETURN TRUE

@@ -55,7 +55,7 @@ FUNCTION lueckeZeigen(ab AS INTEGER) AS BOOLEAN
     (a, n) = lueckeAb(letzterText, ab)
     IF a < 0 THEN RETURN FALSE
     GTK_TEXT_SELECT(blatt, a, a + n)
-    GTK_TEXT_SCROLL_TO(blatt, a, 0.35)
+    blattRollen(a, 0.35)
     RETURN TRUE
 END FUNCTION
 

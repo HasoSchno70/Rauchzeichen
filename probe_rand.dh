@@ -1,0 +1,61 @@
+' Rauchzeichen -- die Probe fuer die Lage des Texts (--probe-rand): rechts ein
+' Feld auf und zu, und oben auf dem Blatt steht immer noch dieselbe Zeile; wer
+' dabei woandershin springt, kommt dort an.
+
+DIM randOben AS INTEGER = -1
+
+' Das Zeichen, das in der Schreibspalte oben steht
+FUNCTION randStelle() AS INTEGER
+    DIM y AS INTEGER
+    FOR y = 4 TO 80 STEP 4
+        DIM p AS INTEGER = GTK_TEXT_POS_AT(blatt, GTK_GET_PROPERTY_INT(blatt, "left-margin") + 6, y)
+        IF p >= 0 THEN RETURN p
+    NEXT
+    RETURN -1
+END FUNCTION
+
+SUB randBlick(was AS STRING, soll AS INTEGER)
+    DIM p AS INTEGER = randStelle()
+    ' hoechstens eine Zeile daneben
+    PRINT was; ": "; IIF(ABS(p - soll) < 80, "steht", "verschoben um " + STR$(p - soll)); ", rechts ["; rechts; "]"
+END SUB
+
+SUB probeRandSchritt()
+    schritt = schritt + 1
+    DIM i AS INTEGER
+    SELECT CASE schritt
+        CASE 1
+            DIM t AS STRING = ""
+            FOR i = 1 TO 90
+                t = t + "Absatz " + STR$(i) + " " + REPEAT$("der Rauch zog über das Tal und Rauk sah lange hin ", 3 + i MOD 9) + LF
+            NEXT
+            GTK_SET_TEXT(blatt, t)
+        CASE 2
+            PRINT projektNeu(datenOrdner + "/Buch", TRUE)
+        CASE 3
+            blattRollen(INSTR(letzterText, "Absatz 45") + 300, 0.0)
+        CASE 4
+            randOben = randStelle()
+            PRINT "Gerollt: "; ABS(randOben - INSTR(letzterText, "Absatz 45") - 300) < 80
+            beiSignal("ps_auf", "activate")
+        CASE 5, 7, 9
+            randBlick("Auf", randOben)
+            rechtsSetzen(rechts, FALSE)
+        CASE 6, 8
+            randBlick("Zu", randOben)
+            rechtsSetzen(IIF(schritt = 6, "stil", "suche"), TRUE)
+        CASE 10
+            randBlick("Zu", randOben)
+            ' auf und im selben Zug woandershin: das gilt
+            beiSignal("ps_auf", "activate")
+            blattRollen(INSTR(letzterText, "Absatz 20"), 0.0)
+        CASE 11
+            randBlick("Gesprungen", INSTR(letzterText, "Absatz 20"))
+            projektSchliessen()
+            pfad = ""
+            textSetzen("Rauk")
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(MAX(700, ruheMs + 2 * TAKT_MS), "probe")
+END SUB

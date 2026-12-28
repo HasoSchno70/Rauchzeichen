@@ -512,7 +512,7 @@ SUB rechercheInsBlattSetzen()
     IF e > a THEN t = LF + LF + t
     IF e < LEN(letzterText) THEN t = t + LF
     ersetzenDurch(NEW Ersatz(e, e, t, e + LEN(t), e + LEN(t)))
-    GTK_TEXT_SCROLL_TO(blatt, e + LEN(t), 0.5)
+    blattRollen(e + LEN(t), 0.5)
     melden("Zitat eingefügt; die Quelle steht als Notiz darunter und kommt nicht ins Buch")
 END SUB
 

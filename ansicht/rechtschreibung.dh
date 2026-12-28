@@ -496,7 +496,7 @@ SUB rechtWeiter()
         END IF
     NEXT
     stelleMarkieren(ziel.von, ziel.bis)
-    GTK_TEXT_SCROLL_TO(blatt, ziel.von, 0.35)
+    blattRollen(ziel.von, 0.35)
     GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
 END SUB
 

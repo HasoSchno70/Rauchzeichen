@@ -187,11 +187,11 @@ FUNCTION noSpringen(n AS Randnotiz) AS BOOLEAN
     DIM ab AS INTEGER = blattSzeneAb(n.eintrag)
     IF n.ort = "szene" THEN
         GTK_TEXT_SET_CURSOR(blatt, ab)
-        GTK_TEXT_SCROLL_TO(blatt, ab, 0.1)
+        blattRollen(ab, 0.1)
         RETURN TRUE
     END IF
     stelleMarkieren(ab + n.von, ab + n.bis)
-    GTK_TEXT_SCROLL_TO(blatt, ab + n.von, 0.35)
+    blattRollen(ab + n.von, 0.35)
     RETURN TRUE
 END FUNCTION
 

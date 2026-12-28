@@ -1991,6 +1991,27 @@ Drittes Buch: TRUE | Ein Wort steht im Buch verschieden geschrieben. | Alle zu â
   Formen:TRUE >Anna Lena 2-mal in 1 Szene und in einem Titel Annalena 2-mal in 1 Szene und in einem Titel
 Ende.
 
+=== rechts geht ein feld auf und zu, der text bleibt stehen
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-rand
+--- erwartet
+TRUE
+Gerollt: TRUE
+Auf: steht, rechts [suche]
+Zu: steht, rechts []
+Auf: steht, rechts [stil]
+Zu: steht, rechts []
+Auf: steht, rechts [suche]
+Zu: steht, rechts []
+Gesprungen: steht, rechts [suche]
+Ende.
+
 === suche im ganzen projekt
 IMPORT "rz.dh"
 --- datei rz.dh

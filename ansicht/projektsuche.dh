@@ -231,7 +231,7 @@ FUNCTION psSpringen(i AS INTEGER) AS BOOLEAN
     END IF
     stelle = blattSzeneAb(ziel) + stelle
     stelleMarkieren(stelle, stelle + laenge)
-    GTK_TEXT_SCROLL_TO(blatt, stelle, 0.35)
+    blattRollen(stelle, 0.35)
     psStandZeigen()
     RETURN TRUE
 END FUNCTION

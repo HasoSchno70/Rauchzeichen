@@ -45,7 +45,7 @@ END SUB
 SUB startNachrollen()
     IF startRollen = 0 OR startAn THEN RETURN
     startRollen = startRollen - 1
-    IF NOT ueberAn THEN GTK_TEXT_SCROLL_TO(blatt, GTK_TEXT_GET_CURSOR(blatt), 0.45)
+    IF NOT ueberAn THEN blattRollen(GTK_TEXT_GET_CURSOR(blatt), 0.45)
 END SUB
 
 SUB startAnsicht()

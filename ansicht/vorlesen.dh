@@ -162,8 +162,8 @@ END SUB
 ' Auch was gleich kommt, soll zu sehen sein; der Satz selbst geht vor
 SUB satzInSicht()
     DIM s AS Lesesatz = leseFolge[leseNr]
-    GTK_TEXT_SCROLL_TO(blatt, MIN(LEN(letzterText), s.bis + LESE_VORAUS))
-    GTK_TEXT_SCROLL_TO(blatt, s.von)
+    blattRollen(MIN(LEN(letzterText), s.bis + LESE_VORAUS))
+    blattRollen(s.von)
 END SUB
 
 FUNCTION leseStelle() AS INTEGER

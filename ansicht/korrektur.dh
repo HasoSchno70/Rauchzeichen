@@ -272,7 +272,7 @@ FUNCTION kkSpringen(s AS INTEGER, n AS INTEGER) AS BOOLEAN
         IF NOT ging THEN RETURN FALSE
     END IF
     stelleMarkieren(blattSzeneAb(ziel) + f.von, blattSzeneAb(ziel) + f.bis)
-    GTK_TEXT_SCROLL_TO(blatt, blattSzeneAb(ziel) + f.von, 0.35)
+    blattRollen(blattSzeneAb(ziel) + f.von, 0.35)
     kkStandZeigen()
     RETURN TRUE
 END FUNCTION
@@ -389,7 +389,7 @@ SUB kkSchrittImVerlauf(zurueck AS BOOLEAN)
     rechtTippt = -1
     auszeichnen()
     GTK_TEXT_SET_CURSOR(blatt, LEN(soll) - hinten)
-    GTK_TEXT_SCROLL_TO(blatt, vorn, 0.35)
+    blattRollen(vorn, 0.35)
     kkStandZeigen()
     melden(IIF(zurueck, "Zurückgenommen", "Wieder eingesetzt") + " in „" + s.eintrag.titel + "“")
 END SUB
