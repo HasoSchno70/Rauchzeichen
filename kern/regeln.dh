@@ -575,6 +575,14 @@ CONST ANFUEHRUNGEN = "deutsch spitz englisch"
 DIM GESCHUETZT AS STRING = !"\u00A0"
 CONST MONATSNAMEN = "Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember"
 
+' Vorn ausgelassen: "'19", "So 'ne Sache", "'s ist gut" -- ein Apostroph, keine Anfuehrung
+CONST AUSLASSUNG = "\d{2}|(?i:n|ne|nen|nem|ner|nes|s)"
+' Von Jahr zu Jahr und von Zahl zu Zahl steht der lange Strich. Was sonst
+' zwischen Ziffern steht, kann auch eine Nummer sein und bleibt.
+CONST JAHRE_VON_BIS = "(^|[^\p{L}\d/.\-–])(1\d{3}|20\d{2})-(1\d{3}|20\d{2})"
+CONST ZAHLEN_VON_BIS = "(^|[^\p{L}\d/.,:\-–])(\d{1,3})-(\d{1,3}) (Uhr|Grad|Prozent|Jahre|Jahren|Monate|Monaten|Wochen|Tage|Tagen|Stunden|Minuten|Sekunden|Meter|Metern|Kilometer|Kilometern|Zentimeter|Kilo|Mann|Leute|Personen)"
+CONST MINUSGRADE = "(^|[\s(„“»])-(\d{1,3}(?:,\d+)? (?:Grad|°))"
+
 ' Auf, zu, innen auf, innen zu
 FUNCTION anfuehrungen$(stil AS STRING) AS STRING
     IF stil = "spitz" THEN RETURN "»«›‹"
@@ -602,6 +610,10 @@ FUNCTION absatzGlatt$(z AS STRING, stil AS STRING) AS STRING
     t = REGEX_REPLACE(t, "(\S) --? ", "\g<1> – ")
     t = REGEX_REPLACE(t, "(\p{L})--(\p{L})", "\g<1>–\g<2>")
     t = REGEX_REPLACE(t, "(\p{L})'(\p{L})", "\g<1>’\g<2>")
+    t = REGEX_REPLACE(t, "(^|[\s(\[„“»" + CHR$(34) + "])'(" + AUSLASSUNG + ")([\s.,;:!?)" + CHR$(34) + "]|$)", "\g<1>’\g<2>\g<3>")
+    t = REGEX_REPLACE(t, JAHRE_VON_BIS + "([^\p{L}\d/\-–]|$)", "\g<1>\g<2>–\g<3>\g<4>")
+    t = REGEX_REPLACE(t, ZAHLEN_VON_BIS + "\b", "\g<1>\g<2>–\g<3> \g<4>")
+    t = REGEX_REPLACE(t, MINUSGRADE, "\g<1>–\g<2>")
     t = REGEX_REPLACE(t, "\b(\d{1,2})\. (" + MONATSNAMEN + ")\b", "\g<1>." + GESCHUETZT + "\g<2>")
     DIM aus AS STRING = ""
     DIM auf AS BOOLEAN = FALSE
@@ -737,6 +749,19 @@ FUNCTION tippHilfe(text AS STRING, pos AS INTEGER, stil AS STRING, deutsch AS BO
             IF REGEX_TEST(MID$(z, n - 3, 1), "\p{L}") THEN RETURN NEW Tipphilfe(pos - 2, pos - 1, "’")
         END IF
         RETURN h
+    END IF
+    IF REGEX_TEST(c, "[\s.,;:!?)“«]") THEN
+        ' das Wort oder die Zahl ist zu Ende: davor kann ein Zeichen falsch geraten sein
+        DIM bisher AS STRING = LEFT$(z, n - 1)
+        IF MID$(a, 2, 1) <> "’" THEN
+            DIM ausgelassen AS STRING = REGEX_FIND(bisher, MID$(a, 2, 1) + "(?:" + AUSLASSUNG + ")[“«”]?$")
+            DIM p AS INTEGER = pos - 1 - LEN(ausgelassen)
+            IF ausgelassen <> "" THEN RETURN NEW Tipphilfe(p, p + 1, "’")
+        END IF
+        IF REGEX_TEST(bisher, "(?:" + JAHRE_VON_BIS + "|" + ZAHLEN_VON_BIS + "|" + MINUSGRADE + ")$") THEN
+            DIM strich AS INTEGER = ab + INSTRREV(bisher, "-")
+            RETURN NEW Tipphilfe(strich, strich + 1, "–")
+        END IF
     END IF
     ' ein Wort ist zu Ende
     DIM wort AS STRING = REGEX_FIND(LEFT$(z, n - 1), "\p{L}+$")

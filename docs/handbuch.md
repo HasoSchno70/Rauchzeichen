@@ -844,7 +844,10 @@ auf dem Blatt, `Strg+Z` nimmt es zurück. Grund und Vorschlag zeigt auch ein
 Rechtsklick.
 
 **Beim Tippen** wird aus `"so"` gleich „so“, aus ` - ` ein Gedankenstrich, aus
-drei Punkten „…“, aus „nciht“ „nicht“ und aus „DAs“ „Das“. `Strg+Z` nimmt die
+drei Punkten „…“, aus „nciht“ „nicht“ und aus „DAs“ „Das“. Wo vorn etwas ausgelassen ist,
+steht ein Apostroph („Sommer ’19“, „so ’ne Sache“), und von Jahr zu Jahr der
+lange Strich („1914–1918“, „9–17 Uhr“, „–10 Grad“); eine Nummer wie „12-14“
+bleibt, wie sie ist. `Strg+Z` nimmt die
 Berichtigung zurück, und dabei bleibt es. Im Menü lässt sie sich abschalten und
 die Form der Anführungen wählen: „so“, »so« oder “so”. **Eingefügtes**
 (`Strg+V`, Rechtsklick) wird genauso geglättet – nur das Eingefügte, was davor

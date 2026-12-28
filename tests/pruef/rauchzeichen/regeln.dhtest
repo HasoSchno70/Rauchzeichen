@@ -340,6 +340,9 @@ glatt("| a ... | b - c |" + LF + "- - -")
 glatt("Schon „gut“ – so …")
 ' Tag und Monat geschuetzt, aber nicht nach einer Jahreszahl und nicht im Wort
 glatt("Am 12. Januar 2027 und am 3. Mai; 2026. Mai; 12. Januarschnee")
+' vorn ausgelassen; von bis und Minusgrade, aber keine Nummern
+glatt("Der Sommer '19, so 'ne Sache. " + a + "'s ist gut" + a + ", und 'nur' so.")
+glatt("1914-1918, 9-17 Uhr, bei -10 Grad; 0170-1914-1918, 12-14, A-1914-1918, 2.3.1914-1918, 1-2-3 Tage")
 --- datei rz.dh
 IMPORT "regex"
 IMPORT "{sammlung}/../../../kern/text.dh"
@@ -354,6 +357,8 @@ IMPORT "{sammlung}/../../../kern/regeln.dh"
 0 | a ... | b - c |/- - -
 0 Schon „gut“ – so …
 1 Am 12.~Januar 2027 und am 3.~Mai; 2026. Mai; 12. Januarschnee
+1 Der Sommer ’19, so ’ne Sache. „’s ist gut“, und 'nur' so.
+1 1914–1918, 9–17 Uhr, bei –10 Grad; 0170-1914-1918, 12-14, A-1914-1918, 2.3.1914-1918, 1-2-3 Tage
 
 === beim tippen
 IMPORT "rz.dh"
@@ -390,6 +395,11 @@ tipp("<!-- " + a + "x" + a + " ... nciht ")
 ' der Monat ist zu Ende: das Leerzeichen davor wird geschuetzt
 tipp("am 12. Januar kam er, am 3. März. 2026. Mai, 12. Januarschnee ")
 tipp("am 12. Januar ", "deutsch", FALSE)
+' in der Rede haelt ein ' erst als Anfuehrung her; ist das Ausgelassene zu Ende, ist es keine
+tipp(a + "Im Sommer '19 war das so 'ne Sache" + a + ". " + a + "Anno '19" + a + ", 's ging.")
+tipp(a + "Er rief 'Nein' und '3 Mann', '195 Mann'" + a + " '89.")
+tipp(a + "So 'ne Sache '19" + a + ".", "spitz")
+tipp("1914-1918, 9-17 Uhr, bei -10 Grad, 0170-1914-1918 und 12-14, 1-2-3 Tage, 1914-19181 ")
 --- datei rz.dh
 IMPORT "regex"
 IMPORT "{sammlung}/../../../kern/text.dh"
@@ -409,6 +419,10 @@ nciht udn Das   | DAs
 <!-- "x" ... nciht 
 am 12.~Januar kam er, am 3.~März. 2026. Mai, 12. Januarschnee 
 am 12. Januar 
+„Im Sommer ’19 war das so ’ne Sache“. „Anno ’19“, ’s ging.
+„Er rief ‚Nein‘ und ‚3 Mann‘, ‚195 Mann‘“ ’89.
+»So ’ne Sache ’19«.
+1914–1918, 9–17 Uhr, bei –10 Grad, 0170-1914-1918 und 12-14, 1-2-3 Tage, 1914-19181 
 
 === eingefuegtes glaetten
 IMPORT "rz.dh"
