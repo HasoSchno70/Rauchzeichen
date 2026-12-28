@@ -105,6 +105,56 @@ am Morgen nach dem 3.5.1890 -> 4. Mai 1890 | 420 morgens | Sonntag
 zwei Tage nach Mai 1890 -> Mai 1890 | -1  | 
 kurz vor Weihnachten 1923 -> 25. Dezember 1923 | -1  | Dienstag
 
+=== der wievielte tag, der sonntag davor, monate und jahre
+IMPORT "rz.dh"
+' geprueft am Kalender; ohne Jahr hat ein Tag keinen Wochentag
+DIM t AS STRING
+FOR EACH t IN ["am dritten Tag nach Neujahr 1924", "am zweiten Abend nach Weihnachten 1923", "am 3. Tag nach dem Brand", "am Montag nach Ostern 1924", "am Sonntag vor Weihnachten 1923", "am Freitag vor Pfingsten 1924", "am zweiten Sonntag nach Ostern 1924", "Sonnabend vor dem 3. Mai 1890", "am Montag nach Weihnachten", "einen Monat nach Weihnachten 1923", "einen Monat nach dem 31. Januar 1924", "ein Jahr nach Ostern 1923", "ein halbes Jahr nach Silvester 1923", "anderthalb Wochen nach Neujahr 1924", "dreizehn Tage nach Neujahr 1924", "vierundzwanzig Tage vor Heiligabend 1923", "zwei Jahre vor Mai 1890", "ein Jahr nach 1923", "ein Jahr nach Sommer 1890", "zwei Monate nach Ende Mai 1890", "ein Jahr nach Jahr 3, Tag 12", "einen Monat nach Tag 4", "am Vorabend von Allerheiligen 1923"]
+    PRINT t; " -> "; zeitErklaerung$(t)
+NEXT
+' was sich auf etwas ohne Tag bezieht, verschiebt den Tag daneben nicht, und
+' "ein paar Tage" sagt nicht, wie viele
+DIM t AS STRING
+FOR EACH t IN ["am 3. Tag nach dem Brand", "am Montag vor 8 Uhr, 3. Mai 1890", "am Dienstag nach 1923", "am Vorabend des Krieges, 3. Mai 1890", "am Abend nach der Schlacht, 3. Mai 1890", "am Tag nach dem Brand, Tag 4", "zwei Wochen nach Ostern, 1924", "in der Nacht zum Sonntag, 4. Mai 1924", "ein paar Tage nach Weihnachten 1923"]
+    PRINT t; " -> "; zeitErklaerung$(t)
+NEXT
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/zeitangabe.dh"
+--- erwartet
+am dritten Tag nach Neujahr 1924 -> Freitag, 4. Januar 1924
+am zweiten Abend nach Weihnachten 1923 -> Donnerstag, 27. Dezember 1923 · abends
+am 3. Tag nach dem Brand -> Tag 3
+am Montag nach Ostern 1924 -> Montag, 21. April 1924
+am Sonntag vor Weihnachten 1923 -> Sonntag, 23. Dezember 1923
+am Freitag vor Pfingsten 1924 -> Freitag, 6. Juni 1924
+am zweiten Sonntag nach Ostern 1924 -> Sonntag, 4. Mai 1924
+Sonnabend vor dem 3. Mai 1890 -> Samstag, 26. April 1890
+am Montag nach Weihnachten -> Kein Tag zu erkennen – so steht es nicht auf dem Zeitstrahl.
+einen Monat nach Weihnachten 1923 -> Freitag, 25. Januar 1924
+einen Monat nach dem 31. Januar 1924 -> Freitag, 29. Februar 1924
+ein Jahr nach Ostern 1923 -> Dienstag, 1. April 1924
+ein halbes Jahr nach Silvester 1923 -> Montag, 30. Juni 1924
+anderthalb Wochen nach Neujahr 1924 -> Freitag, 11. Januar 1924
+dreizehn Tage nach Neujahr 1924 -> Montag, 14. Januar 1924
+vierundzwanzig Tage vor Heiligabend 1923 -> Freitag, 30. November 1923
+zwei Jahre vor Mai 1890 -> Mai 1888
+ein Jahr nach 1923 -> 1924
+ein Jahr nach Sommer 1890 -> Sommer 1891
+zwei Monate nach Ende Mai 1890 -> Ende Juli 1890
+ein Jahr nach Jahr 3, Tag 12 -> Jahr 4, Tag 12
+einen Monat nach Tag 4 -> Kein Tag zu erkennen – so steht es nicht auf dem Zeitstrahl.
+am Vorabend von Allerheiligen 1923 -> Mittwoch, 31. Oktober 1923 · abends
+am 3. Tag nach dem Brand -> Tag 3
+am Montag vor 8 Uhr, 3. Mai 1890 -> Samstag, 3. Mai 1890 · 8 Uhr
+am Dienstag nach 1923 -> 1923
+am Vorabend des Krieges, 3. Mai 1890 -> Samstag, 3. Mai 1890 · abends
+am Abend nach der Schlacht, 3. Mai 1890 -> Samstag, 3. Mai 1890 · abends
+am Tag nach dem Brand, Tag 4 -> Tag 4
+zwei Wochen nach Ostern, 1924 -> Sonntag, 4. Mai 1924
+in der Nacht zum Sonntag, 4. Mai 1924 -> Samstag, 3. Mai 1924 · nachts
+ein paar Tage nach Weihnachten 1923 -> Dienstag, 25. Dezember 1923
+
 === uhrzeit und tageszeit zusammen
 ' "9 Uhr abends" ist 21 Uhr, "11 Uhr nachts" 23 Uhr, "1 Uhr mittags" 13 Uhr,
 ' "12 Uhr nachts" Mitternacht -- "2 Uhr nachts" und "9 Uhr morgens" bleiben

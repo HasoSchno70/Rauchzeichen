@@ -612,6 +612,10 @@ lange nichts an ihr hängt, ruht er – das sieht man hier auf einen Blick.
   „gegen elf“.
   Ein Tag davor oder danach rückt: „zwei Tage nach Weihnachten 1923“ ist der 27.,
   „am Abend vor Silvester“ der 30. abends, „eine Woche vor dem 3. Mai“ der 26. April.
+  Ebenso „am dritten Tag nach Neujahr“, „am Sonntag vor Weihnachten 1923“, „am Vorabend
+  von Allerheiligen“, „einen Monat nach“ und „ein Jahr nach“ – und „am Abend nach der
+  Schlacht, 3. Mai“ bleibt der 3. Mai. „Kurz vor“ und „ein paar Tage nach“ sagen nicht,
+  wie weit: da gilt der Tag selbst.
   Darunter steht, wie es gelesen wurde.
 - Klick, Doppelklick, Pfeiltasten, Filter und Summe sind wie an der Pinnwand.
 

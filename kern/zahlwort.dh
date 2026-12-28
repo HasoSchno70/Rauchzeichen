@@ -1,0 +1,59 @@
+' Rauchzeichen -- Zahlen in Worten: "dreizehn", "einundzwanzig", "am dritten"
+' Ohne Oberflaeche; braucht regex.
+
+' 0 bis 99, die Zahl ist ihr Platz
+FUNCTION zahlwortListe() AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING = ["null", "ein", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf", "dreizehn", "vierzehn", "fünfzehn", "sechzehn", "siebzehn", "achtzehn", "neunzehn"]
+    DIM zehner AS STRING
+    DIM i AS INTEGER
+    FOR EACH zehner IN ["zwanzig", "dreißig", "vierzig", "fünfzig", "sechzig", "siebzig", "achtzig", "neunzig"]
+        ARRAY_PUSH(aus, zehner)
+        FOR i = 1 TO 9
+            ARRAY_PUSH(aus, aus[i] + "und" + zehner)
+        NEXT
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' "erste" bis "einunddreißigste", der erste auf Platz 0
+FUNCTION ordnungsListe() AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING = ["erste", "zweite", "dritte", "vierte", "fünfte", "sechste", "siebte", "achte", "neunte"]
+    DIM i AS INTEGER
+    FOR i = 10 TO 31
+        ARRAY_PUSH(aus, ZAHLWOERTER[i] + IIF(i < 20, "te", "ste"))
+    NEXT
+    RETURN aus
+END FUNCTION
+
+DIM ZAHLWOERTER AS ARRAY OF STRING = zahlwortListe()
+DIM ORDNUNGSWOERTER AS ARRAY OF STRING = ordnungsListe()
+
+' Als Muster: "ein" steht auch gebeugt, die Ordnungszahl immer
+DIM ZAHL_MUSTER AS STRING = "(?:ein(?:s|e[nmrs]?)?|" + REPLACE$(JOIN$(ZAHLWOERTER, "|"), "null|ein|", "null|") + "|\d{1,3})"
+DIM ORDNUNG_MUSTER AS STRING = "(?:(?:" + JOIN$(ORDNUNGSWOERTER, "|") + "|siebente)[nmrs]?)"
+
+' Wie viele: "3", "drei", "eine"
+FUNCTION zahlAus(wort AS STRING) AS INTEGER
+    DIM i AS INTEGER = ARRAY_INDEXOF(ZAHLWOERTER, wort)
+    IF i >= 0 THEN RETURN i
+    IF REGEX_TEST(wort, "^ein(?:s|e[nmrs]?)$") THEN RETURN 1
+    RETURN INT(VAL(wort))
+END FUNCTION
+
+' Der wievielte: "dritten", "3."
+FUNCTION ordnungAus(wort AS STRING) AS INTEGER
+    DIM grund AS STRING = REGEX_REPLACE(wort, "e[nmrs]$", "e")
+    IF grund = "siebente" THEN RETURN 7
+    DIM i AS INTEGER = ARRAY_INDEXOF(ORDNUNGSWOERTER, grund)
+    RETURN IIF(i >= 0, i + 1, INT(VAL(wort)))
+END FUNCTION
+
+' Auch Haelften: "anderthalb", "zweieinhalb", "ein halbes"
+CONST HALBE_MUSTER = "(?:anderthalb|\w+einhalb|eineinhalb|ein(?:e[nmrs]?)? halbe[nmrs]?)"
+
+FUNCTION mengeAus(wort AS STRING) AS FLOAT
+    IF wort = "anderthalb" OR wort = "eineinhalb" THEN RETURN 1.5
+    IF RIGHT$(wort, 7) = "einhalb" THEN RETURN zahlAus(LEFT$(wort, LEN(wort) - 7)) + 0.5
+    IF INSTR(wort, " halbe") >= 0 THEN RETURN 0.5
+    RETURN zahlAus(wort)
+END FUNCTION
