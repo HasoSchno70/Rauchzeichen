@@ -457,6 +457,45 @@ Der alte Bau, Gebäude, Die alte Villa, Die alte Hütte, Die alte Baracke, Die a
 herrlicher, hübscher, wunderbarer, anmutiger
 herrlicher, hübscher, wunderbarer, anmutiger, edler
 
+=== verben mit zwei beugungen: die form sagt, was gemeint ist
+' "wog" ist das Gewicht, nie das Schaukeln; "wiegt" kann beides sein. Nennt das
+' Woerterbuch die passende Bedeutung nicht ("schliff"), bleibt alles stehen.
+IMPORT "rz.dh"
+DIM z AS STRING
+FOR EACH z IN ["Er ^wog ihn.", "Er ^wiegt ihn.", "Der Mantel ^hing da.", "Er ^hängte den Mantel weg.", "Er ^erschrak.", "Er ^erschreckte sie.", "Er ^schliff das Messer."]
+    DIM w AS Synonymwort = wortDa(z, "de")
+    PRINT z; " "; JOIN$([t.zeigt FOR t IN besteTausche(REPLACE$(z, "^", ""), w, alleBedeutungen(d, w.gruende, w.form), "de", 9)], ", ")
+NEXT
+nennen(alleBedeutungen(d, ["wiegen"], "wog"))
+--- datei rz.dh
+IMPORT "{sammlung}/_synonyme.dh"
+DIM d AS STRING = "{fall}/zwei.dat"
+--- datei zwei.dat
+UTF-8
+erschrecken|2
+-|ängstigen|erschrecken
+-|erschrecken|stocken|stutzen
+hängen|2
+-|baumeln|hängen|herunterhängen
+-|aufhängen|befestigen|hängen
+schleifen|1
+-|demolieren|schleifen
+wiegen|3
+-|pendeln|schaukeln|wiegen
+-|wägen|wiegen
+-|abwiegen|wiegen
+--- erwartet
+Er ^wog ihn. 
+Er ^wiegt ihn. wägt
+Der Mantel ^hing da. baumelte
+Er ^hängte den Mantel weg. 
+Er ^erschrak. stockte, stutzte
+Er ^erschreckte sie. ängstigte
+Er ^schliff das Messer. demolierte
+nah wägen: wägen,
+nah abwiegen: abwiegen,
+nah pendeln: pendeln, schaukeln,
+
 === wendung: hin und her gehoert nicht zum verb, und was sie heisst
 ' "ging hin und her" ist nicht "herging"; die Woerter der Wendung kommen zuerst,
 ' aber nur bei einem Verb der Bewegung

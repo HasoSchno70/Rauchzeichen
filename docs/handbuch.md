@@ -294,6 +294,9 @@ wird „und die Bahn fuhr“, aus „im Zug“ „in der Bahn“. `Strg+Z` nimmt
   kommen „Istanbul“ und „Victoria“ nicht ins Menü, „Metropole“ schon.
 - **Nur was das Wort selbst heißt:** Wendungen, in denen es vorkommt, zählen nicht –
   für „hinter“ steht nicht „begehren“, nur weil es „hinter etwas her sein“ gibt.
+- **Zwei Beugungen, zwei Bedeutungen:** „wog“ ist das Gewicht und nie das Schaukeln,
+  „hing“ nicht das Aufhängen, „erschrak“ nicht das Ängstigen. Was die Form nicht heißen
+  kann, steht nur noch hinten in der Liste. Bei „wiegt“ geht beides.
 - **„hin und her“ gehört dazu:** Bei „Die Laterne ging mit jedem Schritt hin und her“
   stehen „baumelte, pendelte, schwang“ vorn, danach die Wörter für Gehen. Das gilt
   nur für Verben der Bewegung; wer „hin und her überlegt“, bekommt sie nicht.

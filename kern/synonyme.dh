@@ -18,6 +18,11 @@ DIM synWendungsListe AS ARRAY OF STRING = ["hin und her"]
 
 DIM synBindewoerter AS MAP OF INTEGER = wortMenge("als da damit dass falls ehe bevor bis indem nachdem ob obgleich obwohl seit seitdem sobald sodass solange sooft während weil wenn wie wo wohin woher warum weshalb wann womit wodurch wer was der die das den dem dessen deren denen welcher welche welches welchen welchem")
 
+' Verben mit zwei Beugungen, die Verschiedenes heissen: "wog" ist immer das
+' Gewicht, nie das Schaukeln. Grundform, die Formen, und woran man im
+' Woerterbuch die Bedeutungen erkennt, die dazu gehoeren.
+DIM SYN_BEUGUNGEN AS ARRAY OF STRING = ["wiegen|(?:wog|wög|gewogen)\p{L}*|wägen abwiegen", "schaffen|(?:schuf|schüf|geschaffen)\p{L}*|erschaffen erbauen verursachen", "schaffen|(?:schaffte|geschafft)\p{L}*|bewältigen erreichen können leisten erledigen überleben", "bewegen|(?:bewog|bewög)\p{L}*|überzeugen", "hängen|(?:hing|gehangen)\p{L}*|herunterhängen", "hängen|(?:hängte|gehängt)\p{L}*|aufhängen", "schleifen|(?:schliff|geschliffen)\p{L}*|schärfen wetzen", "schleifen|(?:schleifte|geschleift)\p{L}*|niederreißen", "erschrecken|(?:erschrak|erschräk|erschrocken)\p{L}*|stocken", "erschrecken|erschreckt\p{L}*|ängstigen schrecken erschüttern"]
+
 CLASS Synonym
     DIM wort AS STRING              ' "laufen", "zu Fuß gehen"
     DIM hinweis AS STRING           ' "ugs.", "geh.", "" = ohne
@@ -42,6 +47,7 @@ CLASS Bedeutung
     DIM name AS BOOLEAN             ' eine von vielen Arten, die keine Zusammensetzung nennt: "Istanbul" zu "Stadt"
     DIM mitte AS BOOLEAN            ' die Arten des Worts nennen ihre Woerter als Oberbegriff: "reden, sprechen" zu "sagen"
     DIM haupt AS BOOLEAN            ' das Wort ist hier die Hauptform: "Haus (Hauptform)|Heim|..." -- was es zuerst heisst
+    DIM falscheBeugung AS BOOLEAN   ' so gebeugt heisst das Wort das nicht: "wog" und "schaukeln"
     DIM zusatz AS BOOLEAN           ' eine Zeile mit Erklaerung ("- funktionieren|gehen|laufen"): sie bringt Woerter, ordnet aber nicht
 END CLASS
 
@@ -276,6 +282,7 @@ SUB synOrdnen(liste AS ARRAY OF Bedeutung, gruende AS ARRAY OF STRING, form AS S
     DIM b AS Bedeutung
     synNamenFinden(liste, gruende)
     synMitteFinden(liste)
+    synBeugungFinden(liste, gruende, form)
     DIM s AS Synonym
     DIM i AS INTEGER
     FOR EACH b IN liste
@@ -293,7 +300,7 @@ SUB synOrdnen(liste AS ARRAY OF Bedeutung, gruende AS ARRAY OF STRING, form AS S
         NEXT
         SORT(b.woerter, FUNCTION(x, y) x.platz - y.platz)
         b.sinn = synSinn$(b)
-        b.rang = IIF(b.art = "fern", 100000, 0) + IIF(b.name, 20000, 0) + IIF(b.zusatz, 200000, 0) - IIF(b.wendung <> "", 10000000, 0) - IIF(b.haupt OR b.mitte, 1000, 0)
+        b.rang = IIF(b.art = "fern", 100000, 0) + IIF(b.name, 20000, 0) + IIF(b.falscheBeugung, 50000, 0) + IIF(b.zusatz, 200000, 0) - IIF(b.wendung <> "", 10000000, 0) - IIF(b.haupt OR b.mitte, 1000, 0)
         ' die besten drei zaehlen, das erste am meisten: eine lange Reihe ist nicht
         ' naeher als eine kurze
         FOR i = 0 TO MIN(3, LEN(b.woerter)) - 1
@@ -332,6 +339,32 @@ SUB synMitteFinden(liste AS ARRAY OF Bedeutung)
                 END IF
             NEXT
         END IF
+    NEXT
+END SUB
+
+' Welche Bedeutungen das Wort nicht hat, so wie es gebeugt ist. Nennt das
+' Woerterbuch keine der passenden, bleibt alles, wie es war.
+SUB synBeugungFinden(liste AS ARRAY OF Bedeutung, gruende AS ARRAY OF STRING, form AS STRING)
+    DIM zeile AS STRING
+    FOR EACH zeile IN SYN_BEUGUNGEN
+        ' die Formen stehen zwischen dem ersten Strich und dem letzten
+        DIM grund AS STRING = LEFT$(zeile, INSTR(zeile, "|"))
+        DIM ende AS INTEGER = INSTRREV(zeile, "|")
+        IF ARRAY_INDEXOF(gruende, grund) < 0 THEN CONTINUE
+        IF NOT REGEX_TEST(LOWER$(form), "^(?:" + MID$(zeile, LEN(grund) + 1, ende - LEN(grund) - 1) + ")$") THEN CONTINUE
+        DIM kenn AS ARRAY OF STRING = SPLIT$(MID$(zeile, ende + 1), " ")
+        DIM passend AS INTEGER = 0
+        DIM b AS Bedeutung
+        FOR EACH b IN liste
+            b.falscheBeugung = LEN([x FOR x IN b.woerter WHERE NOT x.ober AND ARRAY_INDEXOF(kenn, x.wort) >= 0]) = 0
+            IF NOT b.falscheBeugung THEN passend = passend + 1
+        NEXT
+        IF passend = 0 THEN
+            FOR EACH b IN liste
+                b.falscheBeugung = FALSE
+            NEXT
+        END IF
+        RETURN
     NEXT
 END SUB
 
@@ -404,6 +437,7 @@ FUNCTION alleBedeutungen(datei AS STRING, gruende AS ARRAY OF STRING, form AS ST
             neu.art = b.art
             neu.wendung = b.wendung
             neu.zusatz = b.zusatz
+            neu.falscheBeugung = b.falscheBeugung
             neu.haupt = b.haupt
             neu.mitte = b.mitte
             neu.eigen = b.eigen
@@ -887,7 +921,7 @@ FUNCTION besteTausche(text AS STRING, w AS Synonymwort, liste AS ARRAY OF Bedeut
             ' was das Wort nur nebenher heisst, und was erst Wiktionary dazugibt, kommt nach
             IF gang = 0 AND b.art = "fern" OR gang < 2 AND b.zusatz THEN CONTINUE
             ' Namen, und was ein anderes Wort meint ("Tag (engl.)": Etikett), nur in der Liste
-            IF b.name OR b.art = "fern" AND synFremd(b.eigen) THEN CONTINUE
+            IF b.name OR b.falscheBeugung OR b.art = "fern" AND synFremd(b.eigen) THEN CONTINUE
             IF b.zusatz AND synNennt$(b, fremd) <> "" THEN CONTINUE
             DIM folge AS ARRAY OF STRING
             ' wo das Wort die Hauptform ist, taugen auch ihre Oberbegriffe: "das alte Gebäude"
