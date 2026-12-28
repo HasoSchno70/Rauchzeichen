@@ -843,6 +843,8 @@ DIM druckTrennen AS BOOLEAN = einstJa("drucken.trennen", TRUE)
 DIM druckNach AS STRING = ENV_GET$("RAUCHZEICHEN_DRUCKEN_NACH", "")
 DIM druckWas AS STRING = "alles"    ' "szene", "kapitel", "teil", "alles" oder "markiert"
 DIM druckMarkiert AS STRING = ""    ' was beim Oeffnen markiert war
+DIM gezeigtVon AS INTEGER = -1      ' die Stelle, die das Programm zuletzt markiert hat
+DIM gezeigtBis AS INTEGER = -1
 DIM druckUmfang AS ARRAY OF STRING  ' was die Klappliste anbietet
 DIM druckUmfangKennung AS STRING = "-"
 DIM druckDrucker AS ARRAY OF STRING
@@ -1355,6 +1357,19 @@ SUB kapitelAnspringen(i AS INTEGER)
 END SUB
 
 ' --- Formatieren --------------------------------------------------------------
+' Zeigt eine Stelle, indem es sie markiert: einen Fund der Suche, einen Fehler
+SUB stelleMarkieren(von AS INTEGER, bis AS INTEGER)
+    GTK_TEXT_SELECT(blatt, von, bis)
+    gezeigtVon = von
+    gezeigtBis = bis
+END SUB
+
+' Hat der Schreibende markiert? Einen Fund der Suche zu drucken oder nur ihn
+' vorzulesen, hat er nicht gemeint.
+FUNCTION selbstMarkiert(von AS INTEGER, bis AS INTEGER) AS BOOLEAN
+    RETURN bis > von AND NOT (von = gezeigtVon AND bis = gezeigtBis)
+END FUNCTION
+
 SUB ersetzenDurch(e AS Ersatz)
     IF INSTR(MID$(letzterText, e.von, e.bis - e.von) + e.text, NAHT) >= 0 THEN
         melden("Das geht nur innerhalb einer Szene")
@@ -1559,7 +1574,7 @@ SUB fundZeigen(i AS INTEGER)
         RETURN
     END IF
     DIM n AS INTEGER = LEN(GTK_GET_TEXT$(suchFeld))
-    GTK_TEXT_SELECT(blatt, funde[i], funde[i] + n)
+    stelleMarkieren(funde[i], funde[i] + n)
     GTK_TEXT_SCROLL_TO(blatt, funde[i], 0.35)
     GTK_SET_TEXT(fundAnzeige, fundZeile$(funde, i))
 END SUB

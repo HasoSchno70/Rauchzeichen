@@ -141,7 +141,16 @@ SUB probeDruckSchritt()
             ' suchen deckt das Blatt wieder auf
             beiSignal("suchen", "activate")
             druckSagen("Suche")
+            ' was die Suche gefunden hat, ist nicht das, was gedruckt werden soll
+            GTK_SET_TEXT(suchFeld, "Absatz 7")
+            fundeMarkieren()
+            weitersuchen(TRUE)
+            PRINT "Gefunden: "; druckMarke$()
             beiSignal("suche_zu", "clicked")
+            beiSignal("drucken", "activate")
+            druckSagen("Nach der Suche")
+            PRINT "Zur Wahl: "; druckUmfang[LEN(druckUmfang) - 1]
+            druckZu()
             GTK_TEXT_SELECT(blatt, 10, 60)
             beiSignal("drucken", "activate")
         CASE 9

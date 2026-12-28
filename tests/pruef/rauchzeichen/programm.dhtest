@@ -2636,6 +2636,7 @@ Getippt: ruht | Leiste TRUE Vorlesen | [] | @5 | Haken FALSE FALSE FALSE FALSE
 Das Markierte: ruht | Leiste TRUE Vorlesen | [] | @66 | Haken FALSE FALSE FALSE FALSE
     markiert: 7-66
     sagt: alte Nebel / Rauk sieht fern. / Es regnet
+Nach der Suche: TRUE, nur das Markierte FALSE
 Stimme [Microsoft Bert] Tempo 1.25 | Satz 2
     sagt: Der alte Nebel / Rauk sieht fern. / Rauk sieht fern.
 Stimme []
@@ -2715,6 +2716,10 @@ Nah: 1 TRUE
 So hoch wie das Bild: 0
 Suche: FALSE FALSE Blatt TRUE | Der ganze Text | Normseiten | Seite 1 und 2 von 11
   11 Seiten | Drucken TRUE | zeigt 2 von 2
+Gefunden: Absatz 7
+Nach der Suche: TRUE TRUE Blatt FALSE | Der ganze Text | Normseiten | Seite 1 und 2 von 11
+  11 Seiten | Drucken TRUE | zeigt 2 von 2
+Zur Wahl: markiert
 Markiert: TRUE TRUE Blatt FALSE | Das Markierte | Normseiten | Seite 1 von 1
   1 Seite | Drucken TRUE | zeigt 1 von 1
 Bilder: TRUE

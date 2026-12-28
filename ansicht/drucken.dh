@@ -36,7 +36,7 @@ SUB druckOeffnen()
     druckMarkiert = IIF(b > a, TRIM$(ohneNaht$(MID$(letzterText, a, b - a))), "")
     ' eine gewaehlte Luecke ist nicht gemeint
     IF LEN(luecken(druckMarkiert)) = 1 AND INSTR(druckMarkiert, LF) < 0 THEN druckMarkiert = ""
-    druckWas = IIF(druckMarkiert <> "", "markiert", IIF(projektOffen, "kapitel", "alles"))
+    druckWas = IIF(druckMarkiert <> "" AND selbstMarkiert(a, b), "markiert", IIF(projektOffen, "kapitel", "alles"))
     druckWahlJetzt.art = druckArtVorgabe$()
     druckErgebnis = ""
     GTK_SET_TEXT(drSeitenFeld, "")

@@ -271,7 +271,7 @@ FUNCTION kkSpringen(s AS INTEGER, n AS INTEGER) AS BOOLEAN
         kkSpringt = FALSE
         IF NOT ging THEN RETURN FALSE
     END IF
-    GTK_TEXT_SELECT(blatt, blattSzeneAb(ziel) + f.von, blattSzeneAb(ziel) + f.bis)
+    stelleMarkieren(blattSzeneAb(ziel) + f.von, blattSzeneAb(ziel) + f.bis)
     GTK_TEXT_SCROLL_TO(blatt, blattSzeneAb(ziel) + f.von, 0.35)
     kkStandZeigen()
     RETURN TRUE

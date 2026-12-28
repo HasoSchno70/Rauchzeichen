@@ -73,6 +73,12 @@ SUB probeVorlesenSchritt()
             pvSicht("Das Markierte")
             PRINT "    markiert: "; GTK_TEXT_GET_SELECTION_START(blatt); "-"; GTK_TEXT_GET_SELECTION_END(blatt)
             pvGesagt()
+            ' ein Fund der Suche ist nur der Anfang
+            stelleMarkieren(0, 3)
+            beiSignal("lesen_pause", "clicked")
+            PRINT "Nach der Suche: "; leseAn; ", nur das Markierte "; leseAuswahl
+            beiSignal("lesen_pause", "clicked")
+            leseGesagt = []
             ' Stimme und Tempo: derselbe Satz noch einmal
             GTK_TEXT_SET_CURSOR(blatt, 0)
             beiSignal("lesen_pause", "clicked")

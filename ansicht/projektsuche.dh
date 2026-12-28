@@ -231,7 +231,7 @@ FUNCTION psSpringen(i AS INTEGER) AS BOOLEAN
         IF feld <> NIL THEN GTK_SET_PROPERTY(feld, "has-focus", TRUE)
     END IF
     stelle = blattSzeneAb(ziel) + stelle
-    GTK_TEXT_SELECT(blatt, stelle, stelle + LEN(GTK_GET_TEXT$(psFeld)))
+    stelleMarkieren(stelle, stelle + LEN(GTK_GET_TEXT$(psFeld)))
     GTK_TEXT_SCROLL_TO(blatt, stelle, 0.35)
     psStandZeigen()
     RETURN TRUE

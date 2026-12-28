@@ -57,7 +57,7 @@ SUB lesenAn()
     IF textNeu THEN auszeichnen()
     DIM von AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
     DIM bis AS INTEGER = GTK_TEXT_GET_SELECTION_END(blatt)
-    leseAuswahl = von <> bis
+    leseAuswahl = selbstMarkiert(von, bis)
     IF leseAuswahl THEN
         leseFolge = lesesaetze(letzterText, von, bis)
         leseNr = 0

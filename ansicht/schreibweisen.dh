@@ -202,7 +202,7 @@ SUB swNaechsteStelle()
         IF NOT szeneOeffnen(ziel) THEN RETURN
     END IF
     stelle = blattSzeneAb(ziel) + stelle
-    GTK_TEXT_SELECT(blatt, stelle, stelle + laenge)
+    stelleMarkieren(stelle, stelle + laenge)
     GTK_TEXT_SCROLL_TO(blatt, stelle, 0.35)
 END SUB
 

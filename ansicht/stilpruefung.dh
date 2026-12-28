@@ -117,7 +117,7 @@ SUB befundAnspringen(zeile AS INTEGER)
     IF textNeu THEN auszeichnen()
     IF zeile >= LEN(stilZeilen) THEN RETURN
     DIM b AS Befund = stilJetzt.befunde[stilZeilen[zeile]]
-    GTK_TEXT_SELECT(blatt, b.von, b.bis)
+    stelleMarkieren(b.von, b.bis)
     GTK_TEXT_SCROLL_TO(blatt, b.von, 0.3)
     synStil(b)
     GTK_SET_PROPERTY(blatt, "has-focus", TRUE)

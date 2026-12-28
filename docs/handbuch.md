@@ -426,7 +426,8 @@ sie aus dem Drucker kommen, eine oder zwei nebeneinander, und rechts, was und
 wie. `Esc` geht zurück zum Text.
 
 - **Was:** der ganze Text oder das, was gerade markiert ist; in einem Projekt die
-  Szene, ihr Kapitel, ihr Teil oder das ganze Buch.
+  Szene, ihr Kapitel, ihr Teil oder das ganze Buch. Hat die Suche oder eine Prüfung
+  die Stelle markiert, ist sie nicht vorgewählt.
 - **Wie:** als *Brief*, als *Artikel* fortlaufend, als *Normseiten* oder gesetzt
   wie ein *Buch*, jeweils auf A4.
 - **Nur einzelne Seiten:** `1-3, 5` oder `4-` bis zum Schluss. Was nicht gedruckt
