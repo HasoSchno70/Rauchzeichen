@@ -300,7 +300,6 @@ SUB druckAnpassen()
 END SUB
 
 SUB druckBilderZeigen(b AS INTEGER, n AS INTEGER)
-    DIM h AS INTEGER = INT(b * 297.0 / 210.0)
     DIM alt AS ARRAY OF STRING = druckBilder
     druckBilder = []
     DIM scharf AS INTEGER = CLAMP(GTK_GET_PROPERTY_INT(druckRoll, "scale-factor"), 1, 3)
@@ -309,6 +308,7 @@ SUB druckBilderZeigen(b AS INTEGER, n AS INTEGER)
     FOR i = 0 TO 1
         DIM nr AS INTEGER = druckSeiteJetzt + i
         DIM da AS BOOLEAN = i < druckJe AND nr <= n
+        DIM h AS INTEGER = INT(b * 297.0 / 210.0)
         IF da THEN
             TRY
                 IF NOT DIR_EXISTS(vorschauOrdner$()) THEN DIR_CREATE(vorschauOrdner$())
@@ -316,9 +316,12 @@ SUB druckBilderZeigen(b AS INTEGER, n AS INTEGER)
                 DIM datei AS STRING = vorschauOrdner$() + "/druck-" + STR$(druckBildNr) + ".png"
                 DIM bild AS IMAGE = PDF_PREVIEW(druckSatzJetzt.p, nr, b * scharf)
                 IMAGE_SAVE(bild, datei, TRUE)
+                ' genau so hoch wie das Bild: einen Punkt niedriger, und GTK liesse
+                ' mitten auf der Seite eine Zeile davon weg
+                h = (IMAGE_HEIGHT(bild) + scharf - 1) \ scharf
                 IMAGE_FREE(bild)
                 ARRAY_PUSH(druckBilder, datei)
-                css = css + ".druckseite.ds" + STR$(i) + " { background-image: url(" + q$(dateiAdresse$(datei)) + "); background-size: 100% 100%; }" + LF
+                css = css + ".druckseite.ds" + STR$(i) + " { background-image: url(" + q$(dateiAdresse$(datei)) + "); background-size: 100% auto; }" + LF
             CATCH e
                 melden("Die Seite lässt sich hier nicht zeigen: " + e)
             END TRY

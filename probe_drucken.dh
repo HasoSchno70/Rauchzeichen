@@ -134,6 +134,8 @@ SUB probeDruckSchritt()
             GTK_SET_CHECKED(kDruckNah, TRUE)
             beiSignal("druck_nah", "toggled")
             PRINT "Nah: "; druckJe; " "; GTK_GET_PROPERTY_INT(druckSeiten[0], "width-request") > 400
+            DIM seitenbild AS IMAGE = LOADIMAGE(druckBilder[0])
+            PRINT "So hoch wie das Bild: "; IMAGE_HEIGHT(seitenbild) - GTK_GET_PROPERTY_INT(druckSeiten[0], "height-request") * CLAMP(GTK_GET_PROPERTY_INT(druckRoll, "scale-factor"), 1, 3)
             GTK_SET_CHECKED(kDruckNah, FALSE)
             beiSignal("druck_nah", "toggled")
             ' suchen deckt das Blatt wieder auf
