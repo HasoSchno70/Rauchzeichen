@@ -384,3 +384,35 @@ RTF: 21 Absätze, Titelseite FALSE
 <p class="erster">Skizze</p>
 <p class="erster">Fotos</p>
 0.0 1.0 3.0 4.0 6.0+ 8.0 10.0 12.0 13.0 15.0 17.0 18.0 19.0 
+
+=== ein datum am zeilenanfang ist kein listenpunkt
+IMPORT "rz.dh"
+DIM z AS STRING
+FOR EACH z IN ["9. Januar 1924", "24. Dez. 1924", "24. DEZEMBER", "1. Mai!", "6. Jan 1924", "9. 1. 1924", "9. 1.", "3. Advent", "2. Weihnachtsfeiertag", "  9. März"]
+    PRINT zeilenArt$(z); praefixLaenge(z); " ";
+NEXT
+PRINT "."
+FOR EACH z IN ["9. Milch", "1. Maier", "1. Jan kommt", "32. Januar", "1) Januar", "1. 2. Kapitel", "1. 2.50 Mark", "3. Klasse", "1. 5 Eier"]
+    PRINT zeilenArt$(z); praefixLaenge(z); " ";
+NEXT
+PRINT "."
+DIM t AS STRING = "10. Januar" + LF
+zeigErsatz(t, lageWeiter(t, 11))
+PRINT zeileMitArt$("9. Januar", "liste"); "|"; zeileMitArt$("9. Januar", "h2"); "|"; zeileMitLage$("9. Januar", "rechts")
+PRINT eineZeile$(JOIN$(buchZeilen("Vorn.{++" + LF + "9. Januar" + LF + "3. Milch++}", TRUE), LF))
+' aus Word: was dort keine Liste ist, wird keine
+fremd("datum.docx", p$("", "9. Januar 1924") + p$("", "3. Klasse, bitte.") + p$("", "12) zwölf"))
+DIM f AS Wordfund = wordLesen("datum.docx")
+FOR EACH z IN SPLIT$(f.text, LF)
+    PRINT "["; REPLACE$(z, CHR$(160), "~"); "]"; zeilenArt$(z); " ";
+NEXT
+PRINT "."
+--- datei rz.dh
+IMPORT "{sammlung}/_ausrichtung.dh"
+--- erwartet
+0 0 0 0 0 0 0 0 0 0 .
+liste3 liste3 liste3 liste4 liste3 liste3 liste3 liste3 liste3 .
+nichts
+- 9. Januar|## 9. Januar|-: 9. Januar
+Vorn.|{++9. Januar++}|3. {++Milch++}
+[9.~Januar 1924] [] [3.~Klasse, bitte.] [] [12)~zwölf] [] .

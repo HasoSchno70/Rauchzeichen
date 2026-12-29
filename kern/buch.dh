@@ -364,6 +364,7 @@ FUNCTION buchZeilen(text AS STRING, mitAenderungen AS BOOLEAN) AS ARRAY OF STRIN
         DIM auf AS STRING = LEFT$(z, 3)
         IF auf = NEU_AUF OR auf = WEG_AUF THEN
             DIM vorn AS STRING = REGEX_FIND(MID$(z, 3), "^(#{1,6}[ \t]|>>?[ \t]?|[ \t]*(?:[-*+]|[0-9]+[.)])[ \t])")
+            IF REGEX_TEST(vorn, "[0-9]") AND zeilenArt$(MID$(z, 3)) <> "liste" THEN vorn = ""     ' ein Datum
             IF vorn <> "" THEN z = vorn + auf + MID$(z, 3 + LEN(vorn))
         END IF
         ARRAY_PUSH(aus, z)

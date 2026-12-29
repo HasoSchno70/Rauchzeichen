@@ -1534,6 +1534,8 @@ FUNCTION absatzZeilen$(text AS STRING) AS STRING
         zeile = TRIM$(REGEX_REPLACE(zeile, "[ \t]+", " "))
         ' ein Strich am Anfang ist woertliche Rede, kein Listenpunkt
         IF REGEX_TEST(zeile, "^[-+] ") THEN zeile = "–" + MID$(zeile, 1)
+        ' eine Zahl auch nicht ("3. Klasse"): mit festem Leerzeichen bleibt sie Text
+        IF REGEX_TEST(zeile, "^[0-9]+[.)] ") THEN zeile = REGEX_REPLACE(zeile, "^([0-9]+[.)]) ", "\g<1>" + CHR$(160))
         IF REGEX_TEST(zeile, "^(#{1,6}( |$)|>|:?-:( |$))") THEN zeile = CHR$(8203) + zeile
         IF zeile <> "" THEN ARRAY_PUSH(aus, zeile)
     NEXT

@@ -21,6 +21,9 @@ CONST BILD_HINTEN = "\((?:[^()\n]|\([^()\n]*\))+\)(?:\{[^{}\n]*\})?[ \t]*$"
 ' Wie ein Absatz oder Zitat steht, sagt sein Anfang, so wie in den Tabellen von
 ' Markdown: ":-: Text" = mittig, "-: Text" = rechts, ohne = links.
 CONST LAGE_MUSTER = "^((?:>[ \t]?)*)(:-:|-:)(?:[ \t]+|$)"
+' Was wie ein Listenpunkt anfaengt und ein Tag ist: "24. Dez. 1924", "9. 1. 1924",
+' "3. Advent", "2. Weihnachtstag"
+CONST DATUM_VORN = "(?i:^[ \t]*(?:0?[1-9]|[12][0-9]|3[01])\.[ \t]+(?:(?:Januar|Jänner|Februar|Feber|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\b|(?:Jan|Feb|Mär|Apr|Jun|Jul|Aug|Sept?|Okt|Nov|Dez)(?:\.|[ \t]+[0-9])|(?:0?[1-9]|1[0-2])\.[ \t]*(?:(?:1[0-9]|20)[0-9]{2}\b|[,;:–-]|$)|Advent|(?:Weihnachts|Oster|Pfingst)(?:feier)?tag|Feiertag))"
 CONST NOTIZ_MUSTER = "(?s:<!--.*?(?:-->|\z))"
 CONST GANZE_NOTIZ = "(?s:<!--.*?-->)"
 ' Eine erledigte Notiz faengt mit einem Haken an (kern/notizen.dh)
@@ -66,7 +69,7 @@ FUNCTION zeilenArt$(zeile AS STRING) AS STRING
     IF LEFT$(zeile, 2) = ">>" THEN RETURN "brief"
     IF LEFT$(zeile, 1) = ">" THEN RETURN "zitat"
     IF LEFT$(LTRIM$(zeile), 1) = "|" THEN RETURN "tabelle"
-    IF REGEX_TEST(zeile, "^[ \t]*([-*+]|[0-9]+[.)])[ \t]") THEN RETURN "liste"
+    IF REGEX_TEST(zeile, "^[ \t]*([-*+]|[0-9]+[.)])[ \t]") THEN RETURN IIF(REGEX_TEST(zeile, DATUM_VORN), "", "liste")
     IF INSTR(zeile, "![") >= 0 THEN
         IF REGEX_TEST(zeile, BILD_VORN + BILD_HINTEN) THEN RETURN "bild"
     END IF
