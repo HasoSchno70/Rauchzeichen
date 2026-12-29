@@ -76,10 +76,20 @@ FUNCTION aendZugZurueck(vorher AS STRING, von AS INTEGER, bis AS INTEGER) AS BOO
     RETURN TRUE
 END FUNCTION
 
-' Nach einem Zug: an der alten Stelle geloescht, an der neuen eingefuegt
+' Nach einem Zug: ein Wort nimmt sein Leerzeichen mit. Verfolgt ist es an der
+' alten Stelle geloescht, an der neuen eingefuegt.
 SUB aendVerschieben(vorher AS STRING, von AS INTEGER, bis AS INTEGER, ziel AS INTEGER)
     IF tabelleIn(vorher, von) <> NIL OR tabelleIn(vorher, ziel) <> NIL THEN RETURN
-    aendSetzen(vorher, verschoben(vorher, von, bis, ziel))
+    DIM w AS Wortzug = NIL
+    IF tippAn THEN w = wortzug(vorher, von, bis, ziel)
+    IF aendVerfolgen AND (w = NIL OR w.text <> vorher) THEN
+        aendSetzen(vorher, verschoben(vorher, von, bis, ziel, w))
+    ELSEIF w <> NIL AND w.text <> GTK_GET_TEXT$(blatt) THEN
+        ' (auch: gleich neben sich selbst, dann steht alles wieder wie vorher)
+        IF NOT aendEinSchritt(vorher, w.text) THEN blattAngleichen(GTK_GET_TEXT$(blatt), w.text)
+        GTK_TEXT_SET_CURSOR(blatt, w.marke)
+        tippStand = w.text
+    END IF
 END SUB
 
 ' Statt der letzten Aenderung an `vorher` ihre verfolgte Fassung, als ein Schritt

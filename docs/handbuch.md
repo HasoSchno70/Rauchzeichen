@@ -402,7 +402,9 @@ Er {--ging--}{++kam++} heim. Das {++alte ++}Haus stand.
   Ersetzen, auch im ganzen Projekt. Wer in Neuem tippt oder löscht, ändert nur
   das Neue; wer in Gelöschtem löscht, trifft das Zeichen daneben. `Strg+Z` nimmt
   einen Anschlag samt seinen Zeichen in einem Schritt zurück.
-- **Mit der Maus gezogen:** Markierten Text an eine andere Stelle zu ziehen, ist
+- **Mit der Maus gezogen:** Ein ganzes Wort nimmt sein Leerzeichen mit, auch ohne
+  Verfolgen: an der alten Stelle bleibt keins zu viel, an der neuen fehlt keins
+  (solange *Beim Tippen berichtigen* an ist). Markierten Text an eine andere Stelle zu ziehen, ist
   auch eine Änderung: an der alten Stelle steht er gelöscht, an der neuen
   eingefügt. Was selbst erst eingefügt war, zieht einfach um. Nimmt man nur eine
   der beiden an, steht er danach zweimal da oder gar nicht; also beide annehmen

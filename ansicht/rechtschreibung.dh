@@ -237,7 +237,7 @@ SUB tippen()
             IF aendZugZurueck(vorher, zugVon, aendZugBis) THEN RETURN
         END IF
         vonHand = TRUE
-        IF aendVerfolgen THEN aendVerschieben(vorher, zugVon, aendZugBis, ziel)
+        aendVerschieben(vorher, zugVon, aendZugBis, ziel)
     ELSEIF aendVerfolgen AND vonHand THEN
         aendNachziehen(vorher, rueck)
     END IF

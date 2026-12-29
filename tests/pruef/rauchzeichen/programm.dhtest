@@ -3882,6 +3882,14 @@ Nach vorn: Der {++bellt []++}alte Hund/{--bellt --}laut.
   ein Schritt zurueck: TRUE
 In Geloeschtes: Der {--alte --}Hund {--be--}{++alte []++}{--llt--} laut.
   ein Schritt zurueck: TRUE
+Ganzes Wort: Sie las ihn{-- zweimal--}, dann ging{++ zweimal[]++} sie.
+  ein Schritt zurueck: TRUE
+Ohne Verfolgen: Sie las ihn, dann ging zweimal[] sie.
+  ein Schritt zurueck: TRUE
+Halbes Wort: Sie las ihn mal, dann gingzwei[] sie.
+  ein Schritt zurueck: TRUE
+In der Tabelle: | a  | b[]c |/|---|---|/| d | e |
+  ein Schritt zurueck: TRUE
 Aus Neuem: Der Hund bellt {++alte []++}laut.
   ein Schritt zurueck: TRUE
 Danach getippt: {++x[]++}Der {++alte ++}Hund bellt laut.

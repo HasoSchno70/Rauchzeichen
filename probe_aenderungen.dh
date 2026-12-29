@@ -214,6 +214,13 @@ SUB probeAenderungenSchritt()
             aeZug("Gezogen", "Der alte Hund bellt laut.", "alte ", "laut")
             aeZug("Nach vorn", "Der alte Hund" + LF + "bellt laut.", "bellt ", "alte")
             aeZug("In Geloeschtes", "Der alte Hund {--bellt--} laut.", "alte ", "llt")
+            ' ein ganzes Wort nimmt sein Leerzeichen mit, auch ohne Verfolgen
+            aeZug("Ganzes Wort", "Sie las ihn zweimal, dann ging sie.", "zweimal", " sie.")
+            aendVerfolgen = FALSE
+            aeZug("Ohne Verfolgen", "Sie las ihn zweimal, dann ging sie.", "zweimal", " sie.")
+            aeZug("Halbes Wort", "Sie las ihn zweimal, dann ging sie.", "zwei", " sie.")
+            aeZug("In der Tabelle", "| a b | c |" + LF + "|---|---|" + LF + "| d | e |", "b", "c")
+            aendVerfolgen = TRUE
             aeZug("Aus Neuem", "Der {++alte ++}Hund bellt laut.", "alte ", "laut")
             ' nach dem Zug wird wieder getippt wie sonst
             GTK_TEXT_SET_CURSOR(blatt, 0)

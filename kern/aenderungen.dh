@@ -570,12 +570,62 @@ FUNCTION gezogenNach(vorher AS STRING, von AS INTEGER, bis AS INTEGER, jetzt AS 
     RETURN IIF(p < von, p, p + n)
 END FUNCTION
 
+' Ein ganzes Wort (oder mehrere) zieht mit seinem Leerzeichen um: an der alten
+' Stelle bleibt keines zu viel ("las ihn , dann"), an der neuen fehlt keines.
+CLASS Wortzug
+    DIM wegVon AS INTEGER           ' das geht an der alten Stelle: das Gezogene, oft samt einem Leerzeichen
+    DIM wegBis AS INTEGER
+    DIM vorn AS STRING              ' und das kommt an der neuen dazu
+    DIM hinten AS STRING
+    DIM text AS STRING              ' der ganze Text danach
+    DIM marke AS INTEGER            ' hinter dem Wort
+END CLASS
+
+' von..bis von `vorher` nach `ziel` (beides Stellen in `vorher`). NIL = es ist
+' kein ganzes Wort, oder es faellt mitten in eines: dann gilt, was da steht.
+FUNCTION wortzug(vorher AS STRING, von AS INTEGER, bis AS INTEGER, ziel AS INTEGER) AS Wortzug
+    DIM was AS STRING = MID$(vorher, von, bis - von)
+    IF INSTR(was, LF) >= 0 OR NOT REGEX_TEST(was, "[\p{L}\p{N}]") OR REGEX_TEST(was, "^[\s.,;:!?…)]|\s$") THEN RETURN NIL
+    DIM a AS INTEGER = zeilenAnfang(vorher, von)
+    DIM links AS STRING = MID$(vorher, a, von - a)
+    DIM rechts AS STRING = MID$(vorher, bis, zeilenEnde(vorher, bis) - bis)
+    IF REGEX_TEST(links, "[\p{L}\p{N}]$") OR REGEX_TEST(rechts, "^[\p{L}\p{N}]") THEN RETURN NIL
+    DIM w AS Wortzug = NEW Wortzug()
+    w.wegVon = von
+    w.wegBis = bis
+    ' (das Leerzeichen hinter "1." oder "-" gehoert der Liste)
+    IF RIGHT$(links, 1) = " " AND LEN(links) > praefixLaenge(links + was) AND REGEX_TEST(rechts, "^(?:$|[\s.,;:!?…)“«”’‘»])") THEN
+        w.wegVon = von - 1
+    ELSEIF LEFT$(rechts, 1) = " " AND NOT REGEX_TEST(links, "[^\s(\[„»‚“–]$") THEN
+        w.wegBis = bis + 1
+    END IF
+    DIM rest AS STRING = LEFT$(vorher, w.wegVon) + MID$(vorher, w.wegBis)
+    DIM p AS INTEGER = IIF(ziel <= w.wegVon, ziel, ziel - (w.wegBis - w.wegVon))
+    a = zeilenAnfang(rest, p)
+    links = MID$(rest, a, p - a)
+    rechts = MID$(rest, p, zeilenEnde(rest, p) - p)
+    IF REGEX_TEST(links, "[\p{L}\p{N}]$") AND REGEX_TEST(rechts, "^[\p{L}\p{N}]") THEN RETURN NIL
+    ' was sich oeffnet, klebt am Wort dahinter, was schliesst, am Wort davor
+    IF REGEX_TEST(links, "(?:[\p{L}\p{N}.,;:!?…)]|[^\s(\[–—][“«”’‘»›*_])$") THEN w.vorn = " "
+    IF REGEX_TEST(rechts, "^(?:[\p{L}\p{N}(\[„]|[“»‚‘›«*_][\p{L}\p{N}„])") THEN w.hinten = " "
+    w.text = LEFT$(rest, p) + w.vorn + was + w.hinten + MID$(rest, p)
+    w.marke = p + LEN(w.vorn) + LEN(was)
+    RETURN w
+END FUNCTION
+
 ' von..bis nach `ziel` gezogen, verfolgt: an der alten Stelle geloescht, an der
 ' neuen eingefuegt. Was selbst erst eingefuegt war, zieht einfach um; schon
 ' Geloeschtes bleibt, wo es ist. Faellt es in Geloeschtes, teilt es dieses.
-FUNCTION verschoben(vorher AS STRING, von AS INTEGER, bis AS INTEGER, ziel AS INTEGER) AS Verfolgt
-    DIM ab AS INTEGER = MIN(von, ziel)
-    DIM ende AS INTEGER = MAX(bis, ziel)
+' `w` = mit welchem Leerzeichen das Wort umzieht, oder NIL
+FUNCTION verschoben(vorher AS STRING, von AS INTEGER, bis AS INTEGER, ziel AS INTEGER, w AS Wortzug = NIL) AS Verfolgt
+    DIM wegVon AS INTEGER = von
+    DIM wegBis AS INTEGER = bis
+    IF w <> NIL THEN
+        wegVon = w.wegVon
+        wegBis = w.wegBis
+    END IF
+    DIM ab AS INTEGER = MIN(wegVon, ziel)
+    DIM ende AS INTEGER = MAX(wegBis, ziel)
     DIM marken AS ARRAY OF Aendermarke = aenderungenIn(vorher)
     DIM a AS Aendermarke
     ' keine Aenderung halb, und die daneben mit: gleiche werden eine
@@ -591,6 +641,12 @@ FUNCTION verschoben(vorher AS STRING, von AS INTEGER, bis AS INTEGER, ziel AS IN
     DIM lb AS INTEGER = st.lage[bis - ab]
     DIM lz AS INTEGER = st.lage[ziel - ab]
     DIM zug AS ARRAY OF STRING = [st.zeichen[i] FOR i IN RANGE(la, lb) WHERE st.stand[i] < 2]
+    IF w <> NIL AND LEN(zug) > 0 THEN
+        la = st.lage[wegVon - ab]
+        lb = st.lage[wegBis - ab]
+        IF w.vorn <> "" THEN ARRAY_INSERT(zug, 0, w.vorn)
+        IF w.hinten <> "" THEN ARRAY_PUSH(zug, w.hinten)
+    END IF
     DIM j AS INTEGER
     FOR j = lb - 1 TO la STEP -1
         IF st.stand[j] = 0 THEN

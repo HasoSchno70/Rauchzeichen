@@ -191,6 +191,63 @@ IMPORT "{sammlung}/_aenderungen.dh"
 {--a--} b  {--a--} {--c--} {--a--}
 x b x  x x | a b  a c a
 
+=== ein ganzes wort zieht mit seinem leerzeichen um
+IMPORT "rz.dh"
+' [ ] an die Stelle ^; dahinter dasselbe verfolgt, und ob Ablehnen und Annehmen stimmen
+SUB ziehe(bild AS STRING)
+    DIM ohne AS STRING = REPLACE$(bild, "^", "")
+    DIM a AS INTEGER = INSTR(ohne, "[")
+    DIM b AS INTEGER = INSTR(ohne, "]") - 1
+    DIM t AS STRING = REPLACE$(REPLACE$(ohne, "[", ""), "]", "")
+    DIM z AS INTEGER = INSTR(REPLACE$(REPLACE$(bild, "[", ""), "]", ""), "^")
+    DIM w AS Wortzug = wortzug(t, a, b, z)
+    IF w = NIL THEN
+        PRINT REPLACE$(bild, LF, "¶"); " => bleibt"
+        RETURN
+    END IF
+    PRINT REPLACE$(bild, LF, "¶"); " => "; zeigMarke$(w.text, w.marke);
+    IF w.text = t THEN
+        PRINT " (wie vorher)"
+        RETURN
+    END IF
+    DIM v AS Verfolgt = verschoben(t, a, b, z, w)
+    DIM neu AS STRING = LEFT$(t, v.von) + v.text + MID$(t, v.bis)
+    PRINT " | "; zeigMarke$(neu, v.marke); " | "; abgelehnt$(neu) = abgelehnt$(t); " "; angenommen$(neu) = angenommen$(w.text)
+END SUB
+DIM s AS STRING
+FOR EACH s IN ["Sie las ihn [zweimal], dann faltete sie ihn^ zusammen.", "Sie las ihn [zweimal], dann faltete sie ihn ^zusammen.", "Sie faltete ^ihn [zweimal].", "Sie ^faltete „[zweimal]“ ihn.", "^Er kam [heute] an.", "[Heute] kam er ^an.", "[Heute] kam er an^.", "[Heute] kam er an.^", "Er kam [heute]^ an.", "Er kam^ [heute] an.", "Er kam [heute] ^an.", "Er k^am [heute] an.", "Er kam [heu]te ^an.", "Er kam [„Ja“] und „^Nein“.", "Er kam [heute]." + LF + "^" + LF + "Ende.", "Er kam [heute]." + LF + "Sie^" + LF + "Ende.", "- [Milch] und ^Brot", "- [Milch]" + LF + "- ^Brot", "Er sagte „Ja^“ und [ging fort].", "Er sagte „Ja“^ und [ging fort].", "Das *ist^* [ganz] schön.", "Das ^*ist* [ganz] schön.", "Er kam [an.] Dann ^ging er.", "Sie [ging{++ fort++}] und ^kam.", "Er {++ging [heute] fort++} und ^kam.", "Er ging [heute] {--fort--} und kam^."]
+    ziehe(s)
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/_aenderungen.dh"
+--- erwartet
+Sie las ihn [zweimal], dann faltete sie ihn^ zusammen. => Sie las ihn, dann faltete sie ihn zweimal| zusammen. | Sie las ihn{-- zweimal--}, dann faltete sie ihn{++ zweimal|++} zusammen. | TRUE TRUE
+Sie las ihn [zweimal], dann faltete sie ihn ^zusammen. => Sie las ihn, dann faltete sie ihn zweimal| zusammen. | Sie las ihn{-- zweimal--}, dann faltete sie ihn {++zweimal |++}zusammen. | TRUE TRUE
+Sie faltete ^ihn [zweimal]. => Sie faltete zweimal| ihn. | Sie faltete {++zweimal |++}ihn{-- zweimal--}. | TRUE TRUE
+Sie ^faltete „[zweimal]“ ihn. => Sie zweimal| faltete „“ ihn. | Sie {++zweimal |++}faltete „{--zweimal--}“ ihn. | TRUE TRUE
+^Er kam [heute] an. => heute| Er kam an. | {++heute |++}Er kam{-- heute--} an. | TRUE TRUE
+[Heute] kam er ^an. => kam er Heute| an. | {--Heute --}kam er {++Heute |++}an. | TRUE TRUE
+[Heute] kam er an^. => kam er an Heute|. | {--Heute --}kam er an{++ Heute|++}. | TRUE TRUE
+[Heute] kam er an.^ => kam er an. Heute| | {--Heute --}kam er an.{++ Heute|++} | TRUE TRUE
+Er kam [heute]^ an. => Er kam heute| an. (wie vorher)
+Er kam^ [heute] an. => Er kam heute| an. (wie vorher)
+Er kam [heute] ^an. => Er kam heute| an. (wie vorher)
+Er k^am [heute] an. => bleibt
+Er kam [heu]te ^an. => bleibt
+Er kam [„Ja“] und „^Nein“. => Er kam und „„Ja“| Nein“. | Er kam{-- „Ja“--} und „{++„Ja“ |++}Nein“. | TRUE TRUE
+Er kam [heute].¶^¶Ende. => Er kam.¶heute|¶Ende. | Er kam{-- heute--}.¶{++heute|++}¶Ende. | TRUE TRUE
+Er kam [heute].¶Sie^¶Ende. => Er kam.¶Sie heute|¶Ende. | Er kam{-- heute--}.¶Sie{++ heute|++}¶Ende. | TRUE TRUE
+- [Milch] und ^Brot => - und Milch| Brot | - {--Milch --}und {++Milch |++}Brot | TRUE TRUE
+- [Milch]¶- ^Brot => - ¶- Milch| Brot | - {--Milch--}¶- {++Milch |++}Brot | TRUE TRUE
+Er sagte „Ja^“ und [ging fort]. => Er sagte „Ja ging fort|“ und. | Er sagte „Ja{++ ging fort|++}“ und{-- ging fort--}. | TRUE TRUE
+Er sagte „Ja“^ und [ging fort]. => Er sagte „Ja“ ging fort| und. | Er sagte „Ja“{++ ging fort|++} und{-- ging fort--}. | TRUE TRUE
+Das *ist^* [ganz] schön. => Das *ist ganz|* schön. | Das *ist{++ ganz|++}*{-- ganz--} schön. | TRUE TRUE
+Das ^*ist* [ganz] schön. => Das ganz| *ist* schön. | Das {++ganz |++}*ist*{-- ganz--} schön. | TRUE TRUE
+Er kam [an.] Dann ^ging er. => Er kam Dann an.| ging er. | Er kam{-- an.--} Dann {++an. |++}ging er. | TRUE TRUE
+Sie [ging{++ fort++}] und ^kam. => Sie und ging{++ fort++}| kam. | Sie{-- ging--} und {++ging fort |++}kam. | TRUE TRUE
+Er {++ging [heute] fort++} und ^kam. => Er {++ging fort++} und heute| kam. | Er {++ging fort++} und {++heute |++}kam. | TRUE TRUE
+Er ging [heute] {--fort--} und kam^. => Er ging {--fort--} und kam heute|. | Er ging{-- heute--} {--fort--} und kam{++ heute|++}. | TRUE TRUE
+
 === mit der maus gezogen: alt geloescht, neu eingefuegt
 IMPORT "rz.dh"
 ' das Stueck in [ ] an die Stelle ^ ziehen, wie es das Blatt meldet
