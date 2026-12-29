@@ -121,6 +121,7 @@ IMPORT "{sammlung}/../../../kern/karten.dh"
 IMPORT "{sammlung}/../../../kern/regeln.dh"
 IMPORT "{sammlung}/../../../kern/rechtschreibung.dh"
 DIM erlaubt AS MAP OF INTEGER
+DIM fenster AS INTEGER = 5      ' so heisst im Programm das Fenster; hier darf es nichts verstellen
 SUB zeig(text AS STRING)
     DIM f AS Schreibfehler
     DIM aus AS STRING = ""

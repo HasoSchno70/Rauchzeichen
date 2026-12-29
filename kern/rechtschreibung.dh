@@ -256,15 +256,16 @@ FUNCTION absatzPruefen(zeile AS STRING) AS Absatzbefund
     RETURN b
 END FUNCTION
 
+CONST HALBES_WORT_WEITE = 400            ' so lang darf Gestrichenes mitten im Wort sein
+
 ' Eine Auszeichnung mitten im Wort ("[R]{.rot}auk", "Dra**chen**") teilt es nur
 ' fuer den, der pruefen will -- ebenso eine Aenderung ("s{--agte--}{++prach++}"),
 ' die hier schon gedeckt ist (REGEL_LUECKE)
 FUNCTION halbesWort(text AS STRING, von AS INTEGER, bis AS INTEGER) AS BOOLEAN
-    CONST FENSTER = 400                  ' so lang darf Gestrichenes dazwischen sein
-    DIM a AS INTEGER = MAX(0, von - FENSTER)
+    DIM a AS INTEGER = MAX(0, von - HALBES_WORT_WEITE)
     DIM zeichen AS STRING = "(?:\*+|\[|" + REGEL_LUECKE + "+|" + FARB_ZU + ")+"
     IF REGEX_TEST(MID$(text, a, von - a), "\p{L}" + zeichen + "$") THEN RETURN TRUE
-    RETURN REGEX_TEST(MID$(text, bis, FENSTER), "^" + zeichen + "\p{L}")
+    RETURN REGEX_TEST(MID$(text, bis, HALBES_WORT_WEITE), "^" + zeichen + "\p{L}")
 END FUNCTION
 
 ' Alle falschen Woerter des Textes, ohne Notizen, Gestrichenes und erlaubte. Absaetze, die
