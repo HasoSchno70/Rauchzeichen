@@ -3904,6 +3904,9 @@ Lang geloescht: Der {--Hu--}[]nd bellt.
   zurueck: Der Hund bellt. Der Hund bellt.
   zurueck: Der Hund bellt. Der  Hund bellt.
   zurueck: Der Hund bellt. Der neue Hund bellt.
+Geloeschtes markiert: Der []{--alte--}{++neue++} Hund.
+  Strg+Y danach: Der []{--alte--}{++neue++} Hund.
+Ein Buchstabe davon: Der {--alt[]e--}{++neue++} Hund.
 Punkt dazwischen: 1. eins{++/2. neu[]++}/2. zwei
 Neue Ueberschrift: {++## He[]im/++}Am 9. kam sie.
 Sie abgelehnt: []Am 9. kam sie.

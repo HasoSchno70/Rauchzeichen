@@ -400,7 +400,8 @@ Er {--ging--}{++kam++} heim. Das {++alte ++}Haus stand.
 - **Verfolgt wird, was von Hand kommt:** Tippen, Rücktaste, Entf und Einfügen,
   dazu ein anderes Wort aus dem Thesaurus, ein Vorschlag der Rechtschreibung und
   Ersetzen, auch im ganzen Projekt. Wer in Neuem tippt oder löscht, ändert nur
-  das Neue; wer in Gelöschtem löscht, trifft das Zeichen daneben. `Strg+Z` nimmt
+  das Neue; wer in Gelöschtem löscht, trifft das Zeichen daneben (ist das Gelöschte
+  markiert, bleibt alles, wie es ist). `Strg+Z` nimmt
   einen Anschlag samt seinen Zeichen in einem Schritt zurück.
 - **Mit der Maus gezogen:** Ein ganzes Wort nimmt sein Leerzeichen mit, auch ohne
   Verfolgen: an der alten Stelle bleibt keins zu viel, an der neuen fehlt keins

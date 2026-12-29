@@ -58,6 +58,9 @@ tippe("{--H--}und", "{--H--}nd", 7)
 tippe("{--H--}und", "{--H-}und", 5)
 ' vor schon Geloeschtem: das Zeichen dahinter
 tippe("a{--b--}c", "a--b--}c", 1)
+' ... auch hinter Geloeschtem ueber mehrere Absaetze
+tippe("a" + LF + "b{--c" + LF + LF + "d--}e", "a" + LF + "b--c" + LF + LF + "d--}e", 3)
+tippe("a{--b" + LF + LF + "c--}d", "a{--b" + LF + LF + "c--d", 9, TRUE)
 PRINT "Ersetzen und umschliessen"
 tippe("Der Hund bellt", "Der Kater bellt", 9)
 tippe("ein Wort hier", "ein **Wort** hier", 12)
@@ -88,6 +91,8 @@ Entf
   {--Hu--}|nd
   {--Hu--}|nd
   a{--bc--}|
+  a¶b{--c¶¶de--}|
+  |{--ab¶¶c--}d
 Ersetzen und umschliessen
   Der {--Hund--}{++Kater|++} bellt
   ein {++**++}Wort{++**|++} hier

@@ -452,8 +452,8 @@ END FUNCTION
 ' steht in {++ ++}, Weggenommenes bleibt in {-- --}. Weggenommenes, das
 ' selbst erst eingefuegt war, ist wirklich weg. Trifft die Ruecktaste (oder
 ' Entf) nur eine Marke oder schon Geloeschtes, gilt sie dem Zeichen davor
-' (dahinter). `nach`: die Marke jetzt; NIL = es ist schon richtig so.
-FUNCTION verfolgt(vorher AS STRING, jetzt AS STRING, nach AS INTEGER, rueck AS BOOLEAN) AS Verfolgt
+' (dahinter) -- nicht, wenn es markiert war. `nach`: die Marke jetzt; NIL = es ist schon richtig so.
+FUNCTION verfolgt(vorher AS STRING, jetzt AS STRING, nach AS INTEGER, rueck AS BOOLEAN, markiert AS BOOLEAN = FALSE) AS Verfolgt
     IF vorher = jetzt THEN RETURN NIL
     DIM schritte AS ARRAY OF Aenderschritt = aenderschritte(vorher, jetzt, nach)
     DIM n AS INTEGER = LEN(schritte)
@@ -462,12 +462,18 @@ FUNCTION verfolgt(vorher AS STRING, jetzt AS STRING, nach AS INTEGER, rueck AS B
     DIM bis AS INTEGER = aendZeileHinten(vorher, aendZeileHinten(vorher, schritte[n - 1].stelle + schritte[n - 1].weg) + 1)
     DIM marken AS ARRAY OF Aendermarke = aenderungenIn(vorher)
     DIM a AS Aendermarke
-    FOR EACH a IN marken
-        IF a.von < bis AND a.bis > von THEN
-            von = MIN(von, a.von)
-            bis = MAX(bis, a.bis)
-        END IF
-    NEXT
+    DIM waechst AS BOOLEAN = TRUE
+    WHILE waechst
+        waechst = FALSE
+        FOR EACH a IN marken
+            ' samt dem Zeichen daneben: ihm gilt Entf (die Ruecktaste) am Geloeschten
+            IF a.von < bis AND a.bis > von AND (von > MAX(0, a.von - 1) OR bis < MIN(LEN(vorher), a.bis + 1)) THEN
+                von = MIN(von, MAX(0, a.von - 1))
+                bis = MAX(bis, MIN(LEN(vorher), a.bis + 1))
+                waechst = TRUE
+            END IF
+        NEXT
+    WEND
     DIM st AS Aenderstueck = NEW Aenderstueck()
     st.stLesen(vorher, von, bis, marken)
     ' von hinten nach vorn: die Stellen davor bleiben, wie sie waren
@@ -510,6 +516,9 @@ FUNCTION verfolgt(vorher AS STRING, jetzt AS STRING, nach AS INTEGER, rueck AS B
                     markeVor = la
                 END IF
             END IF
+        ELSEIF s.weg > 0 AND markiert THEN
+            ' Markiertes, das schon geloescht war: daneben geht nichts weg
+            markeVor = la
         ELSEIF s.weg > 0 THEN
             ' nur eine Marke oder schon Geloeschtes: das Zeichen daneben
             IF rueck THEN
