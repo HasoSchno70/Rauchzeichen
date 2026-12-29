@@ -268,7 +268,8 @@ SUB tippenHelfen()
     DIM i AS INTEGER = pos - n
     IF n = 1 AND MID$(t, i, 1) = LF THEN
         ' der naechste Absatz steht wie dieser
-        DIM e AS Ersatz = lageWeiter(t, pos)
+        ' (verfolgt nicht weiterzaehlen: jede Zahl dahinter waere eine Aenderung)
+        DIM e AS Ersatz = lageWeiter(t, pos, NOT aendVerfolgen)
         IF e <> NIL THEN
             mitAnschlagErsetzen(t, vorher, i, e)
             GTK_TEXT_SET_CURSOR(blatt, e.selVon)

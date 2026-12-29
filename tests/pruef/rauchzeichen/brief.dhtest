@@ -416,3 +416,88 @@ nichts
 - 9. Januar|## 9. Januar|-: 9. Januar
 Vorn.|{++9. Januar++}|3. {++Milch++}
 [9.~Januar 1924] [] [3.~Klasse, bitte.] [] [12)~zwölf] [] .
+
+=== in der mitte einer nummerierten liste ruecken die punkte dahinter weiter
+IMPORT "rz.dh"
+SUB eingabe(t AS STRING, zaehlen AS BOOLEAN = TRUE)
+    t = REPLACE$(t, "|", LF)
+    DIM pos AS INTEGER = INSTR(t, "^")
+    DIM neu AS STRING = LEFT$(t, pos) + LF + MID$(t, pos + 1)
+    zeigErsatz(neu, lageWeiter(neu, pos + 1, zaehlen))
+END SUB
+eingabe("1. eins^|2. zwei|3. drei|Danach|4. vier")
+eingabe("1. eins^|2. zwei|3. drei", FALSE)
+eingabe("8. acht^|9. neun|10. zehn")
+eingabe("1. ei^ns|2. zwei")
+eingabe("1. eins^|3. drei")
+eingabe("1. eins^|1. noch eine|2. zwei")
+eingabe("1. eins^|2. zwei|5. fünf|6. sechs")
+eingabe("1. eins^|2. zwei|   1. darin|3. drei")
+eingabe("  1. eins^|  2. zwei|2. außen")
+eingabe("1) eins^|2) zwei|3. drei")
+eingabe("- eins^|2. zwei")
+eingabe("1. eins^|{++2. neu++}")
+' im Buch zaehlt, womit die Liste anfaengt, wie in HTML
+SUB marken(t AS STRING)
+    DIM b AS Buchtext = buchAusText("## Eins" + LF + REPLACE$(t, "|", LF), "", "", "de")
+    PRINT JOIN$([k.art + IIF(k.marke = "", "", " " + k.marke) FOR k IN b.bloecke WHERE k.art <> "kapitel"], ", ")
+END SUB
+marken("1. eins|2. neu|2. zwei|3. drei")
+marken("3) drei|5) fünf")
+marken("1. a|2. b|1. c|2. d")
+marken("1. a|  1. aa|  1. ab|1. b")
+marken("1. a|  1. aa|  2. ab|3. b")
+marken("1. a|- b|3. c")
+marken("1. a|  - aa|2. b|2. c")
+marken("1. a|Text|3. c")
+--- datei rz.dh
+IMPORT "{sammlung}/_ausrichtung.dh"
+--- erwartet
+[1. eins|2. |3. zwei|4. drei|Danach|4. vier] 11-11
+[1. eins|2. |2. zwei|3. drei] 11-11
+[8. acht|9. |10. neun|11. zehn] 11-11
+[1. ei|2. ns|3. zwei] 9-9
+[1. eins|2. |3. drei] 11-11
+[1. eins|2. |1. noch eine|2. zwei] 11-11
+[1. eins|2. |3. zwei|5. fünf|6. sechs] 11-11
+[1. eins|2. |3. zwei|   1. darin|4. drei] 11-11
+[  1. eins|  2. |  3. zwei|2. außen] 15-15
+[1) eins|2) |3) zwei|3. drei] 11-11
+[- eins|- |2. zwei] 9-9
+[1. eins|2. |{++3. neu++}] 11-11
+nummer 1., nummer 2., nummer 3., nummer 4.
+nummer 3), nummer 4)
+nummer 1., nummer 2., nummer 1., nummer 2.
+nummer 1., nummer 1., nummer 1., nummer 1.
+nummer 1., nummer 1., nummer 2., nummer 2.
+nummer 1., punkt, nummer 3.
+nummer 1., punkt, nummer 2., nummer 3.
+nummer 1., absatz, nummer 3.
+
+=== strg+z nach dem weiterzaehlen: die schreibmarke steht, wo sie war
+IMPORT "rz.dh"
+SUB marken(ohne AS STRING, mit AS STRING)
+    DIM a, b AS INTEGER
+    (a, b) = punktMarken(REPLACE$(ohne, "|", LF), REPLACE$(mit, "|", LF))
+    PRINT a; " "; b
+END SUB
+marken("1. eins|2. zwei", "1. eins|2. |3. zwei")
+marken("1. eins|2. zwei|3. drei", "1. eins|2. |3. zwei|4. drei")
+marken("9. neun|10. zehn", "9. ne|10. un|11. zehn")
+marken("9. neun|10. zehn", "9. neun|10. |11. zehn")
+' ohne Weiterzaehlen steht sie von selbst richtig
+marken("- eins|- zwei", "- eins|- |- zwei")
+marken("1. eins|2. zwei", "1. eins|2. neu|2. zwei")
+marken("1. eins|2. |3. zwei", "1. eins|2. zwei")
+marken("", "")
+--- datei rz.dh
+IMPORT "{sammlung}/_ausrichtung.dh"
+--- erwartet
+7 11
+7 11
+5 10
+7 12
+-1 -1
+-1 -1
+-1 -1
+-1 -1

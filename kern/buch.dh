@@ -32,6 +32,7 @@ CLASS Block
     DIM laeufe AS ARRAY OF Lauf
     DIM lage AS STRING              ' nur "absatz", "zitat" und "brief": "mitte", "rechts", sonst ""
     DIM marke AS STRING             ' nur "nummer": "3."
+    DIM tief AS INTEGER             ' "punkt" und "nummer": so weit war er eingerueckt
     DIM bild AS STRING              ' nur "bild": die Datei, wie sie im Text steht
     DIM breite AS INTEGER           ' und wie breit, in Prozent der Zeile; 0 = von selbst
     DIM ort AS STRING               ' wie die Datei in der Ausgabe heisst; "" = sie fehlt
@@ -255,6 +256,7 @@ FUNCTION zeilenBlock(zeile AS STRING, mitNotizen AS BOOLEAN = FALSE, mitLuft AS 
         DIM marke AS STRING = REGEX_FIND(zeile, "^[ \t]*[0-9]+[.)]")
         DIM b AS Block = NEW Block(IIF(marke = "", "punkt", "nummer"), l)
         b.marke = TRIM$(marke)
+        b.tief = LEN(zeile) - LEN(LTRIM$(zeile))
         RETURN b
     END IF
     DIM satz AS Block = NEW Block(IIF(art = "zitat" OR art = "brief", art, "absatz"), l)
@@ -398,7 +400,25 @@ SUB blockAnfuegen(b AS Buchtext, neu AS Block)
     IF n > 0 AND neu.art <> "notiz" THEN vorher = b.bloecke[n - 1].art
     IF neu.art = "wechsel" AND (vorher = "" OR vorher = "wechsel" OR vorher = "teil" OR vorher = "kapitel") THEN RETURN
     IF vorher = "wechsel" AND (neu.art = "teil" OR neu.art = "kapitel") THEN ARRAY_REMOVE_AT(b.bloecke, n - 1)
+    IF neu.art = "nummer" THEN punktZaehlen(b, neu, n)
     ARRAY_PUSH(b.bloecke, neu)
+END SUB
+
+' In einer nummerierten Liste zaehlt, womit sie anfaengt; danach geht es der
+' Reihe nach, auch wenn "1. 2. 2." oder "1. 3." dasteht -- so zaehlen HTML und
+' Word von selbst. Eine "1." faengt neu an.
+SUB punktZaehlen(b AS Buchtext, neu AS Block, n AS INTEGER)
+    IF VAL(neu.marke) = 1 THEN RETURN
+    WHILE n > 0
+        n = n - 1
+        DIM k AS Block = b.bloecke[n]
+        IF k.art <> "nummer" AND k.art <> "punkt" THEN RETURN
+        IF k.tief < neu.tief THEN RETURN
+        IF k.tief = neu.tief THEN
+            IF k.art = "nummer" THEN neu.marke = STR$(INT(VAL(k.marke)) + 1) + RIGHT$(neu.marke, 1)
+            RETURN
+        END IF
+    WEND
 END SUB
 
 SUB buchSchliessen(b AS Buchtext)

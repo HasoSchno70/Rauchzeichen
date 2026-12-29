@@ -170,7 +170,8 @@ END FUNCTION
 ' `pos` ist die Stelle hinter dem neuen Zeilenende. In einer leeren Zeile hoert
 ' es auf. NIL = hier ist nichts zu tun. Die Marken verfolgter Aenderungen
 ' ("{++" vorn, "++}" hinter der Schreibmarke) gehoeren nicht zur Zeile.
-FUNCTION lageWeiter(text AS STRING, pos AS INTEGER) AS Ersatz
+' Mit `zaehlen` ruecken die Punkte dahinter um eins weiter ("2." -> "3.").
+FUNCTION lageWeiter(text AS STRING, pos AS INTEGER, zaehlen AS BOOLEAN = TRUE) AS Ersatz
     ' in einer Tabelle eine Reihe darunter
     DIM tab AS Ersatz = tabelleEingabe(text, pos)
     IF tab <> NIL THEN RETURN tab
@@ -186,7 +187,61 @@ FUNCTION lageWeiter(text AS STRING, pos AS INTEGER) AS Ersatz
     IF TRIM$(vorn) = TRIM$(z) AND REGEX_TEST(danach, "^(\+\+\}|--\})*$") THEN RETURN NEW Ersatz(a, pos, "", a, a)
     IF RIGHT$(vorn, 1) <> " " THEN vorn = vorn + " "
     IF art = "liste" THEN vorn = naechsterPunkt$(vorn)
+    IF art = "liste" AND zaehlen THEN
+        DIM bis AS INTEGER
+        DIM rest AS STRING
+        (bis, rest) = punkteWeiter(text, pos, vorn)
+        RETURN NEW Ersatz(pos, bis, vorn + rest, pos + LEN(vorn), pos + LEN(vorn))
+    END IF
     RETURN NEW Ersatz(pos, pos, vorn, pos + LEN(vorn), pos + LEN(vorn))
+END FUNCTION
+
+' Hinter `pos` kam der Punkt `vorn` ("2. ") dazu: steht seine Zahl im naechsten
+' schon, bekommt der die folgende, und so fort bis zu einer Luecke. Tiefer
+' Eingeruecktes dazwischen bleibt. Gibt (bis wohin, was dort steht).
+FUNCTION punkteWeiter(text AS STRING, pos AS INTEGER, vorn AS STRING) AS TUPLE
+    DIM bis AS INTEGER = pos
+    DIM aus AS STRING = ""
+    DIM zahl AS STRING = REGEX_FIND(vorn, "[0-9]+")
+    IF zahl = "" THEN RETURN (bis, aus)
+    DIM tief AS INTEGER = INSTR(vorn, zahl)
+    DIM zeichen AS STRING = MID$(vorn, tief + LEN(zahl), 1)
+    DIM p AS INTEGER = zeilenEnde(text, pos) + 1
+    WHILE p < LEN(text)
+        DIM e AS INTEGER = zeilenEnde(text, p)
+        DIM z AS STRING = MID$(text, p, e - p)
+        DIM m AS INTEGER = vorDemZeichen(z)
+        z = MID$(z, m)
+        IF zeilenArt$(z) <> "liste" THEN EXIT WHILE
+        DIM luft AS INTEGER = LEN(z) - LEN(LTRIM$(z))
+        IF luft < tief THEN EXIT WHILE
+        IF luft = tief THEN
+            IF MID$(z, luft, LEN(zahl) + 1) <> zahl + zeichen THEN EXIT WHILE
+            DIM ab AS INTEGER = p + m + luft
+            aus = aus + MID$(text, bis, ab - bis) + STR$(VAL(zahl) + 1)
+            bis = ab + LEN(zahl)
+            zahl = STR$(VAL(zahl) + 1)
+        END IF
+        p = e + 1
+    WEND
+    RETURN (bis, aus)
+END FUNCTION
+
+' Ein Zeilenwechsel in einer Liste, der dahinter weiterzaehlt, reicht bis zum
+' letzten Punkt; dort stuende nach Strg+Z auch die Schreibmarke. Gibt, wo sie
+' `ohne` ihn war und `mit` ihm ist, oder (-1, -1): das war etwas anderes.
+FUNCTION punktMarken(ohne AS STRING, mit AS STRING) AS TUPLE
+    DIM p AS INTEGER = gleichVorn(ohne, mit)
+    DIM k AS INTEGER
+    ' erst das Zeilenende davor: "2. |zwei" gaebe denselben Text wie "1. eins|"
+    FOR EACH k IN [zeilenAnfang(ohne, p) - 1, p]
+        IF k < 0 OR LEN(mit) <= LEN(ohne) THEN CONTINUE
+        DIM t AS STRING = LEFT$(ohne, k) + LF + MID$(ohne, k)
+        DIM e AS Ersatz = lageWeiter(t, k + 1)
+        IF e = NIL THEN CONTINUE
+        IF e.bis > e.von AND e.von = k + 1 AND LEFT$(t, e.von) + e.text + MID$(t, e.bis) = mit THEN RETURN (k, e.selVon)
+    NEXT
+    RETURN (-1, -1)
 END FUNCTION
 
 ' "3. " -> "4. ", "1) " -> "2) "; "- " bleibt, die Einrueckung auch

@@ -261,7 +261,13 @@ statt kursiv, auf dem Blatt auf eigenem, etwas dunklerem Papier. Absatzformat
 - **Weiterschreiben:** Die Eingabetaste beginnt die nächste Zeile wieder als Brief;
   eine leere Briefzeile und noch einmal Eingabe beendet ihn. Eine Liste geht
   ebenso weiter, eine nummerierte mit der nächsten Zahl (`3.` → `4.`). `Strg+Z`
-  nimmt die neue Zeile samt Zeichen in einem Schritt zurück.
+  nimmt die neue Zeile samt Zeichen in einem Schritt zurück. Kommt mitten in einer
+  Liste ein Punkt dazu, zählen die dahinter weiter (`3.` wird `4.`) – beim
+  Verfolgen von Änderungen nicht, sonst wäre jede Zahl eine. Gedruckt und
+  ausgegeben wird die Liste in jedem Fall durchgezählt.
+- **Ein Datum ist keine Liste:** „24. Dez. 1924“, „9. 1. 1924“, „3. Advent“ oder
+  „2. Weihnachtstag“ am Zeilenanfang bleibt gewöhnlicher Text. „3. Klasse“ wird
+  ein Listenpunkt – außer in einer geöffneten Word-Datei, wo es keiner war.
 - **Hängend eingerückt:** Bricht eine Brief-, Zitat- oder Listenzeile um, steht die
   Fortsetzung unter dem Text, nicht unter `>> ` oder dem Spiegelstrich.
 - **Ort, Datum, Gruß:** Briefzeilen lassen sich wie jeder Absatz mittig oder rechts

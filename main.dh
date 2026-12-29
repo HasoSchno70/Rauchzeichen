@@ -2022,6 +2022,9 @@ SUB imVerlauf(zurueck AS BOOLEAN)
         tippStand = GTK_GET_TEXT$(blatt)     ' zurueckgeholt: keine verfolgte Aenderung
         IF zurueck THEN umzuegeAmBlattVor = []    ' Strg+Y holt zuerst das Blatt wieder
         tabelleMarkeNachVerlauf(vorDem, tippStand, zurueck)
+        DIM ohne, mit AS INTEGER
+        (ohne, mit) = punktMarken(IIF(zurueck, tippStand, vorDem), IIF(zurueck, vorDem, tippStand))
+        IF ohne >= 0 THEN GTK_TEXT_SET_CURSOR(blatt, IIF(zurueck, ohne, mit))
         geholtPruefen()
         textHolen()
         ausDerNaht()
