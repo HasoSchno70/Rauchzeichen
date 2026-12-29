@@ -3,6 +3,9 @@ IMPORT "rz.dh"
 zeig("Er kam. Sie ging!  Und dann?")
 zeig(!"„Komm!“, rief Anna. „Nein.“ – „Doch.“ Dann ging sie.")
 zeig("Am 3. Mai kam Dr. No, z. B. mit Nr. 700. Danach Ruhe … Anna")
+zeig("Am 24. Dez. 1924 kam Frl. Becker mit Hptm. Krause und Dr. phil. Lindner, Gartenstr. 5, am Mo. Abend. Am So. Nachmittag ging Phil. Er blieb bis Dez. Dann kam er. Sie wohnt in der Gartenstr. Dort ist es still.")
+' das feste Leerzeichen zwischen Tag und Monat
+zeig("Am 24." + CHR$(160) + "Dezember kam er. Dann ging er.")
 zeig(!"Eine Zeile\nund noch eine. Ende\n\nneuer Absatz")
 zeig(!"Eins.\r\n\r\nZwei.")
 zeig("")
@@ -24,6 +27,16 @@ IMPORT "{sammlung}/_vorlesen.dh"
 0-40 120 [Am 3. Mai kam Dr. No, z. B. mit Nr. 700.] [Am 3. Mai kam Dr. No, z. B. mit Nr. 700.]
 41-54 120 [Danach Ruhe …] [Danach Ruhe …]
 55-59 400 [Anna] [Anna]
+--
+0-100 120 [Am 24. Dez. 1924 kam Frl. Becker mit Hptm. Krause und Dr. phil. Lindner, Gartenstr. 5, am Mo. Abend.] [Am 24. Dez. 1924 kam Frl. Becker mit Hptm. Krause und Dr. phil. Lindner, Gartenstr. 5, am Mo. Abend.]
+101-129 120 [Am So. Nachmittag ging Phil.] [Am So. Nachmittag ging Phil.]
+130-147 120 [Er blieb bis Dez.] [Er blieb bis Dez.]
+148-160 120 [Dann kam er.] [Dann kam er.]
+161-188 120 [Sie wohnt in der Gartenstr.] [Sie wohnt in der Gartenstr.]
+189-207 400 [Dort ist es still.] [Dort ist es still.]
+--
+0-23 120 [Am 24. Dezember kam er.] [Am 24. Dezember kam er.]
+24-37 400 [Dann ging er.] [Dann ging er.]
 --
 0-25 120 [Eine Zeile und noch eine.] [Eine Zeile/und noch eine.]
 26-30 400 [Ende] [Ende]

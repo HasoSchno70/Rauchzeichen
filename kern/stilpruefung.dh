@@ -60,7 +60,11 @@ END FUNCTION
 DIM fuellMenge AS MAP OF INTEGER = wortMenge(FUELLWOERTER)
 DIM allerweltMenge AS MAP OF INTEGER = wortMenge(ALLERWELTSWOERTER)
 DIM formelMenge AS MAP OF INTEGER = wortMenge(FORMELWOERTER)
-DIM abkMenge AS MAP OF INTEGER = wortMenge(ABKUERZUNGEN)
+DIM abkMenge AS MAP OF INTEGER = wortMenge(ABKUERZUNGEN + " " + KURZ_VOR_NAMEN)
+DIM fachMenge AS MAP OF INTEGER = wortMenge(KURZ_FACH)
+DIM zahlMenge AS MAP OF INTEGER = wortMenge(KURZ_VOR_ZAHL)
+DIM wochentagMenge AS MAP OF INTEGER = wortMenge("Mo Di Mi Do Fr Sa So")
+DIM tageszeitMenge AS MAP OF INTEGER = wortMenge("Morgen Vormittag Mittag Nachmittag Abend Nacht")
 
 ' Gleich lang wie der Text, aber Notizen, Fussnoten, Ueberschriften, Szenentrenner und
 ' Auszeichnungen sind Leerzeichen
@@ -96,9 +100,14 @@ FUNCTION satzEnde(vor AS STRING, luecke AS STRING, nach AS STRING) AS BOOLEAN
     IF luecke = " " OR luecke = ", " OR NOT grossOderZahl(nach) THEN RETURN FALSE
     ' Schlusszeichen, Anfuehrung zu, Abstand, Anfuehrung auf
     IF NOT REGEX_TEST(luecke, "[.!?…][\x22“”»«‘’›‹)\]]*\s+[^.!?…]*$") THEN RETURN FALSE
-    IF LEFT$(luecke, 2) <> ". " THEN RETURN TRUE
+    ' (in "24. Dezember" steht ein festes Leerzeichen)
+    IF NOT REGEX_TEST(luecke, "^\.\s") THEN RETURN TRUE
     ' ein Punkt, der keiner ist: "z. B.", "Dr. No", "3. Mai"
-    IF LEN(vor) = 1 OR MAPHAS(abkMenge, LOWER$(vor)) THEN RETURN FALSE
+    IF LEN(vor) = 1 OR MAPHAS(abkMenge, LOWER$(vor)) OR MAPHAS(fachMenge, vor) THEN RETURN FALSE
+    ' "24. Dez. 1924", "Gartenstr. 5", "Mo. Abend" -- vor einem anderen Wort endet der Satz
+    DIM zahl AS BOOLEAN = REGEX_TEST(nach, "^(?:\d|Nr$)")
+    IF zahl AND (MAPHAS(zahlMenge, LOWER$(vor)) OR REGEX_TEST(vor, "str$")) THEN RETURN FALSE
+    IF MAPHAS(wochentagMenge, vor) AND (zahl OR MAPHAS(tageszeitMenge, nach)) THEN RETURN FALSE
     RETURN NOT REGEX_TEST(vor, "^\d{1,2}$")
 END FUNCTION
 
