@@ -97,6 +97,9 @@ GTK_SET_PROPERTY(fenster, "border-width", 0)
 
 ' --- Kopfleiste ----------------------------------------------------------
 DIM kopf AS GTKWIDGET = GTK_HEADERBAR(fenster, PROGRAMM, "")
+DIM kopfSymbol AS GTKWIDGET = GTK_LABEL("")     ' das Bild kommt aus symbolBereit
+GTK_ADD_CLASS(kopfSymbol, "kopfsymbol")
+GTK_SET_PROPERTY(kopfSymbol, "valign", "center")
 DIM kStart AS GTKWIDGET = knopf("go-home-symbolic", "Startseite (Alt+Pos1)", "startseite")
 DIM kNavi AS GTKWIDGET = schalter("sidebar-show-symbolic", "Gliederung ein- und ausblenden (F9)", "navi_knopf", navigator)
 DIM kOeffnen AS GTKWIDGET = knopf("document-open-symbolic", "Öffnen (Strg+O)", "oeffnen")
@@ -108,6 +111,7 @@ DIM kZurueck AS GTKWIDGET = knopf("edit-undo-symbolic", "Rückgängig (Strg+Z)",
 DIM kVor AS GTKWIDGET = knopf("edit-redo-symbolic", "Wiederholen (Strg+Y)", "wiederholen")
 GTK_ADD(verlauf, kZurueck)
 GTK_ADD(verlauf, kVor)
+GTK_HEADERBAR_ADD(kopf, kopfSymbol)
 GTK_HEADERBAR_ADD(kopf, kStart)
 GTK_HEADERBAR_ADD(kopf, kNavi)
 GTK_HEADERBAR_ADD(kopf, kOeffnen)

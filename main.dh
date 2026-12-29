@@ -403,7 +403,7 @@ DIM letzte AS ARRAY OF Letztes = letzteLaden(letzteDatei)
 DIM startRegal AS ARRAY OF Letztes  ' was im Regal steht, Platz fuer Platz
 DIM startJe AS INTEGER = 0          ' Buecher nebeneinander
 DIM startBreite AS INTEGER = 0
-DIM startSymbolDa AS BOOLEAN = FALSE
+DIM symbolDatei AS STRING = ""     ' das Symbol des Programms, "" = GTK kann es nicht zeichnen
 DIM startRollen AS INTEGER = 0      ' so viele Takte lang rollt das Blatt noch zur Schreibmarke
 DIM startBilder AS MAP OF STRING    ' je Titelbild seine kleine Fassung, "" = nicht zu lesen
 
@@ -2341,7 +2341,7 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
         CASE "fokus_menue", "fokus_knopf"
             fokusSetzen(GTK_GET_CHECKED(IIF(tag = "fokus_menue", pFokus, kFokus)))
         CASE "ueber"
-            GTK_MESSAGE$(fenster, PROGRAMM + " " + FASSUNG + CHR$(10) + "Ein Schreibprogramm in Drachenhauch mit GTK " + GTK_VERSION$() + "." + CHR$(10) + CHR$(10) + "Daten und Einstellungen: " + datenOrdner + CHR$(10) + CHR$(10) + "Die Grammatik kennt ihre Wörter aus dem german-pos-dict: Morphy von Wolfgang Lezius, erweitert um korrekturen.de, gepflegt von Daniel Naber, CC BY-SA 4.0.", "info")
+            ueberZeigen(PROGRAMM + " " + FASSUNG + CHR$(10) + "Ein Schreibprogramm in Drachenhauch mit GTK " + GTK_VERSION$() + "." + CHR$(10) + CHR$(10) + "Daten und Einstellungen: " + datenOrdner + CHR$(10) + CHR$(10) + "Die Grammatik kennt ihre Wörter aus dem german-pos-dict: Morphy von Wolfgang Lezius, erweitert um korrekturen.de, gepflegt von Daniel Naber, CC BY-SA 4.0.")
         CASE "schliessen", "beenden"
             IF beendenErlaubt() THEN
                 beenden()
@@ -2508,6 +2508,7 @@ ansichtAnwenden()
 DIM fensterX AS INTEGER = einstZahl("fenster.x", -100000)
 DIM fensterY AS INTEGER = einstZahl("fenster.y", -100000)
 IF lageAufSchirm(fensterX, fensterY) THEN GTK_WINDOW_SET_POSITION(fenster, fensterX, fensterY)
+symbolBereit()                       ' vor dem Zeigen, sonst blitzt der Wuerfel auf
 GTK_SHOW(fenster)
 ansichtAnwenden()                    ' was GTK_SHOW zeigte, wieder nach dem Stand
 leseAnsicht()

@@ -29,11 +29,26 @@ SUB startPlatte()
     PRINT
 END SUB
 
+' Das Symbol am Fenster (sonst GTKs Wuerfel), in der Kopfleiste, im Dialog
+DIM probeDialogTitel AS STRING
+FUNCTION ueberDialogLesen() AS BOOLEAN
+    IF GTK_DIALOG_RUNNING() = NIL THEN RETURN FALSE
+    probeDialogTitel = GTK_GET_TEXT$(GTK_DIALOG_RUNNING())
+    GTK_DIALOG_RESPOND(GTK_DIALOG_RUNNING(), 0)
+    RETURN FALSE
+END FUNCTION
+SUB symbolLesen()
+    GTK_TIMEOUT(300, ueberDialogLesen)
+    beiSignal("ueber", "activate")
+    PRINT "  Symbol: "; BASENAME(GTK_WINDOW_GET_ICON$(fenster)); " "; FILE_EXISTS(symbolDatei); " "; GTK_GET_PROPERTY_BOOL(kopfSymbol, "visible"); " | "; probeDialogTitel
+END SUB
+
 SUB probeStartSchritt()
     schritt = schritt + 1
     SELECT CASE schritt
         CASE 1
             startLesen("Start")
+            symbolLesen()
             IF NOT startAn THEN
                 ' abgeschaltet: gleich das Blatt, im Menue gibt es sie noch
                 beiSignal("startseite", "activate")

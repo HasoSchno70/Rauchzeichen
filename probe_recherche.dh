@@ -113,7 +113,7 @@ SUB probeRechercheSchritt()
             rechercheWegwerfen()
             CLIPBOARD_SET("")
             rechercheKlick("ablage", "activate")
-            PRINT "Nur Bild: "; GTK_GET_TEXT$(rechercheArt); " "; LEFT$(rechercheOffen.titel, 9); " "; GTK_GET_PROPERTY_BOOL(rechercheBild, "visible"); " "; LEN(DIR_LIST(vorschauOrdner$()))
+            PRINT "Nur Bild: "; GTK_GET_TEXT$(rechercheArt); " "; LEFT$(rechercheOffen.titel, 9); " "; GTK_GET_PROPERTY_BOOL(rechercheBild, "visible"); " "; LEN(DIR_LIST(vorschauOrdner$())) - 1      ' ohne das Symbol des Programms
             rechercheWegwerfen()
             WRITEALL(datenOrdner + "/kaputt.jpg", "kein Bild")
             rechercheDateien([datenOrdner + "/kaputt.jpg"])

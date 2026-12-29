@@ -203,7 +203,7 @@ SUB probeDruckSchritt()
             PRINT "Und zurück: "; ueberAn; " "; druckSichtbar(); " "; GTK_GET_PROPERTY_BOOL(ueberFeld, "visible")
         CASE 12
             ' die Druckansicht bleibt nicht stehen, wenn etwas anderes offen ist
-            PRINT "Gespeichert: "; INSTR(READALL(datenOrdner + "/einstellungen.ini"), "absender") > 0; " "; LEN(DIR_LIST(vorschauOrdner$())) > 0
+            PRINT "Gespeichert: "; INSTR(READALL(datenOrdner + "/einstellungen.ini"), "absender") > 0; " "; LEN(DIR_LIST(vorschauOrdner$())) > 1      ' mehr als das Symbol des Programms
             IF NOT druckSichtbar() THEN beiSignal("drucken", "activate")
             PRINT "Offen: "; druckSichtbar()
             beiSignal("startseite", "activate")

@@ -50,6 +50,27 @@ FUNCTION zeileFragen$(frage AS STRING, vorschlag AS STRING, tun AS STRING) AS ST
     RETURN IIF(wahl = 1, text, "")
 END FUNCTION
 
+' "Ueber Rauchzeichen": das Symbol, daneben die Worte
+SUB ueberZeigen(worte AS STRING)
+    DIM d AS GTKWIDGET = GTK_DIALOG(fenster, "Über " + PROGRAMM, ["_Schließen"])
+    DIM reihe AS GTKWIDGET = GTK_BOX(FALSE, 18)
+    GTK_SET_PROPERTY(reihe, "margin", 14)
+    IF FILE_EXISTS(symbolDatei) THEN
+        DIM bild AS GTKWIDGET = GTK_IMAGE(symbolDatei, 72, 72)
+        GTK_SET_PROPERTY(bild, "valign", "start")
+        GTK_ADD(reihe, bild)
+    END IF
+    DIM l AS GTKWIDGET = GTK_LABEL(worte)
+    GTK_SET_PROPERTY(l, "wrap", TRUE)
+    GTK_SET_PROPERTY(l, "width-chars", 56)       ' sonst rechnet GTK die Hoehe fuer ein schmales Wort
+    GTK_SET_PROPERTY(l, "max-width-chars", 56)
+    GTK_SET_PROPERTY(l, "xalign", 0.0)
+    GTK_ADD(reihe, l)
+    GTK_ADD(d, reihe)
+    DIM wahl AS INTEGER = GTK_DIALOG_RUN(d)
+    GTK_FREE(d)
+END SUB
+
 ' Abbrechen oder tun, was der Knopf sagt
 FUNCTION bestaetigt(frage AS STRING, tun AS STRING) AS BOOLEAN
     RETURN fragen(frage, ["_Abbrechen", tun]) = 1

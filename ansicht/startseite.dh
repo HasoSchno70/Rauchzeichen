@@ -112,7 +112,6 @@ END SUB
 ' --- Zeigen -------------------------------------------------------------------
 
 SUB startZeigen()
-    startSymbolBereit()
     GTK_SET_TEXT(startGruss, gruss$(TIME$()))
     GTK_SET_TEXT(startTag, startTag$())
     GTK_SET_CHECKED(startImmer, startBeiStart)
@@ -293,17 +292,21 @@ FUNCTION startWoerterKurz$(l AS Letztes) AS STRING
     RETURN tausender$(l.anzahl) + IIF(l.anzahl = 1, " Wort", " Wörter")
 END FUNCTION
 
-' Das Symbol des Programms als Datei, damit GTK es zeichnen kann
-SUB startSymbolBereit()
+' Das Symbol des Programms, einmal als Datei geschrieben, damit GTK es zeichnen
+' kann: am Fenster (Taskleiste, Alt+Tab), in der Kopfleiste und auf der
+' Startseite. Ohne eigenes nimmt GTK fuer jedes Fenster seinen Wuerfel, das
+' Symbol der .exe sieht es nicht an; Dialoge erben es vom Fenster.
+SUB symbolBereit()
     DIM datei AS STRING = vorschauOrdner$() + "/symbol.svg"
-    IF startSymbolDa THEN RETURN
-    startSymbolDa = TRUE
     TRY
         IF NOT DIR_EXISTS(vorschauOrdner$()) THEN DIR_CREATE(vorschauOrdner$())
         sicherSchreiben(datei, START_SYMBOL)
-        GTK_CSS(".startsymbol { background-image: url(" + q$(dateiAdresse$(datei)) + "); }", "startsymbol")
+        GTK_WINDOW_SET_ICON(fenster, datei)
+        GTK_CSS(".startsymbol, .kopfsymbol { background-image: url(" + q$(dateiAdresse$(datei)) + "); }", "startsymbol")
+        symbolDatei = datei
     CATCH e
-        GTK_SET_PROPERTY(startSymbol, "visible", FALSE)
+        GTK_SET_PROPERTY(startSymbol, "no-show-all", TRUE)      ' GTK_SHOW kommt erst
+        GTK_SET_PROPERTY(kopfSymbol, "no-show-all", TRUE)
     END TRY
 END SUB
 

@@ -377,6 +377,7 @@ RAUCHZEICHEN_RUHE_MS=300
 startseite=nein
 --- erwartet
 Start: Startseite - | Rauchzeichen /  | Leisten FALSE FALSE FALSE | Menue FALSE FALSE FALSE TRUE
+  Symbol: symbol.svg TRUE TRUE | Über Rauchzeichen
   WEITERSCHREIBEN | Brief an Oma | ~ | 12 Wörter | FALSE 0.00 | Weiterschreiben TRUE
   » Liebe Oma,
   Regal TRUE TRUE 3 von 4
@@ -436,6 +437,7 @@ RAUCHZEICHEN_DATEN={fall}/daten
 --probe-start
 --- enthaelt
 Start: - Blatt | kapitel.md /  | Leisten TRUE TRUE TRUE | Menue TRUE FALSE TRUE TRUE
+  Symbol: symbol.svg TRUE TRUE | Über Rauchzeichen
 Aus dem Menue: Startseite - | Rauchzeichen /  | Leisten FALSE FALSE FALSE | Menue FALSE FALSE FALSE TRUE
 Ende.
 
