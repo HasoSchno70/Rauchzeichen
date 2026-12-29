@@ -3862,6 +3862,13 @@ Danach: Entwurf gesichert hh:mm
 Punkt dazwischen, unverfolgt: 1. eins/2. []/3. zwei/4. drei
 Strg+Z: 1. eins[]/2. zwei/3. drei
 Strg+Y: 1. eins/2. []/3. zwei/4. drei
+Liste zu Ende: 1. eins/[]/2. zwei/3. drei
+Strg+Z: 1. eins/2. []/3. zwei/4. drei
+Ruecktaste: 1. eins/[]/2. zwei/3. drei
+Noch einmal: 1. eins[]/2. zwei/3. drei
+Strg+Z: 1. eins/[]/2. zwei/3. drei
+Zwei Punkte in einem: - Eins[]Zwei
+Strg+Z: - Eins/[]- Zwei
 Ohne Verfolgen: Der Hund bellt alte []laut.
   ein Schritt zurueck: TRUE
 Ende.

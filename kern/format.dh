@@ -184,7 +184,12 @@ FUNCTION lageWeiter(text AS STRING, pos AS INTEGER, zaehlen AS BOOLEAN = TRUE) A
     IF art <> "brief" AND art <> "liste" AND (zeilenLage$(z) = "" OR NOT lageMoeglich(z)) THEN RETURN NIL
     DIM vorn AS STRING = LEFT$(z, praefixLaenge(z))
     DIM danach AS STRING = MID$(text, pos, zeilenEnde(text, pos) - pos)
-    IF TRIM$(vorn) = TRIM$(z) AND REGEX_TEST(danach, "^(\+\+\}|--\})*$") THEN RETURN NEW Ersatz(a, pos, "", a, a)
+    IF TRIM$(vorn) = TRIM$(z) AND REGEX_TEST(danach, "^(\+\+\}|--\})*$") THEN
+        DIM ohne AS STRING = LEFT$(text, a) + MID$(text, pos)
+        DIM ziel AS STRING = IIF(zaehlen, punkteZurueck$(ohne, zeilenEnde(ohne, a) + 1, punktZahl(z)), ohne)
+        IF ziel <> ohne THEN RETURN ersatzZu(text, ziel, a)
+        RETURN NEW Ersatz(a, pos, "", a, a)
+    END IF
     IF RIGHT$(vorn, 1) <> " " THEN vorn = vorn + " "
     IF art = "liste" THEN vorn = naechsterPunkt$(vorn)
     IF art = "liste" AND zaehlen THEN
@@ -200,14 +205,20 @@ END FUNCTION
 ' schon, bekommt der die folgende, und so fort bis zu einer Luecke. Tiefer
 ' Eingeruecktes dazwischen bleibt. Gibt (bis wohin, was dort steht).
 FUNCTION punkteWeiter(text AS STRING, pos AS INTEGER, vorn AS STRING) AS TUPLE
-    DIM bis AS INTEGER = pos
-    DIM aus AS STRING = ""
     DIM zahl AS STRING = REGEX_FIND(vorn, "[0-9]+")
-    IF zahl = "" THEN RETURN (bis, aus)
+    IF zahl = "" THEN RETURN (pos, "")
     DIM tief AS INTEGER = INSTR(vorn, zahl)
-    DIM zeichen AS STRING = MID$(vorn, tief + LEN(zahl), 1)
-    DIM p AS INTEGER = zeilenEnde(text, pos) + 1
+    RETURN punkteUmzaehlen(text, pos, zeilenEnde(text, pos) + 1, tief, MID$(vorn, tief + LEN(zahl), 1), VAL(zahl), VAL(zahl) + 1)
+END FUNCTION
+
+' Ab der Zeile bei `p`: der Punkt mit der Nummer `nr` bekommt `neu`, der
+' naechste die naechste, solange die Liste so weitergeht. `text` von `ab` bis
+' zur gegebenen Stelle wird durch das Gegebene ersetzt.
+FUNCTION punkteUmzaehlen(text AS STRING, ab AS INTEGER, p AS INTEGER, tief AS INTEGER, zeichen AS STRING, nr AS INTEGER, neu AS INTEGER) AS TUPLE
+    DIM bis AS INTEGER = ab
+    DIM aus AS STRING = ""
     WHILE p < LEN(text)
+        DIM zahl AS STRING = STR$(nr)
         DIM e AS INTEGER = zeilenEnde(text, p)
         DIM z AS STRING = MID$(text, p, e - p)
         DIM m AS INTEGER = vorDemZeichen(z)
@@ -217,14 +228,116 @@ FUNCTION punkteWeiter(text AS STRING, pos AS INTEGER, vorn AS STRING) AS TUPLE
         IF luft < tief THEN EXIT WHILE
         IF luft = tief THEN
             IF MID$(z, luft, LEN(zahl) + 1) <> zahl + zeichen THEN EXIT WHILE
-            DIM ab AS INTEGER = p + m + luft
-            aus = aus + MID$(text, bis, ab - bis) + STR$(VAL(zahl) + 1)
-            bis = ab + LEN(zahl)
-            zahl = STR$(VAL(zahl) + 1)
+            DIM hier AS INTEGER = p + m + luft
+            aus = aus + MID$(text, bis, hier - bis) + STR$(neu)
+            bis = hier + LEN(zahl)
+            nr = nr + 1
+            neu = neu + 1
         END IF
         p = e + 1
     WEND
     RETURN (bis, aus)
+END FUNCTION
+
+' Die Nummer eines Punkts, -1 = er hat keine
+FUNCTION punktZahl(zeile AS STRING) AS INTEGER
+    IF zeilenArt$(zeile) <> "liste" THEN RETURN -1
+    DIM zahl AS STRING = REGEX_FIND(LTRIM$(zeile), "^[0-9]+")
+    RETURN IIF(zahl = "", -1, VAL(zahl))
+END FUNCTION
+
+' Ein nummerierter Punkt ohne seine Zahl: "  ." oder ")"
+FUNCTION punktForm$(zeile AS STRING) AS STRING
+    RETURN REGEX_REPLACE(REGEX_FIND(zeile, "^[ \t]*[0-9]+[.)]"), "[0-9]+", "")
+END FUNCTION
+
+' Ein Punkt der Liste fiel weg: die ab der Zeile bei `p` zaehlen vom Punkt
+' darueber an wieder ohne Luecke. Steht dort keiner, bekommt der erste die
+' Nummer `sonst` (die des weggefallenen; -1 = es bleibt, wie es ist).
+FUNCTION punkteZurueck$(text AS STRING, p AS INTEGER, sonst AS INTEGER) AS STRING
+    DIM z AS STRING
+    DIM m AS INTEGER
+    ' was unter dem weggefallenen eingerueckt stand, zaehlt fuer sich
+    WHILE p < LEN(text)
+        z = MID$(text, p, zeilenEnde(text, p) - p)
+        m = vorDemZeichen(z)
+        z = MID$(z, m)
+        IF zeilenArt$(z) <> "liste" OR punktZahl(z) >= 0 THEN EXIT WHILE
+        p = zeilenEnde(text, p) + 1
+    WEND
+    IF p >= LEN(text) OR punktZahl(z) < 0 THEN RETURN text
+    DIM tief AS INTEGER = LEN(z) - LEN(LTRIM$(z))
+    DIM zeichen AS STRING = MID$(z, tief + LEN(STR$(punktZahl(z))), 1)
+    DIM soll AS INTEGER = sonst
+    DIM q AS INTEGER = p
+    WHILE q > 0
+        q = zeilenAnfang(text, q - 1)
+        DIM o AS STRING = MID$(text, q, zeilenEnde(text, q) - q)
+        o = MID$(o, vorDemZeichen(o))
+        IF zeilenArt$(o) <> "liste" THEN EXIT WHILE
+        DIM luft AS INTEGER = LEN(o) - LEN(LTRIM$(o))
+        IF luft > tief THEN CONTINUE
+        IF luft = tief AND punktZahl(o) >= 0 THEN
+            IF MID$(o, tief + LEN(STR$(punktZahl(o))), 1) = zeichen THEN soll = punktZahl(o) + 1
+        END IF
+        EXIT WHILE
+    WEND
+    IF soll < 0 OR punktZahl(z) <= soll THEN RETURN text
+    DIM bis AS INTEGER
+    DIM aus AS STRING
+    (bis, aus) = punkteUmzaehlen(text, p, p, tief, zeichen, punktZahl(z), soll)
+    RETURN LEFT$(text, p) + aus + MID$(text, bis)
+END FUNCTION
+
+' Der Ersatz, der aus `text` den Text `ziel` macht; die Marke steht dann bei `marke`
+FUNCTION ersatzZu(text AS STRING, ziel AS STRING, marke AS INTEGER) AS Ersatz
+    DIM p AS INTEGER = gleichVorn(text, ziel)
+    DIM s AS INTEGER = gleichHinten(text, ziel, MIN(LEN(text), LEN(ziel)) - p)
+    RETURN NEW Ersatz(p, LEN(text) - s, MID$(ziel, p, LEN(ziel) - p - s), marke, marke)
+END FUNCTION
+
+' Nach dem Loeschen von Hand: aus `vorher` wurde `text`, die Schreibmarke steht
+' bei `pos`. Was gehoert noch dazu? NIL = nichts.
+' - Die Ruecktaste (`rueck`) direkt hinter dem Zeichen eines Absatzes ("- ",
+'   "2. ", "## ") nimmt es ganz. Nur wer es eben erst tippt, loescht Zeichen
+'   fuer Zeichen: "24. " ohne etwas dahinter und ohne Punkt darueber.
+' - Werden zwei Absaetze einer, geht das Zeichen des zweiten mit. Nach
+'   Fliesstext bleibt "3. " stehen, das kann auch "wurde 3. im Rennen" sein.
+' - Fehlt danach ein Punkt, zaehlen die dahinter zurueck.
+FUNCTION nachLoeschen(vorher AS STRING, text AS STRING, pos AS INTEGER, rueck AS BOOLEAN) AS Ersatz
+    DIM k AS INTEGER = LEN(vorher) - LEN(text)
+    IF k < 1 OR pos > LEN(text) THEN RETURN NIL
+    IF LEFT$(vorher, pos) <> LEFT$(text, pos) OR MID$(vorher, pos + k) <> MID$(text, pos) THEN RETURN NIL
+    DIM weg AS STRING = MID$(vorher, pos, k)
+    DIM a AS INTEGER = zeilenAnfang(text, pos)
+    DIM ziel AS STRING = text
+    IF INSTR(weg, LF) < 0 THEN
+        IF NOT rueck OR weg <> " " THEN RETURN NIL
+        DIM z AS STRING = MID$(vorher, a, zeilenEnde(vorher, pos) - a)
+        IF praefixLaenge(z) = 0 OR a + praefixLaenge(z) <> pos + 1 THEN RETURN NIL
+        IF TRIM$(MID$(z, praefixLaenge(z))) = "" THEN
+            IF a = 0 THEN RETURN NIL
+            DIM b AS INTEGER = zeilenAnfang(text, a - 1)
+            DIM darueber AS STRING = MID$(text, b, a - 1 - b)
+            IF zeilenArt$(darueber) <> zeilenArt$(z) OR praefixLaenge(darueber) = 0 THEN RETURN NIL
+        END IF
+        ziel = LEFT$(text, a) + MID$(text, pos)
+        RETURN ersatzZu(text, punkteZurueck$(ziel, zeilenEnde(ziel, a) + 1, punktZahl(z)), a)
+    END IF
+    DIM sonst AS INTEGER = -1
+    IF pos > a THEN
+        DIM links AS STRING = MID$(text, a, pos - a)
+        DIM rest AS STRING = MID$(text, pos, zeilenEnde(text, pos) - pos)
+        IF RIGHT$(weg, 1) = LF AND TRIM$(links) <> "" AND (zeilenArt$(rest) <> "liste" OR zeilenArt$(links) = "liste") THEN ziel = LEFT$(text, pos) + MID$(text, pos + praefixLaenge(rest))
+        a = zeilenEnde(ziel, pos) + 1
+    ELSE
+        ' nur wenn der weggefallene zur selben Liste gehoerte
+        DIM erste AS STRING = LEFT$(weg, INSTR(weg, LF))
+        IF punktForm$(erste) = punktForm$(MID$(text, a, zeilenEnde(text, a) - a)) THEN sonst = punktZahl(erste)
+    END IF
+    ziel = punkteZurueck$(ziel, a, sonst)
+    IF ziel = text THEN RETURN NIL
+    RETURN ersatzZu(text, ziel, pos)
 END FUNCTION
 
 ' Ein Zeilenwechsel in einer Liste, der dahinter weiterzaehlt, reicht bis zum

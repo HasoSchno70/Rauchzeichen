@@ -230,7 +230,7 @@ SUB tippen()
     DIM zugVon AS INTEGER = aendZugVon
     aendTaste = ""
     aendFiel = FALSE
-    tippenHelfen()
+    tippenHelfen(rueck)
     DIM ziel AS INTEGER = aendZugZiel(vorher)
     IF ziel >= 0 THEN
         IF INSTR(MID$(vorher, zugVon, aendZugBis - zugVon), NAHT) >= 0 THEN
@@ -249,7 +249,7 @@ SUB tippen()
     END IF
 END SUB
 
-SUB tippenHelfen()
+SUB tippenHelfen(rueck AS BOOLEAN = FALSE)
     DIM t AS STRING = GTK_GET_TEXT$(blatt)
     DIM n AS INTEGER = LEN(t) - LEN(tippStand)
     DIM pos AS INTEGER = GTK_TEXT_GET_CURSOR(blatt)
@@ -263,6 +263,17 @@ SUB tippenHelfen()
     END IF
     ' in einer Tabelle stehen die Spalten gleich wieder untereinander
     IF tabelleGetippt(t, vorher, pos, n) THEN RETURN
+    IF n < 0 AND NOT eingefuegt AND NOT aendVerfolgen THEN
+        ' ein Zeichen vor dem Absatz geht ganz, die Liste zaehlt zurueck
+        DIM l AS Ersatz = nachLoeschen(vorher, t, pos, rueck)
+        IF l <> NIL THEN
+            tippStand = LEFT$(t, l.von) + l.text + MID$(t, l.bis)
+            mitLoeschenErsetzen(t, vorher, tippStand)
+            GTK_TEXT_SET_CURSOR(blatt, l.selVon)
+            tabelleSchrittMerken(vorher, tippStand, IIF(rueck, pos - n, pos), l.selVon)
+        END IF
+        RETURN
+    END IF
     IF n < 1 OR n > 3 OR pos < n THEN RETURN
     IF LEFT$(t, pos - n) <> LEFT$(vorher, pos - n) OR MID$(t, pos) <> MID$(vorher, pos - n) THEN RETURN
     DIM i AS INTEGER = pos - n
@@ -274,6 +285,8 @@ SUB tippenHelfen()
             mitAnschlagErsetzen(t, vorher, i, e)
             GTK_TEXT_SET_CURSOR(blatt, e.selVon)
             tippStand = LEFT$(t, e.von) + e.text + MID$(t, e.bis)
+            ' die Liste ist zu Ende: Strg+Z setzt die Marke wieder in ihren leeren Punkt
+            IF LEN(tippStand) < LEN(vorher) THEN tabelleSchrittMerken(vorher, tippStand, i, e.selVon)
             RETURN
         END IF
     END IF
@@ -324,6 +337,20 @@ SUB mitAnschlagErsetzen(t AS STRING, vorher AS STRING, i AS INTEGER, e AS Ersatz
         GTK_TEXT_REDO(blatt)
     END IF
     GTK_TEXT_REPLACE(blatt, e.von, e.bis, e.text)
+END SUB
+
+' Dasselbe nach dem Loeschen: es geht zurueck, und `ziel` kommt in einem Schritt.
+' Loeschte die Ruecktaste schon laenger, nimmt GTK alles davor mit zurueck, und
+' es bleibt bei zwei Schritten.
+SUB mitLoeschenErsetzen(t AS STRING, vorher AS STRING, ziel AS STRING)
+    IF GTK_TEXT_UNDO(blatt) THEN
+        IF GTK_GET_TEXT$(blatt) = vorher THEN
+            blattAngleichen(vorher, ziel)
+            RETURN
+        END IF
+        GTK_TEXT_REDO(blatt)
+    END IF
+    blattAngleichen(t, ziel)
 END SUB
 
 ' Eingefuegtes (Strg+V, Rechtsklick) steht wie Getipptes: „so“, …, –.

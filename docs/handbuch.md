@@ -265,9 +265,13 @@ statt kursiv, auf dem Blatt auf eigenem, etwas dunklerem Papier. Absatzformat
   eine leere Briefzeile und noch einmal Eingabe beendet ihn. Eine Liste geht
   ebenso weiter, eine nummerierte mit der nächsten Zahl (`3.` → `4.`). `Strg+Z`
   nimmt die neue Zeile samt Zeichen in einem Schritt zurück. Kommt mitten in einer
-  Liste ein Punkt dazu, zählen die dahinter weiter (`3.` wird `4.`) – beim
+  Liste ein Punkt dazu, zählen die dahinter weiter (`3.` wird `4.`); fällt einer
+  weg, zählen sie zurück – beim
   Verfolgen von Änderungen nicht, sonst wäre jede Zahl eine. Gedruckt und
   ausgegeben wird die Liste in jedem Fall durchgezählt.
+- **Löschen:** Die Rücktaste gleich hinter dem Zeichen (`- `, `2. `, `## `) nimmt es
+  ganz, der Text bleibt stehen. Werden aus zwei Punkten einer, geht das Zeichen des
+  zweiten mit. Auch das holt `Strg+Z` zurück.
 - **Ein Datum ist keine Liste:** „24. Dez. 1924“, „9. 1. 1924“, „3. Advent“ oder
   „2. Weihnachtstag“ am Zeilenanfang bleibt gewöhnlicher Text. „3. Klasse“ wird
   ein Listenpunkt – außer in einer geöffneten Word-Datei, wo es keiner war.

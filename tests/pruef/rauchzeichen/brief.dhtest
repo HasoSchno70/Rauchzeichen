@@ -474,6 +474,82 @@ nummer 1., punkt, nummer 3.
 nummer 1., punkt, nummer 2., nummer 3.
 nummer 1., absatz, nummer 3.
 
+=== faellt ein punkt weg, zaehlt die liste zurueck, und das zeichen geht ganz
+IMPORT "rz.dh"
+' [..] = was geloescht wird
+SUB weg(t AS STRING, rueck AS BOOLEAN = TRUE)
+    t = REPLACE$(t, "|", LF)
+    DIM a AS INTEGER = INSTR(t, "[")
+    DIM b AS INTEGER = INSTR(t, "]")
+    DIM neu AS STRING = LEFT$(t, a) + MID$(t, b + 1)
+    zeigErsatz(neu, nachLoeschen(LEFT$(t, a) + MID$(t, a + 1, b - a - 1) + MID$(t, b + 1), neu, a, rueck))
+END SUB
+SUB ende(t AS STRING, zaehlen AS BOOLEAN = TRUE)
+    t = REPLACE$(t, "|", LF)
+    DIM pos AS INTEGER = INSTR(t, "^")
+    DIM neu AS STRING = LEFT$(t, pos) + LF + MID$(t, pos + 1)
+    zeigErsatz(neu, lageWeiter(neu, pos + 1, zaehlen))
+END SUB
+' Eingabe im leeren Punkt
+ende("1. eins|2. ^|3. zwei|4. drei|Danach|5. x")
+ende("1. eins|2. ^|3. zwei", FALSE)
+ende("- eins|- ^|- zwei")
+' die Ruecktaste hinter dem Zeichen
+weg("1. eins|2.[ ]|3. zwei|4. drei")
+weg("1. eins|2.[ ]neu|3. zwei")
+weg("- Eins|-[ ]Zwei")
+weg("- Eins|-[ ]")
+weg("##[ ]Heim")
+weg(">[ ]Zitat")
+weg("Am|24.[ ]")
+weg("-[ ]Zwei", FALSE)
+weg("- Eins[ ]und")
+' aus zwei Absaetzen wird einer
+weg("- Eins[|]- Zwei")
+weg("1. eins[|]2. zwei|3. drei")
+weg("Er wurde[|]3. im Rennen")
+weg("Er kam.[|]## Heim")
+weg("[|]- Zwei")
+' ganze Zeilen
+weg("1. eins|[2. zwei|]3. drei|4. vier")
+weg("[1. eins|]2. zwei|3. drei")
+weg("Text|[5. x|6. y|]7. z")
+weg("1. ei[ns|2. zw]ei|3. drei")
+weg("1. eins|[2. zwei|]   - darin|3. drei|   1. tief")
+weg("1. eins|[Text|]2. zwei")
+weg("1. eins|[2. zwei|]Text|3. drei")
+weg("1. eins|[2. zwei|]3) drei")
+weg("Er [kam ]nicht")
+--- datei rz.dh
+IMPORT "{sammlung}/_ausrichtung.dh"
+--- erwartet
+[1. eins||2. zwei|3. drei|Danach|5. x] 8-8
+[1. eins||3. zwei] 8-8
+[- eins||- zwei] 7-7
+[1. eins||2. zwei|3. drei] 8-8
+[1. eins|neu|2. zwei] 8-8
+[- Eins|Zwei] 7-7
+[- Eins|] 7-7
+[Heim] 0-0
+[Zitat] 0-0
+nichts
+nichts
+nichts
+[- EinsZwei] 6-6
+[1. einszwei|2. drei] 7-7
+nichts
+[Er kam.Heim] 7-7
+nichts
+[1. eins|2. drei|3. vier] 8-8
+[1. zwei|2. drei] 0-0
+[Text|5. z] 5-5
+[1. eiei|2. drei] 5-5
+[1. eins|   - darin|2. drei|   1. tief] 8-8
+nichts
+nichts
+nichts
+nichts
+
 === strg+z nach dem weiterzaehlen: die schreibmarke steht, wo sie war
 IMPORT "rz.dh"
 SUB marken(ohne AS STRING, mit AS STRING)
