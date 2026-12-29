@@ -86,6 +86,7 @@
 ' RAUCHZEICHEN_DATEN    anderer Ordner fuer Einstellungen und Entwurf (Pruefungen)
 ' RAUCHZEICHEN_HINTEN   1 = das Fenster nimmt dem, der gerade tippt, nicht die Tastatur (wie die Proben)
 ' RAUCHZEICHEN_RUHE_MS  so lange nach dem letzten Tippen wird gesichert (Vorgabe 2000)
+' RAUCHZEICHEN_MELDUNG_MS  so lange bleibt eine Meldung unten stehen, ehe "Automatisch gesichert" sie abloest (Vorgabe 5000)
 ' RAUCHZEICHEN_SICHERN_MS  so oft entsteht beim Schreiben eine Sicherung (Vorgabe 600000)
 ' RAUCHZEICHEN_SYNONYME  dieses Synonymwoerterbuch (th_*.dat) statt des gefundenen
 ' RAUCHZEICHEN_STUMM    beim Vorlesen nur so tun, so viele ms je Satz (Pruefungen)
@@ -521,8 +522,9 @@ DIM umzuegeVor AS ARRAY OF Ordnung     ' und was Strg+Y wiederbringt
 DIM umzuegeAmBlatt AS ARRAY OF Ordnung    ' was davon in der Gliederung umgestellt wurde, seit zuletzt getippt wurde: Strg+Z beim Schreiben nimmt das zuerst zurueck
 DIM umzuegeAmBlattVor AS ARRAY OF Ordnung ' und was davon Strg+Y beim Schreiben wiederbringt
 DIM zielOffen AS BOOLEAN = FALSE
-CONST MELDUNG_MS = 5000
+DIM meldungMs AS INTEGER = INT(VAL(ENV_GET$("RAUCHZEICHEN_MELDUNG_MS", "5000")))
 DIM meldungZeit AS INTEGER = -1     ' seit wann sie steht; -1 = darueber darf der Fortschritt
+DIM meldungDanach AS STRING = ""    ' was nebenbei geschah, solange sie steht: kommt danach
 
 ' --- Zustand der Fassungen (ansicht/fassungen.dh) --------------------------------
 DIM fsListe AS ARRAY OF Szenenfassung ' die der offenen Szene, die neueste zuerst
@@ -939,12 +941,23 @@ SUB melden(t AS STRING)
     statusSagen(t)
 END SUB
 
+FUNCTION meldungSteht() AS BOOLEAN
+    RETURN meldungZeit >= 0 AND MILLIS() - meldungZeit < meldungMs
+END FUNCTION
+
 ' Wie weit etwas ist, das im Hintergrund laeuft: laesst stehen, was eben erst
 ' gemeldet wurde -- sonst saehe niemand, warum ein Knopf nichts tut
 SUB fortschritt(t AS STRING)
-    IF meldungZeit >= 0 AND MILLIS() - meldungZeit < MELDUNG_MS THEN RETURN
+    IF meldungSteht() THEN RETURN
     meldungZeit = -1
     statusSagen(t)
+END SUB
+
+' Was von selbst geschah (automatisch gesichert), kommt nur einmal: steht noch
+' eine Meldung, dann nach ihr (der Takt fragt danach)
+SUB nebenbeiMelden(t AS STRING)
+    meldungDanach = IIF(meldungSteht(), t, "")
+    IF meldungDanach = "" THEN fortschritt(t)
 END SUB
 
 FUNCTION uhrzeit$() AS STRING
@@ -1786,7 +1799,12 @@ FUNCTION speichernNach(ziel AS STRING, automatisch AS BOOLEAN, trotzdem AS BOOLE
     IF NOT automatisch THEN letztesFesthalten()
     geaendert = FALSE
     offen = FALSE
-    melden(IIF(automatisch, "Automatisch gesichert ", "Gespeichert ") + uhrzeit$())
+    IF automatisch THEN
+        nebenbeiMelden("Automatisch gesichert " + uhrzeit$())
+    ELSE
+        meldungDanach = ""
+        melden("Gespeichert " + uhrzeit$())
+    END IF
     titelAktualisieren()
     RETURN TRUE
 END FUNCTION
@@ -1888,7 +1906,7 @@ SUB automatischSichern()
     offen = FALSE
     IF pfad = "" THEN
         entwurfSichern()
-        IF letzterText <> "" THEN melden("Entwurf gesichert " + uhrzeit$())
+        IF letzterText <> "" THEN nebenbeiMelden("Entwurf gesichert " + uhrzeit$())
     ELSEIF autoSichern THEN
         speichernNach(pfad, TRUE)
     END IF
@@ -2090,6 +2108,7 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
         CASE "takt"
             IF textNeu THEN textHolen()
             IF offen AND MILLIS() - zuletztGetippt >= ruheMs THEN automatischSichern()
+            IF meldungDanach <> "" THEN nebenbeiMelden(meldungDanach)
             IF karteGetippt AND MILLIS() - karteZeit >= ruheMs THEN karteSichern()
             IF brGeaendert AND MILLIS() - brZeit >= ruheMs THEN brettSichern()
             IF brPanne <> "" THEN

@@ -12,6 +12,7 @@ IMPORT "{sammlung}/../../../main.dh"
 --- umgebung
 RAUCHZEICHEN_DATEN={fall}/daten
 RAUCHZEICHEN_RUHE_MS=300
+RAUCHZEICHEN_MELDUNG_MS=0
 --- argumente
 --probe
 --- erwartet
@@ -439,6 +440,7 @@ IMPORT "{sammlung}/../../../main.dh"
 --- umgebung
 RAUCHZEICHEN_DATEN={fall}/daten
 RAUCHZEICHEN_RUHE_MS=300
+RAUCHZEICHEN_MELDUNG_MS=0
 --- argumente
 --probe-projekt
 --- erwartet
@@ -676,7 +678,7 @@ RAUCHZEICHEN_RUHE_MS=300
 Gestern war gestern: TRUE TRUE [0 von 5 heute] 0 %, Leiste FALSE FALSE
 Ohne Projekt: Szene FALSE FALSE FALSE, Karten FALSE FALSE
 Geschrieben: TRUE TRUE [8 von 5 heute] 100 %, Leiste FALSE FALSE
-Meldung: Entwurf gesichert hh:mm
+Meldung: Schreibziel erreicht: 8 Wörter heute
 TRUE
 Projekt: TRUE TRUE [8 von 5 heute] 100 %, Leiste FALSE TRUE
 Karten: Szene FALSE FALSE FALSE, Karten TRUE TRUE
@@ -1461,6 +1463,7 @@ rechts=
 --- umgebung
 RAUCHZEICHEN_DATEN={fall}/daten
 RAUCHZEICHEN_RUHE_MS=300
+RAUCHZEICHEN_MELDUNG_MS=0
 RAUCHZEICHEN_BLICK_MS=100
 --- argumente
 --probe-sicherungen
@@ -1630,6 +1633,7 @@ SET UTF-8
 --- umgebung
 RAUCHZEICHEN_DATEN={fall}/daten
 RAUCHZEICHEN_RUHE_MS=300
+RAUCHZEICHEN_MELDUNG_MS=0
 DHRT_DICTIONARIES={fall}/buecher
 --- argumente
 --probe-recht
@@ -3487,6 +3491,7 @@ IMPORT "{sammlung}/../../../main.dh"
 --- umgebung
 RAUCHZEICHEN_DATEN={fall}/daten
 RAUCHZEICHEN_RUHE_MS=300
+RAUCHZEICHEN_MELDUNG_MS=0
 --- argumente
 --probe-farben
 --- erwartet

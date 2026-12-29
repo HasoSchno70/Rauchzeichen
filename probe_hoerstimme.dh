@@ -76,7 +76,7 @@ SUB probeHoerstimmeSchritt()
             ' der Fortschritt wischt die Absage nicht gleich wieder weg
             hoerZeigen()
             PRINT "  steht noch: "; LEFT$(GTK_GET_TEXT$(statusLinks), 8)
-            meldungZeit = MILLIS() - MELDUNG_MS
+            meldungZeit = MILLIS() - meldungMs
             hoerZeigen()
             PRINT "  dann wieder: "; LEFT$(GTK_GET_TEXT$(statusLinks), 8)
             ' Strg+Q fragt, solange es spricht

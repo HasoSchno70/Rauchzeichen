@@ -1684,7 +1684,8 @@ Recherche (geöffnet wird dabei nichts); `--probe-neustart`
 zeigt, womit es wieder anfängt. `RAUCHZEICHEN_DATEN` lenkt Einstellungen und
 Entwurf in einen anderen Ordner, `RAUCHZEICHEN_RUHE_MS` verkürzt die
 Wartezeit vor dem automatischen Sichern, `RAUCHZEICHEN_SICHERN_MS` die
-zwischen zwei Sicherungen, und mit `RAUCHZEICHEN_STUMM` tut die Stimme nur so
+zwischen zwei Sicherungen, `RAUCHZEICHEN_MELDUNG_MS` die, die eine Meldung unten
+stehen bleibt, ehe „Automatisch gesichert“ sie ablöst, und mit `RAUCHZEICHEN_STUMM` tut die Stimme nur so
 und braucht je Satz so viele Millisekunden. `RAUCHZEICHEN_DRUCKEN_NACH` schreibt,
 was zum Drucker ginge, in diese PDF-Datei; ohne sie druckt eine Probe gar nicht.
 `RAUCHZEICHEN_SYNONYME` nennt ein Synonymwörterbuch, das statt des gefundenen gilt. Die Proben nehmen dem, der gerade
