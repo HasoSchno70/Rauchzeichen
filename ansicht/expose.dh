@@ -47,7 +47,8 @@ FUNCTION exposeEntwurf(p AS Projekt, k AS ARRAY OF Karte) AS Expose
     ' die Anschrift des Buchs vor der aus den Briefen
     DIM absender AS STRING = impressumAnschrift$(p.impressum, autor)
     IF absender = "" THEN absender = REPLACE$(einstText$("vorlage.absender", ""), "|", LF)
-    RETURN exposeAnlegen(p, k, autor, absender, seiten)
+    ' in den Feldern bleibt, was getippt wurde; hier geht es an einen Verlag
+    RETURN exposeAnlegen(p, k, autor, absender, seiten, IIF(tippAn, tippStil, ""))
 END FUNCTION
 
 SUB exposeOeffnen()

@@ -104,6 +104,30 @@ IMPORT "{sammlung}/_expose.dh"
 5 [Die wichtigsten Figuren: wer sie sind und was sie wollen]
 - **Rauk:** Ein Drache. Feuer spucken, fliegen.
 
+=== zusammenfassungen und karten stehen mit richtigen zeichen da
+IMPORT "rz.dh"
+DIM a AS STRING = CHR$(34)
+DIM p AS Projekt = bau("## A|=Hanne findet den " + a + "Brief" + a + " -- und weint|=- " + a + "Nie --" + a + "|## B|=Rauk's Ende ...")
+DIM k AS ARRAY OF Karte = [figur("Rauk", !"## Ziel\nsagt " + a + "Nein" + a)]
+DIM t AS STRING = exposeAnlegen(p, k, "Mara", "", 1, "deutsch").text
+PRINT MID$(t, INSTR(t, "### Die Figuren"), INSTR(t, "### Über") - INSTR(t, "### Die Figuren"))
+PRINT alsSatz$("Die " + a + "Glut" + a, "spitz"); " "; alsSatz$("Die " + a + "Glut" + a)
+--- datei rz.dh
+IMPORT "{sammlung}/_expose.dh"
+--- erwartet
+### Die Figuren
+
+- **Rauk:** sagt „Nein“.
+
+### Was geschieht
+
+Hanne findet den „Brief“ – und weint. „Nie –“
+
+Rauk’s Ende …
+
+
+Die »Glut«. Die "Glut".
+
 === umfang und stand
 IMPORT "rz.dh"
 DIM p AS Projekt = bau("## A|=|=")

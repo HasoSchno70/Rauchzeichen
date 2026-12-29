@@ -42,14 +42,16 @@ FUNCTION inKlammern$(t AS STRING) AS STRING
 END FUNCTION
 
 ' Zeilen werden ein Absatz, aus einer Liste wird eine Aufzaehlung mit Komma, und
-' ein Punkt steht am Ende
-FUNCTION alsSatz$(t AS STRING) AS STRING
+' ein Punkt steht am Ende. `stil`: welche Anfuehrungen; "" = Zeichen lassen,
+' wie sie im Feld stehen
+FUNCTION alsSatz$(t AS STRING, stil AS STRING = "") AS STRING
     DIM aus AS STRING = ""
     DIM liste AS BOOLEAN = FALSE        ' die Zeile davor war aus einer Liste und hat nur unseren Punkt
     DIM roh AS STRING
     FOR EACH roh IN SPLIT$(REPLACE$(t, CR, ""), LF)
         DIM zeile AS STRING = TRIM$(REGEX_REPLACE(TRIM$(roh), "^([-*•]|#+)\s+", ""))
         IF zeile = "" THEN CONTINUE
+        IF stil <> "" THEN zeile = absatzGlatt$(zeile, stil)
         DIM strich AS BOOLEAN = REGEX_TEST(roh, "^\s*[-*•]\s")
         IF liste AND strich THEN aus = LEFT$(aus, LEN(aus) - 1) + ","
         aus = aus + IIF(aus = "", "", " ") + mitPunkt$(zeile)
@@ -92,7 +94,7 @@ END FUNCTION
 
 ' Was eine Karte ueber eine Figur sagt: der erste Absatz jedes Abschnitts. Wie
 ' sie aussieht, will in einem Expose niemand wissen.
-FUNCTION exposeFigur$(k AS Karte) AS STRING
+FUNCTION exposeFigur$(k AS Karte, stil AS STRING = "") AS STRING
     DIM aus AS STRING = ""
     DIM nimmt AS BOOLEAN = TRUE
     DIM absatz AS STRING = ""
@@ -100,7 +102,7 @@ FUNCTION exposeFigur$(k AS Karte) AS STRING
     FOR EACH zeile IN SPLIT$(REPLACE$(k.text, CR, "") + LF + "#", LF)
         zeile = TRIM$(zeile)
         IF LEFT$(zeile, 1) = "#" OR (zeile = "" AND absatz <> "") THEN
-            IF nimmt AND absatz <> "" THEN aus = aus + IIF(aus = "", "", " ") + alsSatz$(absatz)
+            IF nimmt AND absatz <> "" THEN aus = aus + IIF(aus = "", "", " ") + alsSatz$(absatz, stil)
             nimmt = LEFT$(zeile, 1) = "#" AND LOWER$(TRIM$(REGEX_REPLACE(zeile, "^#+", ""))) <> "aussehen"
             absatz = ""
         ELSEIF zeile <> "" THEN
@@ -112,7 +114,7 @@ END FUNCTION
 
 ' Die wichtigsten zuerst: die am haeufigsten genannten, und wer viel seltener
 ' vorkommt als sie, gar nicht
-FUNCTION exposeFiguren$(karten AS ARRAY OF Karte, text AS STRING) AS STRING
+FUNCTION exposeFiguren$(karten AS ARRAY OF Karte, text AS STRING, stil AS STRING = "") AS STRING
     DIM zahl AS ARRAY OF INTEGER = nennungenJe(text, karten)
     DIM folge AS ARRAY OF INTEGER = [i FOR i IN RANGE(0, LEN(karten)) WHERE karten[i].art = "figur"]
     IF LEN(folge) = 0 THEN RETURN inKlammern$("Die wichtigsten Figuren: wer sie sind und was sie wollen")
@@ -120,14 +122,14 @@ FUNCTION exposeFiguren$(karten AS ARRAY OF Karte, text AS STRING) AS STRING
     DIM aus AS ARRAY OF STRING
     DIM i AS INTEGER
     FOR EACH i IN folge
-        IF LEN(aus) < EXPOSE_FIGUREN_MEHR AND zahl[i] * 10 >= zahl[folge[0]] THEN ARRAY_PUSH(aus, exposeFigur$(karten[i]))
+        IF LEN(aus) < EXPOSE_FIGUREN_MEHR AND zahl[i] * 10 >= zahl[folge[0]] THEN ARRAY_PUSH(aus, exposeFigur$(karten[i], stil))
     NEXT
     RETURN JOIN$(aus, LF)
 END FUNCTION
 
 ' Je Kapitel ein Absatz. Kapitel ohne Zusammenfassungen werden eine Luecke,
 ' mehrere hintereinander eine einzige.
-FUNCTION exposeHandlung$(p AS Projekt, e AS Expose) AS STRING
+FUNCTION exposeHandlung$(p AS Projekt, e AS Expose, stil AS STRING = "") AS STRING
     DIM aus AS ARRAY OF STRING
     DIM leer AS ARRAY OF STRING         ' Kapitel, zu denen nichts da ist
     DIM titel AS STRING = ""
@@ -147,7 +149,7 @@ FUNCTION exposeHandlung$(p AS Projekt, e AS Expose) AS STRING
             szenen = 0
             IF i < LEN(p.liste) THEN titel = p.liste[i].titel
         ELSE
-            DIM kurz AS STRING = alsSatz$(p.liste[i].kurz)
+            DIM kurz AS STRING = alsSatz$(p.liste[i].kurz, stil)
             szenen = szenen + 1
             e.szenen = e.szenen + 1
             zuletzt = kurz <> ""
@@ -197,8 +199,8 @@ FUNCTION impressumAnschrift$(impressum AS STRING, wer AS STRING) AS STRING
 END FUNCTION
 
 ' Der ganze Entwurf. `seiten`: Normseiten des Manuskripts. `absender`: Name und
-' Anschrift, eine Zeile je Zeile, "" = noch nicht bekannt.
-FUNCTION exposeAnlegen(p AS Projekt, karten AS ARRAY OF Karte, autor AS STRING, absender AS STRING, seiten AS INTEGER) AS Expose
+' Anschrift, eine Zeile je Zeile, "" = noch nicht bekannt. `stil` wie bei alsSatz$.
+FUNCTION exposeAnlegen(p AS Projekt, karten AS ARRAY OF Karte, autor AS STRING, absender AS STRING, seiten AS INTEGER, stil AS STRING = "") AS Expose
     DIM e AS Expose = NEW Expose()
     DIM alles AS ARRAY OF STRING = [szenenText$(p, s) FOR s IN p.liste WHERE s.art = "szene"]
     DIM wer AS STRING = IIF(autor = "", inKlammern$("Name"), autor)
@@ -215,8 +217,8 @@ FUNCTION exposeAnlegen(p AS Projekt, karten AS ARRAY OF Karte, autor AS STRING, 
         exposeStand$(p, seiten),
         "- **Kontakt:** " + JOIN$(anschrift, ", "), "",
         "### Worum es geht", "", inKlammern$("In zwei, drei Sätzen: wer will was, und was steht im Weg"), "",
-        "### " + EXPOSE_FIGUREN, "", exposeFiguren$(karten, JOIN$(alles, LF)), "",
-        "### " + EXPOSE_HANDLUNG, "", exposeHandlung$(p, e), "",
+        "### " + EXPOSE_FIGUREN, "", exposeFiguren$(karten, JOIN$(alles, LF), stil), "",
+        "### " + EXPOSE_HANDLUNG, "", exposeHandlung$(p, e, stil), "",
         "### Über mich", "", inKlammern$("In zwei, drei Sätzen: wer du bist und was du schon geschrieben hast"), ""], LF)
     RETURN e
 END FUNCTION

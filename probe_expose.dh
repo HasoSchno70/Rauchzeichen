@@ -35,7 +35,7 @@ SUB probeExposeSchritt()
             PRINT GTK_GET_PROPERTY_BOOL(ausExposeTeil, "visible"); " "; GTK_GET_TEXT$(ausExpose)
             ausWaehlen(ausArt, 1)
             ' eben getippt, noch nicht gesichert: es gehoert schon hinein
-            GTK_SET_TEXT(infoKurz, "Er bricht auf")
+            GTK_SET_TEXT(infoKurz, "Er bricht -- auf")
             exZeile("Im Buch")
             PRINT "  Stil: "; JOIN$(stilNamen(), ",")
             GTK_SET_PROPERTY(ausExpose, "has-focus", TRUE)
