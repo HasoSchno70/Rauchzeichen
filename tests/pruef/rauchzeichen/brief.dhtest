@@ -120,6 +120,60 @@ IMPORT "{sammlung}/_ausrichtung.dh"
 nichts
 - |  4. 
 
+=== beim verfolgen gehen liste und brief ebenso weiter
+IMPORT "rz.dh"
+' Die Marken gehoeren nicht zur Zeile: "|" ist das Zeilenende, "^" die Schreibmarke
+SUB eingabe(t AS STRING)
+    t = REPLACE$(t, "|", LF)
+    DIM pos AS INTEGER = INSTR(t, "^")
+    DIM neu AS STRING = LEFT$(t, pos) + LF + MID$(t, pos + 1)
+    zeigErsatz(neu, lageWeiter(neu, pos + 1))
+END SUB
+eingabe("- Brot{++|- Salz^++}")
+eingabe("- Brot{++|- ^++}")
+eingabe("- Brot{++|- ^++}|Danach")
+eingabe(">> Lieber{++|>> ^++}")
+eingabe("{++- Mehl^++}Am Abend")
+eingabe("{++1. Mehl|2. ^++}")
+eingabe("{++- ^++}")
+eingabe("{--Alt--}{++>> Neu^++}")
+eingabe("- ^++}Danach")
+eingabe("{++Mehl^++}")
+' die Auswahl oben und das Umschalten; geloeschte Zeichen gelten nicht
+SUB art(t AS STRING, neu AS STRING)
+    PRINT "("; absatzArtBei$(t, 0); ","; absatzLageBei$(t, 0); ") ";
+    zeigErsatz(t, absatzFormat(t, 8, 8, neu))
+END SUB
+art("{++- Mehl++}", "")
+art("{++- Mehl++}", "h1")
+art("{++>> :-: Mira++}", "zitat")
+art("{--- --}Mehl", "h2")
+art("{++Mehl++} da", "liste")
+art("{++# Titel|- Mehl++}", "h2")
+zeigErsatz("{++> Mehl++}", absatzLage("{++> Mehl++}", 6, 6, "mitte"))
+PRINT markenVorn("{++- x"); markenVorn("{--a--}{++b++}"); markenVorn("++}--}x"); markenVorn("- x {++y"); markenVorn("")
+--- datei rz.dh
+IMPORT "{sammlung}/_ausrichtung.dh"
+--- erwartet
+[- Brot{++|- Salz|- ++}] 19-19
+[- Brot{++|++}] 10-10
+[- Brot{++|++}|Danach] 10-10
+[>> Lieber{++|++}] 13-13
+[{++- Mehl|- ++}Am Abend] 12-12
+[{++1. Mehl|++}] 11-11
+[{++++}] 3-3
+[{--Alt--}{++>> Neu|>> ++}] 22-22
+[- |- ++}Danach] 5-5
+nichts
+(liste,) [{++Mehl++}] 6-6
+(liste,) [{++# Mehl++}] 8-8
+(brief,mitte) [{++> :-: Mira++}] 9-9
+(,) [## {--- --}Mehl] 11-11
+(,) [- {++Mehl++} da] 10-10
+(h1,) [{++## Titel|- Mehl++}] 9-9
+[{++> :-: Mehl++}] 10-10
+310600
+
 === bloecke, html und epub
 IMPORT "rz.dh"
 DIM b AS Buchtext = buchAusText(JOIN$(["## Eins", "Vorn.", ">> Lieber Rauk,", ">> es regnet *seit Tagen*.", ">> -: Deine Mira", "Danach.", "Weiter.", "> Zitat"], LF), "", "", "de")

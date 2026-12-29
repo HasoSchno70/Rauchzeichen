@@ -83,6 +83,13 @@ FUNCTION aufgeloest$(text AS STRING, annehmen AS BOOLEAN) AS STRING
     RETURN aus + MID$(text, ab)
 END FUNCTION
 
+' So lang ist, was in einer Zeile vor ihrem ersten geltenden Zeichen steht:
+' Marken, und was ganz vorn geloescht ist ("{++- Punkt" ist ein Listenpunkt)
+FUNCTION markenVorn(zeile AS STRING) AS INTEGER
+    IF NOT REGEX_TEST(LEFT$(zeile, 1), "[{+-]") THEN RETURN 0
+    RETURN LEN(REGEX_FIND(zeile, "^(?:\{--.*?--\}|\{\+\+|\+\+\}|--\})+"))
+END FUNCTION
+
 FUNCTION angenommen$(text AS STRING) AS STRING
     RETURN aufgeloest$(text, TRUE)
 END FUNCTION
