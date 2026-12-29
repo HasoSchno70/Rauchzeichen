@@ -24,6 +24,8 @@ IMPORT "{sammlung}/../../../kern/projekt.dh"
 IMPORT "{sammlung}/../../../kern/karten.dh"
 IMPORT "{sammlung}/../../../kern/uebersicht.dh"
 IMPORT "{sammlung}/../../../kern/pinnwand.dh"
+IMPORT "{sammlung}/../../../kern/aenderungen.dh"
+IMPORT "{sammlung}/../../../kern/tabelle.dh"
 DIM p AS Projekt = NEW Projekt("buch", "Buch")
 DIR_CREATE("buch/szenen")
 SUB szene(titel AS STRING, inhalt AS STRING, stand AS STRING)
@@ -90,6 +92,8 @@ IMPORT "{sammlung}/../../../kern/projekt.dh"
 IMPORT "{sammlung}/../../../kern/karten.dh"
 IMPORT "{sammlung}/../../../kern/uebersicht.dh"
 IMPORT "{sammlung}/../../../kern/pinnwand.dh"
+IMPORT "{sammlung}/../../../kern/aenderungen.dh"
+IMPORT "{sammlung}/../../../kern/tabelle.dh"
 DIM p AS Projekt = NEW Projekt("buch", "Buch")
 DIR_CREATE("buch/szenen")
 SUB szene(titel AS STRING, inhalt AS STRING, stand AS STRING)
@@ -176,6 +180,8 @@ IMPORT "{sammlung}/../../../kern/projekt.dh"
 IMPORT "{sammlung}/../../../kern/karten.dh"
 IMPORT "{sammlung}/../../../kern/uebersicht.dh"
 IMPORT "{sammlung}/../../../kern/pinnwand.dh"
+IMPORT "{sammlung}/../../../kern/aenderungen.dh"
+IMPORT "{sammlung}/../../../kern/tabelle.dh"
 DIM p AS Projekt = NEW Projekt("buch", "Buch")
 DIR_CREATE("buch/szenen")
 SUB szene(titel AS STRING, inhalt AS STRING, stand AS STRING)

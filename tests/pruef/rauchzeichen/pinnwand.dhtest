@@ -16,6 +16,8 @@ IMPORT "{sammlung}/../../../kern/projekt.dh"
 IMPORT "{sammlung}/../../../kern/karten.dh"
 IMPORT "{sammlung}/../../../kern/uebersicht.dh"
 IMPORT "{sammlung}/../../../kern/pinnwand.dh"
+IMPORT "{sammlung}/../../../kern/aenderungen.dh"
+IMPORT "{sammlung}/../../../kern/tabelle.dh"
 FUNCTION zeile(art AS STRING, szenen AS INTEGER, anzahl AS INTEGER) AS Tabellenzeile
     DIM z AS Tabellenzeile = NEW Tabellenzeile(NEW Eintrag(art, "x", ""))
     z.szenen = szenen
@@ -97,6 +99,8 @@ IMPORT "{sammlung}/../../../kern/projekt.dh"
 IMPORT "{sammlung}/../../../kern/karten.dh"
 IMPORT "{sammlung}/../../../kern/uebersicht.dh"
 IMPORT "{sammlung}/../../../kern/pinnwand.dh"
+IMPORT "{sammlung}/../../../kern/aenderungen.dh"
+IMPORT "{sammlung}/../../../kern/tabelle.dh"
 --- erwartet
 1112235
 
@@ -104,6 +108,7 @@ IMPORT "{sammlung}/../../../kern/pinnwand.dh"
 IMPORT "rz.dh"
 PRINT "["; textAnfang$(""); "]"
 PRINT "["; textAnfang$(!"# Titel\r\n\r\nEr **lief** _schnell_.\r\n\r\n* * *\r\n\r\n> Wer snake_case sagt,\r\n- der *irrt*.\r\n"); "]"
+PRINT "["; textAnfang$(!"Er {--lief--}{++ging++} heim.\n\n| Tag | Weg |\n|---|:-:|\n| Montag | 3 |\n\nDann."); "]"
 PRINT "["; textAnfang$(!"<!-- Notiz\nueber zwei Zeilen -->Da. <!-- nie zu"); "]"
 ' nicht mitten im Wort, und ohne Leerzeichen eben doch
 DIM lang AS STRING = textAnfang$(REPEAT$("Rauch ", 60))
@@ -119,9 +124,12 @@ IMPORT "{sammlung}/../../../kern/projekt.dh"
 IMPORT "{sammlung}/../../../kern/karten.dh"
 IMPORT "{sammlung}/../../../kern/uebersicht.dh"
 IMPORT "{sammlung}/../../../kern/pinnwand.dh"
+IMPORT "{sammlung}/../../../kern/aenderungen.dh"
+IMPORT "{sammlung}/../../../kern/tabelle.dh"
 --- erwartet
 []
 [Er lief schnell. Wer snake_case sagt, der irrt.]
+[Er ging heim. Tag Weg Montag 3 Dann.]
 [Da.]
 181 [h Rauch …]
 182
@@ -144,6 +152,8 @@ IMPORT "{sammlung}/../../../kern/projekt.dh"
 IMPORT "{sammlung}/../../../kern/karten.dh"
 IMPORT "{sammlung}/../../../kern/uebersicht.dh"
 IMPORT "{sammlung}/../../../kern/pinnwand.dh"
+IMPORT "{sammlung}/../../../kern/aenderungen.dh"
+IMPORT "{sammlung}/../../../kern/tabelle.dh"
 FUNCTION zeile(art AS STRING, szenen AS INTEGER, anzahl AS INTEGER) AS Tabellenzeile
     DIM z AS Tabellenzeile = NEW Tabellenzeile(NEW Eintrag(art, "x", ""))
     z.szenen = szenen
@@ -241,6 +251,8 @@ IMPORT "{sammlung}/../../../kern/projekt.dh"
 IMPORT "{sammlung}/../../../kern/karten.dh"
 IMPORT "{sammlung}/../../../kern/uebersicht.dh"
 IMPORT "{sammlung}/../../../kern/pinnwand.dh"
+IMPORT "{sammlung}/../../../kern/aenderungen.dh"
+IMPORT "{sammlung}/../../../kern/tabelle.dh"
 FUNCTION zeile(art AS STRING, szenen AS INTEGER, anzahl AS INTEGER) AS Tabellenzeile
     DIM z AS Tabellenzeile = NEW Tabellenzeile(NEW Eintrag(art, "x", ""))
     z.szenen = szenen
@@ -354,6 +366,8 @@ IMPORT "{sammlung}/../../../kern/projekt.dh"
 IMPORT "{sammlung}/../../../kern/karten.dh"
 IMPORT "{sammlung}/../../../kern/uebersicht.dh"
 IMPORT "{sammlung}/../../../kern/pinnwand.dh"
+IMPORT "{sammlung}/../../../kern/aenderungen.dh"
+IMPORT "{sammlung}/../../../kern/tabelle.dh"
 FUNCTION zeile(art AS STRING, szenen AS INTEGER, anzahl AS INTEGER) AS Tabellenzeile
     DIM z AS Tabellenzeile = NEW Tabellenzeile(NEW Eintrag(art, "x", ""))
     z.szenen = szenen
@@ -500,6 +514,8 @@ IMPORT "{sammlung}/../../../kern/projekt.dh"
 IMPORT "{sammlung}/../../../kern/karten.dh"
 IMPORT "{sammlung}/../../../kern/uebersicht.dh"
 IMPORT "{sammlung}/../../../kern/pinnwand.dh"
+IMPORT "{sammlung}/../../../kern/aenderungen.dh"
+IMPORT "{sammlung}/../../../kern/tabelle.dh"
 FUNCTION zeile(art AS STRING, szenen AS INTEGER, anzahl AS INTEGER) AS Tabellenzeile
     DIM z AS Tabellenzeile = NEW Tabellenzeile(NEW Eintrag(art, "x", ""))
     z.szenen = szenen

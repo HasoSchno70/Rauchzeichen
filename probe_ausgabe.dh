@@ -163,6 +163,8 @@ SUB probeAusgabeSchritt()
             ausHaken(ausFertig, TRUE)
             PRINT "Nichts da: "; ausgabeNach$(datenOrdner + "/gibts/nicht/x.epub") <> ""
         CASE 4
+            ' mehrere Worte sind eine Zeile hoch wie eines
+            PRINT "Überschriften gleich hoch: "; GTK_GET_HEIGHT(ausTitelTeil) - 2 * GTK_GET_HEIGHT(ausTitelFeld) - GTK_GET_HEIGHT(ausSprache) - 12 = GTK_GET_HEIGHT(ausUmfangTeil) - GTK_GET_HEIGHT(ausUmfang) - GTK_GET_HEIGHT(ausFertig) - 8; " "; GTK_GET_HEIGHT(ausUmfangTeil) > 60
             ' Titel und Autor sind von selbst gesichert
             PRINT REPLACE$(LEFT$(READALL(projektDatei$(buch)), 46), LF, " / "); " | "; GTK_GET_TEXT$(naviKopf)
             PRINT INSTR(READALL(projektDatei$(buch)), LF + "Klappentext: Vom Buch." + LF) > 0

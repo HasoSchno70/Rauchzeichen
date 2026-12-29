@@ -7,6 +7,9 @@ IMPORT "../../../kern/projekt.dh"
 IMPORT "../../../kern/karten.dh"
 IMPORT "../../../kern/zeitangabe.dh"
 IMPORT "../../../kern/zuletzt.dh"
+IMPORT "../../../kern/pinnwand.dh"
+IMPORT "../../../kern/aenderungen.dh"
+IMPORT "../../../kern/tabelle.dh"
 
 DIM liste AS ARRAY OF Letztes
 

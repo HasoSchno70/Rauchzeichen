@@ -107,13 +107,13 @@ END FUNCTION
 ' Wo man aufgehoert hat: die letzten Worte des Textes, ohne Notizen und Zeichen
 FUNCTION textSchluss$(text AS STRING) AS STRING
     DIM aus AS STRING = ""
-    DIM zeilen AS ARRAY OF STRING = SPLIT$(ohneNotizen$(ohneFussnoten$(ohneFarben$(text))), LF)
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(ohneNotizen$(ohneFussnoten$(ohneFarben$(angenommen$(text)))), LF)
     DIM i AS INTEGER
     FOR i = LEN(zeilen) - 1 TO 0 STEP -1
         DIM zeile AS STRING = ohneCr$(zeilen[i])
         DIM art AS STRING = zeilenArt$(zeile)
         IF art <> "szene" AND LEFT$(art, 1) <> "h" THEN
-            DIM rest AS STRING = letztesFeld$(REPLACE$(MID$(zeile, praefixLaenge(zeile)), "*", ""))
+            DIM rest AS STRING = letztesFeld$(REPLACE$(ausschnittZeile$(zeile), "*", ""))
             IF rest <> "" THEN aus = rest + IIF(aus = "", "", " " + aus)
             IF LEN(aus) > SCHLUSS_LAENGE THEN EXIT FOR
         END IF

@@ -61,6 +61,7 @@ IMPORT "rz.dh"
 PRINT "["; textSchluss$(""); "]"
 PRINT textSchluss$(!"# Titel\n\nErster  Satz.\n\n---\n\n## Kapitel\n\n- Ein **fettes** _Wort_\n<!-- merken\nund mehr -->\n")
 PRINT textSchluss$("Ende offen <!-- mittendrin")
+PRINT textSchluss$(!"Er {--lief--}{++ging++} heim.\n\n| Tag | Weg |\n|---|:-:|\n| Montag | 3 |\n")
 DIM viel AS STRING = ""
 DIM i AS INTEGER
 FOR i = 1 TO 60
@@ -75,6 +76,7 @@ IMPORT "{sammlung}/_zuletzt.dh"
 []
 Erster Satz. Ein fettes Wort
 Ende offen
+Er ging heim. Tag Weg Montag 3
 … wort30 wort31 wort32 wort33 wort34 wort35 wort36 wort37 wort38 wort39 wort40 wort41 wort42 wort43 wort44 wort45 wort46 wort47 wort48 wort49 wort50 wort51 wort52 wort53 wort54 wort55 wort56 wort57 wort58 wort59 wort60
 TRUE
 222

@@ -460,6 +460,7 @@ GTK_ADD_CLASS(ueberFilter, "formatleiste")
 GTK_ADD_CLASS(ueberFilter, "filterleiste")
 DIM ueberTitel AS GTKWIDGET = GTK_LABEL("DAS GANZE BUCH")
 GTK_ADD_CLASS(ueberTitel, "bandtitel")
+GTK_SET_PROPERTY(ueberTitel, "ellipsize", "end")    ' wie in ueberschrift
 GTK_ADD(ueberFilter, ueberTitel)
 ' nur auf dem Zeitstrahl: was seine Reihen sind
 DIM strangWahl AS GTKWIDGET = GTK_BOX(FALSE, 0)
@@ -1327,6 +1328,8 @@ SUB ueberschrift(t AS STRING, wohin AS GTKWIDGET = NIL)
     DIM l AS GTKWIDGET = GTK_LABEL(t)
     GTK_ADD_CLASS(l, "kopf")
     GTK_SET_PROPERTY(l, "xalign", 0.0)
+    ' sonst misst GTK mehrere Worte (sie sind gesperrt) als zwei Zeilen hoch
+    GTK_SET_PROPERTY(l, "ellipsize", "end")
     GTK_ADD(IIF(wohin = NIL, szenenTafel, wohin), l)
 END SUB
 FUNCTION schreibfeld(wohin AS GTKWIDGET = NIL, signal AS STRING = "info_getippt", hoch AS INTEGER = 0) AS GTKWIDGET

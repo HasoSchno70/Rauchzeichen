@@ -202,6 +202,11 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .stathaupt, " + k + " .statwert, " + k + " .statwann { color: " + farbe$(t, "tinte") + "; }" + nl
     c = c + k + " .statstand, " + k + " .statrand, " + k + " .sprintverlauf { color: " + farbe$(t, "leise") + "; }" + nl
     c = c + k + " .statname, " + k + " .statfeld checkbutton { color: " + farbe$(t, "navtext") + "; }" + nl
+    c = c + k + " .statfeld check { background-image: none; background-color: " + farbe$(t, "seite") + "; border-color: " + farbe$(t, "leise") + "; color: " + farbe$(t, "akzent") + "; box-shadow: none; }" + nl
+    c = c + k + " .sprintzeile > button, " + k + " .sprintzeile spinbutton { background-image: none; text-shadow: none; box-shadow: none; background-color: " + farbe$(t, "seite") + "; border: 1px solid " + farbe$(t, "linie") + "; color: " + farbe$(t, "tinte") + "; }" + nl
+    c = c + k + " .sprintzeile > button:hover { background-color: " + farbe$(t, "schweben") + "; }" + nl
+    c = c + k + " .sprintzeile spinbutton entry { background-image: none; background-color: transparent; border: none; box-shadow: none; }" + nl
+    c = c + k + " .sprintzeile spinbutton button { background-image: none; background-color: transparent; border-color: " + farbe$(t, "linie") + "; color: " + farbe$(t, "leise") + "; box-shadow: none; }" + nl
     c = c + k + " .statfeld progressbar trough { background-color: " + farbe$(t, "linie") + "; }" + nl
     c = c + k + " .statfeld progressbar progress { background-color: " + farbe$(t, "akzent") + "; }" + nl
     c = c + k + " .masszeile label { color: " + farbe$(t, "leise") + "; }" + nl
@@ -563,6 +568,7 @@ FUNCTION stilCss$() AS STRING
     c = c + ".sprintverlauf { font-size: 9.5pt; padding: 4px 18px 18px 18px; }" + nl
     c = c + ".sprintfuss { font-weight: bold; padding: 0 12px; }" + nl
     c = c + ".masszeile { margin: 0 14px; }" + nl
+    c = c + ".masszeile > label:first-child { padding-left: 4px; }" + nl
     c = c + ".ausgabefeld .masszeile spinbutton { margin: 0; }" + nl
     c = c + ".masszeile spinbutton button { min-width: 18px; padding: 0 3px; }" + nl
     c = c + ".ausgabefeld checkbutton { margin: 2px 18px; }" + nl

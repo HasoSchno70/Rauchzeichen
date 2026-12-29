@@ -38,15 +38,23 @@ FUNCTION pinnKopfZahl$(z AS Tabellenzeile) AS STRING
     RETURN tausender$(z.szenen) + IIF(z.szenen = 1, " Szene · ", " Szenen · ") + tausender$(z.anzahl) + IIF(z.anzahl = 1, " Wort", " Wörter")
 END FUNCTION
 
-' Die ersten Worte einer Szene, ohne Ueberschriften, Notizen und Zeichen
+' Was von einer Zeile in einem Ausschnitt steht: ohne Zeichen davor, von einer
+' Tabelle nur, was in den Zellen steht
+FUNCTION ausschnittZeile$(zeile AS STRING) AS STRING
+    IF NOT tabellenZeile(zeile) THEN RETURN MID$(zeile, praefixLaenge(zeile))
+    RETURN IIF(trennZeile(zeile), "", JOIN$(zellenAus(zeile), " "))
+END FUNCTION
+
+' Die ersten Worte einer Szene, ohne Ueberschriften, Notizen und Zeichen,
+' verfolgte Aenderungen so, als waeren sie angenommen
 FUNCTION textAnfang$(text AS STRING) AS STRING
     DIM aus AS STRING = ""
     DIM roh AS STRING
-    FOR EACH roh IN SPLIT$(REGEX_REPLACE(ohneBildwege$(ohneFarben$(LEFT$(text, 4000))), NOTIZ_MUSTER + "|" + FUSSNOTE_MUSTER, ""), LF)
+    FOR EACH roh IN SPLIT$(REGEX_REPLACE(ohneBildwege$(ohneFarben$(angenommen$(LEFT$(text, 4000)))), NOTIZ_MUSTER + "|" + FUSSNOTE_MUSTER, ""), LF)
         DIM zeile AS STRING = ohneCr$(roh)
         DIM art AS STRING = zeilenArt$(zeile)
         IF art <> "szene" AND LEFT$(art, 1) <> "h" THEN
-            DIM rest AS STRING = TRIM$(MID$(zeile, praefixLaenge(zeile)))
+            DIM rest AS STRING = TRIM$(ausschnittZeile$(zeile))
             IF rest <> "" THEN aus = aus + IIF(aus = "", "", " ") + rest
             IF LEN(aus) > 2 * PINN_ANFANG THEN EXIT FOR
         END IF
