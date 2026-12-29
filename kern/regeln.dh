@@ -584,7 +584,7 @@ DIM GESCHUETZT AS STRING = !"\u00A0"
 CONST MONATSNAMEN = "Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember"
 
 ' Vorn ausgelassen: "'19", "So 'ne Sache", "'s ist gut" -- ein Apostroph, keine Anfuehrung
-CONST AUSLASSUNG = "\d{2}|(?i:n|ne|nen|nem|ner|nes|s)"
+CONST AUSLASSUNG = "\d{2}|(?i:n|ne|nen|nem|ner|nes|s)|em|raus|rein|rauf|runter|rüber|rum|ran|naus|nauf|tschuldigung|türlich"
 ' Von Jahr zu Jahr und von Zahl zu Zahl steht der lange Strich. Was sonst
 ' zwischen Ziffern steht, kann auch eine Nummer sein und bleibt.
 CONST JAHRE_VON_BIS = "(^|[^\p{L}\d/.\-–])(1\d{3}|20\d{2})-(1\d{3}|20\d{2})"
@@ -603,6 +603,70 @@ FUNCTION gehtAuf(davor AS STRING) AS BOOLEAN
     RETURN davor = "" OR REGEX_TEST(davor, "[\s(\[–—„»“‚›/*_]")
 END FUNCTION
 
+' Die geraden einfachen Zeichen eines Absatzes: 'Halt' -> ‚Halt‘, und wo hinten
+' etwas ausgelassen ist ("nich' wahr", "Hans' Hund"), der Apostroph. Geht eine
+' Anfuehrung nicht wieder zu oder stehen andere Zeichen als die gewaehlten da,
+' bleibt alles gerade: dann ist nicht zu sagen, was gemeint ist.
+FUNCTION einfacheGlatt$(t AS STRING, stil AS STRING) AS STRING
+    IF INSTR(t, "'") < 0 THEN RETURN t
+    DIM auf AS STRING = MID$(anfuehrungen$(stil), 2, 1)
+    DIM zu AS STRING = MID$(anfuehrungen$(stil), 3, 1)
+    IF REGEX_TEST(REPLACE$(REPLACE$(t, auf, ""), zu, ""), "[‚‘›‹]") THEN RETURN t
+    ' je Stelle, was dort stehen kann
+    DIM stellen AS ARRAY OF INTEGER
+    DIM arten AS ARRAY OF STRING
+    DIM ab AS INTEGER = 0
+    WHILE ab < LEN(t)
+        DIM p, l AS INTEGER
+        (p, l) = REGEX_FIND_POS(t, "['‚‘›‹]", ab)
+        IF p < 0 THEN EXIT WHILE
+        ab = p + 1
+        DIM c AS STRING = MID$(t, p, 1)
+        DIM davor AS STRING = IIF(p = 0, "", MID$(t, MAX(0, p - 1), 1))
+        DIM danach AS STRING = MID$(t, p + 1, 1)
+        DIM art AS STRING = ""
+        IF c = auf THEN
+            art = "schon auf"
+        ELSEIF c = zu THEN
+            art = "schon zu"
+        ELSEIF (gehtAuf(davor) OR davor = CHR$(34)) AND REGEX_TEST(danach, "[\p{L}\p{N}…]") THEN
+            art = "auf"
+        ELSEIF REGEX_TEST(davor, "[\p{L}\p{N}.,;:!?…]") AND NOT REGEX_TEST(danach, "[\p{L}\p{N}']") THEN
+            ' "Hans' Hund": kann auch das Ende einer Anfuehrung sein
+            art = IIF(REGEX_TEST(MID$(t, MAX(0, p - 1), 4), "^[sßxz]' \p{Lu}"), "wessen", "zu")
+        END IF
+        IF art <> "" THEN
+            ARRAY_PUSH(stellen, p)
+            ARRAY_PUSH(arten, art)
+        END IF
+    WEND
+    DIM aus AS STRING = t
+    DIM offen AS BOOLEAN = FALSE
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(stellen) - 1
+        DIM neu AS STRING = ""
+        SELECT CASE arten[i]
+            CASE "schon auf", "auf"
+                IF offen THEN RETURN t
+                offen = TRUE
+                neu = auf
+            CASE "schon zu"
+                offen = FALSE
+            CASE ELSE
+                DIM spaeter AS BOOLEAN = FALSE
+                IF arten[i] = "wessen" AND i < LEN(stellen) - 1 THEN spaeter = arten[i + 1] = "zu" OR arten[i + 1] = "schon zu"
+                IF offen AND NOT spaeter THEN
+                    neu = zu
+                    offen = FALSE
+                ELSEIF REGEX_TEST(MID$(t, stellen[i] - 1, 1), "\p{L}") THEN
+                    neu = "’"
+                END IF
+        END SELECT
+        IF neu <> "" THEN aus = LEFT$(aus, stellen[i]) + neu + MID$(aus, stellen[i] + 1)
+    NEXT
+    RETURN IIF(offen, t, aus)
+END FUNCTION
+
 ' Einen Absatz glaetten: "so" -> „so“, ... -> …, " - " -> " – ", Rauk's -> Rauk’s
 FUNCTION absatzGlatt$(z AS STRING, stil AS STRING) AS STRING
     IF zeilenArt$(z) = "szene" OR LEFT$(z, 1) = "|" THEN RETURN z
@@ -619,9 +683,8 @@ FUNCTION absatzGlatt$(z AS STRING, stil AS STRING) AS STRING
     t = REGEX_REPLACE(t, "(\p{L})--(\p{L})", "\g<1>–\g<2>")
     t = REGEX_REPLACE(t, "(\p{L})'(\p{L})", "\g<1>’\g<2>")
     t = REGEX_REPLACE(t, "(^|[\s(\[„“»" + CHR$(34) + "])'(" + AUSLASSUNG + ")([\s.,;:!?)" + CHR$(34) + "]|$)", "\g<1>’\g<2>\g<3>")
-    ' hinten ausgelassen ("nich' wahr", "Hans' Hund") -- ausser es stehen einfache
-    ' Anfuehrungen da: dann kann es auch deren Ende sein
-    IF NOT REGEX_TEST(t, "(?:^|[^\p{L}\p{N}])'[\p{L}\p{N}]|[‚›‹‘]") THEN t = REGEX_REPLACE(t, "(\p{L})'([^\p{L}']|$)", "\g<1>’\g<2>")
+    t = REGEX_REPLACE(t, "(\s)'n'(\s)", "\g<1>’n’\g<2>")      ' Rock ’n’ Roll
+    t = einfacheGlatt$(t, stil)
     t = REGEX_REPLACE(t, JAHRE_VON_BIS + "([^\p{L}\d/\-–]|$)", "\g<1>\g<2>–\g<3>\g<4>")
     t = REGEX_REPLACE(t, ZAHLEN_VON_BIS + "\b", "\g<1>\g<2>–\g<3> \g<4>")
     t = REGEX_REPLACE(t, MINUSGRADE, "\g<1>–\g<2>")
@@ -755,7 +818,9 @@ FUNCTION tippHilfe(text AS STRING, pos AS INTEGER, stil AS STRING, deutsch AS BO
             IF REGEX_TEST(davor, "\d") AND NOT tippOffen(z, MID$(a, 0, 1), MID$(a, 1, 1)) THEN RETURN h
             RETURN NEW Tipphilfe(pos - 1, pos, MID$(a, IIF(gehtAuf(davor), 0, 1), 1))
         CASE "'"
-            IF gehtAuf(davor) AND tippOffen(z, MID$(a, 0, 1), MID$(a, 1, 1)) THEN RETURN NEW Tipphilfe(pos - 1, pos, MID$(a, 2, 1))
+            ' eine Anfuehrung, bis das Wort dahinter sagt, dass etwas ausgelassen ist
+            IF gehtAuf(davor) THEN RETURN NEW Tipphilfe(pos - 1, pos, MID$(a, 2, 1))
+            IF RIGHT$(z, 3) = MID$(a, 2, 1) + "n'" THEN RETURN NEW Tipphilfe(pos - 3, pos, "’n’")     ' Rock ’n’ Roll
             IF NOT gehtAuf(davor) AND tippOffen(z, MID$(a, 2, 1), MID$(a, 3, 1)) THEN RETURN NEW Tipphilfe(pos - 1, pos, MID$(a, 3, 1))
             RETURN NEW Tipphilfe(pos - 1, pos, "’")
         CASE "."

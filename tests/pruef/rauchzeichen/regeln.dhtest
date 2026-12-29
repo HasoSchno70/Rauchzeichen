@@ -351,29 +351,37 @@ glatt("Am 12. Januar 2027 und am 3. Mai; 2026. Mai; 12. Januarschnee")
 ' vorn ausgelassen; von bis und Minusgrade, aber keine Nummern
 glatt("Der Sommer '19, so 'ne Sache. " + a + "'s ist gut" + a + ", und 'nur' so.")
 glatt("1914-1918, 9-17 Uhr, bei -10 Grad; 0170-1914-1918, 12-14, A-1914-1918, 2.3.1914-1918, 1-2-3 Tage")
-' hinten ausgelassen -- nicht, wo einfache Anfuehrungen stehen, und keine Minuten
+' hinten ausgelassen, einfache Anfuehrungen, und keine Minuten
 glatt(a + "Du kommst nich' wieder, na los'!" + a + " Ruh'. Hans' Hund, 5' lang; so war's halt'")
 glatt("Er rief 'Halt' und Hans' Hund kam. ")
 glatt("„‚Halt', rief Hans' Bruder.“")
+glatt("'Hans' Hund', sagte er. 'Das' Haus und Hans' Hut. Rock 'n' Roll, 'raus damit.")
+glatt("'Offen und 'noch einmal, Hans' Hut.")
+glatt("›So‹ und 'so', Hans' Hut.")
+glatt("5' lang, 27' breit")
 --- datei rz.dh
 IMPORT "regex"
 IMPORT "{sammlung}/../../../kern/text.dh"
 IMPORT "{sammlung}/../../../kern/markdown.dh"
 IMPORT "{sammlung}/../../../kern/regeln.dh"
 --- erwartet
-1 „Komm“, sagte er. („Ja“) „Er rief 'Halt'“
-1 »Komm«, sagte er. »Er rief 'Halt'«
-1 “Come”, he said. “It’s 'fine'”
+1 „Komm“, sagte er. („Ja“) „Er rief ‚Halt‘“
+1 »Komm«, sagte er. »Er rief ›Halt‹«
+1 “Come”, he said. “It’s ‘fine’”
 1 Das geht’s … und – nein – doch. 3 – 2
 1 ---/- Punkt/> „Ja“/<!-- "x" ... -->/27" breit/* * *
 0 | a ... | b - c |/- - -
 0 Schon „gut“ – so …
 1 Am 12.~Januar 2027 und am 3.~Mai; 2026. Mai; 12. Januarschnee
-1 Der Sommer ’19, so ’ne Sache. „’s ist gut“, und 'nur' so.
+1 Der Sommer ’19, so ’ne Sache. „’s ist gut“, und ‚nur‘ so.
 1 1914–1918, 9–17 Uhr, bei –10 Grad; 0170-1914-1918, 12-14, A-1914-1918, 2.3.1914-1918, 1-2-3 Tage
 1 „Du kommst nich’ wieder, na los’!“ Ruh’. Hans’ Hund, 5' lang; so war’s halt’
-0 Er rief 'Halt' und Hans' Hund kam. 
-0 „‚Halt', rief Hans' Bruder.“
+1 Er rief ‚Halt‘ und Hans’ Hund kam. 
+1 „‚Halt‘, rief Hans’ Bruder.“
+1 ‚Hans’ Hund‘, sagte er. ‚Das‘ Haus und Hans’ Hut. Rock ’n’ Roll, ’raus damit.
+0 'Offen und 'noch einmal, Hans' Hut.
+0 ›So‹ und 'so', Hans' Hut.
+0 5' lang, 27' breit
 
 === beim tippen
 IMPORT "rz.dh"
@@ -415,6 +423,10 @@ tipp(a + "Im Sommer '19 war das so 'ne Sache" + a + ". " + a + "Anno '19" + a + 
 tipp(a + "Er rief 'Nein' und '3 Mann', '195 Mann'" + a + " '89.")
 tipp(a + "So 'ne Sache '19" + a + ".", "spitz")
 tipp("1914-1918, 9-17 Uhr, bei -10 Grad, 0170-1914-1918 und 12-14, 1-2-3 Tage, 1914-19181 ")
+' ohne Rede darum herum ebenso
+tipp("Sie las 'Halt' vor. 'Die Glocke' von Schiller, 'Raus hier!' ('ja').")
+tipp("Hans' Hut und 'ne Frau, er ging 'raus. 's war so. Rock 'n' Roll, Sommer '19.")
+tipp("Sie las 'Halt' vor.", "spitz")
 --- datei rz.dh
 IMPORT "regex"
 IMPORT "{sammlung}/../../../kern/text.dh"
@@ -438,6 +450,9 @@ am 12. Januar
 „Er rief ‚Nein‘ und ‚3 Mann‘, ‚195 Mann‘“ ’89.
 »So ’ne Sache ’19«.
 1914–1918, 9–17 Uhr, bei –10 Grad, 0170-1914-1918 und 12-14, 1-2-3 Tage, 1914-19181 
+Sie las ‚Halt‘ vor. ‚Die Glocke‘ von Schiller, ‚Raus hier!‘ (‚ja‘).
+Hans’ Hut und ’ne Frau, er ging ’raus. ’s war so. Rock ’n’ Roll, Sommer ’19.
+Sie las ›Halt‹ vor.
 
 === eingefuegtes glaetten
 IMPORT "rz.dh"
@@ -464,6 +479,10 @@ zeigE("Er kam... und " + a + "ging" + a + LF + "dann ... " + a + "Ja" + a, 14, 2
 zeigE("Er kam.. und", 8, 12)
 zeigE("Er kam..., " + a + "so" + a + " war's", 9, 21)
 zeigE("Er kam... und", 8, 13)
+' einfache Anfuehrungen: mit denen davor, aber nicht ueber die Grenze
+zeigE("Er las 'Die Glocke' und Hans' Hut.", 7, 34)
+zeigE("Er las 'Faust' und 'Die Glocke'.", 19, 32)
+zeigE("Er las 'Die Glocke' vor.", 12, 24)
 --- datei rz.dh
 IMPORT "regex"
 IMPORT "{sammlung}/../../../kern/text.dh"
@@ -483,6 +502,9 @@ nichts
 [„ging“/dann …]
 nichts
 [, „so“ war’s]
+nichts
+[‚Die Glocke‘ und Hans’ Hut.]
+[‚Die Glocke‘.]
 nichts
 
 === anrede im foermlichen brief
