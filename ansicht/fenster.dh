@@ -462,6 +462,10 @@ GTK_ADD_CLASS(ueberFilter, "filterleiste")
 DIM ueberTitel AS GTKWIDGET = GTK_LABEL("DAS GANZE BUCH")
 GTK_ADD_CLASS(ueberTitel, "bandtitel")
 GTK_SET_PROPERTY(ueberTitel, "ellipsize", "end")    ' wie in ueberschrift
+' gesperrte Worte misst GTK zu schmal; hier fuellt der Titel seine Zeile nicht,
+' ohne Mindestbreite stuende "DAS GANZE BU..." da
+GTK_SET_PROPERTY(ueberTitel, "width-chars", 21)
+GTK_SET_PROPERTY(ueberTitel, "xalign", 0.0)
 GTK_ADD(ueberFilter, ueberTitel)
 ' nur auf dem Zeitstrahl: was seine Reihen sind
 DIM strangWahl AS GTKWIDGET = GTK_BOX(FALSE, 0)

@@ -80,8 +80,14 @@ SUB probePinnSchritt()
             GTK_SET_TEXT(infoKurz, !"Zwei am Hang.\nMehr nicht.")
             beiSignal("info_getippt", "changed")
         CASE 4
-            ' nach der Ruhe gesichert
+            ' nach der Ruhe gesichert; steht der Titel ganz da, sieht er ohne
+            ' Kuerzen genauso aus
+            GTK_SNAPSHOT(ueberTitel, datenOrdner + "/titel1.png")
+            GTK_SET_PROPERTY(ueberTitel, "ellipsize", "none")
         CASE 5
+            GTK_SNAPSHOT(ueberTitel, datenOrdner + "/titel2.png")
+            GTK_SET_PROPERTY(ueberTitel, "ellipsize", "end")
+            PRINT "Titel ganz: "; MD5_FILE$(datenOrdner + "/titel1.png") = MD5_FILE$(datenOrdner + "/titel2.png")
             pinnLesen("Angaben")
             ' ziehen: vor die andere Karte, und dieselbe dahin, wo sie schon ist
             pinnZiehen(3, "2", 0.2, 0.9)
