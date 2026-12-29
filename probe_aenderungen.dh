@@ -253,6 +253,19 @@ SUB probeAenderungenSchritt()
             aeTippen("- Mehl" + LF + "Eier")
             aeSehen("Liste vorn")
             PRINT "Absatzart: "; absatzArtBei$(letzterText, 5)
+            ' laenger geloescht: Strg+Z fuehrt nie auf einen Text, in dem ein
+            ' Buchstabe ohne Marke fehlt
+            DIM lz AS INTEGER
+            textSetzen("Der {++neue ++}Hund bellt.")
+            GTK_TEXT_SET_CURSOR(blatt, 7)
+            FOR lz = 1 TO 7
+                aeTaste("Delete")
+            NEXT
+            aeSehen("Lang geloescht")
+            FOR lz = 1 TO 4
+                aeZurueck()
+                PRINT "  zurueck: "; abgelehnt$(GTK_GET_TEXT$(blatt)); " "; angenommen$(GTK_GET_TEXT$(blatt))
+            NEXT
             ' ein neuer Punkt mitten in der Liste: verfolgt bleiben die Zahlen dahinter
             textSetzen("1. eins" + LF + "2. zwei")
             GTK_TEXT_SET_CURSOR(blatt, 7)

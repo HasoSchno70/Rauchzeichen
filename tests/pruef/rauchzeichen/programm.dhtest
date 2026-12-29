@@ -3899,6 +3899,11 @@ Liste: Vorn.{++/- Brot/- Salz/- []++}
 Liste zu Ende: Vorn.{++/- Brot/- Salz/Aus.[]++}
 Liste vorn: {++- Mehl/- Eier[]++}Hinten.
 Absatzart: liste
+Lang geloescht: Der {--Hu--}[]nd bellt.
+  zurueck: Der Hund bellt. Der und bellt.
+  zurueck: Der Hund bellt. Der Hund bellt.
+  zurueck: Der Hund bellt. Der  Hund bellt.
+  zurueck: Der Hund bellt. Der neue Hund bellt.
 Punkt dazwischen: 1. eins{++/2. neu[]++}/2. zwei
 Neue Ueberschrift: {++## He[]im/++}Am 9. kam sie.
 Sie abgelehnt: []Am 9. kam sie.

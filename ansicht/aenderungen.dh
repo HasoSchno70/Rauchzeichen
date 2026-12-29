@@ -114,6 +114,7 @@ END SUB
 ' drei Schritte) und von dort in einem nach `ziel`. FALSE = ging nicht; dann
 ' steht alles wieder wie vorher.
 FUNCTION aendEinSchritt(vorher AS STRING, ziel AS STRING) AS BOOLEAN
+    DIM jetzt AS STRING = GTK_GET_TEXT$(blatt)
     DIM n AS INTEGER = 0
     WHILE n < 3
         IF NOT GTK_TEXT_UNDO(blatt) THEN EXIT WHILE
@@ -127,7 +128,14 @@ FUNCTION aendEinSchritt(vorher AS STRING, ziel AS STRING) AS BOOLEAN
         GTK_TEXT_REDO(blatt)
         n = n - 1
     WEND
-    RETURN FALSE
+    ' Beim Loeschen haengt GTK die Taste an die vorige: der Schritt faengt weiter
+    ' vorn an. Bliebe er stehen, fuehrte Strg+Z auf einen Text, in dem der
+    ' Buchstabe ohne Marke fehlt.
+    IF LEN(jetzt) >= LEN(vorher) THEN RETURN FALSE
+    IF NOT GTK_TEXT_UNDO(blatt) THEN RETURN FALSE
+    blattAngleichen(GTK_GET_TEXT$(blatt), vorher)
+    blattAngleichen(vorher, ziel)
+    RETURN TRUE
 END FUNCTION
 
 ' Ein Wort fuer ein anderes (Synonyme, Berichtigen, Ersetzen): verfolgt, wenn
