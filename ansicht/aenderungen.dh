@@ -2,8 +2,8 @@
 ' annehmen, ablehnen, von einer zur naechsten. Der Kern steht in
 ' kern/aenderungen.dh; ob verfolgt wird, sagt `aendVerfolgen` (main.dh).
 '
-' Verfolgt wird, was von Hand kommt -- eine Taste am Blatt oder Einfuegen --
-' und was ein Wort fuer ein anderes setzt (Synonyme, Berichtigen, Ersetzen,
+' Verfolgt wird, was von Hand kommt -- eine Taste am Blatt, Einfuegen, Text
+' mit der Maus ziehen -- und was ein Wort fuer ein anderes setzt (Synonyme, Berichtigen, Ersetzen,
 ' ueber blattErsetzen). Was das Programm selbst am Blatt richtet (Kapitel am
 ' Stueck, Notizen abhaken, Formatieren), bleibt, wie es ist.
 
@@ -12,10 +12,28 @@ DIM aendTasteZeit AS INTEGER = 0      ' ... und wann
 
 CONST AEND_TASTE_MS = 1000
 
+DIM aendZugVon AS INTEGER = -1        ' mit der Maus gezogen wird das Markierte von ...
+DIM aendZugBis AS INTEGER = -1        ' ... bis
+DIM aendFiel AS BOOLEAN = FALSE       ' auf das Blatt fiel Text (kopiert, oder von woanders)
+
 ' Vor GTK: welche Taste (die Ruecktaste trifft das Zeichen davor)
 FUNCTION aendTasteMerken(w AS GTKWIDGET) AS BOOLEAN
     aendTaste = GTK_EVENT_GET_KEY$()
     aendTasteZeit = MILLIS()
+    RETURN FALSE
+END FUNCTION
+
+' Das Ziehen faengt an: was gezogen wird, ist jetzt markiert
+FUNCTION aendZugMerken(w AS GTKWIDGET) AS BOOLEAN
+    aendZugVon = GTK_TEXT_GET_SELECTION_START(blatt)
+    aendZugBis = GTK_TEXT_GET_SELECTION_END(blatt)
+    RETURN FALSE
+END FUNCTION
+
+' Text faellt aufs Blatt, gleich fuegt GTK ihn ein (innerhalb des Blatts
+' verschiebt das Modul gtk selbst, dann kommt das hier nicht)
+FUNCTION aendFallMerken(w AS GTKWIDGET) AS BOOLEAN
+    aendFiel = TRUE
     RETURN FALSE
 END FUNCTION
 
@@ -33,7 +51,39 @@ SUB aendNachziehen(vorher AS STRING, rueck AS BOOLEAN)
     DIM nach AS INTEGER = GTK_TEXT_GET_CURSOR(blatt)
     ' in einer Tabelle nicht: die Marken braechten ihre Spalten durcheinander
     IF tabelleIn(jetzt, nach) <> NIL THEN RETURN
-    DIM v AS Verfolgt = verfolgt(vorher, jetzt, nach, rueck)
+    aendSetzen(vorher, verfolgt(vorher, jetzt, nach, rueck))
+END SUB
+
+' War die letzte Aenderung ein Zug mit der Maus? Dann, wohin (in `vorher`), sonst -1
+FUNCTION aendZugZiel(vorher AS STRING) AS INTEGER
+    DIM von AS INTEGER = aendZugVon
+    aendZugVon = -1
+    IF von < 0 THEN RETURN -1
+    RETURN gezogenNach(vorher, von, aendZugBis, GTK_GET_TEXT$(blatt), GTK_TEXT_GET_CURSOR(blatt))
+END FUNCTION
+
+' Mit der Titelzeile einer Szene darin (Kapitel am Stueck) laesst sich nichts
+' ziehen: sie bleibt, wo sie ist, und der Text liefe um sie herum
+FUNCTION aendZugZurueck(vorher AS STRING, von AS INTEGER, bis AS INTEGER) AS BOOLEAN
+    IF NOT GTK_TEXT_UNDO(blatt) THEN RETURN FALSE
+    IF GTK_GET_TEXT$(blatt) <> vorher THEN
+        GTK_TEXT_REDO(blatt)
+        RETURN FALSE
+    END IF
+    GTK_TEXT_SELECT(blatt, von, bis)
+    tippStand = vorher
+    melden("Über die Titelzeile einer Szene hinweg lässt sich Text nicht ziehen")
+    RETURN TRUE
+END FUNCTION
+
+' Nach einem Zug: an der alten Stelle geloescht, an der neuen eingefuegt
+SUB aendVerschieben(vorher AS STRING, von AS INTEGER, bis AS INTEGER, ziel AS INTEGER)
+    IF tabelleIn(vorher, von) <> NIL OR tabelleIn(vorher, ziel) <> NIL THEN RETURN
+    aendSetzen(vorher, verschoben(vorher, von, bis, ziel))
+END SUB
+
+' Statt der letzten Aenderung an `vorher` ihre verfolgte Fassung, als ein Schritt
+SUB aendSetzen(vorher AS STRING, v AS Verfolgt)
     IF v = NIL THEN RETURN
     ' ueber die Naht zweier Szenen nicht
     IF INSTR(v.text, NAHT) >= 0 AND LEN([a FOR a IN aenderungenIn(v.text) WHERE INSTR(MID$(v.text, a.von, a.bis - a.von), NAHT) >= 0]) > 0 THEN RETURN
@@ -235,3 +285,5 @@ FUNCTION aendZaehler$(t AS STRING) AS STRING
 END FUNCTION
 
 GTK_CONNECT(blatt, "key-press-event", aendTasteMerken)
+GTK_CONNECT(blatt, "drag-begin", aendZugMerken)
+GTK_CONNECT(blatt, "drag-data-received", aendFallMerken)

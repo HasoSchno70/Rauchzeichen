@@ -54,6 +54,29 @@ SUB kaSperre(was AS STRING)
     PRINT was; ": "; aus
 END SUB
 
+' Mit der Maus gezogen, a..b nach z, mit "Aenderungen verfolgen"; danach Strg+Z
+SUB kaZug(was AS STRING, a AS INTEGER, b AS INTEGER, z AS INTEGER)
+    DIM vor AS STRING = GTK_GET_TEXT$(blatt)
+    aendVerfolgen = TRUE
+    tippStand = vor
+    GTK_TEXT_SELECT(blatt, a, b)
+    aendZugMerken(blatt)
+    GTK_TEXT_MOVE_SELECTION(blatt, z)
+    beiSignal("getippt", "changed")
+    beiSignal("tippen", "timeout")
+    DIM blieb AS BOOLEAN = GTK_GET_TEXT$(blatt) = vor
+    textHolen()
+    auszeichnen()
+    kaSperre(was)
+    IF blieb THEN
+        PRINT "  Meldung: "; GTK_GET_TEXT$(statusLinks); " | markiert "; GTK_TEXT_GET_SELECTION_START(blatt) = a AND GTK_TEXT_GET_SELECTION_END(blatt) = b
+    ELSE
+        beiSignal("rueckgaengig", "activate")
+        PRINT "  ein Schritt zurueck: "; GTK_GET_TEXT$(blatt) = vor
+    END IF
+    aendVerfolgen = FALSE
+END SUB
+
 SUB probeKapitelSchritt()
     schritt = schritt + 1
     DIM i AS INTEGER
@@ -297,6 +320,9 @@ SUB probeKapitelSchritt()
             projektKlick(1)
             kaHin(1, 3)
             kaTippen("xx")
+            kaZug("In die naechste Szene", stuecke[0].ab, stuecke[0].ab + 5, stuecke[1].ab + 6)
+            kaZug("Und nach vorn", stuecke[1].ab + 6, stuecke[1].ab + 11, stuecke[0].ab)
+            kaZug("Mit Titelzeile", stuecke[0].ab + 5, stuecke[1].ab + 4, stuecke[1].ab + 8)
             beiSignal("beenden", "activate")
             RETURN
     END SELECT

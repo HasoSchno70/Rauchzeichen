@@ -385,6 +385,11 @@ Er {--ging--}{++kam++} heim. Das {++alte ++}Haus stand.
   Ersetzen, auch im ganzen Projekt. Wer in Neuem tippt oder löscht, ändert nur
   das Neue; wer in Gelöschtem löscht, trifft das Zeichen daneben. `Strg+Z` nimmt
   einen Anschlag samt seinen Zeichen in einem Schritt zurück.
+- **Mit der Maus gezogen:** Markierten Text an eine andere Stelle zu ziehen, ist
+  auch eine Änderung: an der alten Stelle steht er gelöscht, an der neuen
+  eingefügt. Was selbst erst eingefügt war, zieht einfach um. Nimmt man nur eine
+  der beiden an, steht er danach zweimal da oder gar nicht; also beide annehmen
+  oder beide ablehnen.
 - **Von einer zur nächsten:** `Alt+Bild↓` und `Alt+Bild↑` springen zur nächsten
   und vorigen Änderung und markieren sie. *Annehmen* und *Ablehnen* gelten der
   Änderung an der Schreibmarke (oder allen in der Auswahl), danach steht die

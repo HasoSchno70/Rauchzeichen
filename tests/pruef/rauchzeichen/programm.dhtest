@@ -2613,6 +2613,12 @@ In „Leer“ steht noch keine Szene 4
 TRUE <Oben ist es kalt.>
 Zurueck zur Szene: Szene 0 | Vier @5 TRUE | geaendert FALSE | Haken FALSE FALSE
     Oben ist es kalt.
+In die naechste Szene: #######{--Rauk --}sagte, dass er kommt. Von draussen.########Da:xx {++Rauk ++}Anna fern sieht Rauko.########Anna ging in das Haus.
+  ein Schritt zurueck: TRUE
+Und nach vorn: #######{++Anna ++}Rauk sagte, dass er kommt. Von draussen.########Da:xx {--Anna --}fern sieht Rauko.########Anna ging in das Haus.
+  ein Schritt zurueck: TRUE
+Mit Titelzeile: #######Rauk sagte, dass er kommt. Von draussen.########Da:xx Anna fern sieht Rauko.########Anna ging in das Haus.
+  Meldung: Über die Titelzeile einer Szene hinweg lässt sich Text nicht ziehen | markiert TRUE
 Ende.
 
 === vorlesen: ab der marke, das markierte, anhalten, ein kapitel
@@ -3815,4 +3821,17 @@ Andere Woerter: 1 0 0 1
 Nicht verfolgt: Er {--ging--}{++kam++} heim.x[]
 Unten: 4 Wörter · 13 Zeichen · ca. 1 Min. Lesezeit · 2 Änderungen
 Vom Programm: []Ganz neu.
+Gezogen: Der {--alte --}Hund bellt {++alte []++}laut.
+  ein Schritt zurueck: TRUE
+Nach vorn: Der {++bellt []++}alte Hund/{--bellt --}laut.
+  ein Schritt zurueck: TRUE
+In Geloeschtes: Der {--alte --}Hund {--be--}{++alte []++}{--llt--} laut.
+  ein Schritt zurueck: TRUE
+Aus Neuem: Der Hund bellt {++alte []++}laut.
+  ein Schritt zurueck: TRUE
+Danach getippt: {++x[]++}Der {++alte ++}Hund bellt laut.
+Nicht gezogen: Eins{++s[]++} zwei.
+Hineingefallen: {++Null []++}Eins{++s++} zwei.
+Ohne Verfolgen: Der Hund bellt alte []laut.
+  ein Schritt zurueck: TRUE
 Ende.

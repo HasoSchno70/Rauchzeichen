@@ -52,6 +52,21 @@ SUB aeZurueck()
     beiSignal("tippen", "timeout")
 END SUB
 
+' Mit der Maus gezogen: `was` vor `wohin`, in einem frisch gesetzten Text. GTK
+' meldet erst den Anfang, dann verschiebt das Modul. Danach ein Strg+Z.
+SUB aeZug(name AS STRING, text AS STRING, was AS STRING, wohin AS STRING)
+    textSetzen(text)
+    DIM a AS INTEGER = INSTR(text, was)
+    GTK_TEXT_SELECT(blatt, a, a + LEN(was))
+    aendZugMerken(blatt)
+    GTK_TEXT_MOVE_SELECTION(blatt, INSTR(text, wohin))
+    beiSignal("getippt", "changed")
+    beiSignal("tippen", "timeout")
+    aeSehen(name)
+    aeZurueck()
+    PRINT "  ein Schritt zurueck: "; GTK_GET_TEXT$(blatt) = text
+END SUB
+
 SUB aeBefehl(tag AS STRING)
     beiSignal(tag, "activate")
 END SUB
@@ -184,6 +199,31 @@ SUB probeAenderungenSchritt()
             aeBefehl("verfolgen")
             textSetzen("Ganz neu.")
             aeSehen("Vom Programm")
+            aeZug("Gezogen", "Der alte Hund bellt laut.", "alte ", "laut")
+            aeZug("Nach vorn", "Der alte Hund" + LF + "bellt laut.", "bellt ", "alte")
+            aeZug("In Geloeschtes", "Der alte Hund {--bellt--} laut.", "alte ", "llt")
+            aeZug("Aus Neuem", "Der {++alte ++}Hund bellt laut.", "alte ", "laut")
+            ' nach dem Zug wird wieder getippt wie sonst
+            GTK_TEXT_SET_CURSOR(blatt, 0)
+            aeTippen("x")
+            aeSehen("Danach getippt")
+            ' angefangen und wieder losgelassen: das Naechste ist kein Zug
+            textSetzen("Eins zwei.")
+            GTK_TEXT_SELECT(blatt, 0, 4)
+            aendZugMerken(blatt)
+            GTK_TEXT_SET_CURSOR(blatt, 4)
+            aeTippen("s")
+            aeSehen("Nicht gezogen")
+            ' Strg beim Ziehen, oder aus einem anderen Feld: GTK fuegt es ein
+            GTK_TEXT_SET_CURSOR(blatt, 0)
+            aendFallMerken(blatt)
+            GTK_TEXT_INSERT(blatt, "Null ")
+            beiSignal("getippt", "changed")
+            beiSignal("tippen", "timeout")
+            aeSehen("Hineingefallen")
+            GTK_SET_CHECKED(pVerfolgen, FALSE)
+            aeBefehl("verfolgen")
+            aeZug("Ohne Verfolgen", "Der alte Hund bellt laut.", "alte ", "laut")
             beiSignal("beenden", "activate")
             RETURN
     END SELECT

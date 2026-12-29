@@ -225,11 +225,22 @@ END SUB
 ' Aenderungen verfolgt, kommt danach, was von Hand geschah, in seine Marken.
 SUB tippen()
     DIM vorher AS STRING = tippStand
-    DIM vonHand AS BOOLEAN = einfuegenKam OR aendVonHand()
+    DIM vonHand AS BOOLEAN = einfuegenKam OR aendFiel OR aendVonHand()
     DIM rueck AS BOOLEAN = aendTaste = "BackSpace"
+    DIM zugVon AS INTEGER = aendZugVon
     aendTaste = ""
+    aendFiel = FALSE
     tippenHelfen()
-    IF aendVerfolgen AND vonHand THEN aendNachziehen(vorher, rueck)
+    DIM ziel AS INTEGER = aendZugZiel(vorher)
+    IF ziel >= 0 THEN
+        IF INSTR(MID$(vorher, zugVon, aendZugBis - zugVon), NAHT) >= 0 THEN
+            IF aendZugZurueck(vorher, zugVon, aendZugBis) THEN RETURN
+        END IF
+        vonHand = TRUE
+        IF aendVerfolgen THEN aendVerschieben(vorher, zugVon, aendZugBis, ziel)
+    ELSEIF aendVerfolgen AND vonHand THEN
+        aendNachziehen(vorher, rueck)
+    END IF
     ' wer schreibt, dem gilt Strg+Z wieder dem Blatt, nicht dem Umstellen davor
     IF vonHand AND tippStand <> vorher THEN
         umzuegeAmBlatt = []

@@ -190,3 +190,66 @@ IMPORT "{sammlung}/_aenderungen.dh"
 {--a--}{++x++} b {++x++} {--a--} {~~c~>x~~} {--a--}{++x++}
 {--a--} b  {--a--} {--c--} {--a--}
 x b x  x x | a b  a c a
+
+=== mit der maus gezogen: alt geloescht, neu eingefuegt
+IMPORT "rz.dh"
+' das Stueck in [ ] an die Stelle ^ ziehen, wie es das Blatt meldet
+SUB ziehe(bild AS STRING)
+    DIM ohne AS STRING = REPLACE$(bild, "^", "")
+    DIM a AS INTEGER = INSTR(ohne, "[")
+    DIM b AS INTEGER = INSTR(ohne, "]") - 1
+    DIM t AS STRING = REPLACE$(REPLACE$(ohne, "[", ""), "]", "")
+    DIM z AS INTEGER = INSTR(REPLACE$(REPLACE$(bild, "[", ""), "]", ""), "^")
+    DIM rest AS STRING = LEFT$(t, a) + MID$(t, b)
+    DIM p AS INTEGER = IIF(z > a, z - (b - a), z)
+    DIM jetzt AS STRING = LEFT$(rest, p) + MID$(t, a, b - a) + MID$(rest, p)
+    DIM wohin AS INTEGER = gezogenNach(t, a, b, jetzt, p + b - a)
+    IF wohin <> z THEN PRINT "FALSCHES ZIEL "; wohin; " statt "; z
+    DIM v AS Verfolgt = verschoben(t, a, b, wohin)
+    DIM neu AS STRING = LEFT$(t, v.von) + v.text + MID$(t, v.bis)
+    PRINT zeigMarke$(neu, v.marke); " | "; abgelehnt$(neu) = abgelehnt$(t); " | "; REPLACE$(angenommen$(neu), LF, "¶")
+END SUB
+ziehe("Der [alte ]Hund bellt ^laut.")
+ziehe("Der ^alte Hund bellt [laut].")
+ziehe("^Der alte Hund[ bellt].")
+ziehe("Der [alte ]Hund bellt^")
+' ueber Zeilen und Absaetze
+ziehe("Eins." + LF + "[Zwei." + LF + "]Drei." + LF + "^Vier.")
+' Eingefuegtes zieht um, es bleibt nichts Leeres stehen
+ziehe("Der {++[alte ]++}Hund bellt ^laut.")
+ziehe("Der [{++alte ++}]Hund bellt ^laut.")
+ziehe("Der {++sehr [alte ]++}Hund bellt ^laut.")
+' in Eingefuegtes und in Geloeschtes hinein
+ziehe("Der [alte ]Hund {++be^llt++} laut.")
+ziehe("Der [alte ]Hund {--be^llt--} laut.")
+ziehe("Der [alte ]Hund {~~be^llt~>jault~~} laut.")
+' Geloeschtes bleibt, wo es ist
+ziehe("Der [alte {--graue --}]Hund bellt ^laut.")
+ziehe("Der {--[alte ]--}Hund bellt ^laut.")
+' eine halbe Marke, und mitten in ihre Zeichen
+ziehe("Der [{++al]te ++}Hund bellt ^laut.")
+ziehe("Der [alte ]Hund {+^+bellt++} laut.")
+' gleich neben eine andere Aenderung
+ziehe("Der [alte ]{--graue --}Hund^{++ hier++}.")
+' etwas anderes als ein Zug
+PRINT gezogenNach("abcdef", 0, 2, "cdabef", 4); " "; gezogenNach("abcdef", 0, 2, "cdabef", 3); " "; gezogenNach("abcdef", 0, 2, "abcdef", 2); " "; gezogenNach("abcdef", 0, 2, "cdabe", 4); " "; gezogenNach("abcdef", 2, 2, "abcdef", 4); " "; gezogenNach("abcdef", 5, 9, "abcdef", 4)
+--- datei rz.dh
+IMPORT "{sammlung}/_aenderungen.dh"
+--- erwartet
+Der {--alte --}Hund bellt {++alte |++}laut. | TRUE | Der Hund bellt alte laut.
+Der {++laut|++}alte Hund bellt {--laut--}. | TRUE | Der lautalte Hund bellt .
+{++ bellt|++}Der alte Hund{-- bellt--}. | TRUE |  belltDer alte Hund.
+Der {--alte --}Hund bellt{++alte |++} | TRUE | Der Hund belltalte 
+Eins.¶{--Zwei.¶--}Drei.¶{++Zwei.¶|++}Vier. | TRUE | Eins.¶Drei.¶Zwei.¶Vier.
+Der Hund bellt {++alte |++}laut. | TRUE | Der Hund bellt alte laut.
+Der Hund bellt {++alte |++}laut. | TRUE | Der Hund bellt alte laut.
+Der {++sehr ++}Hund bellt {++alte |++}laut. | TRUE | Der sehr Hund bellt alte laut.
+Der {--alte --}Hund {++bealte |llt++} laut. | TRUE | Der Hund bealte llt laut.
+Der {--alte --}Hund {--be--}{++alte |++}{--llt--} laut. | TRUE | Der Hund alte  laut.
+Der {--alte --}Hund {--be--}{++alte |++}{--llt--}{++jault++} laut. | TRUE | Der Hund alte jault laut.
+Der {--alte graue --}Hund bellt {++alte |++}laut. | TRUE | Der Hund bellt alte laut.
+Der {--alte --}Hund bellt |laut. | TRUE | Der Hund bellt laut.
+Der {++te ++}Hund bellt {++al|++}laut. | TRUE | Der te Hund bellt allaut.
+Der {--alte --}Hund {++alte |bellt++} laut. | TRUE | Der Hund alte bellt laut.
+Der {--alte graue --}Hund{++alte | hier++}. | TRUE | Der Hundalte  hier.
+4 -1 -1 -1 -1 -1

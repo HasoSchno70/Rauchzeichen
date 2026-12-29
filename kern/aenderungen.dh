@@ -550,3 +550,54 @@ FUNCTION verfolgt(vorher AS STRING, jetzt AS STRING, nach AS INTEGER, rueck AS B
     END IF
     RETURN NEW Verfolgt(von, bis, neu, marke)
 END FUNCTION
+
+' Mit der Maus gezogen: von..bis aus `vorher` steht in `jetzt` woanders, die
+' Marke `nach` gleich dahinter. Liefert, wohin (eine Stelle in `vorher`), oder
+' -1, wenn etwas anderes geschah.
+FUNCTION gezogenNach(vorher AS STRING, von AS INTEGER, bis AS INTEGER, jetzt AS STRING, nach AS INTEGER) AS INTEGER
+    DIM n AS INTEGER = bis - von
+    DIM p AS INTEGER = nach - n
+    IF n <= 0 OR von < 0 OR bis > LEN(vorher) OR p < 0 OR p = von OR LEN(jetzt) <> LEN(vorher) THEN RETURN -1
+    DIM rest AS STRING = LEFT$(vorher, von) + MID$(vorher, bis)
+    IF jetzt <> LEFT$(rest, p) + MID$(vorher, von, n) + MID$(rest, p) THEN RETURN -1
+    RETURN IIF(p < von, p, p + n)
+END FUNCTION
+
+' von..bis nach `ziel` gezogen, verfolgt: an der alten Stelle geloescht, an der
+' neuen eingefuegt. Was selbst erst eingefuegt war, zieht einfach um; schon
+' Geloeschtes bleibt, wo es ist. Faellt es in Geloeschtes, teilt es dieses.
+FUNCTION verschoben(vorher AS STRING, von AS INTEGER, bis AS INTEGER, ziel AS INTEGER) AS Verfolgt
+    DIM ab AS INTEGER = MIN(von, ziel)
+    DIM ende AS INTEGER = MAX(bis, ziel)
+    DIM marken AS ARRAY OF Aendermarke = aenderungenIn(vorher)
+    DIM a AS Aendermarke
+    ' keine Aenderung halb, und die daneben mit: gleiche werden eine
+    FOR EACH a IN marken
+        IF a.von <= ende AND a.bis >= ab THEN
+            ab = MIN(ab, a.von)
+            ende = MAX(ende, a.bis)
+        END IF
+    NEXT
+    DIM st AS Aenderstueck = NEW Aenderstueck()
+    st.stLesen(vorher, ab, ende, marken)
+    DIM la AS INTEGER = st.lage[von - ab]
+    DIM lb AS INTEGER = st.lage[bis - ab]
+    DIM lz AS INTEGER = st.lage[ziel - ab]
+    DIM zug AS ARRAY OF STRING = [st.zeichen[i] FOR i IN RANGE(la, lb) WHERE st.stand[i] < 2]
+    DIM j AS INTEGER
+    FOR j = lb - 1 TO la STEP -1
+        IF st.stand[j] = 0 THEN
+            st.stand[j] = 2
+        ELSEIF st.stand[j] = 1 THEN
+            st.stWeg(j)
+            IF lz > j THEN lz = lz - 1
+        END IF
+    NEXT
+    FOR j = 0 TO LEN(zug) - 1
+        ARRAY_INSERT(st.zeichen, lz + j, zug[j])
+        ARRAY_INSERT(st.stand, lz + j, 1)
+    NEXT
+    DIM neu AS STRING = st.stText()
+    DIM marke AS INTEGER = ab + IIF(LEN(zug) > 0, st.stHinter(lz + LEN(zug) - 1), st.stVor(lz, LEN(neu)))
+    RETURN NEW Verfolgt(ab, ende, neu, marke)
+END FUNCTION
