@@ -22,3 +22,57 @@ FUNCTION mitEndung$(pfad AS STRING) AS STRING
     IF INSTR(BASENAME(pfad), ".") >= 0 THEN RETURN pfad
     RETURN pfad + ".md"
 END FUNCTION
+
+' --- Lesen --------------------------------------------------------------------
+
+' War die zuletzt gelesene Datei in einer alten Kodierung? Geschrieben wird immer UTF-8.
+DIM textWarAlt AS BOOLEAN = FALSE
+
+' Ein Text, wie er auch heissen mag: UTF-8, sonst "Unicode" aus dem alten
+' Editor (UTF-16 mit Kennung), sonst die alte Windows-Kodierung. Was gar kein
+' Text ist, ist ein Fehler, der die Datei nennt.
+FUNCTION textLesen$(pfad AS STRING) AS STRING
+    DIM t AS STRING = ""
+    textWarAlt = FALSE
+    TRY
+        t = READALL(pfad)
+    CATCH e
+        t = altLesen$(pfad)
+        textWarAlt = TRUE
+    END TRY
+    ' ganz alte Macs trennen die Zeilen nur mit CR
+    RETURN IIF(INSTR(t, CHR$(10)) < 0, REPLACE$(t, CHR$(13), CHR$(10)), t)
+END FUNCTION
+
+FUNCTION altLesen$(pfad AS STRING) AS STRING
+    DIM b AS BUFFER = READALL_BYTES(pfad)
+    DIM t AS STRING
+    DIM vorn AS INTEGER = 0
+    IF BUFFER_LEN(b) >= 2 THEN vorn = BUFFER_GET(b, 0) * 256 + BUFFER_GET(b, 1)
+    IF vorn = 0xFFFE OR vorn = 0xFEFF THEN
+        t = utf16Text$(b, IIF(vorn = 0xFFFE, 0, 1))
+    ELSE
+        t = READALL(pfad, "cp1252")
+    END IF
+    IF REGEX_TEST(t, "[\x00-\x08\x0E-\x1F]") THEN THROW "„" + BASENAME(pfad) + "“ ist kein Text, der sich lesen lässt."
+    RETURN t
+END FUNCTION
+
+' `klein`: in welchem Byte eines Zeichens die hoeheren Stellen NICHT stehen
+FUNCTION utf16Text$(b AS BUFFER, klein AS INTEGER) AS STRING
+    DIM aus AS ARRAY OF STRING
+    DIM hoch AS INTEGER = 0             ' erste Haelfte eines Zeichens aus zweien (Emoji)
+    DIM i AS INTEGER
+    FOR i = 2 TO BUFFER_LEN(b) - 2 STEP 2
+        DIM c AS INTEGER = BUFFER_GET(b, i + klein) + 256 * BUFFER_GET(b, i + 1 - klein)
+        IF c >= 0xD800 AND c < 0xDC00 THEN
+            hoch = c
+        ELSEIF c >= 0xDC00 AND c < 0xE000 THEN
+            IF hoch > 0 THEN ARRAY_PUSH(aus, CHR$(0x10000 + (hoch - 0xD800) * 1024 + c - 0xDC00))
+            hoch = 0
+        ELSE
+            ARRAY_PUSH(aus, CHR$(c))
+        END IF
+    NEXT
+    RETURN JOIN$(aus, "")
+END FUNCTION

@@ -80,7 +80,7 @@ FUNCTION nbDateiSetzen(p AS STRING, leise AS BOOLEAN = FALSE) AS BOOLEAN
         IF istFremd(p) THEN
             t = wordText$(fremdLesen(p))
         ELSE
-            t = READALL(p)
+            t = textLesen$(p)
         END IF
     CATCH e
         IF NOT leise THEN GTK_MESSAGE$(fenster, "„" + BASENAME(p) + "“ ließ sich nicht öffnen:" + LF + e, "error")

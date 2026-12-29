@@ -63,6 +63,10 @@ zusammen: Auch im kleinsten Fenster sind alle Bereiche da, ohne zu rollen.
   Text schlägt seine erste Zeile als Dateinamen vor. Gespeichert wird sicher:
   erst daneben, dann umbenannt – ein Abbruch lässt die alte Fassung ganz.
   Windows-Zeilenenden bleiben, wie sie sind.
+- **Texte aus alten Programmen** gehen auch auf: die alte Windows-Kodierung und
+  „Unicode“ aus dem alten Editor. Unten steht dann, dass beim Speichern UTF-8
+  daraus wird. Das gilt auch für Szenen, Karten und Recherche eines Buchs; eine
+  Datei, die gar kein Text ist, wird genannt und bleibt, wie sie ist.
 - **Automatisch sichern:** zwei Sekunden nach dem letzten Tippen landet der
   Text in seiner Datei (abschaltbar im Menü). Ein unbenannter Text wird als
   **Entwurf** im Datenordner gesichert und ist beim nächsten Start wieder da.

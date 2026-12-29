@@ -143,7 +143,7 @@ FUNCTION kartenLaden(p AS Projekt) AS ARRAY OF Karte
     IF DIR_EXISTS(ordner) THEN
         DIM n AS STRING
         FOR EACH n IN DIR_LIST(ordner, "*.md")
-            karteEinordnen(karten, karteAusText(KARTEN_ORDNER + "/" + BASENAME(n), READALL(ordner + "/" + BASENAME(n))))
+            karteEinordnen(karten, karteAusText(KARTEN_ORDNER + "/" + BASENAME(n), textLesen$(ordner + "/" + BASENAME(n))))
         NEXT
     END IF
     RETURN karten

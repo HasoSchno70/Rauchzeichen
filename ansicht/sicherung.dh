@@ -240,7 +240,7 @@ END SUB
 FUNCTION platteAnders() AS BOOLEAN
     IF pfad = "" OR NOT FILE_EXISTS(pfad) THEN RETURN FALSE
     TRY
-        DIM da AS STRING = READALL(pfad)
+        DIM da AS STRING = textLesen$(pfad)
         IF da = offenText$() THEN            ' dasselbe wie auf dem Blatt
             plattenText = da
             plattenDa = TRUE
@@ -310,7 +310,7 @@ END SUB
 FUNCTION andereLaden() AS BOOLEAN
     DIM neu AS STRING = ""
     TRY
-        neu = READALL(pfad)
+        neu = textLesen$(pfad)
     CATCH e
         melden("„" + BASENAME(pfad) + "“ lässt sich gerade nicht lesen")
         RETURN FALSE
@@ -349,7 +349,7 @@ END FUNCTION
 SUB andereVergleichen()
     DIM f AS Szenenfassung = NEW Szenenfassung()
     TRY
-        f.text = READALL(pfad)
+        f.text = textLesen$(pfad)
     CATCH e
         melden("„" + BASENAME(pfad) + "“ lässt sich gerade nicht lesen")
         RETURN

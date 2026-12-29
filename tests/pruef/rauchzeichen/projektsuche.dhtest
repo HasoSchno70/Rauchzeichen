@@ -78,9 +78,11 @@ zeig(projektSuchen(p, drei, "Rauk neu", "rauk", FALSE, TRUE))
 zeig(projektSuchen(p, drei, "Rauk neu", "rauk", TRUE, FALSE))
 zeig(projektSuchen(p, drei, "Rauk neu", "", FALSE, FALSE))
 FILE_DELETE("buch/szenen/Vier.md")
-' eine fehlende Datei ist leer, eine in fremder Kodierung laesst sich nicht lesen
+' eine fehlende Datei ist leer, eine in alter Kodierung gilt, und was kein Text ist, laesst sich nicht lesen
 zeig(projektSuchen(p, drei, "Rauk neu", "Rauk", FALSE, FALSE))
 WRITEALL("buch/szenen/Vier.md", "Rauk heißt so", "cp1252")
+zeig(projektSuchen(p, drei, "Rauk neu", "Rauk", FALSE, FALSE))
+WRITEALL_BYTES("buch/szenen/Vier.md", BUFFER_FROM_HEX("89660066"))
 zeig(projektSuchen(p, drei, "Rauk neu", "Rauk", FALSE, FALSE))
 --- datei rz.dh
 IMPORT "regex"
@@ -128,6 +130,7 @@ DIM drei AS Eintrag = p.liste[3]
 0: []
 0: []
 3: Eins@1,0,11 Drei@3,0 []
+4: Eins@1,0,11 Drei@3,0 Vier@4,0 []
 3: Eins@1,0,11 Drei@3,0 [Vier]
 
 === titel werden mit ersetzt

@@ -24,7 +24,7 @@ FUNCTION projektSichern() AS BOOLEAN
     TRY
         ' hat jemand anders die Gliederung geaendert, bleibt sein Stand in den Sicherungen
         IF FILE_EXISTS(projektDatei$(buch)) THEN
-            IF READALL(projektDatei$(buch)) <> gliederungPlatte THEN siSichern(TRUE)
+            IF textLesen$(projektDatei$(buch)) <> gliederungPlatte THEN siSichern(TRUE)
         END IF
         projektSpeichern(buch)
         gliederungPlatte = projektText$(buch)
@@ -223,7 +223,7 @@ SUB projektUebernehmen(p AS Projekt, szene AS INTEGER)
     swVergessen()
     noVergessen()
     buch = p
-    gliederungPlatte = READALL(projektDatei$(p))
+    gliederungPlatte = textLesen$(projektDatei$(p))
     umzuegeVergessen()
     projektOffen = TRUE
     kartenFuerProjekt()

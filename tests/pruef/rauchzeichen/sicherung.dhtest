@@ -55,6 +55,25 @@ Buch: Nebel #
   2026-12-13 09:10:00 | 2026-12-13 09.10.00.zip | szenen/Szene 1.md=Blatt eins szenen/Zwei.md=Blatt zwei!
   2026-12-13 09:00:00 | 2026-12-13 09.00.00.zip | szenen/Szene 1.md=Blatt eins szenen/Zwei.md=Blatt zwei
 
+=== ein text in alter kodierung und eine datei, die gar keiner ist, halten nichts auf
+IMPORT "rz.dh"
+datei("Nebel/projekt.rauch", !"Titel: Nebel\n\n- [A](szenen/A.md)\n")
+datei("Nebel/szenen/A.md", "Schön.")
+WRITEALL("Nebel/szenen/B.md", !"Böse.\n![Tal](bilder/tal.jpg)", "cp1252")
+datei("Nebel/bilder/tal.jpg", "Tal")
+DIM b AS BUFFER = BUFFER_NEW(3)
+BUFFER_SET(b, 0, 0x89)
+WRITEALL_BYTES("Nebel/szenen/C.md", b)
+DIM s AS Sicherungsplatz = sicherungsplatz("sich", "Nebel/projekt.rauch", TRUE)
+PRINT sicherungAnlegen(s, "", "", "2026-12-01 10:00:00"); " "; sicherungAnlegen(s, "", "", "2026-12-01 10:01:00")
+DIM z AS Sicherung = sicherungenVon(s)[0]
+PRINT ZIP_READ$(z.datei, "szenen/A.md"); " "; REPLACE$(ZIP_READ$(z.datei, "szenen/B.md"), LF, "/"); " "; BUFFER_LEN(ZIP_READ(z.datei, "szenen/C.md"))
+--- datei rz.dh
+IMPORT "{sammlung}/_sicherung.dh"
+--- erwartet
+TRUE FALSE
+Schön. Böse./![Tal](bilder/tal.jpg) 3
+
 === ein text und der entwurf, der noch keine datei hat
 IMPORT "rz.dh"
 DIR_CREATE("a")

@@ -272,6 +272,43 @@ Text: Liebe Leserin,
 dies ist ein kurzer Brief.
 Ende.
 
+=== eine datei aus einem alten windows-programm als argument
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- vorher
+WRITEALL("brief.txt", "Schöne Größe", "cp1252")
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-neustart
+{fall}/brief.txt
+--- enthaelt
+Neustart: brief.txt | 2 Wörter · 12 Zeichen · ca. 1 Min. Lesezeit | Geöffnet hh:mm – aus einer alten Kodierung, gespeichert wird als UTF-8
+Text: Schöne Größe
+
+=== eine solche datei im ordner der szenen sperrt das buch nicht
+IMPORT "rz.dh"
+--- datei rz.dh
+IMPORT "{sammlung}/../../../main.dh"
+--- datei buch/projekt.rauch
+Titel: Mein Buch
+
+- [Neu](szenen/neu.md)
+--- datei buch/szenen/neu.md
+Schöne neue Szene.
+--- vorher
+WRITEALL("buch/szenen/alt.md", "Böse Überraschung", "cp1252")
+--- umgebung
+RAUCHZEICHEN_DATEN={fall}/daten
+RAUCHZEICHEN_RUHE_MS=300
+--- argumente
+--probe-neustart
+{fall}/buch
+--- enthaelt
+Neustart: Neu | 3 Wörter · 18 Zeichen · ca. 1 Min. Lesezeit · Projekt 5 Wörter | Projekt geöffnet hh:mm
+
 === ohne argument kommt die zuletzt offene datei
 IMPORT "rz.dh"
 --- datei rz.dh

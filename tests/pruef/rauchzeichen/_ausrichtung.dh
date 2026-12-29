@@ -8,6 +8,7 @@ IMPORT "../../../kern/stilpruefung.dh"
 IMPORT "../../../kern/vorlesen.dh"
 IMPORT "../../../kern/trennung.dh"
 IMPORT "../../../kern/satz.dh"
+IMPORT "../../../kern/datei.dh"
 IMPORT "../../../kern/vorlagen.dh"
 IMPORT "../../../kern/drucken.dh"
 

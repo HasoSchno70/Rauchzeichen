@@ -401,7 +401,7 @@ END FUNCTION
 ' Wie er in der Datei steht; fehlt sie, ist er leer
 FUNCTION szenenPlatte$(p AS Projekt, e AS Eintrag) AS STRING
     IF NOT FILE_EXISTS(szenenPfad$(p, e)) THEN RETURN ""
-    RETURN READALL(szenenPfad$(p, e))
+    RETURN textLesen$(szenenPfad$(p, e))
 END FUNCTION
 
 FUNCTION eintragStelle(p AS Projekt, e AS Eintrag) AS INTEGER
@@ -423,7 +423,7 @@ END FUNCTION
 ' Laedt die Gliederung. Szenen, die im Ordner liegen und in ihr fehlen,
 ' kommen ans Ende (etwa von einem anderen Rechner dazukopiert).
 FUNCTION projektLaden(datei AS STRING) AS Projekt
-    DIM p AS Projekt = projektAusText(PATH_DIR(datei), READALL(datei))
+    DIM p AS Projekt = projektAusText(PATH_DIR(datei), textLesen$(datei))
     DIM ordner AS STRING = p.ordner + "/" + SZENEN_ORDNER
     IF DIR_EXISTS(ordner) THEN
         DIM n AS STRING

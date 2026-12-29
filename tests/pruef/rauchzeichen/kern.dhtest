@@ -129,6 +129,52 @@ FALSE
 erstes Mal
 ordner/geschichte.md ordner/brief.txt a.b/ohne.md
 
+=== texte aus alten programmen: cp1252, utf-16, nur cr; ein bild ist keiner
+IMPORT "rz.dh"
+SUB zeig(d AS STRING)
+    TRY
+        PRINT d; ": "; REPLACE$(REPLACE$(textLesen$(d), CHR$(13), ""), CHR$(10), "|"); " "; textWarAlt
+    CATCH e
+        PRINT d; ": "; e
+    END TRY
+END SUB
+' "Größe 😀" mit Kennung, `klein`: das niedere Byte zuerst
+SUB utf16Schreiben(d AS STRING, klein AS BOOLEAN)
+    DIM werte AS ARRAY OF INTEGER = [0xFEFF, 71, 114, 0xF6, 0xDF, 101, 32, 0xD83D, 0xDE00, 13, 10, 0x2013]
+    DIM b AS BUFFER = BUFFER_NEW(2 * LEN(werte))
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(werte) - 1
+        BUFFER_SET(b, 2 * i, IIF(klein, werte[i] MOD 256, werte[i] \ 256))
+        BUFFER_SET(b, 2 * i + 1, IIF(klein, werte[i] \ 256, werte[i] MOD 256))
+    NEXT
+    WRITEALL_BYTES(d, b)
+END SUB
+WRITEALL("alt.txt", !"Größe – „so“ …\r\nZwei", "cp1252")
+WRITEALL("neu.txt", !"Größe\r\nZwei")
+WRITEALL("mac.txt", !"Größe\rZwei")
+WRITEALL("leer.txt", "")
+utf16Schreiben("klein.txt", TRUE)
+utf16Schreiben("gross.txt", FALSE)
+DIM d AS STRING
+FOR EACH d IN ["alt.txt", "klein.txt", "gross.txt", "neu.txt", "mac.txt", "leer.txt"]
+    zeig(d)
+NEXT
+DIM bild AS BUFFER = BUFFER_NEW(4)
+BUFFER_SET(bild, 0, 0x89) : BUFFER_SET(bild, 1, 80)
+WRITEALL_BYTES("bild.txt", bild)
+zeig("bild.txt")
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+--- erwartet
+alt.txt: Größe – „so“ …|Zwei TRUE
+klein.txt: Größe 😀|– TRUE
+gross.txt: Größe 😀|– TRUE
+neu.txt: Größe|Zwei FALSE
+mac.txt: Größe|Zwei FALSE
+leer.txt:  FALSE
+bild.txt: „bild.txt“ ist kein Text, der sich lesen lässt.
+
 === einstellungen rundweg und kaputte datei
 IMPORT "rz.dh"
 einstLaden("e.ini")

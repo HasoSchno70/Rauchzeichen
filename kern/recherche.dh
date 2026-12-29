@@ -221,7 +221,7 @@ FUNCTION rechercheLaden(p AS Projekt, karten AS ARRAY OF Karte) AS ARRAY OF Rech
     IF DIR_EXISTS(ordner) THEN
         DIM n AS STRING
         FOR EACH n IN DIR_LIST(ordner, "*.md")
-            rechercheEinordnen(liste, rechercheAusText(RECHERCHE_ORDNER + "/" + BASENAME(n), READALL(ordner + "/" + BASENAME(n)), p, karten))
+            rechercheEinordnen(liste, rechercheAusText(RECHERCHE_ORDNER + "/" + BASENAME(n), textLesen$(ordner + "/" + BASENAME(n)), p, karten))
         NEXT
     END IF
     RETURN liste

@@ -1,6 +1,7 @@
 ' Gemeinsames der Faelle in scrivener.dhtest: Scrivener-Projekte, wie
 ' Scrivener 3 sie anlegt (Files/Data/<UUID>/...), und was daraus wird
 IMPORT "_rtf.dh"
+IMPORT "../../../kern/datei.dh"
 IMPORT "../../../kern/recherche.dh"
 IMPORT "../../../kern/zeitangabe.dh"
 IMPORT "../../../kern/fassungen.dh"

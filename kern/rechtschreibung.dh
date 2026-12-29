@@ -173,7 +173,7 @@ FUNCTION eigeneLaden(datei AS STRING) AS ARRAY OF STRING
     DIM aus AS ARRAY OF STRING
     IF NOT FILE_EXISTS(datei) THEN RETURN aus
     DIM z AS STRING
-    FOR EACH z IN SPLIT$(REPLACE$(READALL(datei), CR, ""), LF)
+    FOR EACH z IN SPLIT$(REPLACE$(textLesen$(datei), CR, ""), LF)
         IF TRIM$(z) <> "" AND LEFT$(TRIM$(z), 1) <> "#" THEN ARRAY_PUSH(aus, TRIM$(z))
     NEXT
     RETURN aus
@@ -183,7 +183,7 @@ END FUNCTION
 SUB eigenesDazu(datei AS STRING, wort AS STRING)
     IF ARRAY_INDEXOF(eigeneLaden(datei), wort) >= 0 THEN RETURN
     DIM t AS STRING = ""
-    IF FILE_EXISTS(datei) THEN t = READALL(datei)
+    IF FILE_EXISTS(datei) THEN t = textLesen$(datei)
     IF t <> "" AND RIGHT$(t, 1) <> LF THEN t = t + LF
     sicherSchreiben(datei, t + wort + LF)
 END SUB
@@ -192,7 +192,7 @@ SUB eigenesWeg(datei AS STRING, wort AS STRING)
     IF NOT FILE_EXISTS(datei) THEN RETURN
     DIM bleibt AS ARRAY OF STRING
     DIM z AS STRING
-    FOR EACH z IN SPLIT$(READALL(datei), LF)
+    FOR EACH z IN SPLIT$(textLesen$(datei), LF)
         IF TRIM$(REPLACE$(z, CR, "")) <> wort THEN ARRAY_PUSH(bleibt, z)
     NEXT
     sicherSchreiben(datei, JOIN$(bleibt, LF))

@@ -177,7 +177,7 @@ FUNCTION vorlagenText$(kennung AS STRING) AS STRING
         CASE "manuskript"
             RETURN JOIN$(["# [Titel]", "", "## [Erstes Kapitel]", "", "[Hier beginnt die Geschichte]", ""], LF)
     END SELECT
-    RETURN REPLACE$(READALL(kennung), CR, "")
+    RETURN REPLACE$(textLesen$(kennung), CR, "")
 END FUNCTION
 
 ' Die eingebauten, dann die eigenen nach ihrem Namen

@@ -1876,11 +1876,12 @@ FUNCTION ladenAus(p AS STRING) AS BOOLEAN
     IF istScrivener(p) THEN RETURN scrivenerOeffnen(p)
     DIM inhalt AS STRING = ""
     TRY
-        inhalt = READALL(p)
+        inhalt = textLesen$(p)
     CATCH e
         GTK_MESSAGE$(fenster, "„" + BASENAME(p) + "“ ließ sich nicht öffnen:" + CHR$(10) + e, "error")
         RETURN FALSE
     END TRY
+    DIM warAlt AS BOOLEAN = textWarAlt
     siSichern()                          ' was bisher offen war
     projektSchliessen()
     pfad = p
@@ -1890,7 +1891,7 @@ FUNCTION ladenAus(p AS STRING) AS BOOLEAN
     textSetzen(inhalt)
     markeHolen()
     letztesFesthalten()
-    melden("Geöffnet " + uhrzeit$())
+    melden("Geöffnet " + uhrzeit$() + IIF(warAlt, " – aus einer alten Kodierung, gespeichert wird als UTF-8", ""))
     siSichern()
     RETURN TRUE
 END FUNCTION

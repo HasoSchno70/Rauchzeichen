@@ -89,6 +89,28 @@ FUNCTION inhaltKennung$(namen AS ARRAY OF STRING, inhalte AS ARRAY OF BUFFER) AS
     RETURN SHA256$(t)
 END FUNCTION
 
+FUNCTION istUtf8(b AS BUFFER) AS BOOLEAN
+    TRY
+        BUFFER_TO_STRING(b)
+        RETURN TRUE
+    CATCH e
+        RETURN FALSE
+    END TRY
+END FUNCTION
+
+' Eine Datei von der Platte, wie sie ins ZIP kommt: ein Text in einer alten
+' Kodierung als UTF-8, sonst liesse er sich beim Vergleichen und Zurueckholen
+' nicht lesen. Was gar kein Text ist, bleibt, wie es ist.
+FUNCTION fuersZip(datei AS STRING) AS BUFFER
+    DIM b AS BUFFER = FILE_READ_BYTES(datei)
+    IF istUtf8(b) THEN RETURN b
+    TRY
+        RETURN BUFFER_FROM_STRING(textLesen$(datei))
+    CATCH e
+        RETURN b
+    END TRY
+END FUNCTION
+
 ' Die Namen der Bilder, wie sie im Text stehen
 FUNCTION bilderImText(text AS STRING) AS ARRAY OF STRING
     DIM aus AS ARRAY OF STRING = []
@@ -121,6 +143,7 @@ FUNCTION bilderDazu(s AS Sicherungsplatz, inhalte AS ARRAY OF BUFFER) AS ARRAY O
     END IF
     DIM b AS BUFFER
     FOR EACH b IN inhalte
+        IF NOT istUtf8(b) THEN CONTINUE
         FOR EACH n IN bilderImText(BUFFER_TO_STRING(b))
             DIM datei AS STRING = bildDatei$(wo, n)
             IF datei <> "" THEN
@@ -204,7 +227,7 @@ FUNCTION sicherungAnlegen(s AS Sicherungsplatz, datei AS STRING, text AS STRING,
         ELSEIF LEN(vomBlatt) > 0 THEN
             ARRAY_PUSH(inhalte, BUFFER_FROM_STRING(vomBlatt[0]))
         ELSE
-            ARRAY_PUSH(inhalte, FILE_READ_BYTES(wo + "/" + n))
+            ARRAY_PUSH(inhalte, fuersZip(wo + "/" + n))
         END IF
     NEXT
     DIM liste AS STRING = bilderAblegen$(s, inhalte)

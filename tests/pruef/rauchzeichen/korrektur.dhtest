@@ -151,7 +151,7 @@ ARRAY_PUSH(p.liste, NEW Eintrag("kapitel", "er er", ""))
 szene("Eins", "Er sagte dass er kam. Das das Haus.")
 szene("Zwei", "Er sagte, das Haus.")
 szene("Drei", "")
-WRITEALL("buch/szenen/Drei.md", "für für", "cp1252")     ' laesst sich nicht lesen
+WRITEALL_BYTES("buch/szenen/Drei.md", BUFFER_FROM_HEX("89660066"))     ' kein Text, laesst sich nicht lesen
 szene("Vier", "Das Haus , er er.")
 DIM alle AS ARRAY OF Korrekturszene = korrekturSzenen(p)
 PRINT LEN(alle); " | "; korrekturZeile$(alle, FALSE)

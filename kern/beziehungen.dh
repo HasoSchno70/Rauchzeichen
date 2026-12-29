@@ -491,7 +491,7 @@ END FUNCTION
 FUNCTION brettLaden(p AS Projekt, karten AS ARRAY OF Karte) AS Beziehungsbrett
     DIM datei AS STRING = p.ordner + "/" + BEZIEHUNGS_DATEI
     IF NOT FILE_EXISTS(datei) THEN RETURN NEW Beziehungsbrett()
-    DIM text AS STRING = REPLACE$(READALL(datei), CR + LF, LF)
+    DIM text AS STRING = REPLACE$(textLesen$(datei), CR + LF, LF)
     DIM b AS Beziehungsbrett = brettAusText(p, karten, text)
     b.geschrieben = text
     RETURN b

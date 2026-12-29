@@ -63,7 +63,7 @@ FUNCTION fassungenLaden(p AS Projekt, e AS Eintrag) AS ARRAY OF Szenenfassung
     FOR EACH n IN DIR_LIST(ordner)
         IF LOWER$(RIGHT$(n, 3)) = ".md" THEN
             TRY
-                fassungEinordnen(aus, fassungAusText(FASSUNGS_ORDNER + "/" + BASENAME(ordner) + "/" + n, READALL(ordner + "/" + n)))
+                fassungEinordnen(aus, fassungAusText(FASSUNGS_ORDNER + "/" + BASENAME(ordner) + "/" + n, textLesen$(ordner + "/" + n)))
             CATCH f
                 ' kein Text: gehoert nicht dazu
             END TRY
