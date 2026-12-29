@@ -282,3 +282,44 @@ IMPORT "{sammlung}/_ausrichtung.dh"
 18-26 [Er ging.]
 2 Der Drache.md
 Lesbarkeit 2 – leicht · 2 Wörter je Satz
+
+=== beim verfolgen: das zeichen eines neuen absatzes steht hinter seiner marke
+IMPORT "rz.dh"
+' "|" ist das Zeilenende, "^" die Schreibmarke (zweimal: die Auswahl)
+SUB wird(t AS STRING, art AS STRING)
+    t = REPLACE$(t, "|", LF)
+    DIM von AS INTEGER = INSTR(t, "^")
+    t = LEFT$(t, von) + MID$(t, von + 1)
+    DIM bis AS INTEGER = MAX(von, INSTR(t, "^"))
+    t = REPLACE$(t, "^", "")
+    DIM e AS Ersatz = IIF(art = "mitte", absatzLage(t, von, bis, art), absatzFormat(t, von, bis, art))
+    DIM neu AS STRING = LEFT$(t, e.von) + e.text + MID$(t, e.bis)
+    PRINT eineZeile$(neu); " "; e.selVon; "-"; e.selBis; " an: "; eineZeile$(angenommen$(neu)); " ab: "; eineZeile$(abgelehnt$(neu))
+END SUB
+wird("{++Heim^kehr|++}Am 9. kam sie.", "h2")
+wird("{++Heim^kehr|++}Am 9. kam sie.", "mitte")
+wird("Vorn.|{++Heim^kehr|++}Am 9. kam sie.", "zitat")
+wird("{++Heim^kehr++}|Danach.", "h2")
+wird("{++Heim^kehr|Noch^ eine|++}Am 9.", "liste")
+wird("{++## Heim^kehr|++}Am 9.", "")
+' der Absatz ist alt, nur etwas darin neu
+wird("{++Heim^kehr ++}Am 9.", "h2")
+wird("{--Am--}{++Heim^kehr++}", "h2")
+' der alte Absatz hinter dem neuen
+wird("{++Heimkehr|++}Am^ 9.", "h2")
+wird("Vorn{++ neu|++}Am^ 9.", "h2")
+wird("{--Weg|--}Am^ 9.", "h2")
+--- datei rz.dh
+IMPORT "{sammlung}/_ausrichtung.dh"
+--- erwartet
+{++## Heimkehr|++}Am 9. kam sie. 10-10 an: ## Heimkehr|Am 9. kam sie. ab: Am 9. kam sie.
+{++:-: Heimkehr|++}Am 9. kam sie. 11-11 an: :-: Heimkehr|Am 9. kam sie. ab: Am 9. kam sie.
+Vorn.|{++> Heimkehr|++}Am 9. kam sie. 15-15 an: Vorn.|> Heimkehr|Am 9. kam sie. ab: Vorn.|Am 9. kam sie.
+{++## Heimkehr++}|Danach. 10-10 an: ## Heimkehr|Danach. ab: |Danach.
+{++- Heimkehr|- Noch eine|++}Am 9. 9-20 an: - Heimkehr|- Noch eine|Am 9. ab: Am 9.
+{++Heimkehr|++}Am 9. 7-7 an: Heimkehr|Am 9. ab: Am 9.
+## {++Heimkehr ++}Am 9. 10-10 an: ## Heimkehr Am 9. ab: ## Am 9.
+## {--Am--}{++Heimkehr++} 18-18 an: ## Heimkehr ab: ## Am
+{++Heimkehr|++}## Am 9. 20-20 an: Heimkehr|## Am 9. ab: ## Am 9.
+Vorn{++ neu|## ++}Am 9. 20-20 an: Vorn neu|## Am 9. ab: VornAm 9.
+{--Weg|--}## Am 9. 15-15 an: ## Am 9. ab: Weg|## Am 9.

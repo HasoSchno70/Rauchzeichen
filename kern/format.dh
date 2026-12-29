@@ -89,16 +89,21 @@ FUNCTION zeilenNeu(text AS STRING, von AS INTEGER, bis AS INTEGER, wie AS FUNCRE
     DIM alt AS ARRAY OF STRING = SPLIT$(MID$(text, a, e - a), LF)
     DIM neu AS ARRAY OF STRING
     DIM z AS STRING
+    DIM stelle AS INTEGER = a
+    DIM davor AS INTEGER = -1
     FOR EACH z IN alt
         ' das CR eines Windows-Zeilenendes bleibt, wo es war
         DIM schluss AS STRING = IIF(RIGHT$(z, 1) = CR, CR, "")
+        DIM lang AS INTEGER = LEN(z)
         z = ohneCr$(z)
         DIM m AS INTEGER = vorDemZeichen(z)
+        IF m = 0 THEN m = vorNeuem(text, stelle)
+        IF davor < 0 THEN davor = m
         ARRAY_PUSH(neu, LEFT$(z, m) + wie(MID$(z, m)) + schluss)
+        stelle = stelle + lang + 1
     NEXT
     DIM ersatz AS STRING = JOIN$(neu, LF)
     ' Die Schreibmarke wandert mit dem Text ihrer Zeile
-    DIM davor AS INTEGER = vorDemZeichen(alt[0])
     DIM vorher AS INTEGER = davor + praefixLaenge(MID$(alt[0], davor))
     DIM nachher AS INTEGER = davor + praefixLaenge(MID$(neu[0], davor))
     DIM sa AS INTEGER = MAX(a + nachher, von - vorher + nachher)
@@ -112,6 +117,29 @@ END FUNCTION
 FUNCTION vorDemZeichen(zeile AS STRING) AS INTEGER
     DIM m AS INTEGER = markenVorn(zeile)
     RETURN IIF(m > 0 AND praefixLaenge(MID$(zeile, m)) > 0, m, 0)
+END FUNCTION
+
+' Wo ein neues Zeichen in der Zeile ab `a` hinkommt, die noch keins hat. Faengt
+' hier ein ganzer Absatz an, der eingefuegt ist, dann hinter seine Marke: wird
+' er abgelehnt, ist das Zeichen mit weg ("{++## Neu" statt "## {++Neu"). Hoert
+' vorn ein ganzer Absatz auf, gehoert es dem dahinter ("++}## Alt").
+FUNCTION vorNeuem(text AS STRING, a AS INTEGER) AS INTEGER
+    DIM z AS STRING = ohneCr$(MID$(text, a, zeilenEnde(text, a) - a))
+    IF markenVorn(z) = 0 THEN RETURN 0
+    DIM p AS INTEGER = a
+    DIM m AS Aendermarke
+    FOR EACH m IN aenderungenIn(text)
+        IF m.von < p AND m.bis = p + 3 THEN
+            IF zeilenAnfang(text, m.von) <> m.von THEN EXIT FOR
+            p = m.bis
+        ELSEIF m.von = p THEN
+            IF m.art = "neu" AND m.bis >= a + LEN(z) THEN p = p + 3
+            EXIT FOR
+        ELSEIF m.von > p THEN
+            EXIT FOR
+        END IF
+    NEXT
+    RETURN p - a
 END FUNCTION
 
 ' Das Absatzformat der Zeile an der Stelle
