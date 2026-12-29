@@ -168,7 +168,7 @@ FUNCTION regelMenge(liste AS STRING) AS MAP OF INTEGER
 END FUNCTION
 DIM doppeltErlaubt AS MAP OF INTEGER = regelMenge("der die das den dem des sie ihr ihnen es wir bitte sehr ganz viel lange nie ja nein so ha hm na tick tack klopf had that ho he la da")
 ' Nach ihnen geht der Satz weiter
-DIM punktWoerter AS MAP OF INTEGER = regelMenge("abb abs art bd bzw ca chr co dr ebd etc evtl ff fr geb gest ggf hl hr inkl jh jhd max mind min mio mrd mr mrs nr od prof sek sog st std str tel usf usw vgl vs zit zzgl")
+DIM punktWoerter AS MAP OF INTEGER = regelMenge("abb abs art bd bzw ca chr co dr ebd etc evtl ff fr geb gest ggf hl hr inkl jh jhd max mind min mio mrd mr mrs nr od prof sek sog st std str tel usf usw vgl vs zit zzgl " + KURZ_VOR_NAMEN + " " + KURZ_FACH + " " + KURZ_VOR_ZAHL + " " + KURZ_SONST)
 
 ' --- Ein Absatz -----------------------------------------------------------------------
 
@@ -277,6 +277,14 @@ FUNCTION grossAnfang$(w AS STRING) AS STRING
     RETURN UPPER$(LEFT$(w, 1)) + MID$(w, 1)
 END FUNCTION
 
+' Geht es nach diesem Wort und seinem Zeichen klein weiter? "24. Dez. kam",
+' "Gartenstr. links", "Wilhelm II. war", und Rede ohne Anfuehrung: "Nein! rief er."
+FUNCTION gehtKleinWeiter(vor AS STRING, luecke AS STRING, wort AS STRING) AS BOOLEAN
+    IF LEN(vor) = 1 OR vor = "So" OR MAPHAS(punktWoerter, LOWER$(vor)) THEN RETURN TRUE
+    IF LEFT$(luecke, 1) = "." THEN RETURN REGEX_TEST(vor, "str$|^[IVXLCDM]+$")
+    RETURN REGEX_TEST(wort, "^(?:" + SAGEVERB + "|dachte|denkt|schreit|sprach|spricht)$")
+END FUNCTION
+
 ' Doppelte Woerter und kleine Satzanfaenge: Wort fuer Wort
 SUB woerterRegeln(z AS STRING, b AS Absatzregeln)
     DIM w AS ARRAY OF STRING = REGEX_FIND_ALL(z, "\p{L}+")
@@ -293,9 +301,9 @@ SUB woerterRegeln(z AS STRING, b AS Absatzregeln)
             IF vor = klein THEN
                 IF LEN(klein) > 1 AND TRIM$(luecke[i]) = "" AND NOT MAPHAS(doppeltErlaubt, klein) THEN regelDazu(b, davor, pos + LEN(w[i]), MID$(z, davor, pos + LEN(w[i]) - davor), "doppelt", w[i - 1], "Das Wort steht zweimal da.")
             END IF
-            IF klein = w[i] AND LEN(vor) > 1 AND NOT MAPHAS(punktWoerter, vor) THEN
+            IF klein = w[i] THEN
                 IF REGEX_TEST(luecke[i], "^(?:[.!?]|[!?]{2,3})[\s*_]+[„»*_]*$") THEN
-                    IF NOT istName(z, pos, pos + LEN(w[i])) THEN regelDazu(b, pos, pos + LEN(w[i]), w[i], "gross", grossAnfang$(w[i]), "Ein neuer Satz fängt groß an.")
+                    IF NOT gehtKleinWeiter(w[i - 1], luecke[i], klein) AND NOT istName(z, pos, pos + LEN(w[i])) THEN regelDazu(b, pos, pos + LEN(w[i]), w[i], "gross", grossAnfang$(w[i]), "Ein neuer Satz fängt groß an.")
                 END IF
             END IF
         END IF

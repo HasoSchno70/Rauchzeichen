@@ -841,7 +841,9 @@ sieht nur Wörter, die es nicht gibt. Dazu kommen Regeln für das, was
 trotzdem falsch ist, auf dem Blatt blau unterschlängelt:
 
 - **Verwechselt und doppelt:** „seid gestern“, „im laufe“, „wieder Willen“,
-  „Er nahm dass Buch“, „größer wie“, „garnicht“, „in in“, ein kleiner Satzanfang.
+  „Er nahm dass Buch“, „größer wie“, „garnicht“, „in in“, ein kleiner Satzanfang –
+  nicht nach einer Abkürzung („24. Dez. kam er“, „Gartenstr. links“) und nicht nach
+  „Nein! rief er“.
 - **Die Anrede im förmlichen Brief:** nach „Sehr geehrte …,“ bis zum Gruß – auch
   in einem Brief mitten im Roman – „wie sie wissen“, „ich danke ihnen“, „Können
   sie …“, „für ihr Schreiben“. Nur wo „sie“ sicher die Angeredeten meint; „Die

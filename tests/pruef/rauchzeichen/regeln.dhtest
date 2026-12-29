@@ -29,6 +29,7 @@ END SUB
 Seid gestern regnet es. Sie kennt ihn seid drei Jahren.
 Sie ging in in das Haus.
 er kam spät. sie auch.
+Nein! dann kam der Dezember. es schneite.
 Er kam ,ging und lachte.
 „Komm her, sagte sie.
 Im laufe des Tages wurde es warm, im allgemeinen.
@@ -64,6 +65,9 @@ Sie ging in in das Haus.
 er kam spät. sie auch.
     gross 0 [er] -> [Er]
     gross 13 [sie] -> [Sie]
+Nein! dann kam der Dezember. es schneite.
+    gross 6 [dann] -> [Dann]
+    gross 29 [es] -> [Es]
 Er kam ,ging und lachte.
     leer 3 [kam ,ging] -> [kam, ging]
 „Komm her, sagte sie.
@@ -270,8 +274,12 @@ Zeile eins  /zeile zwei
 Er sagte: „Ja.“ Und ging.
 Darum geht es: das Haus.
 Er sah Rauk. Rauk sprach, und Rauk, Rauk schwieg.
+Am 24. Dez. kam er. Wilhelm II. war alt. Am 3. Sept. auch, am 9. Okt. nicht, am So. auch.
+In der Gartenstr. links, Lt. im Krieg, Hptm. der Reserve, die 3. Komp. zwei Tage, 3. Kl. nach Erfurt.
+Für drei Pf. das Stück und fünf Mk. im Monat. Herr Dr. phil. habil. aus Jena.
+Nein! rief er. Wie? fragte sie. Halt! schrie er. Ach ja! dachte sie.
 --- erwartet
-30 Zeilen
+34 Zeilen
 Siehe https://www.beispiel.de/a,b.Html und hans@beispiel.de. Das steht in main.dh und kern.dh, gut.
 
 === stellen ueber absaetze, englisch, notizen

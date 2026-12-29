@@ -10,6 +10,16 @@ IMPORT "aenderungen.dh"
 ' "1.200", "5:48", "3/4".
 CONST WORT_MUSTER = "(?:\d+(?:[.,:/]\d+)+[\p{L}\p{N}]*|[\p{L}\p{N}]+)(?:['’\-][\p{L}\p{N}]+)*"
 
+' Abkuerzungen, nach deren Punkt der Satz weitergeht (die Regeln und das
+' Vorlesen fragen danach). Danach kommt ein Name: "Frl. Becker", "Hptm. Krause"
+DIM KURZ_VOR_NAMEN AS STRING = "adj dipl dr fam feldw frhr frl fr fw gebr gefr hfw hl hptm hr ing insp kpt lt ltn maj mr mrs ms oblt obltn ofw pfr prof sr st stud uffz wwe"
+' ... klein geschrieben ein Fach: "Dr. phil. Lindner", aber "Phil" ist ein Name
+DIM KURZ_FACH AS STRING = "habil jur med nat phil rer theol vet"
+' ... eine Zahl: "24. Dez. 1924", "Kl. 3"
+DIM KURZ_VOR_ZAHL AS STRING = "abt apr art aug bez dez feb febr geb gest jan jul jun kap kl komp mrz nov okt sep sept tel ziff"
+' ... oder etwas anderes, nur fuer die Frage, ob es klein weitergehen darf
+DIM KURZ_SONST AS STRING = "bhf di do ehem hbf kr mi mk mo pf pfd pkt rm sa std"
+
 ' Woerter je Minute beim stillen Lesen
 CONST LESETEMPO = 200
 
