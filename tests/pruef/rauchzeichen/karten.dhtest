@@ -242,3 +242,39 @@ Nebel (2) · Heimkehr (1)
 Nebel (2) · Markt (3) · Heimkehr (1)
 []
 
+=== das kuerzel: zwei figuren mit denselben anfangsbuchstaben
+IMPORT "rz.dh"
+SUB alle(namen AS ARRAY OF STRING)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(namen) - 1
+        DIM andere AS ARRAY OF STRING = [""] + namen
+        ARRAY_REMOVE_AT(andere, i + 1)
+        PRINT namen[i]; " = "; kartenKuerzel$(namen[i], andere); IIF(i < LEN(namen) - 1, ", ", LF);
+    NEXT
+END SUB
+alle(["Hans Schmidt", "Heike Selke", "Lukas Brenner"])
+alle(["Hans Schmidt", "Hans Selke"])
+alle(["Hans Schmidt", "Heike Selke", "Hans Selke"])
+alle(["Frau Lindqvist", "Frau Lund"])
+alle(["Anna", "Arno", "Berta"])
+alle(["Hannah", "Hanna", "Hans"])
+alle(["Hans Schmidt", "HANS SCHMIDT", "17"])
+alle(["Örtrud Ähm", "Özlem Äbi", "Tim „Kalle“ Kallweit"])
+alle(["Li Wu", "Lin Wu"])
+--- datei rz.dh
+IMPORT "regex"
+IMPORT "{sammlung}/../../../kern/text.dh"
+IMPORT "{sammlung}/../../../kern/datei.dh"
+IMPORT "{sammlung}/../../../kern/markdown.dh"
+IMPORT "{sammlung}/../../../kern/projekt.dh"
+IMPORT "{sammlung}/../../../kern/karten.dh"
+--- erwartet
+Hans Schmidt = HaS, Heike Selke = HeS, Lukas Brenner = LB
+Hans Schmidt = HSc, Hans Selke = HSe
+Hans Schmidt = HSc, Heike Selke = HeS, Hans Selke = HaSe
+Frau Lindqvist = FLi, Frau Lund = FLu
+Anna = An, Arno = Ar, Berta = B
+Hannah = Hannah, Hanna = Hanna, Hans = Hans
+Hans Schmidt = HS, HANS SCHMIDT = HS, 17 = ?
+Örtrud Ähm = ÖrÄ, Özlem Äbi = ÖzÄ, Tim „Kalle“ Kallweit = TK
+Li Wu = LiW, Lin Wu = LinW

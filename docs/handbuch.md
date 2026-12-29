@@ -702,7 +702,8 @@ einer Zeile `Bild: bilder/…` und es ist in den Sicherungen dabei.
   auch im Bild blass. *Als Bild …* nimmt sie mit, in PDF und SVG fein genug für den
   Druck.
 - **Ohne Bild** zeigt das Feld die Anfangsbuchstaben auf der Farbe der Art, das Brett
-  bleibt wie bisher.
+  bleibt wie bisher. Haben zwei Figuren dieselben, kommt dazu, was sie
+  unterscheidet: Hans Schmidt ist „HaS“, Heike Selke „HeS“.
 - **Wieder weg:** Mit der Maus über dem Bild erscheint oben rechts ein Kreuz; mit der
   Tastatur nimmt `Entf` es weg, `Eingabe` wählt ein anderes. Die Datei bleibt liegen –
   der Text kann sie noch nennen.

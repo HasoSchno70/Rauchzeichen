@@ -114,6 +114,12 @@ SUB probeKartenSchritt()
             GTK_SET_TEXT(karteName, "Elanda Weiß")
             beiSignal("karte_getippt", "changed")
             PRINT "Im Feld: "; karteBildBuchstaben$()
+            ' eine zweite Figur mit denselben Buchstaben, dann ein Ort: der zaehlt nicht
+            ARRAY_PUSH(karten, NEW Karte("figur", "Emil Wolf"))
+            PRINT "Daneben Emil Wolf: "; karteBildBuchstaben$();
+            karten[LEN(karten) - 1].art = "ort"
+            PRINT ", als Ort: "; karteBildBuchstaben$()
+            ARRAY_REMOVE_AT(karten, LEN(karten) - 1)
         CASE 5
             PRINT "Bild getippt: "; karteBildGemalt; " "; GTK_GET_TEXT$(karteWo)
             ' umbenannt zieht die Datei mit, der Text nicht

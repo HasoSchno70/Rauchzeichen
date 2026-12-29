@@ -266,3 +266,30 @@ FUNCTION vorkommen$(p AS Projekt, k AS Karte, offen AS Eintrag, offenText AS STR
     NEXT
     RETURN aus
 END FUNCTION
+
+' "Lukas Brenner" -> "LB", "Tim „Kalle“ Kallweit" -> "TK"; vorn und hinten = so
+' viele Buchstaben vom ersten und vom letzten Wort, "HaS" bei 2 und 1
+FUNCTION anfangsbuchstaben$(name AS STRING, vorn AS INTEGER = 1, hinten AS INTEGER = 1) AS STRING
+    DIM w AS ARRAY OF STRING = REGEX_FIND_ALL(name, "\p{L}[\p{L}\p{N}'’-]*")
+    IF LEN(w) = 0 THEN RETURN "?"
+    DIM aus AS STRING = UPPER$(LEFT$(w[0], 1)) + LOWER$(MID$(w[0], 1, vorn - 1))
+    IF LEN(w) > 1 THEN aus = aus + UPPER$(LEFT$(w[LEN(w) - 1], 1)) + LOWER$(MID$(w[LEN(w) - 1], 1, hinten - 1))
+    RETURN aus
+END FUNCTION
+
+' Das Kuerzel einer Karte neben den anderen derselben Art: Hans Schmidt und Heike
+' Selke waeren beide "HS", also "HaS" und "HeS"; Hans Schmidt und Hans Selke
+' "HSc" und "HSe". Wer allein so heisst, behaelt die zwei Buchstaben.
+FUNCTION kartenKuerzel$(name AS STRING, andere AS ARRAY OF STRING) AS STRING
+    DIM kurz AS STRING = anfangsbuchstaben$(name)
+    DIM gleiche AS ARRAY OF STRING = [a FOR a IN andere WHERE anfangsbuchstaben$(a) = kurz]
+    IF LEN(gleiche) = 0 THEN RETURN kurz
+    DIM form AS STRING
+    FOR EACH form IN ["21", "12", "22", "31", "13", "33", "41", "14", "51", "15", "61", "16"]
+        DIM vorn AS INTEGER = VAL(LEFT$(form, 1))
+        DIM hinten AS INTEGER = VAL(MID$(form, 1))
+        DIM lang AS STRING = anfangsbuchstaben$(name, vorn, hinten)
+        IF lang <> kurz AND LEN([a FOR a IN gleiche WHERE anfangsbuchstaben$(a, vorn, hinten) = lang]) = 0 THEN RETURN lang
+    NEXT
+    RETURN kurz                         ' sie heissen (fast) gleich
+END FUNCTION

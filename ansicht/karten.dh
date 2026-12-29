@@ -211,20 +211,12 @@ FUNCTION karteBild$(k AS Karte) AS STRING
     RETURN bildDatei$(buch.ordner, k.bild)
 END FUNCTION
 
-' "Lukas Brenner" -> "LB", "Tim „Kalle“ Kallweit" -> "TK"
-FUNCTION anfangsbuchstaben$(name AS STRING) AS STRING
-    DIM w AS ARRAY OF STRING = REGEX_FIND_ALL(name, "\p{L}[\p{L}\p{N}'’-]*")
-    IF LEN(w) = 0 THEN RETURN "?"
-    DIM aus AS STRING = UPPER$(LEFT$(w[0], 1))
-    IF LEN(w) > 1 THEN aus = aus + UPPER$(LEFT$(w[LEN(w) - 1], 1))
-    RETURN aus
-END FUNCTION
-
 ' Was im Bild steht, solange es keins gibt: der Name, wie er gerade im Feld
 ' steht -- beim Umbenennen gehen die Buchstaben gleich mit
 FUNCTION karteBildBuchstaben$() AS STRING
     IF karteOffen = NIL THEN RETURN ""
-    RETURN anfangsbuchstaben$(titelSauber$(GTK_GET_TEXT$(karteName), karteOffen.name))
+    DIM andere AS ARRAY OF STRING = [k.name FOR k IN karten WHERE k <> karteOffen AND k.art = karteOffen.art]
+    RETURN kartenKuerzel$(titelSauber$(GTK_GET_TEXT$(karteName), karteOffen.name), andere)
 END FUNCTION
 
 ' Wie ein Bild auf der Karte aussieht: eine Figur rund, ein Ort, ein Ding mit
@@ -250,7 +242,8 @@ FUNCTION karteBildMalen(w AS GTKWIDGET) AS BOOLEAN
         ' noch keins: die Anfangsbuchstaben auf der Farbe der Art
         GTK_DRAW_RECT(2, 2, g, g, misch$(f, farbe$(thema, "seite"), 0.82), rund)
         karteBildGemalt = karteBildBuchstaben$()
-        IF NOT karteBildUeber THEN GTK_DRAW_TEXT(karteBildGemalt, 2, KARTE_BILD / 2 - 15, f, BRETT_SERIF + "Bold 24px", g, "center")
+        DIM gross AS INTEGER = [24, 24, 24, 21, 18, 15, 13][MIN(6, LEN(karteBildGemalt))]    ' es bleibt im Kreis
+        IF NOT karteBildUeber THEN GTK_DRAW_TEXT(karteBildGemalt, 2, KARTE_BILD / 2 - gross * 0.625, f, BRETT_SERIF + "Bold " + STR$(gross) + "px", g, "center")
     END IF
     GTK_DRAW_RECT(2, 2, g, g, f, rund, IIF(GTK_GET_PROPERTY_BOOL(w, "has-focus"), 2.5, 1.2))
     IF karteBildUeber THEN
