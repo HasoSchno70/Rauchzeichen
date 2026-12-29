@@ -2157,8 +2157,20 @@ Danach: Am Ende rief Rauk laut, und Asche kam 5 [] gelb 4
 Leiste: TRUE [] [Rauk] []
 Esc: [] FALSE
 Esc: Am Ende rief Rauk laut, und Asche kam 5 [] gelb 0
+(0 gewaehlt) Im Feld: TRUE | 1 von 3 in 2 Szenen und in 2 Titeln | TRUE TRUE FALSE
+    s Rauk sah Asche. Rauks Rauch & <Nebel> 2
+  > t <b>Rauk</b> sah Asche. Rauks Rauch &amp; &lt;Nebel&gt;.
+    t Rauk sah Asche. <b>Rauk</b>s Rauch &amp; &lt;Nebel&gt;.
+    s Am Ende rief Rauk laut, und Asche kam 1
+    t Neu. Am Ende rief <b>Rauk</b> laut, und Oma kam.
+  In Titeln: „Rauk sah Asche. Rauks Rauch & <Nebel>“, „Am Ende rief Rauk laut, und Asche kam“
+Lina sah Asche. Rauks Rauch & <Nebel>.
+
 TRUE 2
 Zu: FALSE 0 0
+(0 gewaehlt) 1 von 3 (0 gewaehlt) 1 von 3 (0 gewaehlt) Lina kam. Rauk ging. Rauk blieb. 1 von 2
+2 Treffer
+(0 gewaehlt) Lina kam. Rauk ging. Ida blieb.
 Ende.
 
 === korrektur ueber das ganze buch, berichtigen beim tippen

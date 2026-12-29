@@ -862,6 +862,7 @@ DIM druckWas AS STRING = "alles"    ' "szene", "kapitel", "teil", "alles" oder "
 DIM druckMarkiert AS STRING = ""    ' was beim Oeffnen markiert war
 DIM gezeigtVon AS INTEGER = -1      ' die Stelle, die das Programm zuletzt markiert hat
 DIM gezeigtBis AS INTEGER = -1
+DIM fundHierAn AS BOOLEAN = FALSE   ' ein Treffer der Suche ist als gewaehlt gefaerbt
 DIM druckUmfang AS ARRAY OF STRING  ' was die Klappliste anbietet
 DIM druckUmfangKennung AS STRING = "-"
 DIM druckDrucker AS ARRAY OF STRING
@@ -1104,6 +1105,7 @@ SUB tagsFaerben(ziel AS GTKWIDGET)
     GTK_TEXT_TAG_SET(ziel, "hinweis", "underline-rgba", farbe$(t, "hinweis"))
     GTK_TEXT_TAG_SET(ziel, "lese", "background", farbe$(t, "lese"))
     GTK_TEXT_TAG_SET(ziel, "fund", "background", farbe$(t, "fund"))
+    GTK_TEXT_TAG_SET(ziel, "fundhier", "background", farbe$(t, "auswahl"))
     ' vor jeder Szene ihr Titel, wenn mehrere auf dem Blatt stehen
     GTK_TEXT_TAG_SET(ziel, "naht", "justification", "center")
     GTK_TEXT_TAG_SET(ziel, "naht", "foreground", farbe$(t, "leise"))
@@ -1476,6 +1478,23 @@ SUB stelleMarkieren(von AS INTEGER, bis AS INTEGER)
     gezeigtBis = bis
 END SUB
 
+' Was auf dem Blatt gewaehlt ist. Sobald in einem Feld etwas markiert wird,
+' nimmt GTK dem Blatt die Auswahl und laesst nur die Schreibmarke an ihrem
+' Ende stehen: dann gilt noch, was das Programm zuletzt gezeigt hat.
+FUNCTION blattAuswahl() AS TUPLE
+    DIM a AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
+    DIM b AS INTEGER = GTK_TEXT_GET_SELECTION_END(blatt)
+    IF a = b AND b = gezeigtBis AND gezeigtVon >= 0 THEN a = gezeigtVon
+    RETURN (a, b)
+END FUNCTION
+
+' Der gewaehlte Treffer sieht aus wie eine Auswahl, auch wenn GTK sie aufhob
+SUB fundHierZeigen(von AS INTEGER, bis AS INTEGER)
+    IF fundHierAn THEN GTK_TEXT_TAG_REMOVE(blatt, "fundhier")
+    fundHierAn = von >= 0
+    IF fundHierAn THEN GTK_TEXT_TAG_APPLY(blatt, "fundhier", von, bis)
+END SUB
+
 ' Hat der Schreibende markiert? Einen Fund der Suche zu drucken oder nur ihn
 ' vorzulesen, hat er nicht gemeint.
 FUNCTION selbstMarkiert(von AS INTEGER, bis AS INTEGER) AS BOOLEAN
@@ -1649,7 +1668,10 @@ SUB sucheOeffnen(mitErsetzen AS BOOLEAN)
     textHolen()
     DIM a AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
     DIM b AS INTEGER = GTK_TEXT_GET_SELECTION_END(blatt)
-    IF b > a AND b - a < 80 AND INSTR(MID$(letzterText, a, b - a), LF) < 0 THEN GTK_SET_TEXT(suchFeld, ohneNaht$(MID$(letzterText, a, b - a)))
+    IF b > a AND b - a < 80 AND INSTR(MID$(letzterText, a, b - a), LF) < 0 THEN
+        GTK_SET_TEXT(suchFeld, ohneNaht$(MID$(letzterText, a, b - a)))
+        stelleMarkieren(a, b)            ' das markierte Wort ist der erste Treffer
+    END IF
     GTK_SET_PROPERTY(IIF(mitErsetzen AND GTK_GET_TEXT$(suchFeld) <> "", ersetzFeld, suchFeld), "has-focus", TRUE)
     fundeMarkieren()
 END SUB
@@ -1659,6 +1681,7 @@ SUB sucheSchliessen()
     GTK_SET_PROPERTY(suchHuelle, "reveal-child", FALSE)
     GTK_SET_CHECKED(kSuche, FALSE)
     GTK_TEXT_TAG_REMOVE(blatt, "fund")
+    fundHierZeigen(-1, -1)
     GTK_SET_PROPERTY(blatt, "has-focus", TRUE)
 END SUB
 
@@ -1671,22 +1694,31 @@ SUB fundeMarkieren()
     FOR EACH p IN funde
         GTK_TEXT_TAG_APPLY(blatt, "fund", p, p + n)
     NEXT
+    fundStandZeigen()
+END SUB
+
+' Welcher Treffer ist gerade gewaehlt? Auch wenn die Schreibmarke wandert
+SUB fundStandZeigen()
+    DIM a, b AS INTEGER
+    (a, b) = blattAuswahl()
     fundJetzt = -1
-    DIM a AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
     DIM i AS INTEGER
     FOR i = 0 TO LEN(funde) - 1
-        IF funde[i] = a AND GTK_TEXT_GET_SELECTION_END(blatt) = a + n THEN fundJetzt = i
+        IF funde[i] = a AND b = a + fundLang THEN fundJetzt = i
     NEXT
+    fundHierZeigen(IIF(fundJetzt < 0, -1, a), b)
     GTK_SET_TEXT(fundAnzeige, IIF(GTK_GET_TEXT$(suchFeld) = "", "", fundZeile$(funde, fundJetzt)))
 END SUB
 
 SUB fundZeigen(i AS INTEGER)
     fundJetzt = i
     IF i < 0 THEN
+        fundHierZeigen(-1, -1)
         GTK_SET_TEXT(fundAnzeige, fundZeile$(funde, -1))
         RETURN
     END IF
     stelleMarkieren(funde[i], funde[i] + fundLang)
+    fundHierZeigen(funde[i], funde[i] + fundLang)
     blattRollen(funde[i], 0.35)
     GTK_SET_TEXT(fundAnzeige, fundZeile$(funde, i))
 END SUB
@@ -1704,8 +1736,9 @@ SUB weitersuchen(vorwaerts AS BOOLEAN)
         textHolen()
         fundeMarkieren()
     END IF
-    DIM ab AS INTEGER = IIF(vorwaerts, GTK_TEXT_GET_SELECTION_END(blatt), GTK_TEXT_GET_SELECTION_START(blatt))
-    IF vorwaerts AND fundJetzt < 0 THEN ab = GTK_TEXT_GET_SELECTION_START(blatt)
+    DIM a, b AS INTEGER
+    (a, b) = blattAuswahl()
+    DIM ab AS INTEGER = IIF(vorwaerts AND fundJetzt >= 0, b, a)
     fundZeigen(fundNach(funde, ab, vorwaerts))
 END SUB
 
@@ -2180,6 +2213,7 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
             synFolgen()
             kkStandZeigen()
             psStandZeigen()
+            IF suchOffen THEN fundStandZeigen()
             ' Schreibmaschine: im Fokus bleibt die Zeile, in der getippt wird, in der Mitte
             IF fokus AND getipptSeitMarke THEN blattRollen(GTK_TEXT_GET_CURSOR(blatt), 0.45)
             getipptSeitMarke = FALSE
@@ -2226,7 +2260,11 @@ FUNCTION signalTun(tag AS STRING, signal AS STRING) AS BOOLEAN
             IF textNeu THEN textHolen()
             fundeMarkieren()
             ' beim Tippen gleich zum ersten Treffer ab der Schreibmarke
-            IF LEN(funde) > 0 THEN fundZeigen(fundNach(funde, GTK_TEXT_GET_SELECTION_START(blatt), TRUE))
+            IF LEN(funde) > 0 THEN
+                DIM ab, bis AS INTEGER
+                (ab, bis) = blattAuswahl()
+                fundZeigen(fundNach(funde, ab, TRUE))
+            END IF
         CASE "weiter"
             weitersuchen(TRUE)
         CASE "zurueck"

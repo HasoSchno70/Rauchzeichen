@@ -61,15 +61,24 @@ SUB psMarkieren()
     NEXT
 END SUB
 
+' Was auf dem Blatt gewaehlt ist, in der offenen Szene gezaehlt
+FUNCTION psAuswahl() AS TUPLE
+    stueckFolgen()
+    DIM a, b AS INTEGER
+    (a, b) = blattAuswahl()
+    RETURN (a - offenAb(), b - offenAb())
+END FUNCTION
+
 ' Der Treffer, der auf dem Blatt ausgewaehlt ist; -1 = keiner
 FUNCTION psGewaehlt() AS INTEGER
-    DIM a AS INTEGER = auswahlVon()
+    DIM a, b AS INTEGER
+    (a, b) = psAuswahl()
     DIM i AS INTEGER = trefferNach(psFund, stelleVon(offenEintrag), a, TRUE)
     IF i < 0 THEN RETURN -1
     DIM s, n AS INTEGER
     (s, n) = trefferBei(psFund, i)
     IF psFund.szenen[s].eintrag <> offenEintrag OR psFund.szenen[s].stellen[n] <> a THEN RETURN -1
-    IF auswahlBis() - a <> psFund.szenen[s].laenge THEN RETURN -1
+    IF b - a <> psFund.szenen[s].laenge THEN RETURN -1
     RETURN i
 END FUNCTION
 
@@ -144,6 +153,9 @@ END SUB
 SUB psStandZeigen()
     IF NOT psSichtbar() THEN RETURN
     DIM i AS INTEGER = psGewaehlt()
+    DIM a, b AS INTEGER
+    (a, b) = blattAuswahl()
+    fundHierZeigen(IIF(i < 0, -1, a), b)
     GTK_SET_TEXT(psSumme, IIF(GTK_GET_TEXT$(psFeld) = "", "Durchsucht die Texte aller Szenen.", projektfundZeile$(psFund, i)))
     DIM zeile AS INTEGER = -1
     DIM k AS INTEGER
@@ -169,7 +181,10 @@ SUB psAnsicht()
         psAktualisieren()
     ELSE
         psGesucht = "-"                  ' beim naechsten Mal ganz neu
-        IF NOT suchOffen THEN GTK_TEXT_TAG_REMOVE(blatt, "fund")
+        IF NOT suchOffen THEN
+            GTK_TEXT_TAG_REMOVE(blatt, "fund")
+            fundHierZeigen(-1, -1)
+        END IF
     END IF
 END SUB
 
@@ -239,9 +254,10 @@ END FUNCTION
 SUB psWeiter(vorwaerts AS BOOLEAN)
     IF textNeu THEN auszeichnen()
     psAktualisieren()
-    DIM ab AS INTEGER = auswahlVon()
-    IF vorwaerts AND psGewaehlt() >= 0 THEN ab = auswahlBis()
-    psSpringen(trefferNach(psFund, stelleVon(offenEintrag), ab, vorwaerts))
+    DIM a, b AS INTEGER
+    (a, b) = psAuswahl()
+    IF vorwaerts AND psGewaehlt() >= 0 THEN a = b
+    psSpringen(trefferNach(psFund, stelleVon(offenEintrag), a, vorwaerts))
 END SUB
 
 ' --- Ersetzen ------------------------------------------------------------------------
@@ -255,9 +271,10 @@ SUB psErsetzen()
         psWeiter(TRUE)
         RETURN
     END IF
-    DIM p AS INTEGER = GTK_TEXT_GET_SELECTION_START(blatt)
+    DIM a, b AS INTEGER
+    (a, b) = blattAuswahl()
     DIM durch AS STRING = GTK_GET_TEXT$(psErsetz)
-    DIM ende AS INTEGER = blattErsetzen(p, auswahlBis() - auswahlVon() + p, durch)
+    DIM ende AS INTEGER = blattErsetzen(a, b, durch)
     GTK_TEXT_SET_CURSOR(blatt, ende)
     textHolen()
     auszeichnen()

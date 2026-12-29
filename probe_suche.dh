@@ -28,6 +28,15 @@ SUB psSuchwort(t AS STRING)
     beiSignal("ps_suchen", "timeout")
 END SUB
 
+' Ins Feld gehen: was darin steht, ist markiert, und das nimmt dem Blatt die Auswahl
+SUB insFeld(feld AS GTKWIDGET, t AS STRING)
+    GTK_SET_TEXT(feld, t)
+    GTK_SET_PROPERTY(feld, "has-focus", TRUE)
+    ' die Suchleiste geht erst auf, und so lange bleibt die Auswahl noch stehen
+    GTK_TEXT_SET_CURSOR(blatt, GTK_TEXT_GET_SELECTION_END(blatt))
+    PRINT "("; GTK_TEXT_GET_SELECTION_END(blatt) - GTK_TEXT_GET_SELECTION_START(blatt); " gewaehlt) ";
+END SUB
+
 SUB psHaken(feld AS GTKWIDGET, an AS BOOLEAN)
     GTK_SET_CHECKED(feld, an)
     beiSignal("ps_suchen", "timeout")
@@ -190,11 +199,48 @@ SUB probeSucheSchritt()
             psBlatt("Esc")
             beiSignal("ps_auf", "activate")
             psSuchwort("Rauk")
+            ' der gezeigte Treffer gilt auch, wenn das Ersetzen-Feld dem Blatt die Auswahl nahm
+            szeneOeffnen(buch.liste[nachbarSzene(buch, -1, TRUE)])
+            GTK_TEXT_SET_CURSOR(blatt, 0)
+            beiSignal("weiter", "activate")
+            insFeld(psErsetz, "Lina")
+            psLesen("Im Feld")
+            beiSignal("ps_ersetzen", "clicked")
+            PRINT letzterText
+            beiSignal("rueckgaengig", "activate")
             GTK_SET_TEXT(psErsetz, "Lina")
             PRINT psAllesErsetzen(); " "; LEN(psUmschriften)
             projektSchliessen()
             PRINT "Zu: "; GTK_GET_PROPERTY_BOOL(psSuchteil, "visible"); " "; LEN(psUmschriften); " "; psFund.anzahl
+            ' dasselbe in der Suchleiste, vorwaerts und zurueck
             pfad = ""
+            textSetzen("Rauk kam. Rauk ging. Rauk blieb.")
+            GTK_TEXT_SET_CURSOR(blatt, 0)
+            beiSignal("ersetzen_zeigen", "activate")
+            GTK_SET_TEXT(suchFeld, "Rauk")
+            beiSignal("suchtext", "changed")
+            insFeld(ersetzFeld, "Lina")
+            fundStandZeigen()
+            PRINT GTK_GET_TEXT$(fundAnzeige); " ";
+            beiSignal("weiter", "activate")
+            insFeld(ersetzFeld, "Lina")
+            beiSignal("zurueck", "activate")
+            PRINT GTK_GET_TEXT$(fundAnzeige); " ";
+            insFeld(ersetzFeld, "Lina")
+            beiSignal("ersetzen", "clicked")
+            PRINT GTK_GET_TEXT$(blatt); " "; GTK_GET_TEXT$(fundAnzeige)
+            ' wer woanders hinklickt, waehlt neu
+            GTK_TEXT_SET_CURSOR(blatt, LEN(letzterText))
+            fundStandZeigen()
+            PRINT GTK_GET_TEXT$(fundAnzeige)
+            ' ein markiertes Wort ist gleich der erste Treffer
+            sucheSchliessen()
+            GTK_TEXT_SELECT(blatt, 21, 25)
+            beiSignal("ersetzen_zeigen", "activate")
+            insFeld(ersetzFeld, "Ida")
+            beiSignal("ersetzen", "clicked")
+            PRINT GTK_GET_TEXT$(blatt)
+            sucheSchliessen()
             textSetzen("Rauk")
             beiSignal("beenden", "activate")
             RETURN

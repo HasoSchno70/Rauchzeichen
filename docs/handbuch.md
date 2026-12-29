@@ -106,7 +106,10 @@ Treffer leuchten, „3 von 12“, Ersetzen einzeln oder alle auf einmal. Getippt
 wird, wie es auf der Tastatur steht: `soll's` findet auch „soll’s“, `er - sie`
 auch „er – sie“, `an...` auch „an…“, gerade Anführungszeichen finden die
 gesetzten und ein Leerzeichen auch das feste in „12. Januar“. Wer nur das
-Zeichen allein sucht, etwa `-`, findet genau dieses.
+Zeichen allein sucht, etwa `-`, findet genau dieses. Ist ein Wort markiert, sucht
+`Strg+F` danach, und genau diese Stelle ist der erste Treffer: Der gezeigte Treffer
+bleibt hervorgehoben, auch während im Feld daneben getippt wird, und „Ersetzen“
+nimmt ihn.
 
 **Rückgängig und Wiederholen** (`Strg+Z`, `Strg+Y`): getippte Wörter sind je
 ein Schritt, eine Formatierung oder „Alle ersetzen“ ebenfalls.
