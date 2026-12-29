@@ -871,7 +871,8 @@ Rechtsklick.
 drei Punkten „…“, aus „nciht“ „nicht“ und aus „DAs“ „Das“. Wo etwas ausgelassen ist,
 steht ein Apostroph („Sommer ’19“, „so ’ne Sache“, „Hans’ Hund“), und von Jahr zu Jahr der
 lange Strich („1914–1918“, „9–17 Uhr“, „–10 Grad“); eine Nummer wie „12-14“
-bleibt, wie sie ist. Aus `'Halt'` wird ‚Halt‘, in der Rede und außerhalb; beim
+bleibt, wie sie ist. Bricht die Rede ab, geht die Anführung hinter dem Strich zu
+(„Ich wollte –“). Aus `'Halt'` wird ‚Halt‘, in der Rede und außerhalb; beim
 Glätten bleiben die Zeichen eines Absatzes gerade, wenn eine Anführung darin nicht
 wieder zugeht. `Strg+Z` nimmt die
 Berichtigung zurück, und dabei bleibt es. Im Menü lässt sie sich abschalten und

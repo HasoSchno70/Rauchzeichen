@@ -359,6 +359,12 @@ glatt("'Hans' Hund', sagte er. 'Das' Haus und Hans' Hut. Rock 'n' Roll, 'raus da
 glatt("'Offen und 'noch einmal, Hans' Hut.")
 glatt("›So‹ und 'so', Hans' Hut.")
 glatt("5' lang, 27' breit")
+' abgebrochene Rede, Striche und Punkte an der Anfuehrung, betont, die 20er, verfolgt
+glatt(a + "Ich wollte --" + a + ", sagte er. " + a + "Aber -" + a + " " + a + "Ja--" + a + " " + a + "--Nein--" + a)
+glatt(a + "Komm" + a + "--" + a + "Nein" + a + ", …" + a + "Ja" + a + " und " + a + "Na …" + a + ". Er -- " + a + "So" + a)
+glatt(a + "Das ist *wichtig*" + a + ", *" + a + "fett" + a + "*. Die '20ern und '68er. „Halb -" + a)
+glatt("Er {++" + a + "Neu" + a + "++} {--" + a + "Alt" + a + "--} {--weg--}")
+glatt(a + "Ich wollte --" + a, "spitz")
 --- datei rz.dh
 IMPORT "regex"
 IMPORT "{sammlung}/../../../kern/text.dh"
@@ -382,6 +388,11 @@ IMPORT "{sammlung}/../../../kern/regeln.dh"
 0 'Offen und 'noch einmal, Hans' Hut.
 0 ›So‹ und 'so', Hans' Hut.
 0 5' lang, 27' breit
+1 „Ich wollte –“, sagte er. „Aber –“ „Ja–“ „–Nein–“
+1 „Komm“–„Nein“, …„Ja“ und „Na …“. Er – „So“
+1 „Das ist *wichtig*“, *„fett“*. Die ’20ern und ’68er. „Halb –“
+1 Er {++„Neu“++} {--„Alt“--} {--weg--}
+1 »Ich wollte –«
 
 === beim tippen
 IMPORT "rz.dh"
@@ -427,6 +438,11 @@ tipp("1914-1918, 9-17 Uhr, bei -10 Grad, 0170-1914-1918 und 12-14, 1-2-3 Tage, 1
 tipp("Sie las 'Halt' vor. 'Die Glocke' von Schiller, 'Raus hier!' ('ja').")
 tipp("Hans' Hut und 'ne Frau, er ging 'raus. 's war so. Rock 'n' Roll, Sommer '19.")
 tipp("Sie las 'Halt' vor.", "spitz")
+' abgebrochene Rede, Striche und Punkte an der Anfuehrung, betont, die 20er
+tipp(a + "Ich wollte --" + a + ", sagte er. " + a + "Aber -" + a + " " + a + "Ja--" + a + " " + a + "--Nein--" + a)
+tipp(a + "Komm" + a + "--" + a + "Nein" + a + ", ..." + a + "Ja" + a + " und " + a + "Na ..." + a + ". Er -- " + a + "So" + a + ", er -" + a + "Ja" + a)
+tipp(a + "Das ist *wichtig*" + a + ", *" + a + "fett" + a + "*. Die '20ern und '68er. ")
+tipp(a + "Ich wollte --" + a, "spitz")
 --- datei rz.dh
 IMPORT "regex"
 IMPORT "{sammlung}/../../../kern/text.dh"
@@ -453,6 +469,10 @@ am 12. Januar
 Sie las ‚Halt‘ vor. ‚Die Glocke‘ von Schiller, ‚Raus hier!‘ (‚ja‘).
 Hans’ Hut und ’ne Frau, er ging ’raus. ’s war so. Rock ’n’ Roll, Sommer ’19.
 Sie las ›Halt‹ vor.
+„Ich wollte –“, sagte er. „Aber –“ „Ja–“ „–Nein–“
+„Komm“–„Nein“, …„Ja“ und „Na …“. Er – „So“, er –„Ja“
+„Das ist *wichtig*“, *„fett“*. Die ’20ern und ’68er. 
+»Ich wollte –«
 
 === eingefuegtes glaetten
 IMPORT "rz.dh"

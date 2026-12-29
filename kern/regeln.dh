@@ -584,7 +584,7 @@ DIM GESCHUETZT AS STRING = !"\u00A0"
 CONST MONATSNAMEN = "Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember"
 
 ' Vorn ausgelassen: "'19", "So 'ne Sache", "'s ist gut" -- ein Apostroph, keine Anfuehrung
-CONST AUSLASSUNG = "\d{2}|(?i:n|ne|nen|nem|ner|nes|s)|em|raus|rein|rauf|runter|rüber|rum|ran|naus|nauf|tschuldigung|türlich"
+CONST AUSLASSUNG = "\d{2}(?:er[ns]?)?|(?i:n|ne|nen|nem|ner|nes|s)|em|raus|rein|rauf|runter|rüber|rum|ran|naus|nauf|tschuldigung|türlich"
 ' Von Jahr zu Jahr und von Zahl zu Zahl steht der lange Strich. Was sonst
 ' zwischen Ziffern steht, kann auch eine Nummer sein und bleibt.
 CONST JAHRE_VON_BIS = "(^|[^\p{L}\d/.\-–])(1\d{3}|20\d{2})-(1\d{3}|20\d{2})"
@@ -601,6 +601,17 @@ END FUNCTION
 ' Geht eine Anfuehrung hier auf? `davor` ist das Zeichen links davon.
 FUNCTION gehtAuf(davor AS STRING) AS BOOLEAN
     RETURN davor = "" OR REGEX_TEST(davor, "[\s(\[–—„»“‚›/*_]")
+END FUNCTION
+
+' Dasselbe fuer die doppelte: `vorn` ist, was links davon steht, `offen`, ob
+' darin eine Anfuehrung offen ist. Dann geht nach einem Gedankenstrich
+' („Ich wollte –“) und hinter *betont* keine neue auf; drei Punkte am Anfang
+' eines Worts („… „Ja“) stehen vor einer neuen.
+FUNCTION doppelteAuf(vorn AS STRING, offen AS BOOLEAN) AS BOOLEAN
+    ' die Marke einer verfolgten Aenderung zaehlt nicht
+    DIM ohne AS STRING = REGEX_REPLACE(vorn, "\{(?:\+\+|--)$", "")
+    IF offen THEN RETURN REGEX_TEST(ohne, "(?:^|[\s(\[„»“‚›/])[*_]*$")
+    RETURN gehtAuf(RIGHT$(ohne, 1)) OR REGEX_TEST(ohne, "(?:^|\s)…$")
 END FUNCTION
 
 ' Die geraden einfachen Zeichen eines Absatzes: 'Halt' -> ‚Halt‘, und wo hinten
@@ -681,6 +692,10 @@ FUNCTION absatzGlatt$(z AS STRING, stil AS STRING) AS STRING
     t = REGEX_REPLACE(t, "(^|[^.])\.{3}([^.]|$)", "\g<1>…\g<2>")
     t = REGEX_REPLACE(t, "(\S) --? ", "\g<1> – ")
     t = REGEX_REPLACE(t, "(\p{L})--(\p{L})", "\g<1>–\g<2>")
+    ' abgebrochen oder eingefallen: "Ich wollte --", "Aber -", "--Nein"
+    t = REGEX_REPLACE(t, "([^\s{-] ?)--([" + CHR$(34) + "“«”])", "\g<1>–\g<2>")
+    t = REGEX_REPLACE(t, "([^\s{-] )-([" + CHR$(34) + "“«”])", "\g<1>–\g<2>")
+    t = REGEX_REPLACE(t, "([" + CHR$(34) + "„»“])--(\p{L})", "\g<1>–\g<2>")
     t = REGEX_REPLACE(t, "(\p{L})'(\p{L})", "\g<1>’\g<2>")
     t = REGEX_REPLACE(t, "(^|[\s(\[„“»" + CHR$(34) + "])'(" + AUSLASSUNG + ")([\s.,;:!?)" + CHR$(34) + "]|$)", "\g<1>’\g<2>\g<3>")
     t = REGEX_REPLACE(t, "(\s)'n'(\s)", "\g<1>’n’\g<2>")      ' Rock ’n’ Roll
@@ -696,10 +711,12 @@ FUNCTION absatzGlatt$(z AS STRING, stil AS STRING) AS STRING
     FOR i = 0 TO LEN(stuecke) - 1
         IF i > 0 THEN
             DIM davor AS STRING = RIGHT$(stuecke[i - 1], 1)
-            IF davor = "" AND i > 1 THEN davor = IIF(auf, "„", "x")
+            DIM neu AS BOOLEAN = FALSE
+            ' zwei gerade nebeneinander: die zweite geht zu
+            IF NOT auf AND (davor <> "" OR i = 1) THEN neu = doppelteAuf(aus, tippOffen(aus, MID$(a, 0, 1), MID$(a, 1, 1)))
             IF REGEX_TEST(davor, "\d") AND NOT auf THEN
                 aus = aus + CHR$(34)        ' 27"
-            ELSEIF NOT auf AND gehtAuf(davor) THEN
+            ELSEIF neu THEN
                 aus = aus + MID$(a, 0, 1)
                 auf = TRUE
             ELSE
@@ -815,8 +832,11 @@ FUNCTION tippHilfe(text AS STRING, pos AS INTEGER, stil AS STRING, deutsch AS BO
     IF INSTR(z, "<!--") >= 0 THEN RETURN h
     SELECT CASE c
         CASE CHR$(34)
-            IF REGEX_TEST(davor, "\d") AND NOT tippOffen(z, MID$(a, 0, 1), MID$(a, 1, 1)) THEN RETURN h
-            RETURN NEW Tipphilfe(pos - 1, pos, MID$(a, IIF(gehtAuf(davor), 0, 1), 1))
+            DIM offen AS BOOLEAN = tippOffen(z, MID$(a, 0, 1), MID$(a, 1, 1))
+            IF REGEX_TEST(davor, "\d") AND NOT offen THEN RETURN h
+            ' "Aber -": abgebrochen, der Strich wird mit der Anfuehrung lang
+            IF REGEX_TEST(z, "[^\s-] -.$") THEN RETURN NEW Tipphilfe(pos - 2, pos, "–" + MID$(a, IIF(offen, 1, 0), 1))
+            RETURN NEW Tipphilfe(pos - 1, pos, MID$(a, IIF(doppelteAuf(LEFT$(z, n - 1), offen), 0, 1), 1))
         CASE "'"
             ' eine Anfuehrung, bis das Wort dahinter sagt, dass etwas ausgelassen ist
             IF gehtAuf(davor) THEN RETURN NEW Tipphilfe(pos - 1, pos, MID$(a, 2, 1))
