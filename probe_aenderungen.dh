@@ -16,7 +16,7 @@ END SUB
 ' (aendTasteMerken), dann aendert sich der Text, und tippen zieht nach.
 ' Erfundene Tasten schreibt GTK unter Windows nicht selbst (dort schreibt die
 ' Eingabemethode, und die sieht nur echte); dann tut es die Probe wie GTK.
-SUB aeTaste(taste AS STRING)
+SUB aeTaste(taste AS STRING, zeichen AS STRING = "")
     DIM vor AS STRING = GTK_GET_TEXT$(blatt)
     GTK_EVENT_SEND(blatt, "key-press-event", 0, 0, 1, 1, taste)
     IF GTK_GET_TEXT$(blatt) = vor THEN
@@ -29,7 +29,7 @@ SUB aeTaste(taste AS STRING)
             CASE "Return"
                 GTK_TEXT_INSERT(blatt, LF)
             CASE ELSE
-                GTK_TEXT_INSERT(blatt, taste)
+                GTK_TEXT_INSERT(blatt, IIF(zeichen = "", taste, zeichen))
         END SELECT
     END IF
     beiSignal("getippt", "changed")
@@ -39,7 +39,19 @@ END SUB
 SUB aeTippen(text AS STRING)
     DIM i AS INTEGER
     FOR i = 0 TO LEN(text) - 1
-        aeTaste(MID$(text, i, 1))
+        DIM z AS STRING = MID$(text, i, 1)
+        SELECT CASE z
+            CASE LF
+                aeTaste("Return")
+            CASE " "
+                aeTaste("space", z)
+            CASE "-"
+                aeTaste("minus", z)
+            CASE "."
+                aeTaste("period", z)
+            CASE ELSE
+                aeTaste(z)
+        END SELECT
     NEXT
 END SUB
 
@@ -221,6 +233,19 @@ SUB probeAenderungenSchritt()
             beiSignal("getippt", "changed")
             beiSignal("tippen", "timeout")
             aeSehen("Hineingefallen")
+            ' eine Liste geht weiter und hoert in der leeren Zeile auf, auch am
+            ' Anfang des Textes, wo die Marke vor dem Punkt steht
+            textSetzen("Vorn.")
+            GTK_TEXT_SET_CURSOR(blatt, 5)
+            aeTippen(LF + "- Brot" + LF + "Salz" + LF)
+            aeSehen("Liste")
+            aeTippen(LF + "Aus.")
+            aeSehen("Liste zu Ende")
+            textSetzen("Hinten.")
+            GTK_TEXT_SET_CURSOR(blatt, 0)
+            aeTippen("- Mehl" + LF + "Eier")
+            aeSehen("Liste vorn")
+            PRINT "Absatzart: "; absatzArtBei$(letzterText, 5)
             GTK_SET_CHECKED(pVerfolgen, FALSE)
             aeBefehl("verfolgen")
             aeZug("Ohne Verfolgen", "Der alte Hund bellt laut.", "alte ", "laut")

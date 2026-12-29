@@ -46,6 +46,9 @@ SUB probeRechtSchritt()
             rechtStand("Gemerkt")
             rechtWaehlen$("system:de-DE")
             rechtStand("Start")
+            ' nur ein Teil des Worts ist geaendert: das ist nicht halb falsch
+            textSetzen("Das H{--asu--}{++aus++} am {++Baun++}.")
+            rechtLesen("Halb geaendert")
             ' ein geladener Text ist sofort geprueft, auch das Wort an der Marke
             textSetzen("Hasu am Baum. <!-- Hasu -->")
             rechtLesen("Geladen")

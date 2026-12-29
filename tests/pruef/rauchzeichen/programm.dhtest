@@ -1636,6 +1636,7 @@ DHRT_DICTIONARIES={fall}/buecher
 --- erwartet
 Gemerkt: an TRUE, FALSE TRUE system:en-US [Wörterbuch-_Datei …]
 Start: an TRUE, TRUE FALSE system:de-DE [Wörterbuch-_Datei …]
+Halb geaendert: <Baun,> Das H{--asu--}{++aus++} am {++Baun++}. | Wörterbuch gewechselt
 Geladen: <Hasu,> Hasu am Baum. <!-- Hasu --> | Wörterbuch gewechselt
 Kurz danach: <Hasu,> Hasu am Baum. <!-- Hasu --> | Wörterbuch gewechselt
 Halb getippt: <Hasu,> Hasu am Baum. <!-- Hasu -->/Das Hau | Wörterbuch gewechselt
@@ -3832,6 +3833,10 @@ Aus Neuem: Der Hund bellt {++alte []++}laut.
 Danach getippt: {++x[]++}Der {++alte ++}Hund bellt laut.
 Nicht gezogen: Eins{++s[]++} zwei.
 Hineingefallen: {++Null []++}Eins{++s++} zwei.
+Liste: Vorn.{++/- Brot/- Salz/- []++}
+Liste zu Ende: Vorn.{++/- Brot/- Salz/Aus.[]++}
+Liste vorn: {++- Mehl/- Eier[]++}Hinten.
+Absatzart: liste
 Ohne Verfolgen: Der Hund bellt alte []laut.
   ein Schritt zurueck: TRUE
 Ende.
