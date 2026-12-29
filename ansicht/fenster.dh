@@ -328,6 +328,7 @@ DIM pBilder AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "Bil_der im Text zeigen", "b
 ARRAY_PUSH(nurAmDokument, pBilder)
 DIM pFokus AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "_Fokus", "fokus_menue", "F11", FALSE)
 DIM pNacht AS GTKWIDGET = GTK_MENU_CHECK(mAnsicht, "_Nacht", "nacht_menue", "<Control><Shift>n", thema = "nacht")
+GTK_MENU_ITEM(mAnsicht, "F_arben des Programms …", "farben_wahl")
 GTK_MENU_ITEM(mAnsicht, "-")
 ARRAY_PUSH(nurAmDokument, GTK_MENU_ITEM(mAnsicht, "Schrift _größer", "groesser", "<Control>plus"))
 ARRAY_PUSH(nurAmDokument, GTK_MENU_ITEM(mAnsicht, "Schrift _kleiner", "kleiner", "<Control>minus"))

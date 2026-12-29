@@ -23,12 +23,71 @@ SUB faLeiste(was AS STRING)
     PRINT was; ": "; GTK_GET_PROPERTY_BOOL(farbHuelle, "visible"); " Knopf "; GTK_GET_CHECKED(kFarbe); " Schrift "; IIF(GTK_GET_SELECTED(blattSchriftWahl) < 0, "-", (blattSchriften + [""])[GTK_GET_SELECTED(blattSchriftWahl)])
 END SUB
 
+' Eigene Farben: was gerade gilt, und wie es im Dialog steht
+SUB faWahlZeile(was AS STRING)
+    PRINT "  "; was; ": ["; farbSatz; "] "; thema; " "; farbe$(thema, "seite"); " "; farbe$(thema, "tinte"); " "; ARRAY_INDEXOF(klassen, thema) >= 0;
+    IF GTK_DIALOG_RUNNING() <> NIL THEN PRINT " | Liste "; GTK_GET_SELECTED(fwListe); " von "; LEN(farbSaetze); " "; GTK_GET_TEXT$(fwFelder[0]); " Knoepfe "; GTK_GET_PROPERTY_BOOL(fwName, "sensitive"); " | "; GTK_GET_TEXT$(fwHinweis);
+    PRINT
+END SUB
+
+SUB faFarbe(nr AS INTEGER, wert AS STRING)
+    GTK_SET_TEXT(fwFelder[nr], wert)
+    IF fwGefaerbt(nr) THEN PRINT "?"
+END SUB
+
+DIM faRunde AS INTEGER = 0
+FUNCTION faName() AS BOOLEAN
+    GTK_SET_TEXT(frageZeile, IIF(faRunde = 2, "RAUCHZEICHEN", "Moos | hell"))
+    GTK_DIALOG_RESPOND(GTK_DIALOG_RUNNING(), 1)
+    RETURN FALSE
+END FUNCTION
+
+' Waehrend der Dialog offen ist
+FUNCTION faDialog() AS BOOLEAN
+    faRunde = faRunde + 1
+    faWahlZeile("Offen " + STR$(faRunde))
+    SELECT CASE faRunde
+        CASE 1
+            GTK_SET_SELECTED(fwListe, 0)
+            faWahlZeile("Mitgebracht")
+            faFarbe(0, "#e8f0e4")
+            faWahlZeile("Blatt gefaerbt")
+            faFarbe(6, "#203040")
+            faWahlZeile("Schrift bei Nacht")
+            GTK_DIALOG_RESPOND(GTK_DIALOG_RUNNING(), 0)
+        CASE 2
+            GTK_SET_SELECTED(fwListe, 0)
+            faFarbe(0, "#e8f0e4")
+            GTK_TIMEOUT(250, faName)
+            GTK_BUTTON_CLICK(fwName)
+            faWahlZeile("Name vergeben")
+            faRunde = 3
+            GTK_TIMEOUT(250, faName)
+            GTK_BUTTON_CLICK(fwName)
+            faWahlZeile("Umbenannt")
+            GTK_DIALOG_RESPOND(GTK_DIALOG_RUNNING(), 1)
+        CASE 4
+            GTK_BUTTON_CLICK(fwWeg)
+            faWahlZeile("Geloescht")
+            GTK_DIALOG_RESPOND(GTK_DIALOG_RUNNING(), -1)
+    END SELECT
+    RETURN FALSE
+END FUNCTION
+
+SUB faWaehlen(was AS STRING)
+    GTK_TIMEOUT(250, faDialog)
+    beiSignal("farben_wahl", "activate")
+    faWahlZeile(was)
+    PRINT "  gemerkt: "; einstText$("ansicht.farben", "?"); " / "; REPLACE$(TRIM$(REPLACE$(textLesen$(farbDatei), CHR$(13), "")), LF, " / ")
+END SUB
+
 SUB probeFarbenSchritt()
     schritt = schritt + 1
     DIM warten AS INTEGER = ruheMs + 4 * TAKT_MS
     DIM i AS INTEGER
     SELECT CASE schritt
         CASE 1
+            faWahlZeile("Geladen")
             faLeiste("Zu")
             GTK_SET_TEXT(blatt, "# Rauk" + LF + "Der kleine Drache flog über das Tal.")
             beiSignal("farb_menue", "activate")
@@ -94,6 +153,10 @@ SUB probeFarbenSchritt()
             PRINT "Widmung: "; imWidmungsfeld$("farbe:rot"); " "; imWidmungsfeld$("grund:gelb"); " "; imWidmungsfeld$("farbe:")
             farbSetzen(FALSE)
             faLeiste("Wieder zu")
+            PRINT "Eigene Farben"
+            faWaehlen("Abgebrochen")
+            faWaehlen("Gespeichert")
+            faWaehlen("Doch nicht geloescht")
             beiSignal("beenden", "activate")
             RETURN
     END SELECT

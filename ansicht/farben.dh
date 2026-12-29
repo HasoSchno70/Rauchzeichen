@@ -7,9 +7,22 @@
 '
 ' Ohne Oberflaeche pruefbar (tests/pruef/rauchzeichen/farben.dhtest).
 
+IMPORT "regex"
+
 CONST BEREICHE = "schreiben ueber pinn strang brett szene karten recherche notizen korrektur stil suche buch"
 CONST KAPITEL_FARBEN = 8        ' kf0 bis kf7
 CONST STRANG_FARBEN = 8         ' sf0 bis sf7
+
+' Eigene Farben: waehlen laesst sich, worauf alles andere aufbaut, je fuer Tag
+' und Nacht. Den Rest leitet farbAbgeleitet$ davon ab und haelt ihn lesbar.
+' Ohne eigene Farben (farbPalette = "") gilt genau, was in farbPaar$ steht.
+CONST GRUNDLAGEN = "seite tinte tisch rahmen akzent"
+CONST FARBSATZ_MITGEBRACHT = "Rauchzeichen"
+CONST LESBAR_AB = 4.5           ' die Stufe AA der WCAG fuer gewoehnliche Schrift
+CONST LESBAR_ZIEL = 5.8         ' mit Luft: dieselbe Schrift steht auch auf getoenten Feldern
+DIM farbPalette AS STRING = ""  ' zehn Farben, erst der Tag, dann die Nacht
+DIM farbEigene AS MAP OF STRING ' "papier seite" -> die gewaehlte
+DIM farbTafel AS MAP OF STRING  ' was daraus schon abgeleitet ist
 
 ' Die Farben fuer Tag und Nacht: "tag nacht"
 FUNCTION farbPaar$(name AS STRING) AS STRING
@@ -89,6 +102,8 @@ FUNCTION farbPaar$(name AS STRING) AS STRING
         CASE "nav"
             RETURN "#f8f3e8 #142027"
         CASE "navtext"
+            RETURN "#463f36 #cbc6ba"
+        CASE "tischtext"
             RETURN "#463f36 #cbc6ba"
         CASE "akzent"
             RETURN "#a8410f #ff9a4d"
@@ -210,8 +225,17 @@ FUNCTION farbPaar$(name AS STRING) AS STRING
     RETURN "#ff00ff #ff00ff"
 END FUNCTION
 
-FUNCTION farbe$(thema AS STRING, name AS STRING) AS STRING
+' Die Farbe, wie Rauchzeichen sie mitbringt
+FUNCTION farbVorgabe$(thema AS STRING, name AS STRING) AS STRING
     RETURN SPLIT$(farbPaar$(name), " ")[IIF(thema = "nacht", 1, 0)]
+END FUNCTION
+
+' Die Farbe, die gilt
+FUNCTION farbe$(thema AS STRING, name AS STRING) AS STRING
+    IF farbPalette = "" THEN RETURN farbVorgabe$(thema, name)
+    DIM k AS STRING = thema + " " + name
+    IF NOT MAPHAS(farbTafel, k) THEN MAPPUT(farbTafel, k, farbAbgeleitet$(thema, name))
+    RETURN farbTafel[k]
 END FUNCTION
 
 CONST HEXZIFFERN = "0123456789abcdef"
@@ -232,6 +256,269 @@ FUNCTION misch$(a AS STRING, b AS STRING, teil AS FLOAT) AS STRING
     RETURN aus
 END FUNCTION
 
+' Wie hell eine Farbe ist (0 bis 1), wie die WCAG es rechnet
+FUNCTION farbHell(f AS STRING) AS FLOAT
+    DIM teil AS ARRAY OF FLOAT = [0.2126, 0.7152, 0.0722]
+    DIM summe AS FLOAT = 0
+    DIM i AS INTEGER
+    FOR i = 0 TO 2
+        DIM c AS FLOAT = farbKanal(f, i) / 255
+        summe = summe + teil[i] * IIF(c <= 0.03928, c / 12.92, POW((c + 0.055) / 1.055, 2.4))
+    NEXT
+    RETURN summe
+END FUNCTION
+
+' Wie deutlich sich zwei Farben abheben: 1 = gar nicht, 21 = Schwarz auf Weiss
+FUNCTION kontrast(a AS STRING, b AS STRING) AS FLOAT
+    DIM x AS FLOAT = farbHell(a)
+    DIM y AS FLOAT = farbHell(b)
+    RETURN (MAX(x, y) + 0.05) / (MIN(x, y) + 0.05)
+END FUNCTION
+
+FUNCTION kontrastAuf(f AS STRING, gruende AS ARRAY OF STRING) AS FLOAT
+    DIM k AS FLOAT = 21
+    DIM g AS STRING
+    FOR EACH g IN gruende
+        k = MIN(k, kontrast(f, g))
+    NEXT
+    RETURN k
+END FUNCTION
+
+' Die Schriftfarbe, so weit aufgehellt oder abgedunkelt, dass man sie auf
+' jedem dieser Gruende lesen kann; reicht sie schon, bleibt sie, wie sie ist
+FUNCTION lesbar$(f AS STRING, gruende AS ARRAY OF STRING) AS STRING
+    IF kontrastAuf(f, gruende) >= LESBAR_ZIEL THEN RETURN f
+    DIM hin AS STRING = IIF(kontrastAuf("#ffffff", gruende) > kontrastAuf("#000000", gruende), "#ffffff", "#000000")
+    DIM i AS INTEGER
+    FOR i = 1 TO 19
+        DIM neu AS STRING = misch$(f, hin, i / 20)
+        IF kontrastAuf(neu, gruende) >= LESBAR_ZIEL THEN RETURN neu
+    NEXT
+    RETURN hin
+END FUNCTION
+
+' Ein farbiger Grund (Treffer, Notiz, Stil), so weit zum Blatt hin gemischt,
+' dass die Schrift des Blatts darauf zu lesen ist
+FUNCTION grundFuer$(f AS STRING, seite AS STRING, tinte AS STRING) AS STRING
+    DIM i AS INTEGER
+    FOR i = 0 TO 17
+        DIM neu AS STRING = misch$(f, seite, i / 20)
+        IF kontrast(neu, tinte) >= LESBAR_AB THEN RETURN neu
+    NEXT
+    RETURN misch$(f, seite, 0.88)
+END FUNCTION
+
+' Ist das Blatt dunkel? Mitgebracht ist es das bei Nacht, mit eigenen Farben,
+' wenn die Schrift heller ist als das Blatt
+FUNCTION farbDunkel(thema AS STRING) AS BOOLEAN
+    IF farbPalette = "" THEN RETURN thema = "nacht"
+    RETURN farbHell(farbe$(thema, "seite")) < farbHell(farbe$(thema, "tinte"))
+END FUNCTION
+
+' Pinnwand, Zeitstrahl und Brett: der Schreibtisch, etwas zum Blatt hin. Mit
+' eigenen Farben so weit, dass die Schriften des Blatts darauf zu lesen sind
+FUNCTION flaeche$(thema AS STRING) AS STRING
+    DIM tisch AS STRING = farbe$(thema, "tisch")
+    DIM blattFarbe AS STRING = farbe$(thema, "seite")
+    IF farbPalette = "" THEN RETURN misch$(tisch, blattFarbe, 0.35)
+    IF NOT MAPHAS(farbTafel, thema + " flaeche") THEN
+        DIM neu AS STRING = blattFarbe
+        DIM i AS INTEGER
+        FOR i = 19 TO 7 STEP -1
+            DIM versuch AS STRING = misch$(tisch, blattFarbe, i / 20)
+            DIM geht AS BOOLEAN = TRUE
+            DIM n AS STRING
+            FOR EACH n IN ["tinte", "leise", "akzent"]
+                ' was schon auf dem Blatt schwach ist, haelt sie nicht auf
+                IF kontrast(farbe$(thema, n), versuch) < MIN(LESBAR_AB + 0.3, kontrast(farbe$(thema, n), blattFarbe) - 0.4) THEN geht = FALSE
+            NEXT
+            IF NOT geht THEN EXIT FOR
+            neu = versuch
+        NEXT
+        MAPPUT(farbTafel, thema + " flaeche", neu)
+    END IF
+    RETURN farbTafel[thema + " flaeche"]
+END FUNCTION
+
+' Ein Teil des Buchs darauf, im Zeitstrahl: ein Hauch vom Akzent, wenn es geht
+FUNCTION teilFlaeche$(thema AS STRING) AS STRING
+    DIM grund AS STRING = flaeche$(thema)
+    DIM neu AS STRING = misch$(grund, farbe$(thema, "akzent"), 0.1)
+    IF farbPalette = "" THEN RETURN neu
+    RETURN IIF(kontrastAuf(neu, [farbe$(thema, "tinte"), farbe$(thema, "leise"), farbe$(thema, "akzent")]) >= LESBAR_AB, neu, grund)
+END FUNCTION
+
+FUNCTION farbGeaendert(thema AS STRING, name AS STRING) AS BOOLEAN
+    RETURN farbe$(thema, name) <> farbVorgabe$(thema, name)
+END FUNCTION
+
+FUNCTION farbAbgeleitet$(thema AS STRING, name AS STRING) AS STRING
+    IF MAPHAS(farbEigene, thema + " " + name) THEN RETURN farbEigene[thema + " " + name]
+    DIM alt AS STRING = farbVorgabe$(thema, name)
+    SELECT CASE name
+        CASE "leistenrand", "rahmenhell", "rahmentext", "rahmenleise"
+            IF NOT farbGeaendert(thema, "rahmen") THEN RETURN alt
+            DIM r AS STRING = farbe$(thema, "rahmen")
+            ' die Schrift darauf wird weiss oder schwarz; die Leiste rueckt von ihr weg
+            DIM weiss AS BOOLEAN = kontrast("#ffffff", r) > kontrast("#000000", r)
+            DIM weg AS STRING = IIF(weiss, "#000000", "#ffffff")
+            IF name = "leistenrand" THEN RETURN misch$(r, weg, 0.2)
+            IF name = "rahmenhell" THEN
+                DIM h AS STRING = misch$(r, IIF(weiss, "#ffffff", "#000000"), 0.12)
+                RETURN IIF(kontrast(h, IIF(weiss, "#ffffff", "#000000")) >= LESBAR_ZIEL, h, misch$(r, weg, 0.35))
+            END IF
+            DIM rGruende AS ARRAY OF STRING = [r, farbe$(thema, "leistenrand"), farbe$(thema, "rahmenhell")]
+            IF name = "rahmenleise" THEN RETURN lesbar$(misch$(farbe$(thema, "rahmentext"), r, 0.3), rGruende)
+            RETURN lesbar$(alt, rGruende)
+        CASE "schatten"
+            IF NOT farbGeaendert(thema, "tisch") THEN RETURN alt
+            RETURN misch$(farbe$(thema, "tisch"), "#000000", IIF(farbHell(farbe$(thema, "tisch")) < 0.1, 0.5, 0.22))
+        CASE "tischtext"
+            RETURN lesbar$(alt, [farbe$(thema, "tisch")])
+    END SELECT
+    IF NOT farbGeaendert(thema, "seite") AND NOT farbGeaendert(thema, "tinte") THEN RETURN alt
+    DIM s AS STRING = farbe$(thema, "seite")
+    DIM t AS STRING = farbe$(thema, "tinte")
+    ' die Farben mit Bedeutung in dem Satz, der zur Helligkeit des Blatts passt
+    DIM v AS STRING = farbVorgabe$(IIF(farbDunkel(thema), "nacht", "papier"), name)
+    SELECT CASE name
+        ' aus Blatt und Schrift gemischt
+        CASE "nav", "leiste"
+            RETURN misch$(s, t, IIF(name = "nav", 0.035, 0.02))
+        CASE "schweben"
+            RETURN misch$(s, t, 0.09)
+        CASE "brief", "bildgrund", "tabelle"
+            RETURN misch$(s, t, 0.06)
+        CASE "tabellenkopf"
+            RETURN misch$(s, t, 0.12)
+        CASE "linie"
+            RETURN misch$(s, t, 0.16)
+        CASE "zeichen", "fern"
+            RETURN misch$(s, t, 0.3)
+        CASE "leise", "zitat", "navtext"
+            RETURN lesbar$(misch$(t, s, IIF(name = "leise", 0.35, 0.15)), [s, farbe$(thema, "nav")])
+        ' farbiger Grund unter der Schrift
+        CASE "auswahl", "fund", "lese", "notiz", "fussnote", "st_wieder", "st_fuell", "st_satz", "st_absatz", "v_neu", "v_neuhier", "v_weg", "v_weghier"
+            RETURN grundFuer$(v, s, t)
+        ' und die Schrift, die nur auf so einem steht
+        CASE "notiztext"
+            RETURN lesbar$(v, [farbe$(thema, "notiz")])
+        CASE "fussnotentext"
+            RETURN lesbar$(v, [farbe$(thema, "fussnote")])
+        CASE "v_wegtext"
+            RETURN lesbar$(v, [farbe$(thema, "v_weg"), farbe$(thema, "v_weghier")])
+        ' Striche, keine Schrift
+        CASE "kf0", "kf1", "kf2", "kf3", "kf4", "kf5", "kf6", "kf7", "r_familie", "r_liebe", "r_freundschaft", "r_feindschaft", "r_geheimnis", "r_eigen", "r_ohne"
+            RETURN v
+    END SELECT
+    RETURN lesbar$(v, [s, farbe$(thema, "nav")])
+END FUNCTION
+
+' "#1d3a46 #..." (zehn, "" = die mitgebrachten); FALSE = so etwas ist das nicht
+FUNCTION farbPaletteSetzen(palette AS STRING) AS BOOLEAN
+    DIM neu AS STRING = LOWER$(TRIM$(palette))
+    farbTafel = {}
+    farbEigene = {}
+    farbPalette = ""
+    IF neu = "" OR neu = farbVorgaben$() THEN RETURN TRUE
+    IF NOT paletteGueltig(neu) THEN RETURN FALSE
+    DIM teile AS ARRAY OF STRING = SPLIT$(neu, " ")
+    DIM namen AS ARRAY OF STRING = SPLIT$(GRUNDLAGEN, " ")
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(teile) - 1
+        MAPPUT(farbEigene, IIF(i < LEN(namen), "papier ", "nacht ") + namen[i MOD LEN(namen)], teile[i])
+    NEXT
+    farbPalette = neu
+    RETURN TRUE
+END FUNCTION
+
+FUNCTION paletteGueltig(palette AS STRING) AS BOOLEAN
+    RETURN REGEX_MATCH(palette, "^#[0-9a-f]{6}( #[0-9a-f]{6}){9}$")
+END FUNCTION
+
+' Die mitgebrachten Grundlagen als Palette
+FUNCTION farbVorgaben$() AS STRING
+    RETURN JOIN$([farbVorgabe$("papier", n) FOR n IN SPLIT$(GRUNDLAGEN, " ")], " ") + " " + JOIN$([farbVorgabe$("nacht", n) FOR n IN SPLIT$(GRUNDLAGEN, " ")], " ")
+END FUNCTION
+
+' Gespeicherte Farben: je Zeile "Name|zehn Farben" (farben.txt im Datenordner).
+' Was keine Palette ist, faellt weg, ebenso ein Name, den es schon gab.
+FUNCTION farbsaetzeAus(text AS STRING) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(REPLACE$(text, CHR$(13), ""), CHR$(10))
+        DIM teile AS ARRAY OF STRING = SPLIT$(z, "|")
+        IF LEN(teile) = 2 THEN
+            DIM name AS STRING = TRIM$(teile[0])
+            IF satzNameFrei(aus, name) AND paletteGueltig(LOWER$(TRIM$(teile[1]))) THEN ARRAY_PUSH(aus, name + "|" + LOWER$(TRIM$(teile[1])))
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Die Stelle des Satzes mit diesem Namen, -1 = gibt es nicht
+FUNCTION satzStelle(saetze AS ARRAY OF STRING, name AS STRING) AS INTEGER
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(saetze) - 1
+        IF LOWER$(SPLIT$(saetze[i], "|")[0]) = LOWER$(name) THEN RETURN i
+    NEXT
+    RETURN -1
+END FUNCTION
+
+FUNCTION satzNameFrei(saetze AS ARRAY OF STRING, name AS STRING) AS BOOLEAN
+    RETURN name <> "" AND INSTR(name, "|") < 0 AND LOWER$(name) <> LOWER$(FARBSATZ_MITGEBRACHT) AND satzStelle(saetze, name) < 0
+END FUNCTION
+
+' "Meine Farben", dann "Meine Farben 2" ...
+FUNCTION satzNeuerName$(saetze AS ARRAY OF STRING) AS STRING
+    DIM name AS STRING = "Meine Farben"
+    DIM n AS INTEGER = 1
+    WHILE NOT satzNameFrei(saetze, name)
+        n = n + 1
+        name = "Meine Farben " + STR$(n)
+    WEND
+    RETURN name
+END FUNCTION
+
+' Seine zehn Farben; "" oder unbekannt = die mitgebrachten
+FUNCTION satzPalette$(saetze AS ARRAY OF STRING, name AS STRING) AS STRING
+    DIM i AS INTEGER = satzStelle(saetze, name)
+    RETURN IIF(i < 0, farbVorgaben$(), SPLIT$((saetze + [name + "|"])[MAX(i, 0)], "|")[1])
+END FUNCTION
+
+' Was an einer Palette schlecht zu lesen ist, als Satz; "" = nichts
+FUNCTION paletteHinweis$(palette AS STRING) AS STRING
+    DIM p AS ARRAY OF STRING = SPLIT$(palette, " ")
+    DIM i AS INTEGER
+    FOR i = 0 TO 1
+        DIM wann AS STRING = IIF(i = 0, "Am Tag", "Bei Nacht")
+        IF kontrast(p[i * 5], p[i * 5 + 1]) < LESBAR_AB THEN RETURN wann + " hebt sich die Schrift kaum vom Blatt ab."
+        IF kontrast(p[i * 5], p[i * 5 + 4]) < LESBAR_AB THEN RETURN wann + " hebt sich der Akzent kaum vom Blatt ab."
+    NEXT
+    RETURN ""
+END FUNCTION
+
+' Was jemand einem Wort gibt (kern/farbe.dh, "rot|am Tag|bei Nacht"), auf diesem Blatt
+FUNCTION wortFarbe$(thema AS STRING, zeile AS STRING) AS STRING
+    DIM f AS STRING = SPLIT$(zeile, "|")[IIF(farbDunkel(thema), 2, 1)]
+    IF farbPalette = "" THEN RETURN f
+    RETURN lesbar$(f, [farbe$(thema, "seite")])
+END FUNCTION
+
+FUNCTION wortGrund$(thema AS STRING, zeile AS STRING) AS STRING
+    DIM f AS STRING = SPLIT$(zeile, "|")[IIF(farbDunkel(thema), 2, 1)]
+    IF farbPalette = "" THEN RETURN f
+    RETURN grundFuer$(f, farbe$(thema, "seite"), farbe$(thema, "tinte"))
+END FUNCTION
+
+' Auf der Leiste links und im Fuss leuchten die Farben der Nacht: der Rahmen
+' ist auch am Tag dunkel -- ausser, jemand hat ihn sich hell gewaehlt
+FUNCTION rahmenFarbe$(thema AS STRING, name AS STRING) AS STRING
+    DIM v AS STRING = farbVorgabe$("nacht", name)
+    IF farbPalette = "" OR NOT farbGeaendert(thema, "rahmen") THEN RETURN v
+    RETURN lesbar$(v, [farbe$(thema, "rahmen"), farbe$(thema, "leistenrand")])
+END FUNCTION
+
 ' Der Grund eines Feldes rechts: die Leiste mit einem Hauch seiner Farbe
 FUNCTION feldGrund$(thema AS STRING, bereich AS STRING) AS STRING
     RETURN misch$(farbe$(thema, "nav"), farbe$(thema, "b_" + bereich), 0.07)
@@ -239,13 +526,14 @@ END FUNCTION
 
 ' Sein Kopf: am Tag ein volles Band mit heller Schrift, nachts ein gedaempftes
 FUNCTION kopfGrund$(thema AS STRING, bereich AS STRING) AS STRING
-    IF thema = "nacht" THEN RETURN misch$(farbe$(thema, "nav"), farbe$(thema, "b_" + bereich), 0.22)
+    IF farbDunkel(thema) THEN RETURN misch$(farbe$(thema, "nav"), farbe$(thema, "b_" + bereich), 0.22)
     RETURN farbe$(thema, "b_" + bereich)
 END FUNCTION
 
 FUNCTION kopfSchrift$(thema AS STRING, bereich AS STRING) AS STRING
-    IF thema = "nacht" THEN RETURN farbe$(thema, "b_" + bereich)
-    RETURN "#ffffff"
+    IF NOT farbDunkel(thema) THEN RETURN "#ffffff"
+    IF farbPalette = "" THEN RETURN farbe$(thema, "b_" + bereich)
+    RETURN lesbar$(farbe$(thema, "b_" + bereich), [kopfGrund$(thema, bereich)])
 END FUNCTION
 
 ' Ein Chip in einer Farbe: ihr Hauch auf dem Blatt, die Schrift in ihr
@@ -257,7 +545,7 @@ END FUNCTION
 ' Ein Einband im Regal, bei Nacht etwas gedaempft; darauf steht helle Schrift
 CONST EINBAND_SCHRIFT = "#fffaf0"
 FUNCTION einbandGrund$(thema AS STRING, name AS STRING) AS STRING
-    RETURN IIF(thema = "nacht", misch$(farbe$("papier", name), "#000000", 0.18), farbe$("papier", name))
+    RETURN IIF(thema = "nacht", misch$(farbVorgabe$("papier", name), "#000000", 0.18), farbVorgabe$("papier", name))
 END FUNCTION
 
 FUNCTION chipGrund$(thema AS STRING, name AS STRING) AS STRING

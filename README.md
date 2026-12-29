@@ -42,7 +42,8 @@ Das Buch auf den Bildern ist erfunden und liegt als
 ## Was es kann
 
 - **Schreiben:** ein ruhiges Blatt ohne Ablenkung, Bilder, Tabellen, Fußnoten
-  und Briefe im Text, zwei Texte nebeneinander, Änderungen verfolgen.
+  und Briefe im Text, zwei Texte nebeneinander, Änderungen verfolgen. Hell, bei
+  Nacht oder in eigenen Farben.
 - **Planen:** Teile, Kapitel und Szenen, dazu Übersicht, Pinnwand, Zeitstrahl,
   Beziehungsbrett, Karten für Figuren und Orte, Recherche und Exposé.
 - **Prüfen:** Rechtschreibung, Zeichensetzung, Grammatik, Stil, andere Wörter

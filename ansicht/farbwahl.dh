@@ -1,0 +1,176 @@
+' Rauchzeichen -- eigene Farben: waehlen, ansehen, unter einem Namen speichern
+'
+' Fuenf Farben fuer den Tag und fuenf fuer die Nacht (GRUNDLAGEN in farben.dh),
+' das Fenster dahinter zeigt sie sofort. "Rauchzeichen" heissen die mitgebrachten,
+' die bleiben: wer daran dreht, bekommt "Meine Farben". Abbrechen stellt alles
+' wieder her, auch Geloeschtes.
+
+DIM fwListe AS GTKWIDGET
+DIM fwFelder AS ARRAY OF GTKWIDGET      ' zehn Farbknoepfe, erst der Tag
+DIM fwHinweis AS GTKWIDGET
+DIM fwName AS GTKWIDGET
+DIM fwWeg AS GTKWIDGET
+DIM fwSetzt AS BOOLEAN = FALSE          ' das Programm fuellt, niemand waehlt
+
+' Die Farben des Satzes ueberall zeigen
+SUB farbenAnwenden()
+    farbSatzGilt = farbPaletteSetzen(satzPalette$(farbSaetze, farbSatz))
+    GTK_CSS(stilCss$(), "stil")
+    ansichtAnwenden()
+    ' gemalt, nicht gestaltet
+    GTK_REDRAW(brFlaeche)
+    GTK_REDRAW(karteBildFeld)
+END SUB
+
+' Der Dialog zeigt, was gilt
+SUB fwZeigen()
+    fwSetzt = TRUE
+    GTK_DROPDOWN_CLEAR(fwListe)
+    GTK_DROPDOWN_ADD(fwListe, FARBSATZ_MITGEBRACHT)
+    DIM z AS STRING
+    FOR EACH z IN farbSaetze
+        GTK_DROPDOWN_ADD(fwListe, SPLIT$(z, "|")[0])
+    NEXT
+    GTK_SET_SELECTED(fwListe, satzStelle(farbSaetze, farbSatz) + 1)
+    DIM p AS STRING = satzPalette$(farbSaetze, farbSatz)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(fwFelder) - 1
+        GTK_SET_TEXT(fwFelder[i], SPLIT$(p, " ")[i])
+    NEXT
+    GTK_SET_PROPERTY(fwName, "sensitive", farbSatz <> "")
+    GTK_SET_PROPERTY(fwWeg, "sensitive", farbSatz <> "")
+    DIM h AS STRING = paletteHinweis$(p)
+    GTK_SET_TEXT(fwHinweis, IIF(h = "", "Alles Übrige richtet sich danach und bleibt lesbar.", h))
+    fwSetzt = FALSE
+END SUB
+
+' Ein Satz aus der Liste
+FUNCTION fwGewaehlt(w AS GTKWIDGET) AS BOOLEAN
+    IF fwSetzt OR GTK_GET_SELECTED(w) < 0 THEN RETURN FALSE
+    farbSatz = IIF(GTK_GET_SELECTED(w) = 0, "", SPLIT$((["|"] + farbSaetze)[GTK_GET_SELECTED(w)], "|")[0])
+    farbenAnwenden()
+    fwZeigen()
+    RETURN FALSE
+END FUNCTION
+
+' Eine Farbe (Stelle nr, 0 bis 4 der Tag, 5 bis 9 die Nacht)
+FUNCTION fwGefaerbt(nr AS INTEGER) AS BOOLEAN
+    IF fwSetzt THEN RETURN FALSE
+    DIM p AS ARRAY OF STRING = SPLIT$(satzPalette$(farbSaetze, farbSatz), " ")
+    DIM neu AS STRING = LOWER$(LEFT$(GTK_GET_TEXT$(fwFelder[nr]), 7))
+    IF neu = p[nr] THEN RETURN FALSE
+    p[nr] = neu
+    IF farbSatz = "" THEN
+        farbSatz = satzNeuerName$(farbSaetze)
+        ARRAY_PUSH(farbSaetze, farbSatz + "|" + JOIN$(p, " "))
+    ELSE
+        farbSaetze[satzStelle(farbSaetze, farbSatz)] = farbSatz + "|" + JOIN$(p, " ")
+    END IF
+    ' man soll sehen, was man gerade faerbt
+    thema = IIF(nr < 5, "papier", "nacht")
+    farbenAnwenden()
+    fwZeigen()
+    RETURN FALSE
+END FUNCTION
+
+FUNCTION fwUmbenennen(w AS GTKWIDGET) AS BOOLEAN
+    DIM i AS INTEGER = satzStelle(farbSaetze, farbSatz)
+    IF i < 0 THEN RETURN FALSE
+    DIM name AS STRING = TRIM$(REGEX_REPLACE(zeileFragen$("Wie sollen diese Farben heißen?", farbSatz, "_Umbenennen"), "[|\s]+", " "))
+    IF name = "" OR name = farbSatz THEN RETURN FALSE
+    ' nur die Schreibweise anders: das ist er selbst
+    IF NOT satzNameFrei(farbSaetze, name) AND LOWER$(name) <> LOWER$(farbSatz) THEN
+        GTK_SET_TEXT(fwHinweis, "„" + name + "“ gibt es schon.")
+        RETURN FALSE
+    END IF
+    farbSaetze[i] = name + "|" + SPLIT$(farbSaetze[i], "|")[1]
+    farbSatz = name
+    fwZeigen()
+    RETURN FALSE
+END FUNCTION
+
+FUNCTION fwLoeschen(w AS GTKWIDGET) AS BOOLEAN
+    DIM i AS INTEGER = satzStelle(farbSaetze, farbSatz)
+    IF i < 0 THEN RETURN FALSE
+    ARRAY_REMOVE_AT(farbSaetze, i)
+    farbSatz = ""
+    farbenAnwenden()
+    fwZeigen()
+    RETURN FALSE
+END FUNCTION
+
+SUB farbenWaehlen()
+    DIM saetzeVor AS STRING = JOIN$(farbSaetze, LF)
+    DIM satzVor AS STRING = farbSatz
+    DIM themaVor AS STRING = thema
+    DIM d AS GTKWIDGET = GTK_DIALOG(fenster, "Farben des Programms", ["_Abbrechen", "_Speichern"])
+    DIM kiste AS GTKWIDGET = GTK_BOX(TRUE, 14)
+    GTK_SET_PROPERTY(kiste, "margin", 14)
+
+    DIM oben AS GTKWIDGET = GTK_BOX(FALSE, 6)
+    fwListe = GTK_DROPDOWN([FARBSATZ_MITGEBRACHT])
+    fwName = GTK_BUTTON("_Umbenennen …")
+    fwWeg = GTK_BUTTON("_Löschen")
+    GTK_ADD(oben, fwListe, expand: TRUE)
+    GTK_ADD(oben, fwName)
+    GTK_ADD(oben, fwWeg)
+    GTK_ADD(kiste, oben)
+
+    DIM raster AS GTKWIDGET = GTK_GRID(8)
+    GTK_SET_PROPERTY(raster, "column-spacing", 18)
+    DIM zeilen AS ARRAY OF STRING = ["Blatt|worauf man schreibt", "Schrift|der Text darauf", "Schreibtisch|rund um das Blatt", "Rahmen|oben, links und unten", "Akzent|Schreibmarke, Knöpfe, Gewähltes"]
+    GTK_ATTACH(raster, GTK_LABEL("Tag"), 1, 0)
+    GTK_ATTACH(raster, GTK_LABEL("Nacht"), 2, 0)
+    fwFelder = []
+    DIM nr AS INTEGER
+    FOR nr = 0 TO 9
+        DIM f AS GTKWIDGET = GTK_COLOR_BUTTON("#000000")
+        GTK_SET_PROPERTY(f, "title", SPLIT$(zeilen[nr MOD 5], "|")[0] + IIF(nr < 5, " am Tag", " bei Nacht"))
+        GTK_SET_PROPERTY(f, "tooltip-text", SPLIT$(zeilen[nr MOD 5], "|")[0] + IIF(nr < 5, " am Tag", " bei Nacht"))
+        ARRAY_PUSH(fwFelder, f)
+        GTK_ATTACH(raster, f, 1 + nr \ 5, 1 + nr MOD 5)
+        GTK_CONNECT(f, "color-set", FUNCTION(w) fwGefaerbt(nr))
+    NEXT
+    FOR nr = 0 TO 4
+        DIM l AS GTKWIDGET = GTK_LABEL("")
+        GTK_SET_PROPERTY(l, "use-markup", TRUE)
+        GTK_SET_PROPERTY(l, "label", "<b>" + SPLIT$(zeilen[nr], "|")[0] + "</b>" + LF + "<small>" + SPLIT$(zeilen[nr], "|")[1] + "</small>")
+        GTK_SET_PROPERTY(l, "xalign", 0.0)
+        GTK_SET_PROPERTY(l, "hexpand", TRUE)
+        GTK_ATTACH(raster, l, 0, 1 + nr)
+    NEXT
+    GTK_ADD(kiste, raster)
+
+    fwHinweis = GTK_LABEL("")
+    GTK_SET_PROPERTY(fwHinweis, "wrap", TRUE)
+    GTK_SET_PROPERTY(fwHinweis, "width-chars", 46)
+    GTK_SET_PROPERTY(fwHinweis, "max-width-chars", 46)
+    GTK_SET_PROPERTY(fwHinweis, "xalign", 0.0)
+    GTK_ADD(kiste, fwHinweis)
+    GTK_ADD(d, kiste)
+    GTK_CONNECT(fwListe, "changed", fwGewaehlt)
+    GTK_CONNECT(fwName, "clicked", fwUmbenennen)
+    GTK_CONNECT(fwWeg, "clicked", fwLoeschen)
+    fwZeigen()
+
+    DIM gespeichert AS BOOLEAN = FALSE
+    IF GTK_DIALOG_RUN(d) = 1 THEN
+        TRY
+            sicherSchreiben(farbDatei, JOIN$(farbSaetze, LF) + LF)
+            gespeichert = TRUE
+        CATCH e
+            melden("Die Farben ließen sich nicht speichern: " + e)
+        END TRY
+    END IF
+    fwSetzt = TRUE
+    GTK_FREE(d)
+    IF gespeichert THEN
+        einstSetzen("ansicht.farben", farbSatz)
+        einstSpeichern()
+    ELSE
+        farbSaetze = farbsaetzeAus(saetzeVor)
+        farbSatz = satzVor
+    END IF
+    thema = themaVor
+    farbenAnwenden()
+END SUB

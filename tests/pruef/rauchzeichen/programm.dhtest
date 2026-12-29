@@ -188,6 +188,7 @@ automatisch=ja
 
 [ansicht]
 thema=nacht
+farben=
 schrift=mono
 groesse=15
 umbruch=nein
@@ -3541,6 +3542,12 @@ Ende.
 IMPORT "rz.dh"
 --- datei rz.dh
 IMPORT "{sammlung}/../../../main.dh"
+--- datei daten/einstellungen.ini
+[ansicht]
+farben=sepia
+--- datei daten/farben.txt
+Sepia|#F4ECD8 #3b2f20 #d8c8a8 #5a3a22 #9a3b12 #1c1a22 #ddd6e8 #100e16 #2a2140 #c79cf5
+Kaputt|#f4ecd8 rot
 --- umgebung
 RAUCHZEICHEN_DATEN={fall}/daten
 RAUCHZEICHEN_RUHE_MS=300
@@ -3548,6 +3555,7 @@ RAUCHZEICHEN_MELDUNG_MS=0
 --- argumente
 --probe-farben
 --- erwartet
+  Geladen: [Sepia] papier #f4ecd8 #3b2f20 TRUE
 Zu: FALSE Knopf FALSE Schrift -
 Auf: TRUE Knopf TRUE Schrift serif
 Rot: # Rauk/Der [|kleine|]{.rot} Drache flog über das Tal. <rot|> Bereit
@@ -3576,6 +3584,22 @@ Beim Drucken: FALSE Knopf TRUE Schrift Rauchfeder
   FALSE FALSE
 Widmung: Für [Mira]{.rot} Für [Mira]{.rot .auf-gelb} Für [Mira]{.auf-gelb}
 Wieder zu: FALSE Knopf FALSE Schrift Rauchfeder
+Eigene Farben
+  Offen 1: [Sepia] papier #f4ecd8 #3b2f20 TRUE | Liste 1 von 1 #f4ecd8 Knoepfe TRUE | Alles Übrige richtet sich danach und bleibt lesbar.
+  Mitgebracht: [] papier #fffdf8 #2b2824 TRUE | Liste 0 von 1 #fffdf8 Knoepfe FALSE | Alles Übrige richtet sich danach und bleibt lesbar.
+  Blatt gefaerbt: [Meine Farben] papier #e8f0e4 #2b2824 TRUE | Liste 2 von 2 #e8f0e4 Knoepfe TRUE | Alles Übrige richtet sich danach und bleibt lesbar.
+  Schrift bei Nacht: [Meine Farben] nacht #1b272d #203040 TRUE | Liste 2 von 2 #e8f0e4 Knoepfe TRUE | Bei Nacht hebt sich die Schrift kaum vom Blatt ab.
+  Abgebrochen: [Sepia] papier #f4ecd8 #3b2f20 TRUE
+  gemerkt: Sepia / Sepia|#F4ECD8 #3b2f20 #d8c8a8 #5a3a22 #9a3b12 #1c1a22 #ddd6e8 #100e16 #2a2140 #c79cf5 / Kaputt|#f4ecd8 rot
+  Offen 2: [Sepia] papier #f4ecd8 #3b2f20 TRUE | Liste 1 von 1 #f4ecd8 Knoepfe TRUE | Alles Übrige richtet sich danach und bleibt lesbar.
+  Name vergeben: [Meine Farben] papier #e8f0e4 #2b2824 TRUE | Liste 2 von 2 #e8f0e4 Knoepfe TRUE | „RAUCHZEICHEN“ gibt es schon.
+  Umbenannt: [Moos hell] papier #e8f0e4 #2b2824 TRUE | Liste 2 von 2 #e8f0e4 Knoepfe TRUE | Alles Übrige richtet sich danach und bleibt lesbar.
+  Gespeichert: [Moos hell] papier #e8f0e4 #2b2824 TRUE
+  gemerkt: Moos hell / Sepia|#f4ecd8 #3b2f20 #d8c8a8 #5a3a22 #9a3b12 #1c1a22 #ddd6e8 #100e16 #2a2140 #c79cf5 / Moos hell|#e8f0e4 #2b2824 #cbd9db #1d3a46 #a8410f #1b272d #e2dccf #0f1a20 #14222a #ff9a4d
+  Offen 4: [Moos hell] papier #e8f0e4 #2b2824 TRUE | Liste 2 von 2 #e8f0e4 Knoepfe TRUE | Alles Übrige richtet sich danach und bleibt lesbar.
+  Geloescht: [] papier #fffdf8 #2b2824 TRUE | Liste 0 von 1 #fffdf8 Knoepfe FALSE | Alles Übrige richtet sich danach und bleibt lesbar.
+  Doch nicht geloescht: [Moos hell] papier #e8f0e4 #2b2824 TRUE
+  gemerkt: Moos hell / Sepia|#f4ecd8 #3b2f20 #d8c8a8 #5a3a22 #9a3b12 #1c1a22 #ddd6e8 #100e16 #2a2140 #c79cf5 / Moos hell|#e8f0e4 #2b2824 #cbd9db #1d3a46 #a8410f #1b272d #e2dccf #0f1a20 #14222a #ff9a4d
 Ende.
 
 === beziehungsbrett: schieben, verknuepfen, stand im lauf des buchs, karte, bild

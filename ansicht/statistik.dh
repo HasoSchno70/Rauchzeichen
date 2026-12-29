@@ -71,7 +71,7 @@ SUB statZeigen()
     DIM ziel AS INTEGER = IIF(projektOffen, buch.ziel, 0)
     DIM ist AS INTEGER = IIF(ziel > 0, projektWoerter(buch), 0)
     DIM beste AS STRING = IIF(nur, "", besteStunde$(schreibstunden, heute))
-    DIM kennung AS STRING = JOIN$([heute, art, STR$(schreibtag.ziel), STR$(ziel), STR$(ist), thema, beste, schreibtageText$([s FOR s IN schreibtage WHERE NOT nur OR s.wo = ort])], LF)
+    DIM kennung AS STRING = JOIN$([heute, art, STR$(schreibtag.ziel), STR$(ziel), STR$(ist), thema, farbPalette, beste, schreibtageText$([s FOR s IN schreibtage WHERE NOT nur OR s.wo = ort])], LF)
     IF kennung = statKennung THEN RETURN
     statKennung = kennung
     DIM z AS Schreibzahlen = schreibzahlen(summen, heute)

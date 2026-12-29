@@ -84,7 +84,7 @@ Kopfleiste mit dem Namen der Datei und darunter dem Kapitel, in dem man
 gerade schreibt; links die Gliederung; unten Wörter, Zeichen und Lesezeit – und solange etwas
 markiert ist, wie viele Wörter das sind („Markiert: 12 von 212 Wörtern“).
 **Papier** und **Nacht** (`Strg+Umschalt+N` oder der Mond) wechseln sofort,
-samt Menüs und Dialogen.
+samt Menüs und Dialogen. Wem die Farben nicht gefallen, der [macht sich eigene](#eigene-farben).
 
 ![Rauchzeichen bei Nacht](bilder/handbuch/nacht.png)
 
@@ -122,6 +122,35 @@ ein Schritt, eine Formatierung oder „Alle ersetzen“ ebenfalls.
 der Zeile, in der man schreibt, verblasst -- auch der farbige Grund von Notizen,
 Tabellen und Briefen --, und die Zeile bleibt in der Mitte wie in einer
 Schreibmaschine.
+
+### Eigene Farben
+
+*Menü → Ansicht → Farben des Programms …* stellt ein, wie Rauchzeichen selbst
+aussieht, für den Tag und für die Nacht getrennt:
+
+- **Blatt** – worauf man schreibt
+- **Schrift** – der Text darauf
+- **Schreibtisch** – die Fläche rund um das Blatt
+- **Rahmen** – die Leisten oben, links und unten
+- **Akzent** – Schreibmarke, Knöpfe und was gewählt ist
+
+![Farben des Programms](bilder/handbuch/eigene-farben.png)
+
+Ein Klick auf ein Feld öffnet die Farbwahl, und das Fenster dahinter zeigt
+die neue Farbe sofort. Wer eine Farbe der Nacht ändert, sieht solange die Nacht.
+**Alles Übrige richtet sich danach:** die Farben der Figuren, der Stränge, der
+Fehlerstriche und Knöpfe werden so weit heller oder dunkler, dass man sie auf dem
+eigenen Blatt lesen kann. Nur ob sich Schrift und Akzent vom Blatt abheben,
+entscheidet man selbst; ist es zu wenig, steht es unten im Dialog.
+
+**Speichern.** Die mitgebrachten Farben heißen „Rauchzeichen“ und bleiben immer
+erhalten. Wer daran etwas ändert, bekommt einen neuen Satz „Meine Farben“, den
+*Umbenennen …* anders nennt. Es dürfen beliebig viele sein; die Liste oben
+wechselt zwischen ihnen, und *Rauchzeichen* darin führt jederzeit zurück.
+*Abbrechen* macht alles rückgängig, auch ein *Löschen*.
+
+Die Farben gelten für das Programm, nicht für das Buch: Gedruckt und ausgegeben
+wird wie immer. Einzelne Wörter färbt [Schrift und Farbe](#schrift-und-farbe).
 
 ### Ausrichten
 
@@ -1599,7 +1628,7 @@ Voraussetzungen:
   Modul, in `DHRT_GTK_PATH` oder in einem Programm, das es mitbringt
   (**Inkscape**, GIMP, MSYS2).
 
-Einstellungen (`einstellungen.ini`), Entwurf (`entwurf.md`), die Schreibtage
+Einstellungen (`einstellungen.ini`), eigene Farben (`farben.txt`), Entwurf (`entwurf.md`), die Schreibtage
 (`schreibtage.txt`) und Sicherungen liegen im
 Datenordner des Benutzers (Windows `%APPDATA%\Rauchzeichen`); *Menü → Über
 Rauchzeichen* nennt ihn.

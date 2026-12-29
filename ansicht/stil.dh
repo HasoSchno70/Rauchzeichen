@@ -59,8 +59,8 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     DIM bereich AS STRING
     FOR EACH bereich IN SPLIT$(BEREICHE, " ")
         ' die Leiste ist auch am Tag dunkel, also die hellen Farben der Nacht
-        c = c + k + " .schiene button.b_" + bereich + " image { color: " + farbe$("nacht", "b_" + bereich) + "; }" + nl
-        c = c + k + " .schiene button.b_" + bereich + ":checked { border-left-color: " + farbe$("nacht", "b_" + bereich) + "; background-color: " + misch$(farbe$(t, "leistenrand"), farbe$("nacht", "b_" + bereich), 0.24) + "; }" + nl
+        c = c + k + " .schiene button.b_" + bereich + " image { color: " + rahmenFarbe$(t, "b_" + bereich) + "; }" + nl
+        c = c + k + " .schiene button.b_" + bereich + ":checked { border-left-color: " + rahmenFarbe$(t, "b_" + bereich) + "; background-color: " + misch$(farbe$(t, "leistenrand"), rahmenFarbe$(t, "b_" + bereich), 0.24) + "; }" + nl
     NEXT
     ' Formatleiste und Suche
     c = c + k + " .suchleiste { background-color: " + farbe$(t, "leiste") + "; border-bottom: 1px solid " + farbe$(t, "linie") + "; }" + nl
@@ -70,7 +70,7 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .formatleiste combobox button { border-color: " + farbe$(t, "linie") + "; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; }" + nl
     c = c + k + " .szenenfeld combobox button { background-image: none; box-shadow: none; text-shadow: none; border-color: " + farbe$(t, "linie") + "; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; }" + nl
     ' Schrift und Farbe: jedes Feld zeigt, was es tut
-    c = c + k + " .farbknopf label { border-bottom: 3px solid " + farbWert$(SCHRIFTFARBEN, "rot", IIF(t = "nacht", 2, 1)) + "; }" + nl
+    c = c + k + " .farbknopf label { border-bottom: 3px solid " + wortFarbe$(t, SCHRIFTFARBEN[0]) + "; }" + nl
     c = c + k + " .farbleiste label { color: " + farbe$(t, "leise") + "; }" + nl
     c = c + k + " .farbleiste .farbfeld { border: 1px solid " + farbe$(t, "linie") + "; background-image: none; background-color: " + farbe$(t, "seite") + "; }" + nl
     c = c + k + " .farbleiste .farbfeld:hover { border-color: " + farbe$(t, "tinte") + "; }" + nl
@@ -79,11 +79,11 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     DIM eine AS STRING
     FOR EACH eine IN SCHRIFTFARBEN
         DIM fs AS ARRAY OF STRING = SPLIT$(REPLACE$(eine, "ü", "ue"), "|")
-        c = c + k + " .farbleiste .farbfeld.f_" + fs[0] + " label { color: " + fs[IIF(t = "nacht", 2, 1)] + "; }" + nl
+        c = c + k + " .farbleiste .farbfeld.f_" + fs[0] + " label { color: " + wortFarbe$(t, eine) + "; }" + nl
     NEXT
     FOR EACH eine IN GRUNDFARBEN
         DIM fg AS ARRAY OF STRING = SPLIT$(REPLACE$(eine, "ü", "ue"), "|")
-        c = c + k + " .farbleiste .farbfeld.g_" + fg[0] + " { background-color: " + fg[IIF(t = "nacht", 2, 1)] + "; }" + nl
+        c = c + k + " .farbleiste .farbfeld.g_" + fg[0] + " { background-color: " + wortGrund$(t, eine) + "; }" + nl
     NEXT
     c = c + k + " .formatleiste separator, " + k + " .suchleiste separator { background-color: " + farbe$(t, "linie") + "; }" + nl
     c = c + k + " .suchleiste entry { background-image: none; background-color: " + farbe$(t, "seite") + "; color: " + farbe$(t, "tinte") + "; border-color: " + farbe$(t, "linie") + "; box-shadow: none; }" + nl
@@ -196,7 +196,7 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .ausgabefeld entry:focus, " + k + " .ausgabefeld spinbutton:focus { border-color: " + farbe$(t, "akzent") + "; }" + nl
     c = c + k + " .ausgabefeld spinbutton button { background-image: none; background-color: transparent; border-color: " + farbe$(t, "linie") + "; color: " + farbe$(t, "leise") + "; box-shadow: none; }" + nl
     ' die Schreibstatistik: eine Farbe fuer alle Balken, die Schrift bleibt Tinte
-    c = c + k + " .statbalken { background-color: " + IIF(t = "nacht", misch$(farbe$(t, "nav"), farbe$(t, "b_schreiben"), 0.85), farbe$(t, "b_schreiben")) + "; }" + nl
+    c = c + k + " .statbalken { background-color: " + IIF(farbDunkel(t), misch$(farbe$(t, "nav"), farbe$(t, "b_schreiben"), 0.85), farbe$(t, "b_schreiben")) + "; }" + nl
     c = c + k + " .stattafel { border-bottom: 1px solid " + misch$(feldGrund$(t, "schreiben"), farbe$(t, "leise"), 0.5) + "; }" + nl
     c = c + k + " .statlinie { background-color: " + farbe$(t, "tinte") + "; }" + nl
     c = c + k + " .stathaupt, " + k + " .statwert, " + k + " .statwann { color: " + farbe$(t, "tinte") + "; }" + nl
@@ -225,8 +225,8 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .zielleiste spinbutton:focus { border-color: " + farbe$(t, "akzent") + "; }" + nl
     c = c + k + " .zielleiste spinbutton selection { background-color: " + farbe$(t, "auswahl") + "; color: " + farbe$(t, "tinte") + "; }" + nl
     c = c + k + " progressbar trough { background-image: none; background-color: " + farbe$(t, "rahmenhell") + "; border: none; }" + nl
-    c = c + k + " progressbar progress { background-image: none; background-color: " + farbe$("nacht", "akzent") + "; border: none; }" + nl
-    c = c + k + " progressbar.erreicht progress { background-color: " + farbe$("nacht", "s_fertig") + "; }" + nl
+    c = c + k + " progressbar progress { background-image: none; background-color: " + rahmenFarbe$(t, "akzent") + "; border: none; }" + nl
+    c = c + k + " progressbar.erreicht progress { background-color: " + rahmenFarbe$(t, "s_fertig") + "; }" + nl
     c = c + k + " entry selection { background-color: " + farbe$(t, "auswahl") + "; color: " + farbe$(t, "tinte") + "; }" + nl
     c = c + k + " paned > separator { background-color: " + farbe$(t, "linie") + "; background-image: none; min-width: 1px; }" + nl
     ' Recherche: je Art ein Sinnbild in ihrer Farbe
@@ -258,7 +258,7 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     ' die Pinnwand: der Schreibtisch, darauf Karten im Ton des Blatts
     c = c + k + " .filterleiste.f_pinn { background-color: " + kopfGrund$(t, "pinn") + "; }" + nl
     c = c + k + " .filterleiste.f_pinn label.bandtitel, " + k + " .filterleiste.f_pinn label.summe { color: " + kopfSchrift$(t, "pinn") + "; }" + nl
-    c = c + k + " .pinnwand, " + k + " .pinnwand scrolledwindow, " + k + " .pinnwand viewport { background-color: " + misch$(farbe$(t, "tisch"), farbe$(t, "seite"), 0.35) + "; }" + nl
+    c = c + k + " .pinnwand, " + k + " .pinnwand scrolledwindow, " + k + " .pinnwand viewport { background-color: " + flaeche$(t) + "; }" + nl
     c = c + k + " .pinn { color: " + farbe$(t, "tinte") + "; }" + nl
     c = c + k + " .pinnkarte { background-color: " + farbe$(t, "seite") + "; border: 1px solid " + misch$(farbe$(t, "tisch"), farbe$(t, "schatten"), 0.6) + "; box-shadow: 0 1px 3px " + farbe$(t, "schatten") + "; }" + nl
     c = c + k + " .pinnkarte:hover { box-shadow: 0 3px 8px " + farbe$(t, "schatten") + "; }" + nl
@@ -278,7 +278,7 @@ FUNCTION themaCss$(t AS STRING) AS STRING
         c = c + k + " .pinnkarte .pinnstand.s_" + sorte + " { color: " + farbe$(t, "s_" + sorte) + "; background-color: " + chipGrund$(t, "s_" + sorte) + "; }" + nl
     NEXT
     ' der Zeitstrahl: auf demselben Schreibtisch, je Strang eine Farbe
-    DIM strahlGrund AS STRING = misch$(farbe$(t, "tisch"), farbe$(t, "seite"), 0.35)
+    DIM strahlGrund AS STRING = flaeche$(t)
     c = c + k + " .filterleiste.f_strang { background-color: " + kopfGrund$(t, "strang") + "; }" + nl
     c = c + k + " .filterleiste.f_strang label.bandtitel, " + k + " .filterleiste.f_strang label.summe { color: " + kopfSchrift$(t, "strang") + "; }" + nl
     ' die Schalter in einem Band, auf dem Zeitstrahl und im Vergleich
@@ -325,7 +325,7 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .strangkopf button { color: " + farbe$(t, "leise") + "; }" + nl
     c = c + k + " .strangrand .randtitel { color: " + farbe$(t, "tinte") + "; }" + nl
     c = c + k + " .strangreihe { box-shadow: inset 0 1px 0 0 " + misch$(strahlGrund, farbe$(t, "leise"), 0.3) + "; }" + nl
-    c = c + k + " .strangreihe.rteil { background-color: " + misch$(strahlGrund, farbe$(t, "akzent"), 0.1) + "; }" + nl
+    c = c + k + " .strangreihe.rteil { background-color: " + teilFlaeche$(t) + "; }" + nl
     c = c + k + " .strangreihe.rteil .randtitel { color: " + farbe$(t, "akzent") + "; }" + nl
     c = c + k + " .strangkarte { background-color: " + farbe$(t, "seite") + "; border: 1px solid " + misch$(farbe$(t, "tisch"), farbe$(t, "schatten"), 0.6) + "; box-shadow: 0 1px 3px " + farbe$(t, "schatten") + "; }" + nl
     c = c + k + " .strangkarte:hover { box-shadow: 0 3px 8px " + farbe$(t, "schatten") + "; }" + nl
@@ -388,8 +388,8 @@ FUNCTION themaCss$(t AS STRING) AS STRING
     c = c + k + " .startlos { background-color: " + farbe$(t, "akzent") + "; color: " + farbe$(t, "seite") + "; }" + nl
     c = c + k + " .startkarte progressbar trough { background-color: " + farbe$(t, "linie") + "; }" + nl
     c = c + k + " .startkarte progressbar progress { background-color: " + farbe$(t, "akzent") + "; }" + nl
-    c = c + k + " .startzwischen, " + k + " .regalwann, " + k + " .regalzahl, " + k + " .startimmer label { color: " + farbe$(t, "navtext") + "; }" + nl
-    c = c + k + " .startmitte .regalweg { color: " + farbe$(t, "navtext") + "; }" + nl
+    c = c + k + " .startzwischen, " + k + " .regalwann, " + k + " .regalzahl, " + k + " .startimmer label { color: " + farbe$(t, "tischtext") + "; }" + nl
+    c = c + k + " .startmitte .regalweg { color: " + farbe$(t, "tischtext") + "; }" + nl
     c = c + k + " .startseite check { background-image: none; background-color: " + farbe$(t, "seite") + "; border-color: " + farbe$(t, "leise") + "; color: " + farbe$(t, "akzent") + "; box-shadow: none; }" + nl
     c = c + k + " .regalbuch:focus .einband { box-shadow: 0 0 0 3px " + farbe$(t, "akzent") + "; }" + nl
     DIM sn AS STRING

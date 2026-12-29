@@ -105,6 +105,84 @@ END SUB
 --- erwartet
 zu schwach: 0, unbekannt: #ff00ff
 
+=== eigene farben: jede palette bleibt lesbar
+IMPORT "rz.dh"
+' ohne eigene ist alles, wie es war
+PRINT farbPaletteSetzen(""); " "; farbPaletteSetzen(UPPER$(farbVorgaben$())); " ["; farbPalette; "] "; farbe$("papier", "leise"); " "; flaeche$("nacht")
+PRINT farbPaletteSetzen("#112233 #445566"); " "; farbPaletteSetzen(REPLACE$(farbVorgaben$(), "#1d3a46", "blau")); " ["; farbPalette; "]"
+' Sepia; heller Rahmen; Blatt dunkel am Tag und hell bei Nacht, Schreibtisch andersherum;
+' grell; blasse Schrift, unter der ein farbiger Grund blasser werden muss
+FOR EACH p IN ["#f4ecd8 #3b2f20 #d8c8a8 #5a3a22 #9a3b12 #1c1a22 #ddd6e8 #100e16 #2a2140 #c79cf5", "#eef3ea #20301f #b9cbb2 #cfe0c8 #2b6a35 #10201a #cfe8d8 #08120e #7fae97 #7fe0a8", "#1b1f2b #e8e4f0 #cfc6b8 #f0d9a0 #ffb454 #fbf3e4 #33261a #202830 #6f7d8c #7a2e8a", "#ffff00 #000060 #ff0000 #808080 #a00000 #000000 #00ff00 #0000ff #ffffff #ffff00", "#ffffff #6a6a6a #dddddd #333333 #7a3010 #302040 #a8a0c0 #100e16 #2a2140 #d8b0ff"]
+    schwach = 0
+    PRINT farbPaletteSetzen(p); " "; farbDunkel("papier"); " "; farbDunkel("nacht"); " "; farbe$("papier", "seite"); " "; farbe$("nacht", "akzent"); " | ";
+    FOR EACH t IN ["papier", "nacht"]
+        FOR EACH n IN ["tinte", "leise", "akzent"]
+            pruefe(p + " " + t + " " + n + " auf der Flaeche", farbe$(t, n), flaeche$(t))
+            pruefe(p + " " + t + " " + n + " im Teil", farbe$(t, n), teilFlaeche$(t))
+            pruefe(p + " " + t + " " + n + " links", farbe$(t, n), farbe$(t, "nav"))
+        NEXT
+        FOR EACH n IN ["auswahl", "fund", "lese", "st_fuell", "v_neuhier", "tabellenkopf", "schweben"]
+            pruefe(p + " " + t + " tinte auf " + n, farbe$(t, "tinte"), farbe$(t, n))
+        NEXT
+        FOR EACH n IN SCHRIFTFARBEN
+            pruefe(p + " " + t + " " + n, wortFarbe$(t, n), farbe$(t, "seite"))
+        NEXT
+        FOR EACH n IN GRUNDFARBEN
+            pruefe(p + " " + t + " tinte auf " + n, farbe$(t, "tinte"), wortGrund$(t, n))
+        NEXT
+        FOR EACH n IN SPLIT$(BEREICHE, " ")
+            pruefe(p + " " + t + " kopf " + n, kopfSchrift$(t, n), kopfGrund$(t, n))
+            pruefe(p + " " + t + " titel " + n, farbe$(t, "b_" + n), feldGrund$(t, n))
+            pruefe(p + " " + t + " leise " + n, farbe$(t, "leise"), feldGrund$(t, n))
+            pruefe(p + " " + t + " leiste " + n, rahmenFarbe$(t, "b_" + n), farbe$(t, "leistenrand"))
+        NEXT
+        FOR EACH n IN ["rahmentext", "rahmenleise"]
+            pruefe(p + " " + t + " " + n, farbe$(t, n), farbe$(t, "rahmen"))
+            pruefe(p + " " + t + " " + n + " hell", farbe$(t, n), farbe$(t, "rahmenhell"))
+        NEXT
+        pruefe(p + " " + t + " Startseite", farbe$(t, "tischtext"), farbe$(t, "tisch"))
+    NEXT
+    PRINT "zu schwach: "; schwach
+NEXT
+--- datei rz.dh
+IMPORT "{sammlung}/../../../kern/farbe.dh"
+IMPORT "{sammlung}/../../../ansicht/farben.dh"
+DIM schwach AS INTEGER = 0
+DIM p AS STRING
+DIM t AS STRING
+DIM n AS STRING
+SUB pruefe(was AS STRING, vorn AS STRING, hinten AS STRING)
+    IF kontrast(vorn, hinten) >= 4.5 THEN RETURN
+    schwach = schwach + 1
+    PRINT was; " nur "; FORMAT$(kontrast(vorn, hinten), "%.2f")
+END SUB
+--- erwartet
+TRUE TRUE [] #70675b #131f25
+FALSE FALSE []
+TRUE FALSE TRUE #f4ecd8 #c79cf5 | zu schwach: 0
+TRUE FALSE TRUE #eef3ea #7fe0a8 | zu schwach: 0
+TRUE TRUE FALSE #1b1f2b #7a2e8a | zu schwach: 0
+TRUE FALSE TRUE #ffff00 #ffff00 | zu schwach: 0
+TRUE FALSE TRUE #ffffff #d8b0ff | zu schwach: 0
+
+=== eigene farben: gespeicherte lesen, namen, hinweis
+IMPORT "rz.dh"
+DIM gut AS STRING = farbVorgaben$()
+DIM s AS ARRAY OF STRING = farbsaetzeAus(!"Abend | " + UPPER$(gut) + !"\r\nKaputt|#112233\n\nohne Strich\nABEND|" + gut + !"\nrauchzeichen|" + gut + !"\n|" + gut + !"\nzu|viel|" + gut + !"\nMeine Farben|" + gut)
+PRINT LEN(s); " "; [SPLIT$(z, "|")[0] FOR z IN s]; " "; SPLIT$(s[0], "|")[1] = gut
+PRINT satzStelle(s, "abend"); " "; satzStelle(s, "Morgen"); " "; satzNeuerName$([]); " "; satzNeuerName$(s); " "; satzPalette$(s, "gibtsnicht") = gut
+PRINT "["; paletteHinweis$(gut); "]"
+PRINT paletteHinweis$("#ffffff #dddddd" + MID$(gut, 15))
+PRINT paletteHinweis$(LEFT$(gut, LEN(gut) - 7) + "#1b272e")
+--- datei rz.dh
+IMPORT "{sammlung}/../../../ansicht/farben.dh"
+--- erwartet
+2 (Abend, Meine Farben) TRUE
+0 -1 Meine Farben Meine Farben 2 TRUE
+[]
+Am Tag hebt sich die Schrift kaum vom Blatt ab.
+Bei Nacht hebt sich der Akzent kaum vom Blatt ab.
+
 === je kapitel eine farbe
 IMPORT "rz.dh"
 DIM p AS Projekt = projektAusText("D:/Buch", !"Titel: Buch\n\n- [Vor](szenen/Vor.md)\n\n## A\n- [a1](szenen/a1.md)\n- [a2](szenen/a2.md)\n\n# Zwei\n- [lose](szenen/lose.md)\n\n## B\n- [b1](szenen/b1.md)\n\n## C\n## D\n- [d1](szenen/d1.md)\n")

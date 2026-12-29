@@ -41,7 +41,7 @@ FUNCTION brettThema$() AS STRING
 END FUNCTION
 
 FUNCTION brettGrund$() AS STRING
-    RETURN misch$(farbe$(brettThema$(), "tisch"), farbe$(brettThema$(), "seite"), 0.35)
+    RETURN flaeche$(brettThema$())
 END FUNCTION
 
 SUB brettNeu()
