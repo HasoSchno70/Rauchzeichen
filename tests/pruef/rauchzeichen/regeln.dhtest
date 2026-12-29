@@ -343,6 +343,10 @@ glatt("Am 12. Januar 2027 und am 3. Mai; 2026. Mai; 12. Januarschnee")
 ' vorn ausgelassen; von bis und Minusgrade, aber keine Nummern
 glatt("Der Sommer '19, so 'ne Sache. " + a + "'s ist gut" + a + ", und 'nur' so.")
 glatt("1914-1918, 9-17 Uhr, bei -10 Grad; 0170-1914-1918, 12-14, A-1914-1918, 2.3.1914-1918, 1-2-3 Tage")
+' hinten ausgelassen -- nicht, wo einfache Anfuehrungen stehen, und keine Minuten
+glatt(a + "Du kommst nich' wieder, na los'!" + a + " Ruh'. Hans' Hund, 5' lang; so war's halt'")
+glatt("Er rief 'Halt' und Hans' Hund kam. ")
+glatt("„‚Halt', rief Hans' Bruder.“")
 --- datei rz.dh
 IMPORT "regex"
 IMPORT "{sammlung}/../../../kern/text.dh"
@@ -359,6 +363,9 @@ IMPORT "{sammlung}/../../../kern/regeln.dh"
 1 Am 12.~Januar 2027 und am 3.~Mai; 2026. Mai; 12. Januarschnee
 1 Der Sommer ’19, so ’ne Sache. „’s ist gut“, und 'nur' so.
 1 1914–1918, 9–17 Uhr, bei –10 Grad; 0170-1914-1918, 12-14, A-1914-1918, 2.3.1914-1918, 1-2-3 Tage
+1 „Du kommst nich’ wieder, na los’!“ Ruh’. Hans’ Hund, 5' lang; so war’s halt’
+0 Er rief 'Halt' und Hans' Hund kam. 
+0 „‚Halt', rief Hans' Bruder.“
 
 === beim tippen
 IMPORT "rz.dh"
@@ -435,11 +442,20 @@ END SUB
 zeigE(a + "Komm" + a + ", sagte er ... - am 1. Mai", 0, 32)
 zeigE("Er schrieb: " + a + "Halt" + a + " und ging.", 12, 18)
 zeigE("Vorn" + LF + a + "Ja" + a + LF + a + "Nein" + a + " hinten", 5, 16)
-' nichts zu tun, davor gewollt gerade, in einer Notiz, leer
+' nichts zu tun, davor gewollt gerade (das bleibt), in einer Notiz, leer
 zeigE("Ganz „richtig“ – so.", 0, 20)
 zeigE(a + "Zoll" + a + " und " + a + "neu" + a, 11, 16)
 zeigE("<!-- " + LF + a + "x" + a + LF + "-->", 6, 9)
 zeigE("abc", 1, 1)
+' davor oder dahinter waere auch etwas zu tun: das bleibt, das Eingefuegte nicht
+zeigE(a + "Ja." + a + " Dann: " + a + "Komm!" + a, 12, 19)
+zeigE("Es war " + a + "neu" + a + " und " + a + "alt" + a, 7, 12)
+zeigE("Bei -5 Grad viel ... Ruh'.", 7, 26)
+zeigE("Er kam... und " + a + "ging" + a + LF + "dann ... " + a + "Ja" + a, 14, 29)
+' ueber die Grenze: der Punkt gehoert zu zweien davor
+zeigE("Er kam.. und", 8, 12)
+zeigE("Er kam..., " + a + "so" + a + " war's", 9, 21)
+zeigE("Er kam... und", 8, 13)
 --- datei rz.dh
 IMPORT "regex"
 IMPORT "{sammlung}/../../../kern/text.dh"
@@ -450,8 +466,15 @@ IMPORT "{sammlung}/../../../kern/regeln.dh"
 [„Halt“]
 [„Ja“/„Nein“]
 nichts
+[„neu“]
 nichts
 nichts
+[„Komm!“]
+[„neu“]
+[Grad viel … Ruh’.]
+[„ging“/dann …]
+nichts
+[, „so“ war’s]
 nichts
 
 === anrede im foermlichen brief

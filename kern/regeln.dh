@@ -611,6 +611,9 @@ FUNCTION absatzGlatt$(z AS STRING, stil AS STRING) AS STRING
     t = REGEX_REPLACE(t, "(\p{L})--(\p{L})", "\g<1>–\g<2>")
     t = REGEX_REPLACE(t, "(\p{L})'(\p{L})", "\g<1>’\g<2>")
     t = REGEX_REPLACE(t, "(^|[\s(\[„“»" + CHR$(34) + "])'(" + AUSLASSUNG + ")([\s.,;:!?)" + CHR$(34) + "]|$)", "\g<1>’\g<2>\g<3>")
+    ' hinten ausgelassen ("nich' wahr", "Hans' Hund") -- ausser es stehen einfache
+    ' Anfuehrungen da: dann kann es auch deren Ende sein
+    IF NOT REGEX_TEST(t, "(?:^|[^\p{L}\p{N}])'[\p{L}\p{N}]|[‚›‹‘]") THEN t = REGEX_REPLACE(t, "(\p{L})'([^\p{L}']|$)", "\g<1>’\g<2>")
     t = REGEX_REPLACE(t, JAHRE_VON_BIS + "([^\p{L}\d/\-–]|$)", "\g<1>\g<2>–\g<3>\g<4>")
     t = REGEX_REPLACE(t, ZAHLEN_VON_BIS + "\b", "\g<1>\g<2>–\g<3> \g<4>")
     t = REGEX_REPLACE(t, MINUSGRADE, "\g<1>–\g<2>")
@@ -663,9 +666,9 @@ FUNCTION textGlatt(text AS STRING, stil AS STRING) AS TUPLE
     RETURN (JOIN$(zeilen, LF), anders)
 END FUNCTION
 
-' Eben eingefuegt: text[von, bis). Glaettet die Absaetze, die es beruehrt --
-' aber nur, wenn davor und dahinter alles bleibt, wie es war (dort hat es
-' jemand so gewollt). Gibt, was an seine Stelle kommt; "" = nichts zu tun.
+' Eben eingefuegt: text[von, bis). Geglaettet wird es, wie es in seinem Absatz
+' steht; was davor und dahinter steht, bleibt (dort hat es jemand so gewollt).
+' Gibt, was an seine Stelle kommt; "" = nichts zu tun.
 FUNCTION glattEingefuegt$(text AS STRING, von AS INTEGER, bis AS INTEGER, stil AS STRING) AS STRING
     IF von < 0 OR bis <= von OR bis > LEN(text) THEN RETURN ""
     DIM a AS INTEGER = INSTRREV(LEFT$(text, von), LF) + 1
@@ -681,8 +684,20 @@ FUNCTION glattEingefuegt$(text AS STRING, von AS INTEGER, bis AS INTEGER, stil A
     IF n = 0 THEN RETURN ""
     DIM vorn AS INTEGER = von - a
     DIM hinten AS INTEGER = e - bis
-    IF LEFT$(neu, vorn) <> LEFT$(stueck, vorn) OR RIGHT$(neu, hinten) <> RIGHT$(stueck, hinten) THEN RETURN ""
-    RETURN MID$(neu, vorn, LEN(neu) - vorn - hinten)
+    IF LEFT$(neu, vorn) = LEFT$(stueck, vorn) AND RIGHT$(neu, hinten) = RIGHT$(stueck, hinten) THEN RETURN MID$(neu, vorn, LEN(neu) - vorn - hinten)
+    ' Auch davor oder dahinter waere etwas zu tun, das bleiben soll: das Stueck
+    ' ohne das dahinter, und davon ab, was aus dem davor geworden waere
+    DIM kopf, ganz AS STRING
+    (kopf, n) = textGlatt(LEFT$(stueck, vorn), stil)
+    (ganz, n) = textGlatt(LEFT$(stueck, vorn + bis - von), stil)
+    IF einfacheZeichen$(LEFT$(ganz, LEN(kopf))) <> einfacheZeichen$(kopf) THEN RETURN ""
+    neu = MID$(ganz, LEN(kopf))
+    RETURN IIF(neu = MID$(text, von, bis - von), "", neu)
+END FUNCTION
+
+' Was sich beim Glaetten Zeichen fuer Zeichen aendert, wieder einfach
+FUNCTION einfacheZeichen$(t AS STRING) AS STRING
+    RETURN REPLACE$(REPLACE$(REPLACE$(t, "–", "-"), "’", "'"), GESCHUETZT, " ")
 END FUNCTION
 
 ' --- Beim Tippen ------------------------------------------------------------------------
